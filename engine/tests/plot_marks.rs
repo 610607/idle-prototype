@@ -7,13 +7,14 @@
 //! 测试按数据找行和给它的建筑（不点名字），只用正式内容，不用叠加层。
 
 use idle_engine::data::{board, content, DefendTo, Occasion, ReactionDef, ReactionRow};
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::battle::report::{BattleKind, Source};
 use idle_engine::mech::state::{GameState, Terrain};
 use idle_engine::mech::{defense, economy, field, sim};
 
 /// Two owned, held city tiles next to each other in one district: `a` (to build on) and `b` (a
 /// border tile a surge reaches).
-fn setup() -> (GameState, u16, u16) {
+fn setup() -> (GameState, Cell, Cell) {
     let mut s = sim::new_game(2, 1_000_000_000 - 1_000_000_000 % 3600, "test");
     sim::choose_map(&mut s, 0).unwrap();
     let cy = &s.cycle;
@@ -71,14 +72,14 @@ fn row_and_giver(
     (row, giver)
 }
 
-fn surge(s: &GameState, b: u16) -> defense::SurgeSetup {
+fn surge(s: &GameState, b: Cell) -> defense::SurgeSetup {
     let calc = economy::calc(s);
     defense::surge_setup(s, &calc, b, None, BattleKind::Surge).expect("a surge reaches b")
 }
 
 /// The preview of a surge (`field::surge`, what the clients show) fights the same battle as the
 /// surge itself (`surge_setup`, what `resolve_surge` fights).
-fn preview_is_the_fight(s: &GameState, b: u16) {
+fn preview_is_the_fight(s: &GameState, b: Cell) {
     let mut input = surge(s, b).input;
     input.record = true;
     let fought = idle_engine::mech::battle::simulate(&input);
@@ -203,9 +204,7 @@ fn a_plot_mark_defend_row_has_no_origin_tag_ref() {
     s.cycle.build(a, &giver);
     let mut e = idle_engine::client::api::Engine::from_state(s);
     let view: serde_json::Value = serde_json::from_str(&e.view_json()).unwrap();
-    let marks = view["tiles"][usize::from(b)]["given_marks"]
-        .as_array()
-        .unwrap();
+    let marks = view["tiles"][b as usize]["given_marks"].as_array().unwrap();
     let observed = marks
         .iter()
         .filter_map(|m| m["rows"].as_array())

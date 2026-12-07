@@ -6,6 +6,7 @@
 //!
 //! 是词条查询（`client::glossary`）的一部分：不进存档、不进视图。
 
+use crate::kernel::geom::Cell;
 use serde::Serialize;
 
 use crate::client::glossary::row_view;
@@ -77,7 +78,7 @@ pub struct TileRow {
     pub with: String,
     /// 跟着这一行一起的格子（相邻那一格）。
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub tile: Option<u16>,
+    pub tile: Option<Cell>,
     pub effects: Vec<String>,
     pub line: String,
 }
@@ -85,7 +86,7 @@ pub struct TileRow {
 /// 一格的标签和反应（地块详情）。
 #[derive(Serialize, Clone, Debug)]
 pub struct TileInfo {
-    pub tile: u16,
+    pub tile: Cell,
     pub tags: Vec<TileTag>,
     /// 眼下正在生效的（同格、相邻、叠到门槛）。
     pub active: Vec<TileRow>,
@@ -104,13 +105,13 @@ pub struct TileInfo {
 /// 这一局玩家知道的、带标签的东西，算一次给所有反应用。
 pub struct Known {
     /// 开了的或者建成了的建筑，和它建在哪几格。
-    facilities: Vec<(&'static FacilityDef, Vec<u16>)>,
+    facilities: Vec<(&'static FacilityDef, Vec<Cell>)>,
     /// 揭开的地块里带标签的：旧址是什么（设施 id）、带的标签、哪几格。
-    plots: Vec<(String, Vec<Tag>, Vec<u16>)>,
+    plots: Vec<(String, Vec<Tag>, Vec<Cell>)>,
     /// 我方手里能往敌人身上挂的。
     ours: Vec<Giver>,
     /// 揭开了、还没拿下的格子里的敌人：id、带的、会给的、哪几格。
-    foes: Vec<(String, Vec<Tag>, Vec<Tag>, Vec<u16>)>,
+    foes: Vec<(String, Vec<Tag>, Vec<Tag>, Vec<Cell>)>,
     /// 这一局的气候（名字）给敌人开场挂的。
     weather: Option<(String, Vec<Tag>)>,
 }
@@ -123,7 +124,7 @@ impl Known {
             crate::mech::unlocks::system_open(state, crate::data::unlocks::System::Build);
         let mut facilities = Vec::new();
         for f in &c.facilities {
-            let built: Vec<u16> = cy
+            let built: Vec<Cell> = cy
                 .owned_tiles()
                 .filter(|&i| cy.facility_on(i) == Some(f.id.as_str()))
                 .collect();
@@ -133,8 +134,8 @@ impl Known {
                 facilities.push((f, built));
             }
         }
-        let mut plots: Vec<(String, Vec<Tag>, Vec<u16>)> = Vec::new();
-        let mut foes: Vec<(String, Vec<Tag>, Vec<Tag>, Vec<u16>)> = Vec::new();
+        let mut plots: Vec<(String, Vec<Tag>, Vec<Cell>)> = Vec::new();
+        let mut foes: Vec<(String, Vec<Tag>, Vec<Tag>, Vec<Cell>)> = Vec::new();
         for (i, t) in cy.tiles() {
             if !t.revealed() {
                 continue;
@@ -194,7 +195,7 @@ impl Known {
     }
 }
 
-fn labels(tiles: &[u16]) -> String {
+fn labels(tiles: &[Cell]) -> String {
     tiles
         .iter()
         .map(|&i| board::said(i))
@@ -225,7 +226,7 @@ fn facility_name(id: &str) -> String {
         .unwrap_or_else(|| id.to_string())
 }
 
-fn plot_carrier(former: &str, tiles: &[u16]) -> Carrier {
+fn plot_carrier(former: &str, tiles: &[Cell]) -> Carrier {
     carrier(
         "plot",
         t!("glossary.link.plot", name = facility_name(former)),
@@ -602,7 +603,7 @@ pub fn tiles(state: &GameState, k: &Known) -> Vec<TileInfo> {
 fn tile_row(state: &GameState, r: &ReactionDef, with: With) -> TileRow {
     let cy = &state.cycle;
     let v = row_view(state, r);
-    let near_name = |n: u16| cy.facility_on(n).map(facility_name).unwrap_or_default();
+    let near_name = |n: Cell| cy.facility_on(n).map(facility_name).unwrap_or_default();
     let (with, tile) = match with {
         With::Plot => (t!("glossary.tile.with_plot"), None),
         With::Near { tile, gets: true } => (

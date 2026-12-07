@@ -9,6 +9,7 @@
 //!
 //! 只在有待选的牌时算，不进视图（客户端单独取，像本局套路）。
 
+use crate::kernel::geom::Cell;
 use serde::Serialize;
 
 use crate::data::board;
@@ -202,7 +203,7 @@ pub struct SquadImpact {
     pub squad: u32,
     /// 拿来比的那一仗打哪一格。
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub tile: Option<u16>,
+    pub tile: Option<Cell>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub before: Option<Fight>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -245,14 +246,14 @@ pub fn research(state: &GameState) -> Vec<OfferImpact> {
     if cy.research_offers.is_empty() {
         return vec![];
     }
-    let fight = |st: &GameState, tile: u16, party: &[UnitSpec]| {
+    let fight = |st: &GameState, tile: Cell, party: &[UnitSpec]| {
         Fight::of(&battle::simulate(&routes::route_battle(
             st, party, tile, false,
         )))
     };
     // Each squad's fight and how it goes now. Of several candidates (the squad has nothing set),
     // the hardest: the next wall, where a doctrine shows.
-    let mut squads: Vec<(u32, Option<u16>, Vec<UnitSpec>)> = Vec::new();
+    let mut squads: Vec<(u32, Option<Cell>, Vec<UnitSpec>)> = Vec::new();
     let mut before: Vec<Option<Fight>> = Vec::new();
     for s in cy.manned_squads() {
         let party: Vec<UnitSpec> = cy
@@ -364,12 +365,12 @@ fn combos(r: &routine::Routines, id: &str) -> Vec<Combo> {
 }
 
 /// 一格挨着自己没告急的地（出击 1 趟一步就到）。
-fn next_door(cy: &crate::mech::state::Cycle, i: u16) -> bool {
+fn next_door(cy: &crate::mech::state::Cycle, i: Cell) -> bool {
     !cy.is_owned(i) && board::neighbors(i).any(|n| cy.is_owned(n) && !cy.is_alert(n))
 }
 
 /// 一格眼下有没有仗可打：没清掉、看得见、有敌人。
-fn fightable(state: &GameState, i: u16) -> bool {
+fn fightable(state: &GameState, i: Cell) -> bool {
     let cy = &state.cycle;
     let t = cy.tile(i);
     !routes::cleared(cy, i) && t.revealed() && !t.waves.is_empty()
@@ -377,7 +378,7 @@ fn fightable(state: &GameState, i: u16) -> bool {
 
 /// 小队 `squad` 眼下可能要打的仗在哪几格（见文件头）：路线是一格；什么都没定时是领地
 /// 边上派得出去的每一格（`research` 取其中最难的一场）；再没有就是上一趟打的最后一格。
-pub fn targets(state: &GameState, squad: u32) -> Vec<u16> {
+pub fn targets(state: &GameState, squad: u32) -> Vec<Cell> {
     let cy = &state.cycle;
     let Some(s) = cy.squad(squad) else {
         return vec![];
@@ -394,7 +395,7 @@ pub fn targets(state: &GameState, squad: u32) -> Vec<u16> {
             return vec![t];
         }
     }
-    let next: Vec<u16> = board::all()
+    let next: Vec<Cell> = board::all()
         .filter(|&i| fightable(state, i) && next_door(cy, i))
         .collect();
     if !next.is_empty() {

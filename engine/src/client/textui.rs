@@ -12,6 +12,7 @@ use crate::data::board::{self};
 use crate::data::refs::RefKind;
 use crate::data::unlocks::System;
 use crate::data::{content, Act, Cond, Gambit, Res, ResRole, Stat, Tag, Target};
+use crate::kernel::geom::Cell;
 use crate::mech::battle::report::Outcome;
 use crate::mech::intent::Command;
 use crate::mech::state::{Dial, GameState, MapMode, Phase};
@@ -441,7 +442,7 @@ fn row(front: bool) -> String {
 }
 
 /// "G7" → tile index.
-pub fn parse_label(s: &str) -> Option<u16> {
+pub fn parse_label(s: &str) -> Option<Cell> {
     let s = s.trim();
     let mut ch = s.chars();
     let col = ch.next()?.to_ascii_uppercase();
@@ -2342,7 +2343,7 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
     }
     // 守城时入场：接下来几次来潮打到的格子，各有哪些建筑入场。
     if v.tide.is_open() {
-        let mut seen: Vec<u16> = Vec::new();
+        let mut seen: Vec<Cell> = Vec::new();
         for x in TideView::attacks(&v.tide) {
             if seen.contains(&x.tile) || seen.len() >= 4 {
                 continue;
@@ -3748,7 +3749,7 @@ fn term_text(e: &mut Engine, q: &str) -> String {
     if let Some((kind, id)) = ref_query(q) {
         if kind == crate::data::refs::RefKind::Tile {
             if let Some(i) = id
-                .parse::<u16>()
+                .parse::<Cell>()
                 .ok()
                 .filter(|i| (*i as usize) < board::tiles())
             {
@@ -3910,7 +3911,7 @@ fn foes_of(tv: &crate::client::view::TileView) -> String {
     }
 }
 
-fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
+fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<Cell>, String)> {
     let v = e.view();
     let mut targets: Vec<_> = v
         .tiles
@@ -3928,7 +3929,7 @@ fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
     // A fixed map's hardest tile in sight (the gate) is always offered too: the hints send the
     // player there to see why the squad stops.
     let extra = targets.last().copied().filter(|_| v.bounds.is_some());
-    let mut picks: Vec<(i32, u16)> = targets
+    let mut picks: Vec<(i32, Cell)> = targets
         .iter()
         .filter(|x| Some(**x) != extra)
         .take(10)
@@ -3947,7 +3948,7 @@ fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
         .operatives
         .iter()
         .any(|o| members.contains(&o.id) && !o.health.carried.is_empty());
-    let medical: Vec<u16> = if carrying {
+    let medical: Vec<Cell> = if carrying {
         v.tiles
             .iter()
             .filter(|x| x.owned && crate::mech::medic::route_heal(&e.state.cycle, x.i).is_some())
@@ -3957,7 +3958,7 @@ fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
         Vec::new()
     };
     let mut out = vec![];
-    let mut seen: std::collections::BTreeSet<Vec<u16>> = Default::default();
+    let mut seen: std::collections::BTreeSet<Vec<Cell>> = Default::default();
     for (ring, tile) in picks.iter() {
         let last = Some((*ring, *tile)) == extra;
         if out.len() >= 4 && !last {
@@ -3965,7 +3966,7 @@ fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
         }
         let tv = &v.tiles[*tile as usize];
         let foes = foes_of(tv);
-        let mut best: Option<(Vec<u16>, SortiePreview)> = None;
+        let mut best: Option<(Vec<Cell>, SortiePreview)> = None;
         // 环线 first (no way back to walk), when the squad gets round it whole.
         let rings = crate::mech::routes::rings(&e.state.cycle, *tile);
         let ringed = rings.len();
@@ -4049,8 +4050,8 @@ fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
 
 /// A route that sets out from `start` (ground of ours), keeps to ground of ours and ends on
 /// `target`: the shortest such way, or `None`.
-fn via_owned(v: &View, start: u16, target: u16) -> Option<Vec<u16>> {
-    let mut prev: std::collections::BTreeMap<u16, u16> = Default::default();
+fn via_owned(v: &View, start: Cell, target: Cell) -> Option<Vec<Cell>> {
+    let mut prev: std::collections::BTreeMap<Cell, Cell> = Default::default();
     let mut seen = vec![start];
     let mut k = 0;
     while k < seen.len() {
@@ -4252,22 +4253,22 @@ fn chain_text(p: &SortiePreview) -> String {
 /// 出击 1 趟 targets for a squad, nearest first, with the preview: tiles with enemies next to the
 /// territory (a one-tile trip), then tiles further out whose way the engine fills in (the fixed
 /// map's goals first, then fewest fights on the way). Each is the anchors to send and the label.
-fn once_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
+fn once_options(e: &mut Engine, squad: u32) -> Vec<(Vec<Cell>, String)> {
     let v = e.view();
     let goals = crate::mech::script::goal_tiles(&e.state);
     // Tiles next to the territory with enemies: the ones not claimable yet first, then claimable
     // ones (fighting there again still brings loot, which pays for the next claim), and walls
     // (a fight the squad would turn down) last.
-    let mut near: Vec<(bool, bool, i32, u16)> = vec![];
+    let mut near: Vec<(bool, bool, i32, Cell)> = vec![];
     // Further out: goals first, then fewest fights, then the shortest way.
-    let mut far: Vec<(bool, usize, usize, u16)> = vec![];
-    let candidates: Vec<u16> = v
+    let mut far: Vec<(bool, usize, usize, Cell)> = vec![];
+    let candidates: Vec<Cell> = v
         .tiles
         .iter()
         .filter(|x| x.revealed && !x.owned && x.terrain != "barrier" && !x.enemies.is_empty())
         .map(|x| x.i)
         .collect();
-    let mut previews: std::collections::BTreeMap<u16, SortiePreview> = Default::default();
+    let mut previews: std::collections::BTreeMap<Cell, SortiePreview> = Default::default();
     for i in candidates {
         let next_door = board::neighbors(i).any(|n| {
             let t = &v.tiles[n as usize];
@@ -4321,7 +4322,7 @@ fn once_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
                 .take(FAR_SHOWN)
                 .map(|(_, _, _, tile)| (false, v.tiles[tile as usize].ring, tile)),
         );
-    let picks: Vec<(bool, i32, u16)> = picks.collect();
+    let picks: Vec<(bool, i32, Cell)> = picks.collect();
     for (wall, ring, tile) in picks {
         if !previews.contains_key(&tile) {
             let p = e.preview_sortie(squad, &[tile], false);
@@ -4385,7 +4386,7 @@ const DISPATCH_SHOWN: usize = 6;
 /// Most 出击 1 趟 targets further out listed per squad.
 const FAR_SHOWN: usize = 4;
 
-fn labels(tiles: &[u16]) -> String {
+fn labels(tiles: &[Cell]) -> String {
     tiles
         .iter()
         .map(|x| board::label(*x))
@@ -4613,7 +4614,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         });
     }
     // Garrisons for tiles the forecast says will fall.
-    let mut lost: Vec<u16> = v
+    let mut lost: Vec<Cell> = v
         .tide
         .iter()
         .filter(|x| !x.held && !x.skipped)
@@ -5296,7 +5297,7 @@ fn kit_items(m: &mut Vec<Item>, e: &Engine, sk: &crate::mech::skirmish::Skirmish
             continue;
         };
         let name = Res::get(id).name();
-        let mut cells: Vec<u16> = Vec::new();
+        let mut cells: Vec<Cell> = Vec::new();
         match &def.effect {
             KitUse::Heal { hp } => {
                 if hurt {
@@ -5322,12 +5323,12 @@ fn kit_items(m: &mut Vec<Item>, e: &Engine, sk: &crate::mech::skirmish::Skirmish
             }
             KitUse::Fire { .. } | KitUse::Watch { .. } | KitUse::Tent { .. } => {
                 // 据点里先挑外壳里的一格（摆进屋里才算家具）。
-                let rooms: Vec<u16> = sk
+                let rooms: Vec<Cell> = sk
                     .shells
                     .iter()
                     .flat_map(|s| crate::mech::skirmish::shell_cells(map, s))
                     .collect();
-                let free: Vec<u16> = g
+                let free: Vec<Cell> = g
                     .neighbors(at)
                     .filter(|&c| {
                         map.ground(c) != crate::data::skirmish::Ground::Wall
@@ -5348,7 +5349,7 @@ fn kit_items(m: &mut Vec<Item>, e: &Engine, sk: &crate::mech::skirmish::Skirmish
             KitUse::Wall {} | KitUse::Mine { .. } => {
                 if let Some((_, goal)) = crate::mech::skirmish::nearest(map, sk) {
                     if let Ok(p) = crate::mech::skirmish::path_to(map, sk, goal) {
-                        cells.extend(p.first().map(|&c| c as u16));
+                        cells.extend(p.first().map(|&c| c as Cell));
                     }
                 }
             }
@@ -5674,8 +5675,8 @@ fn skirmish_items(m: &mut Vec<Item>, e: &Engine, sk: &crate::mech::skirmish::Ski
 /// How much a building suits a plot for the tide forecast: one that acts on the defenders near it
 /// (`defence`) wants the tile the tide comes for (2) or one within its reach (1); a defence
 /// building that only adds posts wants another plot of that tile's district (1).
-fn tide_pref(e: &Engine, v: &View, def: &crate::data::FacilityDef, tile: u16) -> i32 {
-    let targets: Vec<u16> = v.tide.iter().map(|x| x.tile).collect();
+fn tide_pref(e: &Engine, v: &View, def: &crate::data::FacilityDef, tile: Cell) -> i32 {
+    let targets: Vec<Cell> = v.tide.iter().map(|x| x.tile).collect();
     if targets.is_empty() {
         return 0;
     }
@@ -5696,8 +5697,8 @@ fn tide_pref(e: &Engine, v: &View, def: &crate::data::FacilityDef, tile: u16) ->
 
 /// The 邻格联动 (basis points) a building of `def` would get on `tile` from what stands on its
 /// four sides now.
-fn link_gain(e: &Engine, v: &View, def: &crate::data::FacilityDef, tile: u16) -> i32 {
-    let near = |n: u16| {
+fn link_gain(e: &Engine, v: &View, def: &crate::data::FacilityDef, tile: Cell) -> i32 {
+    let near = |n: Cell| {
         let x = &v.tiles[n as usize];
         content().def(x.usage_id()).filter(|_| x.owned)
     };

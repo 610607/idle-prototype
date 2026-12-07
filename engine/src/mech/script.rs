@@ -10,6 +10,7 @@
 
 use crate::data::maps::{hint_key, MapDef, ScriptEntry};
 use crate::data::{condition::Condition, content};
+use crate::kernel::geom::Cell;
 use crate::mech::operative::{self, Origin};
 use crate::mech::state::{EventKind, GameState, PlannedTide, Script};
 use crate::txt;
@@ -25,7 +26,7 @@ fn map_of(state: &GameState) -> Option<&'static MapDef> {
 
 /// The fixed map's goal tiles: those its script waits to see won (the gate, the nest), in script
 /// order. None on a random map.
-pub fn goal_tiles(state: &GameState) -> Vec<u16> {
+pub fn goal_tiles(state: &GameState) -> Vec<Cell> {
     use crate::data::condition::{Qty, Reading};
     let Some(m) = map_of(state) else {
         return vec![];
@@ -234,7 +235,7 @@ pub struct Goal {
     /// 文字 key（`map.<地图>.goal.<条目>`）。
     pub key: String,
     /// 卡住时在地图上指的格子。
-    pub tile: Option<u16>,
+    pub tile: Option<Cell>,
     /// 它从什么时候开着：它的 `after` 和表上排在它前面的目标里最晚送出的那一刻，都没有就是
     /// 这一轮开始的时刻。只看送出的时刻，所以分段推进、存档往返都算出同一个数。
     pub since: i64,
@@ -314,7 +315,7 @@ pub fn tides(state: &mut GameState, calc: &crate::mech::economy::EconCalc, t: i6
     let Some(s) = state.cycle.script.as_ref() else {
         return;
     };
-    let mut due: Vec<u16> = s
+    let mut due: Vec<Cell> = s
         .tides
         .iter()
         .filter(|x| x.at == t)

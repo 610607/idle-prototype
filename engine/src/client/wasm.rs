@@ -2,6 +2,7 @@
 //! and speaks JSON strings. Times cross the boundary as `f64` seconds (JS numbers), not BigInt.
 
 use crate::client::api::Engine;
+use crate::kernel::geom::Cell;
 use crate::mech::intent::Command;
 use wasm_bindgen::prelude::*;
 
@@ -111,16 +112,16 @@ impl WasmEngine {
         self.inner.report_diagnosis_json(id)
     }
 
-    pub fn trip_battle(&self, squad: u32, tile: u16) -> String {
+    pub fn trip_battle(&self, squad: u32, tile: Cell) -> String {
         self.inner.json(|e| e.trip_battle(squad, tile))
     }
 
-    pub fn garrison_options(&self, tile: u16) -> String {
+    pub fn garrison_options(&self, tile: Cell) -> String {
         self.inner.json(|e| e.garrison_options(tile))
     }
 
     /// `op`: -1 = current setup, 0 = nobody, otherwise an operative id.
-    pub fn preview_surge(&self, tile: u16, op: i32) -> String {
+    pub fn preview_surge(&self, tile: Cell, op: i32) -> String {
         let choice = match op {
             -1 => None,
             0 => Some(None),
@@ -132,13 +133,13 @@ impl WasmEngine {
     /// 出击预演 (`Engine::preview_sortie`), as JSON. `anchors_json` is the anchors as a JSON
     /// array of tile indices.
     pub fn preview_sortie(&self, squad: u32, anchors_json: &str, repeat: bool) -> String {
-        let anchors: Vec<u16> = serde_json::from_str(anchors_json).unwrap_or_default();
+        let anchors: Vec<Cell> = serde_json::from_str(anchors_json).unwrap_or_default();
         self.inner
             .json(|e| e.preview_sortie(squad, &anchors, repeat))
     }
 
     /// 小地图走路预演 (`Engine::preview_walk`), as JSON.
-    pub fn preview_walk(&self, cell: u16) -> String {
+    pub fn preview_walk(&self, cell: Cell) -> String {
         self.inner.json(|e| e.preview_walk(cell))
     }
 
@@ -148,12 +149,12 @@ impl WasmEngine {
     }
 
     /// 小地图走一趟路上每一仗的战报 (`Engine::walk_fights`), as JSON.
-    pub fn walk_fights(&self, cell: u16) -> String {
+    pub fn walk_fights(&self, cell: Cell) -> String {
         self.inner.json(|e| e.walk_fights(cell))
     }
 
     /// 小地图走一趟以后的样子 (`Engine::walk_after`), as JSON (`null` when it cannot go).
-    pub fn walk_after(&self, cell: u16) -> String {
+    pub fn walk_after(&self, cell: Cell) -> String {
         self.inner.json(|e| e.walk_after(cell))
     }
 

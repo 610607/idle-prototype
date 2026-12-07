@@ -16,6 +16,7 @@ use crate::data::content;
 use crate::data::defs::EntityDef;
 use crate::data::sentence::{Check, Outcome, Sentence, Who};
 use crate::kernel::entity::EntityId;
+use crate::kernel::geom::Cell;
 use crate::mech::query::{role, TILE_BASE};
 use crate::mech::state::Cycle;
 
@@ -106,7 +107,7 @@ fn busy(cy: &Cycle, id: EntityId) -> bool {
             .get(owner)
             .and_then(|e| e.state.squad.as_deref())
             .is_some_and(|sq| sq.trip.is_some()),
-        role::SITE | role::GUARD => cy.is_alert((owner.0 - TILE_BASE) as u16),
+        role::SITE | role::GUARD => cy.is_alert((owner.0 - TILE_BASE) as Cell),
         _ => false,
     }
 }

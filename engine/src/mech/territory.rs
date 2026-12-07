@@ -4,6 +4,7 @@
 use crate::data::board;
 use crate::data::hooks;
 use crate::data::{balance, content};
+use crate::kernel::geom::Cell;
 use crate::mech::battle;
 use crate::mech::battle::report::BattleKind;
 use crate::mech::economy;
@@ -78,7 +79,7 @@ pub fn auto_claim(state: &mut GameState) {
 
 /// 自动占格肯占这一格吗：城区、不是飞地（飞地归玩家拿主意）、占了边境不变长。是的话给出占前
 /// 占后的边境长度。
-fn auto_claimable(state: &GameState, tile: u16) -> Option<(usize, usize)> {
+fn auto_claimable(state: &GameState, tile: Cell) -> Option<(usize, usize)> {
     if crate::mech::cost::enclave_bp(&state.cycle, tile).is_some() {
         return None;
     }
@@ -119,7 +120,7 @@ pub fn auto_counter(state: &mut GameState) {
 }
 
 /// Claim `tile`, then station `guard` there.
-pub fn claim_with(state: &mut GameState, tile: u16, guard: Option<u32>) -> ActResult {
+pub fn claim_with(state: &mut GameState, tile: Cell, guard: Option<u32>) -> ActResult {
     if let Some(op) = guard {
         if state.op(op).is_none() {
             return Err(t!("err.no_op"));
@@ -133,7 +134,7 @@ pub fn claim_with(state: &mut GameState, tile: u16, guard: Option<u32>) -> ActRe
     }
 }
 
-pub fn claim(state: &mut GameState, tile: u16) -> ActResult {
+pub fn claim(state: &mut GameState, tile: Cell) -> ActResult {
     let i = tile as usize;
     let t = state
         .cycle
@@ -151,7 +152,7 @@ pub fn claim(state: &mut GameState, tile: u16) -> ActResult {
     crate::mech::cost::spend_with_shortfall(state, &price)?;
     {
         state.cycle.annex(tile);
-        let t = state.cycle.tile_mut(i as u16);
+        let t = state.cycle.tile_mut(i as Cell);
         t.warden = balance().warden_max;
         t.set_revealed(true);
         t.ever_owned = true;
@@ -258,7 +259,7 @@ fn check_contiguity(state: &mut GameState) {
 }
 
 /// Give up a tile. A facility on it goes back to the depot; homes come back with the tile.
-pub fn abandon(state: &mut GameState, tile: u16) -> ActResult {
+pub fn abandon(state: &mut GameState, tile: Cell) -> ActResult {
     let i = tile as usize;
     let t = state
         .cycle
@@ -276,7 +277,7 @@ pub fn abandon(state: &mut GameState, tile: u16) -> ActResult {
     }
     {
         state.cycle.cede(tile);
-        let t = state.cycle.tile_mut(i as u16);
+        let t = state.cycle.tile_mut(i as Cell);
         t.warden = 0;
     }
     // Buildings are things you keep: a facility goes back to the depot, to be set down
@@ -302,7 +303,7 @@ pub fn abandon(state: &mut GameState, tile: u16) -> ActResult {
     Ok(())
 }
 
-pub fn counter(state: &mut GameState, tile: u16) -> ActResult {
+pub fn counter(state: &mut GameState, tile: Cell) -> ActResult {
     let b = balance();
     state
         .cycle
@@ -363,7 +364,7 @@ pub fn counter(state: &mut GameState, tile: u16) -> ActResult {
     }
 }
 
-pub fn set_dial(state: &mut GameState, tile: u16, dial: Dial) -> ActResult {
+pub fn set_dial(state: &mut GameState, tile: Cell, dial: Dial) -> ActResult {
     let held = state.cycle.tile_opt(tile).is_some() && state.cycle.is_owned(tile);
     let t = state
         .cycle

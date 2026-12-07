@@ -26,6 +26,7 @@ use crate::data::Tag;
 use crate::data::{balance, content};
 use crate::kernel::cols::Row;
 use crate::kernel::entity::EntityId;
+use crate::kernel::geom::Cell;
 use crate::mech::battle;
 use crate::mech::battle::report::UnitSpec;
 use crate::mech::battle::report::{BattleInput, BattleReport};
@@ -163,18 +164,18 @@ impl Skirmish {
     }
 
     /// 第 `k` 组站的格子（会走的组按走到的算）。
-    pub fn pos(&self, k: usize) -> u16 {
+    pub fn pos(&self, k: usize) -> Cell {
         self.crew.cast.at(Row(k as u32)).unwrap_or(0)
     }
 
     /// 第 `k` 组走到 `c`。
-    pub fn set_pos(&mut self, k: usize, c: u16) {
+    pub fn set_pos(&mut self, k: usize, c: Cell) {
         self.crew.cast.put(Row(k as u32), Some(c));
         self.stir(k);
     }
 
     /// 第 `k` 组听见哪一格打起来了。
-    pub fn heard(&self, k: usize) -> Option<u16> {
+    pub fn heard(&self, k: usize) -> Option<Cell> {
         if k < self.crew.len() {
             self.crew.heard.get(Row(k as u32))
         } else {
@@ -257,7 +258,7 @@ pub fn group_faction(map: &SkirmishDef, k: usize) -> Option<Tag> {
 }
 
 /// 第 `c` 格现在是什么地形：扔下的毒瓶还在冒的（这一格和旁边四格）先算，再按地图写的字。
-pub fn terrain_at(map: &SkirmishDef, sk: &Skirmish, c: u16) -> Option<&'static TerrainDef> {
+pub fn terrain_at(map: &SkirmishDef, sk: &Skirmish, c: Cell) -> Option<&'static TerrainDef> {
     let cn = content();
     let g = map.grid();
     for m in sk.marks.iter().filter(|m| active(sk, m.until)) {
@@ -286,7 +287,7 @@ pub fn mark_on(sk: &Skirmish, m: &Dropped) -> bool {
 }
 
 /// 这一格上的营地建筑（路障、篝火、瞭望台、医疗帐篷）。
-pub fn camp_at(sk: &Skirmish, c: u16) -> Option<&'static KitUse> {
+pub fn camp_at(sk: &Skirmish, c: Cell) -> Option<&'static KitUse> {
     let cn = content();
     sk.marks
         .iter()
@@ -296,7 +297,7 @@ pub fn camp_at(sk: &Skirmish, c: u16) -> Option<&'static KitUse> {
 }
 
 /// 这一格放了路障，谁也走不过去。
-pub fn barred(sk: &Skirmish, c: u16) -> bool {
+pub fn barred(sk: &Skirmish, c: Cell) -> bool {
     !sk.marks.is_empty() && matches!(camp_at(sk, c), Some(KitUse::Wall {}))
 }
 
@@ -310,8 +311,8 @@ fn active(sk: &Skirmish, until: u32) -> bool {
 pub fn ground_tags(
     map: &SkirmishDef,
     sk: &Skirmish,
-    ours: u16,
-    theirs: u16,
+    ours: Cell,
+    theirs: Cell,
 ) -> (Vec<(Tag, i32)>, Vec<(Tag, i32)>) {
     let a = terrain_at(map, sk, ours);
     let b = terrain_at(map, sk, theirs);
@@ -337,8 +338,8 @@ pub fn ground_tags(
 fn mines(
     map: &SkirmishDef,
     sk: &mut Skirmish,
-    ours: u16,
-    theirs: u16,
+    ours: Cell,
+    theirs: Cell,
 ) -> (Vec<(Tag, i32)>, Vec<(Tag, i32)>) {
     let g = map.grid();
     let cn = content();
@@ -435,13 +436,13 @@ fn standing(party: &[Member]) -> Vec<UnitSpec> {
 
 /// 小队站在 `cell` 时接上的组，按波的先后：挨着的组里离得最近（再按写的先后）的打头，然后是
 /// 挨着的其余组和警戒范围罩着这一格的组，按（距离、写的先后）。没有挨着的组就是空的。
-pub fn engaged(map: &SkirmishDef, alive: &[bool], cell: u16) -> Vec<u16> {
+pub fn engaged(map: &SkirmishDef, alive: &[bool], cell: Cell) -> Vec<u16> {
     engaged_by(map, alive, |k| map.cell(k), cell)
 }
 
 /// [`engaged`]，各组站在这一趟它们现在的格子上（会走的组走过以后）；和小队不敌对的组
 /// （阵营关系表里友好或中立，比如镇上的人）不算。
-pub fn contact(map: &SkirmishDef, sk: &Skirmish, cell: u16) -> Vec<u16> {
+pub fn contact(map: &SkirmishDef, sk: &Skirmish, cell: Cell) -> Vec<u16> {
     let live: Vec<bool> = (0..map.groups.len())
         .map(|k| sk.alive(k) && foe(map, sk, k))
         .collect();
@@ -487,13 +488,13 @@ pub fn group_reach(state: &GameState, map: &SkirmishDef, sk: &Skirmish, k: usize
 }
 
 /// 从 `a` 到 `b` 的直线上（不算两头）没有墙和路障挡着（`rules::space::sight`，两头换过来一样）。
-pub fn clear_line(map: &SkirmishDef, sk: &Skirmish, a: u16, b: u16) -> bool {
-    let walls = sight::Walls(|c: u16| map.ground(c) == Ground::Wall || barred(sk, c));
+pub fn clear_line(map: &SkirmishDef, sk: &Skirmish, a: Cell, b: Cell) -> bool {
+    let walls = sight::Walls(|c: Cell| map.ground(c) == Ground::Wall || barred(sk, c));
     sight::clear(map.grid(), a, b, &walls)
 }
 
 /// 射得到小队站的 `cell` 的敌对组（有远程、在射程里、中间没墙挡），按（距离、写的先后）。
-pub fn shot(state: &GameState, map: &SkirmishDef, sk: &Skirmish, cell: u16) -> Vec<u16> {
+pub fn shot(state: &GameState, map: &SkirmishDef, sk: &Skirmish, cell: Cell) -> Vec<u16> {
     let g = map.grid();
     let mut out: Vec<(i32, u16)> = (0..map.groups.len())
         .filter(|&k| sk.alive(k) && foe(map, sk, k) && !stunned(sk, k))
@@ -509,7 +510,7 @@ pub fn shot(state: &GameState, map: &SkirmishDef, sk: &Skirmish, cell: u16) -> V
 }
 
 /// 小队站在 `cell` 时要打的组：挨上的（[`contact`]），没挨上就是射得到这一格的（[`shot`]）。
-pub fn engage(state: &GameState, map: &SkirmishDef, sk: &Skirmish, cell: u16) -> Vec<u16> {
+pub fn engage(state: &GameState, map: &SkirmishDef, sk: &Skirmish, cell: Cell) -> Vec<u16> {
     let groups = contact(map, sk, cell);
     if groups.is_empty() {
         shot(state, map, sk, cell)
@@ -532,7 +533,7 @@ pub fn can_shoot(state: &GameState, map: &SkirmishDef, sk: &Skirmish, k: usize) 
 
 /// 第 `k` 组走到小队 `at` 旁边要几回合（开打时还差几回合贴身）：最短路（墙、路障走不进），快的一
 /// 回合两格、慢的两回合一格；已经挨着是 0，走不到或太远按 `balance.closing_max`。
-fn closing(map: &SkirmishDef, sk: &Skirmish, at: u16, k: usize) -> u8 {
+fn closing(map: &SkirmishDef, sk: &Skirmish, at: Cell, k: usize) -> u8 {
     let g = map.grid();
     let max = crate::data::balance().closing_max;
     let Some(from) = group_at(map, sk, k) else {
@@ -545,8 +546,9 @@ fn closing(map: &SkirmishDef, sk: &Skirmish, at: u16, k: usize) -> u8 {
     let steps = if g.manhattan(from, at) <= 1 {
         Some(0)
     } else {
-        let (tree, hit) =
-            space::breadth(&floor, from as usize, |v, _| g.manhattan(v as u16, at) <= 1);
+        let (tree, hit) = space::breadth(&floor, from as usize, |v, _| {
+            g.manhattan(v as Cell, at) <= 1
+        });
         hit.and_then(|v| tree.depth(v)).map(|d| d as usize)
     };
     let Some(d) = steps else { return max };
@@ -701,7 +703,7 @@ pub fn chat_text(
 }
 
 /// 建筑外壳 `sh` 占的格子（从左上角数 `w`×`h`）；定义没了或出了图是空的。
-pub fn shell_cells(map: &SkirmishDef, sh: &crate::mech::state::Shell) -> Vec<u16> {
+pub fn shell_cells(map: &SkirmishDef, sh: &crate::mech::state::Shell) -> Vec<Cell> {
     let Some(def) = content().stronghold.shells.iter().find(|d| d.id == sh.id) else {
         return Vec::new();
     };
@@ -711,14 +713,14 @@ pub fn shell_cells(map: &SkirmishDef, sh: &crate::mech::state::Shell) -> Vec<u16
         return Vec::new();
     }
     (0..def.h)
-        .flat_map(|dy| (0..def.w).map(move |dx| ((y0 + dy) * g.w + x0 + dx) as u16))
+        .flat_map(|dy| (0..def.w).map(move |dx| ((y0 + dy) * g.w + x0 + dx) as Cell))
         .collect()
 }
 
 /// 在左上角 `cell` 盖一个 `id` 外壳（[`Command::MissionBuild`](crate::mech::intent::Command::MissionBuild)，
 /// 只在能盖房子的图上）：占的格子都得是空地（不是墙和入口），没有人、敌人、营地道具，也不和别的外壳
 /// 重叠。不花步数；花的钱由调用的一方扣。
-pub fn build(map: &SkirmishDef, sk: &mut Skirmish, id: &str, cell: u16) -> Result<(), Refused> {
+pub fn build(map: &SkirmishDef, sk: &mut Skirmish, id: &str, cell: Cell) -> Result<(), Refused> {
     if sk.end.is_some() {
         return Err(Refused::Over);
     }
@@ -733,7 +735,7 @@ pub fn build(map: &SkirmishDef, sk: &mut Skirmish, id: &str, cell: u16) -> Resul
     if cells.is_empty() {
         return Err(Refused::NoWay);
     }
-    let taken: Vec<u16> = sk.shells.iter().flat_map(|s| shell_cells(map, s)).collect();
+    let taken: Vec<Cell> = sk.shells.iter().flat_map(|s| shell_cells(map, s)).collect();
     for &c in &cells {
         if map.ground(c) != Ground::Floor
             || sk.at == Some(c)
@@ -783,7 +785,7 @@ pub fn keep_yield(map: &SkirmishDef, sk: &Skirmish) -> crate::data::Resources {
 }
 
 /// 第 `k` 组现在站的格子。
-pub fn group_at(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<u16> {
+pub fn group_at(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<Cell> {
     if k < sk.crew.len() {
         sk.crew.cast.at(Row(k as u32))
     } else {
@@ -804,8 +806,8 @@ pub fn moving(map: &SkirmishDef) -> bool {
 fn engaged_by(
     map: &SkirmishDef,
     alive: &[bool],
-    at: impl Fn(usize) -> Option<u16>,
-    cell: u16,
+    at: impl Fn(usize) -> Option<Cell>,
+    cell: Cell,
 ) -> Vec<u16> {
     let g = map.grid();
     let mut near: Vec<(i32, u16)> = Vec::new();
@@ -856,7 +858,7 @@ fn engaged_by(
 fn floorplan<'a>(
     map: &'a SkirmishDef,
     sk: &'a Skirmish,
-) -> Floor<impl Fn(u16) -> Option<u32> + 'a> {
+) -> Floor<impl Fn(Cell) -> Option<u32> + 'a> {
     Floor::new(map.grid(), Steps::Four, move |v| {
         if map.ground(v) == Ground::Wall || barred(sk, v) {
             return None;
@@ -939,9 +941,9 @@ impl Walk<'_> {
 
 impl Walker<Skirmish> for Walk<'_> {
     fn enter(&mut self, sk: &mut Skirmish, to: usize) -> Flow {
-        sk.at = Some(to as u16);
+        sk.at = Some(to as Cell);
         sk.steps += 1;
-        let groups = engage(self.state, self.map, sk, to as u16);
+        let groups = engage(self.state, self.map, sk, to as Cell);
         if !groups.is_empty() {
             self.fight(sk, groups);
             return Flow::Halt;
@@ -1074,11 +1076,11 @@ pub fn tags_of(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Vec<Tag> {
 
 /// 第 `k` 组想去挨着的人（`GroupDef::seek`，按先后取第一种找得到的）：在警戒范围里、或者听说过
 /// 他得了这个标签（见闻，多远都去），现在还带着、还在的组站的格子。没写或没找到是 `None`。
-fn sought(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<Vec<u16>> {
+fn sought(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<Vec<Cell>> {
     let grp = &map.groups[k];
     let g = map.grid();
     grp.seek.iter().find_map(|want| {
-        let cells: Vec<u16> = (0..map.groups.len())
+        let cells: Vec<Cell> = (0..map.groups.len())
             .filter(|&j| {
                 j != k
                     && sk.alive(j)
@@ -1286,7 +1288,7 @@ fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize) {
     let n = map.groups.len();
     let g = map.grid();
     let sight = crate::data::balance().lore_sight;
-    let near = |c: u16| g.manhattan(c, pa) <= sight || g.manhattan(c, pb) <= sight;
+    let near = |c: Cell| g.manhattan(c, pa) <= sight || g.manhattan(c, pb) <= sight;
     let saw: Vec<bool> = (0..n)
         .map(|k| k == a || k == b || (sk.alive(k) && near(sk.pos(k))))
         .collect();
@@ -1312,7 +1314,7 @@ fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize) {
 pub fn light_mask(map: &SkirmishDef, sk: &Skirmish) -> Vec<bool> {
     let g = map.grid();
     let c = content();
-    let mut src: Vec<(u16, i32)> = g
+    let mut src: Vec<(Cell, i32)> = g
         .all()
         .filter_map(|i| {
             c.terrain(map.glyph(i))
@@ -1348,12 +1350,12 @@ impl Urgent for Line {
 struct Ctx<'a> {
     map: &'a SkirmishDef,
     lit: &'a [bool],
-    decoys: Vec<u16>,
+    decoys: Vec<Cell>,
 }
 
 impl Ctx<'_> {
     /// 第 `k` 组眼下做不做得成 `m`，做得成的话朝哪几格（空的是不用走向哪里）。
-    fn goals(&self, sk: &Skirmish, k: usize, m: Motive) -> Option<Vec<u16>> {
+    fn goals(&self, sk: &Skirmish, k: usize, m: Motive) -> Option<Vec<Cell>> {
         let grp = &self.map.groups[k];
         let here = sk.pos(k);
         let roused = sk.crew.roused.get(Row(k as u32));
@@ -1401,17 +1403,17 @@ impl<'a> Mind<'a> {
 impl Life for Mind<'_> {
     type Fact = u16;
     type Act = Motive;
-    type Target = u16;
+    type Target = Cell;
 
-    fn cast(&self) -> &Cast<u16, Motive, u16> {
+    fn cast(&self) -> &Cast<u16, Motive, Cell> {
         &self.sk.crew.cast
     }
 
-    fn cast_mut(&mut self) -> &mut Cast<u16, Motive, u16> {
+    fn cast_mut(&mut self) -> &mut Cast<u16, Motive, Cell> {
         &mut self.sk.crew.cast
     }
 
-    fn choose(&self, t: i64, who: Row, current: Option<u8>) -> Option<Commit<Motive, u16>> {
+    fn choose(&self, t: i64, who: Row, current: Option<u8>) -> Option<Commit<Motive, Cell>> {
         let ctx = self.ctx?;
         let k = who.idx();
         let table = &content().motives;
@@ -1428,7 +1430,7 @@ impl Life for Mind<'_> {
         );
         let first = agenda::pick(&scene, k, current).map(|h| Commit {
             act: h.row.1,
-            target: h.with.first().copied().unwrap_or(u16::MAX),
+            target: h.with.first().copied().unwrap_or(Cell::MAX),
             urgency: h.row.0,
             since: t,
         });
@@ -1437,8 +1439,8 @@ impl Life for Mind<'_> {
 }
 
 /// 第 `k` 组动一次（[`foes_act`] 里每组每回合一到两次）。返回它是不是这一下新被惊动。
-fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit_all: &[bool], k: usize, party: u16) -> bool {
-    let lit = |c: u16| lit_all[c as usize];
+fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit_all: &[bool], k: usize, party: Cell) -> bool {
+    let lit = |c: Cell| lit_all[c as usize];
     let g = map.grid();
     let n = map.groups.len();
     let grp = &map.groups[k];
@@ -1457,7 +1459,7 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit_all: &[bool], k: usize, pa
         sk.crew.heard.set(Row(k as u32), None);
     }
     // 诱饵还在的时候，带“追猎”的组朝最近的诱饵走，不追小队。
-    let decoys: Vec<u16> = if grp.act == Act::Hunt {
+    let decoys: Vec<Cell> = if grp.act == Act::Hunt {
         sk.marks
             .iter()
             .filter(|m| {
@@ -1554,7 +1556,7 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit_all: &[bool], k: usize, pa
         Some((Motive::Habit, _)) => {
             match grp.act {
                 Act::Wander => {
-                    let open: Vec<u16> = g
+                    let open: Vec<Cell> = g
                         .neighbors(here)
                         .filter(|&c| {
                             map.ground(c) != Ground::Wall
@@ -1568,7 +1570,7 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit_all: &[bool], k: usize, pa
                     open.get(pick).copied()
                 }
                 Act::Prey => {
-                    let prey: Vec<u16> = (0..n)
+                    let prey: Vec<Cell> = (0..n)
                         .filter(|&j| {
                             j != k
                                 && sk.alive(j)
@@ -1592,7 +1594,7 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit_all: &[bool], k: usize, pa
                     }
                 }
                 Act::Swarm => {
-                    let kin: Vec<u16> = (0..n)
+                    let kin: Vec<Cell> = (0..n)
                         .filter(|&j| {
                             j != k
                                 && sk.alive(j)
@@ -1633,7 +1635,7 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit_all: &[bool], k: usize, pa
 
 /// 性格标签给没被惊动的组的去处：好奇的去看最近的地上的道具或建筑，跟随的去挨着最近的同阵营
 /// 队伍（离它不超过警戒范围）。没有这两个标签、或者没有可去的地方时是 `None`，照行为标签走。
-fn curious_or_follow(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<Vec<u16>> {
+fn curious_or_follow(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<Vec<Cell>> {
     let grp = &map.groups[k];
     let g = map.grid();
     let here = sk.pos(k);
@@ -1664,7 +1666,7 @@ fn curious_or_follow(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<Vec<u
 /// 在 `at` 打起来了：没被惊动、带“追猎”或“掠食”的组，声音绕过墙和路障传到它那里不超过警戒范围
 /// 加 `small_map_noise_reach` 步的，下一回合起朝这一格走（`except` 是打的那几组）。声音按
 /// `rules::space::reach` 在“墙进不去”的图上扩散，所以隔着墙要绕路，绕不过去就听不见。
-fn noise(map: &SkirmishDef, sk: &mut Skirmish, at: u16, except: &[u16]) {
+fn noise(map: &SkirmishDef, sk: &mut Skirmish, at: Cell, except: &[u16]) {
     let g = map.grid();
     let reach = balance().small_map_noise_reach;
     let far = map.groups.iter().map(|grp| grp.alert).max().unwrap_or(0) + reach;
@@ -1768,10 +1770,10 @@ pub fn brawl(state: &GameState, map: &SkirmishDef, sk: &mut Skirmish, a: usize, 
 fn first_step(
     map: &SkirmishDef,
     sk: &Skirmish,
-    lit: impl Fn(u16) -> bool,
+    lit: impl Fn(Cell) -> bool,
     k: usize,
-    goal: impl Fn(u16) -> bool,
-) -> Option<u16> {
+    goal: impl Fn(Cell) -> bool,
+) -> Option<Cell> {
     step_toward(map, sk, lit, k, goal, None)
 }
 
@@ -1780,11 +1782,11 @@ fn first_step(
 fn step_toward(
     map: &SkirmishDef,
     sk: &Skirmish,
-    lit: impl Fn(u16) -> bool,
+    lit: impl Fn(Cell) -> bool,
     k: usize,
-    goal: impl Fn(u16) -> bool,
-    toward: Option<u16>,
-) -> Option<u16> {
+    goal: impl Fn(Cell) -> bool,
+    toward: Option<Cell>,
+) -> Option<Cell> {
     let g = map.grid();
     let from = sk.pos(k);
     if goal(from) {
@@ -1792,7 +1794,7 @@ fn step_toward(
     }
     // 怕光的组不走进亮格（站在亮处往外退时除外：那时找的就是暗格）。
     let fear = map.groups[k].has(Mod::Lightfear) && !lit(from);
-    let blocked = |c: u16| {
+    let blocked = |c: Cell| {
         map.ground(c) == Ground::Wall
             || barred(sk, c)
             || sk.at == Some(c)
@@ -1801,9 +1803,9 @@ fn step_toward(
     };
     let floor = Floor::new(g, Steps::Four, |c| (!blocked(c)).then_some(1));
     // 走不到时退而求其次的那一格：（离 `toward` 多远，第几层，格子编号）最小的。
-    let mut best: Option<(i32, u32, u16)> = toward.map(|t| (g.manhattan(from, t), 0, from));
+    let mut best: Option<(i32, u32, Cell)> = toward.map(|t| (g.manhattan(from, t), 0, from));
     let (tree, hit) = space::breadth(&floor, from as usize, |v, depth| {
-        let v = v as u16;
+        let v = v as Cell;
         if goal(v) {
             return true;
         }
@@ -1815,9 +1817,9 @@ fn step_toward(
         }
         false
     });
-    let first = |v: u16| tree.first_step(v as usize).map(|c| c as u16);
+    let first = |v: Cell| tree.first_step(v as usize).map(|c| c as Cell);
     match hit {
-        Some(v) => first(v as u16),
+        Some(v) => first(v as Cell),
         None => best.filter(|b| b.2 != from).and_then(|b| first(b.2)),
     }
 }
@@ -1828,12 +1830,12 @@ impl Leap<Skirmish> for Walk<'_> {
         !moving(self.map)
             && path
                 .iter()
-                .all(|&c| engage(self.state, self.map, sk, c as u16).is_empty())
+                .all(|&c| engage(self.state, self.map, sk, c as Cell).is_empty())
     }
 
     fn leap(&mut self, sk: &mut Skirmish, path: &[usize]) -> usize {
         if let Some(&last) = path.last() {
-            sk.at = Some(last as u16);
+            sk.at = Some(last as Cell);
             sk.steps += path.len() as u32;
         }
         path.len()
@@ -1870,7 +1872,7 @@ pub fn enter_on(
 }
 
 /// 走到 `target`：按最短路走，挨着敌人就停下打（打完停在那一格）。返回走了几格。
-pub fn walk_to(state: &GameState, sk: &mut Skirmish, target: u16) -> Result<usize, Refused> {
+pub fn walk_to(state: &GameState, sk: &mut Skirmish, target: Cell) -> Result<usize, Refused> {
     let map = sk.def().ok_or(Refused::NoMap)?;
     walk_to_on(state, map, sk, target)
 }
@@ -1880,7 +1882,7 @@ pub fn walk_to_on(
     state: &GameState,
     map: &SkirmishDef,
     sk: &mut Skirmish,
-    target: u16,
+    target: Cell,
 ) -> Result<usize, Refused> {
     let path = path_to(map, sk, target)?;
     let mut w = Walk {
@@ -1897,7 +1899,7 @@ pub fn walk_to_on(
 pub fn go_reporting(
     state: &GameState,
     sk: &mut Skirmish,
-    cell: u16,
+    cell: Cell,
 ) -> Result<Vec<BattleReport>, Refused> {
     let map = sk.def().ok_or(Refused::NoMap)?;
     let mut w = Walk {
@@ -1921,7 +1923,7 @@ pub fn go_reporting(
 }
 
 /// 从小队站的格子到 `target` 的最短路（不含脚下这一格）。
-pub fn path_to(map: &SkirmishDef, sk: &Skirmish, target: u16) -> Result<Vec<usize>, Refused> {
+pub fn path_to(map: &SkirmishDef, sk: &Skirmish, target: Cell) -> Result<Vec<usize>, Refused> {
     if sk.end.is_some() {
         return Err(Refused::Over);
     }
@@ -1941,8 +1943,8 @@ pub fn preview_walk(
     state: &GameState,
     map: &SkirmishDef,
     sk: &Skirmish,
-    target: u16,
-) -> Result<(Vec<u16>, Option<usize>), Refused> {
+    target: Cell,
+) -> Result<(Vec<Cell>, Option<usize>), Refused> {
     let p = plan(state, map, sk, target)?;
     Ok((p.path, p.fight_at))
 }
@@ -1951,13 +1953,13 @@ pub fn preview_walk(
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Plan {
     /// 走过的格子（不含脚下这一格；没进门时是入口那一格）。
-    pub path: Vec<u16>,
+    pub path: Vec<Cell>,
     /// 在第几格（`path` 的下标）挨上敌人停下开打。
     pub fight_at: Option<usize>,
     /// 走到第几格时有组被惊动，停下来（没打）。
     pub roused_at: Option<usize>,
     /// 每走一格以后各组站的格子（按 `groups` 的先后；全是守点的图是空的）。
-    pub foes: Vec<Vec<u16>>,
+    pub foes: Vec<Vec<Cell>>,
 }
 
 /// 没进门时从 `cell` 这个入口进门、进了门走到 `cell` 会怎样：一格一格和真走一样算敌人的回合，
@@ -1966,9 +1968,9 @@ pub fn plan(
     state: &GameState,
     map: &SkirmishDef,
     sk: &Skirmish,
-    cell: u16,
+    cell: Cell,
 ) -> Result<Plan, Refused> {
-    let path: Vec<u16> = if sk.at.is_none() {
+    let path: Vec<Cell> = if sk.at.is_none() {
         if sk.end.is_some() {
             return Err(Refused::Over);
         }
@@ -1979,7 +1981,7 @@ pub fn plan(
     } else {
         path_to(map, sk, cell)?
             .into_iter()
-            .map(|c| c as u16)
+            .map(|c| c as Cell)
             .collect()
     };
     let mut sk = sk.clone();
@@ -2111,7 +2113,7 @@ pub fn use_kit(
     state: &GameState,
     sk: &mut Skirmish,
     item: &str,
-    cell: u16,
+    cell: Cell,
     reports: Option<Vec<BattleReport>>,
 ) -> Result<Vec<BattleReport>, Refused> {
     let map = sk.def().ok_or(Refused::NoMap)?;
@@ -2124,7 +2126,7 @@ pub fn use_kit_on(
     map: &SkirmishDef,
     sk: &mut Skirmish,
     item: &str,
-    cell: u16,
+    cell: Cell,
     reports: Option<Vec<BattleReport>>,
 ) -> Result<Vec<BattleReport>, Refused> {
     if sk.end.is_some() {
@@ -2218,12 +2220,12 @@ pub fn use_kit_on(
 
 /// 走向第 `group` 组：挨着它、走得到的格子里路最短的一格（同样短按格子编号），和路有几步。
 /// 这一组已经打掉、没进门或者走不到时是 `None`。
-pub fn approach(map: &SkirmishDef, sk: &Skirmish, group: usize) -> Option<(u16, usize)> {
+pub fn approach(map: &SkirmishDef, sk: &Skirmish, group: usize) -> Option<(Cell, usize)> {
     if !sk.alive(group) {
         return None;
     }
     let c = group_at(map, sk, group)?;
-    let mut best: Option<(usize, u16)> = None;
+    let mut best: Option<(usize, Cell)> = None;
     for n in map.grid().neighbors(c) {
         let Ok(path) = path_to(map, sk, n) else {
             continue;
@@ -2236,7 +2238,7 @@ pub fn approach(map: &SkirmishDef, sk: &Skirmish, group: usize) -> Option<(u16, 
 }
 
 /// 自动走：还在的组里路最近的那一组（同样近按写的先后）。
-pub fn nearest(map: &SkirmishDef, sk: &Skirmish) -> Option<(usize, u16)> {
+pub fn nearest(map: &SkirmishDef, sk: &Skirmish) -> Option<(usize, Cell)> {
     (0..map.groups.len())
         .filter_map(|k| approach(map, sk, k).map(|(cell, len)| (len, k, cell)))
         .min()

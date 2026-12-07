@@ -8,6 +8,7 @@
 
 use idle_engine::data::skirmish::{GroupDef, SkirmishDef};
 use idle_engine::kernel::entity::EntityId;
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::battle;
 use idle_engine::mech::routes;
 use idle_engine::mech::skirmish::{self, End, Refused, Site, Skirmish, Walk};
@@ -30,7 +31,7 @@ fn party(s: &GameState) -> Vec<EntityId> {
 }
 
 /// 一格没占、有敌人的地，和它的几波。
-fn wild(s: &GameState) -> (u16, Vec<Vec<String>>) {
+fn wild(s: &GameState) -> (Cell, Vec<Vec<String>>) {
     s.cycle
         .tiles()
         .find(|(i, t)| !s.cycle.is_owned(*i) && t.waves.len() >= 2)
@@ -161,7 +162,7 @@ fn foes_of(s: &GameState) -> Vec<Vec<String>> {
 }
 
 /// 这个敌人有没有远程技能。
-fn ranged(s: &GameState, tile: u16, id: &str) -> bool {
+fn ranged(s: &GameState, tile: Cell, id: &str) -> bool {
     skirmish::foe_spec(s, Site::Tile(tile), id)
         .skills
         .iter()
@@ -261,10 +262,10 @@ fn walls_and_foes_block_the_way() {
     let path = skirmish::path_to(&m, &sk, g.idx(8, 0).unwrap()).unwrap();
     for c in &path {
         assert_ne!(
-            m.ground(*c as u16),
+            m.ground(*c as Cell),
             idle_engine::data::skirmish::Ground::Wall
         );
-        assert!((0..3).all(|k| m.cell(k) != Some(*c as u16)));
+        assert!((0..3).all(|k| m.cell(k) != Some(*c as Cell)));
     }
     // 走不进敌人站的格子。
     assert_eq!(
@@ -628,7 +629,7 @@ fn the_plan_is_the_walk_when_foes_move() {
             );
             assert_eq!(plan.foes.len(), plan.path.len(), "每走一格记一次敌人站位");
             if plan.fight_at.is_none() {
-                let now: Vec<u16> = (0..m.groups.len())
+                let now: Vec<Cell> = (0..m.groups.len())
                     .map(|k| skirmish::group_at(&m, &sk, k).unwrap())
                     .collect();
                 assert_eq!(plan.foes.last(), Some(&now), "敌人站位和真走一样");

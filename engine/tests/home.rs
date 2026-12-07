@@ -4,6 +4,7 @@
 
 use idle_engine::client::api::Engine;
 use idle_engine::data::{content, unlocks::parse_label};
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::pressure;
 use idle_engine::mech::state::GameState;
@@ -14,7 +15,7 @@ fn home() -> Engine {
     Engine::new_map(5, T0, "test", "home").unwrap()
 }
 
-fn at(l: &str) -> u16 {
+fn at(l: &str) -> Cell {
     parse_label(l).unwrap()
 }
 

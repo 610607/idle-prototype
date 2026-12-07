@@ -22,6 +22,7 @@ use crate::data::missions::MissionDef;
 use crate::data::skirmish::SkirmishDef;
 use crate::data::{content, Resources};
 use crate::kernel::entity::EntityId;
+use crate::kernel::geom::Cell;
 use crate::mech::battle;
 use crate::mech::errand;
 use crate::mech::field::{self, Lineup, Occasion};
@@ -162,11 +163,11 @@ pub fn start(
 
 /// 家地图上现在能进去清剿的格子和它们小地图上（进去时会在）的组数：写了小地图、看得见、还没占、没打掉过；
 /// 能反复进的地点（`Tile::revisit`）只要看得见。
-pub fn sweepable(state: &GameState) -> Vec<(u16, usize)> {
+pub fn sweepable(state: &GameState) -> Vec<(Cell, usize)> {
     if !state.cycle.is_home() {
         return vec![];
     }
-    (0..state.cycle.tile_count() as u16)
+    (0..state.cycle.tile_count() as Cell)
         .filter_map(|i| {
             let t = state.cycle.tile_opt(i)?;
             let map = content().skirmish(t.skirmish.as_deref()?)?;
@@ -197,7 +198,7 @@ pub fn sweepable(state: &GameState) -> Vec<(u16, usize)> {
 pub fn sweep(
     state: &mut GameState,
     squad: u32,
-    tile: u16,
+    tile: Cell,
     potions: u32,
     kit: &[(String, u32)],
 ) -> ActResult {
@@ -243,7 +244,7 @@ pub fn sweep(
 }
 
 /// 据点 `tile` 上次离开时按屋里的家具数出来的每小时入账（`Frozen::yields`）。
-pub fn place_yield(state: &GameState, tile: u16) -> Resources {
+pub fn place_yield(state: &GameState, tile: Cell) -> Resources {
     state
         .cycle
         .asleep
@@ -255,7 +256,7 @@ pub fn place_yield(state: &GameState, tile: u16) -> Resources {
 /// 能反复进的地点上次离开时冻结下来的样子（`Cycle::asleep`）：打掉的组还没了，只是睡下以后每过
 /// `respawn_secs`（图内时间，跟着墙钟走）按先后回来一组（睡着期间错过几次，`sched::missed`），
 /// 最多回满。
-pub fn thawed(state: &GameState, tile: u16, map: &SkirmishDef) -> Vec<bool> {
+pub fn thawed(state: &GameState, tile: Cell, map: &SkirmishDef) -> Vec<bool> {
     let fresh = vec![true; map.groups.len()];
     let Some(nap) = state.cycle.asleep.get(tile) else {
         return fresh;
@@ -354,7 +355,7 @@ pub fn use_item(
     state: &mut GameState,
     item: &str,
     op: Option<u32>,
-    cell: Option<u16>,
+    cell: Option<Cell>,
 ) -> ActResult {
     let Some(def) = content().kit(item) else {
         return Err(t!("err.kit_unknown"));
@@ -441,7 +442,7 @@ pub fn trade(state: &mut GameState, k: usize, item: &str, buy: bool) -> ActResul
 }
 
 /// 在据点的小地图上盖一个外壳（[`Command::MissionBuild`]）：钱从家里的库存扣。
-pub fn build(state: &mut GameState, id: &str, cell: u16) -> ActResult {
+pub fn build(state: &mut GameState, id: &str, cell: Cell) -> ActResult {
     let Some(def) = content().stronghold.shells.iter().find(|d| d.id == id) else {
         return Err(t!("err.shell_unknown"));
     };
@@ -607,7 +608,7 @@ pub fn enter(state: &mut GameState, entrance: usize) -> ActResult {
 }
 
 /// 走到 `cell`（按最短路，挨着敌人就停下打）。
-pub fn walk(state: &mut GameState, cell: u16) -> ActResult {
+pub fn walk(state: &mut GameState, cell: Cell) -> ActResult {
     on_map(state, |st, sk| skirmish::walk_to(st, sk, cell).map(|_| ()))
 }
 

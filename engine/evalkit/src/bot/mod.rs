@@ -22,6 +22,7 @@ use idle_engine::client::view::{OpView, TideView, View};
 use idle_engine::data::board;
 use idle_engine::data::hooks::HOUSING;
 use idle_engine::data::{ArmoryTarget, Resources};
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::query::Post;
 use std::collections::BTreeMap;
@@ -118,7 +119,7 @@ pub struct Bot {
     /// Turns in a row the cautious play has held its claims.
     waited: u32,
     /// Walls already fought through once (`Policy::assault`).
-    assaulted: std::collections::BTreeSet<u16>,
+    assaulted: std::collections::BTreeSet<Cell>,
     /// The 飞地 being opened or run (`outposts.rs`).
     outpost: Option<Outpost>,
     /// A squad called back to have a rider fitted (`tactics.rs` `fit_riders`): left without a
@@ -130,8 +131,8 @@ pub struct Bot {
 /// tiles left unclaimed on the way there.
 struct Outpost {
     squad: u32,
-    rift: u16,
-    corridor: Vec<u16>,
+    rift: Cell,
+    corridor: Vec<Cell>,
     /// Turns in a row its ring has been put away (the enclave in alert).
     parked: u32,
 }
@@ -157,8 +158,8 @@ pub(crate) fn idle(v: &View, o: &OpView) -> bool {
 
 /// The 2×2 ring through `tile` (`routes::rings`) that wins every fight and fights the most, at
 /// least two.
-fn ring_for(e: &Engine, squad: u32, tile: u16) -> Option<Vec<u16>> {
-    let mut best: Option<(usize, Vec<u16>)> = None;
+fn ring_for(e: &Engine, squad: u32, tile: Cell) -> Option<Vec<Cell>> {
+    let mut best: Option<(usize, Vec<Cell>)> = None;
     for r in idle_engine::mech::routes::rings(&e.state.cycle, tile) {
         let p = e.preview_sortie(squad, &r, true);
         if !(p.ok
@@ -176,7 +177,7 @@ fn ring_for(e: &Engine, squad: u32, tile: u16) -> Option<Vec<u16>> {
     best.map(|b| b.1)
 }
 
-fn route_for(deep_first: bool, rings: bool, e: &mut Engine, squad: u32) -> Option<Vec<u16>> {
+fn route_for(deep_first: bool, rings: bool, e: &mut Engine, squad: u32) -> Option<Vec<Cell>> {
     let v = e.view();
     // Nearest revealed unowned passable tile that is not yet claimable; try 1- and 2-step routes.
     // (Deepest first in the explorer style.)
@@ -239,7 +240,7 @@ fn route_for(deep_first: bool, rings: bool, e: &mut Engine, squad: u32) -> Optio
 /// not, or it wins as before, fights as many, comes back healthier and takes at most a fifth
 /// longer. Tried: for each origin tag the reaction table has a pass row for, the building of
 /// ours carrying it nearest to the route's first tile (not already on the route).
-fn with_building(e: &Engine, squad: u32, r: Vec<u16>) -> Vec<u16> {
+fn with_building(e: &Engine, squad: u32, r: Vec<Cell>) -> Vec<Cell> {
     use idle_engine::client::api::SortiePreview;
     use idle_engine::data::{content, Occasion, ReactionRow};
     let won = |p: &SortiePreview| {
@@ -255,12 +256,12 @@ fn with_building(e: &Engine, squad: u32, r: Vec<u16>) -> Vec<u16> {
     let Some(&first) = r.first() else {
         return r;
     };
-    let mut tried: Vec<u16> = Vec::new();
+    let mut tried: Vec<Cell> = Vec::new();
     for row in content().rows(Occasion::Pass) {
         if !matches!(row.row, ReactionRow::Pass(_)) {
             continue;
         }
-        let near = (0..cy.tile_count() as u16)
+        let near = (0..cy.tile_count() as Cell)
             .filter(|&t| {
                 !base.route.contains(&t)
                     && !tried.contains(&t)
@@ -271,7 +272,7 @@ fn with_building(e: &Engine, squad: u32, r: Vec<u16>) -> Vec<u16> {
             tried.push(t);
         }
     }
-    let mut best: Option<(Vec<u16>, SortiePreview)> = None;
+    let mut best: Option<(Vec<Cell>, SortiePreview)> = None;
     for t in tried {
         let mut anchors = vec![t];
         anchors.extend(r.iter().copied());
@@ -293,9 +294,9 @@ fn with_building(e: &Engine, squad: u32, r: Vec<u16>) -> Vec<u16> {
 }
 
 /// The nearest tile next to the territory a one-fight dispatch wins (none: route as usual).
-fn dispatch_for(e: &mut Engine, squad: u32) -> Option<u16> {
+fn dispatch_for(e: &mut Engine, squad: u32) -> Option<Cell> {
     let v = e.view();
-    let mut targets: Vec<(i32, u16)> = v
+    let mut targets: Vec<(i32, Cell)> = v
         .tiles
         .iter()
         .filter(|t| {
@@ -469,8 +470,8 @@ impl Bot {
             .filter(|o| idle(&v, o))
             .map(|o| o.id)
             .collect();
-        let lost: Vec<u16> = {
-            let mut l: Vec<u16> = v
+        let lost: Vec<Cell> = {
+            let mut l: Vec<Cell> = v
                 .tide
                 .iter()
                 .filter(|t| !t.held && !t.skipped)
@@ -646,7 +647,7 @@ impl Bot {
             };
             // Then plots where the neighbours help it (邻格联动).
             let def = idle_engine::data::content().facility(f);
-            let linked = |i: u16| {
+            let linked = |i: Cell| {
                 def.map_or(0, |def| {
                     idle_engine::mech::reactions::links(&e.state.cycle, i, def)
                         .iter()
@@ -658,8 +659,8 @@ impl Bot {
             // 工坊), the plot that enters the most border tiles' defences: itself if it is on the
             // border, and each border tile next to it.
             let gives_in_defence = opt.defend.iter().any(|r| r.gives.is_some());
-            let border: Vec<u16> = v.tiles.iter().filter(|t| t.border).map(|t| t.i).collect();
-            let covers = |i: u16| {
+            let border: Vec<Cell> = v.tiles.iter().filter(|t| t.border).map(|t| t.i).collect();
+            let covers = |i: Cell| {
                 if !gives_in_defence {
                     return 0;
                 }
@@ -1070,7 +1071,7 @@ impl Bot {
             if base == 0 {
                 return;
             }
-            let mut threatened: Vec<u16> = v
+            let mut threatened: Vec<Cell> = v
                 .tide
                 .iter()
                 .filter(|t| !t.held && !t.skipped)
@@ -1078,7 +1079,7 @@ impl Bot {
                 .collect();
             threatened.sort();
             threatened.dedup();
-            let mut moves: Vec<(u32, u16)> = Vec::new();
+            let mut moves: Vec<(u32, Cell)> = Vec::new();
             for &tile in &threatened {
                 for o in e
                     .garrison_options(tile)
@@ -1125,7 +1126,7 @@ impl Bot {
     fn fortify(&mut self, e: &mut Engine) {
         let v = e.view();
         let cap = idle_engine::data::balance().housing_capacity;
-        let mut threatened: Vec<u16> = v
+        let mut threatened: Vec<Cell> = v
             .tide
             .iter()
             .filter(|t| !t.held && !t.skipped)
@@ -1195,7 +1196,7 @@ impl Bot {
                 if !staffed {
                     continue;
                 }
-                let spots: Vec<u16> = v
+                let spots: Vec<Cell> = v
                     .tiles
                     .iter()
                     .filter(|t| {

@@ -4,6 +4,7 @@
 //! 产出仍按“每小时”写。节奏里的“一小时”是 `3600 / output_mult` 秒（随机地图就是一小时），
 //! 资源按每小时的速率连续累积（账本，`mech::ledger`）。
 
+use crate::kernel::geom::Cell;
 use serde::{Deserialize, Serialize};
 
 /// 一局的节奏：行军、战斗、休整、经济结算和来潮的时间，都是秒。
@@ -282,7 +283,7 @@ pub struct Goal {
         deserialize_with = "tile_opt",
         skip_serializing_if = "Option::is_none"
     )]
-    pub tile: Option<u16>,
+    pub tile: Option<Cell>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stall_secs: Option<i64>,
 }
@@ -362,7 +363,7 @@ pub struct Gift {
         deserialize_with = "tile_opt",
         skip_serializing_if = "Option::is_none"
     )]
-    pub tile: Option<u16>,
+    pub tile: Option<Cell>,
     /// A building put on `tile`, ready (no cost), with `staff` workers of its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub facility: Option<String>,
@@ -417,7 +418,7 @@ pub struct Gift {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct GiftTide {
     #[serde(deserialize_with = "super::unlocks::tile_ref")]
-    pub tile: u16,
+    pub tile: Cell,
     pub secs: i64,
 }
 
@@ -432,7 +433,7 @@ pub struct GiftCandidate {
     pub joins: bool,
 }
 
-fn tile_opt<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<u16>, D::Error> {
+fn tile_opt<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Cell>, D::Error> {
     super::unlocks::tile_ref(d).map(Some)
 }
 
@@ -502,12 +503,12 @@ impl MapDef {
     }
 
     /// Whether board index `i` lies on the map.
-    pub fn contains(&self, i: u16) -> bool {
+    pub fn contains(&self, i: Cell) -> bool {
         self.cell_of(i).is_some()
     }
 
     /// The map cell (column, row) of board index `i`, if it lies on the map.
-    pub fn cell_of(&self, i: u16) -> Option<(i32, i32)> {
+    pub fn cell_of(&self, i: Cell) -> Option<(i32, i32)> {
         let (x, y) = crate::data::board::xy(i);
         let (ox, oy) = self.origin();
         let (cx, cy) = (x - ox, y - oy);
@@ -515,15 +516,15 @@ impl MapDef {
     }
 
     /// The legend entry of board index `i` (`None` off the map).
-    pub fn tile(&self, i: u16) -> Option<&MapTileDef> {
+    pub fn tile(&self, i: Cell) -> Option<&MapTileDef> {
         let (cx, cy) = self.cell_of(i)?;
         let ch = self.rows.get(cy as usize)?.chars().nth(cx as usize)?;
         self.legend.get(ch.encode_utf8(&mut [0; 4]) as &str)
     }
 
     /// The board index of the HQ.
-    pub fn hq(&self) -> Option<u16> {
-        (0..crate::data::board::tiles() as u16)
+    pub fn hq(&self) -> Option<Cell> {
+        (0..crate::data::board::tiles() as Cell)
             .find(|i| self.tile(*i).is_some_and(|t| t.terrain == MapTerrain::Hq))
     }
 
@@ -554,7 +555,7 @@ impl MapDef {
                 }
             }
         }
-        let hqs = (0..crate::data::board::tiles() as u16)
+        let hqs = (0..crate::data::board::tiles() as Cell)
             .filter(|i| self.tile(*i).is_some_and(|t| t.terrain == MapTerrain::Hq))
             .count();
         if hqs != 1 {

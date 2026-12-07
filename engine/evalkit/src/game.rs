@@ -1,5 +1,6 @@
 //! Readings of the game state that several parts of the kit share (probes, calibration, the
 //! strength series).
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::battle::report::UnitSpec;
 use idle_engine::mech::state::{GameState, Terrain};
 use idle_engine::mech::unit;
@@ -10,7 +11,7 @@ pub fn deepest_owned(st: &GameState) -> i32 {
 }
 
 /// Tiles a route could fight on: unowned, with enemies, not barrier or HQ.
-pub fn fightable(st: &GameState) -> impl Iterator<Item = u16> + '_ {
+pub fn fightable(st: &GameState) -> impl Iterator<Item = Cell> + '_ {
     st.cycle
         .tiles()
         .filter(|&(i, t)| {

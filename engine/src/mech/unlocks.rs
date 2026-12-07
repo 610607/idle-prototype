@@ -9,6 +9,7 @@ use crate::data::content;
 use crate::data::event::{Event, EventKind as Happened};
 use crate::data::refs::RefKind;
 use crate::data::unlocks::{Condition, DepartmentDef, System, UnlockDef, HOUSING};
+use crate::kernel::geom::Cell;
 use crate::mech::intent::Command;
 use crate::mech::state::{EventKind, GameState, Phase, Unlocks};
 use crate::{l10n, t, txt};
@@ -247,7 +248,7 @@ pub fn refresh(state: &mut GameState) {
         return;
     }
     // Wins from the trips that came back (each squad's last trip stays until its next return).
-    let wins: Vec<u16> = state
+    let wins: Vec<Cell> = state
         .cycle
         .squads()
         .filter_map(|s| s.last.as_ref())
@@ -449,15 +450,15 @@ mod tests {
     }
 
     /// City tiles, nearest the HQ first, for owning them in tests.
-    fn city_tiles(s: &GameState) -> Vec<u16> {
-        let mut v: Vec<u16> = (0..s.cycle.tile_count() as u16)
+    fn city_tiles(s: &GameState) -> Vec<Cell> {
+        let mut v: Vec<Cell> = (0..s.cycle.tile_count() as Cell)
             .filter(|i| s.cycle.tile(*i).terrain == Terrain::City)
             .collect();
         v.sort_by_key(|i| (board::ring(*i), *i));
         v
     }
 
-    fn own(s: &mut GameState, tile: u16) {
+    fn own(s: &mut GameState, tile: Cell) {
         s.cycle.annex(tile);
         let t = s.cycle.tile_mut(tile);
         t.warden = 100;
@@ -472,7 +473,7 @@ mod tests {
     }
 
     /// 出击 1 趟 to one tile.
-    fn one(squad: u32, tile: u16) -> Command {
+    fn one(squad: u32, tile: Cell) -> Command {
         Command::Sortie {
             squad,
             anchors: vec![tile],
@@ -480,7 +481,7 @@ mod tests {
         }
     }
 
-    fn near_hq(s: &GameState) -> u16 {
+    fn near_hq(s: &GameState) -> Cell {
         board::neighbors(board::hq())
             .find(|i| s.cycle.tile(*i).passable())
             .unwrap()
@@ -639,7 +640,7 @@ mod tests {
         let mut s = tutorial(7);
         let tiles = city_tiles(&s);
         let p = |s: &GameState, c: &str| progress(s, &serde_json::from_str(c).unwrap());
-        let tile = |t: u16| format!(r#"{{"read":"owned","tile":{t},"at_least":1}}"#);
+        let tile = |t: Cell| format!(r#"{{"read":"owned","tile":{t},"at_least":1}}"#);
         assert_eq!(p(&s, r#""never""#), None);
         assert_eq!(p(&s, r#""always""#), Some((1, 1)));
         assert_eq!(p(&s, &tile(tiles[0])), Some((0, 1)));
@@ -694,7 +695,7 @@ mod tests {
     }
 
     /// The first squad's next sortie, run to its return.
-    fn dispatch_and_return(s: &mut GameState, tile: u16) {
+    fn dispatch_and_return(s: &mut GameState, tile: Cell) {
         let squad = s.cycle.squad_at(0).id;
         apply(s, &one(squad, tile)).unwrap();
         let end = s.cycle.squad_at(0).trip.as_ref().unwrap().end;

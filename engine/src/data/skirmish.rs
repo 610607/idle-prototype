@@ -9,6 +9,7 @@
 //! 走和打由游戏层做（`mech/skirmish.rs`）；这里只有形状和自查。
 
 use crate::data::{Resources, Tag};
+use crate::kernel::geom::Cell;
 use crate::kernel::geom::Grid;
 use serde::{Deserialize, Serialize};
 
@@ -283,7 +284,7 @@ impl SkirmishDef {
         }
     }
 
-    pub fn ground(&self, i: u16) -> Ground {
+    pub fn ground(&self, i: Cell) -> Ground {
         match self.glyph(i) {
             '#' => Ground::Wall,
             'E' => Ground::Entrance,
@@ -292,13 +293,13 @@ impl SkirmishDef {
     }
 
     /// 第 `i` 格写的字（`.` 空地，别的见 [`ground`](Self::ground) 和地形）。
-    pub fn glyph(&self, i: u16) -> char {
+    pub fn glyph(&self, i: Cell) -> char {
         let (x, y) = self.grid().xy(i);
         self.rows[y as usize].chars().nth(x as usize).unwrap_or('.')
     }
 
     /// 入口，按格子下标。
-    pub fn entrances(&self) -> Vec<u16> {
+    pub fn entrances(&self) -> Vec<Cell> {
         self.grid()
             .all()
             .filter(|&i| self.ground(i) == Ground::Entrance)
@@ -306,7 +307,7 @@ impl SkirmishDef {
     }
 
     /// 第 `g` 组站的格子（写得不对时没有，`check` 报）。
-    pub fn cell(&self, g: usize) -> Option<u16> {
+    pub fn cell(&self, g: usize) -> Option<Cell> {
         let [x, y] = self.groups[g].at;
         self.grid().idx(x, y)
     }
@@ -348,7 +349,7 @@ impl SkirmishDef {
                 errs.push(format!("{ctx}: entrance {} is not on the edge", g.label(e)));
             }
         }
-        let mut taken: Vec<(usize, u16)> = Vec::new();
+        let mut taken: Vec<(usize, Cell)> = Vec::new();
         for (k, grp) in self.groups.iter().enumerate() {
             let Some(c) = self.cell(k) else {
                 errs.push(format!("{ctx}: group {k} stands off the map"));
@@ -382,9 +383,9 @@ impl SkirmishDef {
             }
         }
         // 从入口能走到的格子（墙和组站的格子走不进）。
-        let open = |i: u16| self.ground(i) != Ground::Wall && !taken.iter().any(|t| t.1 == i);
+        let open = |i: Cell| self.ground(i) != Ground::Wall && !taken.iter().any(|t| t.1 == i);
         let mut seen = vec![false; g.tiles()];
-        let mut stack: Vec<u16> = entrances.iter().copied().filter(|&e| open(e)).collect();
+        let mut stack: Vec<Cell> = entrances.iter().copied().filter(|&e| open(e)).collect();
         while let Some(u) = stack.pop() {
             if std::mem::replace(&mut seen[u as usize], true) {
                 continue;

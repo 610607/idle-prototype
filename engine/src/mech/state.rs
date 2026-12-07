@@ -3,6 +3,7 @@
 use crate::data::Resources;
 use crate::kernel::cols::{Col, Row, Side};
 use crate::kernel::entity::{ContainerId, DefId, Entity, EntityId, Place, Store};
+use crate::kernel::geom::Cell;
 use crate::kernel::rng::Rng;
 use crate::l10n::Text;
 use crate::mech::battle::report::{BattleReport, Outcome};
@@ -42,7 +43,7 @@ pub struct Script {
 /// seconds later.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlannedTide {
-    pub tile: u16,
+    pub tile: Cell,
     pub at: i64,
     pub every: i64,
 }
@@ -58,7 +59,7 @@ pub struct Unlocks {
     pub open: BTreeSet<String>,
     /// Tiles where a route fight was won (the conditions' `won` quantity).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
-    pub won: BTreeSet<u16>,
+    pub won: BTreeSet<Cell>,
 }
 
 /// 40: surge events keep battle diagnoses (never shipped on main: 41 came first).
@@ -575,7 +576,7 @@ impl SealedSpecial {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct TileResult {
-    pub tile: u16,
+    pub tile: Cell,
     pub outcome: Outcome,
     pub rounds: u32,
     #[serde(default)]
@@ -598,7 +599,7 @@ pub struct TileResult {
 /// wounds carry from fight to fight). Kept in memory only, like `Trip::inputs`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Station {
-    pub tile: u16,
+    pub tile: Cell,
     /// A fight was fought here.
     pub fought: bool,
     /// A medical building of ours healed the party here.
@@ -623,7 +624,7 @@ pub struct Trip {
     pub end: i64,
     pub results: Vec<TileResult>,
     /// Tiles actually walked (route prefix up to where the squad turned back).
-    pub walked: Vec<u16>,
+    pub walked: Vec<Cell>,
     pub outcome: Outcome,
     pub loot: Resources,
     #[serde(default)]
@@ -634,7 +635,7 @@ pub struct Trip {
     /// Battle inputs per fought tile, kept in memory so a client can replay any fight with the
     /// full cause-chain log (combat is pure, so re-simulating gives the identical result).
     #[serde(skip)]
-    pub inputs: Vec<(u16, crate::mech::battle::report::BattleInput)>,
+    pub inputs: Vec<(Cell, crate::mech::battle::report::BattleInput)>,
     /// The tiles walked with the party's health after each (`Station`); in memory only.
     #[serde(skip)]
     pub chain: Vec<Station>,
@@ -642,7 +643,7 @@ pub struct Trip {
     /// fought (design v2: routes stop at walls). `None` when the route was walked to the end or
     /// the trip was a hard fight.
     #[serde(default)]
-    pub stopped_at: Option<u16>,
+    pub stopped_at: Option<Cell>,
     /// Report of the fight the squad turned down at `stopped_at` (why it stopped). Stored again
     /// only when the stop moves, so walls do not fill the report buffer.
     #[serde(default)]
@@ -681,10 +682,10 @@ pub struct Trip {
     pub deploy: i64,
     /// Owned medical buildings passed on the way that healed the squad.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub healed_at: Vec<u16>,
+    pub healed_at: Vec<Cell>,
     /// 路过: the pass rows of the reaction table that went off on the way, where (row ids).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub passed: Vec<(u16, String)>,
+    pub passed: Vec<(Cell, String)>,
     /// This trip is a one-off (出击 1 趟): its route and anchors. `None` for a lap of the
     /// standing route.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -711,7 +712,7 @@ pub struct Squad {
     pub name: Text,
     /// The lineup: the container its members are in (`Cycle::members`).
     pub lineup: ContainerId,
-    pub route: Vec<u16>,
+    pub route: Vec<Cell>,
     #[serde(default)]
     pub trip: Option<Trip>,
     #[serde(default)]
@@ -728,7 +729,7 @@ pub struct Squad {
     /// The anchors the player set the standing route by (`route` is them with the way between
     /// filled in, `mech::routes::fill`); kept while the route is put away (`parked`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub anchors: Vec<u16>,
+    pub anchors: Vec<Cell>,
     /// Why the squad stays at home with a route to walk (`mech::routes::waiting`); it sets out by
     /// itself once that is over.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -737,7 +738,7 @@ pub struct Squad {
     /// at headquarters with the route kept here; it is taken up again once that ground is held
     /// (`mech::routes::try_start`). Setting another route drops it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub parked: Vec<u16>,
+    pub parked: Vec<Cell>,
     /// 暗轨调防: the route was just taken up and is based on an outpost (`routes::outpost`), so
     /// the next trip takes the way there on top; cleared when that trip is planned.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -824,7 +825,7 @@ impl Squad {
     }
 
     /// The route the next trip walks: the one-off waiting to go, else the standing route.
-    pub fn next_route(&self) -> &[u16] {
+    pub fn next_route(&self) -> &[Cell] {
         match &self.once {
             Some(l) => &l.route,
             None => &self.route,
@@ -836,8 +837,8 @@ impl Squad {
 /// tiles between them filled in (`mech::routes::fill`).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Leg {
-    pub anchors: Vec<u16>,
-    pub route: Vec<u16>,
+    pub anchors: Vec<Cell>,
+    pub route: Vec<Cell>,
 }
 
 /// Why a squad with a route stays at home (`mech::routes::waiting`).
@@ -889,7 +890,7 @@ pub struct Event {
     pub kind: EventKind,
     pub text: Text,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tile: Option<u16>,
+    pub tile: Option<Cell>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub op: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -923,7 +924,7 @@ pub struct CycleStats {
 pub struct MapPreview {
     pub seed: u64,
     pub modifier: String,
-    pub barriers: Vec<u16>,
+    pub barriers: Vec<Cell>,
     pub rifts: i32,
     pub specials: i32,
     pub districts: i32,
@@ -957,7 +958,7 @@ pub struct Cycle {
         default,
         skip_serializing_if = "crate::rules::dormant::Dormant::is_empty"
     )]
-    pub asleep: crate::rules::dormant::Dormant<u16, Frozen>,
+    pub asleep: crate::rules::dormant::Dormant<Cell, Frozen>,
     /// Every entity of this cycle: board tiles (numbered `TILE_BASE + index`), districts
     /// (`DISTRICT_BASE + index`), operatives on the roster and candidates (their own numbers),
     /// squads, items and doctrines (high range).
@@ -1082,7 +1083,7 @@ pub struct Errand {
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Site {
-    Tile(u16),
+    Tile(Cell),
     Away { level: i32, danger_bp: i32 },
 }
 
@@ -1101,7 +1102,7 @@ pub enum End {
 /// 打过的一仗：在哪一格、第几步、接上了哪几组（按波的先后）、结果。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Fight {
-    pub at: u16,
+    pub at: Cell,
     pub step: u32,
     pub groups: Vec<u16>,
     pub outcome: crate::mech::battle::report::Outcome,
@@ -1127,7 +1128,7 @@ pub struct Skirmish {
     /// 进来的人（花名册上的编号，按进来时的顺序；骑在别人身上的跟着宿主）。
     pub party: Vec<EntityId>,
     /// 小队站在哪一格；还没进门时没有。
-    pub at: Option<u16>,
+    pub at: Option<Cell>,
     /// 每个人这一趟到现在的伤（含骑在别人身上的），按编号。
     pub hurt: Vec<(u32, Hurt)>,
     /// 走了几步（进门那一步算一步）。
@@ -1182,13 +1183,13 @@ pub struct Crew {
     ///   （小队的格子是 `Skirmish::at`）。
     /// - 见闻：谁知道镇上哪些事，事是 `chatter` 的下标。
     /// - 承诺：这一回合想做的事（`motives.json` 优先表挑的那一行，对着哪一格；每回合重挑）。
-    pub cast: Cast<u16, crate::data::skirmish::Motive, u16>,
+    pub cast: Cast<u16, crate::data::skirmish::Motive, Cell>,
     /// 被惊动了（巡逻、追猎的组在追小队）。
     pub roused: Col<bool>,
     /// 巡逻的组下一个要去的点（`route` 的下标，`route.len()` 是回起点）。
     pub leg: Col<u8>,
     /// 听见哪一格打起来了（声响），正朝那一格走。
-    pub heard: Col<Option<u16>>,
+    pub heard: Col<Option<Cell>>,
     /// 被闪光弹晃到第几步为止（这几步里不动）。
     pub stun: Col<Option<u32>>,
     /// 这一趟里得到的标签（通缉、气头上……）。
@@ -1245,7 +1246,7 @@ impl Crew {
     /// `groups` 是每组一开始站的格子和组里的人（定义 id、阵营），按组号。
     pub fn new<'a>(
         grid: crate::kernel::geom::Grid,
-        groups: impl IntoIterator<Item = (Option<u16>, Vec<(&'a str, Option<crate::data::Tag>)>)>,
+        groups: impl IntoIterator<Item = (Option<Cell>, Vec<(&'a str, Option<crate::data::Tag>)>)>,
     ) -> Crew {
         let mut c = Crew {
             alive: Col::default(),
@@ -1329,7 +1330,7 @@ pub struct Frozen {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Shell {
     pub id: String,
-    pub at: u16,
+    pub at: Cell,
 }
 
 /// 扔在小地图上的一件道具（`Skirmish::marks`）。
@@ -1337,7 +1338,7 @@ pub struct Shell {
 pub struct Dropped {
     /// `kits.json` 的 id。
     pub item: String,
-    pub cell: u16,
+    pub cell: Cell,
     #[serde(default)]
     pub until: u32,
 }
@@ -1345,7 +1346,7 @@ pub struct Dropped {
 /// 小地图上一处光（`Skirmish::lights`）。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Light {
-    pub cell: u16,
+    pub cell: Cell,
     pub reach: i32,
     #[serde(default)]
     pub until: u32,
@@ -1600,7 +1601,7 @@ pub struct GameState {
 pub enum Trace {
     Route {
         t: i64,
-        tile: u16,
+        tile: Cell,
         won: bool,
         /// Fought with something passing a building gave.
         boosted: bool,
@@ -1616,12 +1617,12 @@ pub enum Trace {
     /// 路过: a pass row of the reaction table went off for a squad (the building's origin tag).
     Pass {
         t: i64,
-        tile: u16,
+        tile: Cell,
         tag: crate::data::Tag,
     },
     Surge {
         t: i64,
-        tile: u16,
+        tile: Cell,
         held: bool,
         /// 守城入场的建筑有几座（`defense::muster_buildings`）。
         muster: u32,
@@ -1637,7 +1638,7 @@ pub enum Trace {
         t: i64,
         kind: EventKind,
         key: String,
-        tile: Option<u16>,
+        tile: Option<Cell>,
     },
     /// An accepted command (`Engine::command`), from any client: a play session's journal
     /// (docs/eval-interface.md), replayed to recompute metrics. The engine is deterministic and
@@ -1656,7 +1657,7 @@ pub enum Trace {
 #[derive(Clone, Copy, Debug)]
 pub struct Muster {
     /// 建筑在哪一格。
-    pub tile: u16,
+    pub tile: Cell,
     pub facility: &'static crate::data::FacilityDef,
     pub row: &'static crate::data::ReactionDef,
 }
@@ -1664,14 +1665,14 @@ pub struct Muster {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct TideEntry {
     pub t: i64,
-    pub tile: u16,
+    pub tile: Cell,
     pub held: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lost_wave: Option<u8>,
     pub total_waves: u8,
     pub warden_before: i32,
     pub warden_after: i32,
-    pub source: u16,
+    pub source: Cell,
     pub skipped_alert: bool,
     #[serde(skip)]
     pub muster: Vec<Muster>,
@@ -1802,7 +1803,7 @@ impl GameState {
         &mut self,
         kind: EventKind,
         text: Text,
-        tile: Option<u16>,
+        tile: Option<Cell>,
         op: Option<u32>,
         report: Option<u32>,
     ) {
@@ -1813,7 +1814,7 @@ impl GameState {
         &mut self,
         kind: EventKind,
         text: Text,
-        tile: Option<u16>,
+        tile: Option<Cell>,
         op: Option<u32>,
         report: Option<u32>,
         trouble: Option<crate::mech::battle::report::Trouble>,

@@ -13,6 +13,7 @@ use crate::data::defs::{Gift, Space, Toward};
 use crate::data::sentence::Outcome;
 use crate::data::sentence::{self, Modifier, Sentence};
 use crate::data::{balance, content, FacilityDef, ReactionRow, Tag};
+use crate::kernel::geom::Cell;
 use crate::mech::battle;
 use crate::mech::battle::report::{BattleInput, BattleKind, BattleReport, UnitSpec};
 use crate::mech::defense;
@@ -48,10 +49,10 @@ impl Lineup {
 #[derive(Clone, Copy)]
 pub enum Occasion<'a> {
     /// 小队沿路线打到这一格。
-    Route { tile: u16 },
+    Route { tile: Cell },
     /// 守这一格：来潮（`BattleKind::Surge`）或反击（`BattleKind::Counter`）。
     Defence {
-        tile: u16,
+        tile: Cell,
         kind: BattleKind,
         calc: &'a EconCalc,
     },
@@ -60,7 +61,7 @@ pub enum Occasion<'a> {
 }
 
 /// 对面的队列，一波一个；守城时还有来潮从哪一格来。没有来处的格子不会被打。
-pub fn foes(state: &GameState, occasion: &Occasion) -> Option<(Vec<Lineup>, Option<u16>)> {
+pub fn foes(state: &GameState, occasion: &Occasion) -> Option<(Vec<Lineup>, Option<Cell>)> {
     let b = balance();
     let cy = &state.cycle;
     let wave = |ids: &Vec<String>, r: i32, mult: i32| Lineup {
@@ -114,7 +115,7 @@ pub fn foes(state: &GameState, occasion: &Occasion) -> Option<(Vec<Lineup>, Opti
     }
 }
 
-fn policy_of(state: &GameState, tile: u16) -> Option<&'static crate::data::PolicyDef> {
+fn policy_of(state: &GameState, tile: Cell) -> Option<&'static crate::data::PolicyDef> {
     let cy = &state.cycle;
     cy.district_of(tile)
         .map(|d| cy.district(d))
@@ -128,8 +129,8 @@ fn policy_of(state: &GameState, tile: u16) -> Option<&'static crate::data::Polic
 fn working_near<'a>(
     state: &'a GameState,
     calc: &'a EconCalc,
-    tile: u16,
-) -> impl Iterator<Item = (u16, &'static FacilityDef)> + 'a {
+    tile: Cell,
+) -> impl Iterator<Item = (Cell, &'static FacilityDef)> + 'a {
     let reach = content()
         .facilities
         .iter()
@@ -140,8 +141,8 @@ fn working_near<'a>(
     let cy = &state.cycle;
     let staffed = staffed_tiles(cy, calc);
     cy.tiles()
-        .filter(move |(i, _)| board::manhattan(*i as u16, tile) <= reach)
-        .filter_map(move |(i, _)| working_at(cy, &staffed, i as u16))
+        .filter(move |(i, _)| board::manhattan(*i as Cell, tile) <= reach)
+        .filter_map(move |(i, _)| working_at(cy, &staffed, i as Cell))
 }
 
 /// Which tiles have someone at work (`calc.facilities` with workers), by tile index.
@@ -157,7 +158,7 @@ fn staffed_tiles(cy: &Cycle, calc: &EconCalc) -> Vec<bool> {
 
 /// `working_near` for one tile: its facility if the tile is ours, not in alert, and staffed (or needs
 /// nobody).
-fn working_at(cy: &Cycle, staffed: &[bool], i: u16) -> Option<(u16, &'static FacilityDef)> {
+fn working_at(cy: &Cycle, staffed: &[bool], i: Cell) -> Option<(Cell, &'static FacilityDef)> {
     if !cy.is_owned(i) || cy.is_alert(i) {
         return None;
     }
@@ -189,15 +190,15 @@ impl Muster {
 /// 种标签每多一座多算一次，最多 `defend_layers_max` 座：先算被打的那一格，再按四边的顺序。
 /// 然后是读地块标签的行（范围光环读的一方，`reactions::marked_rows`）：被打的那一格带着它就
 /// 算一次，记在给它的、最近的那座建筑名下。
-pub fn muster(state: &GameState, calc: &EconCalc, tile: u16) -> Vec<Muster> {
+pub fn muster(state: &GameState, calc: &EconCalc, tile: Cell) -> Vec<Muster> {
     let cy = &state.cycle;
     let cap = balance().defend_layers_max.max(0) as usize;
-    let near: Vec<u16> = std::iter::once(tile)
+    let near: Vec<Cell> = std::iter::once(tile)
         .chain(board::neighbors(tile))
         .collect();
     // Working facilities (`working_at`) on the struck tile and its neighbours only, in that order.
     let staffed = staffed_tiles(cy, calc);
-    let here: Vec<(u16, &'static FacilityDef)> = near
+    let here: Vec<(Cell, &'static FacilityDef)> = near
         .iter()
         .filter_map(|&i| working_at(cy, &staffed, i))
         .collect();
@@ -230,7 +231,7 @@ pub fn muster(state: &GameState, calc: &EconCalc, tile: u16) -> Vec<Muster> {
 pub fn defenders(
     state: &GameState,
     calc: &EconCalc,
-    tile: u16,
+    tile: Cell,
     override_op: Option<Option<u32>>,
 ) -> (Lineup, Option<u32>) {
     let cy = &state.cycle;
@@ -395,10 +396,10 @@ pub fn stage(
 /// 先执行别的操作再打的预演（试走路线、占格以后、守军候选）在 `mech/preview.rs`。
 pub fn surge(
     state: &GameState,
-    tile: u16,
+    tile: Cell,
     op: Option<Option<u32>>,
     record: bool,
-) -> Option<(BattleReport, u16)> {
+) -> Option<(BattleReport, Cell)> {
     surge_with(state, &economy::calc(state), tile, op, record)
 }
 
@@ -406,10 +407,10 @@ pub fn surge(
 pub fn surge_with(
     state: &GameState,
     calc: &economy::EconCalc,
-    tile: u16,
+    tile: Cell,
     op: Option<Option<u32>>,
     record: bool,
-) -> Option<(BattleReport, u16)> {
+) -> Option<(BattleReport, Cell)> {
     // The fight only: who comes in to the defence (`SurgeSetup::muster`) is not asked here.
     let (mut input, source) = defense::surge_input(state, calc, tile, op, BattleKind::Surge)?;
     input.record = record;

@@ -4,6 +4,7 @@ use idle_engine::client::api::Engine;
 use idle_engine::client::textui;
 use idle_engine::data::{board, hooks};
 use idle_engine::kernel::clock::Timeline;
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::registry::{BEATS, COMMANDS, RULES};
 use idle_engine::mech::state::GameState;
 use idle_engine::mech::{commands, intent::Command};
@@ -77,9 +78,9 @@ fn rules_keep_their_order() {
 }
 
 /// Unowned tiles with enemies next to the territory, nearest the HQ first.
-fn fronts(s: &GameState) -> Vec<u16> {
+fn fronts(s: &GameState) -> Vec<Cell> {
     let cy = &s.cycle;
-    let mut v: Vec<u16> = cy
+    let mut v: Vec<Cell> = cy
         .tiles()
         .filter(|(i, t)| {
             !cy.is_owned(*i)

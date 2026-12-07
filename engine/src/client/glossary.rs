@@ -9,6 +9,7 @@
 //! 不进存档，也不进视图：网页按局面的版本号取一次（`Engine::glossary`），文字版的 `term`
 //! 和 `info` 读它。
 
+use crate::kernel::geom::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
@@ -145,7 +146,7 @@ fn city_hits(state: &GameState) -> BTreeMap<String, u32> {
     let mut districts: BTreeSet<(String, u16)> = BTreeSet::new();
     if cy.phase == crate::mech::state::Phase::Active {
         for (i, _) in cy.tiles() {
-            let i = i as u16;
+            let i = i as Cell;
             if !cy.is_owned(i) {
                 continue;
             }
@@ -1582,7 +1583,7 @@ fn more_terms(state: &GameState) -> Vec<Term> {
         cy.districts()
             .map(|x| (RefKind::District, x.id.to_string())),
     );
-    ids.extend((0..crate::data::board::tiles() as u16).map(|i| (RefKind::Tile, i.to_string())));
+    ids.extend((0..crate::data::board::tiles() as Cell).map(|i| (RefKind::Tile, i.to_string())));
     v.extend(ids.into_iter().filter_map(|(k, id)| pointer(k, id)));
     v
 }

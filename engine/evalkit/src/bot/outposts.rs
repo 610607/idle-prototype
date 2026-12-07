@@ -13,6 +13,7 @@ use super::{Bot, Outpost};
 use idle_engine::client::api::Engine;
 use idle_engine::client::view::View;
 use idle_engine::data::board;
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::battle::report::Outcome;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::routes;
@@ -46,7 +47,7 @@ fn mainland(e: &Engine, n: usize) -> Vec<bool> {
 }
 
 /// A preview that wins every fight on the way and does not stop.
-fn wins(e: &Engine, squad: u32, route: &[u16]) -> Option<usize> {
+fn wins(e: &Engine, squad: u32, route: &[Cell]) -> Option<usize> {
     let p = e.preview_sortie(squad, route, true);
     (p.ok && p.stopped.is_none() && p.outcome == Some(Outcome::Victory))
         .then(|| p.steps.iter().filter(|s| s.fought).count())
@@ -54,19 +55,19 @@ fn wins(e: &Engine, squad: u32, route: &[u16]) -> Option<usize> {
 
 /// The shortest way over unowned passable revealed tiles from next to the territory to `rift`
 /// (the rift last), at most `MAX_GAP` tiles.
-fn corridor(v: &View, rift: u16) -> Option<Vec<u16>> {
+fn corridor(v: &View, rift: Cell) -> Option<Vec<Cell>> {
     let n = v.tiles.len();
-    let open = |i: u16| {
+    let open = |i: Cell| {
         let t = &v.tiles[i as usize];
         t.revealed && !t.owned && t.terrain != "barrier"
     };
-    let next_to_ours = |i: u16| {
+    let next_to_ours = |i: Cell| {
         board::neighbors(i).any(|k| {
             let t = &v.tiles[k as usize];
             t.owned && !t.alert
         })
     };
-    let mut from: Vec<Option<u16>> = vec![None; n];
+    let mut from: Vec<Option<Cell>> = vec![None; n];
     let mut depth = vec![0; n];
     let mut queue = std::collections::VecDeque::from([rift]);
     from[rift as usize] = Some(rift);
@@ -97,7 +98,7 @@ fn corridor(v: &View, rift: u16) -> Option<Vec<u16>> {
 
 impl Bot {
     /// Corridor tiles the claim pass leaves alone (`Policy::outposts`).
-    pub(super) fn corridor(&self) -> &[u16] {
+    pub(super) fn corridor(&self) -> &[Cell] {
         self.outpost.as_ref().map_or(&[], |o| &o.corridor)
     }
 
@@ -152,8 +153,8 @@ impl Bot {
         else {
             return;
         };
-        let owned: Vec<u16> = v.tiles.iter().filter(|t| t.owned).map(|t| t.i).collect();
-        let mut rifts: Vec<(i32, i32, u16)> = v
+        let owned: Vec<Cell> = v.tiles.iter().filter(|t| t.owned).map(|t| t.i).collect();
+        let mut rifts: Vec<(i32, i32, Cell)> = v
             .tiles
             .iter()
             .filter(|t| t.revealed && !t.owned && !t.claimable && t.terrain == "rift")
@@ -218,7 +219,7 @@ impl Bot {
         }
         o.parked = 0;
         let main = mainland(e, v.tiles.len());
-        let enclave = |i: u16| {
+        let enclave = |i: Cell| {
             let t = &v.tiles[i as usize];
             t.owned && !t.alert && !main[i as usize]
         };
@@ -233,7 +234,7 @@ impl Bot {
             return true;
         }
         // Targets next to the enclave, nearest ring first.
-        let mut targets: Vec<(i32, u16)> = v
+        let mut targets: Vec<(i32, Cell)> = v
             .tiles
             .iter()
             .filter(|t| {
@@ -248,7 +249,7 @@ impl Bot {
             .collect();
         targets.sort();
         // A ring around the enclave first (no way back to walk), the one that fights the most.
-        let mut best: Option<(usize, Vec<u16>)> = None;
+        let mut best: Option<(usize, Vec<Cell>)> = None;
         for &(_, t) in &targets {
             for r in routes::rings(&e.state.cycle, t) {
                 if !routes::anchor(&e.state.cycle, &r).is_some_and(enclave) {
