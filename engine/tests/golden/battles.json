@@ -78,7 +78,7 @@
   {"name":"class/vanguard","outcome":"victory","rounds":5,"waves_cleared":1,"total_waves":1,"log":36,"digest":"3aad692cdaad7b48"},
   {"name":"doctrine/react","outcome":"victory","rounds":16,"waves_cleared":2,"total_waves":2,"log":129,"digest":"5e50744b1cd5eadf"},
   {"name":"doctrine/ionize","outcome":"victory","rounds":16,"waves_cleared":2,"total_waves":2,"log":129,"digest":"f38b8f033359670f"},
-  {"name":"doctrine/bloodhound","outcome":"victory","rounds":12,"waves_cleared":2,"total_waves":2,"log":119,"digest":"dc0dab42904060fc"},
+  {"name":"doctrine/bloodhound","outcome":"victory","rounds":12,"waves_cleared":2,"total_waves":2,"log":119,"digest":"a9f0fbb52e9ccf38"},
   {"name":"doctrine/etch","outcome":"victory","rounds":15,"waves_cleared":2,"total_waves":2,"log":126,"digest":"2e736f4dc546b649"},
   {"name":"doctrine/spall","outcome":"victory","rounds":16,"waves_cleared":2,"total_waves":2,"log":129,"digest":"f38b8f033359670f"},
   {"name":"doctrine/burst","outcome":"victory","rounds":16,"waves_cleared":2,"total_waves":2,"log":129,"digest":"99624183c6c9c6e8"},
