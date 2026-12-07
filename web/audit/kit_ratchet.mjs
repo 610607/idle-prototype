@@ -21,7 +21,7 @@ const PATTERNS = {
   Chip: /<span className=(?:"|\{')chip (?:good|warn|bad|tiny)/g,
   Badge: /className=(?:"|\{')badge[ "']/g,
   Empty: /className="empty[ "]/g,
-  Tabs: /className=(?:"|\{')work-tabs[ "']/g,
+  Tabs: /className=(?:"|\{')work-tabs[ "']|role="tab(?:list)?"/g,
   Segmented: /className="seg"/g,
   Stepper: /className="stepper"/g,
 };

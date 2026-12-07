@@ -49,7 +49,7 @@
 | `Card` | `.card`（`flat` `striped` `unseen`，`good` `bad`） | 一件东西的摘要卡 |
 | `ListRow` / `ListButton` | `.list-item`（`small` `selected`） | 列表一行（队员、道具、建筑）；点了有事的用 `ListButton` |
 | `Empty` | `.empty` | “还没有……” |
-| `Tabs` | `.work-tabs` `.tab` | 换页的页签（只在 `.work` 面板里显示） |
+| `Tabs` | `.tab`，外框 `.work-tabs`（`row` 换成 `.op-tabs` `.squad-tabs`） | 换页的页签。面板顶上、人物页、小队都是这一种；`mark` 给名字前的色块（小队色） |
 | `Segmented` | `.seg` | 同一页里切筛选、视角 |
 | `Dialog` | `.scrim` `.dialog` | 要玩家停下确认的事；确认类直接用 `ConfirmDialog` |
 | `NavBar` / `NavKey` | `.navkeys` `.nav-key` | 底栏导航方键，当前页朱砂 |
@@ -63,8 +63,9 @@
 2. 按钮、页签、分段、列表行、卡片、状态牌、空状态（#403、#407）。
 3. 底栏 `PrimaryKey`、`MoreKey`、`NavKey`，顶栏 `RoundKey`，小地图页面（#423）。
 4. `App.tsx`、`Sheets.tsx`、`Term.tsx`、`common.tsx`；`Section`、`Bar`、`HpShieldBar` 搬进 `kit/Layout.tsx`。
+5. 设计者 12-07 定：人物页页签（原 `.op-tabs button`）和小队页签（原 `.squad-tab`）统一成 `Tabs` 的样子。小队色改成名字前的色块；手机上人物页页签图标摞在名字上面。
 
-没换的：类名靠表达式拼的（按条件加 `selected` 这类）、`Term.tsx` 里引用牌 `RefChip` 自己的牌子、作战页签和队伍页签（样子和 `Tabs` 不同，合不合是设计决定）。这些由棘轮看着不再变多。
+没换的：类名靠表达式拼的（按条件加 `selected` 这类）、`Term.tsx` 里引用牌 `RefChip` 自己的牌子。这些由棘轮看着不再变多。
 
 ## 棘轮
 
