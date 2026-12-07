@@ -8,6 +8,7 @@ use crate::data::board;
 use crate::data::refs::RefKind;
 use crate::data::sentence::Switch;
 use crate::data::{balance, content, FacilityKind, Res, ResRole};
+use crate::kernel::geom::Cell;
 use crate::mech::operative::{self, Origin};
 use crate::mech::query::Built;
 use crate::mech::state::{Candidate, Dial, EventKind, GameState, SpecialKind, Terrain};
@@ -31,7 +32,7 @@ pub fn command(
 
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct FacilityCalc {
-    pub tile: u16,
+    pub tile: Cell,
     pub facility: String,
     pub jobs: i32,
     pub workers: i32,
@@ -270,10 +271,10 @@ pub fn work_out(state: &GameState) -> EconCalc {
     };
     // What stands on each tile, looked up once: the loops below ask many times per tile.
     let built: Vec<Built<'_>> = cy.tiles().map(|(i, _)| cy.building(i)).collect();
-    let facility_on = |t: u16| built[t as usize].facility();
+    let facility_on = |t: Cell| built[t as usize].facility();
     // Which building works on each tile, for the reaction rows read many times per tile below.
     let working = crate::mech::reactions::working(cy);
-    let near = |t: u16| working.get(t as usize).copied().flatten();
+    let near = |t: Cell| working.get(t as usize).copied().flatten();
 
     // 1. Jobs and workers per district, filled by profession priority, facilities in tile order.
     let mut fac: Vec<FacilityCalc> = Vec::new();
@@ -782,10 +783,10 @@ fn hour_step(state: &mut GameState, calc: &EconCalc) {
     let ow_threshold = rift_talent_threshold();
     for i in 0..board::tiles() {
         let (owned, alert) = (
-            state.cycle.is_owned(i as u16),
-            state.cycle.is_alert(i as u16),
+            state.cycle.is_owned(i as Cell),
+            state.cycle.is_alert(i as Cell),
         );
-        let Some(r) = state.cycle.tile_mut(i as u16).rift.as_mut() else {
+        let Some(r) = state.cycle.tile_mut(i as Cell).rift.as_mut() else {
             continue;
         };
         if !owned || alert {
@@ -799,7 +800,7 @@ fn hour_step(state: &mut GameState, calc: &EconCalc) {
         if r.talent >= ow_threshold {
             r.talent -= ow_threshold;
             let kind = r.kind.clone();
-            spawn_rift_candidate(state, i as u16, &kind);
+            spawn_rift_candidate(state, i as Cell, &kind);
         }
     }
 
@@ -927,7 +928,7 @@ fn old_face(state: &mut GameState) -> Option<crate::mech::state::OldFace> {
     content().classes.contains_key(&f.def).then_some(f)
 }
 
-pub fn spawn_rift_candidate(state: &mut GameState, tile: u16, kind: &str) {
+pub fn spawn_rift_candidate(state: &mut GameState, tile: Cell, kind: &str) {
     let c = content();
     let Some(k) = c.rift_kind(kind) else { return };
     let id = state.alloc_id();

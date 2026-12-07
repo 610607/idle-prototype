@@ -184,13 +184,14 @@ async function boot_(job, query) {
       const baseHref = sh.href || new URL('/src/style.css', location.href).href;
       for (const r of rules) for (const m of r.cssText.matchAll(/url\(["']?([^"')]+)["']?\)/g)) urls.add(new URL(m[1], baseHref).href);
     }
-    await Promise.all(
-      [...urls].map((u) => {
-        const i = new Image();
-        i.src = u;
-        return i.decode().catch(() => null);
-      }),
-    );
+    // 解码好的图留在页面上（#448）：临时的 Image 没人引用就被回收，弹层第一次出现时浏览器重新解码，
+    // 截图会赶在底图画上之前（“全部资源”弹层只剩字、落在地图暗底上）。
+    window.__keepImgs = [...urls].map((u) => {
+      const i = new Image();
+      i.src = u;
+      return i;
+    });
+    await Promise.all(window.__keepImgs.map((i) => i.decode().catch(() => null)));
   });
   await settle(job, 600);
 }

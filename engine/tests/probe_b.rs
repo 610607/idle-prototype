@@ -10,6 +10,7 @@ use idle_engine::client::api::Engine;
 use idle_engine::data::event::{Event, EventKind};
 use idle_engine::data::{self, content};
 use idle_engine::kernel::entity::{EntityId, Place};
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::query::Built;
 use idle_engine::mech::state::GameState;
@@ -31,7 +32,7 @@ const METRONOME: &str = "metronome";
 struct Board {
     e: Engine,
     /// Three owned city tiles with nothing built.
-    tiles: [u16; 3],
+    tiles: [Cell; 3],
     squad: u32,
     /// The first squad's first two members.
     ops: [u32; 2],
@@ -44,7 +45,7 @@ fn setup() -> Board {
     let mut e = Engine::new(3, T0, "test");
     e.command(&Command::ChooseMap { index: 0 }).unwrap();
     let cy = &mut e.state.cycle;
-    let city: Vec<u16> = cy
+    let city: Vec<Cell> = cy
         .tiles()
         .filter(|(i, t)| t.terrain == Terrain::City && cy.building(*i) == Built::Empty)
         .map(|(i, _)| i)

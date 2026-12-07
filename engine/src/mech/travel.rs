@@ -5,6 +5,7 @@
 //! 走在路上的小队不出击；不在总部格的小队也不出击（出击从总部出发）。
 
 use crate::data::{balance, board};
+use crate::kernel::geom::Cell;
 use crate::mech::intent::Command;
 use crate::mech::state::{EventKind, GameState, Terrain, Walk};
 use crate::mech::wiring::ActResult;
@@ -20,7 +21,7 @@ pub fn command(state: &mut GameState, cmd: &Command) -> Option<ActResult> {
 }
 
 /// 小队 `squad` 现在站的格：没走过就是总部格。
-pub fn here(state: &GameState, squad: u32) -> u16 {
+pub fn here(state: &GameState, squad: u32) -> Cell {
     state
         .cycle
         .squad(squad)
@@ -29,8 +30,8 @@ pub fn here(state: &GameState, squad: u32) -> u16 {
 }
 
 /// 总部格：地图上画着总部的那一格（固定地图不一定在棋盘的总部位置上），没有就是棋盘的。
-pub fn home(state: &GameState) -> u16 {
-    (0..state.cycle.tile_count() as u16)
+pub fn home(state: &GameState) -> Cell {
+    (0..state.cycle.tile_count() as Cell)
         .find(|&i| state.cycle.tile(i).terrain == Terrain::Hq)
         .unwrap_or_else(|| state.cycle.board.hq())
 }
@@ -50,7 +51,7 @@ pub fn at_home(state: &GameState, squad: u32) -> bool {
 }
 
 /// 世界地图上一格走不走得进：天险走不进，格子外面也走不进。
-fn open(state: &GameState, i: u16) -> bool {
+fn open(state: &GameState, i: Cell) -> bool {
     state
         .cycle
         .tile_opt(i)
@@ -58,7 +59,7 @@ fn open(state: &GameState, i: u16) -> bool {
 }
 
 /// 从 `from` 走到 `to` 的最短路（两头都算，第一格是 `from`）；走不到是 `None`。
-pub fn path(state: &GameState, from: u16, to: u16) -> Option<Vec<u16>> {
+pub fn path(state: &GameState, from: Cell, to: Cell) -> Option<Vec<Cell>> {
     if !open(state, to) {
         return None;
     }
@@ -66,7 +67,7 @@ pub fn path(state: &GameState, from: u16, to: u16) -> Option<Vec<u16>> {
         open(state, c).then_some(1u32)
     });
     space::shortest(&floor, &[from as usize], to as usize)
-        .map(|p| p.into_iter().map(|c| c as u16).collect())
+        .map(|p| p.into_iter().map(|c| c as Cell).collect())
 }
 
 /// 小队现在能不能出门走：有人、站得起来、没在出击、没在小地图里。
@@ -92,7 +93,7 @@ fn ready(state: &GameState, squad: u32) -> ActResult {
 }
 
 /// 走到 `tile`（`Command::Travel`）：从现在站的格（走到一半就从走进的那一格）重新找路。
-pub fn go(state: &mut GameState, squad: u32, tile: u16) -> ActResult {
+pub fn go(state: &mut GameState, squad: u32, tile: Cell) -> ActResult {
     ready(state, squad)?;
     let from = here(state, squad);
     if from == tile {

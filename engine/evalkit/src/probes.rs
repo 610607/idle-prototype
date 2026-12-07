@@ -20,6 +20,7 @@ use crate::run::{Metrics, CHECKPOINTS};
 use crate::{payoff, strength};
 use idle_engine::client::api::Engine;
 use idle_engine::data::board::ring;
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::sim;
 use idle_engine::mech::state::Trace;
 use idle_engine::mech::{battle::report::UnitSpec, routes};
@@ -305,7 +306,7 @@ fn winnable(e: &Engine, deepest: i32, ahead: i32) -> Option<f64> {
     let cy = &e.state.cycle;
     let squad = cy.manned_squads().next()?.id;
     let (mut win, mut all) = (0.0, 0.0);
-    let open = |i: u16| {
+    let open = |i: Cell| {
         !cy.is_owned(i) && cy.tile(i).terrain != idle_engine::mech::state::Terrain::Barrier
     };
     for (i, t) in cy.tiles() {
@@ -337,7 +338,7 @@ fn winnable(e: &Engine, deepest: i32, ahead: i32) -> Option<f64> {
 /// Strongest squad's S (with doctrines) and its median ρ against the tiles of ring `r`.
 fn squad_power(e: &Engine, r: i32) -> (Option<f64>, Option<f64>) {
     let st = &e.state;
-    let tiles: Vec<u16> = fightable(st).collect();
+    let tiles: Vec<Cell> = fightable(st).collect();
     let Some(&any) = tiles.first() else {
         return (None, None);
     };

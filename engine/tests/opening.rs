@@ -8,6 +8,7 @@ use idle_engine::client::view::Bounds;
 use idle_engine::data::board;
 use idle_engine::data::Row;
 use idle_engine::data::{balance, content, hooks};
+use idle_engine::kernel::geom::Cell;
 use idle_engine::kernel::rng::Rng;
 use idle_engine::mech::battle;
 use idle_engine::mech::battle::report::UnitSpec;
@@ -101,7 +102,7 @@ fn home(seed: u64) -> Engine {
     Engine::new_map(seed, T0, "test", "home").unwrap()
 }
 
-fn hq(s: &GameState) -> u16 {
+fn hq(s: &GameState) -> Cell {
     s.cycle
         .tiles()
         .find(|(_, t)| t.terrain == idle_engine::mech::state::Terrain::Hq)
@@ -110,7 +111,7 @@ fn hq(s: &GameState) -> u16 {
 }
 
 /// The gate: the tile with the strongest enemies.
-fn gate(s: &GameState) -> u16 {
+fn gate(s: &GameState) -> Cell {
     s.cycle
         .tiles()
         .filter(|(_, t)| !t.waves.is_empty())
@@ -122,7 +123,7 @@ fn gate(s: &GameState) -> u16 {
 fn fight(
     s: &GameState,
     team: &[UnitSpec],
-    tile: u16,
+    tile: Cell,
 ) -> idle_engine::mech::battle::report::BattleReport {
     battle::simulate(&routes::route_battle(s, team, tile, false))
 }
@@ -190,7 +191,7 @@ fn the_tutorial_starts_small_in_the_middle_of_the_board() {
 #[test]
 fn the_first_fight_takes_seconds_and_the_tile_can_be_claimed() {
     let mut e = home(0);
-    let north = hq(&e.state) - board::w() as u16;
+    let north = hq(&e.state) - board::w() as Cell;
     let sq = e.state.cycle.squads().next().unwrap().id;
     e.command(&once(sq, north)).unwrap();
     let trip = e.state.cycle.squad(sq).unwrap().trip.clone().unwrap();
@@ -322,7 +323,7 @@ fn the_gate_is_won_by_formation() {
     }
 }
 
-fn at(l: &str) -> u16 {
+fn at(l: &str) -> Cell {
     idle_engine::data::unlocks::parse_label(l).unwrap()
 }
 
@@ -337,7 +338,7 @@ fn squad(e: &Engine) -> u32 {
 }
 
 /// 出击一趟 to one tile (the way there filled in by the engine).
-fn once(squad: u32, tile: u16) -> Command {
+fn once(squad: u32, tile: Cell) -> Command {
     Command::Sortie {
         squad,
         anchors: vec![tile],
@@ -347,7 +348,7 @@ fn once(squad: u32, tile: u16) -> Command {
 
 /// One 出击一趟 of the first squad to `tile`, to its return: it stands by afterwards.
 /// Nobody is healed by hand here: wounds carry over (S4).
-fn sortie(e: &mut Engine, tile: u16) {
+fn sortie(e: &mut Engine, tile: Cell) {
     let sq = squad(e);
     e.command(&once(sq, tile)).unwrap();
     let end = e.state.cycle.squad(sq).unwrap().trip.as_ref().unwrap().end;
@@ -361,7 +362,7 @@ fn sortie(e: &mut Engine, tile: u16) {
 
 /// Wait (at most a minute) until the next claim is affordable, then claim `tile` at the price
 /// the view shows. On the tutorial a claimable tile is not fought again: the scrapyard pays.
-fn claim(e: &mut Engine, tile: u16) {
+fn claim(e: &mut Engine, tile: Cell) {
     assert!(e.state.cycle.is_claimable(tile), "{}", board::label(tile));
     let price = e.view().claim_price.unwrap();
     let mut t = e.state.time;
@@ -385,7 +386,7 @@ fn claim(e: &mut Engine, tile: u16) {
     );
 }
 
-fn win_and_claim(e: &mut Engine, tile: u16) {
+fn win_and_claim(e: &mut Engine, tile: Cell) {
     sortie(e, tile);
     claim(e, tile);
 }
@@ -691,7 +692,7 @@ fn chapter_one_plays_through_to_the_gate_with_the_menu() {
         .collect();
     assert!(!fight(&e.state, &van, gate).won());
     let order = ["I10", "G10", "H9", "G9", "F9", "F8", "H8", "H11", "I9"].map(at);
-    let rank = |t: u16| order.iter().position(|x| *x == t).unwrap_or(order.len());
+    let rank = |t: Cell| order.iter().position(|x| *x == t).unwrap_or(order.len());
     let mut commands = 0;
     let mut arranged = false;
     let mut t = T0;
@@ -980,7 +981,7 @@ fn a_short_pause_preserves_trip_discovery_and_stand_up_deadlines() {
     let mut travelling = home(0);
     let sq = squad(&travelling);
     let op = travelling.state.cycle.members(sq).next().unwrap();
-    let north = hq(&travelling.state) - board::w() as u16;
+    let north = hq(&travelling.state) - board::w() as Cell;
     let cap = content().map("home").unwrap().offline_cap_secs;
     let gap = 3;
     let resumed_at = T0 + cap + gap;
@@ -1285,7 +1286,7 @@ fn auto_layout_places_the_market_and_leaves_pins_alone() {
         assert_eq!(e.state.cycle.facility_on(*tile), Some(f.as_str()));
     }
     let market = plan.iter().find(|(f, _)| f == "market").unwrap().1;
-    let works = |i: u16| {
+    let works = |i: Cell| {
         e.state
             .cycle
             .facility_on(i)

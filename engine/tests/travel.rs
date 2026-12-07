@@ -20,9 +20,9 @@ fn world() -> (Engine, u32) {
 }
 
 /// 世界地图上写了小地图 `map` 的那一格。
-fn place(e: &Engine, map: &str) -> u16 {
+fn place(e: &Engine, map: &str) -> idle_engine::kernel::geom::Cell {
     let cy = &e.state.cycle;
-    (0..cy.tile_count() as u16)
+    (0..cy.tile_count() as idle_engine::kernel::geom::Cell)
         .find(|&i| cy.tile(i).skirmish.as_deref() == Some(map))
         .unwrap()
 }
@@ -66,7 +66,7 @@ fn a_squad_walks_tile_by_tile_and_can_go_in_only_where_it_stands() {
 fn barriers_cannot_be_walked_into() {
     let (mut e, squad) = world();
     let cy = &e.state.cycle;
-    let wall = (0..cy.tile_count() as u16)
+    let wall = (0..cy.tile_count() as idle_engine::kernel::geom::Cell)
         .find(|&i| cy.tile(i).terrain == idle_engine::mech::state::Terrain::Barrier)
         .unwrap();
     assert!(e.command(&Command::Travel { squad, tile: wall }).is_err());

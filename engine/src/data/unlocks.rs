@@ -3,6 +3,7 @@
 //! 封闭的清单）和排在哪个解锁之后。哪些解锁开局就开由开局配置的“档案”（[`Profile`]）决定：
 //! 随机地图的局用 `default`，全部开放。
 
+use crate::kernel::geom::Cell;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -110,11 +111,11 @@ impl System {
 pub use super::condition::Condition;
 
 /// A board tile in a content file: its index, or its label (`"H7"`: column letter, row number).
-pub fn tile_ref<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u16, D::Error> {
+pub fn tile_ref<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Cell, D::Error> {
     #[derive(Deserialize)]
     #[serde(untagged)]
     enum Ref {
-        Index(u16),
+        Index(Cell),
         Label(String),
     }
     match Ref::deserialize(d)? {
@@ -125,7 +126,7 @@ pub fn tile_ref<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u16, D::Error>
 }
 
 /// `"H7"` → the board index (column letter A.., row number from 1).
-pub fn parse_label(s: &str) -> Option<u16> {
+pub fn parse_label(s: &str) -> Option<Cell> {
     let s = s.trim();
     let mut ch = s.chars();
     let col = ch.next()?.to_ascii_uppercase();

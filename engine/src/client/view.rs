@@ -6,6 +6,7 @@ use crate::data::board;
 use crate::data::refs::RefKind;
 use crate::data::sentence::When;
 use crate::data::{balance, content, Gambit, OrgPerks, Res, ResRole, Resources, Stat, Tag};
+use crate::kernel::geom::Cell;
 use crate::mech::attrs::sourced_skills;
 use crate::mech::economy;
 use crate::mech::operative::{self, Derived, RARITY_NAMES};
@@ -338,7 +339,7 @@ pub struct PlotMarkView {
     /// 名字（`plot.<id>.name`）。
     pub name: String,
     /// 给它的建筑站在哪一格。
-    pub from_tile: u16,
+    pub from_tile: Cell,
     /// 引用：那一格。
     pub from_tile_ref: Ref,
     /// 引用：给它的建筑的种类。
@@ -361,7 +362,7 @@ pub fn mark_rows(state: &GameState, mark: &str) -> Vec<DefendRowView> {
 }
 
 /// [`PlotMarkView`]s of tile `i`.
-fn given_marks_view(state: &GameState, i: u16) -> Vec<PlotMarkView> {
+fn given_marks_view(state: &GameState, i: Cell) -> Vec<PlotMarkView> {
     let cy = &state.cycle;
     cy.given_marks(i)
         .into_iter()
@@ -391,7 +392,7 @@ pub struct UnitView {
     pub icon: String,
     /// 站在哪一格上（在小队里时是给它留着的原位；原位没了就没有）。
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub tile: Option<u16>,
+    pub tile: Option<Cell>,
     /// 在哪支小队里。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub squad: Option<u32>,
@@ -511,7 +512,7 @@ pub struct RiftView {
 
 #[derive(Serialize)]
 pub struct TileView {
-    pub i: u16,
+    pub i: Cell,
     /// 引用：这一格。
     pub r#ref: Ref,
     pub terrain: &'static str,
@@ -554,7 +555,7 @@ pub struct TileView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub next_surge: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub surge_source: Option<u16>,
+    pub surge_source: Option<Cell>,
     /// 来潮预报 `tide` 里这一格下一场真打（没跳过）的那场从哪边入场；裂隙从本格入场（`here`）。
     /// 只有现在边界上自己的格子才有；不计入会话的 `view_sha`（`View::for_digest`）。
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -670,7 +671,7 @@ pub enum SurgeDirection {
 }
 
 impl SurgeDirection {
-    fn from_source(tile: u16, source: u16) -> Option<Self> {
+    fn from_source(tile: Cell, source: Cell) -> Option<Self> {
         let (x, y) = board::xy(tile);
         let (sx, sy) = board::xy(source);
         match (sx - x, sy - y) {
@@ -688,7 +689,7 @@ impl SurgeDirection {
 #[derive(Serialize, Clone, Debug)]
 pub struct MusterView {
     /// 建筑在哪一格。
-    pub tile: u16,
+    pub tile: Cell,
     /// 引用：建筑所在的格子。
     pub tile_ref: Ref,
     pub facility: String,
@@ -701,7 +702,7 @@ pub struct MusterView {
 #[derive(Serialize, Clone, Debug)]
 pub struct HoldView {
     /// 被打的那一格。
-    pub tile: u16,
+    pub tile: Cell,
     /// 引用：撑住的格子。
     pub tile_ref: Ref,
     pub row: DefendRowView,
@@ -756,7 +757,7 @@ fn muster_view(muster: &[crate::mech::state::Muster]) -> Vec<MusterView> {
 
 /// 把每格的 `muster` 反过来记到入场的建筑那一格上（`holds`），按被打的格子编号的顺序。
 fn set_holds(tiles: &mut [TileView]) {
-    let mut holds: BTreeMap<u16, Vec<HoldView>> = BTreeMap::new();
+    let mut holds: BTreeMap<Cell, Vec<HoldView>> = BTreeMap::new();
     for tv in &*tiles {
         for m in &tv.muster {
             holds.entry(m.tile).or_default().push(HoldView {
@@ -774,7 +775,7 @@ fn set_holds(tiles: &mut [TileView]) {
 #[derive(Serialize, Clone)]
 pub struct LinkView {
     /// The neighbour that causes it.
-    pub near: u16,
+    pub near: Cell,
     /// 引用：邻格。
     pub near_ref: Ref,
     /// That neighbour's category, by name.
@@ -784,7 +785,7 @@ pub struct LinkView {
     pub pct: i32,
 }
 
-fn building_level(state: &GameState, i: u16) -> Option<BuildingLevelView> {
+fn building_level(state: &GameState, i: Cell) -> Option<BuildingLevelView> {
     use crate::mech::layout::{next_level, Step};
     let cy = &state.cycle;
     let up = crate::mech::layout::table(cy);
@@ -892,7 +893,7 @@ pub struct DistrictView {
     pub id: u16,
     /// 引用：这个街区。
     pub r#ref: Ref,
-    pub tiles: Vec<u16>,
+    pub tiles: Vec<Cell>,
     pub owned: usize,
     pub total: usize,
     pub contiguous: bool,
@@ -1036,7 +1037,7 @@ fn customize_view(state: &GameState, dc: &economy::DistrictCalc) -> CustomizeVie
 /// 路过: one pass row of the reaction table that went off on a trip, and where.
 #[derive(Serialize, Clone, Debug)]
 pub struct PassedView {
-    pub tile: u16,
+    pub tile: Cell,
     /// 引用：格子。
     pub tile_ref: Ref,
     /// The reaction row id (its glossary card is `reaction.<id>`).
@@ -1053,7 +1054,7 @@ pub struct TripView {
     pub start: i64,
     pub end: i64,
     pub outcome: crate::mech::battle::report::Outcome,
-    pub walked: Vec<u16>,
+    pub walked: Vec<Cell>,
     pub results: Vec<TileResultView>,
     pub loot: Resources,
     /// 引用：掉落的装备，和 `drops` 对齐。
@@ -1066,7 +1067,7 @@ pub struct TripView {
     pub patrol: bool,
     /// Owned medical buildings passed that healed the squad.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub healed_at: Vec<u16>,
+    pub healed_at: Vec<Cell>,
     /// 路过: what the buildings of ours on the way gave (the pass rows that went off), in walking
     /// order.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -1084,7 +1085,7 @@ pub struct TripView {
 
 #[derive(Serialize)]
 pub struct StopView {
-    pub tile: u16,
+    pub tile: Cell,
     /// 引用：停下的格子。
     pub tile_ref: Ref,
     /// How the fight there would end (the squad did not fight it).
@@ -1096,7 +1097,7 @@ pub struct StopView {
 
 #[derive(Serialize)]
 pub struct TileResultView {
-    pub tile: u16,
+    pub tile: Cell,
     /// 引用：格子。
     pub tile_ref: Ref,
     pub outcome: crate::mech::battle::report::Outcome,
@@ -1113,7 +1114,7 @@ pub struct SquadView {
     /// The six lineup places, slot by slot (`column × 2 + row`: front row first in each column),
     /// with who stands there.
     pub cells: Vec<Option<u32>>,
-    pub route: Vec<u16>,
+    pub route: Vec<Cell>,
     pub running: Option<TripView>,
     pub last: Option<TripView>,
     pub trips: u32,
@@ -1129,23 +1130,23 @@ pub struct SquadView {
     pub once: bool,
     /// The anchors `route` was set by (`Command::Sortie`); the tiles between were filled in.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub anchors: Vec<u16>,
+    pub anchors: Vec<Cell>,
     /// The standing route (循环出击) and its anchors, when `route` is a one-off.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub loop_route: Vec<u16>,
+    pub loop_route: Vec<Cell>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub loop_anchors: Vec<u16>,
+    pub loop_anchors: Vec<Cell>,
     /// 出击 1 趟 waiting for the trip under way to be back (`Squad::once` while out): its route.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub queued: Vec<u16>,
+    pub queued: Vec<Cell>,
     /// 在家等: why the squad stays at home with a route to walk (it sets out by itself after).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wait: Option<WaitView>,
     /// 环线 put away while the ground it comes back to is in alert (`Squad::parked`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub parked: Vec<u16>,
+    pub parked: Vec<Cell>,
     /// 世界地图上站的格（`mech::travel`，#447）：没走过是总部格。
-    pub at: u16,
+    pub at: Cell,
     /// 在世界地图上走：还要走的路（第一格是现在站的）、走进下一格的时刻、每格几秒。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub walk: Option<WalkView>,
@@ -1219,8 +1220,8 @@ fn cells_of(spots: &[crate::mech::state::Spot]) -> Vec<Option<u32>> {
 
 /// The route a squad view shows: the one-off under way or waiting to go, else the standing route.
 struct Shown {
-    route: Vec<u16>,
-    anchors: Vec<u16>,
+    route: Vec<Cell>,
+    anchors: Vec<Cell>,
     once: bool,
 }
 
@@ -1364,7 +1365,7 @@ pub struct FacilityOption {
 #[derive(Serialize)]
 pub struct TideView {
     pub t: i64,
-    pub tile: u16,
+    pub tile: Cell,
     /// 引用：格子。
     pub tile_ref: Ref,
     pub held: bool,
@@ -1372,7 +1373,7 @@ pub struct TideView {
     pub total_waves: u8,
     pub warden_before: i32,
     pub warden_after: i32,
-    pub source: u16,
+    pub source: Cell,
     /// 引用：来潮从哪一格来。
     pub source_ref: Ref,
     pub skipped: bool,
@@ -1393,7 +1394,7 @@ pub struct PendingView {
     pub kind: &'static str,
     pub text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub tile: Option<u16>,
+    pub tile: Option<Cell>,
     /// 引用：格子。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tile_ref: Option<Ref>,
@@ -1414,7 +1415,7 @@ pub struct PendingView {
     pub district_ref: Option<Ref>,
     /// 折叠行（`alert_more`、`defend_more`）：这一种的全部格子，连同另列出来的前几件（`client::matters::bar`）。
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub tiles: Vec<u16>,
+    pub tiles: Vec<Cell>,
 }
 
 #[derive(Serialize)]
@@ -1770,7 +1771,7 @@ pub struct PreviewView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub modifier_ref: Option<Ref>,
     pub modifier_desc: String,
-    pub barriers: Vec<u16>,
+    pub barriers: Vec<Cell>,
     pub rifts: i32,
     pub specials: i32,
     pub districts: i32,
@@ -1917,7 +1918,7 @@ pub struct HintView {
 pub struct GoalView {
     pub text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub tile: Option<u16>,
+    pub tile: Option<Cell>,
     pub since: i64,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub stalled: bool,
@@ -1951,7 +1952,7 @@ pub fn goal_view(state: &GameState) -> Option<GoalView> {
 
 /// 目标格 `tile` 在 `since` 以后最近一次没打下来的那一仗的诊断：各小队上一趟出击（输在这格或者
 /// 停在这格前面），和带诊断的事件（守城）里取最晚的。
-fn goal_why(state: &GameState, tile: u16, since: i64) -> Option<GoalWhy> {
+fn goal_why(state: &GameState, tile: Cell, since: i64) -> Option<GoalWhy> {
     use crate::mech::battle::report::Outcome;
     let trips = state.cycle.squads().filter_map(|s| {
         let t = s.last.as_ref().filter(|t| t.end >= since)?;
@@ -2267,13 +2268,13 @@ pub struct MissionOnView {
     /// 这一趟是小队进家地图上的这一格清剿（`Command::Sweep`），不是任务板上的任务：`id` 空着，
     /// 打完人直接回小队，不进信箱。
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sweep: Option<u16>,
+    pub sweep: Option<Cell>,
 }
 
 /// 小队在世界地图上走的路（`SquadView::walk`）：网页按 `next` 和 `step_secs` 在两格之间挪棋子。
 #[derive(Clone, Debug, Serialize)]
 pub struct WalkView {
-    pub path: Vec<u16>,
+    pub path: Vec<Cell>,
     pub next: i64,
     pub step_secs: i64,
 }
@@ -2281,7 +2282,7 @@ pub struct WalkView {
 /// 家地图上能进去清剿的一格（写了小地图、看得见、还没占，`Command::Sweep`）。
 #[derive(Clone, Debug, Serialize)]
 pub struct SweepView {
-    pub tile: u16,
+    pub tile: Cell,
     pub label: String,
     /// 几组敌人（小地图上的）。
     pub groups: usize,
@@ -2316,7 +2317,7 @@ pub struct SkirmishView {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub lit: Vec<bool>,
     /// 小队站的格子；还没进门是 `None`。
-    pub at: Option<u16>,
+    pub at: Option<Cell>,
     pub steps: u32,
     /// 入口（按 `MissionEnter` 的编号）。
     pub entrances: Vec<SkirmishCell>,
@@ -2358,7 +2359,7 @@ pub struct SkirmishView {
 pub struct SkirmishShell {
     pub id: String,
     pub name: String,
-    pub cells: Vec<u16>,
+    pub cells: Vec<Cell>,
     pub label: String,
     /// 屋里的家具（营地道具的 id）。
     pub furniture: Vec<String>,
@@ -2393,7 +2394,7 @@ pub struct SkirmishKit {
 #[derive(Clone, Debug, Serialize)]
 pub struct SkirmishMark {
     pub item: String,
-    pub cell: u16,
+    pub cell: Cell,
     pub label: String,
     #[serde(skip_serializing_if = "is_zero_u32")]
     pub until: u32,
@@ -2421,13 +2422,13 @@ pub struct SkirmishBrawl {
 
 #[derive(Clone, Debug, Serialize)]
 pub struct SkirmishCell {
-    pub cell: u16,
+    pub cell: Cell,
     pub label: String,
 }
 
 #[derive(Clone, Debug, Serialize)]
 pub struct SkirmishGroupView {
-    pub cell: u16,
+    pub cell: Cell,
     pub label: String,
     pub alive: bool,
     pub alert: i32,
@@ -2515,7 +2516,7 @@ pub struct SkirmishFoe {
 
 #[derive(Clone, Debug, Serialize)]
 pub struct SkirmishStep {
-    pub cell: u16,
+    pub cell: Cell,
     pub label: String,
     pub steps: usize,
 }
@@ -2547,7 +2548,7 @@ pub fn skirmish_view(
     use crate::data::skirmish::Ground;
     let map = sk.def()?;
     let g = map.grid();
-    let cell = |c: u16| SkirmishCell {
+    let cell = |c: Cell| SkirmishCell {
         cell: c,
         label: g.label(c),
     };
@@ -2668,7 +2669,7 @@ pub fn skirmish_view(
         })
         .collect();
     let c = crate::data::content();
-    let terrain: Vec<&'static str> = (0..g.tiles() as u16)
+    let terrain: Vec<&'static str> = (0..g.tiles() as Cell)
         .map(|i| c.terrain(map.glyph(i)).map_or("", |t| t.id.as_str()))
         .collect();
     let terrains: Vec<SkirmishTerrain> = c
@@ -2720,7 +2721,7 @@ pub fn skirmish_view(
                     .unwrap_or_default(),
             })
             .collect(),
-        ground: (0..g.tiles() as u16)
+        ground: (0..g.tiles() as Cell)
             .map(|i| match map.ground(i) {
                 Ground::Floor => "floor",
                 Ground::Wall => "wall",
@@ -2965,7 +2966,7 @@ pub struct EventView {
     pub key: String,
     pub text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub tile: Option<u16>,
+    pub tile: Option<Cell>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub op: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -3564,7 +3565,7 @@ pub fn build(
     }
 
     let calc = economy::calc(state);
-    let border: Vec<u16> = world::border_tiles(cy);
+    let border: Vec<Cell> = world::border_tiles(cy);
     let pace = cy.pace();
     // The 来潮 forecast shows with the threat reading, or once there is a garrison to make ready
     // (教学关：来潮是编排送的，只露预告).
@@ -3575,9 +3576,9 @@ pub fn build(
     for attack in TideView::attacks(&tide_block) {
         first_attacks.entry(attack.tile).or_insert(attack);
     }
-    let mut squads_on: BTreeMap<u16, Vec<u32>> = BTreeMap::new();
+    let mut squads_on: BTreeMap<Cell, Vec<u32>> = BTreeMap::new();
     for s in cy.squads() {
-        let mut on: Vec<u16> = s.route.clone();
+        let mut on: Vec<Cell> = s.route.clone();
         on.extend(
             route_of(s)
                 .route
@@ -3588,7 +3589,7 @@ pub fn build(
             squads_on.entry(t).or_default().push(s.id);
         }
     }
-    let mut tiles: Vec<TileView> = (0..board::tiles() as u16)
+    let mut tiles: Vec<TileView> = (0..board::tiles() as Cell)
         .map(|i| {
             let t = cy.tile(i);
             let is_border = border.contains(&i);

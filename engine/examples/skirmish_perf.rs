@@ -6,6 +6,7 @@
 use idle_engine::data::content;
 use idle_engine::data::skirmish::{GroupDef, SkirmishDef};
 use idle_engine::kernel::entity::EntityId;
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::sim;
 use idle_engine::mech::skirmish::{self, Site, Skirmish};
 use idle_engine::mech::state::GameState;
@@ -91,7 +92,7 @@ fn main() {
         }
         let wait_us = t.elapsed().as_micros() as f64 / rounds.max(1) as f64;
         // 预演：到对角的格子。
-        let goal = (0..g.tiles() as u16)
+        let goal = (0..g.tiles() as Cell)
             .rev()
             .find(|&c| skirmish::path_to(&m, &sk, c).is_ok())
             .unwrap();

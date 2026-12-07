@@ -2,6 +2,7 @@
 //! 第 8 步，从 `actions` 拆出）。命令和规章（自动招募）都调这里。
 
 use crate::data::{balance, content, Res, ResRole};
+use crate::kernel::geom::Cell;
 use crate::mech::attrs::skills_of;
 use crate::mech::economy;
 use crate::mech::operative;
@@ -387,7 +388,7 @@ pub fn unassign(state: &mut GameState, op_id: u32) {
     state.cycle.bench(op_id);
 }
 
-pub fn garrison(state: &mut GameState, op_id: u32, tile: Option<u16>) -> ActResult {
+pub fn garrison(state: &mut GameState, op_id: u32, tile: Option<Cell>) -> ActResult {
     if state.op(op_id).is_none() {
         return Err(t!("err.no_op"));
     }

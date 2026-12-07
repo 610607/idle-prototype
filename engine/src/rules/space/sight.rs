@@ -7,14 +7,14 @@
 //!   平地上（都是 0）什么都不挡；高台上的人越过矮墙看得见下面，矮墙后面蹲着的看不见远处。
 //! - [`view`]：从一格看出去，某个距离之内看得见的格子（视野）。按格子编号排好。
 
-use crate::kernel::geom::{Grid, Metric};
+use crate::kernel::geom::{Cell, Grid, Metric};
 
 /// 游戏给的：哪些格挡视线，可选地每格多高。
 pub trait Opaque {
     /// 这一格挡不挡视线（不论高低）。
-    fn blocks(&self, cell: u16) -> bool;
+    fn blocks(&self, cell: Cell) -> bool;
     /// 这一格多高（地面、台子、矮墙）。不给就是平地。
-    fn height(&self, _cell: u16) -> i32 {
+    fn height(&self, _cell: Cell) -> i32 {
         0
     }
     /// 眼睛比脚下高多少。
@@ -26,33 +26,51 @@ pub trait Opaque {
 /// 只挡墙、没有高低的现成写法：`blocks` 一个函数就够。
 pub struct Walls<F>(pub F);
 
-impl<F: Fn(u16) -> bool> Opaque for Walls<F> {
-    fn blocks(&self, cell: u16) -> bool {
+impl<F: Fn(Cell) -> bool> Opaque for Walls<F> {
+    fn blocks(&self, cell: Cell) -> bool {
         (self.0)(cell)
     }
 }
 
 /// `a` 和 `b` 之间看不看得见。
-pub fn clear(grid: Grid, a: u16, b: u16, o: &impl Opaque) -> bool {
-    let line = grid.line(a, b);
-    let n = line.len() as i64 - 1;
+pub fn clear(grid: Grid, a: Cell, b: Cell, o: &impl Opaque) -> bool {
+    // 直线总从编号小的一头画（`Grid::line` 的画法），逐格算，不先存成一串。视线高度是一条直线，
+    // 从哪头算都一样。
+    let (p, q) = if a <= b { (a, b) } else { (b, a) };
+    let (x0, y0) = grid.xy(p);
+    let (x1, y1) = grid.xy(q);
+    let n = (x1 - x0).abs().max((y1 - y0).abs());
     if n <= 1 {
         return true;
     }
-    let ea = (o.height(a) + o.eye()) as i64;
-    let eb = (o.height(b) + o.eye()) as i64;
-    line[1..line.len() - 1].iter().enumerate().all(|(i, &c)| {
-        let t = i as i64 + 1;
-        // 视线在这一格的高度是 ea + (eb - ea) * t / n；乘过去比，不用除法。
-        !o.blocks(c) && (o.height(c) as i64) * n <= ea * n + (eb - ea) * t
+    let ep = (o.height(p) + o.eye()) as i64;
+    let eq = (o.height(q) + o.eye()) as i64;
+    let at = |p0: i32, p1: i32, t: i32| (2 * (p0 * n + (p1 - p0) * t) + n).div_euclid(2 * n);
+    let n64 = n as i64;
+    (1..n).all(|t| {
+        let c = grid
+            .idx(at(x0, x1, t), at(y0, y1, t))
+            .expect("a line stays on the grid");
+        // 视线在这一格的高度是 ep + (eq - ep) * t / n；乘过去比，不用除法。
+        !o.blocks(c) && (o.height(c) as i64) * n64 <= ep * n64 + (eq - ep) * t as i64
     })
 }
 
-/// 从 `from` 看出去，距离 `radius` 以内（按 `metric` 量）看得见的格子，按编号排。
-pub fn view(grid: Grid, from: u16, radius: i32, metric: Metric, o: &impl Opaque) -> Vec<u16> {
-    grid.all()
-        .filter(|&c| grid.dist(from, c, metric) <= radius && clear(grid, from, c, o))
-        .collect()
+/// 从 `from` 看出去，距离 `radius` 以内（按 `metric` 量）看得见的格子，按编号排。只看以 `from`
+/// 为中心、边长 `2 * radius + 1` 的方块里的格子。
+pub fn view(grid: Grid, from: Cell, radius: i32, metric: Metric, o: &impl Opaque) -> Vec<Cell> {
+    let (cx, cy) = grid.xy(from);
+    let r = radius.max(-1);
+    let mut out = Vec::new();
+    for y in (cy - r).max(0)..=(cy + r).min(grid.h - 1) {
+        for x in (cx - r).max(0)..=(cx + r).min(grid.w - 1) {
+            let c = grid.idx(x, y).expect("inside the grid");
+            if grid.dist(from, c, metric) <= radius && clear(grid, from, c, o) {
+                out.push(c);
+            }
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -61,15 +79,15 @@ mod tests {
 
     struct Map {
         g: Grid,
-        wall: Vec<u16>,
-        high: Vec<(u16, i32)>,
+        wall: Vec<Cell>,
+        high: Vec<(Cell, i32)>,
     }
 
     impl Opaque for Map {
-        fn blocks(&self, c: u16) -> bool {
+        fn blocks(&self, c: Cell) -> bool {
             self.wall.contains(&c)
         }
-        fn height(&self, c: u16) -> i32 {
+        fn height(&self, c: Cell) -> i32 {
             self.high.iter().find(|h| h.0 == c).map_or(0, |h| h.1)
         }
     }
@@ -109,7 +127,7 @@ mod tests {
     fn height_lets_you_look_over_a_low_wall() {
         // 一排：高台(0) . 矮墙(2) . 平地(4)
         let g = Grid { w: 5, h: 1 };
-        let low_wall = (2u16, 1);
+        let low_wall = (2u32, 1);
         let flat = Map {
             g,
             wall: vec![],

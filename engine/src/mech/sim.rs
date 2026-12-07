@@ -5,6 +5,7 @@
 use crate::data::board;
 use crate::data::{balance, content, OrgPerks};
 use crate::kernel::clock::{self, Timeline};
+use crate::kernel::geom::Cell;
 use crate::kernel::rng::Rng;
 use crate::mech::defense;
 use crate::mech::economy;
@@ -174,7 +175,7 @@ pub fn choose_map(state: &mut GameState, index: usize) -> Result<(), String> {
     crate::mech::ledger::open(cy, start);
     // 快反规章: the first ring starts fully held.
     if level >= perks.rapid_response {
-        for i in 0..board::tiles() as u16 {
+        for i in 0..board::tiles() as Cell {
             if crate::mech::pressure::starts_held(cy, i) {
                 cy.tile_mut(i).warden = b.warden_max;
             }
@@ -634,7 +635,7 @@ pub const SELF_SUFFICIENT: Beat = Beat::each_instant("self_sufficient", |state, 
 });
 
 /// Patrol gain per surge interval on each owned border tile, from current routes.
-pub fn patrol_rates(state: &GameState) -> BTreeMap<u16, i32> {
+pub fn patrol_rates(state: &GameState) -> BTreeMap<Cell, i32> {
     let b = balance();
     let pace = crate::mech::pace::of(&state.cycle);
     let mut out = BTreeMap::new();
@@ -890,7 +891,7 @@ mod tests {
         assert_eq!(json(&kept.entries), json(&fresh));
     }
 
-    fn ring1_route(s: &GameState) -> Vec<u16> {
+    fn ring1_route(s: &GameState) -> Vec<Cell> {
         let hq = crate::data::board::hq();
         let n = crate::data::board::neighbors(hq)
             .find(|n| s.cycle.tile(*n).claimable_kind())
@@ -901,7 +902,7 @@ mod tests {
     #[test]
     fn customised_recruit_costs_district_residents() {
         let mut s = started(7);
-        let city: Vec<u16> = s
+        let city: Vec<Cell> = s
             .cycle
             .district_tiles(0)
             .filter(|t| s.cycle.tile(*t).terrain == Terrain::City)
@@ -944,7 +945,7 @@ mod tests {
     #[test]
     fn housing_fills_by_growth_and_the_homeless_leave() {
         let mut s = started(9);
-        let city: Vec<u16> = s
+        let city: Vec<Cell> = s
             .cycle
             .district_tiles(0)
             .filter(|t| s.cycle.tile(*t).terrain == Terrain::City)
@@ -1013,19 +1014,19 @@ mod tests {
             let t = s.time + 5 * 3600;
             advance(&mut s, t);
         }
-        let claim: Vec<u16> = crate::mech::world::claimable_tiles(&s);
+        let claim: Vec<Cell> = crate::mech::world::claimable_tiles(&s);
         for t in claim {
             crate::mech::territory::claim(&mut s, t).unwrap();
         }
         let owned_before: Vec<usize> = (0..board::tiles())
-            .filter(|i| s.cycle.is_owned((*i) as u16))
+            .filter(|i| s.cycle.is_owned((*i) as Cell))
             .collect();
         {
             let t = s.time + 3 * 24 * 3600;
             advance(&mut s, t);
         }
         let owned_after: Vec<usize> = (0..board::tiles())
-            .filter(|i| s.cycle.is_owned((*i) as u16))
+            .filter(|i| s.cycle.is_owned((*i) as Cell))
             .collect();
         assert_eq!(
             owned_before, owned_after,

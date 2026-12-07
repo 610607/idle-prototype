@@ -10,6 +10,7 @@ use crate::data::balance;
 use crate::data::board;
 use crate::data::maps::Costs;
 use crate::data::{content, Resources};
+use crate::kernel::geom::Cell;
 use crate::mech::state::{Cycle, GameState};
 use crate::mech::wiring::ActResult;
 use crate::t;
@@ -71,7 +72,7 @@ pub fn by_index(table: &[i64], i: i32) -> Option<i64> {
 }
 
 /// The HQ of this cycle's board: the fixed map's, or the centre.
-pub fn hq(cy: &Cycle) -> u16 {
+pub fn hq(cy: &Cycle) -> Cell {
     cy.map
         .as_deref()
         .and_then(|m| content().map(m))
@@ -81,11 +82,11 @@ pub fn hq(cy: &Cycle) -> u16 {
 
 /// 飞地: the surcharge (basis points on top of the price) of claiming `tile` when no ground of
 /// ours is next to it; `None` when it joins ground we hold (or we hold nothing yet).
-pub fn enclave_bp(cy: &Cycle, tile: u16) -> Option<i64> {
+pub fn enclave_bp(cy: &Cycle, tile: Cell) -> Option<i64> {
     if board::neighbors(tile).any(|n| cy.is_owned(n)) {
         return None;
     }
-    let gap = (0..cy.tile_count() as u16)
+    let gap = (0..cy.tile_count() as Cell)
         .filter(|i| cy.is_owned(*i))
         .map(|i| board::manhattan(i, tile) as i64)
         .min()?;
@@ -95,7 +96,7 @@ pub fn enclave_bp(cy: &Cycle, tile: u16) -> Option<i64> {
 }
 
 /// What claiming `tile` costs now: [`claim_price`], with the 飞地 surcharge when it applies.
-pub fn claim_price_at(state: &GameState, tile: u16) -> Resources {
+pub fn claim_price_at(state: &GameState, tile: Cell) -> Resources {
     let base = claim_price(state);
     match enclave_bp(&state.cycle, tile) {
         Some(bp) => grow_all(&base, 10_000 + bp, 1),
@@ -205,8 +206,8 @@ mod tests {
     }
 
     /// Unowned city tiles joined to the territory, nearest first, made claimable.
-    fn ripe(s: &mut GameState) -> Vec<u16> {
-        let mut v: Vec<u16> = (0..s.cycle.tile_count() as u16)
+    fn ripe(s: &mut GameState) -> Vec<Cell> {
+        let mut v: Vec<Cell> = (0..s.cycle.tile_count() as Cell)
             .filter(|i| {
                 let t = s.cycle.tile(*i);
                 t.terrain == Terrain::City && !s.cycle.is_owned(*i)
@@ -214,7 +215,7 @@ mod tests {
             .collect();
         v.sort_by_key(|i| (board::ring(*i), *i));
         // Each one next to the territory or to one before it (no 飞地 price in these tests).
-        let mut joined: Vec<u16> = vec![];
+        let mut joined: Vec<Cell> = vec![];
         while let Some(k) = v
             .iter()
             .position(|i| board::neighbors(*i).any(|n| s.cycle.is_owned(n) || joined.contains(&n)))

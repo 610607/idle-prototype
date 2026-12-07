@@ -3,10 +3,11 @@
 //!
 //! `cargo run --release --example population [seeds] [hours] [balance patch JSON]`
 //! e.g. `... population 6 120 '{"housing_capacity":12,"growth_bp":2500}'`
-#[allow(dead_code)]
 use evalkit::bot::{Bot, Policy};
 use idle_engine::client::api::Engine;
 use idle_engine::data::content;
+#[allow(dead_code)]
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::economy;
 use idle_engine::mech::intent::Command;
 use std::collections::BTreeMap;
@@ -82,7 +83,7 @@ fn main() {
                         .sum::<f64>()
                         / owned.len().max(1) as f64
                 };
-                let owned: Vec<u16> = cy.owned_tiles().collect();
+                let owned: Vec<Cell> = cy.owned_tiles().collect();
                 let facilities = owned
                     .iter()
                     .filter(|&&i| cy.facility_on(i).is_some())

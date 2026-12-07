@@ -47,11 +47,12 @@ export function SquadsPanel() {
   return (
     <Section title={t('panels.squads.title')} icon="squad" tone="elec" hint={<MedHead />}>
       {view.squads.length > 1 ? (
-        <div className="squad-tabs" role="tablist">
-          {view.squads.map((q, i) => (
-            <SquadTab key={q.id} s={q} color={SQUAD_HEX[i % SQUAD_HEX.length]!} on={i === k} onClick={() => pick(q.id)} />
-          ))}
-        </div>
+        <Tabs
+          row="squad-tabs"
+          items={view.squads.map((q, i) => ({ id: String(q.id), mark: SQUAD_HEX[i % SQUAD_HEX.length]!, name: <span className="ellipsis">{q.ref.name}</span>, badge: <SquadTabTail s={q} /> }))}
+          current={String(s?.id)}
+          onPick={(id) => pick(Number(id))}
+        />
       ) : null}
       {s ? <SquadCard key={s.id} s={s} color={SQUAD_HEX[k % SQUAD_HEX.length]!} /> : null}
       {view.threat ? (
@@ -65,16 +66,16 @@ export function SquadsPanel() {
   );
 }
 
-function SquadTab({ s, color, on, onClick }: { s: SquadView; color: string; on: boolean; onClick: () => void }) {
+/** 小队页签名字后面的人数和状态图标。 */
+function SquadTabTail({ s }: { s: SquadView }) {
   const { game } = useCtx();
   return (
-    <button className="squad-tab" role="tab" aria-selected={on} onClick={onClick} style={{ ['--squad' as string]: color }}>
-      <b className="ellipsis">{s.ref.name}</b>
+    <>
       <span className="num">
         {s.members.length}/{squadSize(game)}
       </span>
       {s.last?.stopped ? <Icon id="warn" size={16} className="warn" /> : s.running ? <Icon id="route" size={16} /> : null}
-    </button>
+    </>
   );
 }
 

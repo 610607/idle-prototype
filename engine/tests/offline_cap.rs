@@ -7,6 +7,7 @@
 
 use idle_engine::client::api::Engine;
 use idle_engine::data::content;
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::script::next_tide_after;
 
@@ -30,7 +31,7 @@ fn start(lead: i64) -> Engine {
         .find(|(_, t)| t.terrain == idle_engine::mech::state::Terrain::Hq)
         .map(|(i, _)| i)
         .unwrap();
-    let north = hq - idle_engine::data::board::w() as u16;
+    let north = hq - idle_engine::data::board::w() as Cell;
     e.command(&Command::Sortie {
         squad: sq,
         anchors: vec![north],

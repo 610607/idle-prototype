@@ -2,6 +2,7 @@
 //! 这里。已经有的（在库里、在谁身上或封存了）拆成零件。第 8 步起穿戴和封存也在这里。
 
 use crate::data::{balance, OrgPerks};
+use crate::kernel::geom::Cell;
 use crate::l10n;
 use crate::mech::state::{EventKind, GameState};
 use crate::mech::wiring::ActResult;
@@ -96,7 +97,7 @@ pub fn recipe(state: &GameState, item: &str) -> Option<&'static crate::data::Cra
 pub fn crafters(state: &GameState) -> impl Iterator<Item = &'static crate::data::FacilityDef> + '_ {
     let cy = &state.cycle;
     cy.tiles().filter_map(move |(i, _)| {
-        let i = i as u16;
+        let i = i as Cell;
         if !cy.is_owned(i) || cy.is_alert(i) {
             return None;
         }

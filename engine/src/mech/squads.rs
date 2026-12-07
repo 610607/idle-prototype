@@ -2,6 +2,7 @@
 //! docs/design-v2-routes.md 八）。路线怎么补、怎么查、怎么出发在 `routes`。
 
 use crate::data::{balance, board};
+use crate::kernel::geom::Cell;
 use crate::mech::query::{formation, moved};
 use crate::mech::state::{GameState, Leg, Spot};
 use crate::mech::wiring::ActResult;
@@ -271,7 +272,7 @@ fn empty_at_home(state: &GameState, squad: u32) -> bool {
 /// setting out (`sortie` does; the preview plans the trip itself). `repeat`: the standing route
 /// (循环出击), taken up when the trip under way is back; an empty one clears it. Else a one-off
 /// (出击 1 趟) that goes next, the standing route staying for the trips after it.
-pub fn order(state: &mut GameState, squad: u32, anchors: &[u16], repeat: bool) -> ActResult {
+pub fn order(state: &mut GameState, squad: u32, anchors: &[Cell], repeat: bool) -> ActResult {
     if state.cycle.squad(squad).is_none() {
         return Err(t!("err.no_squad"));
     }
@@ -314,7 +315,7 @@ pub fn order(state: &mut GameState, squad: u32, anchors: &[u16], repeat: bool) -
 }
 
 /// `Command::Sortie`: `order`, then a squad at home sets out at once (or waits, `routes::waiting`).
-pub fn sortie(state: &mut GameState, squad: u32, anchors: &[u16], repeat: bool) -> ActResult {
+pub fn sortie(state: &mut GameState, squad: u32, anchors: &[Cell], repeat: bool) -> ActResult {
     order(state, squad, anchors, repeat)?;
     let now = state.time;
     crate::mech::routes::try_start(state, squad, now);

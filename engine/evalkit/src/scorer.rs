@@ -14,6 +14,7 @@ use idle_engine::client::api::{Engine, LapsPreview};
 use idle_engine::client::textui;
 use idle_engine::client::view::{self, View};
 use idle_engine::data::{balance, board, Res, ResRole};
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::query::Post;
 use idle_engine::mech::state::{Phase, Trace};
@@ -157,7 +158,7 @@ const USES: [(Want, P); 9] = [
 /// 现在来潮会守不住的边境格（不看时为空）：不往后推演，每格只打一仗——按现在的局面打它下一场
 /// 来潮（`field::surge_with`，和预报里那一仗同一个算法）。比整段预报便宜一两个数量级，代价是
 /// 看不到几小时后局面变了的事。
-fn threatened(e: &Engine, theta: &Theta) -> Vec<u16> {
+fn threatened(e: &Engine, theta: &Theta) -> Vec<Cell> {
     if theta.get(P::look) <= 0.0 || e.state.cycle.phase != Phase::Active {
         return vec![];
     }
@@ -180,9 +181,9 @@ fn quiet_view(e: &Engine) -> View {
 
 /// 候选命令和分数。建造只给每种建筑挑一块地（找不到就不列）。
 /// 守不住的格子各自有哪些队员去守能守住（`Engine::garrison_options` 里 held 的）。
-type Holders = BTreeMap<u16, Vec<u32>>;
+type Holders = BTreeMap<Cell, Vec<u32>>;
 
-fn holders(e: &Engine, lost: &[u16]) -> Holders {
+fn holders(e: &Engine, lost: &[Cell]) -> Holders {
     lost.iter()
         .map(|&t| {
             let ops = e
@@ -200,7 +201,7 @@ fn candidates(
     e: &Engine,
     v: &View,
     theta: &Theta,
-    lost: &[u16],
+    lost: &[Cell],
     held_by: &Holders,
 ) -> Vec<(f64, Command)> {
     let mut out = Vec::new();
@@ -477,8 +478,8 @@ fn squads(e: &mut Engine, theta: &Theta) {
 }
 
 /// 最近（或最深）的几格里预演能赢的、一步或两步的路线；都不赢就打最近的那格。
-fn route(e: &Engine, v: &View, squad: u32, deep: bool) -> Option<Vec<u16>> {
-    let mut targets: Vec<(i32, u16)> = v
+fn route(e: &Engine, v: &View, squad: u32, deep: bool) -> Option<Vec<Cell>> {
+    let mut targets: Vec<(i32, Cell)> = v
         .tiles
         .iter()
         .filter(|t| {
@@ -497,7 +498,7 @@ fn route(e: &Engine, v: &View, squad: u32, deep: bool) -> Option<Vec<u16>> {
     // 每格要预演一到五次（一步、再加四个邻格的两步），只看前几格。
     let scan = 12;
     // 只看首趟胜负（#166）：和完整出击预演共用下单校验和首趟模拟，不算后面几圈和给玩家看的信息。
-    let wins = |anchors: &[u16]| {
+    let wins = |anchors: &[Cell]| {
         idle_engine::mech::preview::first_trip_wins(&e.state, squad, anchors, true)
     };
     // 先都试一步的，都不赢再试两步的（两步要多预演四倍）。
@@ -645,7 +646,7 @@ pub fn play_as(
                 let cy = &e.state.cycle;
                 let mut at = [0u32; 8];
                 for (i, _) in cy.tiles().filter(|(i, _)| cy.is_owned(*i)) {
-                    at[pressure::depth(cy, i as u16).clamp(0, 7) as usize] += 1;
+                    at[pressure::depth(cy, i as Cell).clamp(0, 7) as usize] += 1;
                 }
                 let mut deeper = 0;
                 for r in (1..8).rev() {
@@ -685,7 +686,7 @@ pub fn play_as(
         .state
         .cycle
         .tiles()
-        .filter(|(i, _)| e.state.cycle.is_owned(*i as u16))
+        .filter(|(i, _)| e.state.cycle.is_owned(*i as Cell))
         .count() as u32;
     out
 }

@@ -5,11 +5,12 @@
 
 use idle_engine::client::api::Engine;
 use idle_engine::data::board;
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::intent::Command;
 
 const T0: i64 = 1_700_000_000;
 
-fn at(l: &str) -> u16 {
+fn at(l: &str) -> Cell {
     idle_engine::data::unlocks::parse_label(l).unwrap()
 }
 
@@ -21,7 +22,7 @@ fn squad(e: &Engine) -> u32 {
     e.state.cycle.squads().next().unwrap().id
 }
 
-fn wins(e: &Engine, tile: u16) -> bool {
+fn wins(e: &Engine, tile: Cell) -> bool {
     let p = e.preview_sortie(squad(e), &[tile], false);
     p.ok && p.stopped.is_none()
 }
@@ -36,7 +37,7 @@ fn fired(e: &Engine, id: &str) -> bool {
 
 /// Every place change of the first squad's lineup the engine accepts; keep the first that turns
 /// `tile`'s preview into a win.
-fn rearrange_to_win(e: &mut Engine, tile: u16) -> bool {
+fn rearrange_to_win(e: &mut Engine, tile: Cell) -> bool {
     let sq = squad(e);
     let ops: Vec<u32> = e.state.cycle.members(sq).collect();
     for op in ops {
@@ -58,7 +59,7 @@ fn rearrange_to_win(e: &mut Engine, tile: u16) -> bool {
 
 /// 出击一趟 to `tile` and back, then rest at home until everyone is up and at full health (at most
 /// ten minutes) so the next preview is at full strength.
-fn sortie(e: &mut Engine, tile: u16) {
+fn sortie(e: &mut Engine, tile: Cell) {
     let sq = squad(e);
     e.command(&Command::Sortie {
         squad: sq,
@@ -83,7 +84,7 @@ fn rest(e: &mut Engine) {
     }
 }
 
-fn claim(e: &mut Engine, tile: u16) {
+fn claim(e: &mut Engine, tile: Cell) {
     assert!(
         e.state.cycle.is_claimable(tile),
         "{} not claimable",
@@ -112,7 +113,7 @@ fn claim(e: &mut Engine, tile: u16) {
 
 /// 小地图 `tile`：清剿，一组一组走过去打。`heal` 时带满血瓶进去，两拨之间给受伤的人喝。返回每一拨
 /// 打没打掉。
-fn sweep(e: &mut Engine, tile: u16, heal: bool) -> Vec<bool> {
+fn sweep(e: &mut Engine, tile: Cell, heal: bool) -> Vec<bool> {
     let carry = idle_engine::data::balance().potion_carry as u32;
     let have = {
         use idle_engine::data::{Res, ResRole};
@@ -178,8 +179,9 @@ fn sweep(e: &mut Engine, tile: u16, heal: bool) -> Vec<bool> {
         for d in [-w, w, -1, 1] {
             let n = c + d;
             let mut t = Engine::load(&e.save()).unwrap();
-            if n >= 0 && t.command(&Command::MissionWalk { cell: n as u16 }).is_ok() {
-                e.command(&Command::MissionWalk { cell: n as u16 }).unwrap();
+            if n >= 0 && t.command(&Command::MissionWalk { cell: n as Cell }).is_ok() {
+                e.command(&Command::MissionWalk { cell: n as Cell })
+                    .unwrap();
                 break;
             }
         }

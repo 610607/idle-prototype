@@ -5,6 +5,7 @@ use idle_engine::client::api::Engine;
 use idle_engine::data::hooks;
 use idle_engine::data::Row;
 use idle_engine::kernel::entity::{EntityId, Place};
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::query;
 use idle_engine::mech::query::{Built, Post};
@@ -20,9 +21,9 @@ fn started(seed: u64) -> Engine {
 }
 
 /// Two city tiles, owned and held, the first with a clinic and the second with housing.
-fn plots(e: &mut Engine) -> (u16, u16) {
+fn plots(e: &mut Engine) -> (Cell, Cell) {
     let cy = &mut e.state.cycle;
-    let city: Vec<u16> = cy
+    let city: Vec<Cell> = cy
         .tiles()
         .filter(|(_, t)| t.terrain == Terrain::City)
         .map(|(i, _)| i)
@@ -148,7 +149,7 @@ fn territory_is_a_container_of_the_faction() {
             LAND
         );
     }
-    for i in 0..back.tile_count() as u16 {
+    for i in 0..back.tile_count() as Cell {
         let at = back
             .entities
             .get(idle_engine::kernel::entity::EntityId(
@@ -171,7 +172,7 @@ fn territory_is_a_container_of_the_faction() {
         .districts()
         .map(|d| back.district_tiles(d.id).count())
         .sum();
-    let listed = (0..back.tile_count() as u16)
+    let listed = (0..back.tile_count() as Cell)
         .filter(|i| back.district_of(*i).is_some())
         .count();
     assert_eq!(zoned, listed);

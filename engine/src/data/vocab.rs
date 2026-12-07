@@ -25,7 +25,7 @@ impl Vocab for Game {
     const STACKS: Option<Qty> = Some(Qty::Stacks);
 
     /// 下标，或者格子的标签（`"H7"`）。
-    fn place<'de, D: Deserializer<'de>>(d: D) -> Result<u16, D::Error> {
+    fn place<'de, D: Deserializer<'de>>(d: D) -> Result<crate::kernel::geom::Cell, D::Error> {
         super::unlocks::tile_ref(d)
     }
 

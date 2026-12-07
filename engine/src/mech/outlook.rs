@@ -2,6 +2,7 @@
 //! 潮汐表，量前后两份读数，逐项判断“变好还是变坏”。客户端只给每一项起名字、排数的格式。
 
 use crate::data::{Res, Resources};
+use crate::kernel::geom::Cell;
 use crate::l10n::Text;
 use crate::mech::state::{GameState, Phase, TideEntry};
 use crate::mech::{commands, intent::Command};
@@ -20,7 +21,7 @@ pub struct Metrics {
     pub claimable: usize,
     pub held: usize,
     pub lost: usize,
-    pub lost_tiles: Vec<u16>,
+    pub lost_tiles: Vec<Cell>,
     pub trust_targets: Vec<TrustTarget>,
     pub unhoused: i32,
     pub housing: i32,
@@ -38,7 +39,7 @@ pub struct TrustTarget(Text, i32, #[serde(skip)] u16);
 pub fn metrics(state: &GameState, tide: &[TideEntry]) -> Metrics {
     let calc = economy::calc(state);
     let cy = &state.cycle;
-    let mut lost_tiles: Vec<u16> = tide
+    let mut lost_tiles: Vec<Cell> = tide
         .iter()
         .filter(|e| !e.held && !e.skipped_alert)
         .map(|e| e.tile)
@@ -112,7 +113,7 @@ pub enum Value {
     /// 次数。
     Times(usize),
     /// 一组格子。
-    Tiles(Vec<u16>),
+    Tiles(Vec<Cell>),
     /// 之前没有这一项。
     Absent,
     /// 人才每小时的进度，x100。
@@ -291,7 +292,7 @@ pub struct Outlook {
 
 /// 反击 `tile` 能不能解除告急：在局面的副本上执行反击命令，命令被接受并且之后这一格不再告急。
 /// 不动 `state`。文字版拿它挑菜单里的反击和“守不住就放弃”。
-pub fn counter_lifts(state: &GameState, tile: u16) -> bool {
+pub fn counter_lifts(state: &GameState, tile: Cell) -> bool {
     let mut copy = state.scratch();
     let ok = commands::apply(&mut copy, &Command::Counter { tile }).is_ok();
     ok && !copy.cycle.is_alert(tile)

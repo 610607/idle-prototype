@@ -15,6 +15,7 @@
 use crate::client::refs::{self, Ref};
 use crate::data::refs::RefKind;
 use crate::data::unlocks::System;
+use crate::kernel::geom::Cell;
 use crate::mech::state::GameState;
 use serde::Serialize;
 
@@ -169,7 +170,7 @@ pub struct Matter {
     pub kind: MatterKind,
     /// 详情的一句话（待办条上就是这一句）。
     pub text: String,
-    pub tile: Option<u16>,
+    pub tile: Option<Cell>,
     pub op: Option<u32>,
     pub candidate: Option<u32>,
     pub district: Option<u16>,
@@ -239,7 +240,7 @@ pub enum BarLine {
     Fold {
         kind: &'static str,
         count: usize,
-        tiles: Vec<u16>,
+        tiles: Vec<Cell>,
     },
 }
 

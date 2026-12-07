@@ -1,5 +1,5 @@
 // 页签和分段（docs/ui-kit.md）：换页用 Tabs，同一页里切筛选或视角用 Segmented。
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Icon } from '../../icons';
 import { cx } from './cx';
 
@@ -7,26 +7,36 @@ export interface TabItem<K extends string> {
   id: K;
   name: ReactNode;
   icon?: string;
-  /** 页签上的角标（Badge）。 */
+  /** 页签上的角标（Badge），或名字后面的小字、图标。 */
   badge?: ReactNode;
+  /** 名字前的色块（小队色这类），CSS 颜色。 */
+  mark?: string;
 }
 
-/** 页签：`.work-tabs` + `.tab`，role=tablist。 */
+/**
+ * 页签：一排 `.tab`，role=tablist。默认装在 `.work-tabs` 里（`.work` 面板顶上换页）；
+ * 页面里的一排页签（人物页、小队）用 `row` 换外框的类，页签本身的样子不变。
+ */
 export function Tabs<K extends string>({
   items,
   current,
   onPick,
   className,
   hidden,
+  row = 'work-tabs',
+  style,
 }: {
   items: TabItem<K>[];
   current: K;
   onPick: (id: K) => void;
   className?: string;
   hidden?: boolean;
+  /** 外框的类：默认 `work-tabs`；人物页是 `op-tabs`，小队是 `squad-tabs`。 */
+  row?: string;
+  style?: CSSProperties;
 }) {
   return (
-    <div className={cx('work-tabs', className)} role="tablist" hidden={hidden}>
+    <div className={cx(row, className)} role="tablist" hidden={hidden} style={style}>
       {items.map((x) => (
         <button key={x.id} className="tab" role="tab" aria-selected={current === x.id} onClick={() => onPick(x.id)}>
           {x.icon ? (
@@ -34,6 +44,7 @@ export function Tabs<K extends string>({
               <Icon id={x.icon} />{' '}
             </>
           ) : null}
+          {x.mark ? <i className="tab-mark" style={{ background: x.mark }} /> : null}
           {x.name}
           {x.badge}
         </button>

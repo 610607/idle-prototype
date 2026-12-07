@@ -9,6 +9,7 @@
 //! 低于线的人自动治满，医疗不会因此低于保留线。
 
 use crate::data::{balance, Res, ResRole};
+use crate::kernel::geom::Cell;
 use crate::mech::battle::report::{BattleInput, BattleKind, BattleReport, UnitSpec};
 use crate::mech::state::{Cycle, EventKind, GameState, Hurt, Operative, Trace};
 use crate::mech::unit;
@@ -606,7 +607,7 @@ pub fn rest(state: &mut GameState) {
 /// reaction table (`mech::reactions::pass_rows`) the building there meets heal (an owned tile
 /// not in alert). Whether that building is the one of its kind the trip meets is
 /// `mech::reactions::passes`.
-pub fn route_heal(cy: &Cycle, tile: u16) -> Option<i32> {
+pub fn route_heal(cy: &Cycle, tile: Cell) -> Option<i32> {
     use crate::data::sentence::Outcome;
     let bp: i32 = crate::mech::reactions::pass_rows(cy, tile)
         .filter_map(|r| match &r.row {

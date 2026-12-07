@@ -12,21 +12,22 @@
 
 use crate::data::balance;
 use crate::data::board::{self, ring};
+use crate::kernel::geom::Cell;
 use crate::mech::state::{Cycle, GameState};
 
 /// 一格的层级：0 是总部，越大越难。地图生成时用它定镇守度、原住民、敌人的波数和种类。
-pub fn level_at(tile: u16) -> i32 {
+pub fn level_at(tile: Cell) -> i32 {
     ring(tile)
 }
 
 /// 这一局里一格的层级：固定地图的格子自带难度档（`Tile::level`），随机地图按 [`level_at`]
 /// （以后会读局面里的异界源）。
-pub fn depth(cy: &Cycle, tile: u16) -> i32 {
+pub fn depth(cy: &Cycle, tile: Cell) -> i32 {
     cy.depth(tile)
 }
 
 /// 进攻难度：路线上在这一格打的敌人按第几层算（至少 1）。掉落也按它算。
-pub fn attack_level(cy: &Cycle, tile: u16) -> i32 {
+pub fn attack_level(cy: &Cycle, tile: Cell) -> i32 {
     depth(cy, tile).max(1)
 }
 
@@ -151,19 +152,19 @@ pub fn deepest_owned(cy: &Cycle) -> i32 {
 }
 
 /// 新局开始时就镇守满的格子：最近的一层（快反规章）。
-pub fn starts_held(cy: &Cycle, tile: u16) -> bool {
+pub fn starts_held(cy: &Cycle, tile: Cell) -> bool {
     let t = cy.tile(tile);
     t.level.unwrap_or_else(|| level_at(tile)) == 1 && t.claimable_kind()
 }
 
 /// 一组格子里最深的一层（路线统计用）。
-pub fn deepest_of(cy: &Cycle, tiles: &[u16]) -> i32 {
+pub fn deepest_of(cy: &Cycle, tiles: &[Cell]) -> i32 {
     tiles.iter().map(|i| depth(cy, *i)).max().unwrap_or(0)
 }
 
 /// 每一层有几格（显示和测试用）。
 pub fn tiles_at_level(level: i32) -> usize {
-    (0..board::tiles() as u16)
+    (0..board::tiles() as Cell)
         .filter(|i| level_at(*i) == level)
         .count()
 }

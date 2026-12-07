@@ -7,6 +7,7 @@
 //! - 句子：`l10n::with_refs` 里渲染的文字带着提及的标记；[`json`] 把每个带标记的字符串换回
 //!   纯文字，旁边加一个 `<字段>_segs`（分段表）。把各段的 `text` 拼起来就是原来的纯文字。
 
+use crate::kernel::geom::Cell;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -187,7 +188,7 @@ fn find(state: Option<&GameState>, kind: RefKind, id: &str) -> Option<Ref> {
             r
         }
         RefKind::Tile => {
-            let i = id.parse::<u16>().ok()?;
+            let i = id.parse::<Cell>().ok()?;
             if i as usize >= board::tiles() {
                 return None;
             }
@@ -328,7 +329,7 @@ pub fn tag(state: &GameState, t: Tag) -> Ref {
     get(state, RefKind::Tag, t.id())
 }
 
-pub fn tile(state: &GameState, i: u16) -> Ref {
+pub fn tile(state: &GameState, i: Cell) -> Ref {
     get(state, RefKind::Tile, i)
 }
 

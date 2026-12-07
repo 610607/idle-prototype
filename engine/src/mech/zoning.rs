@@ -11,6 +11,7 @@
 use crate::data::board;
 use crate::data::maps::Zoning;
 use crate::data::{balance, content};
+use crate::kernel::geom::Cell;
 use crate::mech::state::{Cycle, GameState};
 use crate::mech::world;
 use crate::t;
@@ -65,7 +66,7 @@ pub fn formal_count(cy: &Cycle) -> usize {
 
 /// After a claim: the first tile of ours in a district decides its standing, formal while there
 /// is room for one more, 边街 otherwise.
-pub fn on_claim(state: &mut GameState, tile: u16) {
+pub fn on_claim(state: &mut GameState, tile: Cell) {
     let cy = &state.cycle;
     let Some(d) = cy.district_of(tile) else {
         return;
@@ -118,7 +119,7 @@ pub fn set_formal(state: &mut GameState, district: u16, on: bool) -> ActResult {
 }
 
 /// Whether `tiles` hang together (4-neighbour); nothing and one tile do.
-fn joined(tiles: &[u16]) -> bool {
+fn joined(tiles: &[Cell]) -> bool {
     let Some(&first) = tiles.first() else {
         return true;
     };
@@ -136,7 +137,7 @@ fn joined(tiles: &[u16]) -> bool {
 }
 
 /// `Command::Zone`: a tile of ours goes over to the district next door.
-pub fn zone(state: &mut GameState, tile: u16, district: u16) -> ActResult {
+pub fn zone(state: &mut GameState, tile: Cell, district: u16) -> ActResult {
     let cy = &state.cycle;
     cy.tile_opt(tile).ok_or_else(|| t!("err.no_tile"))?;
     let label = board::said(tile);
@@ -153,7 +154,7 @@ pub fn zone(state: &mut GameState, tile: u16, district: u16) -> ActResult {
     if from == district {
         return Err(t!("err.zoning_same"));
     }
-    let ours = |d: u16| -> Vec<u16> { cy.district_tiles(d).filter(|t| cy.is_owned(*t)).collect() };
+    let ours = |d: u16| -> Vec<Cell> { cy.district_tiles(d).filter(|t| cy.is_owned(*t)).collect() };
     let there = ours(district);
     if !there.iter().any(|t| board::adjacent(*t, tile)) {
         return Err(t!("err.zoning_apart", tile = label));
@@ -163,7 +164,7 @@ pub fn zone(state: &mut GameState, tile: u16, district: u16) -> ActResult {
         return Err(t!("err.zoning_big", n = c.size_max));
     }
     let here = ours(from);
-    let rest: Vec<u16> = here.iter().copied().filter(|t| *t != tile).collect();
+    let rest: Vec<Cell> = here.iter().copied().filter(|t| *t != tile).collect();
     if !joined(&rest) {
         return Err(t!("err.zoning_split", tile = label));
     }
@@ -336,7 +337,7 @@ mod tests {
         let cy = &s.cycle;
         // A tile of `next` touching `home` whose leaving keeps `next` in one piece.
         let ours =
-            |d: u16| -> Vec<u16> { cy.district_tiles(d).filter(|t| cy.is_owned(*t)).collect() };
+            |d: u16| -> Vec<Cell> { cy.district_tiles(d).filter(|t| cy.is_owned(*t)).collect() };
         let there = ours(next);
         let tile = there
             .iter()

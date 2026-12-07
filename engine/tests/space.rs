@@ -15,6 +15,7 @@
 
 use idle_engine::client::api::Engine;
 use idle_engine::data::{self, board, content, Tag};
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::battle::report::BattleKind;
 use idle_engine::mech::field::{self, Occasion};
 use idle_engine::mech::intent::Command;
@@ -25,17 +26,17 @@ const T0: i64 = 1_760_000_000;
 
 /// A started game with two owned, held city tiles next to each other (`a` next to `b`) and a third
 /// two steps from `a`.
-fn setup() -> (Engine, u16, u16, u16) {
+fn setup() -> (Engine, Cell, Cell, Cell) {
     let _ = data::overlay(include_str!("overlay/space.json"));
     let mut e = Engine::new(3, T0, "test");
     e.command(&Command::ChooseMap { index: 0 }).unwrap();
     let cy = &mut e.state.cycle;
-    let city = |i: u16| cy.tile_opt(i).is_some_and(|t| t.terrain == Terrain::City);
-    let (a, b, far) = (0..cy.tile_count() as u16)
+    let city = |i: Cell| cy.tile_opt(i).is_some_and(|t| t.terrain == Terrain::City);
+    let (a, b, far) = (0..cy.tile_count() as Cell)
         .filter(|&a| city(a))
         .find_map(|a| {
             let b = board::neighbors(a).find(|&b| city(b))?;
-            let far = (0..cy.tile_count() as u16)
+            let far = (0..cy.tile_count() as Cell)
                 .find(|&f| city(f) && board::manhattan(a, f) == 2 && board::manhattan(b, f) >= 2)?;
             Some((a, b, far))
         })
@@ -49,7 +50,7 @@ fn setup() -> (Engine, u16, u16, u16) {
 }
 
 /// The start tags of the first defender of a surge on `tile`.
-fn opening(e: &Engine, tile: u16) -> Vec<(Tag, i32)> {
+fn opening(e: &Engine, tile: Cell) -> Vec<(Tag, i32)> {
     let calc = economy::calc(&e.state);
     let occasion = Occasion::Defence {
         tile,
@@ -101,7 +102,7 @@ fn what_is_given_to_those_passing_is_met_once_a_trip() {
     let (mut e, a, b, _) = setup();
     let cy = &mut e.state.cycle;
     let guard = Tag::named("guard").unwrap();
-    let met = |cy: &idle_engine::mech::state::Cycle, t: u16| {
+    let met = |cy: &idle_engine::mech::state::Cycle, t: Cell| {
         reactions::pass_rows(cy, t)
             .filter(|r| matches!(&r.row, idle_engine::data::ReactionRow::Pass(p) if p.tag == guard))
             .count()
@@ -111,7 +112,7 @@ fn what_is_given_to_those_passing_is_met_once_a_trip() {
     cy.build(b, "toll_post");
     assert_eq!(met(cy, a), 1, "it gives guard to those passing");
     // Two of them on one route: the row goes off once, at the first walked to (same level).
-    let fired: Vec<u16> = reactions::passes(cy, &[a, b])
+    let fired: Vec<Cell> = reactions::passes(cy, &[a, b])
         .into_iter()
         .filter(
             |(_, r)| matches!(&r.row, idle_engine::data::ReactionRow::Pass(p) if p.tag == guard),
@@ -124,7 +125,7 @@ fn what_is_given_to_those_passing_is_met_once_a_trip() {
 #[test]
 fn a_plot_mark_given_around_is_there_while_the_building_stands() {
     let (mut e, a, b, far) = setup();
-    let lit = |e: &Engine, t: u16| {
+    let lit = |e: &Engine, t: Cell| {
         let c: idle_engine::data::condition::Condition = serde_json::from_value(
             serde_json::json!({"read": "plot", "tile": t, "id": "lit", "at_least": 1}),
         )

@@ -5,6 +5,7 @@
 //! 别的操作）的那一种是 [`field::surge`]，规章也要用，所以留在战场组。
 
 use crate::data::{balance, content, Res, ResRole};
+use crate::kernel::geom::Cell;
 use crate::mech::battle::report::BattleReport;
 use crate::mech::defense::ClaimForecast;
 use crate::mech::economy;
@@ -19,7 +20,7 @@ use serde::Serialize;
 /// 出击预演 (`Engine::preview_sortie`): what a `Command::Sortie` with these anchors would do.
 pub struct SortieForecast {
     /// The whole route, the way between the anchors filled in (empty when refused).
-    pub route: Vec<u16>,
+    pub route: Vec<Cell>,
     /// Why the order would be refused.
     pub error: Option<String>,
     /// The trip it would walk if it left now (the order accepted); its `closed` says whether it
@@ -28,7 +29,7 @@ pub struct SortieForecast {
     /// It would stay at home first, and why (`routes::waiting`).
     pub wait: Option<Wait>,
     /// Tiles other squads hold against this route (`routes::locks`), with the squad holding it.
-    pub locks: Vec<(u16, u32)>,
+    pub locks: Vec<(Cell, u32)>,
     /// 循环出击: the route run several laps ahead (`laps`).
     pub laps: Option<LapsPreview>,
     /// 派塔: what goes on the trip out of a place kept for it (`State::home`), with that place's
@@ -42,14 +43,14 @@ pub struct SortieForecast {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Away {
     pub id: u32,
-    pub tile: u16,
+    pub tile: Cell,
     pub surges: u32,
 }
 
 /// The surges that come in between `from` and `to` (both included: the trip is out then) on the
 /// border tiles of ours within `reach` of `tile` (the tiles a building there stands with the
 /// defenders of): how many a building marching out of `tile` is not there for.
-pub fn away_surges(state: &GameState, tile: u16, reach: i32, from: i64, to: i64) -> u32 {
+pub fn away_surges(state: &GameState, tile: Cell, reach: i32, from: i64, to: i64) -> u32 {
     let cy = &state.cycle;
     let pace = crate::mech::pace::of(cy);
     crate::mech::world::border_tiles(cy)
@@ -72,7 +73,7 @@ pub fn away_surges(state: &GameState, tile: u16, reach: i32, from: i64, to: i64)
 /// What `Command::Sortie { squad, anchors, repeat }` would do if given now: the filled-in route,
 /// the trip as it would go if the squad left now (planned the way the real trip is), whether it
 /// would wait at home first, what other squads hold, and for a standing route the laps ahead.
-pub fn sortie(state: &GameState, squad: u32, anchors: &[u16], repeat: bool) -> SortieForecast {
+pub fn sortie(state: &GameState, squad: u32, anchors: &[Cell], repeat: bool) -> SortieForecast {
     let (mut out, copy) = first(state, squad, anchors, repeat);
     let Some(copy) = copy else {
         return out;
@@ -103,7 +104,7 @@ pub fn sortie(state: &GameState, squad: u32, anchors: &[u16], repeat: bool) -> S
 /// the order taken, the trip not stopped on the way, and victory. Shares the order's checks and
 /// the first trip's planning with [`sortie`] but not the laps ahead or what the player is shown
 /// besides; for callers that only sort routes by that (the evaluation bots, #166).
-pub fn first_trip_wins(state: &GameState, squad: u32, anchors: &[u16], repeat: bool) -> bool {
+pub fn first_trip_wins(state: &GameState, squad: u32, anchors: &[Cell], repeat: bool) -> bool {
     let (out, _) = first(state, squad, anchors, repeat);
     out.error.is_none()
         && out.trip.is_some_and(|t| {
@@ -115,7 +116,7 @@ pub fn first_trip_wins(state: &GameState, squad: u32, anchors: &[u16], repeat: b
 fn first(
     state: &GameState,
     squad: u32,
-    anchors: &[u16],
+    anchors: &[Cell],
     repeat: bool,
 ) -> (SortieForecast, Option<GameState>) {
     let locks = crate::mech::routes::locks(&state.cycle, squad, repeat);
@@ -175,7 +176,7 @@ fn first(
 
 /// What the surges on a claimable tile would do once it is claimed. The claim line shows it, so
 /// the cost of a claim is seen before leaving, not after (docs/design-v2-outline.md 原则 5).
-pub fn claim(state: &GameState, tile: u16) -> ClaimForecast {
+pub fn claim(state: &GameState, tile: Cell) -> ClaimForecast {
     use crate::mech::query::Post;
     let mut s = state.scratch();
     s.trace = None;
@@ -225,7 +226,7 @@ pub struct GarrisonForecast {
 /// Every candidate for `tile`'s garrison (nobody first, then the operatives in roster order; the
 /// ones the tile would not be attacked with left out), holding first, then the later the lost
 /// wave, then the more health left.
-pub fn garrison(state: &GameState, tile: u16) -> Vec<GarrisonForecast> {
+pub fn garrison(state: &GameState, tile: Cell) -> Vec<GarrisonForecast> {
     let cy = &state.cycle;
     let mut out = Vec::new();
     let summarize = |op: Option<u32>, r: &BattleReport| {
@@ -292,7 +293,7 @@ pub struct Lap {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub station: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub tile: Option<u16>,
+    pub tile: Option<Cell>,
     /// The party's health when it is back, percent.
     pub hp_pct: i32,
     pub down: u32,
@@ -355,7 +356,7 @@ pub fn verdict(trip: &Trip) -> (Verdict, Option<u32>, i32, u32) {
 /// `balance.lap_preview` laps ahead on a copy of the game, the way the clock plays them: a lap
 /// comes back, the 用药线 (when it is on) heals the squad, the downed are waited for, the next lap
 /// sets out. The laps' loot, time and medicine give the route's net output per hour.
-pub fn laps(state: &GameState, squad: u32, anchors: Option<&[u16]>) -> Option<LapsPreview> {
+pub fn laps(state: &GameState, squad: u32, anchors: Option<&[Cell]>) -> Option<LapsPreview> {
     use crate::data::hooks::RULE_AUTO_MEDICATE;
     use crate::mech::medic;
     let sq = state.cycle.squad(squad)?;

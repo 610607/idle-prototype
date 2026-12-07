@@ -11,6 +11,7 @@
 use crate::data::maps::Promise;
 use crate::data::{board, content};
 use crate::kernel::entity::EntityId;
+use crate::kernel::geom::Cell;
 use crate::mech::battle::report::{BattleReport, LogKind, Side};
 use crate::mech::intent::Command;
 use crate::mech::sandbox::{self, FightSpec};
@@ -127,7 +128,7 @@ fn sortie(
     state: &GameState,
     p: &Promise,
     fight: &crate::data::scene::TileRef,
-    tile: u16,
+    tile: Cell,
 ) -> Result<(BattleReport, Option<EntityId>), String> {
     let direct = |state| {
         sandbox::fight(
@@ -226,7 +227,7 @@ fn stand_in(
     si: &crate::data::maps::PromiseStandIn,
 ) -> Result<(), String> {
     let cy = &trial.cycle;
-    let building = (0..cy.tile_count() as u16)
+    let building = (0..cy.tile_count() as Cell)
         .filter_map(|i| cy.building_entity(i))
         .chain(cy.members(squad).filter_map(|m| cy.fighter(m)))
         .find(|o| o.def == si.building)

@@ -8,6 +8,7 @@
 use idle_engine::client::api::Engine;
 use idle_engine::data::{self, content, hooks};
 use idle_engine::kernel::entity::{EntityId, Place};
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::battle;
 use idle_engine::mech::battle::report::{BattleInput, BattleKind};
 use idle_engine::mech::economy;
@@ -20,13 +21,13 @@ const PROBE: &str = "probe";
 
 /// A started game with two owned city tiles, and the first squad's first member turned into
 /// the probe. Returns the tiles, the squad, the probe and a squad mate.
-fn setup() -> (Engine, [u16; 2], u32, u32, u32) {
+fn setup() -> (Engine, [Cell; 2], u32, u32, u32) {
     // Laid once per program; later calls find it there already.
     let _ = data::overlay(include_str!("overlay/probe.json"));
     let mut e = Engine::new(3, T0, "test");
     e.command(&Command::ChooseMap { index: 0 }).unwrap();
     let cy = &mut e.state.cycle;
-    let city: Vec<u16> = cy
+    let city: Vec<Cell> = cy
         .tiles()
         .filter(|(_, t)| t.terrain == Terrain::City)
         .map(|(i, _)| i)
@@ -43,7 +44,7 @@ fn setup() -> (Engine, [u16; 2], u32, u32, u32) {
     (e, [city[0], city[1]], squad, members[0], members[1])
 }
 
-fn in_use(e: &Engine, tile: u16) -> Place {
+fn in_use(e: &Engine, tile: Cell) -> Place {
     Place {
         container: e.state.cycle.tile(tile).site,
         slot: Some(0),

@@ -6,16 +6,17 @@ use idle_engine::client::api::Engine;
 use idle_engine::data::board;
 use idle_engine::data::condition::Condition;
 use idle_engine::data::start::start;
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::state::MapMode;
 
 const T0: i64 = 1_760_000_000;
 
 /// 家开局，`tile` 这一格写上占位小地图 `nest`、看得见；返回头一支有人的小队。
-fn game(seed: u64) -> (Engine, u16, u32) {
+fn game(seed: u64) -> (Engine, Cell, u32) {
     let mut e = Engine::new_map(seed, T0, "test", &start().home_map).unwrap();
     let cy = &e.state.cycle;
-    let tile = (0..cy.tile_count() as u16)
+    let tile = (0..cy.tile_count() as Cell)
         .filter(|&i| !cy.is_owned(i) && cy.tile(i).claimable_kind())
         .min_by_key(|&i| board::manhattan(i, board::hq()))
         .unwrap();
@@ -51,7 +52,7 @@ fn game(seed: u64) -> (Engine, u16, u32) {
     (e, tile, squad)
 }
 
-fn won(e: &Engine, tile: u16) -> bool {
+fn won(e: &Engine, tile: Cell) -> bool {
     let c: Condition = serde_json::from_value(serde_json::json!({
         "read": "won", "tile": tile, "at_least": 1
     }))

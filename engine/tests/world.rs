@@ -2,6 +2,7 @@
 //! 打赢了也不会变成能占的地。
 
 use idle_engine::client::api::Engine;
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::{missions, scene};
 
@@ -67,7 +68,7 @@ fn winning_in_the_dungeon_does_not_make_it_claimable() {
     assert!(missions::sweepable(&e.state).iter().any(|x| x.0 == tile));
 }
 
-fn dungeon(e: &Engine) -> u16 {
+fn dungeon(e: &Engine) -> Cell {
     missions::sweepable(&e.state)
         .into_iter()
         .max_by_key(|x| x.1)
@@ -75,7 +76,7 @@ fn dungeon(e: &Engine) -> u16 {
         .0
 }
 
-fn enter(e: &mut Engine, tile: u16) {
+fn enter(e: &mut Engine, tile: Cell) {
     let sq = squad(e);
     e.command(&Command::Sweep {
         squad: sq,
@@ -171,7 +172,7 @@ fn the_dungeon_keeps_what_was_cleared_and_refills_on_the_wall_clock() {
     assert!(alive.iter().all(|a| *a));
 }
 
-fn town(e: &Engine) -> u16 {
+fn town(e: &Engine) -> Cell {
     missions::sweepable(&e.state)
         .into_iter()
         .find(|x| e.state.cycle.tile(x.0).skirmish.as_deref() == Some("town"))
@@ -316,7 +317,7 @@ fn the_stronghold_keeps_its_rooms_and_pays_by_the_hour() {
         .iter()
         .find(|s| s.id == "hut")
         .unwrap();
-    let cell = |x: i32, y: i32| (y * g.w + x) as u16;
+    let cell = |x: i32, y: i32| (y * g.w + x) as Cell;
     let before = idle_engine::mech::ledger::read(&e.state.cycle, scrap);
     e.command(&Command::MissionBuild {
         shell: "hut".into(),
