@@ -1605,6 +1605,8 @@ export interface MissionsView {
   on?: { id: string; name: string; steps: number; people: string[]; skirmish?: SkirmishView; sweep?: number };
   /** 家地图上现在能进去清剿的格子（写了小地图、看得见、还没占）。 */
   sweeps?: { tile: number; label: string; groups: number }[];
+  /** 做成过的任务 id。 */
+  done?: string[];
 }
 
 /** 任务的小地图（#288，引擎 `SkirmishView`）：格子按行，小队站的格子，敌人组，队员的伤。 */

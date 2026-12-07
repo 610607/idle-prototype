@@ -2207,6 +2207,9 @@ pub struct MissionsView {
     /// 家地图上现在能进去清剿的格子（#288）。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub sweeps: Vec<SweepView>,
+    /// 做成过的任务 id（网页在一趟小地图结束后据此说做成了没有）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub done: Vec<String>,
 }
 
 impl MissionsView {
@@ -2471,6 +2474,7 @@ fn missions_view(state: &GameState, board: bool, dispatch: bool) -> MissionsView
         }
     });
     MissionsView {
+        done: state.cycle.missions_done.clone(),
         sweeps: crate::mech::missions::sweepable(state)
             .into_iter()
             .filter(|_| dispatch)

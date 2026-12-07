@@ -25,6 +25,7 @@ export function SkirmishBoard({
   target,
   selected,
   canTap,
+  route,
 }: {
   sk: SkirmishView;
   /** 小队画在哪一格（走路的动画里一格一格变）；没进门时没有。 */
@@ -34,6 +35,8 @@ export function SkirmishBoard({
   target: Set<number>;
   selected: number | null;
   canTap: (c: number) => boolean;
+  /** 点了一格以后的路线预演：依次走进的格子、在第几格停下开打（下标）、点的是哪一格。 */
+  route?: { path: number[]; stop?: number; goal: number } | null;
 }) {
   useArt();
   const svgRef = useRef<SVGSVGElement>(null);
@@ -125,6 +128,10 @@ export function SkirmishBoard({
                   {g === 'entrance' ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1.5, dash: 4 }} color="--hazard" /> : null}
                   {target.has(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--hazard-lit" /> : null}
                   {selected === c ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--seal" /> : null}
+                  {route && c === route.goal && !(route.stop !== undefined && route.path[route.stop] === c) ? (
+                    <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2, dash: route.stop !== undefined ? 4 : undefined }} color="--tone-brass-lit" />
+                  ) : null}
+                  {route && route.stop !== undefined && route.path[route.stop] === c ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2.5 }} color="--seal-hi" /> : null}
                   {foe ? <EnemyPiece icon={foe.icon ?? ''} bust={enemyBust(foe.id)} cx={cx} cy={cy} /> : null}
                 </g>
               );
@@ -135,6 +142,18 @@ export function SkirmishBoard({
                 <EnemyPiece icon="squad" bust={classBust(leader.class, true)} cx={0} cy={0} />
               </g>
             ) : null}
+            {/* 路线的点：从脚下一格一格连过去，停下开打的那格之后不画 */}
+            {route && at !== null
+              ? [at, ...route.path].slice(0, (route.stop ?? route.path.length - 1) + 2).flatMap((c, k, all) => {
+                  const next = all[k + 1];
+                  if (next === undefined) return [];
+                  const [ax, ay] = iso(c);
+                  const [bx, by] = iso(next);
+                  return [0.25, 0.5, 0.75].map((f) => (
+                    <rect key={`r${k}-${f}`} className="sk-dot" x={ax + (bx - ax) * f - 1.5} y={ay + (by - ay) * f - 1.5} width={3} height={3} />
+                  ));
+                })
+              : null}
             {/* 组号最后画，不被前面的墙挡住 */}
             {sk.groups.map((x, k) => {
               if (!x.alive) return null;

@@ -2274,6 +2274,29 @@ button.sk-slot { cursor: pointer; }
 .sk-slot:disabled { opacity: 0.5; }
 .sk-slot-n { position: absolute; right: 3px; bottom: 1px; font: 700 12px var(--font-num); color: var(--ink); text-shadow: 0 0 2px var(--hard), 0 0 2px var(--hard), 0 0 1px var(--hard); }
 .sk-use { padding: 6px 8px; border: 1px solid var(--line); background: var(--panel); }
+.sk-dot { fill: var(--tone-brass-lit); stroke: var(--hard); stroke-width: 0.6px; pointer-events: none; }
+.sk-btns { display: flex; gap: 6px; }
+.sk-btns > .btn { flex: 1; }
+.sk-dock { max-height: 52dvh; overflow-y: auto; }
+.sk-log { background: var(--sunk); border: 1px solid var(--line); padding: 4px 8px; font-size: 13px; line-height: 1.6; color: var(--ink-2, var(--tone-muted)); }
+.sk-log > div:last-child { color: var(--ink); }
+.sk-log .good { color: var(--tone-good); }
+.sk-log .bad { color: var(--tone-bad); }
+.sk-auto { align-self: flex-start; }
+.sk-member { display: flex; gap: 8px; align-items: center; padding: 4px 6px; border: 1px solid var(--line); background: var(--panel); }
+.sk-member.off { opacity: 0.5; }
+.sk-hp { position: relative; }
+.sk-hp u { position: absolute; top: 0; bottom: 0; background: var(--tone-good); opacity: 0.45; }
+.sk-member .good { color: var(--tone-good); }
+.sk-bars { display: flex; gap: 2px; width: 70%; height: 3px; }
+.sk-bars i { display: block; height: 3px; background: var(--tone-good); }
+.sk-bars i.warn { background: var(--tone-warn); }
+.sk-bars i.bad { background: var(--tone-bad); }
+.sk-end { display: grid; place-items: center; background: rgba(9, 8, 11, 0.86); }
+.sk-end-card { width: min(92vw, 420px); padding: 14px; background: var(--stone-panel); border: 1px solid var(--line); }
+.sk-end-title { font-size: 18px; }
+.sk-end-title.good { color: var(--tone-good); }
+.sk-end-title.bad { color: var(--tone-bad); }
 .sk-badge { font: 700 10px var(--font-num); fill: var(--ink); paint-order: stroke; stroke: var(--hard); stroke-width: 2px; pointer-events: none; }
 
 /* 招募页（#342）：每名候选一行，招募键一直在右边，点这一行原地展开详情 */
@@ -2294,3 +2317,4 @@ button.sk-slot { cursor: pointer; }
 .main:not([data-mv='map']) .pill.goal-peek { display: none; }
 /* 顶栏资源图标旁的名字（12-06 试玩：图标认不出） */
 .res-item .res-name { font-size: 11px; color: var(--ink-2); }
+.sk-items .sk-slot { flex: 1; width: auto; height: 52px; }
