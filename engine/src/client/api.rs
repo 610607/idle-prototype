@@ -981,6 +981,23 @@ impl Engine {
         }
     }
 
+    /// 小地图走一趟以后的样子：现在下 `mission_walk { cell }`（没进门时 `cell` 是入口）走完、打完
+    /// 是什么局面（站在哪、打掉了哪几组、每人剩多少血）。和真走一样算（同一套 `walk_to` / `enter`），
+    /// 不改局面。网页用它在动手前写“打完预计”，在这一趟打完就结束时补上最后一仗的记录。
+    pub fn walk_after(&self, cell: u16) -> Option<view::SkirmishView> {
+        let _here = self.state.here();
+        use crate::mech::skirmish;
+        let mut sk = crate::mech::missions::skirmish(&self.state)?.clone();
+        let map = sk.def()?;
+        if sk.at.is_none() {
+            let k = map.entrances().iter().position(|&c| c == cell)?;
+            skirmish::enter(&self.state, &mut sk, k).ok()?;
+        } else {
+            skirmish::walk_to(&self.state, &mut sk, cell).ok()?;
+        }
+        view::skirmish_view(&self.state, &sk)
+    }
+
     /// 出击预演: what `Command::Sortie { squad, anchors, repeat }` would do if given now: the
     /// filled-in route, each tile of the first trip, whether it closes, whether it would wait at
     /// home first, what other squads hold, and for a standing route the laps run ahead.

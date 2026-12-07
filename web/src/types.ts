@@ -1623,6 +1623,8 @@ export interface SkirmishView {
     alive: boolean;
     alert: number;
     foes: Ref[];
+    /** 每个敌人的生命和攻击（和 `foes` 一一对应）。 */
+    stats?: { hp: number; atk: number }[];
     approach?: { cell: number; label: string; steps: number };
   }[];
   party: { name: string; class: string; hp: number; max: number; down: boolean; id: number }[];

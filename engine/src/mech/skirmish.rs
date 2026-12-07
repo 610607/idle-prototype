@@ -95,6 +95,16 @@ fn members(state: &GameState, party: &[EntityId], hurt: &[(u32, Hurt)]) -> Vec<M
 
 /// 一组敌人打起来的一波：强弱按拉近的那一格算（和大地图上那一格的仗一样），任务按定义写的档。
 fn wave(state: &GameState, site: Site, foes: &[String]) -> Lineup {
+    Lineup::of(
+        &foes
+            .iter()
+            .map(|id| foe_spec(state, site, id))
+            .collect::<Vec<_>>(),
+    )
+}
+
+/// 小地图上的一个敌人打起来是什么样（[`wave`] 里的一个）：给界面写它的生命和攻击。
+pub fn foe_spec(state: &GameState, site: Site, id: &str) -> UnitSpec {
     let (ring, mult) = match site {
         Site::Tile(tile) => (
             crate::mech::pressure::attack_level(&state.cycle, tile),
@@ -102,12 +112,7 @@ fn wave(state: &GameState, site: Site, foes: &[String]) -> Lineup {
         ),
         Site::Away { level, danger_bp } => (level, danger_bp),
     };
-    Lineup::of(
-        &foes
-            .iter()
-            .map(|id| crate::mech::unit::enemy_spec(id, ring, mult))
-            .collect::<Vec<_>>(),
-    )
+    crate::mech::unit::enemy_spec(id, ring, mult)
 }
 
 /// 我方和这几组拼成一场仗（场合和大地图路线上打这一格一样）。

@@ -19,6 +19,7 @@ import type {
   GarrisonOption,
   SortiePreview,
   WalkPreview,
+  SkirmishView,
   View,
 } from '../types';
 
@@ -318,6 +319,13 @@ export class Game {
     // main 上旧的 WebAssembly 没有这个入口（合并后才重编）：那时不播走路，直接走。
     const e = this.engine as unknown as { preview_walk?: (cell: number) => string };
     return e.preview_walk ? (JSON.parse(e.preview_walk(cell)) as WalkPreview) : { ok: false, path: [] };
+  }
+
+  /** 小地图走一趟以后的样子（引擎 `walk_after`）：走完、打完站在哪、每人剩多少血、打掉了哪几组。旧的
+   *  WebAssembly 没有这个入口时给 null。 */
+  walkAfter(cell: number): SkirmishView | null {
+    const e = this.engine as unknown as { walk_after?: (cell: number) => string };
+    return e.walk_after ? (JSON.parse(e.walk_after(cell)) as SkirmishView | null) : null;
   }
 
   /** 本局套路: the reactions this cycle can set off, what is half there, marks for offers and candidates. */

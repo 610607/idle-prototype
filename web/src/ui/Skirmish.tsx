@@ -151,6 +151,8 @@ export function SkirmishScreen() {
   const [auto, setAuto] = useState(false);
   const [, bump] = useState(0);
   const prev = useRef<{ id: string; sk: SkirmishView } | null>(null);
+  // 下命令前算好的“走完、打完以后”（这一趟打完就结束时，局面里没有小地图了，最后一仗靠它记下来）。
+  const predicted = useRef<{ id: string; sk: SkirmishView } | null>(null);
   const potionName = resName(resWith('potion'));
   // 局面一变就记几行；这一趟没了（打完、打输、撤出）就记下结果，给玩家看一眼。
   useEffect(() => {
@@ -166,16 +168,19 @@ export function SkirmishScreen() {
       if (!p || p.id !== id) ended = null;
       prev.current = { id, sk: live };
     } else if (p) {
-      const s = p.sk;
+      const fin = predicted.current && predicted.current.id === p.id ? predicted.current.sk : null;
+      if (fin) logOf(p.id).push(...diffLog(p.sk, fin, potionName).map((x, k) => ({ ...x, key: `fin-${k}-${x.key}` })));
+      const s = fin ?? p.sk;
       const won = lastSweep.current !== undefined ? !!view.tiles[lastSweep.current]?.claimable : (view.missions?.done ?? []).includes(lastId.current);
       const outcome = won || s.groups.every((g) => !g.alive) ? 'won' : s.party.every((m) => m.down) || (s.last_fight && !s.last_fight.won) ? 'lost' : 'left';
       const log = logOf(p.id).slice();
-      if (outcome !== 'left' && (!s.last_fight || s.groups.some((g) => g.alive)))
+      if (outcome !== 'left')
         log.push({ key: 'end', text: t(outcome === 'won' ? 'errands.sk.log.last_won' : 'errands.sk.log.last_lost'), tone: outcome === 'won' ? 'good' : 'bad' });
       ended = { name: on?.name ?? lastName.current, sweep: lastSweep.current !== undefined, outcome, log };
       setAuto(false);
       logs.delete(p.id);
       prev.current = null;
+      predicted.current = null;
       bump((n) => n + 1);
     }
   });
@@ -243,6 +248,8 @@ export function SkirmishScreen() {
     const p = live.at === null ? null : game.previewWalk(cell);
     setSel(null);
     setSheet(null);
+    const after = forecast(game, on.id + (on.sweep ?? ''), live, cell);
+    predicted.current = after ? { id: on.id + (on.sweep ?? ''), sk: after } : null;
     if (!run(entrance >= 0 ? { cmd: 'mission_enter', entrance } : { cmd: 'mission_walk', cell })) return;
     if (p && p.ok && p.path.length && !reducedMotion()) setWalking({ sk: live, path: p.path, k: 0, fightAt: p.fight_at, clash: false });
   };
@@ -336,11 +343,18 @@ export function SkirmishScreen() {
     card = (
       <div className="stack" style={{ gap: 8 }}>
         <div className="row wrap small" style={{ gap: 4, alignItems: 'center' }}>
-          <span className="chip">{t('errands.map.group', { n: sel.k + 1 })}</span>
+          <strong>{t('errands.map.group', { n: sel.k + 1 })}</strong>
+          <span className="muted">{t('errands.sk.foes_n', { n: g.foes.length })}</span>
+        </div>
+        <div className="stack sk-foes" style={{ gap: 4 }}>
           {g.foes.map((r, i) => (
-            <RefChip key={i} r={r} compact />
+            <div key={i} className="row small" style={{ gap: 6, alignItems: 'center' }}>
+              <RefChip r={r} />
+              {g.stats?.[i] ? <span className="muted">{t('errands.sk.foe_stats', { hp: g.stats[i]!.hp, atk: g.stats[i]!.atk })}</span> : null}
+            </div>
           ))}
         </div>
+        {g.approach ? <Forecast before={sk} after={forecast(game, on.id + (on.sweep ?? ''), live!, g.approach.cell)} /> : null}
         <span className="small muted">{t('errands.sk.alert', { n: g.alert })}</span>
         <div className="sk-btns">
           {g.approach ? (
@@ -369,6 +383,7 @@ export function SkirmishScreen() {
         ) : (
           <span className="small">{sk.ground[sel.cell] === 'wall' ? t('errands.sk.wall', { at: to }) : t('errands.sk.no_way', { at: to })}</span>
         )}
+        {route && route.stop !== undefined ? <Forecast before={sk} after={forecast(game, on.id + (on.sweep ?? ''), live!, sel.cell)} /> : null}
         <div className="sk-btns">
           {route ? (
             <button className="btn primary" onClick={() => go(sel.cell)}>
@@ -426,7 +441,7 @@ export function SkirmishScreen() {
       <div className="pills">
         <div className="pill grow stack sk-title" style={{ gap: 0, alignItems: 'flex-start', justifyContent: 'center' }}>
           <strong className="ellipsis">{on.name}</strong>
-          <span className="small muted">{t('errands.map.steps', { steps: sk.steps })}</span>
+          <span className="small muted">{goalText(view, on, sk)}</span>
         </div>
         <button className="pill" onClick={() => setLookingHome(true)}>
           {t('errands.map.home')}
@@ -459,6 +474,47 @@ export function SkirmishScreen() {
   );
 }
 
+/** “走完、打完以后”算一次就记下来（打一仗要算整场战斗，卡片每次重画不必再算）。 */
+const forecasts = new Map<string, SkirmishView | null>();
+function forecast(game: { walkAfter(cell: number): SkirmishView | null }, id: string, sk: SkirmishView, cell: number): SkirmishView | null {
+  const key = `${id}|${sk.steps}|${sk.at}|${sk.potions}|${sk.party.map((p) => p.hp).join(',')}|${cell}`;
+  if (!forecasts.has(key)) {
+    if (forecasts.size > 64) forecasts.clear();
+    forecasts.set(key, game.walkAfter(cell));
+  }
+  return forecasts.get(key) ?? null;
+}
+
+/** 打完预计：每人的血从多少到多少（倒下的写倒下），打输了先说打输。 */
+function Forecast({ before, after }: { before: SkirmishView; after: SkirmishView | null }) {
+  if (!after) return null;
+  const lost = after.last_fight && !after.last_fight.won && after.last_fight.step !== before.last_fight?.step;
+  const who = after.party.map((p) => {
+    const q = before.party.find((x) => x.id === p.id);
+    if (p.down) return { text: t('errands.sk.fc_down', { name: p.name }), tone: 'bad' };
+    if (!q || q.hp === p.hp) return { text: t('errands.sk.fc_ok', { name: p.name }), tone: '' };
+    return { text: t('errands.sk.fc_hp', { name: p.name, from: q.hp, to: p.hp }), tone: p.hp * 2 < p.max ? 'warn' : '' };
+  });
+  return (
+    <div className="sk-forecast small">
+      <span className={lost ? 'bad' : 'muted'}>{lost ? t('errands.sk.fc_lose') : t('errands.sk.fc')}</span>
+      {who.map((w, i) => (
+        <span key={i} className={w.tone}>
+          {w.text}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** 顶上第二行：这一趟要做成什么（清掉几组、救出谁），还剩几组。 */
+function goalText(view: { missions?: { board: { id: string; rescue: { name: string }[] }[] } }, on: { id: string; sweep?: number }, sk: SkirmishView): string {
+  const left = sk.groups.filter((g) => g.alive).length;
+  const m = on.sweep === undefined ? view.missions?.board.find((x) => x.id === on.id) : undefined;
+  const who = m?.rescue.map((r) => r.name).join(t('errands.sk.log.sep')) ?? '';
+  return who ? t('errands.sk.goal_rescue', { n: sk.groups.length, left, who }) : t('errands.sk.goal', { n: sk.groups.length, left });
+}
+
 /** 一个队员一行：头像、名字、血条；`pick` 时这一行是“给谁用”的一个选项（用不了的灰掉写原因）。 */
 function MemberRow({ p, after, why, onPick }: { p: SkirmishView['party'][number]; after?: number; why?: string; onPick?: () => void }) {
   const pct = (v: number) => `${p.max ? Math.round((v * 100) / p.max) : 0}%`;
@@ -472,7 +528,8 @@ function MemberRow({ p, after, why, onPick }: { p: SkirmishView['party'][number]
           {after !== undefined ? <u style={{ left: pct(p.hp), width: pct(after - p.hp) }} /> : null}
         </span>
         <span className="small faint">
-          {why ?? (p.down ? t('errands.map.down') : t('errands.map.hp', { hp: p.hp, max: p.max }))}
+          {p.down ? t('errands.map.down') : t('errands.map.hp', { hp: p.hp, max: p.max })}
+          {why && !p.down ? <span className="sk-why">{why}</span> : null}
           {after !== undefined ? <span className="good">{t('errands.sk.after', { hp: after })}</span> : null}
         </span>
       </div>

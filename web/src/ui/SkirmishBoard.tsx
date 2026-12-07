@@ -3,7 +3,7 @@
 // 同一套缩放和拖动（mapview.ts）：地面是城里的石板，墙是垒高的碎石块，入口描边，敌人警戒范围淡黄；
 // 全队画成领头的人一枚棋子（最后画，走动时一格一格滑过去），敌人一组一枚，旁边写组号；点中的格子描红。
 // 点哪一格：按格子顶面的菱形算（墙不收点击）。从后往前画，前面的墙压住后面的敌人。
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { t } from '../i18n';
 import type { SkirmishView } from '../types';
 import { classBust, enemyBust } from './Portrait';
@@ -76,6 +76,20 @@ export function SkirmishBoard({
     el.scrollTop += Math.round(sr.top + sr.height / 2 - (c.top + c.bottom) / 2);
   });
 
+  // 小队走到看不见的地方（地图比屏幕大时）就把镜头挪过去。
+  useEffect(() => {
+    const [el, svg] = [scrollRef.current, svgRef.current];
+    if (!el || !svg || at === null || want.current >= 0) return;
+    const m = svg.getScreenCTM();
+    if (!m) return;
+    const [ax, ay] = iso(at);
+    const p = new DOMPoint(ax, ay).matrixTransform(m);
+    const c = clearRect(el);
+    const edge = 40;
+    if (p.x >= c.left + edge && p.x <= c.right - edge && p.y >= c.top + edge && p.y <= c.bottom - edge) return;
+    el.scrollBy({ left: Math.round(p.x - (c.left + c.right) / 2), top: Math.round(p.y - (c.top + c.bottom) / 2), behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const z = zoom || 1;
   const [W, H] = [dev(vb.w * z), dev(vb.h * z)];
   const order = sk.ground.map((_, c) => c).sort((a, b) => a % sk.w + Math.floor(a / sk.w) - (b % sk.w + Math.floor(b / sk.w)) || a - b);
@@ -116,7 +130,7 @@ export function SkirmishBoard({
               const g = sk.ground[c];
               const [cx, cy] = iso(c);
               const wall = g === 'wall';
-              const s = slab(wall ? { base: 'slab-fog', dim: 0.8 } : { base: 'slab-wild', paint: watched(c) ? '--hazard' : undefined, strength: 0.3 });
+              const s = slab(wall ? { base: 'slab-fog', dim: 0.8 } : { base: 'slab-wild', paint: watched(c) ? '--danger' : undefined, strength: 0.45 });
               const grp = sk.groups.findIndex((x) => x.alive && x.cell === c);
               const foe = grp >= 0 ? sk.groups[grp]!.foes[0] : undefined;
               return (
@@ -131,7 +145,7 @@ export function SkirmishBoard({
                       <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} />
                     )
                   ) : null}
-                  {g === 'entrance' ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1.5, dash: 4 }} color="--hazard" /> : null}
+                  {g === 'entrance' ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: at === null ? 3 : 1.5, dash: at === null ? undefined : 4 }} color={at === null ? '--hazard-lit' : '--hazard'} /> : null}
                   {target.has(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--hazard-lit" /> : null}
                   {selected === c ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--seal" /> : null}
                   {route && c === route.goal && !(route.stop !== undefined && route.path[route.stop] === c) ? (

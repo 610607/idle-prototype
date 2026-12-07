@@ -1605,8 +1605,31 @@ fn foes_text(foes: &[String]) -> String {
     )
 }
 
+/// 一组敌人，每个带生命和攻击（按这一趟的强弱档，和网页敌人卡一样）。
+fn foes_stats_text(
+    state: &GameState,
+    sk: &crate::mech::skirmish::Skirmish,
+    foes: &[String],
+) -> String {
+    list(
+        &foes
+            .iter()
+            .filter_map(|f| {
+                let r = crate::client::refs::of_def(f)?;
+                let u = crate::mech::skirmish::foe_spec(state, sk.site, f);
+                Some(t!(
+                    "cli.board.skirmish_foe",
+                    name = r.name,
+                    hp = u.max_hp,
+                    atk = u.atk
+                ))
+            })
+            .collect::<Vec<_>>(),
+    )
+}
+
 /// 任务的小地图（#288）：字符画（`#` 墙，`E` 入口，`@` 小队，数字是还在的敌人组）和还在的组。
-fn skirmish_text(o: &mut String, sk: &crate::mech::skirmish::Skirmish) {
+fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::Skirmish) {
     use crate::data::skirmish::Ground;
     let Some(map) = sk.def() else { return };
     let g = map.grid();
@@ -1643,7 +1666,7 @@ fn skirmish_text(o: &mut String, sk: &crate::mech::skirmish::Skirmish) {
                 "cli.board.skirmish_group",
                 n = k + 1,
                 at = at,
-                foes = foes_text(&grp.foes),
+                foes = foes_stats_text(state, sk, &grp.foes),
                 alert = grp.alert
             ),
         );
@@ -1750,7 +1773,7 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
             ),
         );
         if let Some(sk) = crate::mech::missions::skirmish(&e.state) {
-            skirmish_text(&mut o, sk);
+            skirmish_text(&mut o, &e.state, sk);
         }
         if let Some(skv) = on.skirmish.as_ref() {
             party_text(&mut o, skv);
@@ -1766,7 +1789,7 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
             ),
         );
         if let Some(sk) = crate::mech::missions::skirmish(&e.state) {
-            skirmish_text(&mut o, sk);
+            skirmish_text(&mut o, &e.state, sk);
         }
         if let Some(skv) = on.skirmish.as_ref() {
             party_text(&mut o, skv);
@@ -4744,7 +4767,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
     // 任务板：在做一个就只给“打任务”；没在做时每个任务给一项，带头几个闲着、没倒下的人。
     if let Some(on) = v.missions.on.as_ref().filter(|o| o.sweep.is_some()) {
         if let Some(sk) = crate::mech::missions::skirmish(&e.state) {
-            skirmish_items(&mut m, sk);
+            skirmish_items(&mut m, e, sk);
         }
         if let Some(skv) = on.skirmish.as_ref() {
             heal_item(&mut m, skv);
@@ -4759,7 +4782,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         });
     } else if let Some(on) = &v.missions.on {
         if let Some(sk) = crate::mech::missions::skirmish(&e.state) {
-            skirmish_items(&mut m, sk);
+            skirmish_items(&mut m, e, sk);
         }
         if let Some(skv) = on.skirmish.as_ref() {
             heal_item(&mut m, skv);
@@ -4898,8 +4921,30 @@ fn party_text(o: &mut String, skv: &crate::client::view::SkirmishView) {
     );
 }
 
+/// 走完、打完以后每人的血（倒下的写倒下）。
+fn after_text(after: &crate::client::view::SkirmishView) -> String {
+    list(
+        &after
+            .party
+            .iter()
+            .map(|p| {
+                if p.down {
+                    t!("cli.board.skirmish_down", name = p.name)
+                } else {
+                    t!(
+                        "cli.board.skirmish_hp",
+                        name = p.name,
+                        hp = p.hp,
+                        max = p.max
+                    )
+                }
+            })
+            .collect::<Vec<_>>(),
+    )
+}
+
 /// 小地图上能做的：没进门时每个入口一项，进门后每个还在、走得到的组一项（走到挨着它的格子）。
-fn skirmish_items(m: &mut Vec<Item>, sk: &crate::mech::skirmish::Skirmish) {
+fn skirmish_items(m: &mut Vec<Item>, e: &Engine, sk: &crate::mech::skirmish::Skirmish) {
     let Some(map) = sk.def() else { return };
     let g = map.grid();
     if sk.at.is_none() {
@@ -4939,6 +4984,15 @@ fn skirmish_items(m: &mut Vec<Item>, sk: &crate::mech::skirmish::Skirmish) {
                 at = g.label(cell),
                 steps = steps
             ),
+        };
+        // 打完预计：这一趟走完、打完每人剩多少血（和真走一样算）。
+        let label = match e.walk_after(cell) {
+            Some(after) => t!(
+                "cli.menu.mission_walk_after",
+                walk = label,
+                who = after_text(&after)
+            ),
+            None => label,
         };
         m.push(Item {
             label,
