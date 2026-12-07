@@ -1795,10 +1795,10 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
             "cli.board.skirmish_group",
             n = k + 1,
             at = at,
-            foes = foes_stats_text(state, sk, k, &grp.foes),
+            foes = foes_stats_text(state, sk, k, &crate::mech::skirmish::foe_defs(sk, k)),
             alert = grp.alert
         );
-        if let Some(f) = grp.faction {
+        if let Some(f) = crate::mech::skirmish::faction_of(map, sk, k) {
             text = t!(
                 "cli.board.skirmish_faction",
                 line = text,

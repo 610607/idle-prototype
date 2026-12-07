@@ -1157,3 +1157,35 @@ fn the_squad_shoots_first_and_melee_waits_for_contact() {
         "贴身前的回合写进战报"
     );
 }
+
+#[test]
+fn summons_fall_with_their_lasts() {
+    use idle_engine::kernel::cols::Row;
+    use idle_engine::rules::lasts::Lasts;
+    let s = game(3);
+    let (tile, _) = wild(&s);
+    let m = with_groups(&foes_of(&s));
+    let mut sk = Skirmish::new(&s, &m, Site::Tile(tile), &party(&s));
+    // 第 0 组的人都是同一组的阵营；人一人一行，组是装人的容器。
+    let rows: Vec<Row> = sk.people(0).collect();
+    assert_eq!(rows.len(), m.groups[0].foes.len());
+    assert_eq!(skirmish::foe_defs(&sk, 0), m.groups[0].foes);
+    // 第 0 组领头的到这一步为止，其余的跟着领头的：过了这一步一起倒下，组也没了。
+    let lead = rows[0];
+    sk.crew.folk.lasts.set(lead, Lasts::Until(sk.steps));
+    for &r in &rows[1..] {
+        sk.crew.folk.lasts.set(r, Lasts::WithHost(lead.0));
+    }
+    // 第 1 组的人只在第 2 组里时在：不在，马上倒下。
+    let other: Vec<Row> = sk.people(1).collect();
+    sk.crew.folk.lasts.set(other[0], Lasts::WhileIn(2));
+    skirmish::foes_act(&s, &m, &mut sk);
+    assert!(sk.alive(0), "这一步还在");
+    assert_eq!(skirmish::foe_hurt(&sk, 1)[0], -1);
+    assert_eq!(sk.alive(1), other.len() > 1);
+    sk.steps += 1;
+    skirmish::foes_act(&s, &m, &mut sk);
+    assert!(!sk.alive(0));
+    assert!(skirmish::foe_hurt(&sk, 0).iter().all(|&d| d < 0));
+    assert!(sk.alive(2), "普通的组不受影响");
+}

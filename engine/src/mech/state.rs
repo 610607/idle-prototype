@@ -1,7 +1,7 @@
 //! Game state. Everything here is saved; derived values (border, alerts, power) are recomputed.
 
 use crate::data::Resources;
-use crate::kernel::cols::{Col, Side};
+use crate::kernel::cols::{Col, Row, Side};
 use crate::kernel::entity::{ContainerId, DefId, Entity, EntityId, Place, Store};
 use crate::kernel::rng::Rng;
 use crate::l10n::Text;
@@ -70,7 +70,7 @@ pub struct Unlocks {
 /// 61: the old tutorial retired (#287): no map ending, no records, hint keys moved to `home`.
 /// 62: a squad can sweep a home tile's small map (`Errand::squad`, `Tile::skirmish`, #288).
 /// 63: potions carried into a small map (`Skirmish::potions`).
-pub const SAVE_VERSION: u32 = 67;
+pub const SAVE_VERSION: u32 = 68;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1190,17 +1190,54 @@ pub struct Crew {
     pub heard: Col<Option<u16>>,
     /// 被闪光弹晃到第几步为止（这几步里不动）。
     pub stun: Col<Option<u32>>,
-    /// 每个敌人掉了多少生命（和别家互打留下的伤），按 `foes` 的先后；掉满了的那个没了。
-    pub hurt: Side<i32>,
     /// 这一趟里得到的标签（通缉、气头上……）。
     pub status: Side<crate::data::Tag>,
+    /// 每组里的人（`folk` 的行号，按定义里 `foes` 的先后）：组是装人的容器。
+    pub members: Side<u32>,
+    /// 小地图上的人，一人一行。
+    pub folk: Folk,
+}
+
+/// 小地图上的人（敌人、镇上的人），一人一行：组只是装人的容器，站位跟着组走。阵营在人身上，
+/// 组和谁敌对看领头的（第一个）人。
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Folk {
+    /// 角色定义的 id。
+    pub def: Vec<String>,
+    /// 在哪一组（组号）。
+    pub band: Col<u32>,
+    /// 掉了多少生命（和别家互打留下的伤）；-1 是倒下了。
+    pub hurt: Col<i32>,
+    /// 阵营标签（组上写的为准，没写看定义上的）。
+    pub faction: Col<Option<crate::data::Tag>>,
+    /// 存续条件（衍生物、召唤物用；普通的人一直在）。
+    pub lasts: Col<crate::rules::lasts::Lasts>,
+}
+
+impl Folk {
+    pub fn len(&self) -> usize {
+        self.def.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.def.is_empty()
+    }
+
+    /// 加一个人，给行号。
+    pub fn push(&mut self, def: &str, band: u32, faction: Option<crate::data::Tag>) -> Row {
+        self.def.push(def.to_string());
+        self.hurt.push(0);
+        self.faction.push(faction);
+        self.lasts.push(crate::rules::lasts::Lasts::Always);
+        self.band.push(band)
+    }
 }
 
 impl Crew {
-    /// `cells` 是每组一开始站的格子（按组号）。
-    pub fn new(
+    /// `groups` 是每组一开始站的格子和组里的人（定义 id、阵营），按组号。
+    pub fn new<'a>(
         grid: crate::kernel::geom::Grid,
-        cells: impl IntoIterator<Item = Option<u16>>,
+        groups: impl IntoIterator<Item = (Option<u16>, Vec<(&'a str, Option<crate::data::Tag>)>)>,
     ) -> Crew {
         let mut c = Crew {
             alive: Col::default(),
@@ -1209,10 +1246,11 @@ impl Crew {
             leg: Col::default(),
             heard: Col::default(),
             stun: Col::default(),
-            hurt: Side::default(),
             status: Side::default(),
+            members: Side::default(),
+            folk: Folk::default(),
         };
-        for cell in cells {
+        for (cell, people) in groups {
             let r = c.alive.push(true);
             assert_eq!(c.at.push(), r);
             c.at.put(r, cell);
@@ -1220,8 +1258,12 @@ impl Crew {
             c.leg.push(0);
             c.heard.push(None);
             c.stun.push(None);
-            c.hurt.push();
             c.status.push();
+            assert_eq!(c.members.push(), r);
+            for (def, faction) in people {
+                let p = c.folk.push(def, r.0, faction);
+                c.members.get_mut(r).push(p.0);
+            }
         }
         c
     }
