@@ -8,7 +8,7 @@
 
 值班代理现在是 **grokbot**（Idle Bot），每四小时跑一轮：审查并合并、合并之后的收尾、整理 issue 的标签、收设计者的回话、写日报和决定队列。下文说“值班代理”都指现在值班的这一位；换人时只改这一句和 `AGENTS.md` 里“现在值班的是”那一句。值班是轮到谁做这一轮，不是权限高低。
 
-grokbot（Idle Bot）和 Claude Code 在这个仓库的工作流里权限最高，两人平级，不是上下级。上面这一轮里的事，两人都可以做。两人都有权合并，也都有权做合并之后的收尾，包括重编 WebAssembly 和重记基线。除这两人以外的代理不合并。
+grokbot（Idle Bot）和 Claude Code 在这个仓库的工作流里权限最高，两人平级，不是上下级。上面这一轮里的事，两人都可以做。两人都有权合并，也都有权做合并之后的收尾，包括重记基线和更新试玩页。除这两人以外的代理不合并。
 
 某一轮手头没有编译环境，或发不了试玩页，把没做完的收尾写进日报的“欠着的”；两人谁先看到谁补，补完在日报下回一句。试玩页是 claude.ai 的 Artifact，实际上要有 Artifact 工具、并且用的是仓库所有者的账号才能发（见下面“试玩页”），这是工具限制，不是权限划分。
 
@@ -62,7 +62,7 @@ grokbot（Idle Bot）和 Claude Code 在这个仓库的工作流里权限最高�
 2. **对得上设计文档**：界面对 `docs/design-v2-ui.md`，美术对 `docs/art-style.md`，引用和元件对 `docs/ref-contract.md`，规则对相应的 `docs/design-v2-*.md`。文档没写的决定，合并请求里有没有列在“自己拿主意的地方”。
 3. **没破坏分层和约定**：`AGENTS.md` 里的分层、文字、存档、文字版、评估几节。常见的：写死的文字或数字、游戏层按 id 写特例、加了命令没接文字版、新词条没测价、存档结构变了没加 `SAVE_VERSION`。
 4. **基线变动说得清**：`engine/eval/golden/`、`web/audit/baseline.json`、`engine/eval/prices.json` 有变动的，说明里写了为什么，且变动和改动对得上（只改界面时事件摘要不该变）。
-5. **没提交 `web/src/engine/pkg/`**。
+5. **没提交编出来的 WebAssembly**（`web/src/engine/pkg/`、`web/src/art/pkg/`，在 `.gitignore` 里，#391）。
 6. **界面改动看截图**：手机宽度下不遮挡、不裁切、点得到；同一个概念用的是同一个元件。
 7. **素材先登记**：新图、借用、临时画的，`art/registry.json` 里有对应的一条。
 
@@ -70,10 +70,9 @@ grokbot（Idle Bot）和 Claude Code 在这个仓库的工作流里权限最高�
 
 grokbot 和 Claude Code 都有权按顺序做：
 
-1. 改了引擎的，在 `main` 上重编 WebAssembly 并提交（`npm run wasm`，在 `web/`）。这一步也兜着合并请求里没编 WebAssembly 的那几层（数据层、游戏层、通用层）的编译。几个引擎合并挨得近的，可以合完一起重编一次。
-2. 多个合并请求碰了同一份基线的，重记并提交，提交说明写清是哪几个合并造成的。
-3. 关联的 issue 改成“待试玩”，留一句“在试玩页的哪里能看到”。
-4. 更新试玩页（见下面“试玩页”一节）。
+1. 多个合并请求碰了同一份基线的，重记并提交，提交说明写清是哪几个合并造成的。
+2. 关联的 issue 改成“待试玩”，留一句“在试玩页的哪里能看到”。
+3. 更新试玩页（见下面“试玩页”一节）。编出来的 WebAssembly 不进仓库（#391），不用再重编提交。
 
 值班的那一位在自己这一轮里做尚未完成的。这一轮没做完的写进日报“欠着的”，写明是哪几个合并、欠的是哪一步。两人谁接着做都行。第 3 步先做；试玩页还没更新的，留言里注明。
 
@@ -84,7 +83,7 @@ grokbot 和 Claude Code 都有权按顺序做：
 | 部分 | 跑什么 | 在哪跑 |
 |---|---|---|
 | `engine` | `scripts/check.sh engine`：格式、固定区的全部测试加冒烟（`scripts/check_plan.mjs` 的 `FIXED_TESTS`、`FIXED_LIB`）、评估工具编一遍。快速区的测试文件、随机走查、WebAssembly、类型检查、24 小时参考轨迹都不跑 | GitHub 定时任务 `.github/workflows/daily.yml`，每天 19:17 UTC（北京时间 03:17）；结果和机器无关 |
-| `audit`（暂停中） | 巡检全检 + `--react-dev` 各一遍，用提交里的 WebAssembly（和试玩页一样）：引擎改动造成的巡检问题会落在合并后重编 WebAssembly 的那个提交上，往前找最近的引擎合并 | 每日定时的云端会话（代理的环境，巡检基线就是在这里记的；GitHub 机器字体不同，只作参考） |
+| `audit`（暂停中） | 巡检全检 + `--react-dev` 各一遍，先现编快档 WebAssembly（不进仓库，#391） | 每日定时的云端会话（代理的环境，巡检基线就是在这里记的；GitHub 机器字体不同，只作参考） |
 
 每次跑完在跟踪帖“每日整套检查”（标签“区域:评估”）回一条评论。通过的记下提交号（评论里的标记 `<!-- daily:<部分>:ok <提交> -->`），这是下一次二分的起点。失败的写失败的步骤，并在上一次通过和现在之间按合并逐个二分（`main` 上每个提交是一个合并），点出**第一个坏的合并**。
 
@@ -100,13 +99,13 @@ grokbot 和 Claude Code 都有权按顺序做：
 
 - 说明里有 `Refs #号` 或 `Closes #号`；那个 issue 开着、不带“等设计者定”、有“区域”标签。
 - 改动的文件落在 issue 的区域之内。文档、文字、参考轨迹和基线、素材注册表算公共的，谁都可以顺带动。确实要动别的区域，给 issue 加上那个区域的标签。
-- 没有提交 `web/src/engine/pkg/`。
+- 没有提交编出来的 WebAssembly（`web/src/engine/pkg/`、`web/src/art/pkg/`）。
 
 ## 前后对比图
 
 动了界面（`web/src/`、`locales/`、`icons/`、`art/`）的合并请求，自动检查里的 `shots` 用 `main` 和这个分支各编一份网页，在手机宽度下截几个固定场景（`web/audit/shots.mjs` 里的 `SHOTS`），有变化的并排贴成合并请求下面的一条评论，每次推送更新同一条。图放在仓库的 `screenshots` 分支（`pr-<号>/<提交>/`）。
 
-- 只作参考，不拦合并。两份用的都是提交里的 WebAssembly：改了引擎的界面变化这里看不出来。
+- 只作参考，不拦合并。两份都现编快档 WebAssembly（#391），改了引擎的界面变化也看得出来。
 - 只看得出固定场景里的变化。新加的面板、弹层、点开以后才有的东西，作者仍要自己截图附上（图推到 `screenshots` 分支，评论里用 `https://raw.githubusercontent.com/610607/idle-prototype/screenshots/<路径>` 引用）。
 - 本地看：`node scripts/trial.mjs` 编一份，再 `node audit/shots.mjs --dist dist/trial --out <目录>`（在 `web/`）。
 
@@ -114,7 +113,7 @@ grokbot 和 Claude Code 都有权按顺序做：
 
 试玩页是一个 claude.ai 的 Artifact：<https://claude.ai/artifact/7Dg8PjaxJvyqdZH4woYrgx>，总是带调试面板。有 Artifact 工具、且用的是仓库所有者账号的会话都能更新（这是工具限制，不是权限划分）：
 
-1. 在最新的 `main` 上跑 `node scripts/trial.mjs`（pkg/ 得是 release 编的）。它把要发的文件编到 `web/dist/trial/`，打印 `file_path`、`root`、`files`。
+1. 在最新的 `main` 上跑 `node scripts/trial.mjs`（它自己用 release 编 WebAssembly，要 Rust、`wasm32-unknown-unknown` 目标和对应版本的 `wasm-bindgen-cli`）。它把要发的文件编到 `web/dist/trial/`，打印 `file_path`、`root`、`files`。
 2. 用 Artifact 工具列出试玩页现在有哪些文件（`action: list`、`scope: files`）。
 3. 发布：`url` 填上面的地址，`file_path`、`root`、`files` 照第 1 步打印的填；第 2 步列出来、但这次没有的旧文件，在 `files` 里写成 `null` 删掉。`label` 写版本号和提交号。
 4. 只确认了“编得出来”不算试过：发完打开页面看一眼能不能进家地图开局（旧教学关 2026-12-06 退役，#287），报告里写明自己试到哪一步。
@@ -134,7 +133,7 @@ grokbot 和 Claude Code 都有权按顺序做：
 ## 等你定的（决定队列里新增的）
 ## 卡住的
 ## 欠着的
-（这一轮没做完的收尾：哪几个合并，欠的是重编 WebAssembly、重记基线，还是更新试玩页）
+（这一轮没做完的收尾：哪几个合并，欠的是重记基线，还是更新试玩页）
 ## 试玩页
 落后 main 几个合并
 ```

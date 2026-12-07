@@ -23,7 +23,8 @@ const GROUPS = {
   engine: ['fmt', 'tests'], // 引擎的测试（会顺带编引擎的 examples；评估工具冻结，不编不跑，#390）
   eval: ['evalkit'], // 评估冻结（#390）：只把评估工具编一遍，保证编得过，不跑评估、不跑它的测试
   wasm: ['wasm'], // 检查用快档的 WebAssembly
-  web: ['tsc', 'audit-coverage', 'audit'], // 网页类型检查和巡检快检（用提交里的 WebAssembly）
+  // 网页类型检查和巡检快检。编出来的 WebAssembly 不进仓库（#391），先编快档。
+  web: ['wasm', 'tsc', 'audit-coverage', 'audit'],
 };
 // [匹配, 归到哪几组, 说明]。'full' = 重大改动，跑整套。
 // 引擎源码按层挑（#230，docs/architecture.md）：改哪一层只跑那一层往上的接口测试——`cargo test` 里有
@@ -64,8 +65,7 @@ const RULES = [
   [/^locales\//, ['engine', 'wasm', 'web'], '引擎的文字'],
   // 图标只有网页读（素材登记 art 一步每档都查）。
   [/^icons\//, ['web'], '图标'],
-  // 网页：编出来的 WebAssembly 不重编，巡检用提交里的那份。
-  [/^web\/src\/engine\/pkg\//, ['web'], '提交的 WebAssembly'],
+  // 网页（WebAssembly 不进仓库，#391：网页检查前先编快档）。
   [/^web\/(src|audit)\//, ['web'], '网页'],
   [/^web\/(index\.html|tsconfig\.json|vite\.config\.ts)$/, ['web'], '网页'],
   // 网页的依赖和编 WebAssembly 的脚本：也要确认快档 WebAssembly 编得过。
