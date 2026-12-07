@@ -3,6 +3,7 @@ import palette from '../../../art/palette.txt?raw';
 import portraits from '../../../art/recipes/portraits.json';
 import details from '../../../art/recipes/member-details.json';
 import busts from '../../../art/recipes/board-busts.json';
+import figures from '../../../art/recipes/figures.json';
 
 /** 并好默认值的配方（和 art/recipes/*.json 一个格式）。部件是名字，或摆放好的部件 `{p, at, s, yaw, slots}`（art/README.md）。 */
 export type Recipe = { id: string; rig: string; parts: (string | { p: string } & Record<string, unknown>)[]; slots?: Record<string, string>; size?: number | number[] } & Record<string, unknown>;
@@ -17,7 +18,9 @@ type Group = { defaults?: Partial<Recipe>; items: Recipe[] };
 const merge = (g: Group) => g.items.map((r) => ({ ...g.defaults, ...r }) as Recipe);
 /** 棋盘上的棋子图（小队、敌人）的配方 id。 */
 export const bustIds = (busts as Group).items.map((r) => r.id);
-export const recipes: Record<string, Recipe> = Object.fromEntries([...merge(portraits as Group), ...merge(details as Group), ...merge(busts as Group)].map((r) => [r.id, r]));
+/** 小地图上的全身小人（30×40）的配方 id。 */
+export const figureIds = (figures as unknown as Group).items.map((r) => r.id);
+export const recipes: Record<string, Recipe> = Object.fromEntries([...merge(portraits as Group), ...merge(details as Group), ...merge(busts as Group), ...merge(figures as unknown as Group)].map((r) => [r.id, r]));
 
 /** 32 位 FNV-1a，给缓存键用。 */
 export function fnv(s: string | Uint8Array, h = 0x811c9dc5) {

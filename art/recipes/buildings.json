@@ -99,6 +99,43 @@
         "1": "slate",
         "2": "cloth-indigo"
       }
+    },
+    {
+      "id": "camp-barricade",
+      "parts": [
+        "body-camp-barricade"
+      ],
+      "slots": {
+        "1": "cloth-olive",
+        "2": "wood"
+      }
+    },
+    {
+      "id": "camp-fire",
+      "parts": [
+        "body-camp-fire"
+      ]
+    },
+    {
+      "id": "camp-lookout",
+      "parts": [
+        "body-camp-lookout"
+      ],
+      "slots": {
+        "1": "wood",
+        "2": "wood",
+        "3": "cloth-wine"
+      }
+    },
+    {
+      "id": "camp-tent",
+      "parts": [
+        "body-camp-tent"
+      ],
+      "slots": {
+        "1": "cloth-white",
+        "2": "signal-red"
+      }
     }
   ]
 }

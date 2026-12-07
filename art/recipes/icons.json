@@ -269,6 +269,84 @@
       "parts": [
         "body-icon-prof-worker"
       ]
+    },
+    {
+      "id": "item-potion",
+      "parts": [
+        "body-icon-item-potion"
+      ]
+    },
+    {
+      "id": "item-bandage",
+      "parts": [
+        "body-icon-item-bandage"
+      ]
+    },
+    {
+      "id": "item-flashbang",
+      "parts": [
+        "body-icon-item-flashbang"
+      ]
+    },
+    {
+      "id": "item-decoy",
+      "parts": [
+        "body-icon-item-decoy"
+      ]
+    },
+    {
+      "id": "item-mine",
+      "parts": [
+        "body-icon-item-mine"
+      ]
+    },
+    {
+      "id": "item-poison",
+      "parts": [
+        "body-icon-item-poison"
+      ]
+    },
+    {
+      "id": "tag-guard",
+      "parts": [
+        "body-icon-tag-guard"
+      ]
+    },
+    {
+      "id": "tag-patrol",
+      "parts": [
+        "body-icon-tag-patrol"
+      ]
+    },
+    {
+      "id": "tag-hunt",
+      "parts": [
+        "body-icon-tag-hunt"
+      ]
+    },
+    {
+      "id": "tag-lightseek",
+      "parts": [
+        "body-icon-tag-lightseek"
+      ]
+    },
+    {
+      "id": "tag-lightfear",
+      "parts": [
+        "body-icon-tag-lightfear"
+      ]
+    },
+    {
+      "id": "tag-swarm",
+      "parts": [
+        "body-icon-tag-swarm"
+      ]
+    },
+    {
+      "id": "tag-prey",
+      "parts": [
+        "body-icon-tag-prey"
+      ]
     }
   ]
 }
