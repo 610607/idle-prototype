@@ -2,12 +2,12 @@
 // 每日整套（#230，docs/workflow.md“每日整套”）：合并请求只跑按层挑出的检查，整套每天在 main 上跑一次兜底。
 // 失败时在上一次这一部分通过的提交和现在之间，按合并逐个二分（main 上每个提交是一个合并），找出第一个让它
 // 失败的合并，结果写进跟踪帖“每日整套检查”（每次一条评论），值班代理看帖处理。
-//   node scripts/daily.mjs engine    整套里除巡检以外的步骤（scripts/check.sh all，CHECK_NO_AUDIT=1）。
+//   node scripts/daily.mjs engine    只查引擎层（scripts/check.sh engine：格式、固定区的全部测试加冒烟、评估工具
+//                                     编一遍）。设计者 2026-12-07“每日先只跑引擎层”：网页（WebAssembly、类型检查、
+//                                     巡检）、随机走查、快速区的测试文件、24 小时参考轨迹都先不跑（快慢分区 #389）。
 //                                     结果和机器无关，在 GitHub 的定时任务里跑（.github/workflows/daily.yml）。
-//                                     另外跑一遍 24 小时参考轨迹（eval golden）只作读数：它守的是旧的大地图挂机
-//                                     玩法，设计者 2026-12-07 定不再算失败、不二分，等重构后换成新的最小环轨迹。
-//   node scripts/daily.mjs audit     网页巡检全检 + React 开发版各一遍。基线是在代理的云端环境里记的，
-//                                     在那里跑（每日定时的云端会话）；GitHub 机器上的字体不同，只作参考。
+//   node scripts/daily.mjs audit     网页巡检全检 + React 开发版各一遍。暂停中（同上）：每日定时的云端会话已停，
+//                                     脚本留着，网页定型后再开。
 //   --no-post      只打印，不写跟踪帖（本地试用）
 //   --no-bisect    失败了也不二分
 //   --since <提交>  二分的起点（默认从跟踪帖里找上一次这一部分通过的提交）
@@ -42,7 +42,11 @@ const STEP = {
   art: 'node scripts/art.mjs check',
   docs: 'node scripts/doc_check.mjs --all',
   fmt: 'cd engine && cargo fmt --check',
-  tests: 'cd engine && cargo test --profile fast --workspace --exclude evalkit',
+  // 固定区的测试（和 scripts/check_plan.mjs 的 FIXED_TESTS、FIXED_LIB 一致）。二分会检出旧提交，没有的测试文件跳过。
+  tests:
+    'cd engine && a=(); for t in golden layers smoke minigame bridge_letter events market npc_town plots tactics i18n; do ' +
+    '[ -f tests/$t.rs ] && a+=(--test $t); done; cargo test --profile fast --workspace --exclude evalkit "${a[@]}" && ' +
+    'cargo test --profile fast -p artkit && cargo test --profile fast -p idle_engine --lib -- data::grammar:: kernel:: l10n:: mech::battle:: rules::',
   // 评估工具冻结（#390）：只编一遍，保证编得过。
   evalkit: 'cd engine && cargo test --profile fast -p evalkit --no-run',
   wasm: 'cd web && npm run -s wasm:check',
@@ -53,8 +57,6 @@ const STEP = {
   audit: 'cd web && node audit/run.mjs',
   'react-dev': 'cd web && node audit/run.mjs --react-dev',
 };
-// 只作读数、不算失败的（2026-12-07）：24 小时参考轨迹。
-const READING = 'cd engine && cargo run -q --profile fast -p evalkit --example eval -- golden';
 // 二分重跑不了的（只看提交本身、和别的提交无关的）：pkg、whitespace。
 const BISECTABLE = (s) => s in STEP;
 
@@ -74,7 +76,7 @@ function check(only) {
   let tail = '';
   let secs = 0;
   if (!only && part === 'engine') {
-    const r = run('scripts/check.sh all', { CHECK_NO_AUDIT: '1', CHECK_SPOT: '0' });
+    const r = run('scripts/check.sh engine', { CHECK_SPOT: '0' });
     failed = [...r.out.matchAll(/^([a-z-]+)=(\d+) \(/gm)].filter((m) => m[2] !== '0').map((m) => m[1]);
     if (!r.ok && !failed.length) failed.push('check.sh');
     return { failed, tail: r.out.split('\n').slice(-60).join('\n'), secs: r.secs };
@@ -155,20 +157,8 @@ const post = !has('--no-post');
 const issue = post ? trackingIssue() : null;
 const date = new Date().toISOString().slice(0, 10);
 const first = check(null);
-// 读数：24 小时参考轨迹对不对得上，只写进结果，不影响通过与否。
-let reading = '';
-if (part === 'engine') {
-  const r = run(READING);
-  const lines = r.out.split('\n').filter((l) => /^golden /.test(l));
-  reading = [
-    '',
-    `读数（不算失败）：24 小时参考轨迹${r.ok ? '和记录的一致' : '和记录的不同'}（${r.secs} 秒）。这条轨迹守的是旧的大地图挂机玩法，重构后换新的。`,
-    '',
-    '```',
-    ...(lines.length ? lines : r.out.split('\n').slice(-10)),
-    '```',
-  ].join('\n');
-}
+// 24 小时参考轨迹的读数停了（评估冻结 #390，每日只跑引擎层 #389）。
+const reading = '';
 let body;
 if (!first.failed.length) {
   body = `${date} **${part}** 通过：\`${head.slice(0, 7)}\`（${first.secs} 秒）。${reading}\n\n<!-- daily:${part}:ok ${head} -->`;

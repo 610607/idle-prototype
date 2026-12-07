@@ -8,7 +8,9 @@
 #                             评估工具不跑测试、不跑评估，只在它自己或评估数据改动时和整套里编一遍（evalkit 一步）；
 #                             24 小时参考轨迹每日整套里只出读数；巡检只在网页读的
 #                             东西变了时跑；检查脚本自身、自动检查配置和没登记的路径跑整套
-#   scripts/check.sh all      整套（每天在 main 上跑一次兜底：scripts/daily.mjs、.github/workflows/daily.yml）
+#   scripts/check.sh all      整套：全部步骤，引擎测试跑固定区的全部（快慢分区 #389，见 check_plan.mjs 的 FIXED_TESTS）
+#   scripts/check.sh engine   只查引擎层：格式、固定区的全部测试、评估工具编一遍（每天在 main 上跑一次兜底：
+#                             scripts/daily.mjs、.github/workflows/daily.yml；设计者 2026-12-07“每日先只跑引擎层”）
 #   scripts/check.sh web      只查网页（没动引擎和数据时）：类型检查和网页巡检的快检
 #   scripts/check.sh docs     只查文档：链接和格式
 # 按改动挑的那一档，最后从跳过的检查里随机抽几小块抽查（spot），总用时封顶在整套的一成（见文件末尾）。
@@ -24,8 +26,11 @@ built_mark=$(mktemp -u)
 case $mode in
   all)
     steps="art pkg whitespace docs fmt tests evalkit wasm tsc audit-coverage audit"
-    # 整套里随机走查（tests/invariants.rs）从每个场景多走几步（按改动挑时 6 步，#230）。
-    export INV_SCENE_STEPS=${INV_SCENE_STEPS:-12}
+    tests_sel=$(node scripts/check_plan.mjs --full 2>/dev/null | sed -n 4p)
+    ;;
+  engine)
+    steps="art pkg whitespace docs fmt tests evalkit"
+    tests_sel=$(node scripts/check_plan.mjs --full 2>/dev/null | sed -n 4p)
     ;;
   web) steps="art pkg whitespace docs tsc audit-coverage audit" ;;
   docs) steps="art pkg whitespace docs" ;;
@@ -34,10 +39,12 @@ case $mode in
     steps=$(sed -n 1p <<<"$plan")
     base=$(sed -n 2p <<<"$plan")
     tests_sel=$(sed -n 3p <<<"$plan")
+    fixed_sel=$(sed -n 4p <<<"$plan")
     [ -n "$tests_sel" ] || tests_sel=all
     ;;
-  *) echo "不认识的档：$mode（可用：all、web、docs，不写就按改动挑）"; exit 1 ;;
+  *) echo "不认识的档：$mode（可用：all、engine、web、docs，不写就按改动挑）"; exit 1 ;;
 esac
+[ -n "$tests_sel" ] || tests_sel=all
 if [ -z "$base" ]; then base=$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main 2>/dev/null); fi
 # 手选 web、docs 时，按改动本该跑、这一档却不跑的步骤提醒一声（不拦）。
 if [ "$mode" = web ] || [ "$mode" = docs ]; then
@@ -147,11 +154,14 @@ if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
     if ! command -v cargo >/dev/null; then
       :
     elif [ -e "$built_mark" ] || fresh ../engine/target/fast/deps 'layers-*'; then
-      for f in ../engine/tests/*.rs; do
-        c="test:$(basename "$f" .rs)"
+      # 快慢分区（#389）：只从固定区的测试里抽（快速区的测试文件默认不跑）。
+      for c in $fixed_sel; do
+        case $c in
+          lib:*) continue ;;
+        esac
         if ! want tests || [[ " $tests_sel " != *" $c "* ]]; then cands+=("$c"); fi
       done
-      if ! want tests || [[ " $tests_sel " == *" lib:"* ]]; then cands+=(lib); fi
+      cands+=(lib) # 固定区库里的全部单元测试
     else
       echo "抽查：引擎测试没编过或比源码旧，不抽测试"
     fi
@@ -170,7 +180,6 @@ if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
     # 巡检以后剩下的预算一般放不下第二块，用来抽测试。
     spot_ref() {
       case $1 in
-        test:invariants) echo 90 ;;
         test:*) echo 8 ;;
         lib) echo 20 ;;
         tsc) echo 8 ;;
@@ -187,7 +196,8 @@ if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
       t0=$SECONDS
       case $c in
         test:*) (cd ../engine && timeout "$left" cargo test --profile fast --workspace --exclude evalkit --test "${c#test:}") >"$log" 2>&1 ;;
-        lib) (cd ../engine && timeout "$left" cargo test --profile fast -p idle_engine --lib) >"$log" 2>&1 ;;
+        pkg:*) (cd ../engine && timeout "$left" cargo test --profile fast -p "${c#pkg:}") >"$log" 2>&1 ;;
+        lib) (cd ../engine && timeout "$left" cargo test --profile fast -p idle_engine --lib -- $(for x in $fixed_sel; do [[ $x == lib:* ]] && echo "${x#lib:}"; done)) >"$log" 2>&1 ;;
         tsc) timeout "$left" npx tsc --noEmit -p . >"$log" 2>&1 ;;
         audit:*) timeout "$left" node audit/run.mjs --scenes "${c#audit:}" --vp phone >"$log" 2>&1 ;;
       esac

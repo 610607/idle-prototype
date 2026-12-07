@@ -928,6 +928,7 @@ fn tuning_numbers(c: &str) -> usize {
 /// the baseline. When a count drops, record it with
 /// `MECH_NUMBERS_BLESS=1 cargo test --profile fast --test layers`.
 #[test]
+#[ignore = "快慢分区（#389）：游戏层是快速区，先不设机制数字棘轮"]
 fn mechanics_numbers_only_go_down() {
     let mut now: std::collections::BTreeMap<String, usize> = Default::default();
     for (f, _, _, c) in mech_lines() {

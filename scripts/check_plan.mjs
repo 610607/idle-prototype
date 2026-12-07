@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // scripts/check.sh 默认那一档的挑法（#214）：按改动了哪些文件，挑出要跑的检查。
 // 改动 = 相对 CHECK_BASE（默认是和 origin/main 的分叉点）的全部改动，加上还没提交的改动和新文件。
-// 输出三行：要跑的检查名（空格分开）、比较的基准提交（找不到就空着）、引擎测试挑哪几块；挑的理由写到 stderr。
+// 输出四行：要跑的检查名（空格分开）、比较的基准提交（找不到就空着）、引擎测试挑哪几块、固定区的全部测试
+// （快慢分区 #389）；挑的理由写到 stderr。
 //   node scripts/check_plan.mjs                 本地：和 origin/main 比
 //   CHECK_BASE=<提交> node scripts/check_plan.mjs  自动检查：和合并请求的目标比
 //   node scripts/check_plan.mjs --github        另外把 rust、wasm、web、audit 要不要写进 $GITHUB_OUTPUT
@@ -53,8 +54,7 @@ const RULES = [
   [/^engine\/src\/client\//, ['engine', 'wasm', 'web'], '客户端层（网页读的视图和绑定）'],
   [/^engine\/src\/lib\.rs$/, ['engine', 'wasm'], '引擎入口'],
   [/^engine\/Cargo\.(toml|lock)$/, ['engine', 'wasm'], '引擎的依赖和编译档'],
-  // 内容数据：只跑测试（挑法见 TESTS），不跑评估（设计者 2026-12-06：评估是本地的事，有意改玩法的本地带
-  // CHECK_GAMEPLAY=1 跑）。
+  // 内容数据：快速区（#389），只跑接口测试和冒烟（挑法见 testPlan）；评估冻结（#390）。
   [/^engine\/content\//, ['engine'], '内容数据'],
   // 调试场景编进 WebAssembly，巡检逐个场景走。
   [/^engine\/scenes\//, ['engine', 'wasm', 'web'], '调试场景'],
@@ -83,24 +83,45 @@ const RULES = [
   // 其余一律整套（没登记的新路径）。拿不准的路径宁可归整套。
 ];
 
-// 引擎测试挑哪几块（#310，设计者 2026-12-06：只测自己改的模块，加几块随机抽查）。先把整个工作区的测试都编一遍
-// （`cargo test --no-run --workspace`，增量编译十秒上下，编不过的测试、实验程序都拦得住），再只跑挑出来的：
-//   - 接口测试，每次都跑：战斗报告 109 场逐字节（tests/golden.rs）、分层（tests/layers.rs）。评估工具的测试
-//     （含家开局轨迹）2026-12-07 起冻结，不跑（#390）。
-//   - 改了 engine/src/<层>/<模块> 的：库里这个模块的单元测试（`--lib -- <层>::<模块>::`），加上 engine/tests/ 里
-//     提到这个模块（`<模块>::`、`::<模块>`、use 列表里的 `<模块>`）或文件名就是模块名的测试文件。
-//   - 改了测试文件本身的：跑它。内容数据、文字、场景各跑和它们相关的几个。
-//   - 随机走查（tests/invariants.rs，约两分钟）不按模块挑，只在整套（每日）和改了它自己时跑。
-// 没挑上的测试文件和库的其余单元测试进 check.sh 的抽查候选。挑法漏了依赖，抽查或每日整套会报出来。
-const CORE_TESTS = ['test:golden', 'test:layers'];
-const HEAVY_TESTS = new Set(['invariants']);
+// 引擎测试挑哪几块（#310 按模块挑；#389 快慢分区，设计者 2026-12-07）。先把整个工作区的测试都编一遍
+// （`cargo test --no-run --workspace`，增量编译十秒上下，编不过的测试、实验程序都拦得住），再只跑挑出来的。
+// 快慢分区：玩法没定型，只给“期望以后固定的部分”（固定区）写死测试，快速迭代的部分（快速区）只要编得过加冒烟。
+//   - 固定区：引擎层 kernel、本地化 l10n、规则层 rules、数据层的通用部分 data/grammar、战斗 mech/battle、
+//     美术出图 artkit。它们的测试见 FIXED_TESTS、FIXED_LIB。
+//   - 快速区：游戏层的其余部分（mech/ 除了 battle）、数据层其余、客户端层（视图、门面、文字版）、内容数据、
+//     调试场景、文字、网页界面。只跑接口测试 + 冒烟（tests/smoke.rs：开一局、走几个小时、出画面）。
+//     快速区的测试文件（tests/ 里不在 FIXED_TESTS 的）还在、还要编得过，但默认不跑；改了哪个就跑哪个。
+//   - 接口测试，每次都跑：战斗报告 109 场逐字节（tests/golden.rs）、分层（tests/layers.rs）、冒烟。评估工具冻结
+//     （#390），不跑。
+//   - 改了固定区 engine/src/<层>/<模块> 的：库里这个模块的单元测试（`--lib -- <层>::<模块>::`），加上固定区测试
+//     文件里提到这个模块的。
+//   - 整套（每日、检查脚本自己改了）只跑固定区的全部测试加冒烟（设计者 2026-12-07“每日先只跑引擎层”）：
+//     随机走查（tests/invariants.rs）和快速区的测试文件都不跑。
+// 没挑上的固定区测试进 check.sh 的抽查候选。
+const CORE_TESTS = ['test:golden', 'test:layers', 'test:smoke'];
+const FIXED_TESTS = [
+  ...CORE_TESTS,
+  'test:minigame', // 规则层原样拿给另一个小游戏用
+  'test:bridge_letter',
+  'test:events',
+  'test:market',
+  'test:npc_town',
+  'test:plots',
+  'test:tactics',
+  'test:i18n',
+  'pkg:artkit',
+];
+const FIXED_LIB = ['data::grammar::', 'kernel::', 'l10n::', 'mech::battle::', 'rules::'];
+const FIXED_SRC = /^engine\/src\/(l10n|kernel|rules|data\/grammar|mech\/battle)\//;
+const fixedPlan = () => ({ all: false, picked: [...FIXED_TESTS].sort(), filters: [...FIXED_LIB] });
 const OTHER_TESTS = [
-  // [匹配, 要跑的测试, 说明]；没写在这里、也不是 engine/src、engine/tests 的引擎输入跑全部测试。
-  [/^engine\/content\//, ['test:everything', 'test:eval_prices', 'test:scenes', 'test:boards', 'test:i18n']],
-  [/^locales\//, ['test:i18n', 'test:everything', 'test:session']],
-  [/^engine\/scenes\//, ['test:scenes', 'test:debug', 'test:everything']],
+  // [匹配, 要跑的测试, 说明]；没写在这里、也不是 engine/src、engine/tests 的引擎输入跑固定区全部。
+  // 内容数据、文字、场景都是快速区：接口测试 + 冒烟就够；文字另跑 i18n（只查固定区的文字棘轮和 key 对不对得上）。
+  [/^engine\/content\//, []],
+  [/^locales\//, ['test:i18n']],
+  [/^engine\/scenes\//, []],
   [/^engine\/examples\//, []],
-  [/^engine\/(evalkit|eval)\//, ['test:eval_prices']],
+  [/^engine\/(evalkit|eval)\//, []],
   [/^engine\/artkit\/|^art\//, ['pkg:artkit']],
   [/^engine\/tests\/(golden|overlay)\//, ['test:golden']],
 ];
@@ -117,23 +138,25 @@ function testSources() {
 function testPlan(files) {
   const picked = new Set(CORE_TESTS);
   const filters = new Set();
+  const fixedFiles = new Set(FIXED_TESTS.filter((t) => t.startsWith('test:')).map((t) => t.slice(5)));
   for (const f of files) {
     let m;
     if ((m = f.match(/^engine\/src\/(.+)\.rs$/))) {
       const segs = m[1].split('/').filter((x) => x !== 'mod');
-      if (segs.length === 1 && segs[0] === 'lib') return { all: true };
+      if (segs.length === 1 && segs[0] === 'lib') return fixedPlan();
+      if (!FIXED_SRC.test(f)) continue; // 快速区：接口测试 + 冒烟
       const key = segs.slice(0, 2);
       filters.add(`${key.join('::')}::`);
       const leaf = key[key.length - 1];
       const re = new RegExp(`(::|\\{|,)\\s*${leaf}\\b|\\b${leaf}::`);
       for (const [name, src] of testSources()) {
-        if (!HEAVY_TESTS.has(name) && (name === leaf || re.test(src))) picked.add(`test:${name}`);
+        if (fixedFiles.has(name) && (name === leaf || re.test(src))) picked.add(`test:${name}`);
       }
     } else if ((m = f.match(/^engine\/tests\/([^/]+)\.rs$/))) {
       picked.add(`test:${m[1]}`);
     } else if (/^engine\//.test(f) || /^locales\//.test(f) || /^art\//.test(f)) {
       const rule = OTHER_TESTS.find(([re]) => re.test(f));
-      if (!rule) return { all: true };
+      if (!rule) return fixedPlan();
       for (const t of rule[1]) picked.add(t);
     }
   }
@@ -201,11 +224,11 @@ if (args.includes('--full')) {
 let result;
 if (!files) {
   if (!args.includes('--full')) console.error('挑检查：找不到比较的基准（origin/main 或 CHECK_BASE），跑整套。');
-  result = { steps: [...ALL], full: [], tests: { all: true } };
+  result = { steps: [...ALL], full: [], tests: fixedPlan() };
 } else {
   result = plan(files);
   const head = `挑检查：相对 ${base ? base.slice(0, 7) : '给定列表'} 改了 ${files.length} 个文件`;
-  if (result.full.length) result.tests = { all: true };
+  if (result.full.length) result.tests = fixedPlan();
   if (result.full.length) {
     const shown = result.full.slice(0, 5).join('、') + (result.full.length > 5 ? ` 等 ${result.full.length} 个` : '');
     console.error(`${head}；${shown} 属于重大改动，跑整套。`);
@@ -214,12 +237,14 @@ if (!files) {
   } else {
     const parts = [...result.why].map(([k, n]) => (n ? `${k} ${n} 个` : k)).join('，');
     console.error(`${head}（${parts}），跳过：${ALL.filter((s) => !result.steps.includes(s)).join(' ') || '无'}。`);
-    if (result.tests && !result.tests.all) console.error(`  引擎测试只跑：${testLine(result.tests)}（其余进抽查候选）。`);
+    if (result.tests && !result.tests.all) console.error(`  引擎测试只跑：${testLine(result.tests)}（固定区其余的进抽查候选）。`);
   }
 }
 console.log(result.steps.join(' '));
 console.log(base || '');
 console.log(testLine(result.tests));
+// 第四行：固定区的全部测试（check.sh 的整套、引擎档按它跑，抽查从里面没挑上的抽）。
+console.log(testLine(fixedPlan()));
 if (args.includes('--github') && process.env.GITHUB_OUTPUT) {
   const has = (s) => (result.steps.includes(s) ? '1' : '');
   const out = {
