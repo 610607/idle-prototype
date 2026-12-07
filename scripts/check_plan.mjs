@@ -106,6 +106,7 @@ const FIXED_TESTS = [
   'test:events',
   'test:market',
   'test:npc_town',
+  'test:rules_parts', // 规则层零件各自的性质测试
   'test:plots',
   'test:tactics',
   'test:i18n',

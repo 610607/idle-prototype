@@ -826,6 +826,7 @@ fn small_games_use_only_the_reusable_layers() {
         "tests/bridge_letter.rs",
         "tests/npc_town.rs",
         "tests/market.rs",
+        "tests/rules_parts.rs",
     ] {
         only_reusable(file);
     }
