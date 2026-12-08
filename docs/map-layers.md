@@ -34,6 +34,8 @@
 
 视图（`SkirmishView`，网页 `types.ts`）原样带出 `floor`（每格的地板 id，按行）、`edges`、`objects`（多一个 `name`）、`mounts`、`border`，另加 `room`：每格在哪间房，0 是屋外，1、2……是被边围起来的屋子（门也算隔开）。小队站的那间 `room[at]` 前边的墙画矮的。
 
+`overlays`、`scatter`、`lights` 按上面的写法读进来，视图原样带出（只画，不影响走路）。
+
 现在物件都不挡路（`props.json` 的 `solid` 还没接上）。
 
 ## 文件写法（最初的建议）

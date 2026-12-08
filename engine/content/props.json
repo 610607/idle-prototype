@@ -31,5 +31,21 @@
   { "id": "signpost", "glyph": "?" },
   { "id": "counter-long", "glyph": "=", "size": [3, 1] },
   { "id": "table-long", "glyph": ":", "size": [3, 1] },
-  { "id": "fountain", "glyph": "(", "size": [2, 2] }
+  { "id": "fountain", "glyph": "(", "size": [2, 2] },
+  { "id": "flowerpot", "glyph": "\"" },
+  { "id": "bucket", "glyph": ")" },
+  { "id": "broom", "glyph": "|" },
+  { "id": "sacks", "glyph": "`" },
+  { "id": "basket", "glyph": ")" },
+  { "id": "candlestand", "glyph": "*" },
+  { "id": "fireplace", "glyph": "<" },
+  { "id": "plant", "glyph": "\"" },
+  { "id": "cat", "glyph": "!" },
+  { "id": "chicken", "glyph": "!" },
+  { "id": "clothesline", "glyph": "-", "size": [2, 1] },
+  { "id": "bunting", "glyph": "-", "size": [2, 1] },
+  { "id": "tree-2", "glyph": "'" },
+  { "id": "tree-3", "glyph": "'" },
+  { "id": "tree-bloom", "glyph": "'" },
+  { "id": "pine-2", "glyph": "'" }
 ]
