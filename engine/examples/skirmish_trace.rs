@@ -13,9 +13,7 @@ use idle_engine::mech::skirmish::{self, Site, Skirmish};
 use idle_engine::mech::state::GameState;
 
 fn game() -> GameState {
-    let mut s = sim::new_game(7, 1_760_000_000, "trace");
-    sim::choose_map(&mut s, 0).unwrap();
-    s
+    sim::new_map_game(7, 1_760_000_000, "trace", "world").unwrap()
 }
 
 fn party(s: &GameState) -> Vec<EntityId> {
