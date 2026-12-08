@@ -406,6 +406,14 @@ pub fn trade(state: &mut GameState, k: usize, item: &str, buy: bool) -> ActResul
         return Err(t!("err.npc_no_ware"));
     };
     let r = crate::data::Res::get(item);
+    // 店主手里有限：买一件少一件货、多一钱，卖一件多一件货、少一钱（有钱袋的店主才算）。
+    let stock = skirmish::purse_start(map, k).map(|_| skirmish::purse_of(map, sk, k));
+    if buy && stock.is_some_and(|p| p[1] <= 0) {
+        return Err(t!("err.shop_sold_out"));
+    }
+    if !buy && stock.is_some_and(|p| p[0] <= 0) {
+        return Err(t!("err.shop_broke"));
+    }
     if buy {
         if !crate::mech::ledger::covers(&state.cycle, &ware.price) {
             return Err(t!("err.trade_short"));
@@ -442,6 +450,9 @@ pub fn trade(state: &mut GameState, k: usize, item: &str, buy: bool) -> ActResul
         sk.loot.add(&ware.price);
     }
     let sk = skirmish_mut(state).expect("checked");
+    if stock.is_some() {
+        skirmish::trade_purse(map, sk, k, buy);
+    }
     sk.chatter.push(crate::mech::state::Chat {
         step: sk.steps,
         cause: None,

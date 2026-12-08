@@ -518,6 +518,8 @@
   "cli.board.skirmish_beliefs": "   认定：{lines}",
   "cli.board.skirmish_known": "   知道：{lines}",
   "cli.board.skirmish_shop": "{line}，开店",
+  "cli.board.skirmish_purse": "{line}；钱 {coin}",
+  "cli.board.skirmish_purse_goods": "{line}；钱 {coin}，货 {goods}",
   "cli.board.skirmish_beside": "{line}，就在旁边",
   "cli.board.skirmish_chat": "  第{step}回合：{text}",
   "cli.board.skirmish_loot": "战利品（离开时带回家）：{list}",

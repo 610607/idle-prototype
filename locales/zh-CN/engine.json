@@ -362,6 +362,8 @@
   "glossary.do.met_lose": "{who}的一方失去{tags}",
   "glossary.do.met_leave": "{who}的一方被带走",
   "glossary.do.met_leave_for": "{who}的一方被带走，{n} 步后回来",
+  "glossary.do.met_pay": "{who}的一方付给对方 {n} 钱",
+  "glossary.do.met_hand": "{who}的一方交给对方 {n} 件货",
   "glossary.do.ground_give": "{tag} {n}",
   "glossary.do.ground_here": "够得着的一方每人挂{tags}",
   "glossary.do.ground_both": "双方每人挂{tags}",
@@ -513,6 +515,8 @@
   "err.shell_unknown": "没有这种建筑",
   "err.npc_no_shop": "不能交易",
   "err.npc_no_ware": "不收购这件物品",
+  "err.shop_sold_out": "货卖光了，明天再来",
+  "err.shop_broke": "店主手里没钱了，收不了",
   "err.trade_short": "钱不够",
   "err.trade_none": "战利品中没有这件物品"
 }

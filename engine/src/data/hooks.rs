@@ -42,6 +42,10 @@ pub const RULE_AUTO_RESEARCH: &str = "auto_research";
 pub const TAG_LIT: &str = "lit";
 /// 结仇：小队对镇上的人强行动手时给他挂上（`mech::skirmish::provoke`），挂着的组和小队敌对。
 pub const TAG_FEUD: &str = "feud";
+/// 没钱：镇上的人钱袋空了时带着（`mech::skirmish::tags_of` 按钱袋算，不存）。
+pub const TAG_BROKE: &str = "broke";
+/// 卖光：做买卖的人货卖完了时带着（同上）。
+pub const TAG_SOLD_OUT: &str = "sold_out";
 
 /// Hooks missing from the content: each one is code that would silently stop working.
 pub fn check(c: &Content) -> Vec<String> {
@@ -53,11 +57,9 @@ pub fn check(c: &Content) -> Vec<String> {
     };
     need(c.def(HOUSING).is_some(), "building", HOUSING);
     need(c.tags.iter().any(|t| t.id.id() == TAG_LIT), "tag", TAG_LIT);
-    need(
-        c.tags.iter().any(|t| t.id.id() == TAG_FEUD),
-        "tag",
-        TAG_FEUD,
-    );
+    for id in [TAG_FEUD, TAG_BROKE, TAG_SOLD_OUT] {
+        need(c.tags.iter().any(|t| t.id.id() == id), "tag", id);
+    }
     for id in [RULE_AUTO_CLAIM, RULE_AUTO_MEDICATE, RULE_AUTO_RESEARCH] {
         need(c.rule(id).is_some(), "rule", id);
     }
@@ -78,5 +80,7 @@ pub fn all() -> Vec<&'static str> {
         RULE_AUTO_RESEARCH,
         TAG_LIT,
         TAG_FEUD,
+        TAG_BROKE,
+        TAG_SOLD_OUT,
     ]
 }

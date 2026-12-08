@@ -40,6 +40,8 @@
   { "id": "angry", "parent": "fam_mood", "family": "origin", "icon": "tag-status-angry" },
   { "id": "drunk", "parent": "fam_mood", "family": "origin", "icon": "tag-status-drunk" },
   { "id": "feud", "parent": "fam_standing", "family": "origin", "icon": "tag-status-feud" },
+  { "id": "broke", "parent": "fam_standing", "family": "origin", "icon": "tag-status-broke" },
+  { "id": "sold_out", "parent": "fam_standing", "family": "origin", "icon": "tag-status-sold-out" },
   { "id": "prince", "parent": "fam_identity", "family": "origin", "icon": "tag-identity-prince" },
   { "id": "beggar", "parent": "fam_identity", "family": "origin", "icon": "tag-identity-beggar" },
   { "id": "wet", "parent": "fam_ground", "family": "origin", "icon": "tag-ground-wet" },
