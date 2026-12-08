@@ -627,18 +627,15 @@ mod tests {
     }
 
     #[test]
-    fn previews_command_errors_and_trust_tuples_have_segments() {
+    fn previews_and_command_errors_have_segments() {
         let mut e = Engine::scene("research_pick", 1_700_000_000, "test").unwrap();
         let impact = checked_output(&e, &e.json(Engine::research_impact), e.research_impact());
         assert!(has_segments(&impact["offers"], "text_segs"));
 
         let tile = board::all().find(|i| board::label(*i) == "H9").unwrap();
-        e.state.cycle.tile_mut(tile).warden = 0;
-        let j = e.view_json();
-        let plain = e.view();
-        let view = checked_output(&e, &j, plain);
-        assert!(has_segments(&view["districts"], "trust_factors_segs"));
         let cmd = Command::StoreBuilding { tile };
+        // 第二次收：格子上已经没有建筑了，错误里带着这一格。
+        let _ = e.command(&cmd);
         let err = e.command(&cmd).unwrap_err();
         let input = serde_json::to_string(&cmd).unwrap();
         let j = e.command_json(&input);

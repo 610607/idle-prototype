@@ -87,8 +87,6 @@ pub enum Qty {
     OwnedFormer,
     /// 这个部门（`id`）成立了没有（1/0）。
     Department,
-    /// 这一轮守住的来潮次数。
-    SurgesHeld,
     /// 这一轮抽过几次研究（自动研究也算）。
     ResearchDraws,
     /// 这一轮打出的标签反应次数（带 id 只数那一种，不带是各种加起来）。
@@ -99,8 +97,6 @@ pub enum Qty {
     TilesClaimed,
     /// 这一轮招了几个人。
     Hired,
-    /// 这一轮反击赢了几次。
-    CountersWon,
     /// 这一轮定制过几个人。
     Customized,
     /// 这一轮路线到过的最深的环。
@@ -185,12 +181,10 @@ impl Qty {
             Qty::Built | Qty::Reactions => (M, P::OptId, &[]),
             Qty::OwnedFormer | Qty::Department | Qty::Specialty | Qty::Holds => (M, P::Id, &[]),
             Qty::TilesOwned
-            | Qty::SurgesHeld
             | Qty::ResearchDraws
             | Qty::ReactionKinds
             | Qty::TilesClaimed
             | Qty::Hired
-            | Qty::CountersWon
             | Qty::Customized
             | Qty::MaxRing
             | Qty::MaxTrust

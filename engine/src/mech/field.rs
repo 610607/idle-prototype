@@ -79,8 +79,8 @@ pub fn foes(state: &GameState, occasion: &Occasion) -> Option<(Vec<Lineup>, Opti
         Occasion::Defence { tile, calc, .. } => {
             let source = world::surge_source(cy, tile)?;
             let src = cy.tile(source);
-            // 敌人的种类看来潮从哪一格来；强弱看威胁（统计分数），不看那一格在哪。
-            let (r, level_mult) = pressure::surge(state);
+            // 敌人的种类看来潮从哪一格来；强弱按第一级。
+            let (r, level_mult) = (1, 10_000i64);
             let mut mult: i64 = level_mult * b.surge_strength_bp as i64 / 10_000;
             if let Some(r) = &src.rift {
                 if cy.is_owned(source) {
@@ -159,7 +159,7 @@ fn staffed_tiles(cy: &Cycle, calc: &EconCalc) -> Vec<bool> {
 /// `working_near` for one tile: its facility if the tile is ours, not in alert, and staffed (or needs
 /// nobody).
 fn working_at(cy: &Cycle, staffed: &[bool], i: Cell) -> Option<(Cell, &'static FacilityDef)> {
-    if !cy.is_owned(i) || cy.is_alert(i) {
+    if !cy.is_owned(i) {
         return None;
     }
     let f = cy.facility_on(i).and_then(|id| content().facility(id))?;

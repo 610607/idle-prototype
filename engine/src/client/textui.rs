@@ -70,8 +70,6 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::MoveBuilding { .. }
         | Command::AutoLayout { .. }
         | Command::PinBuilding { .. }
-        | Command::Counter { .. }
-        | Command::Abandon { .. }
         | Command::Hire { .. }
         | Command::SetPolicy { .. }
         | Command::SetFormal { .. }
@@ -193,8 +191,6 @@ pub fn samples() -> Vec<Command> {
             tile: 97,
             facility: "scrapyard".into(),
         },
-        Command::Counter { tile: 97 },
-        Command::Abandon { tile: 97 },
         Command::SetDial {
             tile: 97,
             dial: Dial::Balance,
@@ -516,7 +512,7 @@ pub fn new_map_game(seed: u64, map: &str) -> Result<Engine, String> {
 pub fn setup(e: &mut Engine) {
     let _here = e.state.here();
     // 自动化还没解锁的地图（世界地图开局）上不开。
-    for r in ["auto_claim", "auto_recruit", "auto_counter"] {
+    for r in ["auto_claim", "auto_recruit"] {
         let _ = e.command(&Command::SetRule {
             rule: r.into(),
             on: true,
@@ -1246,8 +1242,6 @@ fn map(v: &View) -> String {
                 'X'
             } else if v.squads.iter().any(|s| s.at == tv.i) {
                 'Q'
-            } else if tv.alert {
-                '!'
             } else if tv.owned {
                 '#'
             } else if tv.claimable {
@@ -2061,53 +2055,13 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
             ),
         );
     }
-    if v.threat.is_open() {
-        line(
-            &mut o,
-            t!(
-                "cli.board.threat",
-                threat = v.threat.value,
-                level = format!("{:.1}", v.threat.level_bp as f64 / 10_000.0),
-                mult = v.threat.strength_bp / 100,
-                next = v.threat.next
-            ),
-        );
-    }
-    let alerts: Vec<String> = v
-        .tiles
-        .iter()
-        .filter(|x| x.alert)
-        .map(|x| board::said(x.i))
-        .collect();
-    let st = &e.state.cycle.stats;
-    if !v.threat.is_open() {
-        // No surges yet: how far and how long the border is does not matter.
-        line(
-            &mut o,
-            t!(
-                "cli.board.land_short",
-                owned = v.tiles.iter().filter(|x| x.owned).count()
-            ),
-        );
-    } else {
-        line(
-            &mut o,
-            t!(
-                "cli.board.land",
-                owned = v.tiles.iter().filter(|x| x.owned).count(),
-                ring = st.max_ring,
-                border = v.border_count,
-                held = st.surges_held,
-                lost = st.surges_lost,
-                alerts = alerts.len(),
-                list = if alerts.is_empty() {
-                    String::new()
-                } else {
-                    t!("cli.paren", x = alerts.join(" "))
-                }
-            ),
-        );
-    }
+    line(
+        &mut o,
+        t!(
+            "cli.board.land_short",
+            owned = v.tiles.iter().filter(|x| x.owned).count()
+        ),
+    );
     if !v.depot_refs.is_empty() {
         let names: Vec<String> = v
             .depot_refs
@@ -2405,12 +2359,7 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
         line(
             &mut o,
             t!(
-                // No surges yet: no militia to speak of.
-                if v.threat.is_open() {
-                    "cli.board.district"
-                } else {
-                    "cli.board.district_quiet"
-                },
+                "cli.board.district_quiet",
                 name = d.r#ref.name,
                 color = color_name(d.color),
                 owned = d.owned,
@@ -3343,7 +3292,7 @@ fn term_text(e: &mut Engine, q: &str) -> String {
             if let Some(reason) = x
                 .upgrade
                 .as_ref()
-                .filter(|u| !x.alert && u.needs_tier.is_none())
+                .filter(|u| u.needs_tier.is_none())
                 .and_then(|u| u.cost.as_ref())
                 .and_then(|cost| crate::mech::cost::shortfall_reason(&v.resources, cost))
             {
@@ -3667,21 +3616,6 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
             });
         }
     }
-    let mut hopeless = vec![];
-    for x in v.tiles.iter().filter(|x| x.alert) {
-        hopeless.push(x.i);
-    }
-    if let Some(first) = hopeless.first() {
-        let labels: Vec<String> = hopeless.iter().map(|x| board::label(*x)).collect();
-        m.push(Item {
-            label: t!(
-                "cli.menu.abandon",
-                tiles = labels.join(" "),
-                tile = board::label(*first)
-            ),
-            cmd: Command::Abandon { tile: *first },
-        });
-    }
     // Hires the player can pay for.
     let currency = Res::with(ResRole::Currency);
     for c in v
@@ -3841,10 +3775,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
             .tiles
             .iter()
             .filter(|x| {
-                x.owned
-                    && !x.alert
-                    && x.terrain == "city"
-                    && x.usage_id() == crate::data::hooks::HOUSING
+                x.owned && x.terrain == "city" && x.usage_id() == crate::data::hooks::HOUSING
             })
             .map(|x| Command::PlaceBuilding {
                 tile: x.i,
@@ -4678,7 +4609,7 @@ fn layout_items(e: &mut Engine, v: &View, m: &mut Vec<Item>) {
             .map(|f| f.name.clone())
             .unwrap_or(id.to_string())
     };
-    for x in v.tiles.iter().filter(|x| x.owned && !x.alert) {
+    for x in v.tiles.iter().filter(|x| x.owned) {
         let Some(f) = content().facility(x.usage_id()) else {
             continue;
         };
@@ -4687,7 +4618,6 @@ fn layout_items(e: &mut Engine, v: &View, m: &mut Vec<Item>) {
         }
         let spot = v.tiles.iter().find(|y| {
             y.owned
-                && !y.alert
                 && y.usage_id() == crate::data::hooks::HOUSING
                 && y.former_id() == Some(f.id.as_str())
         });
@@ -4735,7 +4665,7 @@ fn layout_items(e: &mut Engine, v: &View, m: &mut Vec<Item>) {
             });
         }
     }
-    for x in v.tiles.iter().filter(|x| x.owned && !x.alert) {
+    for x in v.tiles.iter().filter(|x| x.owned) {
         let raised = x.upgrade.as_ref().is_some_and(|u| u.level > 1);
         if !(x.pinned || raised) || content().facility(x.usage_id()).is_none() {
             continue;
@@ -4826,13 +4756,10 @@ fn summary_text(e: &mut Engine) -> String {
         .map(|&r| format!("{}={}", r.id(), v.resources[r]))
         .collect();
     format!(
-        "h={} owned={} ring={} held={} lost={} alerts={} exp={} ops={} doctrines={} reactions={} lit={} {} [{}]",
+        "h={} owned={} ring={} exp={} ops={} doctrines={} reactions={} lit={} {} [{}]",
         hour(e, &v),
         v.tiles.iter().filter(|x| x.owned).count(),
         st.max_ring,
-        st.surges_held,
-        st.surges_lost,
-        v.tiles.iter().filter(|x| x.alert).count(),
         v.results.total,
         v.operatives.len(),
         held.len(),

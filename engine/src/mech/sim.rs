@@ -38,7 +38,6 @@ fn empty_cycle(number: u32) -> Cycle {
         ledger_at: 0,
         rate: crate::data::Res::zeros(),
         stats: Default::default(),
-        core_cut: 0,
         research_offers: vec![],
         research_count: 0,
         rerolls: 0,
@@ -52,7 +51,6 @@ fn empty_cycle(number: u32) -> Cycle {
         script: None,
         mode: MapMode::Running,
         errand: None,
-        threat_reads_stock: None,
         costs: None,
         missions_done: vec![],
     }

@@ -52,9 +52,7 @@ pub fn breakdown(state: &GameState) -> Vec<Item> {
         owned_d.iter().map(|d| d.population as i64).sum::<i64>() / b.score_pop_div.max(1) as i64;
     // 告急的格子停产，也不算“手里有的”：丢了地，分数和威胁一起掉（docs/design-v2-outline.md
     // “威胁”），放手不管时守不住的格子掉进告急，威胁随之回落，其余的格子就守得住了。
-    let owned = |i: Cell, t: &crate::mech::state::Tile| {
-        cy.is_owned(i) && t.terrain != Terrain::Hq && !cy.is_alert(i)
-    };
+    let owned = |i: Cell, t: &crate::mech::state::Tile| cy.is_owned(i) && t.terrain != Terrain::Hq;
     let tiles = cy.tiles().filter(|(i, t)| owned(*i, t)).count() as i64;
     let facilities = cy
         .tiles()
@@ -168,19 +166,17 @@ mod tests {
     use crate::mech::sim::new_game;
 
     #[test]
-    fn full_stores_stop_the_score_and_the_threat() {
+    fn full_stores_stop_the_score() {
         let mut s = new_game(7, 1_000_000_000 - 1_000_000_000 % 3600, "test");
         crate::mech::sim::start_map(&mut s, "world").unwrap();
         s.cycle.unlocks = None;
         let cap = balance().storage_cap.clone();
         s.cycle.resources = cap.clone();
         let score = total(&s);
-        let threat = crate::mech::pressure::threat(&s);
         s.gain(&cap.map(|_| 50));
         s.gain(&Resources::of(crate::data::Res::get("scrap"), 500));
         assert_eq!(s.cycle.resources, cap, "income past the cap is lost");
         assert_eq!(total(&s), score);
-        assert_eq!(crate::mech::pressure::threat(&s), threat);
         // Spending makes room again; stock already above the cap is not taken away.
         s.cycle.resources[crate::data::Res::get("scrap")] -= 100;
         s.gain(&Resources::of(crate::data::Res::get("scrap"), 30));
@@ -195,24 +191,5 @@ mod tests {
             s.cycle.resources[crate::data::Res::get("parts")],
             cap[crate::data::Res::get("parts")] + 40
         );
-    }
-
-    #[test]
-    fn a_tile_on_alert_drops_out_of_the_score_and_the_threat() {
-        let mut s = new_game(7, 1_000_000_000 - 1_000_000_000 % 3600, "test");
-        crate::mech::sim::start_map(&mut s, "world").unwrap();
-        s.cycle.unlocks = None;
-        let tile = crate::data::board::neighbors(crate::data::board::hq())
-            .find(|n| s.cycle.tile(*n).claimable_kind())
-            .expect("a claimable neighbour of HQ");
-        s.cycle.tile_mut(tile).warden = balance().warden_max;
-        crate::mech::territory::claim(&mut s, tile).unwrap();
-        let tile = tile as usize;
-        let (score, threat) = (total(&s), crate::mech::pressure::threat(&s));
-        s.cycle.tile_mut(tile as Cell).warden = 0;
-        assert!(s.cycle.is_alert(tile as Cell));
-        let w = balance().score.tile;
-        assert!(total(&s) <= score - w, "{} vs {score}", total(&s));
-        assert!(crate::mech::pressure::threat(&s) <= threat - w);
     }
 }

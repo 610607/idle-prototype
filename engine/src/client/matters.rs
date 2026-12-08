@@ -3,11 +3,10 @@
 //!
 //! - `view::build` 先把事全列出来（[`Matter`]，种类是 [`MatterKind`]，按待办条原来的先后），
 //! - 带格子的事挂到那一格的 `matters` 上（[`MatterView`]），
-//! - 待办条照 [`bar`] 的规矩取：进待办条的种类才取，同一种带格子的事多于
-//!   [`SHOWN_PER_KIND`] 件时先放一条“共几件”的折叠行（它的 `tiles` 列出折进去的每一格），再放前几件。
+//! - 待办条照 [`bar`] 的规矩取：进待办条的种类才取。
 //!
-//! 每格的事和待办条互相指得到：格子上的事有 `pending`（它在待办条里的那一行），折叠行有
-//! `tiles`，待办条的每一行有 `tile`。这里的测试拴住两边一致。
+//! 每格的事和待办条互相指得到：格子上的事有 `pending`（它在待办条里的那一行），待办条的每一行
+//! 有 `tile`。这里的测试拴住两边一致。
 //!
 //! 种类是枚举，每种的名字、图标、轻重、进不进待办条、归哪个命令组都在 [`MatterKind`] 的方法里，
 //! 没有兜底分支：加一种事编译时就得把这些都定下来。不按内容 id 写特例。
@@ -18,9 +17,6 @@ use crate::data::unlocks::System;
 use crate::kernel::geom::Cell;
 use crate::mech::state::GameState;
 use serde::Serialize;
-
-/// 同一种带格子的事，待办条里最多列几件，多的折成一条（原来的 `SHOWN_PER_KIND`）。
-pub const SHOWN_PER_KIND: usize = 3;
 
 /// 一件事有多急。
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -39,8 +35,6 @@ pub enum Level {
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MatterKind {
-    /// 自己的格子告急（`world::alert_tiles`）。
-    Alert,
     /// 镇守度满，可占领或可镇压（`world::claimable_tiles`）。
     Claim,
     /// 候选人想入伙。
@@ -56,8 +50,7 @@ pub enum MatterKind {
 }
 
 impl MatterKind {
-    pub const ALL: [MatterKind; 7] = [
-        MatterKind::Alert,
+    pub const ALL: [MatterKind; 6] = [
         MatterKind::Claim,
         MatterKind::Candidate,
         MatterKind::Policy,
@@ -68,7 +61,6 @@ impl MatterKind {
 
     pub fn id(self) -> &'static str {
         match self {
-            MatterKind::Alert => "alert",
             MatterKind::Claim => "claim",
             MatterKind::Candidate => "candidate",
             MatterKind::Policy => "policy",
@@ -87,18 +79,9 @@ impl MatterKind {
         }
     }
 
-    /// 多了折成一条时那一条的 `kind`；不折的是 `None`。
-    pub fn fold(self) -> Option<&'static str> {
-        match self {
-            MatterKind::Alert => Some("alert_more"),
-            _ => None,
-        }
-    }
-
     /// 图标 id（`icons/pixel/<id>.txt`）。
     pub fn icon(self) -> &'static str {
         match self {
-            MatterKind::Alert => "alert",
             MatterKind::Claim => "check",
             MatterKind::Candidate => "candidate",
             MatterKind::Policy => "policy",
@@ -111,7 +94,6 @@ impl MatterKind {
 
     pub fn level(self) -> Level {
         match self {
-            MatterKind::Alert => Level::Urgent,
             MatterKind::Idle => Level::Warn,
             MatterKind::Claim
             | MatterKind::Candidate
@@ -124,7 +106,6 @@ impl MatterKind {
     /// 这种事归哪个命令组：组还没开的（教学关）不列。
     pub fn system(self) -> Option<System> {
         match self {
-            MatterKind::Alert => Some(System::Counter),
             MatterKind::Claim => Some(System::Claim),
             MatterKind::Candidate => Some(System::Hire),
             MatterKind::Policy => Some(System::Policy),
@@ -203,55 +184,22 @@ pub struct MatterView {
     pub squad_ref: Option<Ref>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub facility_ref: Option<Ref>,
-    /// 它在待办条（视图的 `pending`）里的那一行；不进待办条的种类、或者折进“共几件”那一行的，
-    /// 没有（折叠行的 `tiles` 里有这一格）。
+    /// 它在待办条（视图的 `pending`）里的那一行；不进待办条的种类没有。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pending: Option<usize>,
 }
 
-/// 待办条的一行要的东西（`view::PendingView` 由它填）：哪件事（折叠行没有），或折叠行的种类和
-/// 折进去的格子。
-pub enum BarLine {
-    One(usize),
-    Fold {
-        kind: &'static str,
-        count: usize,
-        tiles: Vec<Cell>,
-    },
-}
-
-/// 待办条从事里怎么取（见模块说明）。返回每一行，和每件事在待办条里的行号（没进条的是 `None`）。
-pub fn bar(matters: &[Matter]) -> (Vec<BarLine>, Vec<Option<usize>>) {
+/// 待办条从事里怎么取（见模块说明）。返回进条的每件事的下标，和每件事在待办条里的行号（没进条的
+/// 是 `None`）。
+pub fn bar(matters: &[Matter]) -> (Vec<usize>, Vec<Option<usize>>) {
     let mut lines = Vec::new();
     let mut at = vec![None; matters.len()];
-    let mut shown: Vec<(MatterKind, usize)> = Vec::new();
     for (k, m) in matters.iter().enumerate() {
         if m.kind.bar_kind().is_none() {
             continue;
         }
-        if let Some(fold) = m.kind.fold() {
-            let same: Vec<&Matter> = matters.iter().filter(|x| x.kind == m.kind).collect();
-            let i = match shown.iter().position(|(x, _)| *x == m.kind) {
-                Some(i) => i,
-                None => {
-                    if same.len() > SHOWN_PER_KIND {
-                        lines.push(BarLine::Fold {
-                            kind: fold,
-                            count: same.len(),
-                            tiles: same.iter().filter_map(|x| x.tile).collect(),
-                        });
-                    }
-                    shown.push((m.kind, 0));
-                    shown.len() - 1
-                }
-            };
-            if shown[i].1 >= SHOWN_PER_KIND {
-                continue;
-            }
-            shown[i].1 += 1;
-        }
         at[k] = Some(lines.len());
-        lines.push(BarLine::One(k));
+        lines.push(k);
     }
     (lines, at)
 }
@@ -305,7 +253,7 @@ mod tests {
 
     /// 待办条里指向某格的每一条，都在那一格的清单里（清单那一件指回这一行）；折叠行列的每一格
     /// （这一种的全部格子，连同另列出来的前几件），清单里都有一件同种的事。反过来，格子清单里进待办条的每一件，要么在待办条里有指向
-    /// 这一格的一行，要么折在同种的折叠行里；不进待办条的种类不指向待办条。
+    /// 这一格的一行；不进待办条的种类不指向待办条。
     fn bar_and_tiles_agree(v: &crate::client::view::View, at: &str) -> usize {
         let kind_of = |id: &str| {
             *MatterKind::ALL
@@ -322,15 +270,6 @@ mod tests {
                         && m.text == p.text),
                     "{at}: bar line {k} ({}) is not on tile {t}",
                     p.text
-                );
-            }
-            for &t in &p.tiles {
-                assert!(
-                    v.tiles[t as usize]
-                        .matters
-                        .iter()
-                        .any(|m| kind_of(m.kind).fold() == Some(p.kind)),
-                    "{at}: folded line {k} names tile {t}, which has no such matter"
                 );
             }
         }
@@ -350,14 +289,9 @@ mod tests {
                             tv.r#ref.name
                         );
                     }
-                    (Some(_), None) => assert!(
-                        v.pending
-                            .iter()
-                            .any(|p| Some(p.kind) == kind.fold() && p.tiles.contains(&tv.i)),
-                        "{at}: {} on {} is neither on the bar nor folded",
-                        m.kind,
-                        tv.r#ref.name
-                    ),
+                    (Some(_), None) => {
+                        panic!("{at}: {} on {} is not on the bar", m.kind, tv.r#ref.name)
+                    }
                 }
             }
         }
@@ -369,17 +303,14 @@ mod tests {
     fn the_bar_and_the_tiles_list_the_same_matters() {
         use crate::client::api::Engine;
         let mut n = 0;
-        let mut folded = 0;
         for name in Engine::scene_names() {
             let mut e = Engine::scene(name, 1_700_000_000, "test").unwrap();
             let v = e.view();
             n += bar_and_tiles_agree(&v, name);
-            folded += v.pending.iter().filter(|p| !p.tiles.is_empty()).count();
         }
         let mut e = Engine::new(11, 1_700_000_000, "test");
         n += bar_and_tiles_agree(&e.view(), "home");
         assert!(n > 0, "only {n} matters on tiles");
-        eprintln!("{folded} folded");
     }
 
     /// 停工：街区里一个居民都没有时，要人的建筑都挂上停工，带着设施 id；它们不进待办条。
@@ -402,26 +333,5 @@ mod tests {
             .iter()
             .all(|m| m.facility.is_some() && m.pending.is_none()));
         bar_and_tiles_agree(&v, "idle");
-    }
-
-    /// 折叠：多于几件的种类先放“共几件”，再放前几件；别的种类照原样。
-    #[test]
-    fn long_kinds_fold_into_one_line_first() {
-        let tile = |kind, t| Matter {
-            tile: Some(t),
-            ..Matter::new(kind, String::new())
-        };
-        let mut ms: Vec<Matter> = (0..5).map(|t| tile(MatterKind::Alert, t)).collect();
-        ms.push(tile(MatterKind::Claim, 9));
-        ms.push(tile(MatterKind::Idle, 8));
-        let (lines, at) = bar(&ms);
-        assert_eq!(lines.len(), 1 + SHOWN_PER_KIND + 1);
-        assert!(
-            matches!(&lines[0], BarLine::Fold { kind: "alert_more", count: 5, tiles } if tiles.len() == 5)
-        );
-        assert_eq!(at[0], Some(1));
-        assert_eq!(at[SHOWN_PER_KIND], None);
-        assert_eq!(at[5], Some(lines.len() - 1));
-        assert_eq!(at[6], None);
     }
 }

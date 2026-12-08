@@ -1322,16 +1322,6 @@ pub struct Balance {
     /// Enemy HP and attack by the ring they stand on (basis points; index = ring, the last entry
     /// holds for deeper rings). Applies wherever they fight: routes, surges, counters.
     pub enemy_ring_bp: Vec<i32>,
-    /// Surge enemies' HP and attack by threat level (in place of `enemy_ring_bp`; index = level,
-    /// the last entry holds for higher ones, fractions between levels interpolate). The threat
-    /// level comes from the score (`threat_levels`), not from where the border is.
-    pub surge_level_bp: Vec<i32>,
-    /// Score (`mech::score`) at which each threat level starts (index = level; level 1 from 0).
-    pub threat_levels: Vec<i64>,
-    /// Whether the stock on hand (the score's `stock` item) counts toward the threat on a map that
-    /// does not say (`MapDef::threat_reads_stock`; #275). On: a surge reads the ledger once, at its
-    /// own moment.
-    pub threat_reads_stock: bool,
     /// Most of each resource the stores hold; income past it is lost.
     pub storage_cap: Resources,
     /// What a patrol brings back per owned border tile it walks (a squad stopped at a wall).
@@ -1432,8 +1422,6 @@ pub struct Balance {
     pub rift_residue: Resources,
     /// Sealing the core.
     pub core_reward: Resources,
-    /// Score points taken off the threat once the core is sealed.
-    pub core_threat_cut: i32,
     pub sealed_slots: usize,
     /// 带走: how many traits a carried operative keeps, by rarity (N/R/SR/SSR).
     pub carry_traits: [usize; 4],
@@ -3960,10 +3948,6 @@ pub fn validate() -> Vec<String> {
                 errs.push(format!("no {terrain} enemy for ring {ring}"));
             }
         }
-    }
-    let tl = &c.balance.threat_levels;
-    if tl.len() < 3 || tl[1..].windows(2).any(|w| w[0] >= w[1]) {
-        errs.push("balance.threat_levels needs two or more rising entries".into());
     }
     if c.balance.waves_by_level.is_empty() || c.balance.wave_size_by_level.is_empty() {
         errs.push("balance.waves_by_level and wave_size_by_level need entries".into());

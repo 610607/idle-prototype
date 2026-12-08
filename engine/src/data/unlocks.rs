@@ -30,17 +30,12 @@ pub enum System {
     Tasks,
     Armory,
     Dial,
-    /// Counter-attacks and abandoning tiles.
-    Counter,
     /// Retiring, locking operatives, sealing items.
     Retire,
     /// Healing operatives with medicine.
     Medicine,
     /// 用药线: the automatic heal and its two lines.
     MedLine,
-    /// View block: 威胁 (the threat reading) and the 来潮 forecast (the forecast also shows with
-    /// `Garrison`).
-    Threat,
     /// View block: 本轮成果 (the cycle's results and their breakdown).
     Score,
     /// View block: 电力 (supply and demand).
@@ -66,7 +61,7 @@ pub enum System {
 }
 
 impl System {
-    pub const ALL: [System; 31] = [
+    pub const ALL: [System; 29] = [
         System::Dispatch,
         System::Squad,
         System::Claim,
@@ -83,11 +78,9 @@ impl System {
         System::Tasks,
         System::Armory,
         System::Dial,
-        System::Counter,
         System::Retire,
         System::Medicine,
         System::MedLine,
-        System::Threat,
         System::Score,
         System::Power,
         System::OrgLevel,

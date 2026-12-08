@@ -32,7 +32,6 @@ pub const KIND_FACTION: &str = "faction";
 /// Automation rules (规章): each is a piece of code in `mech::sim`.
 pub const RULE_AUTO_CLAIM: &str = "auto_claim";
 pub const RULE_AUTO_RECRUIT: &str = "auto_recruit";
-pub const RULE_AUTO_COUNTER: &str = "auto_counter";
 /// 用药线 (`mech::medic::med_line`); `Command::SetMedLine` sets it with its two lines.
 pub const RULE_AUTO_MEDICATE: &str = "auto_medicate";
 /// 研究队列: draws the next three as soon as the intel covers it (`mech::registry::RULES`).
@@ -50,7 +49,6 @@ pub fn check(c: &Content) -> Vec<String> {
     for id in [
         RULE_AUTO_CLAIM,
         RULE_AUTO_RECRUIT,
-        RULE_AUTO_COUNTER,
         RULE_AUTO_MEDICATE,
         RULE_AUTO_RESEARCH,
     ] {
@@ -70,7 +68,6 @@ pub fn all() -> Vec<&'static str> {
         HOUSING,
         RULE_AUTO_CLAIM,
         RULE_AUTO_RECRUIT,
-        RULE_AUTO_COUNTER,
         RULE_AUTO_MEDICATE,
         RULE_AUTO_RESEARCH,
     ]

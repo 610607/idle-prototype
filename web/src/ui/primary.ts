@@ -16,7 +16,7 @@ export interface PrimaryAction {
 }
 
 /** 多要紧：同时有几块报上来时，数大的上底栏。 */
-export const PRIMARY = { pick: 3, claim: 2, counter: 2, upgrade: 1, sweep: 2 } as const;
+export const PRIMARY = { pick: 3, claim: 2, upgrade: 1, sweep: 2 } as const;
 
 interface Entry {
   id: string;

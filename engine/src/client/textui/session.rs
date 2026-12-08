@@ -28,7 +28,7 @@ use std::path::Path;
 
 /// Protocol version (manifest and observations). Bump it on incompatible changes to observations,
 /// actions or the directory, and say what changed in docs/eval-interface.md.
-pub const PROTOCOL: u32 = 5;
+pub const PROTOCOL: u32 = 6;
 /// Scores are whole numbers in this range, higher is better.
 pub const SCORE_MIN: i64 = 1;
 pub const SCORE_MAX: i64 = 5;
@@ -90,9 +90,6 @@ pub struct Summary {
     pub owned: usize,
     pub ring: i64,
     pub score: i64,
-    pub held: i64,
-    pub lost: i64,
-    pub alerts: usize,
     pub ops: usize,
     pub doctrines: usize,
     pub reactions: u64,
@@ -457,9 +454,6 @@ pub fn summarize(e: &mut Engine) -> Summary {
         owned: v.tiles.iter().filter(|x| x.owned).count(),
         ring: st.max_ring as i64,
         score: v.results.total,
-        held: st.surges_held as i64,
-        lost: st.surges_lost as i64,
-        alerts: v.tiles.iter().filter(|x| x.alert).count(),
         ops: v.operatives.len(),
         doctrines: v.research.held.len(),
         reactions: e.state.cycle.reactions.values().map(|n| *n as u64).sum(),

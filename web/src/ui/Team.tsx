@@ -42,13 +42,6 @@ export function SquadsPanel() {
         />
       ) : null}
       {s ? <SquadCard key={s.id} s={s} color={SQUAD_HEX[k % SQUAD_HEX.length]!} /> : null}
-      {view.threat ? (
-        <div className="small muted" style={{ marginTop: 6 }}>
-          <Term id="word.threat">{t('panels.squads.threat', { n: view.threat.value, level: (view.threat.level_bp / 10000).toFixed(1) })}</Term>
-          {t('panels.sep.list')}
-          {t('panels.squads.threat_note', { x: (view.threat.strength_bp / 10000).toFixed(1), next: view.threat.next })}
-        </div>
-      ) : null}
     </Section>
   );
 }

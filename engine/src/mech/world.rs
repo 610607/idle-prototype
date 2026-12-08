@@ -118,7 +118,7 @@ pub fn reveal_frontier(c: &mut Cycle) {
     // Watchtowers see further.
     let towers: Vec<(Cell, i32)> = (0..board::tiles() as Cell)
         .filter_map(|i| {
-            if !c.is_owned(i) || c.is_alert(i) {
+            if !c.is_owned(i) {
                 return None;
             }
             let f = content().facility(c.facility_on(i)?)?;
@@ -147,11 +147,5 @@ pub fn border_after_claim(state: &GameState, tile: Cell) -> (usize, usize) {
 pub fn claimable_tiles(state: &GameState) -> Vec<Cell> {
     (0..board::tiles() as Cell)
         .filter(|i| state.cycle.is_claimable(*i))
-        .collect()
-}
-
-pub fn alert_tiles(state: &GameState) -> Vec<Cell> {
-    (0..board::tiles() as Cell)
-        .filter(|i| state.cycle.is_alert(*i))
         .collect()
 }

@@ -145,9 +145,6 @@ pub fn zone(state: &mut GameState, tile: Cell, district: u16) -> ActResult {
         Some(d) if cy.is_owned(tile) => d,
         _ => return Err(t!("err.zoning_tile", tile = label)),
     };
-    if cy.is_alert(tile) {
-        return Err(t!("err.layout_alert", tile = label));
-    }
     let to = cy
         .district_opt(district)
         .ok_or_else(|| t!("err.no_district"))?;

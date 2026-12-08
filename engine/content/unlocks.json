@@ -33,7 +33,7 @@
     {
       "id": "rules",
       "gates": ["rules"],
-      "rules": ["auto_claim", "auto_recruit", "auto_counter"],
+      "rules": ["auto_claim", "auto_recruit"],
       "when": "never"
     },
     { "id": "research", "gates": ["research"], "facilities": ["archive"], "when": "never" },
@@ -58,12 +58,10 @@
       "facilities": ["outpost", "barricade", "watchtower", "grounding_grid"],
       "when": "never"
     },
-    { "id": "counter", "gates": ["counter"], "when": "never" },
     { "id": "dial", "gates": ["dial"], "when": "never" },
     { "id": "arsenal", "gates": ["armory"], "when": "never" },
     { "id": "tasks", "gates": ["tasks"], "when": "never" },
     { "id": "retire", "gates": ["retire"], "when": "never" },
-    { "id": "threat", "gates": ["threat"], "when": "never" },
     { "id": "layout", "gates": ["layout"], "when": "never" },
     { "id": "craft", "gates": ["craft"], "when": "never" },
     { "id": "collapse", "gates": ["score", "org_level"], "when": "never" }

@@ -102,7 +102,6 @@ pub fn read(state: &GameState, r: &Reading) -> Option<i32> {
             .filter(|(i, t)| cy.is_owned(*i) && t.former.as_deref() == Some(id))
             .count()),
         Qty::Department => flag(state.org.departments.contains(id)),
-        Qty::SurgesHeld => Some(st.surges_held),
         Qty::ResearchDraws => Some(cy.research_count as i32),
         // With an id: how often that reaction went off; without: all of them.
         Qty::Reactions => Some(match &r.id {
@@ -112,7 +111,6 @@ pub fn read(state: &GameState, r: &Reading) -> Option<i32> {
         Qty::ReactionKinds => n(cy.reactions.len()),
         Qty::TilesClaimed => Some(st.tiles_claimed),
         Qty::Hired => Some(st.hired),
-        Qty::CountersWon => Some(st.counters_won),
         Qty::Customized => Some(st.customized),
         Qty::MaxRing => Some(st.max_ring),
         Qty::MaxTrust => Some(
