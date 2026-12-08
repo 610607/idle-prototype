@@ -1669,6 +1669,9 @@ pub struct SkirmishKit {
     /// 还没改成标签的用法（回血、闪光晃人、诱饵、雷、瞭望台、帐篷）。
     #[serde(rename = "use", skip_serializing_if = "Option::is_none")]
     pub effect: Option<crate::data::skirmish::KitUse>,
+    /// 放下后管多大一片（照亮、晃人够得着的格数；0 是只管那一格）。
+    #[serde(skip_serializing_if = "is_zero_i32")]
+    pub area: i32,
 }
 
 /// 扔在地上的一件道具：哪一种、哪一格、到第几回合为止（0 是一直在）。
@@ -1679,6 +1682,9 @@ pub struct SkirmishMark {
     pub label: String,
     #[serde(skip_serializing_if = "is_zero_u32")]
     pub until: u32,
+    /// 管多大一片（同 [`SkirmishKit::area`]）。
+    #[serde(skip_serializing_if = "is_zero_i32")]
+    pub area: i32,
 }
 
 /// 地图上的一块地点（[`SkirmishView::places`]）。
@@ -2093,6 +2099,7 @@ pub fn skirmish_view(
                         .map(|&(t, n)| (refs::tag(state, t), n))
                         .collect(),
                     effect: k.effect.clone(),
+                    area: crate::mech::skirmish::area_of(&k.puts),
                 })
             })
             .collect(),
@@ -2106,6 +2113,9 @@ pub fn skirmish_view(
                 cell: m.cell,
                 label: g.label(m.cell),
                 until: m.until,
+                area: c
+                    .kit(&m.item)
+                    .map_or(0, |k| crate::mech::skirmish::area_of(&k.puts)),
             })
             .collect(),
         shells: sk

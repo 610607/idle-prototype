@@ -61,6 +61,7 @@ export function SkirmishBoard({
   waitKey,
   talks,
   fx,
+  areas,
 }: {
   sk: SkirmishView;
   /** 小队画在哪一格（走路的动画里一格一格变）；没进门时没有。 */
@@ -82,6 +83,8 @@ export function SkirmishBoard({
   talks?: Talk[];
   /** 开打、扔道具的演出（放完由调用的地方拿掉）。 */
   fx?: BoardFx[];
+  /** 道具管的一片：以 `cell` 为中心 `n` 格以内（`aim` 是正在选的落点，画得实一些；扔在地上的淡一些）。 */
+  areas?: { cell: number; n: number; aim: boolean }[];
   /** 小队走路时点地图：跳过动画，直接到位。 */
   onSkip?: () => void;
   /** 缩放键下面的待机键：点一下等一回合，按住连续等（`hold` 开始、`release` 松手）。 */
@@ -235,6 +238,9 @@ export function SkirmishBoard({
     const c = clearRect(el);
     el.scrollBy({ left: Math.round(p.x - (c.left + c.right) / 2), top: Math.round(p.y - (c.top + c.bottom) / 2), behavior: reducedMotion() ? 'auto' : 'smooth' });
   };
+  const man = (a: number, b: number) => Math.abs((a % sk.w) - (b % sk.w)) + Math.abs(Math.floor(a / sk.w) - Math.floor(b / sk.w));
+  /** 这一格在不在道具管的一片里：2 是正在选的落点那片，1 是扔在地上的，0 不在。 */
+  const areaAt = (c: number) => (sk.ground[c] === 'wall' ? 0 : (areas ?? []).reduce((m, a) => (man(a.cell, c) <= a.n ? Math.max(m, a.aim ? 2 : 1) : m), 0));
   const [sx, sy] = at !== null ? iso(at) : [0, 0];
   const glide = reducedMotion() ? undefined : `transform ${STEP_MS}ms linear`;
   return (
@@ -277,6 +283,7 @@ export function SkirmishBoard({
                   ) : null}
                   {ov ? <Px url={ov.url} x={cx + ov.dx} y={cy + ov.dy} w={ov.w} h={ov.h} /> : null}
                   {g === 'entrance' ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: at === null ? 3 : 1.5, dash: at === null ? undefined : 4 }} color={at === null ? '--hazard-lit' : '--hazard'} /> : null}
+                  {areaAt(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--hazard-lit" opacity={areaAt(c) === 2 ? 0.6 : 0.22} /> : null}
                   {rooms?.has(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--rust" opacity={0.45} /> : null}
                   {target.has(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--hazard-lit" /> : null}
                   {selected === c ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--seal" /> : null}

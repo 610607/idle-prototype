@@ -358,6 +358,25 @@ pub fn light_of(tags: &[(Tag, i32)]) -> i32 {
         .unwrap_or(0)
 }
 
+/// 带着 `tags` 的东西放下后管多大一片（曼哈顿距离）：光环照到的（[`light_of`]）和放下行
+/// （`at: put`，晃人）够得着的，取大的；0 是只管那一格。给界面画范围用。
+pub fn area_of(tags: &[(Tag, i32)]) -> i32 {
+    let put = tags
+        .iter()
+        .flat_map(|&(t, _)| {
+            content()
+                .reactions
+                .iter()
+                .filter_map(move |r| match &r.row {
+                    crate::data::ReactionRow::Put(p) if p.on == t => Some(p.near),
+                    _ => None,
+                })
+        })
+        .max()
+        .unwrap_or(0);
+    put.max(light_of(tags))
+}
+
 /// 每一格带不带 `tag`（按行）：地上的东西自己带着，或者它的光环给得到（#483）。
 pub fn given(map: &SkirmishDef, sk: &Skirmish, tag: Tag) -> Vec<bool> {
     let g = map.grid();
