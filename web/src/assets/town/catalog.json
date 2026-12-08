@@ -39,7 +39,8 @@
    "anchor": [
     37,
     55
-   ]
+   ],
+   "rank": 3
   },
   "floor-cobble": {
    "variants": [
@@ -54,7 +55,8 @@
    "anchor": [
     37,
     55
-   ]
+   ],
+   "rank": 3
   },
   "floor-dirt": {
    "variants": [
@@ -69,7 +71,8 @@
    "anchor": [
     37,
     55
-   ]
+   ],
+   "rank": 1
   },
   "floor-carpet": {
    "variants": [
@@ -99,7 +102,8 @@
    "anchor": [
     37,
     55
-   ]
+   ],
+   "rank": 4
   },
   "floor-path": {
    "variants": [
@@ -114,7 +118,85 @@
    "anchor": [
     37,
     55
-   ]
+   ],
+   "rank": 2
+  }
+ },
+ "fringes": {
+  "grass": {
+   "from": [
+    "floor-grass"
+   ],
+   "sides": {
+    "n": [
+     "fringe-grass-n",
+     "fringe-grass-n-2"
+    ],
+    "s": [
+     "fringe-grass-s",
+     "fringe-grass-s-2"
+    ],
+    "w": [
+     "fringe-grass-w",
+     "fringe-grass-w-2"
+    ],
+    "e": [
+     "fringe-grass-e",
+     "fringe-grass-e-2"
+    ]
+   },
+   "corners": {
+    "nw": [
+     "fringe-grass-nw"
+    ],
+    "ne": [
+     "fringe-grass-ne"
+    ],
+    "sw": [
+     "fringe-grass-sw"
+    ],
+    "se": [
+     "fringe-grass-se"
+    ]
+   }
+  },
+  "cobble": {
+   "from": [
+    "floor-cobble",
+    "floor-flag"
+   ],
+   "sides": {
+    "n": [
+     "fringe-cobble-n",
+     "fringe-cobble-n-2"
+    ],
+    "s": [
+     "fringe-cobble-s",
+     "fringe-cobble-s-2"
+    ],
+    "w": [
+     "fringe-cobble-w",
+     "fringe-cobble-w-2"
+    ],
+    "e": [
+     "fringe-cobble-e",
+     "fringe-cobble-e-2"
+    ]
+   },
+   "corners": {
+    "nw": [
+     "fringe-cobble-nw"
+    ],
+    "ne": [
+     "fringe-cobble-ne"
+    ],
+    "sw": [
+     "fringe-cobble-sw"
+    ],
+    "se": [
+     "fringe-cobble-se"
+    ]
+   }
   }
  },
  "edges": {

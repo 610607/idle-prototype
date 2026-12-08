@@ -14,7 +14,7 @@ import { Diamond, EnemyPiece, Px } from './IsoPieces';
 import { clearRect, dev, fitZoom, stepZoom, useMapGestures, useMapPad, useMapZoom, zoomLevels } from './mapview';
 import { reducedMotion } from './Fx';
 import { emote } from './emotes';
-import { Floor, isoXY, occluders, ringDim, ringOf, townItems } from './townLayers';
+import { Floor, fringesAt, isoXY, occluders, ringDim, ringOf, townItems } from './townLayers';
 
 /** 墙比地面高多少（地图像素）。 */
 const WALL_RISE = 12;
@@ -278,6 +278,13 @@ export function SkirmishBoard({
   for (let y = -B; y < sk.h + B; y++) for (let x = -B; x < sk.w + B; x++) if (ringOf(sk, x, y)) ring.push([x, y, ringOf(sk, x, y)]);
   ring.sort((a, b) => a[0] + a[1] - (b[0] + b[1]) || a[0] - b[0]);
   const wild = layered ? slab({ base: 'slab-wild' }) : null;
+  // 屋外的地面（外圈是草）：给毛边看邻格用
+  const groundAt = (x: number, y: number): string | undefined => {
+    if (x < -B || y < -B || x >= sk.w + B || y >= sk.h + B) return undefined;
+    if (x < 0 || y < 0 || x >= sk.w || y >= sk.h) return 'floor-grass';
+    const c = y * sk.w + x;
+    return sk.room?.[c] ? undefined : sk.floor?.[c];
+  };
   const glide = reducedMotion() ? undefined : `transform ${STEP_MS}ms linear`;
   return (
     <div className="board-frame">
@@ -298,7 +305,7 @@ export function SkirmishBoard({
               return (
                 <g key={`r${x},${y}`}>
                   {s ? <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} /> : null}
-                  <Floor id="floor-grass" x={x} y={y} dim={ringDim(r)} />
+                  <Floor id="floor-grass" x={x} y={y} dim={ringDim(r)} fringe={fringesAt(groundAt, x, y)} />
                 </g>
               );
             })}
@@ -321,7 +328,7 @@ export function SkirmishBoard({
                   {fl && !wall ? (
                     <>
                       {wild ? <Px url={wild.url} x={cx + wild.dx} y={cy + wild.dy} w={wild.w} h={wild.h} /> : null}
-                      <Floor id={fl} x={c % sk.w} y={Math.floor(c / sk.w)} />
+                      <Floor id={fl} x={c % sk.w} y={Math.floor(c / sk.w)} fringe={fringesAt(groundAt, c % sk.w, Math.floor(c / sk.w))} />
                       {watched(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--danger" opacity={0.35} /> : sk.lit?.[c] ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--hazard-lit" opacity={0.2} /> : null}
                     </>
                   ) : s ? (

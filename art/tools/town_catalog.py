@@ -11,7 +11,11 @@ ids = [r['id'] for r in rec['items']]
 size = {r['id']: r.get('size', rec['defaults']['size']) for r in rec['items']}
 ANCHOR = {(74, 84): [37, 55], (74, 110): [37, 81], (138, 100): [69, 71], (24, 24): [12, 24]}
 
-cat = {'cell': {'size': [74, 84], 'anchor': [37, 55], 'note': '边、柱子、挂件都是这个尺寸和锚点；地面按 (x, y) 散列在 variants 里挑；边的 inside 是看得见那面在屋里时用的（没有就用 full）'}, 'ground': {}, 'edges': {}, 'posts': {}, 'mounts': {}, 'objects': {}, 'emotes': {}}
+cat = {'cell': {'size': [74, 84], 'anchor': [37, 55], 'note': '边、柱子、挂件都是这个尺寸和锚点；地面按 (x, y) 散列在 variants 里挑；边的 inside 是看得见那面在屋里时用的（没有就用 full）'}, 'ground': {}, 'fringes': {}, 'edges': {}, 'posts': {}, 'mounts': {}, 'objects': {}, 'emotes': {}}
+
+
+# 毛边：哪几种地面往外长这种边（地面高低：水 < 泥 < 土路 < 石路、石板 < 草，高的往低的那格里长）
+FRINGE_FROM = {'grass': ['floor-grass'], 'cobble': ['floor-cobble', 'floor-flag']}
 
 
 def img(i):
@@ -24,6 +28,9 @@ for i in ids:
         g = cat['ground'].setdefault(m[1], {'variants': []})
         g['variants'].append(i)
         g.update({k: v for k, v in img(i).items() if k != 'img'})
+    elif m := re.fullmatch(r'fringe-(.+?)-([nswe]{1,2})(-2)?', i):
+        f = cat['fringes'].setdefault(m[1], {'from': FRINGE_FROM[m[1]], 'sides': {}, 'corners': {}})
+        f['sides' if len(m[2]) == 1 else 'corners'].setdefault(m[2], []).append(i)
     elif m := re.fullmatch(r'wall-(.+)-post(-low)?', i):
         cat['posts'].setdefault(m[1], {})['low' if m[2] else 'full'] = i
     elif m := re.fullmatch(r'(wall|door)-(.+)-([nw])(-win|-flower)?(-low|-in)?', i):
@@ -42,6 +49,9 @@ for i in ids:
             o['cells'] = 2
     elif i.startswith('emote-'):
         cat['emotes'][i[6:]] = img(i)
+# 地面高低：高的往相邻的低格里长毛边（只在屋外的地面之间）
+for g, r in {'floor-dirt': 1, 'floor-path': 2, 'floor-cobble': 3, 'floor-flag': 3, 'floor-grass': 4}.items():
+    cat['ground'][g]['rank'] = r
 # 低墙档：wall/win/flower 的矮墙都用同一张 wall-…-low
 for st, kinds in cat['edges'].items():
     for k in ('win', 'flower'):

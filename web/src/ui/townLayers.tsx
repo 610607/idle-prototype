@@ -37,10 +37,50 @@ export function floorId(id: string, x: number, y: number): string {
   return art(alt) ? alt : id;
 }
 
+type Fringe = { from: string[]; sides: Record<string, string[]>; corners: Record<string, string[]> };
+const FRINGES = (catalog as unknown as { fringes?: Record<string, Fringe> }).fringes ?? {};
+const RANK = catalog.ground as unknown as Record<string, { rank?: number }>;
+const pick = (ids: string[], x: number, y: number) => ids[(((x * 7 + y * 13) % ids.length) + ids.length) % ids.length]!;
+
+/**
+ * 毛边（美术 #528）：屋外地面之间，邻格（东南西北）比这格高、又会长毛边，就在这格叠那条边的毛边；
+ * 斜对角高、挨着它的两条边都没叠同一种时叠外角。`ground(x, y)` 给地面 id，屋里或出界给 undefined。
+ */
+export function fringesAt(ground: (x: number, y: number) => string | undefined, x: number, y: number): string[] {
+  const me = ground(x, y);
+  const r = me ? RANK[me]?.rank : undefined;
+  if (r === undefined) return [];
+  const kindOf = (gx: number, gy: number) => {
+    const g = ground(gx, gy);
+    const gr = g ? RANK[g]?.rank : undefined;
+    if (!g || gr === undefined || gr <= r) return undefined;
+    return Object.keys(FRINGES).find((k) => FRINGES[k]!.from.includes(g));
+  };
+  const out: string[] = [];
+  const sides: Record<string, string | undefined> = { n: kindOf(x, y - 1), s: kindOf(x, y + 1), w: kindOf(x - 1, y), e: kindOf(x + 1, y) };
+  for (const [side, k] of Object.entries(sides)) if (k) out.push(pick(FRINGES[k]!.sides[side] ?? [], x, y));
+  const corners: [string, number, number, string, string][] = [
+    ['nw', -1, -1, 'n', 'w'],
+    ['ne', 1, -1, 'n', 'e'],
+    ['sw', -1, 1, 's', 'w'],
+    ['se', 1, 1, 's', 'e'],
+  ];
+  for (const [c, dx, dy, a, b] of corners) {
+    const k = kindOf(x + dx, y + dy);
+    if (k && sides[a] !== k && sides[b] !== k) out.push(pick(FRINGES[k]!.corners[c] ?? [], x, y));
+  }
+  return out.filter(Boolean);
+}
+
 /** 地板图（铺在石板上）。外圈 `dim` 越往外越暗。 */
-export function Floor({ id, x, y, dim }: { id: string; x: number; y: number; dim?: number }) {
+export function Floor({ id, x, y, dim, fringe }: { id: string; x: number; y: number; dim?: number; fringe?: string[] }) {
   const [cx, cy] = isoXY(x, y);
-  return <Img id={floorId(id, x, y)} cx={cx} cy={cy} dim={dim} />;
+  return (
+    <>
+      <Img id={floorId(id, x, y)} cx={cx} cy={cy} dim={dim} />
+      {fringe?.map((f) => <Img key={f} id={f} cx={cx} cy={cy} dim={dim} />)}
+    </>
+  );
 }
 
 /** 一件要排先后的东西：`d` = x + y（越大越靠前），同一格里按 `layer` 先后（边 0、挂件 1、物件 2）。 */
