@@ -53,9 +53,13 @@ for i in ids:
         g = cat['ground'].setdefault(m[1], {'variants': []})
         g['variants'].append(i)
         g.update({k: v for k, v in img(i).items() if k != 'img'})
-    elif m := re.fullmatch(r'fringe-(.+?)-([nswe]{1,2})(-2)?', i):
+    elif m := re.fullmatch(r'fringe-(.+?)-inner-([nswe]{2})', i):
+        cat['fringes'][m[1]].setdefault('inner', {})[m[2]] = [i]
+    elif m := re.fullmatch(r'fringe-(.+?)-([nswe]{1,2})(-[234])?', i):
         f = cat['fringes'].setdefault(m[1], {'from': FRINGE_FROM[m[1]], 'sides': {}, 'corners': {}})
         f['sides' if len(m[2]) == 1 else 'corners'].setdefault(m[2], []).append(i)
+    elif m := re.fullmatch(r'ao-wall-([nw])', i):
+        cat.setdefault('ao', {'alpha': 0.3})[m[1]] = img(i)
     elif m := re.fullmatch(r'wall-(.+)-post(-low)?', i):
         cat['posts'].setdefault(m[1], {})['low' if m[2] else 'full'] = i
     elif m := re.fullmatch(r'(wall|door)-(.+)-([nw])(-win|-flower)?(-low|-in)?', i):
@@ -135,6 +139,9 @@ cat['anim'] = {
     'note': 'frames：同一件东西的两帧，按 ms 来回换（kind 定用哪档），每件按 (x, y) 散列错开相位；傍晚版 town-dusk/ 里也有 -f2，影子不动。'
             'smoke：贴在物件锚点 + at 偏移（像素）处，烟图的锚点对上去，四帧循环。萤火虫、蝴蝶、人站着起伏是网页画的，不出图',
 }
+cat['fringes_note'] = ('sides 每条边 2–4 款，按 (x, y) 散列挑（不要用 (x*7+y*13)%款数，两款时沿边会规则交替）；'
+                         'inner：这格两条相邻边（如 n 和 w）都叠了同一种毛边时，再叠 inner-<nw> 把相接的尖角填圆；corners 是外角，只在斜对角高、两条边都没叠时用')
+cat['ao']['note'] = '墙根暗影：每条墙、门、窗边（含矮墙档）在地面、毛边、铺面之后、边之前，按 alpha 半透明贴 ao-wall-<n|w>，锚点同格子'
 cat['fringes']['bank']['note'] = '水岸：水是最低一级（rank 0），旁边的地面不管哪种都在水那格叠土坎，不叠各自的毛边'
 out = os.path.join(ROOT, 'web', 'src', 'assets', 'town', 'catalog.json')
 with open(out, 'w') as fh:
