@@ -9,13 +9,28 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 rec = json.load(open(os.path.join(ROOT, 'art', 'recipes', 'town.json')))
 ids = [r['id'] for r in rec['items']]
 size = {r['id']: r.get('size', rec['defaults']['size']) for r in rec['items']}
-ANCHOR = {(74, 84): [37, 55], (74, 110): [37, 81], (138, 100): [69, 71], (24, 24): [12, 24]}
+ANCHOR = {(74, 84): [37, 55], (74, 110): [37, 81], (138, 100): [69, 71], (202, 116): [101, 87], (138, 132): [69, 103], (24, 24): [12, 24]}
 
-cat = {'cell': {'size': [74, 84], 'anchor': [37, 55], 'note': '边、柱子、挂件都是这个尺寸和锚点；地面按 (x, y) 散列在 variants 里挑；边的 inside 是看得见那面在屋里时用的（没有就用 full）'}, 'ground': {}, 'fringes': {}, 'edges': {}, 'posts': {}, 'mounts': {}, 'objects': {}, 'emotes': {}}
+cat = {'cell': {'size': [74, 84], 'anchor': [37, 55], 'note': '边、柱子、挂件都是这个尺寸和锚点；物件看各自的 size_cells、origin、slices；地面按 (x, y) 散列在 variants 里挑；边的 inside 是看得见那面在屋里时用的（没有就用 full）'}, 'ground': {}, 'fringes': {}, 'edges': {}, 'posts': {}, 'mounts': {}, 'objects': {}, 'emotes': {}}
 
 
 # 毛边：哪几种地面往外长这种边（地面高低：水 < 泥 < 土路 < 石路、石板 < 草，高的往低的那格里长）
 FRINGE_FROM = {'grass': ['floor-grass'], 'cobble': ['floor-cobble', 'floor-flag']}
+
+
+# 物件占几格（size_cells：x 向、y 向）、锚点在哪（origin：相对 at 那格的格心，单位格）、
+# 大件按格切的竖条（slices：图里的 x 范围 → 跟着哪一格排序，相对 at）。素材还是一张图。
+FOOT = {
+    ((74, 84), False): {'size_cells': [1, 1], 'origin': [0, 0]},
+    ((74, 110), False): {'size_cells': [1, 1], 'origin': [0, 0]},
+    ((138, 100), False): {'size_cells': [2, 1], 'origin': [0.5, 0]},
+    ((138, 100), True): {'size_cells': [1, 2], 'origin': [0, 0.5]},
+    ((202, 116), False): {'size_cells': [3, 1], 'origin': [1, 0], 'slices': [[0, 85, [0, 0]], [85, 117, [1, 0]], [117, 202, [2, 0]]]},
+    ((202, 116), True): {'size_cells': [1, 3], 'origin': [0, 1], 'slices': [[0, 85, [0, 2]], [85, 117, [0, 1]], [117, 202, [0, 0]]]},
+    ((138, 132), False): {'size_cells': [2, 2], 'origin': [0.5, 0.5], 'slices': [[0, 53, [0, 1]], [53, 85, [1, 1]], [85, 138, [1, 0]]]},
+}
+for k in list(FOOT):
+    FOOT.setdefault((k[0], True), FOOT[k])
 
 
 def img(i):
@@ -45,8 +60,8 @@ for i in ids:
         o = cat['objects'].setdefault(m[1], {'cells': 1, 'faces': {}})
         face = (m[2] or '')[1:] or 'x'
         o['faces'][face] = img(i)
-        if size[i] == [138, 100]:
-            o['cells'] = 2
+        o['faces'][face].update(FOOT[(tuple(size[i]), face == 'y')])
+        o['cells'] = o['faces'][face]['size_cells'][0] * o['faces'][face]['size_cells'][1]
     elif i.startswith('emote-'):
         cat['emotes'][i[6:]] = img(i)
 # 地面高低：高的往相邻的低格里长毛边（只在屋外的地面之间）
