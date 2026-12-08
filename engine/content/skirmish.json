@@ -156,12 +156,12 @@
       {"at": [8, 5], "foes": ["town_watch"], "faction": "town", "who": "guard_shi", "labels": ["hothead"], "act": "patrol", "route": [[16, 5], [1, 5]], "seek": ["wanted", "angry"], "alert": 6},
       {"at": [10, 9], "foes": ["town_watch"], "faction": "town", "who": "guard_bai", "labels": ["cards"], "act": "patrol", "route": [[3, 10], [16, 10]], "seek": ["wanted", "angry"], "alert": 6},
       {"at": [10, 5], "foes": ["town_thief"], "faction": "town", "who": "slick_wu", "labels": ["cards"], "act": "wander", "seek": ["traveler"], "alert": 5},
-      {"at": [1, 7], "foes": ["town_traveler"], "faction": "town", "who": "pilgrim_he", "labels": ["singing"], "act": "wander"},
+      {"at": [1, 7], "foes": ["town_traveler"], "faction": "town", "who": "pilgrim_he", "labels": ["singing", "beggar"], "act": "wander"},
       {"at": [16, 7], "foes": ["town_traveler"], "faction": "town", "who": "peddler_qian", "labels": ["drinking", "hothead"], "act": "wander"},
       {"at": [11, 8], "foes": ["town_resident"], "faction": "town", "who": "smith_tang", "labels": ["hothead", "drinking"], "act": "wander"},
-      {"at": [3, 8], "foes": ["town_resident"], "faction": "town", "who": "widow_xu", "labels": ["gentle"], "act": "wander"},
+      {"at": [3, 8], "foes": ["town_resident"], "faction": "town", "who": "widow_xu", "labels": ["gentle"], "act": "wander", "seek": ["prince"], "believes": [{"v": "is", "s": {"noun": 5}, "o": {"sign": "prince"}}]},
       {"at": [15, 2], "foes": ["town_resident"], "faction": "town", "who": "boy_ma", "labels": ["cards"], "act": "wander"},
-      {"at": [1, 2], "foes": ["town_resident"], "faction": "town", "who": "granny_song", "labels": ["gentle", "singing"], "act": "wander"}
+      {"at": [1, 2], "foes": ["town_resident"], "faction": "town", "who": "granny_song", "labels": ["gentle", "singing", "stubborn"], "act": "wander", "seek": ["prince"], "believes": [{"v": "is", "s": {"noun": 5}, "o": {"sign": "prince"}}]}
     ]
   },
   {
