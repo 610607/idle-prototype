@@ -379,6 +379,7 @@
     {"id":"icon/tag-status-wanted","kind":"icon","status":"missing","spec":"16x16","wants":"角色标签“通缉”的小图标","used_in":"角色标签，术语表和小镇","source":"最小环第 4 步（小镇 NPC）"},
     {"id":"icon/tag-status-feud","kind":"icon","status":"missing","spec":"16x16","wants":"角色标签“结仇”的小图标","used_in":"角色标签，术语表和小镇","source":"#492 强行动手"},
     {"id":"icon/tag-status-angry","kind":"icon","status":"missing","spec":"16x16","wants":"角色标签“气头上”的小图标","used_in":"角色标签，术语表和小镇","source":"最小环第 4 步（小镇 NPC）"},
+    {"id":"icon/tag-status-drunk","kind":"icon","status":"missing","spec":"16x16","wants":"角色标签“醉”的小图标","used_in":"角色标签，术语表和小镇","source":"小镇连锁第 2 步"},
     {"id":"icon3d/tag-hunt","kind":"icon3d","status":"placeholder","spec":"16x16","file":"web/src/assets/icons/tag-hunt.png","wants":"行为标签“追猎”的小图标","used_in":"小地图敌人头顶的行为标签","source":"#374（小地图线要的美术）"},
     {"id":"icon3d/tag-lightfear","kind":"icon3d","status":"placeholder","spec":"16x16","file":"web/src/assets/icons/tag-lightfear.png","wants":"行为标签“怕光”的小图标","used_in":"小地图敌人头顶的行为标签","source":"#374（小地图线要的美术）"},
     {"id":"icon3d/tag-lightseek","kind":"icon3d","status":"placeholder","spec":"16x16","file":"web/src/assets/icons/tag-lightseek.png","wants":"行为标签“趋光”的小图标","used_in":"小地图敌人头顶的行为标签","source":"#374（小地图线要的美术）"},

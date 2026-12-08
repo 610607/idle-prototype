@@ -34,6 +34,7 @@
   { "id": "stubborn", "parent": "fam_temper", "family": "origin", "of": "temper", "icon": "tag-temper-stubborn" },
   { "id": "wanted", "parent": "fam_standing", "family": "origin", "icon": "tag-status-wanted" },
   { "id": "angry", "parent": "fam_mood", "family": "origin", "icon": "tag-status-angry" },
+  { "id": "drunk", "parent": "fam_mood", "family": "origin", "icon": "tag-status-drunk" },
   { "id": "feud", "parent": "fam_standing", "family": "origin", "icon": "tag-status-feud" },
   { "id": "prince", "parent": "fam_identity", "family": "origin", "icon": "tag-identity-prince" },
   { "id": "beggar", "parent": "fam_identity", "family": "origin", "icon": "tag-identity-beggar" },

@@ -190,13 +190,28 @@ fn met_effects(m: &crate::data::skirmish::MetRow) -> Vec<String> {
     m.then
         .iter()
         .map(|s| match s {
-            MetStep::Gain { who: w, tags } => {
-                t!("glossary.do.met_gain", who = who(w), tags = names(tags))
-            }
+            MetStep::Gain {
+                who: w,
+                tags,
+                lasts: 0,
+            } => t!("glossary.do.met_gain", who = who(w), tags = names(tags)),
+            MetStep::Gain {
+                who: w,
+                tags,
+                lasts,
+            } => t!(
+                "glossary.do.met_gain_for",
+                who = who(w),
+                tags = names(tags),
+                n = *lasts
+            ),
             MetStep::Lose { who: w, tags } => {
                 t!("glossary.do.met_lose", who = who(w), tags = names(tags))
             }
-            MetStep::Leave { who: w } => t!("glossary.do.met_leave", who = who(w)),
+            MetStep::Leave { who: w, lasts: 0 } => t!("glossary.do.met_leave", who = who(w)),
+            MetStep::Leave { who: w, lasts } => {
+                t!("glossary.do.met_leave_for", who = who(w), n = *lasts)
+            }
         })
         .collect()
 }

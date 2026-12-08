@@ -69,10 +69,6 @@ pub enum KitUse {
     Decoy {},
 }
 
-fn is_zero_u32(n: &u32) -> bool {
-    *n == 0
-}
-
 /// 一格的地面。
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum Ground {
@@ -472,6 +468,20 @@ pub struct MingleDef {
     pub a_leaves: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub b_leaves: bool,
+    /// 得到的标签几步后消失、押走的几步后回来（0 是一直）。
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub a_for: u32,
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub b_for: u32,
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub a_back: u32,
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub b_back: u32,
+    /// 另外要满足的条件、冷却（见 [`MetRow`]）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub when: Vec<MetIf>,
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub cd: u32,
 }
 
 /// 反应表里场合“挨着”的一行（#456 第 2 步）：两个不敌对的人挨上，一边带 `meet` 的第一个
@@ -480,8 +490,28 @@ pub struct MingleDef {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MetRow {
     pub meet: [Tag; 2],
+    /// 另外要满足的：甲、乙身上有（`has`）、没有（`lacks`）哪些标签（含这一趟得到的）。
+    #[serde(rename = "if", default, skip_serializing_if = "Vec::is_empty")]
+    pub when: Vec<MetIf>,
+    /// 冷却：同一对人隔这么多步才能再来一次；0 是一趟只一次。
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub cd: u32,
     #[serde(rename = "do", default, skip_serializing_if = "Vec::is_empty")]
     pub then: Vec<MetStep>,
+}
+
+/// “挨着”这一行的一个条件：`who` 身上有 `has` 里每一个、没有 `lacks` 里任何一个。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MetIf {
+    pub who: MetWho,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub has: Vec<Tag>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lacks: Vec<Tag>,
+}
+
+fn is_zero_u32(n: &u32) -> bool {
+    *n == 0
 }
 
 /// 反应表里场合“听到矛盾的说法”的一行（#462）：一个人对一件事已经有说法，又看见、听说了
@@ -560,12 +590,21 @@ fn is_zero_i32(n: &i32) -> bool {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "verb", rename_all = "snake_case")]
 pub enum MetStep {
-    /// 得到这些标签（这一趟里）。
-    Gain { who: MetWho, tags: Vec<Tag> },
+    /// 得到这些标签（这一趟里）；`for` 步以后自己消失（0 是一直在）。
+    Gain {
+        who: MetWho,
+        tags: Vec<Tag>,
+        #[serde(rename = "for", default, skip_serializing_if = "is_zero_u32")]
+        lasts: u32,
+    },
     /// 去掉这些标签（这一趟得到的才去得掉）。
     Lose { who: MetWho, tags: Vec<Tag> },
-    /// 离开这张图（被押走）。
-    Leave { who: MetWho },
+    /// 离开这张图（被押走）；`for` 步以后回到原处（0 是不回来）。
+    Leave {
+        who: MetWho,
+        #[serde(rename = "for", default, skip_serializing_if = "is_zero_u32")]
+        lasts: u32,
+    },
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -588,17 +627,31 @@ impl MetRow {
             b_loses: vec![],
             a_leaves: false,
             b_leaves: false,
+            a_for: 0,
+            b_for: 0,
+            a_back: 0,
+            b_back: 0,
+            when: self.when.clone(),
+            cd: self.cd,
         };
         for s in &self.then {
             match s {
                 MetStep::Gain {
                     who: MetWho::A,
                     tags,
-                } => m.a_gets.extend(tags),
+                    lasts,
+                } => {
+                    m.a_gets.extend(tags);
+                    m.a_for = m.a_for.max(*lasts);
+                }
                 MetStep::Gain {
                     who: MetWho::B,
                     tags,
-                } => m.b_gets.extend(tags),
+                    lasts,
+                } => {
+                    m.b_gets.extend(tags);
+                    m.b_for = m.b_for.max(*lasts);
+                }
                 MetStep::Lose {
                     who: MetWho::A,
                     tags,
@@ -607,8 +660,20 @@ impl MetRow {
                     who: MetWho::B,
                     tags,
                 } => m.b_loses.extend(tags),
-                MetStep::Leave { who: MetWho::A } => m.a_leaves = true,
-                MetStep::Leave { who: MetWho::B } => m.b_leaves = true,
+                MetStep::Leave {
+                    who: MetWho::A,
+                    lasts,
+                } => {
+                    m.a_leaves = true;
+                    m.a_back = *lasts;
+                }
+                MetStep::Leave {
+                    who: MetWho::B,
+                    lasts,
+                } => {
+                    m.b_leaves = true;
+                    m.b_back = *lasts;
+                }
             }
         }
         m

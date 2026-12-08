@@ -776,9 +776,32 @@ pub struct Skirmish {
     /// 起因记它（量连锁有多长）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub gave: Vec<(u16, crate::data::Tag, u32)>,
+    /// 碰面行的冷却、到期的标签、押走后回来的人。
+    #[serde(default, skip_serializing_if = "Timers::is_empty")]
+    pub timers: Timers,
     /// 见闻里说的话（`data::grammar::claim` 的陈述），编号就是见闻里的 `Said::what`。
     #[serde(default, skip_serializing_if = "Claims::is_empty")]
     pub claims: Claims,
+}
+
+/// 小地图上按步数到点的几件事（碰面行的冷却、标签到期、押走的人回来）。
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Timers {
+    /// 带 `a` 的组、带 `b` 的组、碰面行，上次发生在第几步（有冷却的行）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub last: Vec<(u16, u16, u16, u32)>,
+    /// 第几组的哪个标签到第几步消失。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub until: Vec<(u16, crate::data::Tag, u32)>,
+    /// 押走的第几组到第几步回到原处。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub back: Vec<(u16, u32)>,
+}
+
+impl Timers {
+    pub fn is_empty(&self) -> bool {
+        self.last.is_empty() && self.until.is_empty() && self.back.is_empty()
+    }
 }
 
 /// 小地图见闻里说的话。
