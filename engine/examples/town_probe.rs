@@ -121,21 +121,7 @@ fn main() {
         sk.chatter.last().map_or(0, |c| c.step)
     );
     println!("最长连锁 {} 环", depth.iter().max().copied().unwrap_or(0));
-    let silent = rules
-        .iter()
-        .filter(|m| {
-            m.a_gets.is_empty()
-                && m.b_gets.is_empty()
-                && m.a_loses.is_empty()
-                && m.b_loses.is_empty()
-                && !m.a_leaves
-                && m.a_pays == 0
-                && m.b_pays == 0
-                && m.a_hands == 0
-                && m.b_hands == 0
-                && !m.b_leaves
-        })
-        .count();
+    let silent = rules.iter().filter(|m| m.idle()).count();
     println!("没结果的碰面行 {silent}/{}", rules.len());
     println!(
         "发生过的行 {}/{}",

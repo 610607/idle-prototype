@@ -3113,6 +3113,11 @@ pub fn validate() -> Vec<String> {
         if !crate::l10n::has(&format!("mingle.{}.text", m.id)) {
             errs.push(format!("reactions.json {}: no mingle text", m.id));
         }
+        for k in m.when.iter().flat_map(|w| &w.knows) {
+            if !c.town.mingle.iter().any(|x| &x.id == k) {
+                errs.push(format!("reactions.json {}: knows unknown row {k}", m.id));
+            }
+        }
     }
     for k in &c.kits {
         if Res::named(&k.id).is_none() {
