@@ -3,7 +3,7 @@
 // 同一套缩放和拖动（mapview.ts）：地面是城里的石板，墙是垒高的碎石块，入口描边，敌人警戒范围淡黄；
 // 全队画成领头的人一枚棋子（最后画，走动时一格一格滑过去），敌人一组一枚，旁边写组号；点中的格子描红。
 // 点哪一格：按格子顶面的菱形算（墙不收点击）。从后往前画，前面的墙压住后面的敌人。
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { BoardIcon } from '../icons';
 import { resIcon } from '../resources';
@@ -13,11 +13,13 @@ import { onDiamond, slab, SX, SY, useArt } from './iso';
 import { Diamond, EnemyPiece, Px } from './IsoPieces';
 import { clearRect, dev, fitZoom, stepZoom, useMapGestures, useMapPad, useMapZoom, zoomLevels } from './mapview';
 import { reducedMotion } from './Fx';
+import { emote } from './emotes';
 
 /** 墙比地面高多少（地图像素）。 */
 const WALL_RISE = 12;
-/** 头顶的小气泡：一个字（… ? ! $），底下一个小尖。 */
-function Bubble({ x, y, glyph }: { x: number; y: number; glyph: string }) {
+/** 头顶的小气泡：有表情泡的图就画图（#499，自带泡和左下角的小尖），没有就画一个字（… ? ! $），底下一个小尖。 */
+function Bubble({ x, y, glyph, img }: { x: number; y: number; glyph: string; img?: string }) {
+  if (img) return <image className="sk-emote" href={img} x={x - 6} y={y - 20} width={24} height={24} />;
   return (
     <g className="sk-bubble">
       <rect x={x - 10} y={y - 15} width={20} height={15} rx={3} />
@@ -28,6 +30,15 @@ function Bubble({ x, y, glyph }: { x: number; y: number; glyph: string }) {
     </g>
   );
 }
+
+/** 镇上一件事在头顶冒的泡：发起的组 `a`、对象 `b`；`img`/`replyImg` 是表情泡的图，没有时画 `glyph`/`reply` 这个字。 */
+export type Talk = { a: number; b?: number; glyph: string; reply?: string; img?: string; replyImg?: string; delay: number };
+/** 地图上的一下演出：`burst` 是开打（尘土一圈加打架泡），`throw` 是扔道具（从 `from` 飞到 `cell`，落地一圈）。`key` 每次不同。 */
+export type BoardFx = { key: number; kind: 'burst' | 'throw'; cell: number; from?: number; icon?: string };
+/** 打掉的组倒下、淡出要多久（毫秒）。 */
+const FALL_MS = 900;
+/** 扔出去的东西在空中飞多久（毫秒）。 */
+const THROW_MS = 360;
 
 /** 按住待机键多久算“按住”（毫秒）。 */
 const HOLD_MS = 450;
@@ -49,6 +60,7 @@ export function SkirmishBoard({
   onSkip,
   waitKey,
   talks,
+  fx,
 }: {
   sk: SkirmishView;
   /** 小队画在哪一格（走路的动画里一格一格变）；没进门时没有。 */
@@ -67,7 +79,9 @@ export function SkirmishBoard({
   /** 从棋子上往上飘的字（得到、失去标签，掉血）：`id` 每条不同，放完由调用的地方拿掉。 */
   floats?: { id: number; cell: number; text: string; tone?: string }[];
   /** 这一回合镇上的事：发起的组 `a` 和对象 `b` 头上各冒一个气泡（`glyph`），中间一条虚线；按 `delay` 一件一件冒（连锁）。到下一回合就没了。 */
-  talks?: { a: number; b?: number; glyph: string; reply?: string; delay: number }[];
+  talks?: Talk[];
+  /** 开打、扔道具的演出（放完由调用的地方拿掉）。 */
+  fx?: BoardFx[];
   /** 小队走路时点地图：跳过动画，直接到位。 */
   onSkip?: () => void;
   /** 缩放键下面的待机键：点一下等一回合，按住连续等（`hold` 开始、`release` 松手）。 */
@@ -76,6 +90,23 @@ export function SkirmishBoard({
   useArt();
   const svgRef = useRef<SVGSVGElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  // 刚被打掉的组：在原来那格留一枚倒下、淡出的棋子（局面里它已经没了）。
+  const seen = useRef<SkirmishView['groups'] | null>(null);
+  const [fallen, setFallen] = useState<{ id: string; cell: number; icon: string; def: string }[]>([]);
+  useEffect(() => {
+    const was = seen.current;
+    seen.current = sk.groups;
+    if (!was || was.length !== sk.groups.length || reducedMotion()) return;
+    const add = sk.groups.flatMap((g, k) => {
+      const p = was[k];
+      const foe = p?.foes[0];
+      return p && p.alive && !g.alive && foe ? [{ id: `${k}-${sk.steps}`, cell: p.cell, icon: foe.icon ?? '', def: foe.id }] : [];
+    });
+    if (!add.length) return;
+    setFallen((f) => [...f, ...add]);
+    const ids = new Set(add.map((a) => a.id));
+    window.setTimeout(() => setFallen((f) => f.filter((x) => !ids.has(x.id))), FALL_MS);
+  }, [sk.groups]); // eslint-disable-line react-hooks/exhaustive-deps
   const iso = (c: number): [number, number] => {
     const [x, y] = [c % sk.w, Math.floor(c / sk.w)];
     return [(x - y) * SX, (x + y) * SY];
@@ -157,6 +188,53 @@ export function SkirmishBoard({
       if (onDiamond(p.x, p.y, cx, cy) && canTap(c)) return onCell(c);
     }
   };
+  // 镜头外发生的事（镇上的人说话、开打、扔东西）：地图边上一个小箭头指过去，点一下镜头挪过去。
+  const spots = [...(talks ?? []).map((c) => sk.groups[c.a]).filter((g) => g?.alive).map((g) => g!.cell), ...(fx ?? []).map((f) => f.cell)];
+  const spotKey = spots.join(',');
+  const [arrows, setArrows] = useState<{ cell: number; x: number; y: number; deg: number }[]>([]);
+  const aim = () => {
+    const [el, svg] = [scrollRef.current, svgRef.current];
+    const frame = el?.parentElement;
+    const m = svg?.getScreenCTM();
+    if (!el || !frame || !m) return;
+    const c = clearRect(el);
+    const fr = frame.getBoundingClientRect();
+    const edge = 22;
+    const out: { cell: number; x: number; y: number; deg: number }[] = [];
+    for (const cell of new Set(spots)) {
+      const p = new DOMPoint(...iso(cell)).matrixTransform(m);
+      if (p.x >= c.left && p.x <= c.right && p.y >= c.top && p.y <= c.bottom) continue;
+      const x = Math.min(Math.max(p.x, c.left + edge), c.right - edge);
+      const y = Math.min(Math.max(p.y, c.top + edge), c.bottom - edge);
+      // 挤在一处的只留一个
+      if (out.some((o) => Math.abs(o.x - (x - fr.left)) < 30 && Math.abs(o.y - (y - fr.top)) < 30)) continue;
+      out.push({ cell, x: x - fr.left, y: y - fr.top, deg: (Math.atan2(p.y - y, p.x - x) * 180) / Math.PI });
+    }
+    setArrows((a) => (JSON.stringify(a) === JSON.stringify(out) ? a : out));
+  };
+  useLayoutEffect(aim, [spotKey, zoom]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || !spots.length) return;
+    let raf = 0;
+    const on = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(aim);
+    };
+    el.addEventListener('scroll', on, { passive: true });
+    return () => {
+      el.removeEventListener('scroll', on);
+      cancelAnimationFrame(raf);
+    };
+  }, [spotKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const look = (cell: number) => {
+    const [el, svg] = [scrollRef.current, svgRef.current];
+    const m = svg?.getScreenCTM();
+    if (!el || !m) return;
+    const p = new DOMPoint(...iso(cell)).matrixTransform(m);
+    const c = clearRect(el);
+    el.scrollBy({ left: Math.round(p.x - (c.left + c.right) / 2), top: Math.round(p.y - (c.top + c.bottom) / 2), behavior: reducedMotion() ? 'auto' : 'smooth' });
+  };
   const [sx, sy] = at !== null ? iso(at) : [0, 0];
   const glide = reducedMotion() ? undefined : `transform ${STEP_MS}ms linear`;
   return (
@@ -225,10 +303,23 @@ export function SkirmishBoard({
                 </g>
               );
             })}
+            {/* 刚被打掉的组：倒下、淡出 */}
+            {fallen.map((f) => {
+              const [cx, cy] = iso(f.cell);
+              return (
+                <g key={'x' + f.id} style={{ transform: `translate(${cx}px, ${cy}px)` }}>
+                  <g className="sk-fall">
+                    <EnemyPiece icon={f.icon} bust={enemyBust(f.def)} cx={0} cy={0} />
+                  </g>
+                </g>
+              );
+            })}
             {/* 全队一枚棋子，走动时一格一格滑过去 */}
             {at !== null && leader ? (
               <g className="sk-squad" style={{ transform: `translate(${sx}px, ${sy}px)`, transition: glide }}>
-                <EnemyPiece icon="squad" bust={classBust(leader.class, true)} cx={0} cy={0} />
+                <g className={fx?.some((f) => f.kind === 'burst' && f.cell === at) ? 'sk-shake' : undefined}>
+                  <EnemyPiece icon="squad" bust={classBust(leader.class, true)} cx={0} cy={0} />
+                </g>
               </g>
             ) : null}
             {/* 路线的点：从脚下一格一格连过去，停下开打的那格之后不画 */}
@@ -268,8 +359,30 @@ export function SkirmishBoard({
               return (
                 <g key={'t' + i} className="sk-talkfx" style={{ animationDelay: `${c.delay}ms` }}>
                   {gb?.alive && gb.cell !== ga.cell ? <line className="sk-talkline" x1={ax} y1={ay - 24} x2={bx} y2={by - 24} /> : null}
-                  <Bubble x={ax} y={ay - 46} glyph={c.glyph} />
-                  {gb?.alive && c.reply ? <Bubble x={bx} y={by - 46} glyph={c.reply} /> : null}
+                  <Bubble x={ax} y={ay - 46} glyph={c.glyph} img={c.img} />
+                  {gb?.alive && (c.replyImg || c.reply) ? <Bubble x={bx} y={by - 46} glyph={c.reply ?? ''} img={c.replyImg} /> : null}
+                </g>
+              );
+            })}
+            {fx?.map((f) => {
+              const [tx, ty] = iso(f.cell);
+              const land = f.kind === 'throw' ? THROW_MS : 0;
+              const [fx0, fy0] = f.from !== undefined ? iso(f.from) : [tx, ty];
+              return (
+                <g key={'fx' + f.key} className="sk-fx">
+                  {f.kind === 'throw' ? (
+                    <g className="sk-throw" style={{ '--fx': `${fx0}px`, '--fy': `${fy0 - 18}px`, '--tx': `${tx}px`, '--ty': `${ty - 6}px`, animationDuration: `${THROW_MS}ms` } as React.CSSProperties}>
+                      <g className="sk-arc" style={{ animationDuration: `${THROW_MS}ms` }}>
+                        <BoardIcon id={f.icon ?? ''} x={0} y={0} size={18} />
+                      </g>
+                    </g>
+                  ) : null}
+                  <ellipse className="sk-ring" cx={tx} cy={ty} rx={SX * 0.9} ry={SY * 0.9} style={{ animationDelay: `${land}ms` }} />
+                  {f.kind === 'burst' ? (
+                    <g className="sk-talkfx">
+                      <Bubble x={tx + 4} y={ty - 50} glyph="!" img={emote('fight')} />
+                    </g>
+                  ) : null}
                 </g>
               );
             })}
@@ -284,6 +397,21 @@ export function SkirmishBoard({
           </svg>
         </div>
       </div>
+      {arrows.map((a) => (
+        <button
+          key={'a' + a.cell}
+          type="button"
+          className="sk-edge"
+          style={{ left: a.x, top: a.y }}
+          aria-label={t('errands.sk.look_there')}
+          title={t('errands.sk.look_there')}
+          onClick={() => look(a.cell)}
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden style={{ transform: `rotate(${a.deg}deg)` }}>
+            <path d="M3 4l9 4-9 4 2-4z" fill="currentColor" />
+          </svg>
+        </button>
+      ))}
       <div className="map-zoom">
         <button type="button" onClick={() => zoomTo(stepZoom(zoomRef.current, 1))} disabled={zoom >= zoomLevels()[zoomLevels().length - 1]!} aria-label={t('board.zoom.in')} title={t('board.zoom.in')}>
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="M2 6h10v2H2zM6 2h2v10H6z" fill="currentColor" /></svg>

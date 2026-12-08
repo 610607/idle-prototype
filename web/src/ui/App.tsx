@@ -87,6 +87,8 @@ function intervals(view: View): { redraw: number; save: number } {
  *  so the gauges know which gains are still in the air. */
 function celebrate(prev: View, next: View) {
   if (prev.phase !== 'active' || next.phase !== 'active') return;
+  // 在小地图里不亮家里的横幅（设计者 12-08）：事还在通知和记录里，回到大地图再看
+  if (next.missions?.on?.skirmish) return;
   const seen = prev.events[0]?.id ?? -1;
   const fresh = next.events.filter((e) => e.id > seen);
   for (const e of [...fresh].reverse()) {

@@ -2294,3 +2294,21 @@ button.sk-member:hover { background: var(--panel-2); }
 .kit-demo-title { font-size: 13px; margin: 0 0 6px; color: var(--ink-2); }
 .kit-dock { position: relative; }
 .kit-sheet { padding: 12px; }
+/* 第三批（#508）：表情泡、开打的尘土圈、倒下的组、扔出去的道具、镜头外的箭头 */
+.sk-emote { image-rendering: pixelated; pointer-events: none; }
+.sk-fx { pointer-events: none; }
+.sk-ring { fill: none; stroke: var(--hazard-lit); stroke-width: 2px; opacity: 0; transform-box: fill-box; transform-origin: center; animation: sk-ring 0.5s ease-out forwards; }
+@keyframes sk-ring { 0% { opacity: 0.9; transform: scale(0.3); } 100% { opacity: 0; transform: scale(1.4); } }
+.sk-fall { transform-box: fill-box; transform-origin: 50% 100%; animation: sk-fall 0.9s ease-in forwards; }
+@keyframes sk-fall { 0% { transform: none; opacity: 1; } 20% { transform: translateX(-2px); } 35% { transform: translateX(2px); } 60% { transform: rotate(-80deg); opacity: 0.9; } 100% { transform: rotate(-90deg); opacity: 0; } }
+.sk-shake { animation: sk-shake 0.3s linear 2; }
+@keyframes sk-shake { 0%, 100% { transform: none; } 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+.sk-throw { animation-name: sk-throw; animation-timing-function: linear; animation-fill-mode: forwards; }
+@keyframes sk-throw { 0% { transform: translate(var(--fx), var(--fy)); opacity: 1; } 99% { transform: translate(var(--tx), var(--ty)); opacity: 1; } 100% { transform: translate(var(--tx), var(--ty)); opacity: 0; } }
+.sk-arc { animation-name: sk-arc; animation-timing-function: linear; animation-fill-mode: forwards; }
+@keyframes sk-arc { 0% { transform: translateY(0); } 50% { transform: translateY(-22px); } 100% { transform: translateY(0); } }
+.sk-edge { position: absolute; z-index: var(--z-raise); width: 32px; height: 32px; margin: -16px 0 0 -16px; display: grid; place-items: center; color: var(--hazard-lit); background: var(--sunk); border: 2px solid var(--hard); border-radius: 50%; }
+.actionbar.sk-result.good .bar-title { color: var(--good); }
+.actionbar.sk-result.bad .bar-title { color: var(--bad-ink, #ff8f7f); }
+@media (prefers-reduced-motion: reduce) { .sk-ring, .sk-fall, .sk-shake, .sk-throw, .sk-arc { animation: none; } .sk-fall, .sk-throw { display: none; } }
+.sk-edge svg { pointer-events: none; }
