@@ -626,9 +626,6 @@ impl Squad {
 pub enum EventKind {
     Claimable,
     Claimed,
-    Alert,
-    SurgeLost,
-    SurgeHeld,
     Candidate,
     Trait,
     Trip,
@@ -662,20 +659,15 @@ pub struct Event {
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
 pub struct CycleStats {
-    pub surges_held: i32,
-    pub surges_lost: i32,
     pub max_ring: i32,
     pub rifts_suppressed: i32,
     pub core_sealed: bool,
-    pub self_sufficient_hours: i32,
     pub tiles_claimed: i32,
     pub candidates: i32,
     pub best_trust: i32,
     pub contiguous_districts: i32,
     #[serde(default)]
     pub hired: i32,
-    #[serde(default)]
-    pub counters_won: i32,
     #[serde(default)]
     pub customized: i32,
 }
@@ -729,8 +721,6 @@ pub struct Cycle {
     #[serde(default = "crate::data::Res::zeros")]
     pub rate: Vec<i64>,
     pub stats: CycleStats,
-    #[serde(default)]
-    pub core_cut: i32,
     /// Pending research draw: pick one of these.
     #[serde(default)]
     pub research_offers: Vec<String>,
@@ -774,9 +764,6 @@ pub struct Cycle {
     /// 从这张图出发、正在进行的小地图（任务，#257 骨架第 2 步）：一次只一个。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub errand: Option<Errand>,
-    /// 编排改过的“来潮读不读库存”（`Gift::threat_reads_stock`，#263）：有就压过地图设定。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub threat_reads_stock: Option<bool>,
     /// 编排换过的价格（`Gift::costs`，#266）：有就压过地图设定。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub costs: Option<crate::data::maps::Costs>,

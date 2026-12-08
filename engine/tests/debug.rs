@@ -44,21 +44,16 @@ fn debug_commands_change_the_game_and_mark_it() {
     assert!(o.fighter().damage > 0);
     assert_eq!(o.fighter().tags.len(), 1);
     assert_eq!(e.state.cycle.equipment(o), Some("riot_shield"));
-    // Claim a tile next to HQ, surge it, skip time.
+    // Claim a tile next to HQ, skip time.
     ok(&mut e, r#"{"dbg":"claim","tile":"H7"}"#);
     assert!(e.state.cycle.is_owned(parse_label("H7").unwrap()));
-    ok(&mut e, r#"{"dbg":"surge","tile":"H7"}"#);
     let t = e.state.time;
     ok(&mut e, r#"{"dbg":"skip","hours":2}"#);
     assert_eq!(e.state.time, t + 7200);
     // Research pick and a patch.
     ok(&mut e, r#"{"dbg":"research"}"#);
     assert_eq!(e.state.cycle.research_offers.len(), 3);
-    ok(
-        &mut e,
-        r#"{"dbg":"patch","patch":{"doctrines":["react"],"threat":300}}"#,
-    );
-    assert_eq!(idle_engine::mech::pressure::threat(&e.state), 300);
+    ok(&mut e, r#"{"dbg":"patch","patch":{"doctrines":["react"]}}"#);
     // Swap in a scene.
     ok(&mut e, r#"{"dbg":"scene","name":"research_pick"}"#);
     assert_eq!(e.state.cycle.research_offers.len(), 3);

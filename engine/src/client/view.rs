@@ -518,7 +518,6 @@ pub struct TileView {
     pub revealed: bool,
     pub owned: bool,
     pub warden: i32,
-    pub alert: bool,
     pub claimable: bool,
     /// 飞地: claimable with no ground of ours next to it. What claiming it costs (the price
     /// with the distance surcharge, `mech::cost::claim_price_at`).
@@ -1135,9 +1134,6 @@ pub struct PendingView {
     /// 引用：街区。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub district_ref: Option<Ref>,
-    /// 折叠行（`alert_more`）：这一种的全部格子，连同另列出来的前几件（`client::matters::bar`）。
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub tiles: Vec<Cell>,
 }
 
 #[derive(Serialize)]
@@ -1513,9 +1509,6 @@ pub struct View {
     /// 电力 (supply, demand, efficiency bp); absent while locked.
     #[serde(skip_serializing_if = "Gated::closed")]
     pub power: Gated<(i32, i32, i32)>,
-    /// 威胁：来潮按统计分数变强（`mech::pressure::reading`）；absent while locked.
-    #[serde(skip_serializing_if = "Gated::closed")]
-    pub threat: Gated<crate::mech::pressure::Reading>,
     /// 这张图在运行、暂停还是逐步（`mech::errand`）；运行时不写。
     #[serde(skip_serializing_if = "MapMode::is_running")]
     pub mode: MapMode,
@@ -1725,7 +1718,7 @@ impl View {
         }
         let calc = economy::calc(state);
         for tile in &mut self.tiles {
-            tile.muster = if tile.border && !tile.alert {
+            tile.muster = if tile.border {
                 muster_view(&crate::mech::field::muster(state, &calc, tile.i))
             } else {
                 vec![]
@@ -1808,7 +1801,6 @@ fn cond_text(c: &crate::data::condition::Condition) -> String {
                 (Qty::ResearchDraws, None, Cmp::AtLeast) => {
                     t!("unlock.cond.done.research", n = n)
                 }
-                (Qty::SurgesHeld, None, Cmp::AtLeast) => t!("unlock.cond.done.surge_held", n = n),
                 (Qty::Reactions, None, Cmp::AtLeast) => t!("unlock.cond.done.reaction", n = n),
                 (Qty::ReactionKinds, None, Cmp::AtLeast) => {
                     t!("unlock.cond.done.reaction_kind", n = n)
@@ -3077,9 +3069,6 @@ pub fn build(state: &GameState) -> View {
             storage_cap: crate::mech::economy::storage_cap(cy),
             income: Res::zeros(),
             power: Gated::new(open(System::Power), || (0, 0, 10_000)),
-            threat: Gated::new(open(System::Threat), || {
-                crate::mech::pressure::reading(state)
-            }),
             mode: cy.mode,
             home: cy.is_home(),
             mailbox: mailbox_view(state),
@@ -3108,7 +3097,6 @@ pub fn build(state: &GameState) -> View {
                 op: None,
                 candidate: None,
                 district: None,
-                tiles: vec![],
                 tile_ref: None,
                 op_ref: None,
                 candidate_ref: None,
@@ -3143,7 +3131,6 @@ pub fn build(state: &GameState) -> View {
         .map(|i| {
             let t = cy.tile(i);
             let is_border = border.contains(&i);
-            let alert = cy.is_alert(i);
             let surge_source = is_border.then(|| world::surge_source(cy, i)).flatten();
             let rift = t.rift.as_ref().filter(|_| t.revealed()).map(|r| {
                 let k = c.rift_kind(&r.kind);
@@ -3193,7 +3180,6 @@ pub fn build(state: &GameState) -> View {
                 revealed: t.revealed(),
                 owned: cy.is_owned(i),
                 warden: if t.revealed() { t.warden } else { 0 },
-                alert,
                 claimable: cy.is_claimable(i),
                 enclave_price: (cy.is_claimable(i)
                     && crate::mech::cost::enclave_bp(cy, i).is_some())
@@ -3217,7 +3203,7 @@ pub fn build(state: &GameState) -> View {
                 natives: if t.revealed() { t.natives } else { 0 },
                 danger_pct: if t.revealed() { t.danger() / 100 } else { 100 },
                 surge_source,
-                muster: if is_border && !alert {
+                muster: if is_border {
                     muster_view(&crate::mech::field::muster(state, &calc, i))
                 } else {
                     vec![]
@@ -3234,7 +3220,7 @@ pub fn build(state: &GameState) -> View {
                 workers,
                 former_housing: t.revealed()
                     && t.former.as_deref() == Some(crate::data::hooks::HOUSING),
-                links: if cy.is_owned(i) && !cy.is_alert(i) {
+                links: if cy.is_owned(i) {
                     cy.facility_on(i)
                         .and_then(|f| content().facility(f))
                         .filter(|def| !def.output.is_empty())
@@ -3458,12 +3444,6 @@ pub fn build(state: &GameState) -> View {
     // the bar and each tile's `matters` both come from this one list.
     use crate::client::matters::{self as mt, Matter, MatterKind as Mk};
     let mut matters: Vec<Matter> = Vec::new();
-    for i in crate::mech::world::alert_tiles(state) {
-        matters.push(Matter {
-            tile: Some(i),
-            ..Matter::new(Mk::Alert, t!("view.pending.alert", tile = board::said(i)))
-        });
-    }
     for i in crate::mech::world::claimable_tiles(state) {
         let t = cy.tile(i);
         let (before, after) = crate::mech::world::border_after_claim(state, i);
@@ -3561,7 +3541,7 @@ pub fn build(state: &GameState) -> View {
         .iter()
         .filter(|f| f.jobs > 0 && f.workers == 0)
     {
-        if !cy.is_owned(f.tile) || cy.is_alert(f.tile) {
+        if !cy.is_owned(f.tile) {
             continue;
         }
         let name = c
@@ -3590,37 +3570,20 @@ pub fn build(state: &GameState) -> View {
     let (lines, bar_at) = mt::bar(&matters);
     let pending: Vec<PendingView> = lines
         .into_iter()
-        .map(|l| match l {
-            mt::BarLine::One(k) => {
-                let m = &matters[k];
-                PendingView {
-                    kind: m.kind.bar_kind().unwrap_or(m.kind.id()),
-                    text: m.text.clone(),
-                    tile: m.tile,
-                    op: m.op,
-                    candidate: m.candidate,
-                    district: m.district,
-                    tiles: vec![],
-                    tile_ref: m.tile.map(|t| refs::of(RefKind::Tile, t)),
-                    op_ref: m.op.map(|o| refs::get(state, RefKind::Op, o)),
-                    candidate_ref: m.candidate.map(|o| refs::get(state, RefKind::Candidate, o)),
-                    district_ref: m.district.map(|d| refs::get(state, RefKind::District, d)),
-                }
+        .map(|k| {
+            let m = &matters[k];
+            PendingView {
+                kind: m.kind.bar_kind().unwrap_or(m.kind.id()),
+                text: m.text.clone(),
+                tile: m.tile,
+                op: m.op,
+                candidate: m.candidate,
+                district: m.district,
+                tile_ref: m.tile.map(|t| refs::of(RefKind::Tile, t)),
+                op_ref: m.op.map(|o| refs::get(state, RefKind::Op, o)),
+                candidate_ref: m.candidate.map(|o| refs::get(state, RefKind::Candidate, o)),
+                district_ref: m.district.map(|d| refs::get(state, RefKind::District, d)),
             }
-            // Long lists of the same kind fold into one line.
-            mt::BarLine::Fold { kind, count, tiles } => PendingView {
-                kind,
-                text: t!("view.pending.alert_more", n = count),
-                tile: None,
-                op: None,
-                candidate: None,
-                district: None,
-                tiles,
-                tile_ref: None,
-                op_ref: None,
-                candidate_ref: None,
-                district_ref: None,
-            },
         })
         .collect();
     let mut tiles = tiles;
@@ -3651,9 +3614,6 @@ pub fn build(state: &GameState) -> View {
         income,
         power: Gated::new(open(System::Power), || {
             (calc.power_supply, calc.power_demand, calc.power_bp)
-        }),
-        threat: Gated::new(open(System::Threat), || {
-            crate::mech::pressure::reading(state)
         }),
         mode: cy.mode,
         home: cy.is_home(),

@@ -364,7 +364,7 @@ fn combos(r: &routine::Routines, id: &str) -> Vec<Combo> {
 
 /// 一格挨着自己没告急的地（一步就到）。
 fn next_door(cy: &crate::mech::state::Cycle, i: Cell) -> bool {
-    !cy.is_owned(i) && board::neighbors(i).any(|n| cy.is_owned(n) && !cy.is_alert(n))
+    !cy.is_owned(i) && board::neighbors(i).any(|n| cy.is_owned(n))
 }
 
 /// 一格眼下有没有仗可打：没清掉、看得见、有敌人。

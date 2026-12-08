@@ -1,6 +1,5 @@
 [
   { "trait": "mist_pathfinder", "counter": "rift_garrison_hours", "need": 36 },
-  { "trait": "night_watch", "counter": "surges_held", "need": 18 },
   { "trait": "defuser", "counter": "tags_consumed", "need": 200 },
   { "trait": "scarred", "counter": "low_hp_survivals", "need": 15 },
   { "trait": "conductor", "counter": "shock_received", "need": 250 },

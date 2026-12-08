@@ -5,9 +5,6 @@ use crate::data::board;
 use crate::data::hooks;
 use crate::data::{balance, content};
 use crate::kernel::geom::Cell;
-use crate::mech::battle;
-use crate::mech::battle::report::BattleKind;
-use crate::mech::economy;
 use crate::mech::roster::garrison;
 use crate::mech::state::{Dial, EventKind, GameState, Terrain};
 use crate::mech::wiring::ActResult;
@@ -22,8 +19,6 @@ pub fn command(
     use crate::mech::intent::Command;
     Some(match cmd {
         Command::Claim { tile, garrison } => claim_with(state, *tile, *garrison),
-        Command::Counter { tile } => counter(state, *tile),
-        Command::Abandon { tile } => abandon(state, *tile),
         Command::SetDial { tile, dial } => set_dial(state, *tile, *dial),
         _ => return None,
     })
@@ -88,35 +83,6 @@ fn auto_claimable(state: &GameState, tile: Cell) -> Option<(usize, usize)> {
     }
     let (before, after) = world::border_after_claim(state, tile);
     (after <= before).then_some((before, after))
-}
-
-/// 规章“自动反击”（`hooks::RULE_AUTO_COUNTER`，`registry::RULES`）：告急的格子先在当前局面上预演
-/// 一场来潮，打得赢就反击。
-pub fn auto_counter(state: &mut GameState) {
-    // 经济只在局面变了以后重算：一次反击（不管成没成）会动局面，预演不会。
-    let mut calc = None;
-    for tile in world::alert_tiles(state) {
-        let c = calc.get_or_insert_with(|| economy::calc(state));
-        if let Some((r, _)) = crate::mech::field::surge_with(state, c, tile, None, false) {
-            if !r.won() {
-                continue;
-            }
-            calc = None;
-            if counter(state, tile).is_ok() {
-                state.event(
-                    EventKind::Rule,
-                    txt!(
-                        "event.rule.countered",
-                        rule = crate::l10n::name("rule", hooks::RULE_AUTO_COUNTER),
-                        tile = board::mention(tile)
-                    ),
-                    Some(tile),
-                    None,
-                    None,
-                );
-            }
-        }
-    }
 }
 
 /// Claim `tile`, then station `guard` there.
@@ -254,112 +220,6 @@ fn check_contiguity(state: &mut GameState) {
                 None,
             );
         }
-    }
-}
-
-/// Give up a tile. A facility on it goes back to the depot; homes come back with the tile.
-pub fn abandon(state: &mut GameState, tile: Cell) -> ActResult {
-    let i = tile as usize;
-    let t = state
-        .cycle
-        .tile_opt(tile)
-        .ok_or_else(|| t!("err.no_tile"))?;
-    if !state.cycle.is_owned(tile) || t.terrain == Terrain::Hq {
-        return Err(t!("err.cannot_abandon"));
-    }
-    let district = state.cycle.district_of(tile);
-    let natives = t.natives;
-    for id in state.cycle.roster_ids() {
-        if state.cycle.garrison_on(tile) == Some(id) {
-            state.cycle.bench(id);
-        }
-    }
-    {
-        state.cycle.cede(tile);
-        let t = state.cycle.tile_mut(i as Cell);
-        t.warden = 0;
-    }
-    // Buildings are things you keep: a facility goes back to the depot, to be set down
-    // elsewhere; plain homes stay with the plot.
-    if state.cycle.facility_on(tile).is_some() {
-        state.cycle.pack_up(tile);
-    } else {
-        state.cycle.mothball(tile);
-    }
-    if let Some(d) = district {
-        let dd = state.cycle.district_mut(d);
-        let leave = natives.min(dd.population);
-        dd.population -= leave;
-        dd.contiguous = false;
-    }
-    state.event(
-        EventKind::Info,
-        txt!("event.abandoned", tile = board::mention(tile)),
-        Some(tile),
-        None,
-        None,
-    );
-    Ok(())
-}
-
-pub fn counter(state: &mut GameState, tile: Cell) -> ActResult {
-    let b = balance();
-    state
-        .cycle
-        .tile_opt(tile)
-        .ok_or_else(|| t!("err.no_tile"))?;
-    if !state.cycle.is_alert(tile) {
-        return Err(t!("err.no_alert"));
-    }
-    let district = state.cycle.district_of(tile);
-    let calc = economy::calc(state);
-    let setup = crate::mech::defense::surge_setup(state, &calc, tile, None, BattleKind::Counter)
-        .ok_or_else(|| t!("err.no_enemy"))?;
-    let report = battle::simulate(&setup.input);
-    crate::mech::doctrine::note(state, &report);
-    crate::mech::medic::after_battle(state, &report);
-    let mut rec = setup.input.clone();
-    rec.record = true;
-    let rid = state.store_report(|| battle::simulate(&rec));
-    if report.won() {
-        let clinic = district.is_some_and(|d| {
-            state.cycle.district_tiles(d).any(|x| {
-                state.cycle.is_owned(x)
-                    && state
-                        .cycle
-                        .facility_on(x)
-                        .and_then(|f| content().facility(f))
-                        .is_some_and(|f| f.medical)
-            })
-        });
-        let restore = if clinic {
-            b.warden_counter_restore_clinic
-        } else {
-            b.warden_counter_restore
-        };
-        state.cycle.tile_mut(tile).warden = restore;
-        state.cycle.stats.counters_won += 1;
-        state.event(
-            EventKind::Info,
-            txt!(
-                "event.counter.won",
-                tile = board::mention(tile),
-                warden = restore
-            ),
-            Some(tile),
-            None,
-            Some(rid),
-        );
-        Ok(())
-    } else {
-        state.event(
-            EventKind::Info,
-            txt!("event.counter.lost", tile = board::mention(tile)),
-            Some(tile),
-            None,
-            Some(rid),
-        );
-        Err(t!("err.counter_failed"))
     }
 }
 

@@ -788,7 +788,6 @@ details > summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; }
 .now-chip:focus-visible { outline: 2px solid var(--hazard); outline-offset: 1px; }
 .now-chip.claim { border-left-color: var(--good); }
 .now-chip.claim .icon { color: var(--good); }
-.now-chip.alert, .now-chip.alert_more { border-left-color: var(--bad); background: var(--bad-bg); }
 .now-chip.candidate, .now-chip.policy { border-left-color: var(--warn); }
 .now-chip.route { border-left-color: var(--hazard); }
 .now-chip.research { border-left-color: var(--elec); }
@@ -1181,7 +1180,6 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 .todo:disabled { opacity: 0.6; cursor: not-allowed; }
 .todo.go { background: linear-gradient(var(--hazard-hi), var(--hazard)); color: var(--hazard-ink); border-color: var(--hazard-edge); }
 .todo.go .icon { color: inherit; }
-.todo.alert, .todo.alert_more { border-color: var(--bad); background: var(--bad-bg); }
 .todo.claim .icon { color: var(--good); }
 .todo-more { flex: none; border: 0; background: none; color: var(--ink-2); font-size: 12.5px; cursor: pointer; padding: 6px 4px; text-decoration: underline; text-underline-offset: 3px; }
 
@@ -1791,7 +1789,7 @@ button.line:hover { background: var(--stone-panel-2); }
 }
 .todo:hover { background: var(--bone-hi); }
 .todo.go { background: var(--seal); color: var(--seal-ink); border-color: var(--edge); box-shadow: inset 0 1px 0 var(--seal-hi), 2px 2px 0 var(--hard); }
-.todo.alert, .todo.alert_more, .todo.lv-red { background: var(--seal-tint); border-color: var(--edge); box-shadow: inset 4px 0 0 var(--seal), 2px 2px 0 var(--hard); }
+.todo.lv-red { background: var(--seal-tint); border-color: var(--edge); box-shadow: inset 4px 0 0 var(--seal), 2px 2px 0 var(--hard); }
 .todo.lv-amber { background: var(--paper-amber); box-shadow: inset 4px 0 0 var(--chip-warn), 2px 2px 0 var(--hard); }
 .todo .icon { color: inherit; }
 .todo.offer .offer-desc { color: var(--ink-2); }

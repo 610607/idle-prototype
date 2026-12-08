@@ -82,12 +82,6 @@ pub const RULES: &[Rule] = &[
         schedule: roster::auto_recruit_wake,
         run: roster::auto_recruit,
     },
-    Rule {
-        id: hooks::RULE_AUTO_COUNTER,
-        wake: |_| Wake::Always,
-        schedule: |_| Wake::Always,
-        run: territory::auto_counter,
-    },
 ];
 
 /// 时钟：规章（每一刻都看一下谁醒了）。

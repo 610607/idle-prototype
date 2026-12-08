@@ -57,7 +57,6 @@ const EMITTERS: &[(&str, &[&str])] = &[
     ("TagReceived", &["operative::battle_events"]),
     ("TagsConsumed", &["operative::battle_events"]),
     ("SurvivedLowHp", &["operative::battle_events"]),
-    ("SurgeHeld", &["defense::resolve_surge"]),
     ("RiftGarrisonHour", &["economy::hour_step"]),
     // 玩家亲手做的事（R5）：命令被接受以后，按命令认出来。
     ("Claimed", &["unlocks::played"]),

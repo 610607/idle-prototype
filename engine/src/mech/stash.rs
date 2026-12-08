@@ -98,7 +98,7 @@ pub fn crafters(state: &GameState) -> impl Iterator<Item = &'static crate::data:
     let cy = &state.cycle;
     cy.tiles().filter_map(move |(i, _)| {
         let i = i as Cell;
-        if !cy.is_owned(i) || cy.is_alert(i) {
+        if !cy.is_owned(i) {
             return None;
         }
         cy.facility_on(i)

@@ -146,9 +146,6 @@ fn fire(state: &mut GameState, map: &MapDef, e: &ScriptEntry) {
     if let Some(f) = &g.depot {
         state.cycle.into_depot(f);
     }
-    if let Some(x) = g.threat_reads_stock {
-        state.cycle.threat_reads_stock = Some(x);
-    }
     if let Some(c) = &g.costs {
         state.cycle.costs = Some(c.clone());
     }

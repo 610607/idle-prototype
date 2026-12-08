@@ -18,7 +18,7 @@
   "specials": [
     {"id": "old_postman", "class": "old_postman", "when": {"read": "max_trust", "at_least": 100}},
     {"id": "fog_man", "class": "fog_man", "when": {"read": "max_ring", "at_least": 6}},
-    {"id": "operator", "class": "operator", "when": {"read": "surges_held", "at_least": 30}}
+    {"id": "operator", "class": "operator", "when": "never"}
   ],
   "policies": [
     {"id": "night_watch_society", "gives": [{"give": {"cat": "night_watch_society"}, "to": {"space": "district"}}], "defence": [{"when": "enter", "if": {"read": "defending", "at_least": 1}, "who": "side", "do": [{"verb": "add", "q": "stacks", "tag": "fortify", "n": 1}]}]},
@@ -40,7 +40,6 @@
   "rules": [
     {"id": "auto_claim", "icon": "rule"},
     {"id": "auto_recruit", "icon": "rule"},
-    {"id": "auto_counter", "icon": "rule"},
     {"id": "auto_medicate", "icon": "rule"},
     {"id": "auto_research", "icon": "rule"}
   ],

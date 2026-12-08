@@ -10,13 +10,11 @@ import { Button, Chip, Empty, ListButton } from './kit';
 
 export const PENDING_ICON: Record<string, string> = {
   map: 'map',
-  alert: 'alert',
   claim: 'check',
   candidate: 'candidate',
   policy: 'policy',
   research: 'trait-book',
   equip: 'equip',
-  alert_more: 'alert',
 };
 
 /** 见习任务。`undone`：只列还没做完的（挂机下拉里，做完能领的已经在上面一条条列着）。 */
@@ -54,7 +52,7 @@ export function Apprentice({ undone }: { undone?: boolean }) {
   );
 }
 
-export const NOW_ORDER: PendingView['kind'][] = ['alert', 'alert_more', 'claim', 'candidate', 'policy', 'research', 'equip', 'map'];
+export const NOW_ORDER: PendingView['kind'][] = ['claim', 'candidate', 'policy', 'research', 'equip', 'map'];
 const NOW_PER_KIND = 2;
 
 export function NowRow() {
@@ -65,7 +63,6 @@ export function NowRow() {
     if (p.kind === 'candidate' && p.candidate !== undefined) open({ kind: 'candidate', candidate: p.candidate }, true);
     else if (p.kind === 'policy' && p.district !== undefined) open({ kind: 'district', district: p.district }, true);
     else if (p.kind === 'research') goTab('research');
-    else if (p.kind === 'alert_more' && p.tiles?.length) flyToTile(p.tiles[0]!);
     else if (p.tile !== undefined) flyToTile(p.tile);
   };
   const chips: ReactNode[] = [];
@@ -255,9 +252,6 @@ export function NextUnlocks() {
 const EVENT_ICON: Record<string, string> = {
   claimable: 'check',
   claimed: 'garrison',
-  alert: 'alert',
-  surge_lost: 'wave',
-  surge_held: 'wave',
   candidate: 'candidate',
   trait: 'trait',
   trip: 'route',
@@ -316,7 +310,7 @@ export function LogLine() {
 }
 
 function eventTone(kind: string): string {
-  return kind === 'alert' || kind === 'surge_lost' ? 'bad' : kind === 'claimed' || kind === 'claimable' || kind === 'unlock' ? 'good' : 'faint';
+  return kind === 'claimed' || kind === 'claimable' || kind === 'unlock' ? 'good' : 'faint';
 }
 
 export function HpBar({ o }: { o: OpView }) {
@@ -466,11 +460,6 @@ export function DistrictsPanel() {
                 <span>
                   <span className="faint">{t('panels.districts.population')}</span> <span className="num">{d.population}</span>
                 </span>
-                {view.threat ? (
-                  <span>
-                    <span className="faint">{t('panels.districts.militia')}</span> <span className="num">{d.militia}</span>
-                  </span>
-                ) : null}
                 {d.contiguous ? <Chip tone="good">{t('panels.districts.contiguous')}</Chip> : null}
                 {d.unhoused ? <Chip tone="bad">{t('panels.districts.unhoused', { n: d.unhoused })}</Chip> : null}
               </div>

@@ -7,19 +7,12 @@
 //! This file is its own test program, so the overlay touches no other test.
 
 use idle_engine::client::api::Engine;
-use idle_engine::data::event::{Event, EventKind};
 use idle_engine::data::{self, content};
 use idle_engine::kernel::entity::{EntityId, Place};
 use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::query::Built;
-use idle_engine::mech::state::GameState;
 use idle_engine::mech::state::Terrain;
-use idle_engine::mech::{bus, timed};
-
-/// The clock reaching `t`: the event the clock sends at every instant (`mech::bus::emit`).
-fn clock(state: &mut GameState, t: i64) {
-    bus::emit(state, Event::new(EventKind::Clock).n(t));
-}
+use idle_engine::mech::timed;
 
 const T0: i64 = 1_760_000_000;
 const EVERY: i64 = 600;
@@ -149,27 +142,6 @@ fn an_operative_and_a_building_do_not() {
         b.e.state.cycle.building(b.tiles[1]),
         Built::Facility(TWIN_FAC)
     );
-}
-
-#[test]
-fn a_tile_in_alert_keeps_its_building() {
-    let mut b = setup();
-    let cy = &mut b.e.state.cycle;
-    cy.build(b.tiles[0], METRONOME);
-    cy.build(b.tiles[1], TWIN_FAC);
-    cy.build(b.tiles[2], TWIN_FAC_B);
-    cy.tile_mut(b.tiles[2]).warden = 0;
-    assert!(cy.is_alert(b.tiles[2]));
-    clock(&mut b.e.state, first_beat());
-    let cy = &mut b.e.state.cycle;
-    assert_eq!(cy.building(b.tiles[1]), Built::Facility(TWIN_FAC));
-    assert_eq!(cy.building(b.tiles[2]), Built::Facility(TWIN_FAC_B));
-    // Once the alert is over the same beat exchanges them.
-    cy.tile_mut(b.tiles[2]).warden = 100;
-    clock(&mut b.e.state, first_beat());
-    let cy = &b.e.state.cycle;
-    assert_eq!(cy.building(b.tiles[1]), Built::Facility(TWIN_FAC_B));
-    assert_eq!(cy.building(b.tiles[2]), Built::Facility(TWIN_FAC));
 }
 
 #[test]

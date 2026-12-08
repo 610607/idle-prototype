@@ -415,7 +415,6 @@ function usePendingAct(): (p: PendingView) => void {
       if (it) run({ cmd: 'equip', op: p.op, item: it.id }, t('sheets.equip.equipped', { item: it.ref.name }));
       else open({ kind: 'op', op: p.op }, true);
     }
-    else if (p.kind === 'alert_more' && p.tiles?.length) flyToTile(p.tiles[0]!);
     else if (p.tile !== undefined) flyToTile(p.tile);
   };
 }
@@ -435,7 +434,7 @@ function useTodos(): Todo[] {
       label: <Said text={p.text} segs={p.text_segs} />,
       title: p.text,
       tone: p.kind,
-      matterTile: p.tile ?? p.tiles?.[0],
+      matterTile: p.tile,
       go: () => act(p),
     }),
   );
@@ -475,14 +474,11 @@ function useTodos(): Todo[] {
   return out.sort((a, b) => Number(!!a.disabled) - Number(!!b.disabled));
 }
 
-/** Where a blocker ranks (docs/design-v2-ui.md §3.2): 0 the surge breaks through; then the
+/** Where a blocker ranks (docs/design-v2-ui.md §3.2): the
  *  decisions that block nothing but still need a thought (a policy, land to claim). Gains are not
  *  here: they wait under the idle pill. */
 function blockRank(p: PendingView): number | null {
   switch (p.kind) {
-    case 'alert':
-    case 'alert_more':
-      return 0;
     case 'policy':
       return 3;
     case 'claim':
@@ -511,7 +507,7 @@ function useBlocks(): Todo[] {
       level: rank < 2 ? 'red' : rank === 2 ? 'amber' : undefined,
       rank,
       sub: NOW_ORDER.indexOf(p.kind),
-      matterTile: p.tile ?? p.tiles?.[0],
+      matterTile: p.tile,
       go: () => act(p),
     });
   });
@@ -1259,12 +1255,8 @@ function Peek({ id }: { id: NavId }) {
   return <div className="small muted">{t('shell.peek.research')}</div>;
 }
 
-function findTodoKey(m: MatterView, tileIdx: number, view: View, todos: Todo[]): string | null {
+function findTodoKey(m: MatterView, todos: Todo[]): string | null {
   if (m.pending !== undefined && todos.some((x) => x.key === 'p' + m.pending)) return 'p' + m.pending;
-  if (m.kind === 'alert') {
-    const fold = view.pending.findIndex((p) => p.kind === `${m.kind}_more` && p.tiles?.includes(tileIdx));
-    if (fold >= 0 && todos.some((x) => x.key === 'p' + fold)) return 'p' + fold;
-  }
   return null;
 }
 
@@ -1315,7 +1307,7 @@ function MatterPopover({
       </div>
       <div className="matter-list">
         {matters.map((m, idx) => {
-          const todoKey = findTodoKey(m, tTile.i, view, todos);
+          const todoKey = findTodoKey(m, todos);
           const chipTone = m.level === 'urgent' ? 'bad' : m.level === 'warn' ? 'warn' : 'good';
           return (
             <div key={`${m.kind}:${idx}`} className="matter-item">
