@@ -4384,8 +4384,13 @@ pub fn content_view() -> ContentView {
     let c = content();
     ContentView {
         // Every tag, in tag order (the state tags first: a fighter's stacks are numbered by
-        // them), each with its family.
-        tags: c.tags.clone(),
+        // them), each with its family. Groups (族) stay in the engine for now.
+        tags: c
+            .tags
+            .iter()
+            .filter(|t| !t.id.is_group())
+            .cloned()
+            .collect(),
         professions: c.professions.clone(),
         facilities: c.facilities.clone(),
         stats: Stat::all().map(|s| (s.id(), s.name())).collect(),

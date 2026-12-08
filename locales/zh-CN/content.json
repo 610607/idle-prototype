@@ -883,5 +883,21 @@
   "unlock.layout.name": "调整布局",
   "unlock.layout.hint": "移动建筑、收进库房、自动摆放。固定的建筑不动。",
   "unlock.craft.name": "造装备",
-  "unlock.craft.hint": "在工坊制造装备，或把装备拆成零件。"
+  "unlock.craft.hint": "在工坊制造装备，或把装备拆成零件。",
+  "tag.fam_state.name": "状态",
+  "tag.fam_state.desc": "会叠层、会被反应用掉的标签。",
+  "tag.fam_reaction.name": "反应",
+  "tag.fam_reaction.desc": "反应刚发生时留下的标签，到回合结束。",
+  "tag.fam_facility.name": "设施",
+  "tag.fam_facility.desc": "建筑的类别。",
+  "tag.fam_faction.name": "阵营",
+  "tag.fam_faction.desc": "敌友看它。",
+  "tag.fam_job.name": "职业",
+  "tag.fam_job.desc": "干什么活的。",
+  "tag.fam_hobby.name": "爱好",
+  "tag.fam_hobby.desc": "闲下来做什么。",
+  "tag.fam_temper.name": "脾气",
+  "tag.fam_temper.desc": "性子。",
+  "tag.fam_standing.name": "处境",
+  "tag.fam_standing.desc": "眼下惹上的事。"
 }

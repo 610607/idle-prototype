@@ -90,9 +90,10 @@ impl<'e> Ev<'e> {
         }
     }
 
-    /// 这次事件说的是不是这个标签。
+    /// 这次事件说的是不是这个标签（写族的话是族下任何一个）。
     pub(super) fn names(&self, tag: Tag) -> bool {
-        self.tag == Some(tag) || self.tags.iter().any(|(t, n)| *t == tag && *n > 0)
+        self.tag.is_some_and(|t| t.under(tag))
+            || self.tags.iter().any(|(t, n)| t.under(tag) && *n > 0)
     }
 }
 

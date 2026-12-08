@@ -120,7 +120,7 @@ pub struct TagTree(Vec<Option<u32>>);
 impl TagTree {
     pub fn of_content() -> TagTree {
         TagTree(
-            Tag::all()
+            Tag::every()
                 .map(|t| t.parent().map(|p| p.idx() as u32))
                 .collect(),
         )
@@ -1180,7 +1180,7 @@ impl<'a, 'd> Battle<'a, 'd> {
             Cond::EnemyHasTag { tag } => {
                 self.living(opp).any(|i| self.units[i].tags[tag.idx()] > 0)
             }
-            Cond::SelfHasTag { tag } => me.tags[tag.idx()] > 0,
+            Cond::SelfHasTag { tag } => tag.held_in().any(|t| me.tags[t.idx()] > 0),
             Cond::EnemyTagAtLeast { tag, n } => self
                 .living(opp)
                 .any(|i| self.units[i].tags[tag.idx()] >= *n),
@@ -1835,6 +1835,56 @@ mod tests {
                 r.id
             );
         }
+    }
+
+    /// 条件里写族（#456）：说的是族下任何一个。事件落下的是感电，“状态”族成立、“反应”族不成立；
+    /// 对象带着族下任何一个就算带着。
+    #[test]
+    fn a_group_in_a_condition_means_any_tag_in_it() {
+        let tag = |id: &str| Tag::named(id).unwrap();
+        let (shock, erosion) = (tag("shock"), tag("erosion"));
+        let (state, reaction) = (tag("fam_state"), tag("fam_reaction"));
+        assert!(state.is_group() && shock.under(state) && !shock.under(reaction));
+        assert_eq!(
+            state.held_in().collect::<Vec<_>>(),
+            Tag::states().collect::<Vec<_>>()
+        );
+        assert_eq!(shock.held_in().collect::<Vec<_>>(), vec![shock]);
+        let input = input(
+            squad(),
+            vec![vec![enemy_spec("grey_hound", 1, 10_000)]],
+            false,
+        );
+        let mut b = Battle::of(&input);
+        b.spawn(&input.allies[0], Side::Ally);
+        b.spawn(&input.waves[0][0], Side::Enemy);
+        let foe = b.units.len() - 1;
+        let ev = Ev {
+            on: Some(foe),
+            tag: Some(shock),
+            ..Ev::none()
+        };
+        let holds = |b: &Battle, c: Check| b.holds(0, &ev, &c);
+        assert!(holds(&b, Check::EventTag { tag: state }));
+        assert!(!holds(&b, Check::EventTag { tag: reaction }));
+        assert!(!holds(&b, Check::TargetHasTag { tag: state }));
+        b.units[foe].tags[erosion.idx()] = 2;
+        assert!(holds(&b, Check::TargetHasTag { tag: state }));
+        assert!(!holds(&b, Check::TargetHasTag { tag: reaction }));
+        assert!(holds(
+            &b,
+            Check::Pair {
+                a: state,
+                b: erosion
+            }
+        ));
+        assert!(!holds(
+            &b,
+            Check::Pair {
+                a: reaction,
+                b: erosion
+            }
+        ));
     }
 
     fn squad() -> Vec<UnitSpec> {

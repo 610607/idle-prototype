@@ -200,7 +200,10 @@ impl<'a, 'd> Battle<'a, 'd> {
 
     /// One condition of a sentence or an order, for the unit `own` that carries it.
     pub(super) fn holds(&self, own: usize, ev: &Ev, c: &Check) -> bool {
-        let has = |u: Option<usize>, tag: Tag| u.is_some_and(|u| self.units[u].tags[tag.idx()] > 0);
+        // 写族说的是族下任何一个（`Tag::held_in`）。
+        let has = |u: Option<usize>, tag: Tag| {
+            u.is_some_and(|u| tag.held_in().any(|t| self.units[u].tags[t.idx()] > 0))
+        };
         match c {
             Check::Rule(c) => self.cond_ok(own, c),
             Check::Defending => self.input.setting.defending,
@@ -208,7 +211,9 @@ impl<'a, 'd> Battle<'a, 'd> {
             Check::SelfHasTag { tag } => has(Some(own), *tag),
             Check::EventTag { tag } => ev.names(*tag),
             Check::Pair { a, b } => {
-                (ev.tag == Some(*a) || ev.tag == Some(*b)) && has(ev.on, *a) && has(ev.on, *b)
+                ev.tag.is_some_and(|t| t.under(*a) || t.under(*b))
+                    && has(ev.on, *a)
+                    && has(ev.on, *b)
             }
             Check::AnyTagReached { n } => self.reached(ev, *n).is_some(),
             // The category tags of the event's unit's definition.
@@ -266,7 +271,7 @@ impl<'a, 'd> Battle<'a, 'd> {
         };
         match r.q {
             Qty::Stacks => per(&|u| match r.tag {
-                Some(t) => u.tags[t.idx()],
+                Some(t) => t.held_in().map(|x| u.tags[x.idx()]).sum(),
                 None => Tag::stacking().map(|t| u.tags[t.idx()]).max().unwrap_or(0),
             }),
             Qty::Cards => per(&|u| Tag::cards().filter(|t| u.tags[t.idx()] > 0).count() as i32),
