@@ -1215,6 +1215,8 @@ export interface SkirmishView {
     lore?: string[];
     /** 开的店：卖什么、收什么、多少钱，`ok` 是现在做得成。 */
     shop?: { sells: SkirmishWare[]; buys: SkirmishWare[] };
+    /** 手里的钱和货 [钱, 货]（镇上的人才有）；钱为 0 时带“没钱”，做买卖的货为 0 时带“卖光”。 */
+    purse?: [number, number];
     /** 小队挨着他，能说话、交易。 */
     beside?: boolean;
     /** 能对他做的事，头一个是主要的（交易、攻击或说话）。 */

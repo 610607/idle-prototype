@@ -1567,6 +1567,19 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
             if grp.shop.is_some() {
                 text = t!("cli.board.skirmish_shop", line = text);
             }
+            if crate::mech::skirmish::purse_start(map, k).is_some() {
+                let [coin, goods] = crate::mech::skirmish::purse_of(map, sk, k);
+                text = if goods > 0 || grp.shop.is_some() {
+                    t!(
+                        "cli.board.skirmish_purse_goods",
+                        line = text,
+                        coin = coin,
+                        goods = goods
+                    )
+                } else {
+                    t!("cli.board.skirmish_purse", line = text, coin = coin)
+                };
+            }
             if crate::mech::skirmish::beside(map, sk, k) {
                 text = t!("cli.board.skirmish_beside", line = text);
             }

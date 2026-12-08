@@ -58,7 +58,7 @@ pub struct Unlocks {
 /// 82: no districts; tiles all stand in the map container (#453).
 /// 83: no apprentice tasks, cycle score, cycle history or organisation level (#453).
 /// 84: no armory, rift dial or power (#453).
-pub const SAVE_VERSION: u32 = 86;
+pub const SAVE_VERSION: u32 = 87;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -782,6 +782,9 @@ pub struct Skirmish {
     /// 见闻里说的话（`data::grammar::claim` 的陈述），编号就是见闻里的 `Said::what`。
     #[serde(default, skip_serializing_if = "Claims::is_empty")]
     pub claims: Claims,
+    /// 镇上每组手里的钱和货（`town.json` 的 `purse`），按组；第一次碰面时按起始数填上。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub purse: Vec<[i32; 2]>,
 }
 
 /// 小地图上按步数到点的几件事（碰面行的冷却、标签到期、押走的人回来）。

@@ -113,6 +113,7 @@ impl Skirmish {
             gave: Vec::new(),
             timers: Default::default(),
             claims: Default::default(),
+            purse: Vec::new(),
             shells: Vec::new(),
         };
         sk.seed_beliefs(map);
@@ -1327,6 +1328,16 @@ pub fn tags_of(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Vec<Tag> {
     if k < sk.crew.len() {
         out.extend(sk.crew.status.get(Row(k as u32)).iter().copied());
     }
+    // 钱袋空了带“没钱”，做买卖的人货卖完了带“卖光”（按钱袋算，不存）。
+    if let Some(start) = purse_start(map, k) {
+        let [coin, goods] = purse_of(map, sk, k);
+        if coin <= 0 {
+            out.extend(Tag::named(hooks::TAG_BROKE));
+        }
+        if start[1] > 0 && goods <= 0 {
+            out.extend(Tag::named(hooks::TAG_SOLD_OUT));
+        }
+    }
     let mut seen = Vec::with_capacity(out.len());
     out.retain(|t| {
         let fresh = !seen.contains(t);
@@ -1334,6 +1345,71 @@ pub fn tags_of(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Vec<Tag> {
         fresh
     });
     out
+}
+
+/// 第 `k` 组一天开头的钱和货（`town.json` 的 `purse`，按他带的固定标签取第一行）；没有钱袋是 `None`。
+pub fn purse_start(map: &SkirmishDef, k: usize) -> Option<[i32; 2]> {
+    let rows = &content().town.purse;
+    if rows.is_empty() {
+        return None;
+    }
+    let grp = &map.groups[k];
+    let mut fixed: Vec<Tag> = grp
+        .foes
+        .first()
+        .and_then(|id| content().def(id))
+        .and_then(|d| d.character.as_ref())
+        .map(|c| c.labels.clone())
+        .unwrap_or_default();
+    fixed.extend(grp.labels.iter().copied());
+    fixed.extend(grp.faction);
+    rows.iter()
+        .find(|r| fixed.iter().any(|t| *t == r.who || t.under(r.who)))
+        .map(|r| [r.coin, r.goods])
+}
+
+/// 第 `k` 组现在手里的钱和货（还没碰过面的按起始数；没有钱袋是 0）。
+pub fn purse_of(map: &SkirmishDef, sk: &Skirmish, k: usize) -> [i32; 2] {
+    sk.purse
+        .get(k)
+        .copied()
+        .or_else(|| purse_start(map, k))
+        .unwrap_or([0, 0])
+}
+
+/// 钱袋按起始数填上（第一次用到时）。
+fn fill_purse(map: &SkirmishDef, sk: &mut Skirmish) {
+    let n = map.groups.len();
+    if sk.purse.len() < n {
+        for k in sk.purse.len()..n {
+            sk.purse.push(purse_start(map, k).unwrap_or([0, 0]));
+        }
+    }
+}
+
+/// 小队在第 `k` 组的店里买（`buy`）或卖了一件：店主少一件货多一钱，或者多一件货少一钱。
+pub fn trade_purse(map: &SkirmishDef, sk: &mut Skirmish, k: usize, buy: bool) {
+    fill_purse(map, sk);
+    let d = if buy { 1 } else { -1 };
+    sk.purse[k][0] += d;
+    sk.purse[k][1] -= d;
+    sk.stir(k);
+}
+
+/// 一天开头：每人的钱和货补到起始数（多的不收）。
+fn refill_purse(map: &SkirmishDef, sk: &mut Skirmish) {
+    fill_purse(map, sk);
+    for k in 0..map.groups.len() {
+        let Some(start) = purse_start(map, k) else {
+            continue;
+        };
+        let p = sk.purse[k];
+        let up = [p[0].max(start[0]), p[1].max(start[1])];
+        if up != p {
+            sk.purse[k] = up;
+            sk.stir(k);
+        }
+    }
 }
 
 /// 第 `k` 组想去挨着的人（`GroupDef::seek`，按先后取第一种找得到的）：在警戒范围里、或者听说过
@@ -1723,6 +1799,10 @@ fn has(who: usize, tag: Tag) -> Statement {
 /// 到点的事：到期的标签去掉（这一趟得到的）、押走的人到期回到原处（原处有人就等下一步）。
 fn tick_timers(map: &SkirmishDef, sk: &mut Skirmish) {
     let now = sk.steps;
+    let day = content().town.day;
+    if day > 0 && now > 0 && now % day == 0 {
+        refill_purse(map, sk);
+    }
     let due: Vec<(u16, Tag)> = sk
         .timers
         .until
@@ -1820,6 +1900,34 @@ fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize, by
         .status
         .get_mut(Row(b as u32))
         .retain(|t| !m.b_loses.contains(t));
+    // 钱和货：手里不够就给剩下的；不做买卖的人拿到货当场用掉。钱袋刚空的记下是这件事弄空的。
+    if m.a_pays != 0 || m.b_pays != 0 || m.a_hands != 0 || m.b_hands != 0 {
+        fill_purse(map, sk);
+        for (from, to, pays, hands) in [(a, b, m.a_pays, m.a_hands), (b, a, m.b_pays, m.b_hands)] {
+            for (slot, n) in [(0, pays), (1, hands)] {
+                let moved = n.min(sk.purse[from][slot]).max(0);
+                if moved == 0 {
+                    continue;
+                }
+                sk.purse[from][slot] -= moved;
+                let keeps = slot == 0 || purse_start(map, to).is_some_and(|p| p[1] > 0);
+                if keeps {
+                    sk.purse[to][slot] += moved;
+                }
+                if sk.purse[from][slot] == 0 {
+                    let tag = if slot == 0 {
+                        hooks::TAG_BROKE
+                    } else {
+                        hooks::TAG_SOLD_OUT
+                    };
+                    if let Some(t) = Tag::named(tag) {
+                        sk.gave.retain(|&(k, x, _)| !(k as usize == from && x == t));
+                        sk.gave.push((from as u16, t, me));
+                    }
+                }
+            }
+        }
+    }
     sk.stir(a);
     sk.stir(b);
     if m.a_leaves {
