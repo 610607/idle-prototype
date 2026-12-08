@@ -1126,6 +1126,8 @@ export type Command =
   | { cmd: 'brew'; n: number }
   | { cmd: 'mission_heal'; op?: number }
   | { cmd: 'mission_wait' }
+  /** 观察模式：还没进门时让镇上过一步（小队不在图上）。 */
+  | { cmd: 'mission_observe' }
   /** 在家做道具（`kits.json`）；小地图里用背包里的一件：治疗类给 `op`，投掷类投向 `cell`。 */
   | { cmd: 'make_kit'; item: string; n: number }
   | { cmd: 'mission_use'; item: string; op?: number; cell?: number }
