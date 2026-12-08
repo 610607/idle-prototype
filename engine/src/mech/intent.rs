@@ -209,6 +209,9 @@ pub enum Command {
     },
     /// 小地图里原地等一回合：算一步，会走的敌人走一回合（走过来挨上了就打）。
     MissionWait,
+    /// 还没进门时在外面看着小地图过一回合（只有带地点的地图，小镇）：镇上的人照常走动、碰面，
+    /// 小队不在图上，谁也不惊动。家也过一回合的时间。
+    MissionObserve,
     /// 小地图里和挨着的第 `group` 组说话（他不和小队敌对）：他答一句，记进镇上的事；不花步数。
     MissionTalk {
         group: u16,
@@ -278,6 +281,7 @@ impl Command {
             | Command::MissionHeal { .. }
             | Command::MissionUse { .. }
             | Command::MissionWait
+            | Command::MissionObserve
             | Command::MissionTalk { .. }
             | Command::MissionProvoke { .. }
             | Command::MissionTrade { .. }

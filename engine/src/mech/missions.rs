@@ -58,6 +58,7 @@ pub fn command(state: &mut GameState, cmd: &Command) -> Option<ActResult> {
         Command::MissionUse { item, op, cell } => use_item(state, item, *op, *cell),
         Command::MissionHeal { op } => drink(state, *op),
         Command::MissionWait => on_map(state, |st, sk| skirmish::wait(st, sk)),
+        Command::MissionObserve => on_map(state, |st, sk| skirmish::watch(st, sk)),
         Command::MissionTalk { group } => on_map(state, |_, sk| {
             let map = content().skirmish(&sk.map).ok_or(Refused::NoMap)?;
             skirmish::talk(map, sk, *group as usize)

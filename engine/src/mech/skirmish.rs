@@ -1186,6 +1186,16 @@ pub fn foes_act(state: &GameState, map: &SkirmishDef, sk: &mut Skirmish) -> bool
         return false;
     }
     let Some(party) = sk.at else { return false };
+    groups_act(state, map, sk, Some(party))
+}
+
+/// 各组走一回合、互打、碰面（[`foes_act`] 的身子）。`party` 是小队站的格子，在外面看着时没有。
+fn groups_act(
+    state: &GameState,
+    map: &SkirmishDef,
+    sk: &mut Skirmish,
+    party: Option<Cell>,
+) -> bool {
     let n = map.groups.len();
     let lit = light_mask(map, sk);
     let mut fresh = false;
@@ -1967,21 +1977,29 @@ impl Life for Mind<'_> {
 }
 
 /// 第 `k` 组动一次（[`foes_act`] 里每组每回合一到两次）。返回它是不是这一下新被惊动。
-fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit_all: &[bool], k: usize, party: Cell) -> bool {
+/// `party` 是小队站的格子；在外面看着（[`observe`]）时没有，谁也不会被小队惊动。
+fn act_once(
+    map: &SkirmishDef,
+    sk: &mut Skirmish,
+    lit_all: &[bool],
+    k: usize,
+    party: Option<Cell>,
+) -> bool {
     let lit = |c: Cell| lit_all[c as usize];
     let g = map.grid();
     let n = map.groups.len();
     let grp = &map.groups[k];
     let here = sk.pos(k);
-    let d = g.manhattan(here, party);
+    let d = party.map_or(i32::MAX, |p| g.manhattan(here, p));
     let mut fresh = false;
     // 隔着墙看不见小队，不会被惊动。
-    if grp.act != Act::Guard
-        && !sk.crew.roused.get(Row(k as u32))
-        && d <= grp.alert
-        && foe(map, sk, k)
-        && clear_line(map, sk, here, party)
-    {
+    if party.is_some_and(|party| {
+        grp.act != Act::Guard
+            && !sk.crew.roused.get(Row(k as u32))
+            && d <= grp.alert
+            && foe(map, sk, k)
+            && clear_line(map, sk, here, party)
+    }) {
         sk.crew.roused.set(Row(k as u32), true);
         fresh = true;
         sk.crew.heard.set(Row(k as u32), None);
@@ -2040,20 +2058,16 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit_all: &[bool], k: usize, pa
             }
         }
         // 胆小：往离小队更远的一格跑（没有就站着）。
-        Some((Motive::Coward, _)) => {
-            if d <= 1 {
-                None
-            } else {
-                first_step(map, sk, lit, k, |c| g.manhattan(c, party) > d)
-            }
-        }
-        Some((Motive::Chase, _)) => {
-            if d <= 1 {
-                None
-            } else {
+        Some((Motive::Coward, _)) => match party {
+            Some(party) if d > 1 => first_step(map, sk, lit, k, |c| g.manhattan(c, party) > d),
+            _ => None,
+        },
+        Some((Motive::Chase, _)) => match party {
+            Some(party) if d > 1 => {
                 step_toward(map, sk, lit, k, |c| g.manhattan(c, party) == 1, Some(party))
             }
-        }
+            _ => None,
+        },
         Some((Motive::Heard, at)) => {
             let x = at[0];
             if g.manhattan(here, x) <= 1 {
@@ -2590,6 +2604,25 @@ pub fn shoot_on(
     };
     w.fight(sk, vec![k as u16]);
     Ok(w.reports.unwrap_or_default())
+}
+
+/// 还没进门，在外面看着过一回合（[`Command::MissionObserve`]）：算一步，镇上的人照常走动、互打、
+/// 碰面，小队不在图上。只有带地点的地图（小镇）能看。
+pub fn watch(state: &GameState, sk: &mut Skirmish) -> Result<(), Refused> {
+    let map = sk.def().ok_or(Refused::NoMap)?;
+    if sk.end.is_some() {
+        return Err(Refused::Over);
+    }
+    if sk.at.is_some() {
+        return Err(Refused::Entered);
+    }
+    if map.places.is_empty() {
+        return Err(Refused::NoWay);
+    }
+    sk.steps += 1;
+    expire(sk);
+    groups_act(state, map, sk, None);
+    Ok(())
 }
 
 /// 原地等一回合（[`Command::MissionWait`]）：算一步，敌人走一回合，走过来挨上了就打。
