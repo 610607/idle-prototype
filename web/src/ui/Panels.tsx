@@ -14,7 +14,6 @@ export const PENDING_ICON: Record<string, string> = {
   claim: 'check',
   candidate: 'candidate',
   policy: 'policy',
-  route: 'route',
   defend: 'garrison',
   research: 'trait-book',
   equip: 'equip',
@@ -139,7 +138,7 @@ export function Apprentice({ undone }: { undone?: boolean }) {
   );
 }
 
-export const NOW_ORDER: PendingView['kind'][] = ['alert', 'defend', 'alert_more', 'defend_more', 'claim', 'candidate', 'route', 'policy', 'research', 'equip', 'map'];
+export const NOW_ORDER: PendingView['kind'][] = ['alert', 'defend', 'alert_more', 'defend_more', 'claim', 'candidate', 'policy', 'research', 'equip', 'map'];
 const NOW_PER_KIND = 2;
 
 export function NowRow() {
@@ -151,11 +150,7 @@ export function NowRow() {
     else if (p.kind === 'policy' && p.district !== undefined) open({ kind: 'district', district: p.district }, true);
     else if (p.kind === 'research') goTab('research');
     else if (p.kind === 'alert_more' || p.kind === 'defend_more') open({ kind: 'tide' }, true);
-    else if (p.kind === 'route') {
-      const s = view.squads.find((sq) => p.text.startsWith(sq.ref.name));
-      if (s) open({ kind: 'squad', squad: s.id }, true);
-      else if (p.tile !== undefined) flyToTile(p.tile);
-    } else if (p.tile !== undefined) flyToTile(p.tile);
+    else if (p.tile !== undefined) flyToTile(p.tile);
   };
   const chips: ReactNode[] = [];
   let folded = 0;
@@ -459,9 +454,7 @@ export function HpBar({ o }: { o: OpView }) {
     ? upIn !== undefined
       ? t('panels.hp.down_in', { left: fmtIn(upIn) })
       : t('panels.hp.down_away')
-    : h.away
-      ? t('panels.hp.back', { hp: h.hp, max: h.max })
-      : t('panels.hp.now', { hp: h.hp, max: h.max });
+    : t('panels.hp.now', { hp: h.hp, max: h.max });
   return (
     <div className={'hp ' + tone + (h.down ? ' down' : '')}>
       <span className="hp-bar">
@@ -477,7 +470,7 @@ export function HealButton({ o }: { o: OpView }) {
   const { view, run } = useCtx();
   const h = o.health;
   const heal = h.heal;
-  if (!heal || h.away || (!h.down && h.hp >= h.max)) return null;
+  if (!heal || (!h.down && h.hp >= h.max)) return null;
   const med = resWith('healing');
   const have = view.resources[med] ?? 0;
   const full = heal.full <= have;

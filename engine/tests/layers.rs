@@ -388,7 +388,7 @@ fn clients_read_state_through_queries() {
     // Relation fields of the state's structs. The view models have fields of the same names, which
     // some files read: those files are listed with the field and what it belongs to there.
     const FIELDS: [&str; 5] = ["members", "assignment", "equipment", "usage", "frozen"];
-    const ELSEWHERE: [(&str, &str, &str); 18] = [
+    const ELSEWHERE: [(&str, &str, &str); 5] = [
         (
             "src/client/glossary.rs",
             "equipment",
@@ -398,31 +398,10 @@ fn clients_read_state_through_queries() {
         ("src/client/textui.rs", "equipment", "OpView"),
         ("src/client/textui.rs", "usage", "TileView"),
         ("src/client/textui.rs", "assignment", "OpView"),
-        ("evalkit/src/bot/mod.rs", "members", "SquadView"),
-        ("evalkit/src/bot/errands.rs", "members", "SquadView"),
-        ("evalkit/src/bot/mod.rs", "assignment", "OpView"),
-        ("evalkit/src/bot/mod.rs", "usage", "TileView"),
-        ("evalkit/src/scorer.rs", "members", "SquadView"),
-        ("evalkit/src/scorer.rs", "assignment", "OpView"),
-        ("evalkit/src/bot/districts.rs", "usage", "TileView"),
-        ("evalkit/examples/bot.rs", "members", "SquadView"),
-        ("evalkit/src/opening.rs", "members", "SquadView"),
-        ("evalkit/src/opening.rs", "usage", "TileView"),
-        ("evalkit/src/opening.rs", "equipment", "OpView"),
-        (
-            "evalkit/src/price.rs",
-            "equipment",
-            "content().equipment, the item list",
-        ),
-        (
-            "evalkit/examples/synergy.rs",
-            "equipment",
-            "content().equipment",
-        ),
     ];
 
     let mut fs = Vec::new();
-    for dir in ["src/client", "evalkit/src", "evalkit/examples", "examples"] {
+    for dir in ["src/client", "examples"] {
         files(&root.join(dir), &mut fs);
     }
     fs.sort();

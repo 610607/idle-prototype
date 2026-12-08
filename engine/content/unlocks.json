@@ -30,7 +30,6 @@
       "when": { "read": "built", "id": "clinic", "at_least": 1 },
       "after": "healing"
     },
-    { "id": "routes", "gates": ["routes"], "when": { "read": "department", "id": "dispatch_office", "at_least": 1 } },
     {
       "id": "rules",
       "gates": ["rules"],

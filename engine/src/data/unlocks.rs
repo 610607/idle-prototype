@@ -14,8 +14,6 @@ use std::collections::BTreeMap;
 pub enum System {
     /// Sending a squad to fight one tile once (`Command::Dispatch`).
     Dispatch,
-    /// Routes of several tiles and hard fights.
-    Routes,
     /// Who is in which squad.
     Squad,
     Claim,
@@ -68,9 +66,8 @@ pub enum System {
 }
 
 impl System {
-    pub const ALL: [System; 32] = [
+    pub const ALL: [System; 31] = [
         System::Dispatch,
-        System::Routes,
         System::Squad,
         System::Claim,
         System::Build,

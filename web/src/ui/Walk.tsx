@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import type { Game } from '../engine/client';
 import type { View } from '../types';
 import { SQUAD_HEX } from './common';
-import { clock } from './Fight';
 import { artFor, iso } from './iso';
 import { PIECE_FOOT, Px } from './IsoPieces';
 import { squadBust } from './Portrait';
@@ -19,10 +18,15 @@ function seatOf(s: View['squads'][number], t: number): Pt {
   return [ax + (bx - ax) * f, ay + (by - ay) * f];
 }
 
+/** Game time with a fraction, for smooth motion between the one-second ticks. */
+function clock(game: Game): number {
+  return Date.now() / 1000 + game.offset;
+}
+
 /** 不在总部、或正在走的小队，画成和出击时一样的棋子（半身像连底座，脚下一圈小队的颜色）。 */
 export function WalkLayer({ game, view }: { game: Game; view: View }) {
   const hq = view.tiles.find((x) => x.terrain === 'hq')?.i;
-  const shown = view.squads.filter((s) => !s.running && s.members.length && (s.walk || s.at !== hq));
+  const shown = view.squads.filter((s) => s.members.length && (s.walk || s.at !== hq));
   const moving = shown.some((s) => s.walk);
   const [, tick] = useState(0);
   useEffect(() => {

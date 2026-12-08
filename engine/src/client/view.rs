@@ -323,8 +323,6 @@ pub struct HealthView {
     /// Seconds until a downed operative stands up by themselves (none while still out).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub up_in: Option<i64>,
-    /// Out on a trip: `hp` is their health when it is back.
-    pub away: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub heal: Option<HealView>,
     /// Tags they carry into the next route fight (maps that carry tags only).
@@ -570,7 +568,6 @@ pub struct TileView {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub holds: Vec<HoldView>,
     pub enemies: Vec<Vec<EnemyBrief>>,
-    pub squads: Vec<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub workers: Option<(i32, i32)>,
     /// 曾是民居。
@@ -1034,76 +1031,6 @@ fn customize_view(state: &GameState, dc: &economy::DistrictCalc) -> CustomizeVie
     }
 }
 
-/// 路过: one pass row of the reaction table that went off on a trip, and where.
-#[derive(Serialize, Clone, Debug)]
-pub struct PassedView {
-    pub tile: Cell,
-    /// 引用：格子。
-    pub tile_ref: Ref,
-    /// The reaction row id (its glossary card is `reaction.<id>`).
-    pub id: String,
-    /// 引用：这一行反应。
-    pub r#ref: Ref,
-}
-
-#[derive(Serialize)]
-pub struct TripView {
-    /// The trip as walks and fights in time (`routes::segments`): what the board plays back,
-    /// and the moments the codex files each fight's reactions by.
-    pub segments: Vec<crate::mech::routes::Segment>,
-    pub start: i64,
-    pub end: i64,
-    pub outcome: crate::mech::battle::report::Outcome,
-    pub walked: Vec<Cell>,
-    pub results: Vec<TileResultView>,
-    pub loot: Resources,
-    /// 引用：掉落的装备，和 `drops` 对齐。
-    pub drops_refs: Vec<Ref>,
-    /// Where the squad turned back because the next fight is not a sure win.
-    pub stopped: Option<StopView>,
-    /// A hard fight (`assault`).
-    pub forced: bool,
-    /// Only walked owned ground.
-    pub patrol: bool,
-    /// Owned medical buildings passed that healed the squad.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub healed_at: Vec<Cell>,
-    /// 路过: what the buildings of ours on the way gave (the pass rows that went off), in walking
-    /// order.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub passed: Vec<PassedView>,
-    /// 暗轨调防: seconds on top of this trip to get the squad to its outpost.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub deploy_secs: Option<i64>,
-    /// This trip is a one-off (出击 1 趟), not a lap of the standing route.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub once: bool,
-    /// 战报诊断 of the fight it stopped at or lost (阶段 6).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub diagnosis: Option<crate::client::api::Diagnosis>,
-}
-
-#[derive(Serialize)]
-pub struct StopView {
-    pub tile: Cell,
-    /// 引用：停下的格子。
-    pub tile_ref: Ref,
-    /// How the fight there would end (the squad did not fight it).
-    pub outcome: Option<crate::mech::battle::report::Outcome>,
-    pub report: Option<u32>,
-    /// At full health the squad would win it: it stopped for lack of HP.
-    pub low_hp: bool,
-}
-
-#[derive(Serialize)]
-pub struct TileResultView {
-    pub tile: Cell,
-    /// 引用：格子。
-    pub tile_ref: Ref,
-    pub outcome: crate::mech::battle::report::Outcome,
-    pub report: Option<u32>,
-}
-
 #[derive(Serialize)]
 pub struct SquadView {
     pub id: u32,
@@ -1114,98 +1041,15 @@ pub struct SquadView {
     /// The six lineup places, slot by slot (`column × 2 + row`: front row first in each column),
     /// with who stands there.
     pub cells: Vec<Option<u32>>,
-    pub route: Vec<Cell>,
-    pub running: Option<TripView>,
-    pub last: Option<TripView>,
-    pub trips: u32,
-    pub deepest: i32,
-    /// A hard fight is ordered for the next trip.
-    pub force: bool,
-    /// `route` is a one-off (出击 1 趟): waiting to go, or the trip under way. Its standing
-    /// route, if any, is `loop_route` and is taken up again when it is back.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub once: bool,
-    /// The anchors `route` was set by (`Command::Sortie`); the tiles between were filled in.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub anchors: Vec<Cell>,
-    /// The standing route (循环出击) and its anchors, when `route` is a one-off.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub loop_route: Vec<Cell>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub loop_anchors: Vec<Cell>,
-    /// 出击 1 趟 waiting for the trip under way to be back (`Squad::once` while out): its route.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub queued: Vec<Cell>,
-    /// 在家等: why the squad stays at home with a route to walk (it sets out by itself after).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub wait: Option<WaitView>,
-    /// 环线 put away while the ground it comes back to is in alert (`Squad::parked`).
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub parked: Vec<Cell>,
     /// 世界地图上站的格（`mech::travel`，#447）：没走过是总部格。
     pub at: Cell,
     /// 在世界地图上走：还要走的路（第一格是现在站的）、走进下一格的时刻、每格几秒。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub walk: Option<WalkView>,
-    /// 每小时净产出 of the standing route, from its laps run ahead (`api::laps_ahead`): loot less
-    /// the medicine the 用药线 spends on the squad, per hour of real time x100 (scrap, parts,
-    /// intel, crystal, medicine), waits for the downed counted in. Absent without a standing route.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub net_per_hour: Option<Vec<i64>>,
-    /// 整圈耗药超标: the medicine stock pays for only this many more laps of the route
-    /// (`LapsPreview::med_laps_left`). Absent when it holds.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub med_laps_left: Option<u32>,
-    /// 回来后生效: the lineup set while the squad is out, taken up when it is back
-    /// (`Squad::pending`), in lineup order; `members` is the lineup it is out with.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub pending: Option<Vec<u32>>,
-    /// The six places of the lineup held for when it is back, as `cells`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub pending_cells: Option<Vec<Option<u32>>>,
-    /// 回来后生效的换装: changes to what someone carries held for when the squad is back
-    /// (`Squad::refits`), in the order they will be done.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub refits: Vec<HeldRefitView>,
     /// 别处给这支小队、它实际带着的（`mech::carry`，比如队员向上两层给的），各带来源。没有就不
     /// 输出（正式内容里现在没有给到小队这一层的东西）。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub given: Vec<GivenView>,
-}
-
-/// One change to what someone carries held for when a squad is back (`HeldRefit`): `kind` is
-/// `equip` (put on `item`), `off` (take off what it carries) or `fit` (`op` goes into the slot).
-#[derive(Serialize)]
-pub struct HeldRefitView {
-    pub host: u32,
-    /// 引用：要换装的那位。
-    pub host_ref: Ref,
-    pub kind: &'static str,
-    /// 引用：要换上的装备（`equip`）。
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub item_ref: Option<Ref>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub op: Option<u32>,
-    /// 引用：要装进槽里的队员（`fit`）。
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub op_ref: Option<Ref>,
-}
-
-fn held_refit_view(state: &GameState, h: &crate::mech::state::HeldRefit) -> HeldRefitView {
-    use crate::mech::state::HeldRefit;
-    let (kind, item_ref, op) = match h {
-        HeldRefit::Equip { item: Some(it), .. } => ("equip", refs::of_def(it), None),
-        HeldRefit::Equip { item: None, .. } => ("off", None, None),
-        HeldRefit::Fit { op, .. } => ("fit", None, Some(*op)),
-    };
-    HeldRefitView {
-        host: h.host(),
-        host_ref: refs::get(state, RefKind::Op, h.host()),
-        kind,
-        item_ref,
-        op,
-        op_ref: op.map(|o| refs::get(state, RefKind::Op, o)),
-    }
 }
 
 /// The six lineup places with who stands in each.
@@ -1213,67 +1057,6 @@ fn cells_of(spots: &[crate::mech::state::Spot]) -> Vec<Option<u32>> {
     (0..crate::mech::query::LINEUP.tiles() as u16)
         .map(|k| spots.iter().find(|s| s.slot == k).map(|s| s.op))
         .collect()
-}
-
-/// The route a squad view shows: the one-off under way or waiting to go, else the standing route.
-struct Shown {
-    route: Vec<Cell>,
-    anchors: Vec<Cell>,
-    once: bool,
-}
-
-fn route_of(s: &crate::mech::state::Squad) -> Shown {
-    let once = s
-        .trip
-        .as_ref()
-        .and_then(|t| t.once.as_ref())
-        .or(s.once.as_ref());
-    match once {
-        Some(l) => Shown {
-            route: l.route.clone(),
-            anchors: l.anchors.clone(),
-            once: true,
-        },
-        None => Shown {
-            route: s.route.clone(),
-            anchors: s.anchors.clone(),
-            once: false,
-        },
-    }
-}
-
-/// Why a squad stays at home (`Squad::wait`).
-#[derive(Serialize, Clone, Debug)]
-pub struct WaitView {
-    pub kind: crate::mech::state::WaitKind,
-    /// Who it waits for.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub op: Option<u32>,
-    /// 引用：在等的队员。
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub op_ref: Option<Ref>,
-    pub text: String,
-}
-
-pub fn wait_view(state: &GameState, w: &crate::mech::state::Wait) -> WaitView {
-    use crate::mech::state::WaitKind;
-    let name =
-        w.op.and_then(|id| state.op(id))
-            .map(|o| RefKind::Op.mark(o.id.0, &o.persona().name.render()));
-    let text = match (w.kind, name) {
-        (WaitKind::Hurt, Some(name)) => t!(
-            "view.squad.wait_hurt",
-            name = name,
-            pct = state.org.med_line.below_pct
-        ),
-        _ => t!("view.squad.wait_down"),
-    };
-    WaitView {
-        kind: w.kind,
-        op: w.op,
-        op_ref: w.op.map(|o| refs::get(state, RefKind::Op, o)),
-        text,
-    }
 }
 
 /// A department (`departments.json`): founded or not, and how far along its condition is.
@@ -1932,28 +1715,14 @@ pub fn goal_view(state: &GameState) -> Option<GoalView> {
     })
 }
 
-/// 目标格 `tile` 在 `since` 以后最近一次没打下来的那一仗的诊断：各小队上一趟出击（输在这格或者
-/// 停在这格前面），和带诊断的事件（守城）里取最晚的。
+/// 目标格 `tile` 在 `since` 以后最近一次没打下来的那一仗的诊断：带诊断的事件（守城）里取最晚的。
 fn goal_why(state: &GameState, tile: Cell, since: i64) -> Option<GoalWhy> {
-    use crate::mech::battle::report::Outcome;
-    let trips = state.cycle.squads().filter_map(|s| {
-        let t = s.last.as_ref().filter(|t| t.end >= since)?;
-        let trouble = if t.stopped_at == Some(tile) {
-            t.stop_trouble.clone()
-        } else {
-            t.results
-                .iter()
-                .find(|r| r.tile == tile && r.outcome != Outcome::Victory)
-                .and_then(|r| r.trouble.clone())
-        }?;
-        Some((t.end, trouble))
-    });
     let events = state
         .events
         .iter()
         .filter(|e| e.t >= since && e.tile == Some(tile))
         .filter_map(|e| Some((e.t, e.trouble.clone()?)));
-    let (_, trouble) = trips.chain(events).max_by_key(|x| x.0)?;
+    let (_, trouble) = events.max_by_key(|x| x.0)?;
     let d = crate::client::api::Diagnosis::of(state, tile, &trouble);
     Some(GoalWhy {
         text: d.body,
@@ -2063,8 +1832,6 @@ fn cond_text(c: &crate::data::condition::Condition) -> String {
             .unwrap_or_default(),
         Condition::Count(x) if x.cmp == Cmp::AtLeast => {
             let key = match x.event {
-                EventKind::Dispatched => "unlock.cond.done.dispatch",
-                EventKind::RouteSet => "unlock.cond.done.route",
                 EventKind::Claimed => "unlock.cond.done.claim",
                 EventKind::Built => "unlock.cond.done.build",
                 EventKind::Hired => "unlock.cond.done.hire",
@@ -2091,9 +1858,6 @@ fn cond_text(c: &crate::data::condition::Condition) -> String {
                 (Qty::Won, None, Cmp::AtLeast) if n == 1 => {
                     t!("unlock.cond.won_tile", tile = tile())
                 }
-                (Qty::StoppedAt, None, Cmp::AtLeast) if n == 1 => {
-                    t!("unlock.cond.stopped_at", tile = tile())
-                }
                 (Qty::Built, None, Cmp::AtLeast) if r.id.is_some() => t!(
                     "unlock.cond.built",
                     n = n,
@@ -2113,7 +1877,6 @@ fn cond_text(c: &crate::data::condition::Condition) -> String {
                     t!("unlock.cond.done.research", n = n)
                 }
                 (Qty::SurgesHeld, None, Cmp::AtLeast) => t!("unlock.cond.done.surge_held", n = n),
-                (Qty::RouteWins, None, Cmp::AtLeast) => t!("unlock.cond.done.route_win", n = n),
                 (Qty::Reactions, None, Cmp::AtLeast) => t!("unlock.cond.done.reaction", n = n),
                 (Qty::ReactionKinds, None, Cmp::AtLeast) => {
                     t!("unlock.cond.done.reaction_kind", n = n)
@@ -3088,15 +2851,11 @@ pub fn op_view(state: &GameState, op: &Operative) -> OpView {
     let post = state.cycle.post(op);
     let health = health_view(state, op);
     let status = match post {
-        _ if health.down && !health.away => {
-            t!("view.status.down", left = health.up_in.unwrap_or_default())
-        }
-        _ if health.down => t!("view.status.down_away"),
+        _ if health.down => t!("view.status.down", left = health.up_in.unwrap_or_default()),
         Post::Idle => t!("view.status.idle"),
         Post::Squad { squad } => {
             let s = state.cycle.squad(squad);
             match s {
-                Some(s) if s.trip.is_some() => t!("view.status.on_route", squad = s.said()),
                 Some(s) => t!("view.status.standby", squad = s.said()),
                 None => t!("view.status.idle"),
             }
@@ -3161,7 +2920,6 @@ pub fn health_view(state: &GameState, op: &Operative) -> HealthView {
             max,
             down: false,
             up_in: None,
-            away: false,
             heal: None,
             carried: Vec::new(),
         };
@@ -3173,7 +2931,6 @@ pub fn health_view(state: &GameState, op: &Operative) -> HealthView {
         max: h.max,
         down: h.down,
         up_in: h.up_at.map(|t| (t - state.time).max(0)),
-        away: h.away,
         heal,
         carried: h
             .tags
@@ -3217,58 +2974,6 @@ fn crafts_view(state: &GameState) -> CraftsView {
     }
     let salvage = (!recipes.is_empty()).then(|| balance().salvage.clone());
     CraftsView { recipes, salvage }
-}
-
-fn trip_view(state: &GameState, t: &Trip, pace: &crate::data::maps::Pace) -> TripView {
-    TripView {
-        segments: crate::mech::routes::segments(t, pace),
-        start: t.start,
-        end: t.end,
-        outcome: t.outcome,
-        walked: t.walked.clone(),
-        results: t
-            .results
-            .iter()
-            .map(|r| TileResultView {
-                tile: r.tile,
-                tile_ref: refs::of(RefKind::Tile, r.tile),
-                outcome: r.outcome,
-                report: r.report,
-            })
-            .collect(),
-        loot: t.loot.clone(),
-        drops_refs: t
-            .drops
-            .iter()
-            .map(|d| refs::of(RefKind::Equip, d))
-            .collect(),
-        stopped: t.stopped_at.map(|tile| StopView {
-            tile,
-            tile_ref: refs::of(RefKind::Tile, tile),
-            outcome: t.stop_outcome,
-            report: t.stop_report,
-            low_hp: t.stop_hp,
-        }),
-        forced: t.forced,
-        patrol: t.patrol,
-        healed_at: t.healed_at.clone(),
-        passed: t
-            .passed
-            .iter()
-            .filter_map(|(tile, id)| {
-                crate::data::content().reaction(id)?;
-                Some(PassedView {
-                    tile: *tile,
-                    tile_ref: refs::of(RefKind::Tile, *tile),
-                    r#ref: refs::get(state, RefKind::Reaction, id),
-                    id: id.clone(),
-                })
-            })
-            .collect(),
-        deploy_secs: (t.deploy > 0).then_some(t.deploy),
-        once: t.once.is_some(),
-        diagnosis: crate::client::api::trip_diagnosis(state, t),
-    }
 }
 
 fn terrain_name(t: &Tile) -> &'static str {
@@ -3353,11 +3058,7 @@ fn perks(level: u32) -> Vec<PerkView> {
     out
 }
 
-pub fn build(
-    state: &GameState,
-    tide: &[TideEntry],
-    laps: &std::collections::BTreeMap<u32, crate::client::api::LapsPreview>,
-) -> View {
+pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
     use crate::data::unlocks::System;
     use crate::mech::unlocks;
     let _here = state.here();
@@ -3539,19 +3240,6 @@ pub fn build(
     for attack in TideView::attacks(&tide_block) {
         first_attacks.entry(attack.tile).or_insert(attack);
     }
-    let mut squads_on: BTreeMap<Cell, Vec<u32>> = BTreeMap::new();
-    for s in cy.squads() {
-        let mut on: Vec<Cell> = s.route.clone();
-        on.extend(
-            route_of(s)
-                .route
-                .into_iter()
-                .filter(|t| !s.route.contains(t)),
-        );
-        for t in on {
-            squads_on.entry(t).or_default().push(s.id);
-        }
-    }
     let mut tiles: Vec<TileView> = (0..board::tiles() as Cell)
         .map(|i| {
             let t = cy.tile(i);
@@ -3658,7 +3346,6 @@ pub fn build(
                 } else {
                     vec![]
                 },
-                squads: squads_on.get(&i).cloned().unwrap_or_default(),
                 workers,
                 former_housing: t.revealed()
                     && t.former.as_deref() == Some(crate::data::hooks::HOUSING),
@@ -3806,30 +3493,6 @@ pub fn build(
             r#ref: refs::get(state, RefKind::Squad, s.id),
             members: cy.members(s.id).collect(),
             cells: cells_of(&cy.spots(s.id)),
-            route: route_of(s).route.clone(),
-            running: s.trip.as_ref().map(|t| trip_view(state, t, &pace)),
-            last: s.last.as_ref().map(|t| trip_view(state, t, &pace)),
-            trips: s.trips,
-            deepest: crate::mech::pressure::deepest_of(cy, &route_of(s).route),
-            force: s.force,
-            once: route_of(s).once,
-            anchors: route_of(s).anchors.clone(),
-            loop_route: if route_of(s).once {
-                s.route.clone()
-            } else {
-                vec![]
-            },
-            loop_anchors: if route_of(s).once {
-                s.anchors.clone()
-            } else {
-                vec![]
-            },
-            queued: match (&s.trip, &s.once) {
-                (Some(_), Some(l)) => l.route.clone(),
-                _ => vec![],
-            },
-            wait: s.wait.as_ref().map(|w| wait_view(state, w)),
-            parked: s.parked.clone(),
             at: crate::mech::travel::here(state, s.id),
             walk: s.walk.as_ref().and_then(|w| {
                 Some(WalkView {
@@ -3838,11 +3501,6 @@ pub fn build(
                     step_secs: crate::data::balance().world_step_secs.max(1),
                 })
             }),
-            net_per_hour: laps.get(&s.id).map(|l| l.per_hour.clone()),
-            med_laps_left: laps.get(&s.id).and_then(|l| l.med_laps_left),
-            pending: s.pending.as_ref().map(|p| p.iter().map(|x| x.op).collect()),
-            pending_cells: s.pending.as_deref().map(cells_of),
-            refits: s.refits.iter().map(|h| held_refit_view(state, h)).collect(),
             given: cy
                 .squad_entity(s.id)
                 .map(|e| given_view(state, e))
@@ -4017,76 +3675,6 @@ pub fn build(
                     waves = e.total_waves
                 ),
             )
-        });
-    }
-    for s in cy.manned_squads() {
-        let lost = crate::mech::routes::lost_ground(cy, &s.parked);
-        if let (true, Some(at)) = (s.route.is_empty(), lost) {
-            matters.push(Matter {
-                tile: Some(at),
-                squad: Some(s.id),
-                ..Matter::new(
-                    Mk::Parked,
-                    t!(
-                        "view.pending.parked",
-                        squad = s.said(),
-                        tile = board::said(at)
-                    ),
-                )
-            });
-            continue;
-        }
-        if let Some(w) = &s.wait {
-            matters.push(Matter {
-                op: w.op,
-                squad: Some(s.id),
-                ..Matter::new(
-                    Mk::Route,
-                    t!(
-                        "view.pending.wait",
-                        squad = s.said(),
-                        why = wait_view(state, w).text
-                    ),
-                )
-            });
-            continue;
-        }
-        let shown = route_of(s);
-        // 撞墙: the standing route's last trip stopped in front of a tile it would not fight.
-        let stopped = s
-            .last
-            .as_ref()
-            .and_then(|t| t.stopped_at.map(|at| (at, t.stop_hp)));
-        if let (false, false, true, Some((at, low))) =
-            (shown.once, s.route.is_empty(), s.parked.is_empty(), stopped)
-        {
-            matters.push(Matter {
-                tile: Some(at),
-                squad: Some(s.id),
-                ..Matter::new(
-                    Mk::Wall,
-                    t!(
-                        if low {
-                            "view.matter.wall_hp"
-                        } else {
-                            "view.matter.wall_text"
-                        },
-                        squad = s.said(),
-                        tile = board::said(at)
-                    ),
-                )
-            });
-        }
-        let text = if shown.route.is_empty() {
-            t!("view.pending.no_route", squad = s.said())
-        } else if !shown.once && s.route.iter().all(|t| cy.is_owned(*t)) {
-            t!("view.pending.patrol_only", squad = s.said())
-        } else {
-            continue;
-        };
-        matters.push(Matter {
-            squad: Some(s.id),
-            ..Matter::new(Mk::Route, text)
         });
     }
     if !cy.research_offers.is_empty() {

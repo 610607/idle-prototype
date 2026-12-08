@@ -7,9 +7,7 @@ import { Icon } from '../icons';
 import type { SurgeDirection, Tag, TileView, View } from '../types';
 import { board, xy } from '../board';
 import { shows, SQUAD_HEX, useCtx } from './common';
-import { loopRoute } from './Plan';
 import type { Game } from '../engine/client';
-import { FightLayer, fightTiles } from './Fight';
 import { WalkLayer } from './Walk';
 import { fx, FxMapLayer } from './Fx';
 import { BoardFloats } from './Floats';
@@ -176,9 +174,6 @@ function seat(x: TileView): [number, number] {
   return [cx, cy + (hiddenTile(x) ? FOG_SINK : 0)];
 }
 
-/** `var(--x)` → `--x`, for the pixel overlays that read colours from style.css. */
-const cssVarName = (c: string) => c.replace(/^var\((--[\w-]+)\)$/, '$1');
-
 /** Grid point (fractional column and row) on the map. */
 const gridPt = (gx: number, gy: number): [number, number] => [(gx - gy) * SX, (gx + gy) * SY];
 
@@ -236,10 +231,9 @@ export function Board() {
   // 街区镜头: the border tiles the picked building holds when a surge hits them (守城时撑).
   const held = useMemo(() => new Set(dlens && selectedTile !== null && tiles[selectedTile]?.owned ? heldTiles(tiles[selectedTile]) : []), [dlens, selectedTile, tiles]);
   const defending = !placing && selectedTile !== null ? tiles[selectedTile] : undefined;
-  const fighting = useMemo(() => fightTiles(view), [view]);
-  // What stands on a tile as drawn (an enemy in a fight is drawn by the fight instead): the board draws
-  // this and takes taps on this, so a tap never lands on something that is not there.
-  const drawnPiece = (x: TileView): Piece => (fighting.has(x.i) && !x.owned && x.terrain === 'city' ? null : tilePiece(x));
+  // What stands on a tile as drawn: the board draws this and takes taps on this, so a tap never
+  // lands on something that is not there.
+  const drawnPiece = (x: TileView): Piece => tilePiece(x);
   const drawnSeal = (x: TileView, piece: Piece) => dlens && piece?.kind === 'building' ? districtSeal(x) : undefined;
   const flashes = useTileFlashes(tiles);
 
@@ -342,12 +336,6 @@ export function Board() {
     return first?.x ?? null;
   };
   const [hover, setHover] = useState<number | null>(null);
-
-  const routes = view.squads
-    // A one-off (出击一趟) is not drawn as a route: the squad marker shows where it goes; its
-    // standing route, if any, still is.
-    .map((s, si) => ({ s, si, route: loopRoute(s) }))
-    .filter((r) => r.route.length > 0);
 
   // The map is the bottom layer: it keeps its scale and pans under the floating controls.
   // It opens centred on the headquarters; when the drawn rectangle grows, what was on screen stays put.
@@ -539,7 +527,7 @@ export function Board() {
 
   const plates = shown.filter((x) => {
     const p = tilePiece(x);
-    if (p?.kind !== 'enemy' || fighting.has(x.i) || x.claimable) return false;
+    if (p?.kind !== 'enemy' || x.claimable) return false;
     return x.i === selectedTile;
   });
 
@@ -660,28 +648,6 @@ export function Board() {
               }),
             )}
 
-            {/* standing routes, dotted on the ground in their squad's colour */}
-            {routes.map(({ s, si, route }) => (
-              <g key={'r' + s.id}>
-                <Dots pts={route.map(iso).map(([x, y]) => [x, y + (si === 0 ? -2 : 2)] as [number, number])} color={SQUAD_HEX[si % SQUAD_HEX.length]!} />
-              </g>
-            ))}
-
-            {/* 连续出击（#187）：小队在外时排上的下一趟，稀疏的点和虚线框出目标格，小队的颜色 */}
-            {view.squads.map((s, si) => {
-                  const q = s.running ? (s.queued ?? []) : [];
-                  const home = view.tiles.find((x) => x.terrain === 'hq')?.i;
-                  if (!q.length || home === undefined) return null;
-                  const color = SQUAD_HEX[si % SQUAD_HEX.length]!;
-                  const last = q[q.length - 1]!;
-                  return (
-                    <g key={'q' + s.id} pointerEvents="none" className="queued-trip">
-                      <Dots pts={[home, ...q].map(iso)} color={color} gap={8} dy={si === 0 ? -2 : 2} />
-                      <Diamond cx={iso(last)[0]} cy={iso(last)[1]} cut={{ kind: 'outline', width: 2, dash: 4 }} color={cssVarName(color)} />
-                    </g>
-                  );
-                })}
-
             {standing}
             {defending?.surge_direction ? <SurgeMarks tile={defending} direction={defending.surge_direction} /> : null}
 
@@ -701,10 +667,8 @@ export function Board() {
               );
             })()}
 
-            {/* squads on the move, fights played back on their tiles (over the marker of the tile
-                looked at: a fight's words must not hide under it) */}
+            {/* squads on the move */}
             <MaskDefs />
-            <FightLayer game={game} view={view} />
             <WalkLayer game={game} view={view} />
           </svg>
           {/* clear lettering over the pixels: the enemies' tag plates,
@@ -1236,7 +1200,7 @@ function Legend({ game, view, lens }: { game: Game; view: View; lens: boolean })
           </Swatch>,
           <Term id="word.warden">{t('board.legend.warden')}</Term>,
         )}
-        {(view.squads.length > 1 || shows(view, 'routes')) &&
+        {view.squads.length > 1 &&
           row(
             <Swatch>
               {[2, 8, 14].map((x) => (

@@ -2,9 +2,8 @@
 
 use idle_engine::client::api::Engine;
 use idle_engine::client::textui;
-use idle_engine::data::{board, hooks};
+use idle_engine::data::hooks;
 use idle_engine::kernel::clock::Timeline;
-use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::registry::{BEATS, COMMANDS, RULES};
 use idle_engine::mech::state::GameState;
@@ -44,7 +43,6 @@ fn beats_keep_their_order() {
         [
             "ledger",
             "stand_up",
-            "return",
             "surge",
             "settle",
             "self_sufficient",
@@ -52,7 +50,6 @@ fn beats_keep_their_order() {
             "standing_rules",
             "publish",
             "specials",
-            "depart",
             "walk",
             "every",
             "unlocks",
@@ -78,24 +75,6 @@ fn rules_keep_their_order() {
     );
 }
 
-/// Unowned tiles with enemies next to the territory, nearest the HQ first.
-fn fronts(s: &GameState) -> Vec<Cell> {
-    let cy = &s.cycle;
-    let mut v: Vec<Cell> = cy
-        .tiles()
-        .filter(|(i, t)| {
-            !cy.is_owned(*i)
-                && t.revealed()
-                && t.passable()
-                && !t.waves.is_empty()
-                && board::neighbors(*i).any(|n| cy.is_owned(n))
-        })
-        .map(|(i, _)| i)
-        .collect();
-    v.sort_by_key(|i| (board::ring(*i), *i));
-    v
-}
-
 /// 一刻一刻地走时钟：结算总有下一次（`next_event` 的 `min` 不落空，展开时会 panic）；一瞬之内
 /// 小队不增不减、顺序不变（“回城”和“出发”各自取一次名单，和原来取一次一样）。
 fn walk(mut s: GameState, hours: i64) {
@@ -113,13 +92,6 @@ fn walk(mut s: GameState, hours: i64) {
         }
         let after: Vec<u32> = s.cycle.squads().map(|q| q.id).collect();
         assert_eq!(before, after, "第 {t} 秒这一刻里小队变了");
-        // 有人出门才有回城、来潮以外的事。
-        if s.cycle.squads().all(|q| q.trip.is_none()) {
-            if let Some(tile) = fronts(&s).first().copied() {
-                let sq = s.cycle.squad_at(0).id;
-                let _ = idle_engine::mech::squads::sortie(&mut s, sq, &[tile], true);
-            }
-        }
     }
     assert!(instants > 10, "只走了 {instants} 刻");
 }
@@ -177,12 +149,6 @@ fn a_rule_that_is_not_awake_does_nothing() {
                 "第 {t} 秒没醒的规章 {} 改了局面",
                 r.id
             );
-        }
-        if s.cycle.squads().all(|q| q.trip.is_none()) {
-            if let Some(tile) = fronts(&s).first().copied() {
-                let sq = s.cycle.squad_at(0).id;
-                let _ = idle_engine::mech::squads::sortie(&mut s, sq, &[tile], true);
-            }
         }
     }
     assert!(asleep > 100 && woke > 10, "{asleep} {woke}");

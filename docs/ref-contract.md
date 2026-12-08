@@ -89,7 +89,7 @@
 
 - 本地化层（`l10n`，不认识任何种类）给一个线程内的开关 `with_refs`。开着时 `l10n::mark(种类, 编号, 名字)` 用三个私用区字符（U+E000、U+E001、U+E002）把名字包起来，里面带着种类和编号；关着时它就是名字本身。标记经得起后面任何 `t!`、`format!`、`join`。
 - 写句子的地方把名字换成提及：`Tag::said()`、`Res::said()`、`SkillDef::said()`、`ReactionDef::said()`、`board::said(格子)`、`Squad::said()`、`District::said()`、`RefKind::X.mark(编号, 名字)`。开关关着时这些和原来的名字一模一样，所以**文字版、日志、评估工具、存档、参考轨迹里的纯文字一个字不变**。
-- 只有 JSON 出口打开开关：`Engine::view_json`、`Engine::json(|e| …)`（网页的 `report`、`trip_battle`、`garrison_options`、`preview_surge`、`preview_sortie`、`routine`、`glossary`、`research_impact` 都走它）、`dry_run_json`、`debug_json`。出口在开关里算好值，写成 JSON，再由 `client::refs::attach` 把每个带标记的字符串换回纯文字、旁边加 `_segs`，标记里的“种类 + 编号”在这里换成完整的引用。出口之外留不下任何标记（测试检查 JSON 里没有剩下的标记）。缓存（敌袭表、整圈预测）在打开开关之前先算好，不会把标记存进去。
+- 只有 JSON 出口打开开关：`Engine::view_json`、`Engine::json(|e| …)`（网页的 `report`、`garrison_options`、`preview_surge`、`routine`、`glossary`、`research_impact` 都走它）、`dry_run_json`、`debug_json`。出口在开关里算好值，写成 JSON，再由 `client::refs::attach` 把每个带标记的字符串换回纯文字、旁边加 `_segs`，标记里的“种类 + 编号”在这里换成完整的引用。出口之外留不下任何标记（测试检查 JSON 里没有剩下的标记）。缓存（敌袭表、整圈预测）在打开开关之前先算好，不会把标记存进去。
 - 存档不存渲染好的句子这条规矩不变：事件是 `Text`（key + 参数），提及存成参数里的 `Arg::Ref {kind, id, shown}`（`RefKind::kept`、`board::mention`、`Squad::mention`、`District::mention`、`GameState::op_mention`）；内容名字本来就存成 `<种类>.<编号>.name` 这个 key（`l10n::name`），渲染时自动当成对那一样东西的提及。存档结构因此变了，`SAVE_VERSION` 38 → 39。
 - 战报日志是例外：它本来就是战斗时写好的文字（留着要回放的战报存在存档里）。要留日志的战斗（`record`）整段在开关里跑，所以存下的日志文字带着标记；读它的地方取 `l10n::plain`（文字版的战报经 JSON 出口；`tests/golden.rs` 的摘要按去掉标记的文字算，所以战斗本身没变时摘要不变）。
 

@@ -241,8 +241,6 @@ export interface HealthView {
   down: boolean;
   /** Seconds until a downed operative stands up by themselves. */
   up_in?: number;
-  /** Out on a trip: `hp` is their health when it is back. */
-  away: boolean;
   heal?: { full: number; reach: number; steps: { hp: number; cost: number }[] };
   /** Tags they carry into the next route fight (maps that carry tags): a medical building on the
    *  route or a heal clears them. */
@@ -382,7 +380,6 @@ export interface TileView {
    * the row it meets there (`muster` read the other way round; engine `HoldView`). */
   holds?: HoldView[];
   enemies: EnemyBrief[][];
-  squads: number[];
   workers?: [number, number];
   former_housing?: boolean;
   /** 邻格联动 this tile's building gets from its neighbours (output change in percent). */
@@ -489,63 +486,6 @@ export interface CustomizeClass {
   traits: TraitView[];
 }
 
-export interface TileResultView {
-  /** 引用：格子。 */
-  tile_ref: Ref;
-  tile: number;
-  outcome: Outcome;
-  report: number | null;
-}
-
-/** One stretch of a trip on its timeline (engine `mech/routes.rs` `Segment`): a walk to a tile (to
- *  its edge when `half`), a fight at the edge of `to` (`fight`, the position stays), or the way home
- *  (no `to`). Game seconds with a fraction. */
-export interface TripSegment {
-  t0: number;
-  t1: number;
-  to?: number;
-  half?: boolean;
-  fight?: boolean;
-}
-
-export interface TripView {
-  /** 引用：掉落的装备，和 `drops` 对齐。 */
-  drops_refs: Ref[];
-  /** The trip as walks and fights in time: the engine's timeline, which the codex files each
-   *  fight's reactions by (at the end of its fight). */
-  segments: TripSegment[];
-  start: number;
-  end: number;
-  outcome: Outcome;
-  walked: number[];
-  results: TileResultView[];
-  loot: Resources;
-  /** Where the squad turned back: the next fight is not a sure win. */
-  stopped: { tile: number; tile_ref: Ref;  outcome: Outcome | null; report: number | null; low_hp: boolean } | null;
-  forced: boolean;
-  patrol: boolean;
-  /** Owned medical buildings passed that healed the squad. */
-  healed_at?: number[];
-  /** 路过: the pass rows of the reaction table that went off on the way, in walking order
-   *  (`id` is the row: its card is `reaction.<id>`). */
-  passed?: PassedView[];
-  /** 暗轨调防：这一趟为了进驻飞地多走的秒数。 */
-  deploy_secs?: number;
-  /** This trip is a one-off (出击一趟), not a lap of the standing route. */
-  once?: boolean;
-  /** 战报诊断 of the fight it stopped at or lost. */
-  diagnosis?: Diagnosis;
-}
-
-/** 路过: one pass row that went off on a trip, and where (engine `client/view.rs` `PassedView`). */
-export interface PassedView {
-  /** 引用：格子；这一行反应。 */
-  tile_ref: Ref;
-  ref: Ref;
-  tile: number;
-  id: string;
-}
-
 export interface SquadView {
   /** 引用：这支小队。 */
   ref: Ref;
@@ -553,70 +493,12 @@ export interface SquadView {
   members: number[];
   /** The six lineup places, slot by slot (`column × 2 + row`, front row 0), with who stands there. */
   cells: (number | null)[];
-  /** 回来后生效: the lineup set while the squad is out, taken up when it is back (`members` is
-   *  the lineup it is out with). */
-  pending?: number[];
-  /** The six places of the lineup held for when it is back, as `cells`. */
-  pending_cells?: (number | null)[];
-  /** 回来后生效的换装: changes to what someone carries held for when the squad is back, in order. */
-  refits?: HeldRefitView[];
   /** 别处给这支小队、它实际带着的，各带来源。 */
   given?: GivenView[];
-  route: number[];
-  running: TripView | null;
-  last: TripView | null;
-  trips: number;
-  deepest: number;
-  force: boolean;
-  /** A hard fight can be ordered now: none ordered yet, a route for the next trip and someone to go
-   *  on it (engine `squads::assault_ready`). */
-  assault: boolean;
-  /** `route` is a one-off (出击一趟): waiting to go, or the trip under way. The standing route, if
-   *  any, is `loop_route` and is taken up again when it is back. */
-  once?: boolean;
-  /** The anchors `route` was set by (`sortie`); the tiles between were filled in by the engine. */
-  anchors?: number[];
-  /** The standing route (循环出击) and its anchors, when `route` is a one-off. */
-  loop_route?: number[];
-  loop_anchors?: number[];
-  /** 出击一趟 waiting for the trip under way to be back: its route. */
-  queued?: number[];
-  /** 收起的环线：依托的地告急，小队撤回待命。 */
-  parked?: number[];
   /** 世界地图上站的格（没走过是总部格，#447）。 */
   at: number;
   /** 在世界地图上走：还要走的路（第一格是现在站的）、走进下一格的时刻、每格几秒。 */
   walk?: { path: number[]; next: number; step_secs: number };
-  /** 在家等: why the squad stays at home with a route to walk (it sets out by itself after). */
-  wait?: WaitView;
-  /** 每小时净产出 of the standing route (its laps run ahead, medicine spent between laps taken off,
-   *  waits for the downed counted in), x100 per resource (scrap, parts, intel, crystal, medicine).
-   *  Absent without a standing route. */
-  net_per_hour?: number[];
-  /** 整圈耗药超标: the medicine above the 用药线 reserve pays for only this many more laps. */
-  med_laps_left?: number;
-}
-
-/** One change to what someone carries held for when a squad is back (engine `HeldRefitView`):
- *  `equip` puts on `item_ref`, `off` takes off what it carries, `fit` puts `op` in the slot. */
-export interface HeldRefitView {
-  host: number;
-  host_ref: Ref;
-  kind: 'equip' | 'off' | 'fit';
-  item_ref?: Ref;
-  op?: number;
-  op_ref?: Ref;
-}
-
-/** Why a squad stays at home (`Squad::wait`): `hurt` someone is below the 用药线 and cannot be
- *  healed now; `down` everybody is down. */
-export interface WaitView {
-  /** 引用：在等的队员。`text` 的分段。 */
-  op_ref?: Ref;
-  text_segs?: Seg[];
-  kind: 'hurt' | 'down';
-  op?: number;
-  text: string;
 }
 
 /** A department (engine/content/departments.json): founded or how far along its condition is. */
@@ -722,7 +604,7 @@ export interface PendingView {
   candidate_ref?: Ref;
   district_ref?: Ref;
   text_segs?: Seg[];
-  kind: 'map' | 'alert' | 'alert_more' | 'claim' | 'candidate' | 'policy' | 'route' | 'defend' | 'defend_more' | 'research' | 'equip';
+  kind: 'map' | 'alert' | 'alert_more' | 'claim' | 'candidate' | 'policy' | 'defend' | 'defend_more' | 'research' | 'equip';
   text: string;
   tile?: number;
   op?: number;
@@ -741,7 +623,7 @@ export interface MatterView {
   squad_ref?: Ref;
   facility_ref?: Ref;
   text_segs?: Seg[];
-  kind: 'alert' | 'claim' | 'candidate' | 'policy' | 'defend' | 'parked' | 'route' | 'research' | 'equip' | 'idle' | 'wall';
+  kind: 'alert' | 'claim' | 'candidate' | 'policy' | 'defend' | 'research' | 'equip' | 'idle';
   /** 短名（紧凑档卡片的标题）。 */
   name: string;
   level: 'urgent' | 'warn' | 'chance';
@@ -938,7 +820,7 @@ export interface GoalWhy {
 
 /** Command groups / view blocks the unlock registry gates (`data::unlocks::System`). */
 export type UnlockSystem =
-  | 'dispatch' | 'routes' | 'squad' | 'claim' | 'build' | 'hire' | 'customize' | 'garrison' | 'policy' | 'priority'
+  | 'dispatch' | 'squad' | 'claim' | 'build' | 'hire' | 'customize' | 'garrison' | 'policy' | 'priority'
   | 'rules' | 'gambits' | 'equipment' | 'research' | 'tasks' | 'armory' | 'dial' | 'counter' | 'retire'
   | 'medicine' | 'med_line' | 'threat' | 'score' | 'power' | 'org_level' | 'codex' | 'layout' | 'craft' | 'district'
   | 'pause' | 'mailbox' | 'missions';
@@ -1189,52 +1071,12 @@ export interface GarrisonOption {
   op: number | null;
   current: boolean;
   busy: string | null;
-  /** Out on a trip with a squad: cannot be stationed until back. */
-  away: boolean;
   held: boolean;
   lost_wave: number | null;
   total_waves: number;
   rounds: number;
   hp_left_pct: number;
   warden_gain: number;
-}
-
-/** One tile of a previewed trip (engine `client/api.rs` `RouteStep`). */
-export interface RouteStep {
-  /** 引用：格子。 */
-  tile_ref: Ref;
-  tile: number;
-  fought: boolean;
-  outcome: Outcome | null;
-  rounds: number;
-  hp_pct?: number;
-  down?: number;
-  healed?: boolean;
-  /** 路过: what the building of ours here gives the squad (the pass rows that go off here). */
-  passed?: PassStep[];
-  /** The fight here is fought with something passing gave (on the party or on a foe). */
-  boosted?: boolean;
-  /** Reactions the fight here is expected to set off. Unknown ones (never in the codex) carry
-   *  no id: `known: false`, `name` is the unknown mark. */
-  reactions?: ReactionHint[];
-  /** Rounds of the fight here that ended with a foe still behind its shield (out of `rounds`). */
-  shield_rounds?: number;
-}
-
-/** 路过: one pass row going off at a station of a previewed trip (engine `PassStep`). */
-export interface PassStep {
-  /** 引用：这一行反应；建筑的类别标签。`effects` 的分段。 */
-  ref: Ref;
-  tag_ref: Ref;
-  effects_segs?: (Seg[] | null)[];
-  id: string;
-  /** Its card: `reaction.<id>`. */
-  /** The building's origin tag. */
-  tag: Tag;
-  /** The state tag given, stacks, to whom (`foe`: one foe of the next fight); absent for rows
-   *  that only do something (heal, bank the loot). */
-  gives?: { tag: Tag; tag_ref: Ref; n: number; to: 'squad' | 'foe' };
-  effects: string[];
 }
 
 /** A reaction a previewed fight is expected to set off (engine `ReactionHint`). */
@@ -1248,63 +1090,6 @@ export interface ReactionHint {
   second?: boolean;
   /** 藏名字的开局里没见过的这一行：白话（不画牌子）。 */
   plain?: string;
-}
-
-/** 出击预演 (`Engine::preview_sortie`): what a `sortie` with these anchors would do now. */
-export interface SortiePreview {
-  /** The order would be accepted. */
-  ok: boolean;
-  /** 派塔：从格子的建筑位随队出门的，回来之前原址那一带赶上几次来潮。 */
-  away?: { id: number; ref?: Ref; name: string; tile: number; tile_ref: Ref; label: string; surges: number }[];
-  error?: string;
-  anchors: number[];
-  repeat: boolean;
-  /** The whole route, the way between the anchors filled in (empty when refused). */
-  route: number[];
-  /** `hp_pct`: the party's health after this tile (整圈连算); absent for tiles never reached. */
-  steps: RouteStep[];
-  outcome: Outcome | null;
-  minutes: number;
-  /** Fixed maps only: the duration in seconds. */
-  seconds?: number;
-  loot: Resources;
-  drops: string[];
-  /** It would turn back in front of this tile (not a sure win there); `outcome` is that fight's. */
-  stopped?: number;
-  /** It would turn back for lack of HP (it wins that fight at full health). */
-  low_hp?: boolean;
-  /** 环线: comes back around to ground of ours, no way back to walk. */
-  closed?: boolean;
-  /** 整圈连算的总评 of the first trip. */
-  verdict?: Verdict;
-  /** The fight it stops at, counted from one. */
-  station?: number;
-  /** The party's health when it is back, percent. */
-  hp_pct: number;
-  /** 在家等: it would stay at home first, and why. */
-  wait?: WaitView;
-  /** Tiles other squads hold against this route (多队互斥), each with who holds it. */
-  locks: { tile: number; tile_ref: Ref;  squad: number; squad_ref: Ref;  }[];
-  /** 循环出击: the route run several laps ahead (整圈连算). */
-  laps?: LapsPreview;
-  /** 战报诊断 of the fight the trip stops at or loses. */
-  diagnosis?: Diagnosis;
-}
-
-/** The old name, kept for the screens that only read a trip's preview. */
-export type RoutePreview = SortiePreview;
-
-export type Verdict = 'clear' | 'losses' | 'wall' | 'low_hp' | 'lost';
-
-/** A standing route run several laps ahead (`SortiePreview.laps`). */
-export interface LapsPreview {
-  laps: { verdict: Verdict; station?: number; tile?: number; hp_pct: number; down: number; secs: number; loot: Resources; med?: number }[];
-  /** The last lap came back exactly as the one before: it keeps going. */
-  steady: boolean;
-  /** 每小时净产出 over the laps, x100 per resource (as `SquadView.net_per_hour`). */
-  per_hour: number[];
-  /** 整圈耗药超标: laps the medicine still pays for. */
-  med_laps_left?: number;
 }
 
 // ---- mech/battle.rs ----

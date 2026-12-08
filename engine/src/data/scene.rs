@@ -160,18 +160,10 @@ fn is_zero(n: &u32) -> bool {
     *n == 0
 }
 
-/// 一支小队：循环出击的锚点（按走的顺序，中间的格子由引擎补，`Command::Sortie`）。
+/// 一支小队（写几个就有几支；谁在队里由 `crew` 的 `squad` 定）。
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct SquadSpec {
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub anchors: Vec<TileRef>,
-    /// 换人（`Command::SetSquad`）：名单上第几个人（从 0 数，按名单顺序：`crew` 在前、`recruits`
-    /// 在后），在设好路线以后发。小队这时在外，就排成“回来后生效”（`Squad::pending`）；在家就是
-    /// 直接换。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub pending: Option<Vec<usize>>,
-}
+pub struct SquadSpec {}
 
 /// 用药线。
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

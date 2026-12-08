@@ -13,7 +13,7 @@ use idle_engine::kernel::entity::{EntityId, Place};
 use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::query::Built;
 use idle_engine::mech::state::GameState;
-use idle_engine::mech::state::{Terrain, Trip};
+use idle_engine::mech::state::Terrain;
 use idle_engine::mech::{bus, timed};
 
 /// The clock reaching `t`: the event the clock sends at every instant (`mech::bus::emit`).
@@ -32,7 +32,6 @@ struct Board {
     e: Engine,
     /// Three owned city tiles with nothing built.
     tiles: [Cell; 3],
-    squad: u32,
     /// The first squad's first two members.
     ops: [u32; 2],
 }
@@ -61,7 +60,6 @@ fn setup() -> Board {
     Board {
         e,
         tiles: [city[0], city[1], city[2]],
-        squad,
         ops: [members[0], members[1]],
     }
 }
@@ -116,7 +114,6 @@ fn two_operatives_change_places_on_the_beat() {
     assert_eq!((at(&b.e, b.ops[0]), at(&b.e, b.ops[1])), (p0, p1));
     // On it.
     b.e.advance(first_beat());
-    assert!(b.e.state.cycle.squad(b.squad).unwrap().trip.is_none());
     assert_eq!((at(&b.e, b.ops[0]), at(&b.e, b.ops[1])), (p1, p0));
     // And back on the next one.
     b.e.advance(first_beat() + EVERY);
@@ -176,27 +173,6 @@ fn a_tile_in_alert_keeps_its_building() {
 }
 
 #[test]
-fn a_squad_out_fighting_keeps_its_lineup() {
-    let mut b = setup();
-    twin(&mut b.e, b.ops[0]);
-    twin(&mut b.e, b.ops[1]);
-    b.e.state.cycle.build(b.tiles[0], METRONOME);
-    let (p0, p1) = (at(&b.e, b.ops[0]), at(&b.e, b.ops[1]));
-    let trip: Trip = serde_json::from_value(serde_json::json!({
-        "start": T0, "end": T0 + 7200, "results": [], "walked": [],
-        "outcome": "victory", "loot": {}
-    }))
-    .unwrap();
-    b.e.state.cycle.squad_mut(b.squad).unwrap().trip = Some(trip);
-    clock(&mut b.e.state, first_beat());
-    assert_eq!((at(&b.e, b.ops[0]), at(&b.e, b.ops[1])), (p0, p1));
-    // Home again, the same beat exchanges them.
-    b.e.state.cycle.squad_mut(b.squad).unwrap().trip = None;
-    clock(&mut b.e.state, first_beat());
-    assert_eq!((at(&b.e, b.ops[0]), at(&b.e, b.ops[1])), (p1, p0));
-}
-
-#[test]
 fn a_long_absence_equals_second_by_second() {
     let start = || {
         let mut b = setup();
@@ -215,12 +191,10 @@ fn a_long_absence_equals_second_by_second() {
         steps.e.advance(t);
     }
     assert_eq!(once.e.save(), steps.e.save());
-    if once.e.state.cycle.squad(once.squad).unwrap().trip.is_none() {
-        assert_eq!(
-            (at(&once.e, once.ops[0]), at(&once.e, once.ops[1])),
-            (p1, p0)
-        );
-    }
+    assert_eq!(
+        (at(&once.e, once.ops[0]), at(&once.e, once.ops[1])),
+        (p1, p0)
+    );
 }
 
 #[test]

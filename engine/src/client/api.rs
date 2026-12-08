@@ -26,15 +26,9 @@ struct TideCache {
     run: Option<sim::TideRun>,
 }
 
-struct LapsCache {
-    key: (u64, u32, i64, u32),
-    laps: std::collections::BTreeMap<u32, LapsPreview>,
-}
-
 pub struct Engine {
     pub state: GameState,
     tide: Option<TideCache>,
-    laps: Option<LapsCache>,
     /// 分几帧算的预报（#354，`tide_work`）：命令之后网页先拿上一张预报画，这份算完再换上。
     tide_job: Option<sim::TideJob>,
 }
@@ -81,48 +75,12 @@ pub struct GarrisonOption {
     pub op_ref: Option<crate::client::refs::Ref>,
     pub current: bool,
     pub busy: Option<String>,
-    /// Out on a trip with a squad: cannot be stationed until back (`roster::home`).
-    pub away: bool,
     pub held: bool,
     pub lost_wave: Option<u8>,
     pub total_waves: u8,
     pub rounds: u32,
     pub hp_left_pct: i32,
     pub warden_gain: i32,
-}
-
-#[derive(Serialize)]
-pub struct RouteStep {
-    pub tile: Cell,
-    /// 引用：格子。
-    pub tile_ref: crate::client::refs::Ref,
-    pub fought: bool,
-    pub outcome: Option<crate::mech::battle::report::Outcome>,
-    pub rounds: u32,
-    /// The party's health after this tile, percent (整圈连算: wounds carry on); absent for the
-    /// tiles the squad never reaches.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub hp_pct: Option<i32>,
-    /// How many of the party are down after this tile.
-    #[serde(skip_serializing_if = "is_zero_u32")]
-    pub down: u32,
-    /// A medical building of ours healed the party here.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub healed: bool,
-    /// 路过: what the building of ours here gave the squad (the pass rows that go off here).
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub passed: Vec<PassStep>,
-    /// The fight here is fought with something passing gave (on the party or on a foe).
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub boosted: bool,
-    /// Reactions the fight here is expected to set off, in the order they first go off. One
-    /// never recorded in the codex says only that it is unknown.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub reactions: Vec<ReactionHint>,
-    /// Rounds of the fight here that ended with a foe still behind its shield (预演里“护盾撑过的
-    /// 回合”), out of `rounds`.
-    #[serde(skip_serializing_if = "is_zero_u32")]
-    pub shield_rounds: u32,
 }
 
 /// 战报诊断：这一仗卡在哪一项上（机制层 `BattleReport::trouble` 归纳的，这里只翻成话）。
@@ -228,34 +186,6 @@ impl Diagnosis {
     }
 }
 
-/// 路过: one pass row going off at a station of a previewed trip.
-#[derive(Serialize, Clone, Debug)]
-pub struct PassStep {
-    /// The reaction row id; its glossary card is `term`.
-    pub id: String,
-    /// 引用：这一行反应。
-    pub r#ref: crate::client::refs::Ref,
-    /// The building's origin tag that meets the squad.
-    pub tag: String,
-    /// 引用：建筑的类别标签。
-    pub tag_ref: crate::client::refs::Ref,
-    /// The state tag it gives, how many stacks, to whom (`squad` or `foe`: one foe of the next
-    /// fight); absent for a row that only does something (heals, banks the loot).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub gives: Option<GiftView>,
-    /// What it does, with today's numbers (the glossary's effects of the row).
-    pub effects: Vec<String>,
-}
-
-#[derive(Serialize, Clone, Debug)]
-pub struct GiftView {
-    pub tag: String,
-    /// 引用：给的标签。
-    pub tag_ref: crate::client::refs::Ref,
-    pub n: i32,
-    pub to: crate::data::GiftTo,
-}
-
 /// A reaction a previewed fight is expected to set off. Rows the codex has recorded give their
 /// id and reference; one never recorded has neither (`known: false`), so
 /// the preview does not tell which row it is.
@@ -281,9 +211,6 @@ fn is_zero_u32(n: &u32) -> bool {
     *n == 0
 }
 
-/// 整圈连算的类型在机制层（`mech/preview.rs`），这里留原来的路径。
-pub use crate::mech::preview::{Lap, LapsPreview, Verdict};
-
 /// 小地图走路预演（`Engine::preview_walk`）：点了 `cell` 以后小队一格一格走过哪几格，在哪一格
 /// 挨上敌人停下开打。走不过去时 `ok` 是 false、`path` 是空的。
 #[derive(Serialize)]
@@ -300,127 +227,6 @@ pub struct WalkPreview {
     /// 每走一格以后各组站的格子（按组的先后）；图上没有会走的敌人时是空的。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub foes: Vec<Vec<Cell>>,
-}
-
-/// 出击预演 (`Engine::preview_sortie`): what `Command::Sortie` with these anchors would do now.
-#[derive(Serialize)]
-pub struct SortiePreview {
-    /// The order would be accepted.
-    pub ok: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
-    pub anchors: Vec<Cell>,
-    pub repeat: bool,
-    /// The whole route, the way between the anchors filled in (empty when refused).
-    pub route: Vec<Cell>,
-    /// Every tile of the route with what happens there on the first trip.
-    pub steps: Vec<RouteStep>,
-    pub outcome: Option<crate::mech::battle::report::Outcome>,
-    pub minutes: i64,
-    /// The duration in seconds, on a fixed map only (its pace counts in seconds).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub seconds: Option<i64>,
-    pub loot: Resources,
-    pub drops: Vec<String>,
-    /// The trip would turn back in front of this tile (not a sure win there), fighting nothing
-    /// past it; `outcome` then says how the turned-down fight would end.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub stopped: Option<Cell>,
-    /// It would turn back for lack of HP (it wins that fight at full health).
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub low_hp: bool,
-    /// 环线: it comes back around to ground of ours, walked whole, with no way back to walk.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub closed: bool,
-    /// 整圈连算的总评 of the first trip; absent when the order is refused.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub verdict: Option<Verdict>,
-    /// The fight it stops at, counted from one along the route.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub station: Option<u32>,
-    /// The party's health when it is back, percent.
-    pub hp_pct: i32,
-    /// 在家等: it would stay at home first, and why (then sets out by itself).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub wait: Option<view::WaitView>,
-    /// Tiles other squads hold against this route (多队互斥), each with who holds it.
-    pub locks: Vec<LockView>,
-    /// 循环出击: the route run several laps ahead (整圈连算).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub laps: Option<LapsPreview>,
-    /// 战报诊断 of the fight the trip stops at or loses (阶段 6).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub diagnosis: Option<Diagnosis>,
-    /// 派塔：出门的这一趟里从格子的建筑位走的（原位留着），各自回来之前那一带会赶上几次来潮
-    /// （`preview::away_surges`）。没有就不输出。
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub away: Vec<AwayView>,
-}
-
-/// 派塔：一座随队出门的建筑，原位在哪一格，它回来之前那一带赶上几次来潮。
-#[derive(Serialize, Clone, Debug, PartialEq)]
-pub struct AwayView {
-    pub id: u32,
-    /// 引用：它的种类。
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub r#ref: Option<refs::Ref>,
-    pub name: String,
-    pub tile: Cell,
-    /// 引用：原位那一格。
-    pub tile_ref: refs::Ref,
-    pub label: String,
-    pub surges: u32,
-}
-
-/// A tile another squad's route holds (`routes::locks`).
-#[derive(Serialize)]
-pub struct LockView {
-    pub tile: Cell,
-    /// 引用：格子。
-    pub tile_ref: crate::client::refs::Ref,
-    pub squad: u32,
-    /// 引用：占着它的小队。
-    pub squad_ref: crate::client::refs::Ref,
-}
-
-/// 路过: a pass row as a previewed station shows it.
-fn pass_step(id: &str) -> Option<PassStep> {
-    let r = crate::data::content().reaction(id)?;
-    let crate::data::ReactionRow::Pass(p) = &r.row else {
-        return None;
-    };
-    Some(PassStep {
-        id: r.id.clone(),
-        r#ref: refs::of(RefKind::Reaction, &r.id),
-        tag_ref: refs::of(RefKind::Tag, p.tag.id()),
-        tag: p.tag.id().to_string(),
-        gives: p.give.map(|g| GiftView {
-            tag: g.tag.id().to_string(),
-            tag_ref: refs::of(RefKind::Tag, g.tag.id()),
-            n: g.n,
-            to: g.to,
-        }),
-        effects: crate::client::glossary::pass_effects(p),
-    })
-}
-
-/// 战报诊断 of a trip: the fight it turned down in front of; else the first fight it lost; else
-/// the first it won the hard way (`BattleReport::trouble` only reads those).
-pub fn trip_diagnosis(
-    state: &crate::mech::state::GameState,
-    trip: &crate::mech::state::Trip,
-) -> Option<Diagnosis> {
-    if let Some(t) = trip.stopped_at {
-        return trip
-            .stop_trouble
-            .as_ref()
-            .map(|x| Diagnosis::of(state, t, x));
-    }
-    let lost = trip.results.iter().find(|r| {
-        r.outcome != crate::mech::battle::report::Outcome::Victory && r.trouble.is_some()
-    });
-    lost.or_else(|| trip.results.iter().find(|r| r.trouble.is_some()))
-        .and_then(|r| r.trouble.as_ref().map(|x| Diagnosis::of(state, r.tile, x)))
 }
 
 /// A reaction a previewed fight sets off: named once the codex has it, otherwise only unknown.
@@ -474,7 +280,6 @@ impl Engine {
         Engine {
             state: sim::new_game_with(seed, now, device, start),
             tide: None,
-            laps: None,
             tide_job: None,
         }
     }
@@ -496,7 +301,6 @@ impl Engine {
         Engine {
             state,
             tide: None,
-            laps: None,
             tide_job: None,
         }
     }
@@ -626,32 +430,10 @@ impl Engine {
         true
     }
 
-    /// Every squad's standing route run ahead (`preview::laps`), kept while nothing moved.
-    pub fn squad_laps(&mut self) -> &std::collections::BTreeMap<u32, LapsPreview> {
-        let _here = self.state.here();
-        let trips = self.state.cycle.squads().map(|s| s.trips).sum::<u32>();
-        let (r, n, m) = self.tide_key();
-        let key = (r, n, m, trips);
-        if self.laps.as_ref().map(|c| c.key) != Some(key) {
-            let laps = if self.state.cycle.phase != Phase::Active {
-                Default::default()
-            } else {
-                self.state
-                    .cycle
-                    .squads()
-                    .filter_map(|s| preview::laps(&self.state, s.id, None).map(|l| (s.id, l)))
-                    .collect()
-            };
-            self.laps = Some(LapsCache { key, laps });
-        }
-        &self.laps.as_ref().unwrap().laps
-    }
-
     pub fn view(&mut self) -> view::View {
         let _here = self.state.here();
         let tide = self.tide().to_vec();
-        let laps = self.squad_laps().clone();
-        view::build(&self.state, &tide, &laps)
+        view::build(&self.state, &tide)
     }
 
     /// 本局套路（`client::routine`）：不进视图，网页和文字版另取。
@@ -678,7 +460,6 @@ impl Engine {
         let _here = self.state.here();
         // The caches are filled outside the marked build, so nothing marked is kept in them.
         let _ = self.tide();
-        let _ = self.squad_laps();
         let view = crate::l10n::with_refs(|| self.view());
         refs::finish(&self.state, &view)
     }
@@ -699,10 +480,8 @@ impl Engine {
             .and_then(|c| c.run.as_ref())
             .map(|r| r.entries.iter().filter(|e| e.t > now).cloned().collect())
             .unwrap_or_default();
-        let _ = self.squad_laps();
         let view = crate::l10n::with_refs(|| {
-            let laps = self.squad_laps().clone();
-            let mut v = view::build(&self.state, &stale, &laps);
+            let mut v = view::build(&self.state, &stale);
             v.tide_pending = true;
             v
         });
@@ -885,7 +664,6 @@ impl Engine {
                         op_ref: None,
                         current: current.is_none(),
                         busy: None,
-                        away: false,
                         held: g.held,
                         lost_wave: g.lost_wave,
                         total_waves: g.total_waves,
@@ -894,16 +672,12 @@ impl Engine {
                         warden_gain: g.warden_gain,
                     };
                 };
-                let away = crate::mech::routes::out_with(&self.state, o.id.0);
                 let busy = match cy.post(o) {
                     Post::Idle => None,
                     Post::Garrison { tile: t } if t == tile => None,
                     Post::Garrison { tile: t } => {
                         Some(t!("view.garrison.busy_garrison", tile = board::said(t)))
                     }
-                    Post::Squad { squad } if away.is_some() => cy
-                        .squad(squad)
-                        .map(|s| t!("view.garrison.busy_away", squad = s.said())),
                     Post::Squad { squad } => cy
                         .squad(squad)
                         .map(|s| t!("view.garrison.busy_squad", squad = s.said())),
@@ -917,7 +691,6 @@ impl Engine {
                     op_ref: Some(refs::get(&self.state, RefKind::Op, o.id.0)),
                     current: current == Some(o.id.0),
                     busy,
-                    away: away.is_some(),
                     held: g.held,
                     lost_wave: g.lost_wave,
                     total_waves: g.total_waves,
@@ -942,12 +715,6 @@ impl Engine {
             .iter()
             .find(|(i, _)| *i == id)
             .map(|(_, r)| r)
-    }
-
-    /// Replay a fight from a squad's running or last trip with the full cause-chain log.
-    pub fn trip_battle(&self, squad: u32, tile: Cell) -> Option<BattleReport> {
-        let _here = self.state.here();
-        crate::mech::routes::replay(&self.state, squad, tile)
     }
 
     /// 小地图走路预演：现在下 `mission_walk { cell }`（还没进门时是从 `cell` 这个入口进门）会走过
@@ -1007,120 +774,6 @@ impl Engine {
         };
         let mut sk = sk.clone();
         crate::mech::skirmish::go_reporting(&self.state, &mut sk, cell).unwrap_or_default()
-    }
-
-    /// 出击预演: what `Command::Sortie { squad, anchors, repeat }` would do if given now: the
-    /// filled-in route, each tile of the first trip, whether it closes, whether it would wait at
-    /// home first, what other squads hold, and for a standing route the laps run ahead.
-    pub fn preview_sortie(&self, squad: u32, anchors: &[Cell], repeat: bool) -> SortiePreview {
-        let _here = self.state.here();
-        let f = preview::sortie(&self.state, squad, anchors, repeat);
-        let cy = &self.state.cycle;
-        let locks = f
-            .locks
-            .iter()
-            .map(|&(tile, by)| LockView {
-                tile,
-                tile_ref: refs::of(RefKind::Tile, tile),
-                squad_ref: refs::get(&self.state, RefKind::Squad, by),
-                squad: by,
-            })
-            .collect();
-        let mut out = SortiePreview {
-            ok: f.error.is_none(),
-            error: f.error,
-            anchors: anchors.to_vec(),
-            repeat,
-            route: f.route.clone(),
-            steps: vec![],
-            outcome: None,
-            minutes: 0,
-            seconds: None,
-            loot: Resources::default(),
-            drops: vec![],
-            stopped: None,
-            low_hp: false,
-            closed: false,
-            verdict: None,
-            station: None,
-            hp_pct: 0,
-            wait: f.wait.as_ref().map(|w| view::wait_view(&self.state, w)),
-            locks,
-            laps: f.laps,
-            diagnosis: None,
-            away: f
-                .away
-                .iter()
-                .map(|a| AwayView {
-                    id: a.id,
-                    r#ref: cy.fighter(a.id).and_then(|e| refs::of_def(&e.def)),
-                    name: cy
-                        .fighter(a.id)
-                        .map(|e| crate::mech::unit::name(e).render())
-                        .unwrap_or_default(),
-                    tile: a.tile,
-                    tile_ref: refs::of(RefKind::Tile, a.tile),
-                    label: board::label(a.tile),
-                    surges: a.surges,
-                })
-                .collect(),
-        };
-        let Some(trip) = f.trip else {
-            return out;
-        };
-        out.steps = f
-            .route
-            .iter()
-            .map(|&tile| {
-                let r = trip.results.iter().find(|r| r.tile == tile);
-                let st = trip.chain.iter().find(|s| s.tile == tile);
-                RouteStep {
-                    tile,
-                    tile_ref: refs::of(RefKind::Tile, tile),
-
-                    fought: r.is_some(),
-                    outcome: r.map(|r| r.outcome),
-                    rounds: r.map(|r| r.rounds).unwrap_or(0),
-                    hp_pct: st.map(|s| s.hp_pct),
-                    down: st.map(|s| s.down).unwrap_or(0),
-                    healed: st.is_some_and(|s| s.healed),
-                    passed: st
-                        .map(|s| s.passed.iter().filter_map(|id| pass_step(id)).collect())
-                        .unwrap_or_default(),
-                    boosted: st.is_some_and(|s| s.boosted),
-                    reactions: st
-                        .map(|s| {
-                            s.reactions
-                                .iter()
-                                .map(|(id, n)| reaction_hint(&self.state, id, *n))
-                                .collect()
-                        })
-                        .unwrap_or_default(),
-                    shield_rounds: match (r, trip.stopped_at) {
-                        (Some(r), _) => r.shields.rounds,
-                        (None, Some(t)) if t == tile => trip.stop_shields.rounds,
-                        _ => 0,
-                    },
-                }
-            })
-            .collect();
-        let (v, station, hp_pct, _) = preview::verdict(&trip);
-        out.verdict = Some(v);
-        out.station = station;
-        out.hp_pct = hp_pct;
-        out.outcome = Some(match trip.stopped_at {
-            Some(_) => trip.stop_outcome.unwrap_or(trip.outcome),
-            None => trip.outcome,
-        });
-        out.minutes = (trip.end - trip.start + 59) / 60;
-        out.seconds = cy.map.is_some().then_some(trip.end - trip.start);
-        out.diagnosis = trip_diagnosis(&self.state, &trip);
-        out.loot = trip.loot;
-        out.drops = trip.drops;
-        out.stopped = trip.stopped_at;
-        out.low_hp = trip.stop_hp;
-        out.closed = trip.closed;
-        out
     }
 
     /// 角色定义 `def` 的人物页（#378，`view::char_sheet`），JSON（不是角色是 `null`）。
@@ -1194,78 +847,6 @@ mod tests {
         assert!(militia.get("op_ref").is_none());
         for row in rows.iter().filter(|row| !row["op"].is_null()) {
             assert_eq!(row["op_ref"]["id"], row["op"].to_string());
-        }
-    }
-
-    #[test]
-    fn laps_ahead_start_with_the_lap_the_route_preview_shows() {
-        let mut e = started();
-        let v = e.view();
-        let sq = v.squads[0].id;
-        assert!(
-            preview::laps(&e.state, sq, None).is_none(),
-            "no standing route yet"
-        );
-        let route: Vec<Cell> = v
-            .tiles
-            .iter()
-            .filter(|t| t.revealed && !t.owned && t.terrain != "barrier")
-            .map(|t| vec![t.i])
-            .find(|r| e.preview_sortie(sq, r, true).ok)
-            .expect("a tile to walk to");
-        let before = e.save();
-        let one = e.preview_sortie(sq, &route, true);
-        let laps = one.laps.clone().expect("laps of a drawn route");
-        assert_eq!(e.save(), before, "previews leave the game alone");
-        // The first lap run ahead is the lap the route preview shows.
-        assert_eq!(Some(laps.laps[0].verdict), one.verdict);
-        assert_eq!(laps.laps[0].hp_pct, one.hp_pct);
-        assert_eq!(laps.laps[0].station, one.station);
-        assert!(laps.laps.len() <= crate::data::balance().lap_preview as usize);
-        // Every tile reached carries the health after it.
-        assert!(one.steps.iter().any(|s| s.hp_pct.is_some()));
-        // Steady means: went through, and came back as the lap before did.
-        if laps.steady {
-            let n = laps.laps.len();
-            assert!(n >= 2);
-            assert_eq!(laps.laps[n - 1].verdict, Verdict::Clear);
-            assert_eq!(laps.laps[n - 1].hp_pct, laps.laps[n - 2].hp_pct);
-        }
-        // Taken up for real, the squad's own laps are the same ones.
-        crate::mech::squads::sortie(&mut e.state, sq, &route, true).unwrap();
-        let own = preview::laps(&e.state, sq, None).expect("a standing route");
-        assert_eq!(own.laps[0].verdict, laps.laps[0].verdict);
-        assert_eq!(own.laps[0].hp_pct, laps.laps[0].hp_pct);
-    }
-
-    #[test]
-    fn trip_replay_matches_result() {
-        let mut e = started();
-        let start = e.state.time;
-        // Give squad 1 a short route into the fog edge if one validates.
-        let v = e.view();
-        let sq = v.squads[0].id;
-        let targets: Vec<Cell> = v
-            .tiles
-            .iter()
-            .filter(|t| t.revealed && !t.owned && t.terrain != "barrier")
-            .map(|t| t.i)
-            .collect();
-        let mut set = false;
-        for t in targets {
-            if crate::mech::squads::sortie(&mut e.state, sq, &vec![t], true).is_ok() {
-                set = true;
-                break;
-            }
-        }
-        assert!(set);
-        e.advance(start + 60);
-        let s = e.state.cycle.squad(sq).unwrap();
-        let trip = s.trip.as_ref().or(s.last.as_ref()).unwrap().clone();
-        if let Some(r) = trip.results.first() {
-            let replay = e.trip_battle(sq, r.tile).unwrap();
-            assert_eq!(replay.outcome, r.outcome);
-            assert!(!replay.log.is_empty());
         }
     }
 }

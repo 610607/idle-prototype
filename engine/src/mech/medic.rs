@@ -1,15 +1,12 @@
 //! 血量和医疗（docs/design-v2-stage3.md S4，docs/design-v2-combat.md“血量、医疗和复活”）。
 //!
 //! 队员的血量留在“可出战”数据块（`state::Fighter`）上：缺多少血，倒没倒下，倒下的读条到几点。
-//! 每场战斗用它开打、打完写回：路线在出发时把整趟打完（`routes::plan_trip`），每人回来时的血量
-//! 记在这一趟上（`Trip::hp`），回城时写回；守城和反击当场写回（[`after_battle`]）。
+//! 每场战斗用它开打、打完写回：小地图回家时写回（[`commit_hp`]），守城和反击当场写回（[`after_battle`]）。
 //!
-//! 站起来有三种办法：治疗（[`heal`]，花医疗）；路线经过自己领地上的医疗建筑（反应表的路过行，
-//! [`route_heal`]，不花医疗）；回城后读条（[`stand_up`]）。在家休养（[`rest`]）每小时回一点血。用药线（[`med_line`]）是一条常设规则：在家、血量
+//! 站起来有两种办法：治疗（[`heal`]，花医疗）；回家后读条（[`stand_up`]）。在家休养（[`rest`]）每小时回一点血。用药线（[`med_line`]）是一条常设规则：在家、血量
 //! 低于线的人自动治满，医疗不会因此低于保留线。
 
 use crate::data::{balance, Res, ResRole};
-use crate::kernel::geom::Cell;
 use crate::mech::battle::report::{BattleInput, BattleKind, BattleReport, UnitSpec};
 use crate::mech::state::{Cycle, EventKind, GameState, Hurt, Operative, Trace};
 use crate::mech::unit;
@@ -35,7 +32,7 @@ pub fn command(
 }
 
 /// An operative's max HP in a route fight: derived stats, then doctrines and the armory (the
-/// same steps `routes::route_battle` takes). Missing HP and every heal are measured against it.
+/// same steps `party::join` takes). Missing HP and every heal are measured against it.
 pub fn max_hp(state: &GameState, op: &Operative) -> i32 {
     let mut input = BattleInput {
         kind: BattleKind::Route,
@@ -76,24 +73,14 @@ pub fn hp_of(h: &Hurt, max: i32) -> i32 {
     }
 }
 
-/// Where an operative's health lives now: on the trip they are out on (their health when it is
-/// back), or at home on the fighter block.
-fn away_trip(cy: &Cycle, id: u32) -> Option<usize> {
-    let squad = cy.squad_of(cy.fighter(id)?)?;
-    cy.squads()
-        .position(|s| s.id == squad && s.trip.as_ref().is_some_and(|t| t.hp.contains_key(&id)))
-}
-
 /// An operative's health as the player sees it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Health {
     pub hp: i32,
     pub max: i32,
     pub down: bool,
-    /// When a downed operative stands up by themselves (none while still out on the trip).
+    /// When a downed operative stands up by themselves.
     pub up_at: Option<i64>,
-    /// Out on a trip: `hp` is their health when it is back.
-    pub away: bool,
     /// Lingering tags they carry into the next route fight (`Fighter::tags`).
     pub tags: Vec<(crate::data::Tag, i32)>,
 }
@@ -108,56 +95,34 @@ impl Health {
     }
 }
 
-fn record(state: &GameState, id: u32) -> Option<(Hurt, bool)> {
-    let cy = &state.cycle;
-    let op = cy.fighter(id)?;
-    if let Some(si) = away_trip(cy, id) {
-        let t = cy.squad_at(si).trip.as_ref().unwrap();
-        return Some((t.hp[&id].clone(), true));
-    }
-    let f = op.fighter();
-    Some((
-        Hurt {
-            damage: f.damage,
-            down: f.down,
-            tags: f.tags.clone(),
-        },
-        false,
-    ))
+fn record(state: &GameState, id: u32) -> Option<Hurt> {
+    let f = state.cycle.fighter(id)?.fighter();
+    Some(Hurt {
+        damage: f.damage,
+        down: f.down,
+        tags: f.tags.clone(),
+    })
 }
 
 pub fn health(state: &GameState, id: u32) -> Option<Health> {
     let op = state.cycle.fighter(id)?;
     let max = max_hp(state, op);
-    let (h, away) = record(state, id)?;
+    let h = record(state, id)?;
     let f = op.fighter();
     Some(Health {
         hp: hp_of(&h, max),
         max,
         down: h.down,
-        up_at: (!away && f.down && f.up_at > 0).then_some(f.up_at),
-        away,
+        up_at: (f.down && f.up_at > 0).then_some(f.up_at),
         tags: h.tags,
     })
 }
 
-/// Write a healed health record. Out on a trip, it is their health when it is back; the fighter
-/// block (where they set out from) gets at least as healthy too, so a heal is not lost when the
-/// trip is called off (a new route or lineup restarts it from the fighter block).
+/// Write a healed health record on the fighter block.
 fn set_record(state: &mut GameState, id: u32, h: Hurt) {
-    let away = away_trip(&state.cycle, id);
-    if let Some(si) = away {
-        if let Some(t) = state.cycle.squad_at_mut(si).trip.as_mut() {
-            t.hp.insert(id, h.clone());
-        }
-    }
     if let Some(op) = state.cycle.fighter_mut(id) {
         let f = op.fighter_mut();
-        if away.is_some() {
-            f.damage = f.damage.min(h.damage);
-        } else {
-            f.damage = h.damage;
-        }
+        f.damage = h.damage;
         f.down = h.down;
         if !h.down {
             f.up_at = 0;
@@ -333,7 +298,7 @@ pub fn heal_all_order(state: &GameState, squad: Option<u32>) -> Vec<u32> {
         })
         .filter_map(|o| {
             let h = health(state, o.id.0)?;
-            (!h.full() && !h.away).then(|| (!h.down, std::cmp::Reverse(h.missing_bp()), o.id.0))
+            (!h.full()).then(|| (!h.down, std::cmp::Reverse(h.missing_bp()), o.id.0))
         })
         .collect();
     hurt.sort();
@@ -443,11 +408,6 @@ pub fn after_battle(state: &mut GameState, report: &BattleReport) {
             op.fighter_mut().damage = (u.max_hp - u.hp).max(0);
         }
     }
-}
-
-/// A trip is back: its members keep the health it left them; the downed start their timer.
-pub fn commit(state: &mut GameState, squad: u32, trip: &crate::mech::state::Trip) {
-    commit_hp(state, squad, &trip.hp, trip.end);
 }
 
 /// 小队带着 `hp` 这些伤回来（出门一趟、进一格小地图）：倒下的从 `end` 起开始起身计时。
@@ -563,64 +523,15 @@ pub fn rest(state: &mut GameState) {
     if bp <= 0 {
         return;
     }
-    // At home, or out on a trip that fights nothing (walking their own ground counts as rest).
-    let ids: Vec<(u32, Option<usize>)> = state
-        .cycle
-        .fighters()
-        .map(|o| (o.id.0, away_trip(&state.cycle, o.id.0)))
-        .filter(|(_, away)| {
-            away.is_none_or(|si| {
-                state
-                    .cycle
-                    .squad_at(si)
-                    .trip
-                    .as_ref()
-                    .is_some_and(|t| t.results.is_empty())
-            })
-        })
-        .collect();
-    for (id, away) in ids {
+    let ids: Vec<u32> = state.cycle.fighters().map(|o| o.id.0).collect();
+    for id in ids {
         let max = max_hp(state, state.cycle.fighter(id).unwrap());
         let gain = ((max as i64 * bp / 10_000) as i32).max(1);
-        if let Some(si) = away {
-            let h = state
-                .cycle
-                .squad_at_mut(si)
-                .trip
-                .as_mut()
-                .and_then(|t| t.hp.get_mut(&id));
-            if let Some(h) = h.filter(|h| !h.down) {
-                h.damage = (h.damage - gain).max(0);
-            }
-        }
         let f = state.cycle.fighter_mut(id).unwrap().fighter_mut();
         if !f.down {
             f.damage = (f.damage - gain).max(0);
         }
     }
-}
-
-// ---------------------------------------------------------------------------
-// Medical buildings on the way
-
-/// How much a route passing `tile` heals, in basis points of max HP: what the pass rows of the
-/// reaction table (`mech::reactions::pass_rows`) the building there meets heal (an owned tile
-/// not in alert). Whether that building is the one of its kind the trip meets is
-/// `mech::reactions::passes`.
-pub fn route_heal(cy: &Cycle, tile: Cell) -> Option<i32> {
-    use crate::data::sentence::Outcome;
-    let bp: i32 = crate::mech::reactions::pass_rows(cy, tile)
-        .filter_map(|r| match &r.row {
-            crate::data::ReactionRow::Pass(p) => Some(p.then.iter()),
-            _ => None,
-        })
-        .flatten()
-        .map(|o| match o {
-            Outcome::Heal { bp, .. } => *bp,
-            _ => 0,
-        })
-        .sum();
-    (bp > 0).then_some(bp)
 }
 
 // ---------------------------------------------------------------------------
@@ -666,7 +577,7 @@ fn below_line(state: &GameState) -> Vec<(u32, i64)> {
         .filter(|o| state.cycle.post(o) != crate::mech::query::Post::Idle)
         .filter_map(|o| {
             let h = health(state, o.id.0)?;
-            (!h.away && !h.down && (h.hp as i64) * 100 < below * h.max as i64)
+            (!h.down && (h.hp as i64) * 100 < below * h.max as i64)
                 .then(|| (o.id.0, cost_to(&h, h.max)))
         })
         .collect()

@@ -57,13 +57,9 @@ const EMITTERS: &[(&str, &[&str])] = &[
     ("TagReceived", &["operative::battle_events"]),
     ("TagsConsumed", &["operative::battle_events"]),
     ("SurvivedLowHp", &["operative::battle_events"]),
-    ("RouteFightWon", &["routes::enter"]),
     ("SurgeHeld", &["defense::resolve_surge"]),
-    ("TilesRevealed", &["routes::commit_trip"]),
     ("RiftGarrisonHour", &["economy::hour_step"]),
     // 玩家亲手做的事（R5）：命令被接受以后，按命令认出来。
-    ("Dispatched", &["squads::sortie"]),
-    ("RouteSet", &["squads::sortie"]),
     ("Claimed", &["unlocks::played"]),
     ("Built", &["unlocks::played"]),
     ("Hired", &["unlocks::played"]),

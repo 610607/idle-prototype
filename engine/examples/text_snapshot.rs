@@ -4,9 +4,8 @@
 //! two files: with the same language nothing may change.
 //!
 //! ```text
-//! cargo run --release --example text_snapshot -- <out-file> [hours]
+//! cargo run --profile fast --example text_snapshot -- <out-file> [hours]
 //! ```
-use evalkit::bot;
 use idle_engine::client::api::Engine;
 use idle_engine::client::textui::{self, Options};
 use idle_engine::mech::intent::Command;
@@ -71,17 +70,6 @@ fn snapshot(o: &mut String, e: &mut Engine, label: &str, seen: &mut u32) {
         )
         .unwrap();
     }
-    for s in &v.squads {
-        if !s.route.is_empty() {
-            writeln!(
-                o,
-                "## route {}\n{}",
-                s.id,
-                json(&e.preview_sortie(s.id, &s.anchors, !s.once))
-            )
-            .unwrap();
-        }
-    }
     let opts = Options::default();
     let since = e.state.time - 2 * 3600;
     writeln!(o, "## board\n{}", textui::board(e, since, &opts)).unwrap();
@@ -106,7 +94,6 @@ fn main() {
         let mut seen = 0;
         let mut h = 0;
         while h < hours {
-            bot::step(&mut e);
             let now = e.state.time;
             e.advance(now + 2 * 3600);
             h += 2;

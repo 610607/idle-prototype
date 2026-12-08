@@ -1,14 +1,13 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
-import { resKeys, resWith } from '../resources';
+import { resWith } from '../resources';
 import type { CharSheet, Cond, DistrictView, DryRun, Gambit, GrowingView, OpView, SkillView, Target, TraitView } from '../types';
-import { Bar, Cost, DryRunView, fmtIn, LapsLine, OUTCOME_NAMES, Page, Rarity, Section, shows, softDisabled, SQUAD_HEX, TagIO, useCtx } from './common';
+import { Bar, Cost, DryRunView, Page, Rarity, Section, shows, softDisabled, SQUAD_HEX, TagIO, useCtx } from './common';
 import { HpBar, OpRow, TideRows } from './Panels';
 import { RoutineMarks, useRoutine } from './Routine';
-import { awayWith, HireButton, lineupNote, lineupOf, PendingLine, RefitUndo, refitSaid, squadSize } from './Team';
-import { cardRef, districtRef, opRef, PassedLine, RefChip, resRef, Said, squadRef, TagChip, Term, TileLink, useGlossary } from './Term';
-import { loopAnchors, loopRoute } from './Plan';
+import { HireButton, squadSize } from './Team';
+import { cardRef, districtRef, opRef, RefChip, resRef, Said, TagChip, Term, TileLink, useGlossary } from './Term';
 import { Portrait } from './Portrait';
 import { Button, Card, Chip, Empty, Tabs } from './kit';
 
@@ -403,21 +402,19 @@ function AssignBlock({ o }: { o: OpView }) {
           </Button>
         ) : null}
         {(shows(view, 'squad') ? view.squads : []).map((s, i) => {
-          const base = lineupOf(s);
+          const base = s.members;
           const inIt = base.includes(o.id);
           const full = !inIt && base.length >= squadSize(game);
-          const away = awayWith(view.squads, o.id, s.id);
           return (
             <button
               key={s.id}
               className={'btn small' + (inIt ? ' selected' : '')}
-              disabled={full || !!away}
-              title={away ? t('team.pick.away', { squad: away.ref.name }) : undefined}
+              disabled={full}
               style={{ borderColor: SQUAD_HEX[i] }}
               onClick={() =>
                 run(
                   { cmd: 'set_squad', squad: s.id, members: inIt ? base.filter((m) => m !== o.id) : [...base, o.id] },
-                  lineupNote(s, inIt ? t('sheets.assign.left', { op: o.ref.name, squad: s.ref.name }) : t('sheets.assign.joined', { op: o.ref.name, squad: s.ref.name })),
+                  inIt ? t('sheets.assign.left', { op: o.ref.name, squad: s.ref.name }) : t('sheets.assign.joined', { op: o.ref.name, squad: s.ref.name }),
                 )
               }
             >
@@ -446,18 +443,9 @@ function AssignBlock({ o }: { o: OpView }) {
 function EquipBlock({ o }: { o: OpView }) {
   const { view, run: runNow } = useCtx();
   const g = useGlossary();
-  // 在外时换装回来后生效（engine `routes::refit`）：提示也照这么说。
-  const held = view.squads.flatMap((s) => s.refits ?? []).find((h) => h.host === o.id);
-  const run: typeof runNow = (cmd, msg) => runNow(cmd, o.health.away && msg ? t('sheets.equip.later', { what: msg }) : msg);
+  const run = runNow;
   return (
     <Section title={t('sheets.equip.title')} icon="equip" tone="rust">
-      {held ? (
-        <div className="row wrap small squad-pending" style={{ gap: 6, marginBottom: 6 }}>
-          <Chip tone="warn">{t('team.later.title')}</Chip>
-          <span>{refitSaid(held)}</span>
-          <RefitUndo host={o.id} />
-        </div>
-      ) : null}
       {o.assignment.t === 'fitted' ? (
         <div className="row wrap small" style={{ gap: 6, marginBottom: 6 }}>
           {tn('sheets.equip.riding', { host: <RefChip r={opRef(view, o.assignment.host)} /> })}
@@ -628,9 +616,8 @@ function GambitEditor({ o }: { o: OpView }) {
 }
 
 function OpDanger({ o, onClose }: { o: OpView; onClose: () => void }) {
-  const { run, view } = useCtx();
+  const { run } = useCtx();
   const [sure, setSure] = useState(false);
-  const away = awayWith(view.squads, o.id);
   return (
     <div className="row wrap">
       {/* 防误退役的“锁定”是操作动词，不是战斗反应 lock_on */}
@@ -641,11 +628,7 @@ function OpDanger({ o, onClose }: { o: OpView; onClose: () => void }) {
       >
         <Icon id={o.locked ? 'unlock' : 'lock'} size={14} /> {o.locked ? t('sheets.lock.unlock') : t('sheets.lock.lock')}
       </button>
-      {!o.special && !o.locked && away ? (
-        <Chip tone="warn">
-          <Icon id="retire" size={14} /> {tn('sheets.retire.away', { squad: <RefChip r={away.ref ?? squadRef(view, away.id)} /> })}
-        </Chip>
-      ) : !o.special && !o.locked ? (
+      {!o.special && !o.locked ? (
         sure ? (
           <Button variant="danger" small onClick={() => run({ cmd: 'retire', op: o.id }, t('sheets.retire.done', { name: o.ref.name })) && onClose()}>
             {t('sheets.retire.confirm')}
@@ -1056,21 +1039,15 @@ function DistrictCustomize({ d }: { d: DistrictView }) {
 export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => void }) {
   const { view, open, run, game } = useCtx();
   const s = view.squads.find((x) => x.id === squad)!;
-  const own = loopAnchors(s);
-  const loop = loopRoute(s);
-  const laps = useMemo(() => (own.length ? (game.previewSortie(squad, own, true).laps ?? null) : null), [game, squad, view.revision, s.trips]); // eslint-disable-line react-hooks/exhaustive-deps
   const edit = shows(view, 'squad');
-  const trip = s.last ?? s.running;
   return (
     <Page
       title={s.ref.name}
       selfTerm={s.ref?.term ?? `squad.${s.id}`}
       icon="squad"
       onClose={onClose}
-      aside={trip ? <TripBlock squad={squad} /> : undefined}
     >
       <Section title={t('sheets.squad.members')} icon="roster" hint={`${s.members.length}/${squadSize(game)}`}>
-        <PendingLine s={s} />
         <div className="list">
           {s.members.map((id) => {
             const o = view.operatives.find((x) => x.id === id);
@@ -1085,7 +1062,7 @@ export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => v
                       className="btn small ghost"
                       onClick={(e) => {
                         e.stopPropagation();
-                        run({ cmd: 'set_squad', squad, members: lineupOf(s).filter((m) => m !== id) }, lineupNote(s, t('sheets.assign.left', { op: o.ref.name, squad: s.ref.name })));
+                        run({ cmd: 'set_squad', squad, members: s.members.filter((m) => m !== id) }, t('sheets.assign.left', { op: o.ref.name, squad: s.ref.name }));
                       }}
                     >
                       {t('sheets.squad.remove')}
@@ -1102,68 +1079,7 @@ export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => v
           </Button>
         ) : null}
       </Section>
-      {shows(view, 'routes') ? (
-        <Section title={t('sheets.squad.route')} icon="route" tone="elec" hint={t('sheets.squad.trips', { n: s.trips })}>
-          <div className="row wrap small" style={{ gap: 4 }}>
-            {loop.length
-              ? loop.map((i, k) => (
-                  <span key={i}>
-                    {k > 0 ? ' → ' : null}
-                    <TileLink tile={i} />
-                  </span>
-                ))
-              : s.parked?.length
-                ? tn('sheets.squad.parked', {
-                    route: s.parked.map((i, k) => (
-                      <span key={i}>
-                        {k > 0 ? ' → ' : null}
-                        <TileLink tile={i} />
-                      </span>
-                    )),
-                  })
-                : t('sheets.squad.no_route')}
-          </div>
-          <LapsLine laps={laps} view={view} />
-        </Section>
-      ) : null}
     </Page>
-  );
-}
-
-function TripBlock({ squad }: { squad: number }) {
-  const { view, now, open, game } = useCtx();
-  const s = view.squads.find((x) => x.id === squad)!;
-  const trip = (s.last ?? s.running)!;
-  return (
-    <Section title={s.running ? t('sheets.trip.current') : t('sheets.trip.last')} icon="report" hint={s.running ? t('sheets.trip.back_in', { time: fmtIn(s.running.end - now) }) : OUTCOME_NAMES[trip.outcome]}>
-      <div className="list">
-        {trip.results.map((r) => (
-          <div key={r.tile} className="list-item small">
-            <TileLink r={r.tile_ref} tile={r.tile} />
-            <span className={'grow ' + (r.outcome === 'victory' ? 'good' : 'bad')}>{OUTCOME_NAMES[r.outcome]}</span>
-            <button
-              className="btn small ghost"
-              onClick={() => open({ kind: 'report', title: `${s.ref.name} · ${r.tile_ref.name}`, load: () => game.tripBattle(squad, r.tile) ?? (r.report !== null ? game.report(r.report) : null) })}
-            >
-              {t('sheets.trip.replay')}
-            </button>
-          </div>
-        ))}
-        {trip.results.length === 0 ? <Empty>{t('sheets.trip.patrol_only')}</Empty> : null}
-      </div>
-      <PassedLine passed={trip.passed} label={t('sheets.trip.passed')} />
-      <div className="row wrap small" style={{ gap: 8, marginTop: 6 }}>
-        <span className="muted">{t('sheets.trip.loot')}</span>
-        {resKeys()
-          .filter((k) => (trip.loot[k] ?? 0) > 0)
-          .map((k) => (
-            <RefChip key={k} r={resRef(k)} n={trip.loot[k]} />
-          ))}
-        {trip.drops_refs?.map((r, k) => (
-          <RefChip key={k} r={r} />
-        ))}
-      </div>
-    </Section>
   );
 }
 

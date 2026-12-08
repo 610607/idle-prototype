@@ -85,16 +85,13 @@ pub fn depart(state: &mut GameState, people: &[u32], items: &[EntityId]) -> ActR
 }
 
 /// 一支小队从家进一格的小地图（`Command::Sweep`）：人留在小队里（不放到一边）。
-/// 小队要在家待命（没出门、没有循环路线），至少一个人站得起来。
+/// 至少一个人站得起来。
 pub fn enter_squad(state: &mut GameState, squad: u32) -> ActResult {
     if state.cycle.errand.is_some() {
         return Err(t!("err.errand_busy"));
     }
-    let Some(s) = state.cycle.squad(squad) else {
+    if state.cycle.squad(squad).is_none() {
         return Err(t!("err.sweep_squad"));
-    };
-    if s.trip.is_some() || !s.route.is_empty() || s.once.is_some() {
-        return Err(t!("err.sweep_squad_busy"));
     }
     let party: Vec<EntityId> = state.cycle.squad_fighters(squad).map(|o| o.id).collect();
     let standing = state.cycle.squad_fighters(squad).any(|o| !o.fighter().down);

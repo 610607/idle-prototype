@@ -88,7 +88,7 @@ fn meets(d: &EntityDef, s: &Sentence) -> bool {
     })
 }
 
-/// Not to be moved right now: out on a trip with its squad, or on a tile that is in alert.
+/// Not to be moved right now: on a tile that is in alert.
 fn busy(cy: &Cycle, id: EntityId) -> bool {
     let Some(c) = cy
         .entities
@@ -102,11 +102,6 @@ fn busy(cy: &Cycle, id: EntityId) -> bool {
         return false;
     };
     match c.role {
-        role::LINEUP => cy
-            .entities
-            .get(owner)
-            .and_then(|e| e.state.squad.as_deref())
-            .is_some_and(|sq| sq.trip.is_some()),
         role::SITE | role::GUARD => cy.is_alert((owner.0 - TILE_BASE) as Cell),
         _ => false,
     }

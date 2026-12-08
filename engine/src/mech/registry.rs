@@ -6,8 +6,8 @@ use crate::mech::intent::Command;
 use crate::mech::state::GameState;
 use crate::mech::wiring::{ActResult, Beat, CommandFn, Rule, Wake};
 use crate::mech::{
-    armory, doctrine, economy, layout, ledger, medic, roster, routes, script, sim, specials,
-    squads, stash, tasks, territory, timed, travel, unlocks, zoning,
+    armory, doctrine, economy, layout, ledger, medic, roster, script, sim, specials, squads, stash,
+    tasks, territory, timed, travel, unlocks, zoning,
 };
 use crate::t;
 
@@ -43,17 +43,15 @@ pub const COMMANDS: &[CommandFn] = &[
 pub const BEATS: &[Beat] = &[
     SYNC,                 //    账本结账（订阅到点的时刻也停在这里）
     medic::STAND_UP,      // 0. 倒下的人到点起身
-    routes::RETURN,       // 1. 出征回城（按小队顺序）
-    sim::SURGE,           // 2. 来潮（按格子顺序，边境在这一刻固定），然后固定地图编排的来潮
-    economy::SETTLE,      // 3. 整点
+    sim::SURGE,           // 1. 来潮（按格子顺序，边境在这一刻固定），然后固定地图编排的来潮
+    economy::SETTLE,      // 2. 整点
     sim::SELF_SUFFICIENT, //    整点：防线自给计时
     medic::REST,          //    整点：休养
-    RULES_BEAT,           // 4. 规章（账本阶段 2：交易）
+    RULES_BEAT,           // 3. 规章（账本阶段 2：交易）
     PUBLISH,              //    账本阶段 3：发布
     specials::ARRIVE,     //    特别队员
-    routes::DEPART,       //    空闲的小队出发（按小队顺序）
     travel::WALK,         //    世界地图上走的小队走进下一格
-    timed::EVERY,         // 5. 每隔多久的句式（时钟事件）
+    timed::EVERY,         // 4. 每隔多久的句式（时钟事件）
     unlocks::REFRESH,     //    解锁
     script::REFRESH,      //    编排
     RATE,                 //    账本重记速率

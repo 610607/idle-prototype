@@ -10,7 +10,7 @@ use idle_engine::data::skirmish::{GroupDef, SkirmishDef};
 use idle_engine::kernel::entity::EntityId;
 use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::battle;
-use idle_engine::mech::routes;
+use idle_engine::mech::field;
 use idle_engine::mech::skirmish::{self, End, Refused, Site, Skirmish, Walk};
 use idle_engine::mech::state::GameState;
 use idle_engine::mech::{sim, unit};
@@ -91,7 +91,7 @@ fn the_gauntlet_is_the_big_map_fight_and_meeting_everyone_at_the_door() {
             .filter_map(|id| s.cycle.fighter(id.0))
             .filter_map(|o| unit::entering(&unit::fielded(&s.cycle, o), &o.fighter().hurt()))
             .collect();
-        let big = routes::route_battle(&s, &specs, tile, false);
+        let big = field::tile_battle(&s, &specs, tile, false);
         let gauntlet = skirmish::gauntlet(&s, &map, Site::Tile(tile), &who);
         assert_eq!(report_json(&gauntlet), report_json(&big), "seed {seed}");
 

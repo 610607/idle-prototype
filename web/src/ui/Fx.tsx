@@ -22,13 +22,6 @@ export type FxEvent =
   /** 出击节奏：一条路线按拍一格一格亮过去（出发、规划加站），`color` 是小队的颜色。 */
   | { kind: 'trail'; tiles: number[]; color?: string };
 
-/** 连续出击（#187）：每支小队连赢了几趟（只是演出，不给奖励；页面重开从零记）。输一趟清零。 */
-export const streaks = new Map<number, number>();
-/** 每支小队已经记过的最后一趟（它的结束时刻）：同一趟只记一次。 */
-export const streakSeen = new Map<number, number>();
-/** 连胜到这些趟数时演出升一档：值是爽点档。 */
-export const STREAK_STEPS: Record<number, 2 | 3> = { 3: 2, 5: 2, 10: 3 };
-
 /** 演出的一拍（毫秒）：点、出发、命中、收获都落在这个步长上，同时到的错开一拍。 */
 export const BEAT_MS = 120;
 

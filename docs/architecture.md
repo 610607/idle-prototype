@@ -18,7 +18,7 @@
 | 游戏 | `src/mech/` | 这个游戏的状态和全部规则：经济、防守、路线、研究、一轮的结构、自动化、玩家操作；拼战斗输入（`field.rs`、`unit.rs`）；量怎么读、动词怎么执行、容器收什么；实体编号的分段（`query::TILE_BASE` 等）和存档格式名。一场战斗在 `mech/battle/`，自成一块（见下面“战斗”） | 加机制、改规则、改战斗规则 |
 | 客户端 | `src/client/` | `Engine` 门面（命令、预测、视图）、文字版、wasm 绑定 | 加了要给玩家看或预测的东西 |
 
-网页（`web/`）和评估工具（`engine/evalkit/`）在引擎外面，只通过客户端层和公开的类型用引擎。美术出图（`engine/artkit/`，见 `art/README.md`）只是放在同一个 Cargo 工作区里，和引擎互不依赖。
+网页（`web/`）在引擎外面，只通过客户端层和公开的类型用引擎。美术出图（`engine/artkit/`，见 `art/README.md`）只是放在同一个 Cargo 工作区里，和引擎互不依赖。
 
 **引用契约**（[ref-contract.md](ref-contract.md)）：视图里凡是指向一样东西（标签、建筑、资源、队员、街区、格子……）的地方给同一种引用（种类是数据层的封闭枚举 `data::refs::RefKind`，结构是 `client::refs::Ref`）；引擎写好的句子在 JSON 出口按提及切成分段表（`<字段>_segs`），靠本地化层的 `l10n::with_refs` / `mark`，文字版和存档里的纯文字不变；词条表按“种类 + 编号”查得到每一种东西的卡。
 
@@ -141,8 +141,7 @@ JSON 里写了没有的时机、条件或动词，或者动词的参数多了、
 1. 在 `engine/content/<类别>.json` 里加一项：id、数字、句式、图标 id。
 2. 在 `locales/<语言>/content.json` 里加它的名字和说明。
 3. 图标：用已有的，或按 `icons/README.md` 新画一个。
-4. 战斗内容（特质、装备、条令）测价：`cargo run --profile fast --example eval -- price --bless`，把 `engine/eval/prices.json` 一起提交（评估冻结期间不用做，#390；检查价格的测试已在 #389 去掉）。
-5. `cargo test`：内容交叉校验、文字齐全、价格齐全。
+4. `cargo test`：内容交叉校验、文字齐全。
 
 不用改任何 Rust 代码。
 
@@ -167,12 +166,12 @@ JSON 里写了没有的时机、条件或动词，或者动词的参数多了、
 | 2 | 城市 | `economy` `layout` `zoning` | 经营：居民、岗位、产出、政策、建筑摆放和升级、街区 |
 | 3 | 战斗支撑 | `medic` `doctrine` `routine` | 血量和医疗、条令、本局套路（只读） |
 | 4 | 战场 | `field` `defense` | 一场战斗的输入怎么拼、守城和敌袭 |
-| 5 | 出征 | `routes` | 出击—返回的路线：锚点补路、闭合、多队互斥、在家等、出发和回城 |
+| 5 | 出征 | `party` | 一队人进格子战斗：入场（伤、标签、装备）、打完写回 |
 | 6 | 进度 | `measure` `unlocks` `tasks` `script` `specials` | 地图上的量、解锁、新手任务、固定地图的编排、特别队员 |
 | 7 | 操作 | `territory` `roster` `squads` | 跨系统的玩家操作：领地、人员、小队 |
-| 8 | 预测 | `preview` `impact` | 在局面副本上试一遍：出击预测（补好的路、每格结果、闭合、锁格、整圈连算）、占格以后、守军候选、研究候选的影响 |
+| 8 | 预测 | `preview` `impact` | 在局面副本上试一遍：占格以后、守军候选、研究候选的影响 |
 | 9 | 编排 | `sim` `commands` `registry` `outlook` | 开局和换轮、时钟、命令分发、登记表、试运行 |
-| 10 | 调试 | `scene` `sandbox` `debug` `promise` | 场景搭局面、调试命令、战斗沙盘、照着打一遍核对提示和场景许诺的结果 |
+| 10 | 调试 | `scene` `sandbox` `debug` | 场景搭局面、调试命令、战斗沙盘 |
 
 **登记表**（`mech/registry.rs`）：系统把自己的东西登记在按顺序写好的 `const` 数组里，不往 `sim.rs`、`commands.rs` 的中心分支里加分支。不用 trait 对象、链接期收集或 `HashMap`，顺序就是写出来的顺序。
 
@@ -196,7 +195,7 @@ JSON 里写了没有的时机、条件或动词，或者动词的参数多了、
 5. 要预测的：写在 `mech/preview.rs`（或自己文件里一个纯函数），客户端只调它、翻成文字。
 6. 有可调的数：放进 `content/balance.json`；有新的定义：放进 `content/` 和数据层。
 7. 客户端：视图（`client/view.rs`）、取数（`client/api.rs`）、文字版（`client/textui.rs`，新命令不接上编译不过）、网页。视图里加了字段，网页的 `web/src/types.ts` 也要声明：`tests/web_types.rs` 拿每个调试场景的视图从 `View` 顺着 TS 声明往下对，引擎送出、网页没声明的字段会让它失败（只查这一个方向；场景里没出现过的字段查不到）。
-8. 评估：按 `docs/balance-eval.md`“新系统怎么接入”补指标、机器人规则、合格区间和模型系数；新事件 key 在 `engine/eval/payoff_classes.json` 归类。
+8. 新事件 key 在 `engine/eval/payoff_classes.json` 归类（网页按它分演出档）。
 
 ## 没有特例
 

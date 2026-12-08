@@ -6,7 +6,7 @@
 //! 通用类型套上这个游戏的词汇（`data::vocab::Game`），游戏里的代码照旧用它们。
 //!
 //! 写法（见 `data::grammar::cond`）：`"always"`/`"never"`；`all`/`any`/`not`；
-//! `{"read": "tiles_owned", "at_least": 4}`；`{"count": "dispatched", "at_least": 5}`（这一轮，
+//! `{"read": "tiles_owned", "at_least": 4}`；`{"count": "claimed", "at_least": 5}`（这一轮，
 //! 事件总线记）；`{"event": {"tag": "shock"}}`、`{"event": {"reached": 3}}`（只在战斗里的句式）。
 //! 量怎么读由游戏层写（地图上的在 `mech/measure.rs`，战斗里的在 `battle/effects.rs`）。
 
@@ -81,16 +81,12 @@ pub enum Qty {
     Plot,
     /// 这一格（`tile`）上打赢过一场出征战斗没有（1/0，只在有解锁状态的局里记）。
     Won,
-    /// 有小队上一趟停在这一格（`tile`）前面没有（1/0）。
-    StoppedAt,
     /// 占着的格子里有几座这种建筑（`id`：设施 id 或 `housing`；不写是任何设施，不算住房）。
     Built,
     /// 占着的格子里有几块原来是这种用途（`id`：设施 id 或 `housing`，只有固定地图有）。
     OwnedFormer,
     /// 这个部门（`id`）成立了没有（1/0）。
     Department,
-    /// 这一轮出征打赢的场数。
-    RouteWins,
     /// 这一轮守住的来潮次数。
     SurgesHeld,
     /// 这一轮抽过几次研究（自动研究也算）。
@@ -123,8 +119,6 @@ pub enum Qty {
     Cycles,
     /// 这一轮在进行中（1）还是在轮回之间（0）。
     Active,
-    /// 有几支小队的路线走出了自己的地。
-    RoutesOut,
     /// 这一轮有没有这样东西（`id`）：持有这张学说，或这件东西装在我方某个能出战的身上。
     Holds,
     /// 小队阵位里站着几个不是人的东西（建筑随队，按接口块算）。
@@ -186,12 +180,11 @@ impl Qty {
                 (B, P::None, UNITS)
             }
             Qty::Warden => (B, P::None, &[]),
-            Qty::Owned | Qty::Won | Qty::StoppedAt => (M, P::Tile, &[]),
+            Qty::Owned | Qty::Won => (M, P::Tile, &[]),
             Qty::Plot => (M, P::TileId, &[]),
             Qty::Built | Qty::Reactions => (M, P::OptId, &[]),
             Qty::OwnedFormer | Qty::Department | Qty::Specialty | Qty::Holds => (M, P::Id, &[]),
             Qty::TilesOwned
-            | Qty::RouteWins
             | Qty::SurgesHeld
             | Qty::ResearchDraws
             | Qty::ReactionKinds
@@ -207,7 +200,6 @@ impl Qty {
             | Qty::Archived
             | Qty::Cycles
             | Qty::Active
-            | Qty::RoutesOut
             | Qty::Marching
             | Qty::Formal
             | Qty::FormalTrust
@@ -299,7 +291,7 @@ mod tests {
             r#"{"read":"tiles_owned","at_least":4}"#,
             r#"{"read":"owned","tile":112,"at_least":1}"#,
             r#"{"read":"hp_pct","of":"roster","below":50}"#,
-            r#"{"count":"dispatched","at_least":5}"#,
+            r#"{"count":"claimed","at_least":5}"#,
             r#"{"event":{"tag":"shock"}}"#,
             r#"{"all":[{"read":"active","at_least":1},{"not":{"read":"built","above":0}}]}"#,
         ] {
@@ -333,8 +325,8 @@ mod tests {
             r#"{"read":"tiles_owned"}"#,
             r#"{"read":"tiles_owned","at_least":1,"below":3}"#,
             r#"{"read":"nothing","at_least":1}"#,
-            r#"{"read":"tiles_owned","count":"dispatched","at_least":1}"#,
-            r#"{"count":"dispatched","tag":"shock","at_least":1}"#,
+            r#"{"read":"tiles_owned","count":"claimed","at_least":1}"#,
+            r#"{"count":"claimed","tag":"shock","at_least":1}"#,
             r#"{"all":[],"at_least":1}"#,
             r#"{"read":"tiles_owned","at_least":1,"extra":2}"#,
         ] {
@@ -362,7 +354,7 @@ mod tests {
         ]);
         assert_eq!(all.progress(&mut |_| Some(1)), Some((2, 2)));
         assert_eq!(all.need(), 2);
-        let any = Condition::Any(vec![Condition::at_least(Qty::RouteWins, 1)]);
+        let any = Condition::Any(vec![Condition::at_least(Qty::Hired, 1)]);
         assert_eq!(any.progress(&mut |_| Some(0)), Some((0, 1)));
     }
 }

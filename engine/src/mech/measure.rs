@@ -85,14 +85,6 @@ pub fn read(state: &GameState, r: &Reading) -> Option<i32> {
             let t = r.tile?;
             flag(cy.unlocks.as_ref().is_some_and(|u| u.won.contains(&t)))
         }
-        // A trip turned back in front of it.
-        Qty::StoppedAt => {
-            let t = r.tile?;
-            flag(
-                cy.squads()
-                    .any(|s| s.last.as_ref().is_some_and(|l| l.stopped_at == Some(t))),
-            )
-        }
         Qty::Built => n(cy
             .tiles()
             .filter(|(i, _)| {
@@ -110,7 +102,6 @@ pub fn read(state: &GameState, r: &Reading) -> Option<i32> {
             .filter(|(i, t)| cy.is_owned(*i) && t.former.as_deref() == Some(id))
             .count()),
         Qty::Department => flag(state.org.departments.contains(id)),
-        Qty::RouteWins => Some(st.route_wins),
         Qty::SurgesHeld => Some(st.surges_held),
         Qty::ResearchDraws => Some(cy.research_count as i32),
         // With an id: how often that reaction went off; without: all of them.
@@ -137,10 +128,6 @@ pub fn read(state: &GameState, r: &Reading) -> Option<i32> {
         Qty::Archived => n(state.org.archive.len()),
         Qty::Cycles => Some(state.org.cycles as i32),
         Qty::Active => flag(cy.phase == Phase::Active),
-        Qty::RoutesOut => n(cy
-            .squads()
-            .filter(|s| s.route.iter().any(|t| !cy.is_owned(*t)))
-            .count()),
         Qty::Formal => n(formal(state).count()),
         Qty::Specialty => Some(
             formal(state)

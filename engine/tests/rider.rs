@@ -8,9 +8,9 @@ use idle_engine::client::api::Engine;
 use idle_engine::data::{self, scene};
 use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::battle;
+use idle_engine::mech::field;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::query::Post;
-use idle_engine::mech::routes;
 use idle_engine::mech::unit;
 
 const SCENE: &str = r#"{"seed": 0, "elapsed_hours": 1, "own": ["H7", "G7", "I7"], "crew": [
@@ -82,7 +82,7 @@ fn it_takes_the_field_alone_like_anyone() {
     assert_eq!(post(&g, g.rider), Post::Squad { squad: g.squad });
     let cy = &g.e.state.cycle;
     let u = unit::fielded(cy, cy.operative(g.rider).unwrap());
-    let input = routes::route_battle(&g.e.state, &[u], tile(&g), false);
+    let input = field::tile_battle(&g.e.state, &[u], tile(&g), false);
     assert!(battle::simulate(&input).rounds > 0);
 }
 
@@ -103,7 +103,7 @@ fn fitted_it_rides_with_its_host_and_takes_no_place() {
         .member_ops(g.squad)
         .map(|o| unit::fielded(cy, o))
         .collect();
-    let r = battle::simulate(&routes::route_battle(&g.e.state, &members, tile(&g), false));
+    let r = battle::simulate(&field::tile_battle(&g.e.state, &members, tile(&g), false));
     let unit = r
         .units
         .iter()
@@ -117,58 +117,6 @@ fn fitted_it_rides_with_its_host_and_takes_no_place() {
     })
     .unwrap();
     assert_eq!(post(&g, g.rider), Post::Idle);
-}
-
-#[test]
-fn it_goes_out_on_the_trip_and_keeps_its_own_wounds() {
-    let mut g = game();
-    fit(&mut g);
-    g.e.state.op_mut(g.rider).unwrap().fighter_mut().damage = 5;
-    let t = tile(&g);
-    // The preview is the trip it then walks.
-    let preview = idle_engine::mech::preview::sortie(&g.e.state, g.squad, &[t], false)
-        .trip
-        .expect("the order would be taken");
-    idle_engine::mech::squads::sortie(&mut g.e.state, g.squad, &vec![t], false).unwrap();
-    let trip =
-        g.e.state
-            .cycle
-            .squad(g.squad)
-            .unwrap()
-            .trip
-            .clone()
-            .unwrap();
-    assert!(trip.hp.contains_key(&g.rider), "it travels with the squad");
-    assert_eq!(
-        serde_json::to_value(&preview.results).unwrap(),
-        serde_json::to_value(&trip.results).unwrap(),
-        "the preview fights what the trip fights"
-    );
-    assert_eq!(preview.hp, trip.hp);
-    // Out with the squad: nothing moves now. Taking it off is held for when the squad is back
-    // (`routes::refit`, #164); asking for what is there now calls that off again.
-    g.e.command(&Command::Equip {
-        op: g.host,
-        item: None,
-    })
-    .unwrap();
-    assert_eq!(post(&g, g.rider), Post::Fitted { host: g.host });
-    assert_eq!(g.e.state.cycle.squad(g.squad).unwrap().refits.len(), 1);
-    g.e.command(&Command::Fit {
-        host: g.host,
-        op: g.rider,
-    })
-    .unwrap();
-    assert!(g.e.state.cycle.squad(g.squad).unwrap().refits.is_empty());
-    let want = trip.hp[&g.rider].clone();
-    g.e.advance(trip.end + 1);
-    let f = g.e.state.op(g.rider).unwrap().fighter().clone();
-    assert_eq!(f.damage, want.damage, "its own wounds, written back to it");
-    assert_eq!(
-        post(&g, g.rider),
-        Post::Fitted { host: g.host },
-        "still in the slot"
-    );
 }
 
 #[test]

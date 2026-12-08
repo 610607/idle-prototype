@@ -4,14 +4,12 @@
 
 use crate::data::{balance, content};
 use crate::kernel::clock::{self, Timeline};
-use crate::kernel::geom::Cell;
 use crate::kernel::rng::Rng;
 use crate::mech::defense;
 use crate::mech::economy;
 use crate::mech::mapgen;
 use crate::mech::operative::{self};
 use crate::mech::registry::BEATS;
-use crate::mech::routes;
 use crate::mech::state::*;
 use crate::mech::wiring::{Beat, Frame};
 use crate::mech::world;
@@ -318,12 +316,6 @@ impl Timeline for GameState {
         // 账本：结账到现在，记下命令以后的产出速率（#273 第 2.4 节）。
         crate::mech::ledger::sync(self);
         crate::mech::registry::refresh_rate(self);
-        // Squads that are idle but able start right away.
-        let ids: Vec<u32> = self.cycle.squads().map(|s| s.id).collect();
-        for id in &ids {
-            let now = self.time;
-            routes::try_start(self, *id, now);
-        }
     }
 
     fn frame(&self) -> Frame {
@@ -441,48 +433,15 @@ pub const SELF_SUFFICIENT: Beat = Beat::each_instant("self_sufficient", |state, 
     }
 });
 
-/// Patrol gain per surge interval on each owned border tile, from current routes.
-pub fn patrol_rates(state: &GameState) -> BTreeMap<Cell, i32> {
-    let b = balance();
-    let pace = crate::mech::pace::of(&state.cycle);
-    let mut out = BTreeMap::new();
-    for s in state.cycle.squads() {
-        if state.cycle.squad_size(s.id) == 0 || s.route.is_empty() {
-            continue;
-        }
-        let dur = s
-            .last
-            .as_ref()
-            .or(s.trip.as_ref())
-            .map(|t| t.end - t.start)
-            .unwrap_or(0);
-        if dur <= 0 {
-            continue;
-        }
-        let trips = pace.surge_interval * 100 / dur; // x100
-        for &i in &s.route {
-            if state.cycle.is_owned(i) {
-                *out.entry(i).or_insert(0) += (b.warden_patrol as i64 * trips / 100) as i32;
-            }
-        }
-    }
-    out
-}
-
-/// 防线自给: every border tile either holds its surges or is patrolled back faster than it loses.
+/// 防线自给: every border tile holds its surges.
 pub fn self_sufficient(state: &GameState) -> bool {
-    let b = balance();
     let border = world::border_tiles(&state.cycle);
     if border.is_empty() {
         return false;
     }
-    let patrol = patrol_rates(state);
     border.iter().all(|i| {
-        let t = state.cycle.tile(*i);
-        // Proven, not assumed: the last surge here was held, or patrols make up a loss.
-        !state.cycle.is_alert(*i)
-            && (t.last_surge == Some(true)
-                || patrol.get(i).copied().unwrap_or(0) >= b.warden_surge_loss)
+        // Proven, not assumed: the last surge here was held.
+        !state.cycle.is_alert(*i) && state.cycle.tile(*i).last_surge == Some(true)
     })
 }
 
@@ -673,6 +632,7 @@ pub fn forecast_below(state: &GameState, secs: i64, cap: usize) -> Option<Vec<Ti
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::kernel::geom::Cell;
 
     fn started(seed: u64) -> GameState {
         let mut s = new_game(seed, 1_000_000_000 - 1_000_000_000 % 3600, "test");

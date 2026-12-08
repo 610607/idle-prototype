@@ -11,7 +11,7 @@ const { PR_BODY = '', BASE_SHA, HEAD_SHA, REPO } = process.env;
 const AREAS = {
   '区域:引擎': ['engine/'],
   '区域:文字版': ['engine/src/client/', 'engine/examples/', 'engine/tests/'],
-  '区域:评估': ['engine/evalkit/', 'engine/eval/', 'engine/tests/', 'scripts/', '.github/', '.claude/', '.gitignore', 'web/audit/', 'web/scripts/'],
+  '区域:评估': ['engine/eval/', 'engine/tests/', 'scripts/', '.github/', '.claude/', '.gitignore', 'web/audit/', 'web/scripts/'],
   '区域:网页': ['web/'],
   '区域:美术': ['art/', 'icons/', 'scripts/art.mjs', 'web/public/', 'web/src/assets/'],
   '区域:文档': ['docs/'],

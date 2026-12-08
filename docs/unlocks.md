@@ -45,7 +45,7 @@ R5 起开放条件是通用的条件式（`data::condition`，见 [design-v2-dec
 | `{"read": "tiles_owned", "at_least": 3}` | 自己的格子不少于 n（总部不算） | 有几格/n |
 | `{"read": "built", "id": "clinic", "at_least": 1}` | 自己的地上这种建筑不少于 n 座（`housing` 是住房；不写 `id` 是任何设施） | 有几座/n |
 | `{"read": "owned_former", "id": "housing", "at_least": 1}` | 自己的格子里“曾经的用途”（`Tile::former`，固定地图才有）是它的不少于 n 格（设施 id，或 `housing` 民居） | 有几格/n |
-| `{"count": "dispatched", "at_least": 5}` | 这一轮玩家亲手做这件事不少于 n 次：`dispatched`（单次出击，`sortie` 的 `repeat: false`）、`route_set`（定了一条不空的循环出击路线，`repeat: true`）、`claimed`、`built`、`hired`、`healed`（自动治疗治的不算）、`equipped`（亲手装上装备）。自动化代做的都不算 | 几次/n |
+| `{"count": "claimed", "at_least": 5}` | 这一轮玩家亲手做这件事不少于 n 次：`claimed`、`built`、`hired`、`healed`（自动治疗治的不算）、`equipped`（亲手装上装备）。自动化代做的都不算 | 几次/n |
 | `{"read": "research_draws", "at_least": 1}` 等 | 这一轮已有的统计：`research_draws`（抽过几次研究）、`surges_held`、`route_wins`、`reactions`（战斗里触发反应的总次数）、`reaction_kinds`（触发过几种反应） | 几次/n |
 | `{"read": "won", "tile": 112, "at_least": 1}` | 在这一格打赢过一场路线战斗（只在有解锁状态的局里记） | 0/1 |
 | `{"read": "department", "id": "…", "at_least": 1}` | 这个部门成立了（见下面“部门”） | 0/1 |
@@ -85,7 +85,6 @@ R5 起开放条件是通用的条件式（`data::condition`，见 [design-v2-dec
 | `hire` | 招募和辞退、编队（`set_squad`） | | 占下 7 格，在 `build` 之后；教学关档案里是占下 4 格（和编排里送巷战突击手的条件一样；S8 从 7 格降到 6 格，试玩反馈以后降到 4 格） |
 | `healing` | 治疗（`heal`，命令组 `medicine`）；队员卡上的治疗预览 | | 建 1 座诊所；教学关档案里是“占下曾是诊所的地”（那块地占下就送一座诊所） |
 | `med_line` | 自动治疗（`set_med_line`，命令组 `med_line`；`set_rule auto_medicate` 也归这组） | 自动化“自动治疗” | 建 1 座诊所，在 `healing` 之后（医务部门也授予它）；教学关档案里是“亲手治疗 3 次” |
-| `routes` | 循环出击（`sortie`，`repeat: true`，不论几格；空锚点是清空循环路线）、硬闯 | | 成立调度部门（调度部门也直接授予它） |
 | `rules` | 自动化 | 三条自动化 | never |
 | `research` | 研究、换一批、选条令、知识库 | 档案室 | never |
 | `equipment` | 装备 | | never（教学关里由编排 `gear` 授予） |
@@ -221,10 +220,11 @@ S7 起 `System` 里有四项不管任何命令，只管局面数据里的一块�
 
 ```json
 {
-  "id": "dispatch_office",
-  "when": { "count": "dispatched", "at_least": 5 },
-  "cost": { "scrap": 15 },
-  "grants": ["routes"],
+  "id": "medical_office",
+  "when": { "read": "built", "id": "clinic", "at_least": 1 },
+  "cost": {},
+  "grants": ["med_line"],
+  "shown_after": "rules",
   "wired": true
 }
 ```
@@ -239,11 +239,10 @@ S7 起 `System` 里有四项不管任何命令，只管局面数据里的一块�
 | `rules_on` | 成立时顺手打开的自动化 id（可省）；玩家之后可以再关。研究部门打开“研究队列”（`auto_research`：情报够一次就自动研究，三条条令等玩家挑） |
 | `wired` | `false`：它管的自动化还没做，可以成立但 `grants` 必须为空（校验会拦） |
 
-首批六个（`docs/design-v2-content.md` 的草案）：
+首批（`docs/design-v2-content.md` 的草案）：
 
 | 部门 | 条件 | 花费 | 开放 | 列出的时机 |
 |---|---|---|---|---|
-| 调度 `dispatch_office` | 亲手单次出击 5 次 | 废材 15 | `routes`（循环出击） | 一直 |
 | 医务 `medical_office` | 有 1 座诊所 | 不花钱 | `med_line`（自动治疗；教学关里建诊所就已经开了） | `rules` 开了以后 |
 | 研究 `research_office` | 研究 1 次 | 废材 30 | 还没接上 | `research` 开了以后 |
 | 规划 `planning_office` | 建造 6 次（教学关不开） | 废材 40 | `layout`（调整布局、自动摆放、钉子；第三章接上） | `industry` 开了以后 |

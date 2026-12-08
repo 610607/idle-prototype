@@ -252,10 +252,12 @@ function Status({ t }: { t: TileView }) {
       tn('tile.status.next_surge_value', { in: fmtIn(t.next_surge - now), from: <TileLink tile={t.surge_source ?? 0} /> }),
       'word.surge',
     ]);
-  if (t.squads.length)
+  // 站在这一格上的小队（世界地图，#447）。
+  const here = view.squads.filter((q) => q.at === t.i && q.members.length).map((q) => q.id);
+  if (here.length)
     items.push([
       tr('tile.status.squads'),
-      t.squads.map((id, k) => (
+      here.map((id, k) => (
         <span key={id}>
           {k > 0 ? tr('tile.status.squads_sep') : null}
           <RefChip r={squadRef(view, id)} />
@@ -603,7 +605,7 @@ function DefenseBlock({ t }: { t: TileView }) {
                 >
                   {tr('tile.defense.replay')}
                 </button>
-                {!o.current && !o.away ? (
+                {!o.current ? (
                   <button
                     className="btn small"
                     onClick={() => {
@@ -880,7 +882,6 @@ function DialBlock({ t }: { t: TileView }) {
 function EnemyBlock({ t }: { t: TileView }) {
   const { view, game } = useCtx();
   const g = useGlossary();
-  const routes = shows(view, 'routes');
   return (
     <Section title={tr('tile.enemy.title')} icon="wave" tone="rift" hint={tr('tile.enemy.waves', { n: t.enemies.length })}>
       {shows(view, 'dispatch') && t.claimable && view.pace ? (
@@ -914,7 +915,7 @@ function EnemyBlock({ t }: { t: TileView }) {
         ))}
       </div>
       <p className="tiny faint" style={{ margin: '6px 0' }}>
-        {routes ? tr('tile.enemy.help', { n: game.balance.warden_route_win, max: game.balance.warden_max }) : tr('tile.enemy.help_fight', { n: game.balance.warden_route_win, max: game.balance.warden_max })}
+        {tr('tile.enemy.help_fight', { n: game.balance.warden_route_win, max: game.balance.warden_max })}
       </p>
     </Section>
   );
@@ -925,7 +926,7 @@ function SweepRow({ t }: { t: TileView }) {
   const { view, run } = useCtx();
   const sw = view.missions?.sweeps?.find((x) => x.tile === t.i);
   const busy = !!view.missions?.on;
-  const idle = view.squads.filter((s) => s.members.length && !s.running);
+  const idle = view.squads.filter((s) => s.members.length);
   // 世界地图（#447）：站在这一格上的小队才能进去，别的先走过来。
   const ready = idle.filter((s) => !s.walk && s.at === t.i);
   const away = idle.filter((s) => s.walk || s.at !== t.i);

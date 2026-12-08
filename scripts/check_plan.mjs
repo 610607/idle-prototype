@@ -8,20 +8,18 @@
 //   node scripts/check_plan.mjs --github        另外把 rust、wasm、web、audit 要不要写进 $GITHUB_OUTPUT
 //   node scripts/check_plan.mjs --files a b …   不读 git，直接用给的文件列表（自检用）
 //   node scripts/check_plan.mjs --full          不看改动，整套（每日整套用）
-// 评估冻结（#390，设计者 2026-12-07）：评估工具（evalkit）不进默认检查，不跑它的测试，只在它自己或评估数据改动时、
-// 和每日整套里编一遍（evalkit 一步），保证编得过。玩法定型（最小环跑通）后再解冻。
+// 旧评估工具（evalkit）12-08 删了（#453，设计者定）；engine/eval/ 只剩网页读的爽点分级。
 // 输出第三行是引擎测试挑哪几块（见 testPlan），check.sh 按它跑。
 // 规则：下面 RULES 从上往下找第一条匹配的；一条都不匹配的文件按“重大改动”跑整套。拿不准的路径宁可归整套。
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 
 // 整套检查的全部步骤，顺序就是 check.sh 跑的顺序。art、pkg、whitespace 很快，每档都跑。
-const ALL = ['art', 'pkg', 'whitespace', 'docs', 'fmt', 'tests', 'evalkit', 'wasm', 'tsc', 'audit-coverage', 'audit'];
+const ALL = ['art', 'pkg', 'whitespace', 'docs', 'fmt', 'tests', 'wasm', 'tsc', 'audit-coverage', 'audit'];
 // docs 一步查全部文档的链接（不到一秒），代码改动挪了文件、文档还指着旧路径也能查出来。
 const ALWAYS = ['art', 'pkg', 'whitespace', 'docs'];
 const GROUPS = {
-  engine: ['fmt', 'tests'], // 引擎的测试（会顺带编引擎的 examples；评估工具冻结，不编不跑，#390）
-  eval: ['evalkit'], // 评估冻结（#390）：只把评估工具编一遍，保证编得过，不跑评估、不跑它的测试
+  engine: ['fmt', 'tests'], // 引擎的测试（会顺带编引擎的 examples）
   wasm: ['wasm'], // 检查用快档的 WebAssembly
   // 网页类型检查和巡检快检。编出来的 WebAssembly 不进仓库（#391），先编快档。
   web: ['wasm', 'tsc', 'audit-coverage', 'audit'],
@@ -30,8 +28,6 @@ const GROUPS = {
 // 引擎源码按层挑（#230，docs/architecture.md）：改哪一层只跑那一层往上的接口测试——`cargo test` 里有
 // 战斗报告 109 场逐字节（tests/golden.rs）、
 // 小游戏（tests/minigame.rs）、分层（tests/layers.rs）和各系统的性质测试，表现变没变它们就拦得住。
-// 评估冻结（#390）：评估工具和评估数据改动时只编评估工具；24 小时参考轨迹和家开局轨迹都不是检查，
-// 24 小时轨迹只在每日整套里出读数、不算失败；
 // 网页巡检只在网页读的东西（客户端层、场景、文字、图标、网页本身）变了时跑。剩下的交给每天一次的整套
 // （scripts/daily.mjs）：失败时在上一次通过和现在之间按合并二分，找出是哪个合并。
 const RULES = [
@@ -43,8 +39,8 @@ const RULES = [
   [/\.md$/, [], '文档'],
   // 引擎外围：实验程序和测试只影响 cargo test 编不编得过、过不过。
   [/^engine\/(examples|tests)\//, ['engine'], '引擎的实验程序和测试'],
-  // 评估工具和评估数据：评估冻结（#390，设计者 2026-12-07），只编评估工具，加引擎测试里读评估数据的几个。
-  [/^engine\/(evalkit|eval)\//, ['engine', 'eval'], '评估工具和评估数据（冻结，只编）'],
+  // 爽点分级（engine/eval/payoff_classes.json）：网页的演出读它。
+  [/^engine\/eval\//, ['web'], '爽点分级（网页读）'],
   // 引擎源码，按层（l10n → kernel → data → rules → mech → client）。
   // 美术出图（engine/artkit）：网页现算的人物图用它编的 WebAssembly；它的测试逐像素对照 art/out/ 预出的图。
   [/^engine\/artkit\//, ['engine', 'wasm', 'web'], '美术出图（artkit）'],
@@ -122,7 +118,7 @@ const OTHER_TESTS = [
   [/^locales\//, ['test:i18n']],
   [/^engine\/scenes\//, []],
   [/^engine\/examples\//, []],
-  [/^engine\/(evalkit|eval)\//, []],
+  [/^engine\/eval\//, []],
   [/^engine\/artkit\/|^art\//, ['pkg:artkit']],
   [/^engine\/tests\/(golden|overlay)\//, ['test:golden']],
 ];

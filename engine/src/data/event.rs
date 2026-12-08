@@ -54,18 +54,10 @@ pub enum EventKind {
     TagsConsumed,
     /// 一场战斗打完时还站着，但血在残血线以下（数：1）。
     SurvivedLowHp,
-    /// 出征打赢了一场（数：1）。
-    RouteFightWon,
     /// 驻守的格子守住了一次来潮（数：1）。
     SurgeHeld,
-    /// 出征回城，这一趟揭开了迷雾（数：格数）。
-    TilesRevealed,
     /// 驻守在裂隙格上过了一小时（数：1）。
     RiftGarrisonHour,
-    /// 玩家亲手派遣了一次（派遣、推进令）。
-    Dispatched,
-    /// 玩家设了一条不空的路线。
-    RouteSet,
     /// 玩家占了一格。
     Claimed,
     /// 玩家建了一座建筑（住房也算）。
@@ -90,7 +82,7 @@ pub enum EventKind {
 
 impl EventKind {
     /// 全部种类，按上面的顺序。
-    pub const ALL: [EventKind; 32] = [
+    pub const ALL: [EventKind; 28] = [
         EventKind::Enter,
         EventKind::RoundStart,
         EventKind::AllyTargeted,
@@ -107,12 +99,8 @@ impl EventKind {
         EventKind::TagReceived,
         EventKind::TagsConsumed,
         EventKind::SurvivedLowHp,
-        EventKind::RouteFightWon,
         EventKind::SurgeHeld,
-        EventKind::TilesRevealed,
         EventKind::RiftGarrisonHour,
-        EventKind::Dispatched,
-        EventKind::RouteSet,
         EventKind::Claimed,
         EventKind::Built,
         EventKind::Hired,

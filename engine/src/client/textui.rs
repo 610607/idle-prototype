@@ -261,7 +261,7 @@ pub fn samples() -> Vec<Command> {
             on: true,
         },
         Command::ClaimTask {
-            task: "route".into(),
+            task: "claim".into(),
         },
         Command::Upgrade {
             track: "arms".into(),
@@ -274,7 +274,7 @@ pub fn samples() -> Vec<Command> {
             reserve: 20,
         },
         Command::FoundDepartment {
-            department: "dispatch_office".into(),
+            department: "medical_office".into(),
         },
         Command::Pause,
         Command::Resume,
@@ -682,7 +682,7 @@ fn unit_items(v: &View, m: &mut Vec<Item>) {
                 });
             }
             None if u.marches => {
-                for s in v.squads.iter().filter(|s| s.running.is_none()) {
+                for s in &v.squads {
                     let free = (0..s.cells.len()).find(|k| s.cells[*k].is_none());
                     let (slot, label) = match free.filter(|_| s.members.len() < size) {
                         Some(k) => (
@@ -774,8 +774,7 @@ fn formation_text(v: &View, cells: &[Option<u32>]) -> String {
 }
 
 /// 装到别人身上 in the menu: each idle person who can be fitted onto each squad member whose slot
-/// is empty; and taking off whoever rides on someone. A squad out on a trip takes it when it is
-/// back (回来后生效, `routes::refit`); what is held can be called off.
+/// is empty; and taking off whoever rides on someone.
 fn fit_items(v: &View, m: &mut Vec<Item>) {
     use crate::mech::query::Post;
     let riders: Vec<&crate::client::view::OpView> = v
@@ -783,15 +782,7 @@ fn fit_items(v: &View, m: &mut Vec<Item>) {
         .iter()
         .filter(|o| o.fittable && o.assignment == Post::Idle && !o.health.down)
         .collect();
-    let later = |label: String, away: bool| {
-        if away {
-            t!("cli.menu.later", what = label)
-        } else {
-            label
-        }
-    };
     for s in &v.squads {
-        let away = s.running.is_some();
         for host in s
             .members
             .iter()
@@ -800,18 +791,12 @@ fn fit_items(v: &View, m: &mut Vec<Item>) {
             if host.equipment.is_some() || !host.riders.is_empty() {
                 continue;
             }
-            if s.refits.iter().any(|h| h.host == host.id) {
-                continue;
-            }
             for r in &riders {
                 m.push(Item {
-                    label: later(
-                        t!(
-                            "cli.menu.fit",
-                            name = op_name(v, r.id),
-                            host = op_name(v, host.id)
-                        ),
-                        away,
+                    label: t!(
+                        "cli.menu.fit",
+                        name = op_name(v, r.id),
+                        host = op_name(v, host.id)
                     ),
                     cmd: Command::Fit {
                         host: host.id,
@@ -821,80 +806,21 @@ fn fit_items(v: &View, m: &mut Vec<Item>) {
             }
         }
     }
-    let held = |id: u32| {
-        v.squads
-            .iter()
-            .any(|s| s.refits.iter().any(|h| h.host == id))
-    };
-    for o in v
-        .operatives
-        .iter()
-        .filter(|o| !o.riders.is_empty() && !held(o.id))
-    {
+    for o in v.operatives.iter().filter(|o| !o.riders.is_empty()) {
         m.push(Item {
-            label: later(t!("cli.menu.unfit", host = op_name(v, o.id)), o.health.away),
+            label: t!("cli.menu.unfit", host = op_name(v, o.id)),
             cmd: Command::Equip {
                 op: o.id,
                 item: None,
             },
         });
     }
-    // Calling off what is held: asking for what the host carries now.
-    for h in v.squads.iter().flat_map(|s| &s.refits) {
-        let Some(o) = v.operatives.iter().find(|o| o.id == h.host) else {
-            continue;
-        };
-        let cmd = match (o.riders.first(), &o.equipment) {
-            (Some(r), _) => Command::Fit {
-                host: o.id,
-                op: r.id.parse().unwrap_or_default(),
-            },
-            (None, Some(it)) => Command::Equip {
-                op: o.id,
-                item: Some(it.id.clone()),
-            },
-            (None, None) => Command::Equip {
-                op: o.id,
-                item: None,
-            },
-        };
-        m.push(Item {
-            label: t!("cli.menu.refit_undo", host = op_name(v, o.id)),
-            cmd,
-        });
-    }
-}
-
-/// 回来后生效的换装 of a squad out on a trip, as one line (`SquadView::refits`).
-fn refits_text(v: &View, s: &crate::client::view::SquadView) -> String {
-    let each: Vec<String> = s
-        .refits
-        .iter()
-        .map(|h| match h.kind {
-            "equip" => t!(
-                "cli.board.refit_equip",
-                name = op_name(v, h.host),
-                item = h
-                    .item_ref
-                    .as_ref()
-                    .map(|r| r.name.clone())
-                    .unwrap_or_default()
-            ),
-            "fit" => t!(
-                "cli.board.refit_fit",
-                name = op_name(v, h.host),
-                op = op_name(v, h.op.unwrap_or_default())
-            ),
-            _ => t!("cli.board.refit_off", name = op_name(v, h.host)),
-        })
-        .collect();
-    t!("cli.board.refits", list = each.join(&t!("cli.sep.list")))
 }
 
 /// 摆位置 in the menu: each member of the lineup that leaves next can cross to the other row of
 /// its column (changing places with whoever stands there); any other place goes by JSON.
 fn arrange_items(v: &View, s: &crate::client::view::SquadView, m: &mut Vec<Item>) {
-    let cells = s.pending_cells.as_ref().unwrap_or(&s.cells);
+    let cells = &s.cells;
     for (k, c) in cells.iter().enumerate() {
         let Some(id) = c else { continue };
         let to = k ^ 1;
@@ -915,12 +841,7 @@ fn arrange_items(v: &View, s: &crate::client::view::SquadView, m: &mut Vec<Item>
             ),
         };
         m.push(Item {
-            label: label
-                + &if s.running.is_some() {
-                    t!("cli.menu.arrange_later")
-                } else {
-                    String::new()
-                },
+            label,
             cmd: Command::Arrange {
                 squad: s.id,
                 op: *id,
@@ -928,33 +849,6 @@ fn arrange_items(v: &View, s: &crate::client::view::SquadView, m: &mut Vec<Item>
             },
         });
     }
-}
-
-/// 回来后生效: the lineup a squad out on a trip takes when it is back, and who steps in and out.
-fn pending_text(v: &View, s: &crate::client::view::SquadView) -> String {
-    let Some(p) = &s.pending else {
-        return String::new();
-    };
-    let names = |ids: Vec<&u32>| -> Vec<String> { ids.iter().map(|id| op_name(v, **id)).collect() };
-    let joins = names(p.iter().filter(|m| !s.members.contains(m)).collect());
-    let leaves = names(s.members.iter().filter(|m| !p.contains(m)).collect());
-    let mut moves = vec![];
-    if !joins.is_empty() {
-        moves.push(t!("cli.board.swap_in", names = list(&joins)));
-    }
-    if !leaves.is_empty() {
-        moves.push(t!("cli.board.swap_out", names = list(&leaves)));
-    }
-    let lineup = names(p.iter().collect());
-    t!(
-        "cli.board.squad_pending",
-        lineup = if lineup.is_empty() {
-            t!("cli.board.nobody")
-        } else {
-            list(&lineup)
-        },
-        moves = moves.join(&t!("cli.sep.list"))
-    )
 }
 
 fn rw(reads: &[Tag], writes: &[Tag]) -> String {
@@ -1092,7 +986,7 @@ fn gambit_line(o: &OpView, k: usize, g: &Gambit) -> String {
     )
 }
 
-/// Current health: "生命 a/b", downed with the timer, or as it will be when the trip is back.
+/// Current health: "生命 a/b", or downed with the timer.
 fn hp_text(o: &OpView) -> String {
     let h = &o.health;
     let base = if h.down {
@@ -1100,8 +994,6 @@ fn hp_text(o: &OpView) -> String {
             Some(s) => t!("cli.op.hp_down", max = h.max, s = s),
             None => t!("cli.op.hp_down_away", max = h.max),
         }
-    } else if h.away && h.hp < h.max {
-        t!("cli.op.hp_back", hp = h.hp, max = h.max)
     } else {
         t!("cli.op.hp", hp = h.hp, max = h.max)
     };
@@ -2375,82 +2267,7 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
     line(&mut o, t!("cli.board.squads"));
     for s in &v.squads {
         let members: Vec<String> = s.members.iter().map(|id| op_name(&v, *id)).collect();
-        let route: Vec<String> = s.route.iter().map(|x| board::said(*x)).collect();
-        let last = s
-            .last
-            .as_ref()
-            .map(|trip| {
-                let r: Vec<String> = trip
-                    .results
-                    .iter()
-                    .map(|x| format!("{}{}", board::said(x.tile), outcome(Some(x.outcome))))
-                    .collect();
-                let mut text = if trip.patrol {
-                    t!(
-                        "cli.board.trip_patrol",
-                        loot = match cost_text(&trip.loot) {
-                            x if x.is_empty() => res_item(Res::with(ResRole::Currency), 0),
-                            x => x,
-                        }
-                    )
-                } else if r.is_empty() {
-                    t!("cli.board.trip_none", outcome = outcome(Some(trip.outcome)))
-                } else {
-                    t!(
-                        "cli.board.trip",
-                        outcome = outcome(Some(trip.outcome)),
-                        results = r.join(" ")
-                    )
-                };
-                if trip.forced {
-                    text += &t!("cli.board.trip_forced");
-                }
-                if let Some(st) = &trip.stopped {
-                    text += &t!(
-                        if st.low_hp {
-                            "cli.board.stopped_hp"
-                        } else {
-                            "cli.board.stopped"
-                        },
-                        tile = board::said(st.tile),
-                        outcome = outcome(st.outcome),
-                        foes = foes_of(&v.tiles[st.tile as usize])
-                    );
-                }
-                if let Some(d) = &trip.diagnosis {
-                    text += &t!("cli.route.diagnosis", text = d.text);
-                }
-                if !trip.healed_at.is_empty() {
-                    let at: Vec<String> = trip.healed_at.iter().map(|x| board::said(*x)).collect();
-                    text += &t!("cli.board.route_healed", tiles = at.join(" "));
-                }
-                if !trip.passed.is_empty() {
-                    let at: Vec<String> = trip
-                        .passed
-                        .iter()
-                        .map(|x| {
-                            t!(
-                                "cli.route.pass_item",
-                                tile = board::said(x.tile),
-                                name = RefKind::Reaction.mark(&x.id, &x.r#ref.name)
-                            )
-                        })
-                        .collect();
-                    text += &t!(
-                        "cli.board.route_passed",
-                        list = at.join(&t!("cli.sep.list"))
-                    );
-                }
-                text
-            })
-            .unwrap_or_else(|| t!("cli.board.never"));
-        let state = if s.force {
-            t!("cli.board.force_next")
-        } else if let Some(d) = s.running.as_ref().and_then(|r| r.deploy_secs) {
-            t!("cli.board.deploying", mins = d / 60)
-        } else if s.running.is_some() {
-            t!("cli.board.on_road")
-        } else if let Some(w) = &s.walk {
+        let state = if let Some(w) = &s.walk {
             let to = *w.path.last().expect("a walk has a path");
             t!(
                 "cli.board.walking",
@@ -2459,8 +2276,6 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
             )
         } else if v.tiles.iter().any(|t| t.terrain == "hq" && t.i != s.at) {
             t!("cli.board.stands", tile = board::said(s.at))
-        } else if let Some(w) = &s.wait {
-            t!("cli.board.waiting", why = w.text)
         } else if !s.members.is_empty()
             && s.members.iter().all(|id| {
                 v.operatives
@@ -2473,10 +2288,6 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
         } else {
             t!("cli.board.ready")
         };
-        let stale = !s.route.is_empty()
-            && s.route
-                .iter()
-                .all(|x| v.tiles[*x as usize].owned || v.tiles[*x as usize].claimable);
         line(
             &mut o,
             t!(
@@ -2488,31 +2299,7 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
                 } else {
                     list(&members)
                 },
-                route = if route.is_empty() && !s.parked.is_empty() {
-                    let kept: Vec<String> = s.parked.iter().map(|x| board::said(*x)).collect();
-                    t!("cli.board.parked", route = kept.join("→"))
-                } else if route.is_empty() {
-                    t!("cli.board.no_route")
-                } else {
-                    route.join("→")
-                },
-                stale = (if s.queued.is_empty() {
-                    String::new()
-                } else {
-                    let q: Vec<String> = s.queued.iter().map(|x| board::said(*x)).collect();
-                    t!("cli.board.queued", route = q.join("→"))
-                }) + &if s.once && !s.loop_route.is_empty() {
-                    let kept: Vec<String> = s.loop_route.iter().map(|x| board::said(*x)).collect();
-                    t!("cli.board.once_then_loop", route = kept.join("→"))
-                } else if s.once {
-                    t!("cli.board.once")
-                } else if !route.is_empty() && stale {
-                    t!("cli.board.stale")
-                } else {
-                    String::new()
-                } + &pending_text(&v, s),
-                state = state,
-                last = last
+                state = state
             ),
         );
         if !s.members.is_empty() {
@@ -2526,21 +2313,6 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
                 &mut o,
                 t!("cli.board.squad_given", list = given_text(&s.given)),
             );
-        }
-        if let Some(p) = &s.pending_cells {
-            line(
-                &mut o,
-                t!("cli.board.formation_later", cells = formation_text(&v, p)),
-            );
-        }
-        if !s.refits.is_empty() {
-            line(&mut o, refits_text(&v, s));
-        }
-        if let Some(l) = e.squad_laps().get(&s.id).cloned() {
-            line(&mut o, laps_line(&l));
-        }
-        if let Some(net) = net_line(s, per_min) {
-            line(&mut o, net);
         }
     }
     let front: Vec<String> = v
@@ -3837,93 +3609,6 @@ fn ref_query(q: &str) -> Option<(crate::data::refs::RefKind, String)> {
 // ---------------------------------------------------------------------------
 // Menu
 
-/// The enemies on a tile, each once, with the tags they write (“未知” when none are known).
-fn foes_of(tv: &crate::client::view::TileView) -> String {
-    let foes: Vec<String> = tv
-        .enemies
-        .iter()
-        .flatten()
-        .map(|en| {
-            let mut name = RefKind::Enemy.mark(&en.id, &en.r#ref.name);
-            if let Some(k) = &en.kin_ref {
-                name += &t!("cli.route.foe_kin", kin = RefKind::Kin.mark(&k.id, &k.name));
-            }
-            if !en.rules.is_empty() {
-                name += &t!(
-                    "cli.route.foe_rules",
-                    rules = en.rules.join(&t!("cli.sep.item"))
-                );
-            }
-            if en.writes.is_empty() {
-                name
-            } else {
-                t!("cli.route.foe_tags", name = name, tags = tags(&en.writes))
-            }
-        })
-        .map(|name| (crate::l10n::plain(&name), name))
-        .collect::<std::collections::BTreeMap<_, _>>()
-        .into_values()
-        .collect();
-    if foes.is_empty() {
-        t!("cli.unknown")
-    } else {
-        list(&foes)
-    }
-}
-
-/// 整圈连算: how a standing route goes when it is run lap after lap from here.
-fn laps_line(l: &crate::client::api::LapsPreview) -> String {
-    use crate::client::api::Verdict;
-    let n = l.laps.len();
-    let last = l.laps.last().expect("a laps preview has a lap");
-    let at = last.tile.map(board::label).unwrap_or_default();
-    let station = last.station.unwrap_or(0);
-    match last.verdict {
-        Verdict::Clear if l.steady => t!("cli.board.laps_steady", n = n, hp = last.hp_pct),
-        Verdict::Clear => t!("cli.board.laps_clear", n = n, hp = last.hp_pct),
-        Verdict::Losses => t!("cli.board.laps_losses", n = n, down = last.down),
-        Verdict::Wall => t!("cli.board.laps_wall", n = n, station = station, tile = at),
-        Verdict::LowHp => t!("cli.board.laps_low_hp", n = n, station = station, tile = at),
-        Verdict::Lost => t!("cli.board.laps_lost", n = n, station = station),
-    }
-}
-
-/// 每小时净产出 of a squad's standing route (per minute on a fast map), and 整圈耗药超标 when the
-/// medicine runs out within a few laps.
-fn net_line(s: &crate::client::view::SquadView, per_min: bool) -> Option<String> {
-    let net = s.net_per_hour.as_ref()?;
-    let parts: Vec<String> = Res::all()
-        .zip(net.iter().copied())
-        .filter(|(_, x)| *x != 0)
-        .map(|(r, x)| {
-            let v = if per_min {
-                x as f64 / 6000.0
-            } else {
-                x as f64 / 100.0
-            };
-            t!(
-                "cli.board.net_item",
-                name = r.name(),
-                v = format!("{v:+.1}")
-            )
-        })
-        .collect();
-    let list = if parts.is_empty() {
-        t!("cli.board.net_none")
-    } else {
-        parts.join(" ")
-    };
-    let mut out = if per_min {
-        t!("cli.board.net_min", list = list)
-    } else {
-        t!("cli.board.net", list = list)
-    };
-    if let Some(n) = s.med_laps_left {
-        out += &t!("cli.board.med_short", n = n);
-    }
-    Some(out)
-}
-
 pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
     let _here = e.state.here();
     let v = e.view();
@@ -4141,7 +3826,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         for o in e
             .garrison_options(*tile)
             .iter()
-            .filter(|o| o.held && !o.current && !o.away)
+            .filter(|o| o.held && !o.current)
         {
             let Some(id) = o.op else { continue };
             let Some(op) = &o.op_ref else { continue };
@@ -4393,7 +4078,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
     hurt.sort_by_key(|o| (!o.health.down, o.health.hp * 100 / o.health.max.max(1)));
     // 一键治疗: offered once two or more are hurt and at home (the engine heals them in its own
     // order: the downed first, then the lowest share of HP).
-    let home: Vec<&&OpView> = hurt.iter().filter(|o| !o.health.away).collect();
+    let home: Vec<&&OpView> = hurt.iter().collect();
     if home.len() > 1 {
         let full: i64 = home
             .iter()
@@ -4481,16 +4166,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
     }
     for s in &v.squads {
         if v.shows(System::Squad) {
-            if s.pending.is_some() {
-                // 撤销回来后的换人: the lineup it has now, set again.
-                m.push(Item {
-                    label: t!("cli.menu.squad_keep", squad = s.r#ref.name),
-                    cmd: Command::SetSquad {
-                        squad: s.id,
-                        members: s.members.clone(),
-                    },
-                });
-            } else if s.members.is_empty() {
+            if s.members.is_empty() {
                 // 去编队: whoever is idle (on the bench, standing) fills the empty squad.
                 let idle: Vec<u32> = e
                     .state
@@ -4658,15 +4334,12 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
             )
             .map(|k| (k.id.clone(), 1))
             .collect();
-        // 清剿：派头一支在家待命、有人站得起来的小队。
+        // 清剿：派头一支有人站得起来的小队。
         let ready = e.state.cycle.squads().find(|s| {
-            s.trip.is_none()
-                && s.route.is_empty()
-                && s.once.is_none()
-                && e.state
-                    .cycle
-                    .squad_fighters(s.id)
-                    .any(|o| !o.fighter().down)
+            e.state
+                .cycle
+                .squad_fighters(s.id)
+                .any(|o| !o.fighter().down)
         });
         if let Some(sq) = ready {
             let here = crate::mech::travel::here(&e.state, sq.id);
