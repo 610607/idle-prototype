@@ -13,7 +13,6 @@ use idle_engine::data::defs::Gift;
 use idle_engine::data::{self, Tag};
 use idle_engine::kernel::entity::EntityId;
 use idle_engine::mech::carry::{admitted, received};
-use idle_engine::mech::intent::Command;
 use idle_engine::mech::stash;
 use idle_engine::mech::unit;
 
@@ -30,7 +29,7 @@ struct Chain {
 fn chain() -> Chain {
     let _ = data::overlay(include_str!("overlay/carry.json"));
     let mut e = Engine::new(5, 1_760_000_000, "test");
-    e.command(&Command::ChooseMap { index: 0 }).unwrap();
+    e.state.cycle.unlocks = None;
     let cy = &e.state.cycle;
     let find = |class: &str| cy.operatives().find(|o| o.class() == class).unwrap().id;
     let (host, mate) = (find("vanguard"), find("marksman"));

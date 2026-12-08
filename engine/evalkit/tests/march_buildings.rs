@@ -9,7 +9,6 @@ use evalkit::bot::{Bot, Policy};
 use idle_engine::client::api::Engine;
 use idle_engine::data::content;
 use idle_engine::data::defs::{cat, Gift, Reach, Toward};
-use idle_engine::mech::intent::Command;
 use idle_engine::mech::routes::next_spots;
 use idle_engine::mech::state::Terrain;
 
@@ -84,7 +83,7 @@ fn a_sturdy_tower_marches_with_the_squad() {
             })
     );
     let mut e = Engine::new(4, T0, "test");
-    e.command(&Command::ChooseMap { index: 0 }).unwrap();
+    e.state.cycle.unlocks = None;
     let cy = &mut e.state.cycle;
     let hq = idle_engine::data::board::hq();
     let tile = idle_engine::data::board::neighbors(hq)

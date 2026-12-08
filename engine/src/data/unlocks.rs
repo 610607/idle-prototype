@@ -36,7 +36,6 @@ pub enum System {
     Counter,
     /// Retiring, locking operatives, sealing items.
     Retire,
-    Collapse,
     /// Healing operatives with medicine.
     Medicine,
     /// 用药线: the automatic heal and its two lines.
@@ -69,7 +68,7 @@ pub enum System {
 }
 
 impl System {
-    pub const ALL: [System; 33] = [
+    pub const ALL: [System; 32] = [
         System::Dispatch,
         System::Routes,
         System::Squad,
@@ -89,7 +88,6 @@ impl System {
         System::Dial,
         System::Counter,
         System::Retire,
-        System::Collapse,
         System::Medicine,
         System::MedLine,
         System::Threat,

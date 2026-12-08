@@ -484,7 +484,8 @@ mod tests {
         // Stages 6 and 7 asked for in the scene give the same numbers as handing them to a unit
         // built without them (what battles do).
         let mut state = crate::mech::sim::new_game(7, 999_997_200, "test");
-        crate::mech::sim::choose_map(&mut state, 0).unwrap();
+        crate::mech::sim::start_map(&mut state, "world").unwrap();
+        state.cycle.unlocks = None;
         let op = state
             .cycle
             .operatives()

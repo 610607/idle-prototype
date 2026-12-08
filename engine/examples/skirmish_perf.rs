@@ -14,7 +14,8 @@ use std::time::Instant;
 
 fn game() -> GameState {
     let mut s = sim::new_game(7, 1_760_000_000, "perf");
-    sim::choose_map(&mut s, 0).unwrap();
+    idle_engine::mech::sim::start_map(&mut s, "world").unwrap();
+    s.cycle.unlocks = None;
     s
 }
 

@@ -16,7 +16,7 @@ fn main() {
     println!("seed  h  owned ring  ops  scrap parts intel cryst  held lost alert  income(s/p/i/c per h)  lvl-exp  doct react");
     for seed in 0..seeds {
         let mut e = Engine::new(seed, T0, "bot");
-        e.command(&Command::ChooseMap { index: 0 }).unwrap();
+        e.state.cycle.unlocks = None;
         for r in ["auto_claim", "auto_recruit", "auto_counter"] {
             e.command(&Command::SetRule {
                 rule: r.into(),

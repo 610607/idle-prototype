@@ -339,7 +339,7 @@ impl Bot {
     pub fn collapse(&mut self, e: &mut Engine) -> Result<(), String> {
         self.turn = 0;
         self.carry(e);
-        self.act(e, &Command::Collapse)?;
+        let _ = e; // 收束删了（#453）：只清这一轮的记忆。
         let used = std::mem::take(&mut self.used);
         *self = Bot {
             used,
@@ -966,15 +966,8 @@ impl Bot {
             .carry
             .as_ref()
             .is_some_and(|c| c.op == o.id && c.traits == traits);
-        if !same {
-            let _ = self.act(
-                e,
-                &Command::Carry {
-                    op: Some(o.id),
-                    traits,
-                },
-            );
-        }
+        // 带走删了（#453）：只看不下令。
+        let _ = (same, traits);
     }
 
     /// 带走, the cycle after: the carried operative takes the last seat of the first squad

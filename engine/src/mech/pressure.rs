@@ -176,7 +176,8 @@ mod tests {
     #[test]
     fn stock_counts_toward_the_threat_only_where_the_map_says() {
         let mut s = crate::mech::sim::new_game(3, 1_000_000_000 - 1_000_000_000 % 3600, "test");
-        crate::mech::sim::choose_map(&mut s, 0).unwrap();
+        crate::mech::sim::start_map(&mut s, "world").unwrap();
+        s.cycle.unlocks = None;
         assert!(reads_stock(&s.cycle), "balance.json: on by default");
         let scrap = crate::data::Res::get("scrap");
         crate::mech::ledger::set(&mut s.cycle, scrap, 0);

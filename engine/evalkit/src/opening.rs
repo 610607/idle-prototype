@@ -1603,8 +1603,6 @@ mod tests {
         assert!(e.state.cycle.is_home());
         let ring = parse_label("D4").unwrap();
         assert!(e.state.cycle.tile(ring).revealed(), "打下核心，外圈露出来");
-        let mut e = e;
-        assert!(e.command(&Command::Collapse).is_err(), "家不收束");
     }
 
     /// The walkthrough reaches the gate win, in order, within bounds; the lone vanguard cannot

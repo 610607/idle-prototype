@@ -1,6 +1,14 @@
 {
   "_doc": "The research pick is on screen: an archive stands, one doctrine is held, three to choose from.",
   "seed": 0,
+  "crew": [
+    { "class": "vanguard", "squad": 0, "at": { "row": "front", "column": 0 }, "rarity": 1, "traits": ["shield_burst", "iron_lung"],
+      "stats": { "app": 52, "con": 75, "dex": 58, "edu": 52, "int": 53, "luk": 51, "pow": 57, "siz": 59, "str": 53 } },
+    { "class": "marksman", "squad": 0, "at": { "row": "back", "column": 1 }, "rarity": 0, "traits": ["quick_draw"],
+      "stats": { "app": 51, "con": 49, "dex": 55, "edu": 40, "int": 67, "luk": 36, "pow": 59, "siz": 45, "str": 57 } },
+    { "class": "medic", "squad": 0, "at": { "row": "back", "column": 2 }, "rarity": 0, "traits": ["defuser"],
+      "stats": { "app": 55, "con": 36, "dex": 36, "edu": 59, "int": 59, "luk": 47, "pow": 47, "siz": 35, "str": 48 } }
+  ],
   "elapsed_hours": 10,
   "own": ["H7", "G8", "I8", "H9"],
   "build": { "H9": "archive" },

@@ -817,19 +817,6 @@ export interface OrgView {
   carried?: number;
 }
 
-export interface PreviewView {
-  /** 引用：局面修正。 */
-  modifier_ref?: Ref;
-  modifier_desc_segs?: Seg[];
-  index: number;
-  modifier: string;
-  modifier_desc: string;
-  barriers: number[];
-  rifts: number;
-  specials: number;
-  districts: number;
-}
-
 export interface CycleResults {
   management: number;
   defense: number;
@@ -852,7 +839,6 @@ export interface View {
   phase: Phase;
   cycle: number;
   started_at: number;
-  previews: PreviewView[];
   resources: Resources;
   /** 仓库上限（按已占最深的环扩容，#197）。 */
   storage_cap: Resources;
@@ -953,7 +939,7 @@ export interface GoalWhy {
 /** Command groups / view blocks the unlock registry gates (`data::unlocks::System`). */
 export type UnlockSystem =
   | 'dispatch' | 'routes' | 'squad' | 'claim' | 'build' | 'hire' | 'customize' | 'garrison' | 'policy' | 'priority'
-  | 'rules' | 'gambits' | 'equipment' | 'research' | 'tasks' | 'armory' | 'dial' | 'counter' | 'retire' | 'collapse'
+  | 'rules' | 'gambits' | 'equipment' | 'research' | 'tasks' | 'armory' | 'dial' | 'counter' | 'retire'
   | 'medicine' | 'med_line' | 'threat' | 'score' | 'power' | 'org_level' | 'codex' | 'layout' | 'craft' | 'district'
   | 'pause' | 'mailbox' | 'missions';
 
@@ -1570,7 +1556,6 @@ export interface ContentView {
 }
 
 export type Command =
-  | { cmd: 'choose_map'; index: number }
   /** 出击: `repeat` false goes once (出击一趟), true keeps going round (循环出击; no anchors clears it). */
   /** 召回: the trip under way comes back, then the squad stays home with no route. */
   | { cmd: 'set_squad'; squad: number; members: number[] }
@@ -1606,14 +1591,12 @@ export type Command =
   | { cmd: 'craft'; item: string }
   | { cmd: 'dismantle'; item: string }
   | { cmd: 'lock'; op: number; locked: boolean }
-  | { cmd: 'carry'; op?: number; traits?: string[] }
   | { cmd: 'research' }
   | { cmd: 'reroll' }
   | { cmd: 'claim_task'; task: string }
   | { cmd: 'pick_doctrine'; doctrine: string }
   | { cmd: 'archive'; doctrine: string; on: boolean }
   | { cmd: 'upgrade'; track: string }
-  | { cmd: 'collapse' }
   | { cmd: 'heal'; op: number; hp?: number }
   | { cmd: 'heal_all'; squad?: number }
   | { cmd: 'set_med_line'; on: boolean; below_pct: number; reserve: number }

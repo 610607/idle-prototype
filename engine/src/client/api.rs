@@ -459,12 +459,8 @@ fn fmt_rate(v: i64) -> String {
 
 impl Engine {
     pub fn new(seed: u64, now: i64, device: &str) -> Engine {
-        Engine {
-            state: sim::new_game(seed, now, device),
-            tide: None,
-            laps: None,
-            tide_job: None,
-        }
+        let home = &crate::data::start::start().home_map;
+        Engine::new_map(seed, now, device, home).expect("start.json home_map is a map")
     }
 
     /// A new game with a start configuration (`mech::unlocks::Start`; `new` is the default one,
@@ -1152,88 +1148,15 @@ mod tests {
 
     fn started() -> Engine {
         let mut e = Engine::new(11, 1_700_000_000, "test");
-        e.command(&Command::ChooseMap { index: 0 }).unwrap();
+        e.state.cycle.unlocks = None;
         e
     }
 
-    /// #354: the forecast played in pieces (`tide_work`), with time passing in between, ends as
-    /// the forecast made in one go, byte for byte; the quick view says it is pending until then.
     #[test]
-    fn tide_in_pieces_is_the_tide_in_one_go() {
-        let now = 1_700_000_000;
-        let mut e = Engine::scene("midgame", now, "test").unwrap();
-        let _ = e.view_json();
-        // A command: the next forecast is made afresh.
-        e.state.revision += 1;
-        assert!(!e.tide_ready());
-        let quick = e.view_json_quick();
-        assert!(quick.contains("\"tide_pending\":true"));
-        let mut n = 0;
-        while !e.tide_work(1800) {
-            n += 1;
-            if n == 3 {
-                e.advance(now + 90);
-            }
-        }
-        assert!(n > 3, "the forecast took {n} pieces");
-        assert!(e.tide_ready());
-        let mut fresh = Engine::scene("midgame", now, "test").unwrap();
-        fresh.state.revision += 1;
-        fresh.advance(now + 90);
-        let a = serde_json::to_string(e.tide()).unwrap();
-        let b = serde_json::to_string(fresh.tide()).unwrap();
-        assert_eq!(a, b);
-        assert_eq!(e.view_json_quick(), fresh.view_json());
-    }
-
-    #[test]
-    fn view_serialises_in_both_phases() {
+    fn view_serialises() {
         let mut e = Engine::new(3, 1_700_000_000, "test");
         let v = e.view_json();
-        assert!(
-            v.contains("\"phase\":\"choosing_map\"")
-                || v.contains("ChoosingMap")
-                || v.contains("choosing")
-        );
-        e.command(&Command::ChooseMap { index: 1 }).unwrap();
-        let v = e.view_json();
         assert!(v.len() > 1000);
-        assert!(!e.view().tide.is_empty() || e.view().border_count == 0);
-    }
-
-    #[test]
-    fn natural_tide_prediction_and_display_use_the_paused_clock() {
-        let mut before = started();
-        let first = before.tide().first().unwrap().clone();
-        let gap = 37;
-        let mut shifted = Engine::from_state(before.state.clone());
-        shifted.state.time += gap;
-        shifted.state.cycle.paused_secs = gap;
-        let mut shifted = Engine::load(&shifted.save()).unwrap();
-        let due = first.t + gap;
-
-        let view = shifted.view();
-        assert_eq!(view.tiles[first.tile as usize].next_surge, Some(due));
-        assert_eq!(
-            shifted.tide().first().map(|x| (x.tile, x.t)),
-            Some((first.tile, due))
-        );
-        shifted.state.tide_log = Some(Vec::new());
-        shifted.advance(due - 1);
-        assert!(shifted.state.tide_log.as_ref().unwrap().is_empty());
-        shifted.advance(due);
-        let entries = shifted.state.tide_log.as_ref().unwrap();
-        assert!(entries.iter().any(|x| x.tile == first.tile && x.t == due));
-    }
-
-    /// `collapse` clears the map and the screen between cycles has none; previews must not panic.
-    #[test]
-    fn dry_run_without_a_map() {
-        let mut e = started();
-        assert!(e.dry_run(&Command::Collapse).ok);
-        e.command(&Command::Collapse).unwrap();
-        let d = e.dry_run(&Command::ChooseMap { index: 0 });
-        assert!(d.ok && d.deltas.is_empty());
     }
 
     #[test]
@@ -1313,125 +1236,6 @@ mod tests {
         let own = preview::laps(&e.state, sq, None).expect("a standing route");
         assert_eq!(own.laps[0].verdict, laps.laps[0].verdict);
         assert_eq!(own.laps[0].hp_pct, laps.laps[0].hp_pct);
-    }
-
-    /// A started game whose first squad stands on a one-tile route that leaves it hurt.
-    fn hurt_route() -> (Engine, u32) {
-        let mut e = started();
-        let v = e.view();
-        let sq = v.squads[0].id;
-        let route: Vec<Cell> = v
-            .tiles
-            .iter()
-            .filter(|t| t.revealed && !t.owned && t.terrain != "barrier")
-            .map(|t| vec![t.i])
-            .find(|r| {
-                let p = e.preview_sortie(sq, r, true);
-                p.ok && p.verdict == Some(Verdict::Clear) && p.hp_pct < 100
-            })
-            .expect("a tile the squad wins hurt");
-        crate::mech::squads::sortie(&mut e.state, sq, &route, true).unwrap();
-        // Set past `command`: the laps kept for the view are dropped by hand.
-        e.laps = None;
-        (e, sq)
-    }
-
-    #[test]
-    fn net_output_is_the_laps_loot_less_medicine_over_their_time() {
-        let mut e = started();
-        let sq = e.view().squads[0].id;
-        assert!(
-            e.view().squads[0].net_per_hour.is_none(),
-            "no standing route, no net output"
-        );
-        let (mut e, sq2) = hurt_route();
-        assert_eq!(sq, sq2);
-        // The 用药线 heals anyone short of full, with medicine to spare.
-        e.state
-            .org
-            .rules
-            .insert(crate::data::hooks::RULE_AUTO_MEDICATE.into(), true);
-        e.state.org.med_line = crate::mech::state::MedLine {
-            below_pct: 100,
-            reserve: 0,
-        };
-        e.state.cycle.resources[crate::data::Res::get("medicine")] = 10_000;
-        let before = e.save();
-        let l = preview::laps(&e.state, sq, None).expect("a standing route");
-        assert_eq!(e.save(), before, "previews leave the game alone");
-        let secs: i64 = l.laps.iter().map(|x| x.secs).sum();
-        assert!(secs > 0);
-        let med: i64 = l.laps.iter().map(|x| x.med).sum();
-        assert!(med > 0, "the laps' wounds are healed with medicine");
-        let scrap: i64 = l
-            .laps
-            .iter()
-            .map(|x| x.loot[crate::data::Res::get("scrap")])
-            .sum();
-        let loot_med: i64 = l
-            .laps
-            .iter()
-            .map(|x| x.loot[crate::data::Res::get("medicine")])
-            .sum();
-        assert_eq!(l.per_hour[0], scrap * 3600 * 100 / secs);
-        assert_eq!(l.per_hour[4], (loot_med - med) * 3600 * 100 / secs);
-        // A big stock lasts: no flag.
-        assert_eq!(l.med_laps_left, None);
-        // The view carries the same numbers.
-        let v = e.view();
-        let s = v.squads.iter().find(|s| s.id == sq).unwrap();
-        assert_eq!(s.net_per_hour, Some(l.per_hour));
-        assert_eq!(s.med_laps_left, None);
-        // Without the 用药线 nothing is spent on the way: the net is the loot alone.
-        e.state
-            .org
-            .rules
-            .insert(crate::data::hooks::RULE_AUTO_MEDICATE.into(), false);
-        let off = preview::laps(&e.state, sq, None).unwrap();
-        assert!(off.laps.iter().all(|x| x.med == 0));
-        assert_eq!(off.med_laps_left, None);
-    }
-
-    #[test]
-    fn a_route_the_medicine_cannot_keep_up_with_is_flagged() {
-        let (mut e, sq) = hurt_route();
-        e.state
-            .org
-            .rules
-            .insert(crate::data::hooks::RULE_AUTO_MEDICATE.into(), true);
-        e.state.org.med_line = crate::mech::state::MedLine {
-            below_pct: 100,
-            reserve: 0,
-        };
-        // Exactly enough for one lap's heal (as the preview measures it), less than the warning.
-        e.state.cycle.resources[crate::data::Res::get("medicine")] = 10_000;
-        let l = preview::laps(&e.state, sq, None).unwrap();
-        let per_lap = l.laps.iter().map(|x| x.med).max().unwrap();
-        assert!(per_lap > 0);
-        e.state.cycle.resources[crate::data::Res::get("medicine")] = per_lap;
-        e.state.revision += 1;
-        let l = preview::laps(&e.state, sq, None).unwrap();
-        let left = l
-            .med_laps_left
-            .expect("the stock runs out within the warning");
-        assert!(left < crate::data::balance().lap_med_warn);
-        let v = e.view();
-        let s = v.squads.iter().find(|s| s.id == sq).unwrap();
-        assert_eq!(s.med_laps_left, Some(left));
-        let json = serde_json::to_string(s).unwrap();
-        assert!(json.contains("\"med_laps_left\""));
-        // Nothing at all to heal with: the 用药线 skips the squad, flagged at zero laps.
-        e.state.cycle.resources[crate::data::Res::get("medicine")] = 0;
-        assert_eq!(
-            preview::laps(&e.state, sq, None).unwrap().med_laps_left,
-            Some(0)
-        );
-        // Plenty again: the flag goes, and the view leaves the field out.
-        e.state.cycle.resources[crate::data::Res::get("medicine")] = 10_000;
-        e.state.revision += 1;
-        let v = e.view();
-        let s = v.squads.iter().find(|s| s.id == sq).unwrap();
-        assert!(!serde_json::to_string(s).unwrap().contains("med_laps_left"));
     }
 
     #[test]

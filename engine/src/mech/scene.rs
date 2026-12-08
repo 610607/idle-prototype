@@ -15,7 +15,6 @@ use crate::kernel::geom::Cell;
 use crate::l10n::Text;
 use crate::mech::doctrine;
 use crate::mech::economy;
-use crate::mech::mapgen;
 use crate::mech::operative::{self, Origin};
 use crate::mech::state::{GameState, Phase, Squad};
 use crate::mech::{defense, script, sim, unlocks};
@@ -48,30 +47,15 @@ pub fn build(def: &SceneDef, now: i64, device: &str) -> Result<GameState, String
     if let Some(n) = def.patch.cycles {
         s.org.cycles = n;
     }
-    match &h.map {
-        Some(m) => {
-            if content().map(m).is_none() {
-                return Err(t!("err.scene.unknown", field = "scene.map", id = m));
-            }
-            sim::start_map(&mut s, m)?;
-        }
-        None => {
-            let pick = h.pick as usize;
-            if pick >= s.cycle.previews.len() {
-                return Err(t!("err.scene.unknown", field = "scene.pick", id = pick));
-            }
-            if let Some(seed) = h.map_seed {
-                let modifier = match &h.modifier {
-                    Some(m) if content().modifier(m).is_some() => m.clone(),
-                    Some(m) => {
-                        return Err(t!("err.scene.unknown", field = "scene.modifier", id = m))
-                    }
-                    None => s.cycle.previews[pick].modifier.clone(),
-                };
-                s.cycle.previews[pick] = mapgen::preview(seed, &modifier);
-            }
-            sim::choose_map(&mut s, pick)?;
-        }
+    let home = crate::data::start::start().home_map.clone();
+    let m = h.map.as_ref().unwrap_or(&home);
+    if content().map(m).is_none() {
+        return Err(t!("err.scene.unknown", field = "scene.map", id = m));
+    }
+    sim::start_map(&mut s, m)?;
+    // 不写地图的场景原来是随机地图，系统全开；挪到家以后照旧全开。
+    if h.map.is_none() {
+        s.cycle.unlocks = None;
     }
     // 后面的摆放按这张图的棋盘读格子。
     let _here = s.here();
@@ -824,13 +808,7 @@ pub fn export(state: &GameState) -> SceneDef {
     let mut d = SceneDef::default();
     let h = &mut d.head;
     h.doc = Some("exported".into());
-    match &cy.map {
-        Some(m) => h.map = Some(m.clone()),
-        None => {
-            h.map_seed = Some(cy.seed);
-            h.modifier = Some(cy.modifier.clone());
-        }
-    }
+    h.map = cy.map.clone();
     h.elapsed_secs = Some((state.time - cy.started_at).max(0));
     let p = &mut d.patch;
     p.org_exp = Some(state.org.exp);

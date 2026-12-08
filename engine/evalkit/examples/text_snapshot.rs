@@ -116,17 +116,9 @@ fn main() {
             }
         }
         writeln!(o, "## info\n{}", textui::info(&mut e)).unwrap();
-        // Round trip through a save, then end the cycle and look at the screen between cycles.
+        // Round trip through a save.
         let mut e = Engine::load(&e.save()).unwrap();
-        writeln!(o, "## collapse {:?}", e.command(&Command::Collapse)).unwrap();
         snapshot(&mut o, &mut e, &format!("seed {seed} after"), &mut seen);
-        writeln!(
-            o,
-            "## choose {:?}",
-            e.command(&Command::ChooseMap { index: 0 })
-        )
-        .unwrap();
-        snapshot(&mut o, &mut e, &format!("seed {seed} next"), &mut seen);
     }
     for bad in ["", "{}", r#"{"format":"x"}"#] {
         writeln!(o, "## load {:?}", Engine::load(bad).err()).unwrap();

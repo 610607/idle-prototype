@@ -514,7 +514,8 @@ mod tests {
         use crate::mech::sim;
         for seed in 0..4u64 {
             let mut s = sim::new_game(seed, 1_000_000_000 - 1_000_000_000 % 3600, "test");
-            sim::choose_map(&mut s, 0).unwrap();
+            crate::mech::sim::start_map(&mut s, "world").unwrap();
+            s.cycle.unlocks = None;
             for tile in crate::mech::world::claimable_tiles(&s) {
                 let f = claim(&s, tile);
                 let mut c = s.clone();

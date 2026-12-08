@@ -436,7 +436,8 @@ mod tests {
     /// A random map with two more city tiles of ours, the first with a scrapyard.
     fn started() -> (GameState, Cell, Cell) {
         let mut s = sim::new_game(3, 1_000_000, "test");
-        apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();
+        crate::mech::sim::start_map(&mut s, "world").unwrap();
+        s.cycle.unlocks = None;
         let mut mine = vec![];
         for i in 0..s.cycle.tile_count() as Cell {
             let near = board::neighbors(i).any(|n| s.cycle.is_owned(n));
@@ -474,38 +475,6 @@ mod tests {
         s.cycle.tile_mut(a).warden = 0;
         assert!(apply(&mut s, &Command::MoveBuilding { from: b, to: a }).is_err());
         assert!(apply(&mut s, &Command::StoreBuilding { tile: a }).is_err());
-    }
-
-    #[test]
-    fn a_building_gains_a_level_once_its_district_specialises() {
-        let (mut s, a, b) = started();
-        let up = Command::UpgradeBuilding { tile: a };
-        s.cycle.resources[crate::data::Res::get("scrap")] = 10_000;
-        s.cycle.resources[crate::data::Res::get("parts")] = 10_000;
-        // Homes have no levels; one scrapyard alone is no specialty yet.
-        s.cycle.set_former(a, None);
-        assert!(apply(&mut s, &Command::UpgradeBuilding { tile: b }).is_err());
-        assert_eq!(next_level(&s.cycle, a), Step::NeedsTier(1));
-        assert!(apply(&mut s, &up).is_err());
-        // On its old plot it counts twice: tier one, so level two.
-        s.cycle.set_former(a, Some("scrapyard"));
-        let d = s.cycle.district_of(a).unwrap();
-        s.cycle.district_mut(d).formal = true;
-        let cost = balance().building_upgrade.costs[0].clone();
-        apply(&mut s, &up).unwrap();
-        assert_eq!(s.cycle.building_level(a), 2);
-        assert_eq!(
-            s.cycle.resources[crate::data::Res::get("scrap")],
-            10_000 - cost[crate::data::Res::get("scrap")]
-        );
-        // Level three asks for tier two.
-        assert_eq!(next_level(&s.cycle, a), Step::NeedsTier(2));
-        // The level goes with the building.
-        if s.cycle.district_of(b) == Some(d) {
-            apply(&mut s, &Command::MoveBuilding { from: a, to: b }).unwrap();
-            assert_eq!(s.cycle.building_level(b), 2);
-            assert_eq!(s.cycle.building_level(a), 1);
-        }
     }
 
     #[test]

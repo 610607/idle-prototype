@@ -51,10 +51,6 @@ fn is_false(b: &bool) -> bool {
     !*b
 }
 
-fn is_zero_u8(v: &u8) -> bool {
-    *v == 0
-}
-
 /// 一名队员：场景里新建的（`class` 必填），或调试命令改的某个人（`class` 不填）。没写的字段
 /// 按生成的样子（新建的）或原样（改的）。
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -320,20 +316,12 @@ pub struct Head {
     /// 说明（给人看的，不进游戏）。
     #[serde(default, rename = "_doc", skip_serializing_if = "Option::is_none")]
     pub doc: Option<String>,
-    /// 新局的种子（开局队员、地图三选一都从它来）。
+    /// 新局的种子（开局队员从它来）。
     #[serde(default)]
     pub seed: u64,
-    /// 固定地图（`maps.json` 的 id）；不写是随机地图。
+    /// 地图（`maps.json` 的 id）；不写是新局的家（`start.json` 的 `home_map`），系统全开。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub map: Option<String>,
-    /// 随机地图：开局三张图里选第几张。
-    #[serde(default, skip_serializing_if = "is_zero_u8")]
-    pub pick: u8,
-    /// 随机地图：直接用这个地图种子和气候（导出的场景用，和 `pick` 二选一）。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub map_seed: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub modifier: Option<String>,
     /// 这一轮已经开了多久（不模拟，只把开局时间往前挪）：小时和秒，合起来算。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub elapsed_hours: Option<i64>,
@@ -411,10 +399,6 @@ impl SceneDef {
 /// 内置的场景，按名字排。加一个场景：在 `engine/scenes/` 放一个文件，再在这里加一行
 /// （`tests/scenes.rs` 会查两边对得上）。
 const FILES: &[(&str, &str)] = &[
-    (
-        "collapse_eve",
-        include_str!("../../scenes/collapse_eve.json"),
-    ),
     ("field_door", include_str!("../../scenes/field_door.json")),
     (
         "home_recruit",
@@ -423,11 +407,6 @@ const FILES: &[(&str, &str)] = &[
     (
         "low_medicine",
         include_str!("../../scenes/low_medicine.json"),
-    ),
-    ("midgame", include_str!("../../scenes/midgame.json")),
-    (
-        "reaction_squad",
-        include_str!("../../scenes/reaction_squad.json"),
     ),
     ("rescue_door", include_str!("../../scenes/rescue_door.json")),
     (
@@ -438,10 +417,7 @@ const FILES: &[(&str, &str)] = &[
         "squad_places",
         include_str!("../../scenes/squad_places.json"),
     ),
-    ("squad_swap", include_str!("../../scenes/squad_swap.json")),
     ("street_door", include_str!("../../scenes/street_door.json")),
-    ("surge_eve", include_str!("../../scenes/surge_eve.json")),
-    ("tide_entry", include_str!("../../scenes/tide_entry.json")),
     ("tower_squad", include_str!("../../scenes/tower_squad.json")),
     (
         "workshop_stock",

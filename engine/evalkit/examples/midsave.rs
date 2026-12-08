@@ -2,7 +2,6 @@
 //! mid-game state into the web client. `cargo run --release --example midsave <seed> <hours> <end>`
 use evalkit::bot;
 use idle_engine::client::api::Engine;
-use idle_engine::mech::intent::Command;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -14,7 +13,7 @@ fn main() {
         .unwrap_or(1_800_000_000);
     let t0 = end - hours * 3600;
     let mut e = Engine::new(seed, t0, "bot");
-    e.command(&Command::ChooseMap { index: 0 }).unwrap();
+    e.state.cycle.unlocks = None;
     for h in 1..=hours {
         bot::step(&mut e);
         e.advance(t0 + h * 3600);

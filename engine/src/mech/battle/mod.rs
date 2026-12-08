@@ -1941,6 +1941,8 @@ mod tests {
                 vec![Lineup::of(&first), Lineup::of(&second)],
                 true,
             );
+            // 震荡开场（旧随机地图的地图词条给的），让短路在第一波的最后一回合才成。
+            input.ally_tags = vec![(Tag::named("shock").unwrap(), 1)];
             let full = simulate(&input);
             let has_card = |entry: &crate::mech::battle::report::LogEntry| {
                 entry

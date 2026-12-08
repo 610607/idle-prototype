@@ -14,7 +14,8 @@ const HOUR: i64 = 3600;
 
 fn game(seed: u64) -> GameState {
     let mut s = sim::new_game(seed, T0, "test");
-    sim::choose_map(&mut s, 0).unwrap();
+    idle_engine::mech::sim::start_map(&mut s, "world").unwrap();
+    s.cycle.unlocks = None;
     s
 }
 
@@ -58,7 +59,7 @@ fn a_paused_map_waits_in_map_time() {
 #[test]
 fn pause_and_resume_are_commands() {
     let mut e = Engine::new(3, T0, "test");
-    e.command(&Command::ChooseMap { index: 0 }).unwrap();
+    e.state.cycle.unlocks = None;
     e.command(&Command::Pause).unwrap();
     assert!(e.command(&Command::Pause).is_err());
     assert_eq!(e.state.cycle.mode, MapMode::Paused);

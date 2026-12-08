@@ -6,7 +6,6 @@
 //! 只查“引擎多出来、网页不知道”的方向：这是会让网页悄悄丢信息的那种漂移。
 use idle_engine::client::api::Engine;
 use idle_engine::data::scene;
-use idle_engine::mech::intent::Command;
 use idle_engine::mech::scene::build_named;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -158,13 +157,13 @@ fn views() -> Vec<(String, Value)> {
             serde_json::from_str(&e.view_json()).unwrap(),
         ));
     }
-    // 一局普通开局：选图前、选图后推几个小时（`examples/dump_view.rs` 的那一局）。
+    // 一局普通开局：刚开局、推几个小时（`examples/dump_view.rs` 的那一局）。
     let mut e = Engine::new(42, T0, "test");
     out.push((
-        "choosing_map".into(),
+        "new_game".into(),
         serde_json::from_str(&e.view_json()).unwrap(),
     ));
-    e.command(&Command::ChooseMap { index: 0 }).unwrap();
+    e.state.cycle.unlocks = None;
     e.advance(T0 + 3 * 3600);
     out.push((
         "opening".into(),
@@ -190,14 +189,7 @@ fn every_view_field_the_engine_sends_is_declared_on_the_web() {
         walk.value(&v, "View", &name);
     }
     // 走得到才有意义：这几个接口必须真的对上过。
-    for must in [
-        "View",
-        "TileView",
-        "SquadView",
-        "OpView",
-        "TripView",
-        "DistrictView",
-    ] {
+    for must in ["View", "TileView", "SquadView", "OpView", "DistrictView"] {
         assert!(
             walk.seen.contains(must),
             "{must} was never reached; the walk lost its way"

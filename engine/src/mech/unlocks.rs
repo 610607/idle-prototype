@@ -119,10 +119,7 @@ pub(super) fn available(state: &GameState, cmd: &Command) -> Result<(), String> 
     if !active
         && !matches!(
             cmd,
-            Command::ChooseMap { .. }
-                | Command::SetRule { .. }
-                | Command::Archive { .. }
-                | Command::ClaimTask { .. }
+            Command::SetRule { .. } | Command::Archive { .. } | Command::ClaimTask { .. }
         )
     {
         return Err(t!("err.choose_map_first"));
@@ -427,8 +424,7 @@ pub fn seat_departments(state: &mut GameState) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::data::board;
-    use crate::mech::commands::apply;
+
     use crate::mech::sim;
 
     fn unlock_events(s: &GameState) -> Vec<String> {
@@ -439,17 +435,12 @@ mod tests {
             .collect()
     }
 
-    fn near_hq(s: &GameState) -> Cell {
-        board::neighbors(board::hq())
-            .find(|i| s.cycle.tile(*i).passable())
-            .unwrap()
-    }
-
     #[test]
     fn default_games_keep_no_unlock_state() {
         let mut s = sim::new_game(3, 1_000_000, "test");
         assert!(s.cycle.unlocks.is_none());
-        apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();
+        crate::mech::sim::start_map(&mut s, "world").unwrap();
+        s.cycle.unlocks = None;
         sim::advance(&mut s, 1_000_000 + 6 * 3600);
         assert!(s.cycle.unlocks.is_none());
         assert!(unlock_events(&s).is_empty());
@@ -458,35 +449,5 @@ mod tests {
         for sys in System::ALL {
             assert!(system_open(&s, sys));
         }
-    }
-
-    /// The first squad's next sortie, run to its return.
-    fn dispatch_and_return(s: &mut GameState, tile: Cell) {
-        let squad = s.cycle.squad_at(0).id;
-        crate::mech::squads::sortie(s, squad, &[tile], false).unwrap();
-        let end = s.cycle.squad_at(0).trip.as_ref().unwrap().end;
-        sim::advance(s, end);
-    }
-
-    #[test]
-    fn default_games_count_and_found_departments_but_keep_no_unlock_state() {
-        let mut s = sim::new_game(3, 1_000_000, "test");
-        apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();
-        let near = near_hq(&s);
-        for _ in 0..5 {
-            dispatch_and_return(&mut s, near);
-        }
-        assert_eq!(s.cycle.done[&Happened::Dispatched], 5);
-        s.cycle.resources[crate::data::Res::get("scrap")] += 100;
-        apply(
-            &mut s,
-            &Command::FoundDepartment {
-                department: "dispatch_office".into(),
-            },
-        )
-        .unwrap();
-        assert!(s.org.departments.contains("dispatch_office"));
-        assert!(s.cycle.unlocks.is_none(), "still everything open, no state");
-        assert!(unlock_events(&s).len() == 1, "only the founding itself");
     }
 }

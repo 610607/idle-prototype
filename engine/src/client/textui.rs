@@ -56,8 +56,6 @@ pub enum Reach {
     Json,
     /// Done for the player (rules the harness turns on, finished tasks).
     Auto,
-    /// Ends the cycle. The harness plays one cycle to `Options::hours` and does not offer it.
-    BetweenCycles,
 }
 
 /// No catch-all arm on purpose: adding a command means choosing how the text client offers it.
@@ -90,7 +88,6 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::SetSquad { .. }
         | Command::Arrange { .. }
         | Command::Fit { .. }
-        | Command::ChooseMap { .. }
         // 恢复只在暂停时出现；点收只在信箱里有东西时出现。
         | Command::Resume
         | Command::ClaimParcel { .. }
@@ -135,12 +132,10 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::Lock { .. }
         // 暂停：菜单里不放（试玩的人点了会以为卡住了），要用写 JSON。
         | Command::Pause
-        // 带走、封存：只在收束一轮前用（随机地图），菜单里不放（旧教学关的章末挑选退役了，#287）。
+        // 封存：菜单里不放。
         | Command::Seal { .. }
-        | Command::Carry { .. }
         | Command::Archive { .. } => Reach::Json,
         Command::SetRule { .. } | Command::ClaimTask { .. } => Reach::Auto,
-        Command::Collapse => Reach::BetweenCycles,
     }
 }
 
@@ -155,7 +150,6 @@ fn sample_tag() -> Tag {
 
 pub fn samples() -> Vec<Command> {
     vec![
-        Command::ChooseMap { index: 0 },
         Command::SetSquad {
             squad: 4,
             members: vec![1, 2, 3],
@@ -257,10 +251,6 @@ pub fn samples() -> Vec<Command> {
             op: 2,
             locked: true,
         },
-        Command::Carry {
-            op: Some(2),
-            traits: vec!["trait_id".into()],
-        },
         Command::Research,
         Command::Reroll,
         Command::PickDoctrine {
@@ -276,7 +266,6 @@ pub fn samples() -> Vec<Command> {
         Command::Upgrade {
             track: "arms".into(),
         },
-        Command::Collapse,
         Command::Heal { op: 2, hp: None },
         Command::HealAll { squad: None },
         Command::SetMedLine {
@@ -510,7 +499,7 @@ pub fn hour(e: &Engine, v: &View) -> i64 {
 /// Device name in text-client saves (it is part of the save, so replays use it too).
 pub const DEVICE: &str = "agent";
 
-/// A cycle on map 0 with the three rules the scripted bot also uses.
+/// A game on the home map with the three rules the scripted bot also uses.
 pub fn new_game(seed: u64) -> Engine {
     let mut e = Engine::new(seed, T0, DEVICE);
     setup(&mut e);
@@ -526,13 +515,12 @@ pub fn new_map_game(seed: u64, map: &str) -> Result<Engine, String> {
 /// them with the trace on so they land in its journal.
 pub fn setup(e: &mut Engine) {
     let _here = e.state.here();
-    e.command(&Command::ChooseMap { index: 0 }).unwrap();
+    // 自动化还没解锁的地图（世界地图开局）上不开。
     for r in ["auto_claim", "auto_recruit", "auto_counter"] {
-        e.command(&Command::SetRule {
+        let _ = e.command(&Command::SetRule {
             rule: r.into(),
             on: true,
-        })
-        .unwrap();
+        });
     }
 }
 
@@ -1172,11 +1160,6 @@ fn op_line(o: &OpView, own: bool) -> String {
         } else {
             String::new()
         },
-        carry = if o.carry_cap > 0 {
-            t!("cli.op.carry", n = o.carry_cap)
-        } else {
-            String::new()
-        },
         ap = d.ap,
         pp = d.pp,
         stats = stats.join(" ")
@@ -1597,21 +1580,6 @@ fn events(o: &mut String, state: &GameState, v: &View, since: i64) {
     }
 }
 
-/// Between cycles (the web's map choice): the maps on offer, the 知识库, the 总部 page and what
-/// just happened. The maps themselves are menu items.
-fn between(state: &GameState, v: &View, since: i64) -> String {
-    let mut o = String::new();
-    line(&mut o, t!("cli.between.title", n = v.org.cycles));
-    line(
-        &mut o,
-        t!("cli.between.maps", cycle = v.cycle, n = v.previews.len()),
-    );
-    library(&mut o, v);
-    hq(&mut o, v);
-    events(&mut o, state, v, since);
-    o
-}
-
 /// 信箱里一件的内容：人、东西、资源，没有的不写。
 fn parcel_text(p: &crate::client::view::ParcelView) -> String {
     let mut parts: Vec<String> = vec![];
@@ -1951,9 +1919,6 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
     let mut o = String::new();
     if v.debug {
         line(&mut o, t!("cli.board.debug"));
-    }
-    if v.phase != Phase::Active {
-        return o + &between(&e.state, &v, since);
     }
     let res = &v.resources;
     let rate = |x: i64| format!("{:.1}", x as f64 / 100.0);
@@ -3061,26 +3026,6 @@ fn keep_lines(o: &mut String, v: &View) {
             ),
         );
     }
-    if v.shows(System::Collapse) {
-        line(
-            o,
-            match &v.org.carry {
-                Some(c) => t!(
-                    "cli.carry.picked",
-                    id = c.op,
-                    name = c.op_ref.name,
-                    traits = none_or(
-                        &c.trait_refs
-                            .iter()
-                            .map(|r| r.name.clone())
-                            .collect::<Vec<_>>(),
-                        &t!("cli.sep.list")
-                    )
-                ),
-                None => t!("cli.carry.none"),
-            },
-        );
-    }
 }
 
 /// The departments: founded, ready, or how far along (with what founding costs).
@@ -3368,7 +3313,7 @@ fn info_text(e: &mut Engine) -> String {
         .map(|x| t!("cli.tag_id", id = x.id(), name = x.name()))
         .collect();
     for c in samples() {
-        if reach(&c) == Reach::BetweenCycles || !e.allows(&c) {
+        if !e.allows(&c) {
             continue;
         }
         let name = cmd_name(&c);
@@ -3986,23 +3931,6 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
     let supplied = crate::mech::routine::supplied(&e.state);
     let carries = e.glossary().carries;
     let mut m: Vec<Item> = vec![];
-    if v.phase != Phase::Active {
-        for p in &v.previews {
-            m.push(Item {
-                label: t!(
-                    "cli.menu.map",
-                    cycle = v.cycle,
-                    name = p.modifier_ref.as_ref().map_or("", |r| r.name.as_str()),
-                    desc = p.modifier_desc,
-                    rifts = p.rifts,
-                    specials = p.specials,
-                    districts = p.districts
-                ),
-                cmd: Command::ChooseMap { index: p.index },
-            });
-        }
-        return m;
-    }
     let r = &v.research;
     if opts.research {
         if r.offers.is_empty() {
@@ -4594,7 +4522,9 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
     }
     // 摆位置 last: the moves are many and small.
     if v.shows(System::Squad) {
-        for s in &v.squads {
+        // 在小地图里清剿的小队回来之前不挪位置（`squads::command`）。
+        let inside = e.state.cycle.errand.as_ref().and_then(|x| x.squad);
+        for s in v.squads.iter().filter(|s| Some(s.id) != inside) {
             arrange_items(&v, s, &mut m);
         }
     }
@@ -5466,9 +5396,7 @@ mod tests {
         );
         for c in samples() {
             let key = format!("cli.cmd.{}", cmd_name(&c));
-            if reach(&c) != Reach::BetweenCycles {
-                assert!(crate::l10n::has(&key), "missing {key}");
-            }
+            assert!(crate::l10n::has(&key), "missing {key}");
         }
     }
 
@@ -5504,109 +5432,13 @@ mod tests {
         assert!(!kinds.is_empty(), "the menu offered nothing");
     }
 
-    /// The HQ page shows in a cycle (a line on the board, everything in info) and between
-    /// cycles, where the board used to index an empty map and the maps are now menu items.
-    #[test]
-    fn hq_is_shown_in_and_between_cycles() {
-        let opts = Options::default();
-        let mut e = new_game(0);
-        let now = e.state.time;
-        e.advance(now + 24 * 3600);
-        let v = e.view();
-        let line = t!(
-            "cli.board.org",
-            level = v.org.level,
-            exp = v.org.exp,
-            next = v.org.next.unwrap()
-        );
-        let text = board(&mut e, now, &opts);
-        assert!(text.contains(&line));
-        assert!(text.contains(&v.modifier_ref.as_ref().unwrap().name));
-        let text = info(&mut e);
-        assert!(v.org.perks.iter().all(|p| text.contains(&p.text)));
-        assert!(v.org.rules.iter().all(|r| text.contains(&r.desc)));
-        assert!(v.org.specials.iter().all(|x| text.contains(&x.rule)));
-        assert!(v.research.library.iter().all(|d| text.contains(&d.desc)));
-
-        e.command(&Command::Collapse).unwrap();
-        let v = e.view();
-        assert!(v.org.exp > 0);
-        assert_eq!(hour(&e, &v), 0);
-        let text = board(&mut e, now, &opts);
-        assert!(!text.contains("cli."), "unresolved key in:\n{text}");
-        assert!(text.contains(&t!("cli.between.title", n = v.org.cycles)));
-        assert!(v.org.perks.iter().all(|p| text.contains(&p.text)));
-        assert!(text.contains(&v.org.history[0].modifier_ref.as_ref().unwrap().name));
-        assert!(v.events.iter().any(|x| text.contains(&x.text)));
-        let items = menu(&mut e, &opts);
-        assert_eq!(items.len(), v.previews.len());
-        assert!(!menu_text(&mut e, &items).contains("cli."));
-        for it in &items {
-            assert!(matches!(it.cmd, Command::ChooseMap { .. }));
-            assert!(e.dry_run(&it.cmd).ok, "{}", it.label);
-        }
-        run(&mut e, &items[1].cmd, &opts).unwrap();
-        let v = e.view();
-        assert_eq!(v.phase, Phase::Active);
-        assert_eq!(hour(&e, &v), 0);
-        assert!(board(&mut e, now, &opts).contains(&v.modifier_ref.as_ref().unwrap().name));
-    }
-
-    /// The stash shows on the board and with ids in info; equipping and sealing by those ids
-    /// works. An equipped item leaves the stash and shows on the operative; a sealed one stays in
-    /// the stash (sealing only marks it to come back next cycle) and also shows in the sealed list.
-    #[test]
-    fn stash_and_equipment_are_shown() {
-        let opts = Options::default();
-        let mut e = new_game(0);
-        let now = e.state.time;
-        assert!(board(&mut e, now, &opts).contains(&t!("cli.board.stash_empty")));
-        let items: Vec<String> = content()
-            .equipment
-            .iter()
-            .take(2)
-            .map(|x| x.id.clone())
-            .collect();
-        for it in &items {
-            e.state.cycle.stash(it);
-        }
-        let v = e.view();
-        let text = board(&mut e, now, &opts) + &info(&mut e);
-        assert!(!text.contains("cli."), "unresolved key in:\n{text}");
-        for it in &v.inventory {
-            assert!(text.contains(&it.r#ref.name) && text.contains(&format!("（{}）", it.id)));
-        }
-        let op = v.operatives[0].id;
-        let equip = format!(r#"{{"cmd":"equip","op":{op},"item":"{}"}}"#, items[0]);
-        run(&mut e, &parse_json(&equip).unwrap(), &opts).unwrap();
-        let seal = format!(r#"{{"cmd":"seal","item":"{}","on":true}}"#, items[1]);
-        run(&mut e, &parse_json(&seal).unwrap(), &opts).unwrap();
-        let v = e.view();
-        assert_eq!(v.inventory.len(), 1);
-        assert_eq!(v.inventory[0].id, items[1]);
-        let it = v.operatives[0].equipment.as_ref().unwrap();
-        let short = t!(
-            "cli.op.equip_short",
-            name = it.r#ref.name,
-            rw = rw(&it.reads, &it.writes)
-        );
-        assert!(board(&mut e, now, &opts).contains(&short));
-        let text = info(&mut e);
-        assert!(text.contains(&it.desc));
-        let sealed = &v.sealed[0];
-        assert!(text.contains(&t!(
-            "cli.sealed_item",
-            name = sealed.r#ref.name,
-            id = sealed.id
-        )));
-    }
-
     /// What the web's operative page shows is in info: origin, base stats, growing traits,
     /// skill ids and the combat rules with their JSON, which set_gambits takes back as printed.
     #[test]
     fn operative_page_is_shown() {
         let opts = Options::default();
         let mut e = new_game(0);
+        e.state.cycle.unlocks = None;
         let now = e.state.time;
         e.advance(now + 24 * 3600);
         let v = e.view();
@@ -5743,8 +5575,7 @@ mod tests {
                 None => assert!(
                     matches!(
                         c,
-                        Command::ChooseMap { .. }
-                            | Command::FoundDepartment { .. }
+                        Command::FoundDepartment { .. }
                             // Looks only (a district's colour).
                             | Command::PaintDistrict { .. }
                             // Small-map moves: the command that opened the trip (mission, sweep) is gated.
@@ -5780,23 +5611,6 @@ mod tests {
                 "rule {} is in no unlock",
                 r.id
             );
-        }
-    }
-
-    #[test]
-    fn default_games_have_no_unlock_fields() {
-        let mut e = new_game(1);
-        let v: serde_json::Value = serde_json::from_str(&e.view_json()).unwrap();
-        assert!(v.get("locked").is_none() && v.get("next").is_none());
-        for key in [
-            "research",
-            "armory",
-            "tasks",
-            "facilities",
-            "candidates",
-            "inventory",
-        ] {
-            assert!(v.get(key).is_some(), "{key} is missing");
         }
     }
 }

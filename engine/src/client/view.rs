@@ -1761,20 +1761,6 @@ pub fn armory_view(state: &GameState) -> Vec<ArmoryView> {
 }
 
 #[derive(Serialize)]
-pub struct PreviewView {
-    pub index: usize,
-    pub modifier: String,
-    /// 引用：局面修正。
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub modifier_ref: Option<Ref>,
-    pub modifier_desc: String,
-    pub barriers: Vec<Cell>,
-    pub rifts: i32,
-    pub specials: i32,
-    pub districts: i32,
-}
-
-#[derive(Serialize)]
 pub struct View {
     /// 调试局（从调试场景搭的，或用过调试命令，`mech::scene`）：客户端显眼地标出来。
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -1793,7 +1779,6 @@ pub struct View {
     /// 引用：这一轮的局面修正。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub modifier_ref: Option<Ref>,
-    pub previews: Vec<PreviewView>,
     pub resources: Resources,
     /// 仓库上限（`mech::economy::storage_cap`，#197：按已占最深的环扩容）。
     pub storage_cap: Resources,
@@ -3463,24 +3448,6 @@ pub fn build(
             .map(|c| c.id.0)
             .filter(|id| state.op(*id).is_some()),
     };
-    let previews = cy
-        .previews
-        .iter()
-        .enumerate()
-        .map(|(i, p)| {
-            let m = c.modifier(&p.modifier);
-            PreviewView {
-                index: i,
-                modifier: p.modifier.clone(),
-                modifier_ref: m.map(|m| refs::of(RefKind::Modifier, &m.id)),
-                modifier_desc: m.map(|m| m.desc.clone()).unwrap_or_default(),
-                barriers: p.barriers.clone(),
-                rifts: p.rifts,
-                specials: p.specials,
-                districts: p.districts,
-            }
-        })
-        .collect();
     let events: Vec<EventView> = state.events.iter().rev().take(60).map(event_view).collect();
 
     if cy.phase != Phase::Active {
@@ -3494,7 +3461,6 @@ pub fn build(
             started_at: cy.started_at,
             modifier_desc: None,
             modifier_ref: None,
-            previews,
             resources: Resources::default(),
             storage_cap: crate::mech::economy::storage_cap(cy),
             income: Res::zeros(),
@@ -4260,7 +4226,6 @@ pub fn build(
         modifier_ref: c
             .modifier(&cy.modifier)
             .map(|m| refs::of(RefKind::Modifier, &m.id)),
-        previews,
         resources: crate::mech::ledger::balance(cy).clone(),
         storage_cap: crate::mech::economy::storage_cap(cy),
         income,

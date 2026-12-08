@@ -37,7 +37,6 @@ pub fn command(
         Command::Retire { op } => retire(state, *op),
         Command::SetGambits { op, gambits } => set_gambits(state, *op, gambits.clone()),
         Command::Lock { op, locked } => lock(state, *op, *locked),
-        Command::Carry { op, traits } => carry(state, *op, traits),
         _ => return None,
     })
 }
@@ -415,38 +414,6 @@ pub fn garrison(state: &mut GameState, op_id: u32, tile: Option<Cell>) -> ActRes
 pub fn pool_cap(state: &GameState) -> usize {
     let b = balance();
     b.pool_cap + crate::data::OrgPerks::count(&b.org_perks.pool, state.org.level())
-}
-
-/// `Command::Carry`: mark who is carried into the next cycle and which traits they keep.
-pub fn carry(state: &mut GameState, op: Option<u32>, traits: &[String]) -> ActResult {
-    if state.cycle.is_home() {
-        return Err(t!("err.home_stays"));
-    }
-    let Some(id) = op else {
-        state.org.carry = None;
-        return Ok(());
-    };
-    let p = state.op(id).ok_or_else(|| t!("err.no_op"))?.persona();
-    if p.special.is_some() {
-        return Err(t!("err.carry_special"));
-    }
-    let cap = operative::carry_cap(p.rarity);
-    if traits.len() > cap {
-        return Err(t!("err.carry_traits", n = cap));
-    }
-    let own = |t: &String| p.traits.contains(t) || p.exp_traits.contains(t);
-    let twice = traits
-        .iter()
-        .enumerate()
-        .any(|(i, t)| traits[..i].contains(t));
-    if twice || !traits.iter().all(own) {
-        return Err(t!("err.carry_no_trait"));
-    }
-    state.org.carry = Some(crate::mech::state::CarryPick {
-        op: id,
-        traits: traits.to_vec(),
-    });
-    Ok(())
 }
 
 pub fn lock(state: &mut GameState, op_id: u32, locked: bool) -> ActResult {

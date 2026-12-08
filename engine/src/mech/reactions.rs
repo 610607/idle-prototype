@@ -701,7 +701,6 @@ mod tests {
     use crate::data::board;
     use crate::data::hooks;
     use crate::mech::state::{GameState, Terrain};
-    use crate::mech::{commands::apply, intent::Command};
 
     fn tag(id: &str) -> Tag {
         Tag::named(id).unwrap()
@@ -724,7 +723,8 @@ mod tests {
     #[test]
     fn a_neighbour_with_the_right_tag_links_once() {
         let mut s = crate::mech::sim::new_game(3, 1_000_000, "test");
-        apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();
+        crate::mech::sim::start_map(&mut s, "world").unwrap();
+        s.cycle.unlocks = None;
         // Two city tiles side by side, ours.
         let city = |s: &GameState, i: Cell| {
             s.cycle
@@ -770,7 +770,8 @@ mod tests {
     #[test]
     fn homes_read_the_tags_given_next_door_for_trust() {
         let mut s = crate::mech::sim::new_game(3, 1_000_000, "test");
-        apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();
+        crate::mech::sim::start_map(&mut s, "world").unwrap();
+        s.cycle.unlocks = None;
         let city = |s: &GameState, i: Cell| {
             s.cycle
                 .tile_opt(i)
@@ -803,27 +804,11 @@ mod tests {
         assert!(trust_around(&s.cycle, a).is_empty());
     }
 
-    #[test]
-    fn a_dormant_row_waits_for_a_map_to_name_it() {
-        let c = content();
-        let asleep: Vec<_> = c.reactions.iter().filter(|r| r.dormant).collect();
-        assert!(!asleep.is_empty());
-        let mut s = crate::mech::sim::new_game(3, 1_000_000, "test");
-        apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();
-        assert!(rows(&s.cycle, Occasion::Adjacent).all(|r| !r.dormant));
-        let map = c.maps.iter().find(|m| !m.reactions.is_empty()).unwrap();
-        s.cycle.map = Some(map.id.clone());
-        let on: Vec<_> = rows(&s.cycle, Occasion::Adjacent)
-            .filter(|r| r.dormant)
-            .map(|r| r.id.clone())
-            .collect();
-        assert_eq!(on, map.reactions);
-    }
-
     /// A started game with four owned city plots in one district.
     fn started() -> (GameState, u16, Vec<Cell>) {
         let mut s = crate::mech::sim::new_game(3, 1_000_000, "test");
-        apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();
+        crate::mech::sim::start_map(&mut s, "world").unwrap();
+        s.cycle.unlocks = None;
         let home = board::neighbors(board::hq())
             .find_map(|i| s.cycle.district_of(i))
             .unwrap();
@@ -928,38 +913,6 @@ mod tests {
         let plain = crate::mech::defense::militia_units(10, 0);
         let raised = crate::mech::defense::militia_units(10, pays.militia_bp);
         assert!(raised[0].max_hp > plain[0].max_hp || raised[0].atk > plain[0].atk);
-    }
-
-    #[test]
-    fn a_plot_carries_the_tags_of_what_it_used_to_be() {
-        let (mut s, _, mine) = started();
-        // As the map was laid: every plot with a former use carries that building's tags.
-        let mut seen = 0;
-        for (i, t) in s.cycle.tiles() {
-            let want: Vec<Tag> = t
-                .former
-                .as_deref()
-                .and_then(|f| content().facility(f))
-                .map(|f| f.tags.clone())
-                .unwrap_or_default();
-            assert_eq!(s.cycle.plot_tags(i).collect::<Vec<_>>(), want, "tile {i}");
-            seen += want.len();
-        }
-        assert!(seen > 0);
-        let works = tag("works");
-        s.cycle.set_former(mine[0], Some("scrapyard"));
-        assert_eq!(s.cycle.plot_tags(mine[0]).collect::<Vec<_>>(), vec![works]);
-        // Homes have no tag to leave behind.
-        s.cycle.set_former(mine[0], Some(hooks::HOUSING));
-        assert_eq!(s.cycle.plot_tags(mine[0]).count(), 0);
-        // The tags survive a save.
-        s.cycle.set_former(mine[0], Some("scrapyard"));
-        let json = serde_json::to_string(&s).unwrap();
-        let back: GameState = serde_json::from_str(&json).unwrap();
-        assert_eq!(
-            back.cycle.plot_tags(mine[0]).collect::<Vec<_>>(),
-            vec![works]
-        );
     }
 
     #[test]

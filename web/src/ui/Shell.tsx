@@ -14,7 +14,7 @@ import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, HpShieldBar, Sec
 import { Gauge } from './Fx';
 import { useDistrictLens } from './Lens';
 import { setFloatsOn, useFloatsOn } from './Floats';
-import { Apprentice, CycleBlock, HistorySection, HpBar, LogLine, NOW_ORDER, PENDING_ICON, NextUnlocks, SaveSection } from './Panels';
+import { Apprentice, HistorySection, HpBar, LogLine, NOW_ORDER, PENDING_ICON, NextUnlocks, SaveSection } from './Panels';
 import { holdNoticeSlot, noticeStore, onNoticePreempt, useLayer } from './layers';
 import { setToolsSlot } from './slot';
 import { usePrimaryShown } from './primary';
@@ -137,7 +137,6 @@ export function Pills() {
             {game.offset ? <Chip tone="warn">{t('app.fast_forward', { h: Math.round(game.offset / 3600) })}</Chip> : null}
             {view.pace ? <LogLine /> : null}
             {/* 本轮信息、记录、存档与调试（docs/design-v2-ui.md 十四：从总部挪来） */}
-            {view.phase === 'active' && shows(view, 'collapse') ? <CycleBlock /> : null}
             <HistorySection />
             {/* 设置：飘字开关，以后的音量、动画也放这里 */}
             <Section title={t('shell.menu.settings')} icon="rules">

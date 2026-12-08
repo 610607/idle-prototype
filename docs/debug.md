@@ -125,19 +125,13 @@
 | `rescue_door` | 小队站在世界地图的营救（K12）上，带三瓶血瓶进了小地图、还没进门（试玩、巡检） |
 | `street_door` | 同上，进的是街道（D8），敌人会走（巡逻、追人），带闪光弹、诱饵、毒 |
 | `field_door` | 同上，进的是野地（I5，大测试图），带帐篷、营火、闪光弹，家里每种道具和营地建筑都有几件 |
-| `midgame` | 随机地图第 30 小时：两支小队各有路线，第一圈全占，五座建筑，三条条令 |
-| `reaction_squad` | 能连出三种反应（震荡+标记、震荡+侵蚀、标记+侵蚀）的编队，路线压在裂隙 I6 上。三种是对沙盘里手填的二级机傀加灰雾犬（`tests/debug.rs`）；I6 那一仗是两种（场景许诺写的是两种） |
 | `low_medicine` | 医疗不够：自动治疗开着，库存低于药品保底，小队里两人低于自动治疗线，在家待命 |
-| `research_pick` | 研究三选一正弹出：档案室建好，手里一条条令 |
-| `surge_eve` | H7 五分钟后敌袭（这一刻只有它），防暴卫驻守在那里，旁边有路障 |
-| `tide_entry` | 守城入场：H6 两分钟后敌袭，防暴卫驻守；H6 自己的档案室（学术）、G6 的路障（守备）、H7 的诊所（医疗）会入场，I7 的工坊不挨着它、不入场 |
+| `research_pick` | 研究三选一正弹出：档案室建好，手里一条条令（原来的随机地图场景挪到世界地图，系统全开） |
 | `workshop_stock` | 工坊造装备、拆装备：I7 有工坊，仓库里三件没人穿的装备（两面防暴盾、一瓶裂隙墨水），零件够造一件破盾器 |
-| `squad_swap` | 在外换人：甲队正走 H6→G6，排着回来后生效的换人（板凳上的外伤医、突击手上阵，改装师、观测手下场） |
-| `collapse_eve` | 结束本轮前一刻：第二轮，十几格领地、七座建筑、五条条令、装备和军械 |
 
 ### 导出
 
-`Engine::export_scene`（网页调试面板“导出成场景”、文字版 `export`）把现在的局面写成场景文件，尽量还原：地图（随机地图记地图种子和气候）、开了多久、组织经验、编排走到哪、解锁、部门、动作次数、自动化、自动治疗、占的格子和控制度、建筑、队员（职业、稀有度、特质、属性、计数、装备、血量、标签、编队、驻守、锁定）、小队路线和排着的换人、条令、装备、军械、资源、威胁、反应图鉴。写不出来的见下面“还搭不出来的”；要原样保留请导出存档。
+`Engine::export_scene`（网页调试面板“导出成场景”、文字版 `export`）把现在的局面写成场景文件，尽量还原：地图、开了多久、组织经验、编排走到哪、解锁、部门、动作次数、自动化、自动治疗、占的格子和控制度、建筑、队员（职业、稀有度、特质、属性、计数、装备、血量、标签、编队、驻守、锁定）、小队路线和排着的换人、条令、装备、军械、资源、威胁、反应图鉴。写不出来的见下面“还搭不出来的”；要原样保留请导出存档。
 
 ## 调试命令
 
@@ -155,7 +149,7 @@ JSON，`dbg` 说是哪一条：
 | `surge` | `{"dbg":"surge","tile":"H7"}` | 这一格现在来一次潮，照常结算（守住、失守、告急） |
 | `research` | `{"dbg":"research"}` | 弹出研究三选一（免费） |
 | `fight` | 见“战斗沙盘” | 直接打一仗，只出战报，不改局面 |
-| `scene` | `{"dbg":"scene","name":"midgame"}` | 整局换成一个内置场景，时间接着现在 |
+| `scene` | `{"dbg":"scene","name":"research_pick"}` | 整局换成一个内置场景，时间接着现在 |
 
 调试命令在局面的副本上执行，做成了才换上去：一张清单做到一半出错，局面一点不动，回一句为什么。除了 `fight`，做成的命令都会把局面标成调试局。
 
@@ -193,7 +187,7 @@ JSON，`dbg` 说是哪一条：
 
 ```bash
 cargo run --profile fast --example agent_cli -- scenes                              # 列出内置场景
-cargo run --profile fast --example agent_cli -- scene midgame /tmp/m.json           # 搭场景存成存档，打印局面和菜单
+cargo run --profile fast --example agent_cli -- scene research_pick /tmp/m.json           # 搭场景存成存档，打印局面和菜单
 cargo run --profile fast --example agent_cli -- scene my_scene.json /tmp/m.json     # 搭一个场景文件
 cargo run --profile fast --example agent_cli -- debug /tmp/m.json '{"dbg":"give","resources":{"scrap":100}}' '{"dbg":"skip","hours":1}'
 cargo run --profile fast --example agent_cli -- export /tmp/m.json > my_scene.json  # 局面写成场景
@@ -206,7 +200,7 @@ cargo run --profile fast --example agent_cli -- fight /tmp/m.json '{"enemies":[[
 
 - Rust 里：`Engine::scene(name, now, device)`、`Engine::scene_from_json(json, now, device)`、`Engine::debug(&DebugCmd)` / `debug_json(json)`、`Engine::export_scene()`；机制层直接用 `mech::scene::build` / `build_named` / `apply`、`mech::debug::debug`、`mech::sandbox::fight`。
 - `tests/scenes.rs`：每个内置场景都搭得出来、存读档往返不变、读回来的副本和原来的往后推三“小时”逐字节一样；场景说的东西真搭出来了；坏场景报得出错在哪；导出的场景搭回来，格子、队员（职业、特质、属性、位置）、条令、资源都一样。
-- `tests/debug.rs`：正常局不带标记、场景带；调试命令改得动局面并标成调试局；没做成的命令说清为什么、局面一点不动；战斗沙盘出战报、不改局面，`reaction_squad` 打得出三种反应。
+- `tests/debug.rs`：正常局不带标记、场景带；调试命令改得动局面并标成调试局；没做成的命令说清为什么、局面一点不动；战斗沙盘出战报、不改局面。
 
 ### 截图脚本
 
@@ -214,9 +208,9 @@ cargo run --profile fast --example agent_cli -- fight /tmp/m.json '{"enemies":[[
 cd web
 npm run wasm:check                                            # 第一次和引擎改过以后要（WebAssembly 不进仓库）
 node scripts/scene_shots.mjs /tmp/shots                       # 每个内置场景一张，390×844
-node scripts/scene_shots.mjs /tmp/shots midgame surge_eve --size 1280x800 --debug --port 5344
+node scripts/scene_shots.mjs /tmp/shots research_pick workshop_stock --size 1280x800 --debug --port 5344
 node scripts/scene_shots.mjs /tmp/shots research_pick --click ".dock >> text=研究" --suffix _tab
-node scripts/scene_shots.mjs /tmp/shots reaction_squad --debug --fill ".debug-input=rust_drone, grey_hound" --click "text=开打" --suffix _fight
+node scripts/scene_shots.mjs /tmp/shots squad_places --debug --fill ".debug-input=rust_drone, grey_hound" --click "text=开打" --suffix _fight
 ```
 
 `--click <选择器>` 点一下、`--fill <选择器>=<文字>` 填一个输入框，按写的顺序在截图前做（Playwright 的选择器），`--suffix` 加在文件名后面，同一个场景可以截好几张。

@@ -8,7 +8,8 @@ const START: i64 = 1_000_000;
 
 fn game(seed: u64) -> GameState {
     let mut s = sim::new_game(seed, START, "test");
-    sim::choose_map(&mut s, 0).unwrap();
+    idle_engine::mech::sim::start_map(&mut s, "world").unwrap();
+    s.cycle.unlocks = None;
     s
 }
 
@@ -59,7 +60,8 @@ fn no_away_world_is_saved_as_before() {
 /// 家和另一张图同时推进 = 各自单独推进（中间没有出发和带回），分几段推和一口气推也一样。
 #[test]
 fn two_maps_advance_as_if_alone() {
-    let hours = 12;
+    // 世界地图上没人管的图过一阵会停表（`paused_secs`），一口气推和分段推停得不一样；推的时长留在停表之前。
+    let hours = 6;
     let target = START + hours * 3600;
 
     let mut home_alone = game(11);

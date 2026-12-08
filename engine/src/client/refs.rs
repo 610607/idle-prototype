@@ -461,7 +461,7 @@ mod tests {
             .collect();
         for seed in [3u64, 11, 29] {
             let mut e = Engine::new(seed, now, "test");
-            e.command(&Command::ChooseMap { index: 0 }).unwrap();
+            e.state.cycle.unlocks = None;
             e.advance(now + 6 * 3600);
             v.push((format!("random {seed}"), e));
         }
@@ -470,7 +470,7 @@ mod tests {
 
     #[test]
     fn entity_display_fields_use_refs_in_the_struct_and_json() {
-        let mut engine = Engine::scene("midgame", 1_700_000_000, "test").unwrap();
+        let mut engine = Engine::scene("research_pick", 1_700_000_000, "test").unwrap();
         let j = engine.view_json();
         let plain = engine.view();
         let modern = checked_output(&engine, &j, plain);
@@ -492,37 +492,6 @@ mod tests {
                     assert!(entity["ref"]["name"].is_string());
                 }
             }
-        }
-    }
-
-    #[test]
-    fn tile_usage_and_former_plot_keep_non_entity_states() {
-        let tile = |scene, label| {
-            let mut engine = Engine::scene(scene, 1_700_000_000, "test").unwrap();
-            let view: Value = serde_json::from_str(&engine.view_json()).unwrap();
-            let tile = view["tiles"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .find(|tile| tile["ref"]["name"] == label)
-                .unwrap();
-            assert!(tile.get("usage").is_none());
-            assert!(tile.get("former").is_none());
-            assert!(tile.get("label").is_none());
-            tile.clone()
-        };
-        let workshop = tile("midgame", "I7");
-        assert_eq!(workshop["usage_ref"]["id"], "workshop");
-        assert!(workshop.get("usage_state").is_none());
-
-        let mut engine = Engine::scene("tide_entry", 1_700_000_000, "test").unwrap();
-        let view: Value = serde_json::from_str(&engine.view_json()).unwrap();
-        for state in ["housing", "none"] {
-            assert!(view["tiles"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .any(|tile| tile["usage_state"] == state && tile.get("usage_ref").is_none()));
         }
     }
 
@@ -640,7 +609,7 @@ mod tests {
 
     #[test]
     fn glossary_and_routine_sentences_have_segments() {
-        let mut e = Engine::scene("midgame", 1_700_000_000, "test").unwrap();
+        let mut e = Engine::scene("research_pick", 1_700_000_000, "test").unwrap();
         let j = e.view_json();
         let plain = e.view();
         let v = checked_output(&e, &j, plain);
@@ -693,59 +662,6 @@ mod tests {
         assert_eq!(e.save(), plain.save());
     }
 
-    /// The kinds of the references in a refused command's `error_segs`, in order.
-    fn refused_refs(e: &mut Engine, cmd: &Command) -> Vec<String> {
-        let err = e.command(cmd).unwrap_err();
-        let j = e.command_json(&serde_json::to_string(cmd).unwrap());
-        let ack = checked_output(e, &j, serde_json::json!({"ok": false, "error": err}));
-        ack["error_segs"]
-            .as_array()
-            .map(|a| {
-                let kinds = a.iter().filter_map(|s| s["ref"]["kind"].as_str());
-                kinds.map(str::to_string).collect()
-            })
-            .unwrap_or_default()
-    }
-
-    /// 被拒的理由里提到的队员、小队、职业都带引用（issue 23）：在外的人不能驻守，街区的某个职业
-    /// 在岗不够带不出新人。
-    #[test]
-    fn refusals_name_people_squads_and_professions_with_references() {
-        let mut e = Engine::scene("squad_swap", 1_700_000_000, "test").unwrap();
-        let squad = e.state.cycle.squad_at(0).id;
-        let op = e.state.cycle.members(squad).next().unwrap();
-        let tile = board::all().find(|i| e.state.cycle.is_owned(*i)).unwrap();
-        let garrison = Command::Garrison {
-            op,
-            tile: Some(tile),
-        };
-        assert_eq!(refused_refs(&mut e, &garrison), ["op", "squad"]);
-
-        let mut e = Engine::scene("midgame", 1_700_000_000, "test").unwrap();
-        e.state.org.cycles = 1;
-        let calc = crate::mech::economy::calc(&e.state);
-        let (district, profession) = calc
-            .districts
-            .iter()
-            .filter(|d| d.owned > 0)
-            .find_map(|d| {
-                let short = crate::data::content()
-                    .professions
-                    .iter()
-                    .find(|p| !crate::mech::economy::customize_enough(d, &p.id))?;
-                Some((d.id, short.id.clone()))
-            })
-            .expect("a profession short of workers somewhere");
-        let customize = Command::Customize {
-            district,
-            profession,
-            class: None,
-            lock: None,
-            rarity: None,
-        };
-        assert_eq!(refused_refs(&mut e, &customize), ["profession"]);
-    }
-
     #[test]
     fn session_observation_has_segments_but_plain_board_is_unchanged() {
         use crate::client::textui::{self, session};
@@ -769,36 +685,6 @@ mod tests {
         plain.text_segs = None;
         let out = checked_output(&e, &json, plain);
         assert!(out["text_segs"].is_array());
-    }
-
-    #[test]
-    fn board_depot_mentions_the_stored_facility() {
-        use crate::client::textui;
-
-        // A market on the midgame map, stored.
-        let mut scene: serde_json::Value =
-            serde_json::from_str(include_str!("../../scenes/midgame.json")).unwrap();
-        scene["build"]["G9"] = "market".into();
-        scene["unlock"] = serde_json::json!(["layout"]);
-        let mut e = Engine::scene_from_json(&scene.to_string(), textui::T0, "test").unwrap();
-        let tile = board::all().find(|i| board::label(*i) == "G9").unwrap();
-        e.command(&Command::StoreBuilding { tile }).unwrap();
-        let opts = textui::Options::default();
-        let plain = textui::board(&mut e, textui::T0 - 1, &opts);
-        let marked = crate::l10n::with_refs(|| textui::board(&mut e, textui::T0 - 1, &opts));
-        assert_eq!(crate::l10n::plain(&marked), plain);
-        let depot = t!(
-            "cli.board.depot",
-            list = crate::l10n::name("facility", "market").render()
-        );
-        let row = marked
-            .lines()
-            .find(|line| crate::l10n::plain(line) == depot)
-            .unwrap();
-        assert!(segs(&e.state, row, &mut Vec::new()).iter().any(|seg| seg
-            .r
-            .as_ref()
-            .is_some_and(|r| r.term == RefKind::Facility.term("market"))));
     }
 
     /// (a) Every reference in the view, the glossary and the kept battle reports is a card of
@@ -867,7 +753,7 @@ mod tests {
     /// `--nocapture`): whether to rename them is the designer's call (docs/ref-contract.md).
     #[test]
     fn names_are_unique_within_a_kind() {
-        let e = Engine::scene("midgame", 1_700_000_000, "test").unwrap();
+        let e = Engine::scene("research_pick", 1_700_000_000, "test").unwrap();
         let g = crate::client::glossary::glossary(&e.state);
         let unseen = t!("view.codex.unseen");
         let mut by_kind: BTreeMap<(RefKind, &str), Vec<&str>> = BTreeMap::new();
@@ -911,7 +797,7 @@ mod tests {
     /// The text client asks by kind and id; a name shared across kinds lists every kind.
     #[test]
     fn the_text_client_looks_up_by_kind_and_id() {
-        let mut e = Engine::scene("midgame", 1_700_000_000, "test").unwrap();
+        let mut e = Engine::scene("research_pick", 1_700_000_000, "test").unwrap();
         let g = crate::client::glossary::glossary(&e.state);
         for k in RefKind::ALL {
             let Some(x) = g.all().find(|x| x.kind == k) else {

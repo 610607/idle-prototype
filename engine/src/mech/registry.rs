@@ -14,10 +14,9 @@ use crate::t;
 /// 处理命令的系统。每条命令恰好一个系统处理（测试 `tests/registry.rs` 查），所以这张表的顺序不
 /// 影响结果。
 pub const COMMANDS: &[CommandFn] = &[
-    sim::command,                   // 选图、收束、离开固定地图
     territory::command,             // 占格、反击、弃格、裂隙档位
-    roster::command,                // 驻守、招募、辞退、定制、退役、战术、锁定、带走一人
-    squads::command,                // 出击、召回、编队、强攻
+    roster::command,                // 驻守、招募、辞退、定制、退役、战术、锁定
+    squads::command,                // 编队、摆位置、装配
     layout::command,                // 建造、挪、收起、升级、摆放、自动布局、固定
     economy::command,               // 政策、岗位优先
     stash::command,                 // 穿戴、封存

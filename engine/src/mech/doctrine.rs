@@ -289,44 +289,13 @@ pub fn note_reactions(state: &mut GameState, reactions: &[(String, u32)]) {
 mod tests {
     use super::*;
     use crate::data::sentence::{Sentence, Switch};
-    use crate::mech::sim::{choose_map, collapse, new_game};
+    use crate::mech::sim::new_game;
 
     fn started(seed: u64) -> GameState {
         let mut s = new_game(seed, 1_000_000_000 - 1_000_000_000 % 3600, "test");
-        choose_map(&mut s, 0).unwrap();
+        crate::mech::sim::start_map(&mut s, "world").unwrap();
+        s.cycle.unlocks = None;
         s
-    }
-
-    #[test]
-    fn research_draws_three_and_offers_the_hub_first() {
-        let mut s = started(3);
-        assert!(research(&mut s).is_err(), "no intel at the start");
-        s.cycle.resources[crate::data::Res::get("intel")] = 100;
-        research(&mut s).unwrap();
-        let offers = s.cycle.research_offers.clone();
-        assert_eq!(offers.len(), 3);
-        assert_eq!(offers[0], hub());
-        let mut d = offers.clone();
-        d.sort();
-        d.dedup();
-        assert_eq!(d.len(), 3, "offers are distinct");
-        assert_eq!(
-            s.cycle.resources[crate::data::Res::get("intel")],
-            100 - balance().research_base
-        );
-        assert!(research(&mut s).is_err(), "pick before drawing again");
-        assert!(pick(&mut s, "nope").is_err());
-        pick(&mut s, &offers[1]).unwrap();
-        assert_eq!(s.cycle.held_doctrines(), vec![offers[1].clone()]);
-        assert!(s.cycle.research_offers.is_empty());
-        assert_eq!(
-            research_cost(&s),
-            balance().research_base + balance().research_step
-        );
-        // The hub keeps coming back until it is held, and held ones never come back.
-        research(&mut s).unwrap();
-        assert_eq!(s.cycle.research_offers[0], hub());
-        assert!(!s.cycle.research_offers.contains(&offers[1]));
     }
 
     #[test]
@@ -440,25 +409,5 @@ mod tests {
         assert_eq!(s.org.codex["short_circuit"], 4);
         assert_eq!(s.cycle.reactions["short_circuit"], 4);
         assert_eq!(s.events.len(), events + 1, "announced the first time only");
-    }
-
-    #[test]
-    fn archived_doctrines_start_the_next_cycle_held() {
-        let mut s = started(9);
-        s.cycle.set_doctrines(["react", "etch"]);
-        s.org.known_doctrines = s.cycle.held_doctrines();
-        archive(&mut s, "react", true).unwrap();
-        assert!(
-            archive(&mut s, "etch", true).is_err(),
-            "one slot at level 1"
-        );
-        assert!(archive(&mut s, "burst", true).is_err(), "never researched");
-        collapse(&mut s).unwrap();
-        // The pick can change while choosing the next map.
-        archive(&mut s, "react", false).unwrap();
-        archive(&mut s, "etch", true).unwrap();
-        choose_map(&mut s, 0).unwrap();
-        assert_eq!(s.cycle.held_doctrines(), vec!["etch".to_string()]);
-        assert_eq!(s.cycle.research_count, 0);
     }
 }

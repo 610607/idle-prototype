@@ -135,7 +135,6 @@ export function OpSheet({ op, onClose, hp }: { op: number; onClose: () => void; 
       </div>
       <div className="op-tab-body" role="tabpanel" hidden={cur !== 'traits'}>
         <OpTraits o={o} />
-        {shows(view, 'collapse') && o.carry_cap > 0 ? <CarryBlock o={o} /> : null}
       </div>
       {shows(view, 'equipment') ? (
         <div className="op-tab-body" role="tabpanel" hidden={cur !== 'equip'}>
@@ -624,43 +623,6 @@ function GambitEditor({ o }: { o: OpView }) {
           </Button>
         </div>
       ) : null}
-    </Section>
-  );
-}
-
-function CarryBlock({ o }: { o: OpView }) {
-  const { view, run } = useCtx();
-  const pick = view.org.carry?.op === o.id ? view.org.carry : null;
-  const [keep, setKeep] = useState<string[]>(() => pick?.traits ?? o.traits.slice(0, o.carry_cap).map((x) => x.id));
-  const full = keep.length >= o.carry_cap;
-  const toggle = (id: string) => setKeep((k) => (k.includes(id) ? k.filter((x) => x !== id) : k.length < o.carry_cap ? [...k, id] : k));
-  const otherRef = view.org.carry && !pick ? (view.org.carry.op_ref ?? opRef(view, view.org.carry.op)) : undefined;
-  return (
-    <Section title={t('sheets.carry.title')} icon="collapse" hint={t('sheets.carry.hint', { n: o.carry_cap })}>
-      <div className="row wrap" style={{ gap: 6 }}>
-        {o.traits.map((tr) => (
-          <button key={tr.id} className={'chip' + (keep.includes(tr.id) ? ' good' : '')} aria-pressed={keep.includes(tr.id)} disabled={!keep.includes(tr.id) && full} onClick={() => toggle(tr.id)}>
-            {keep.includes(tr.id) ? '✓ ' : ''}
-            {tr.ref.name}
-          </button>
-        ))}
-        {o.traits.length === 0 ? <span className="small muted">{t('sheets.carry.no_traits')}</span> : null}
-      </div>
-      {view.org.carry && !pick ? (
-        <div className="small muted">
-          {tn('sheets.carry.other', { name: otherRef ? <RefChip r={otherRef} /> : view.org.carry.op_ref.name })}
-        </div>
-      ) : null}
-      <div className="row wrap" style={{ marginTop: 6 }}>
-        <Button small onClick={() => run({ cmd: 'carry', op: o.id, traits: keep }, t('sheets.carry.done', { name: o.ref.name }))}>
-          {pick ? t('sheets.carry.update') : t('sheets.carry.pick')}
-        </Button>
-        {pick ? (
-          <Button variant="ghost" small onClick={() => run({ cmd: 'carry' }, t('sheets.carry.cleared'))}>
-            {t('sheets.carry.clear')}
-          </Button>
-        ) : null}
-      </div>
     </Section>
   );
 }

@@ -253,7 +253,10 @@ pub fn numbers() {
         let (mut ds, mut ps, mut waves, mut sizes) = (vec![], vec![], vec![], vec![]);
         for seed in 0..40u64 {
             for modifier in ["static_turbulence", "dense_fog"] {
-                let m = idle_engine::mech::mapgen::generate(seed, modifier);
+                let _ = (seed, modifier); // 随机地图删了（#453），评估冻结中，先拿世界地图顶上
+                let m = idle_engine::mech::mapgen::fixed(
+                    idle_engine::data::content().map("world").unwrap(),
+                );
                 for (i, t) in m.tiles() {
                     if ring(i) != r || t.waves.is_empty() {
                         continue;

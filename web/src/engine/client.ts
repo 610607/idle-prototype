@@ -146,7 +146,7 @@ export class Game {
     return WasmEngine.home_map();
   }
 
-  /** A new game: a fixed map by id (`Game.homeMap()`), or null for the random three-map choice. */
+  /** A new game: a fixed map by id (`Game.homeMap()`), or null for the home map. */
   static start(map: string | null): Game {
     const seed = Math.floor(Math.random() * 2 ** 31);
     const now = Math.floor(Date.now() / 1000);

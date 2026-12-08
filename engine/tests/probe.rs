@@ -12,7 +12,6 @@ use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::battle;
 use idle_engine::mech::battle::report::{BattleInput, BattleKind};
 use idle_engine::mech::economy;
-use idle_engine::mech::intent::Command;
 use idle_engine::mech::query::Built;
 use idle_engine::mech::state::Terrain;
 
@@ -25,7 +24,7 @@ fn setup() -> (Engine, [Cell; 2], u32, u32, u32) {
     // Laid once per program; later calls find it there already.
     let _ = data::overlay(include_str!("overlay/probe.json"));
     let mut e = Engine::new(3, T0, "test");
-    e.command(&Command::ChooseMap { index: 0 }).unwrap();
+    e.state.cycle.unlocks = None;
     let cy = &mut e.state.cycle;
     let city: Vec<Cell> = cy
         .tiles()

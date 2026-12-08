@@ -14,10 +14,7 @@
 //! commands and auto-claimed tasks all land in it. [`replay`] rebuilds the final save from the seed
 //! and the journal; [`save_digest`] is the `save_sha` of final.json and [`view_digest`] its
 //! `view_sha`.
-use super::{
-    board, claim_tasks, cmd_name, line, menu, reach, run, setup, summary, Item, Options, Reach,
-    DEVICE, T0,
-};
+use super::{board, claim_tasks, line, menu, run, setup, summary, Item, Options, DEVICE, T0};
 use crate::client::api::Engine;
 use crate::client::refs::{self, Seg};
 use crate::mech::intent::Command;
@@ -794,11 +791,7 @@ impl Session {
         }
     }
 
-    /// One cycle only: no collapsing or choosing a new map from inside a session.
     fn run(&mut self, cmd: &Command) -> Result<(), String> {
-        if reach(cmd) == Reach::BetweenCycles {
-            return Err(t!("cli.session.err.between_cycles", cmd = cmd_name(cmd)));
-        }
         run(&mut self.e, cmd, &self.opts)
     }
 
@@ -1033,15 +1026,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn view_exposes_modifier_as_ref_and_description() {
-        let mut e = super::super::new_game(0);
-        let modern: serde_json::Value = serde_json::from_str(&e.view_json()).unwrap();
-        assert!(modern.get("modifier").is_none());
-        assert!(modern["modifier_ref"].is_object());
-        assert!(modern["modifier_desc"].is_string());
-    }
-
-    #[test]
     fn week_decay_visits() {
         let v = Schedule::WeekDecay.visits(WEEK_HOURS);
         let want: Vec<i64> = (0..24)
@@ -1083,53 +1067,6 @@ mod tests {
         for s in STAGES {
             assert!(!stage_name(s.0).contains("cli."));
         }
-    }
-
-    #[test]
-    fn observation_marks_build_costs_and_sortie_enemies_in_menu_text() {
-        use crate::data::refs::RefKind;
-
-        let mut s = Session {
-            dir: ".".into(),
-            m: Manifest {
-                protocol: PROTOCOL,
-                build: crate::mech::fingerprint(),
-                seed: 0,
-                player: "test".into(),
-                schedule: "every:1".into(),
-                hours: 36,
-                lang: crate::l10n::DEFAULT.into(),
-                research: true,
-            },
-            plan: vec![30, 36],
-            opts: Options::default(),
-            e: Engine::scene("midgame", T0 + 30 * HOUR, DEVICE).unwrap(),
-            n: 0,
-            last: None,
-            done: false,
-        };
-        let items = s.items();
-        let obs = s.observation(None);
-        let segments = obs.text_segs.as_ref().unwrap();
-        assert_eq!(obs.menu.len(), items.len());
-        let mut found = [false; 1];
-        for (item, plain) in obs.menu.iter().zip(&items) {
-            assert_eq!(item.label, plain.label);
-            let line = t!("cli.session.menu_item", id = item.id, label = item.label);
-            let start = obs.text.rfind(&line).unwrap();
-            let range = start..start + line.len();
-            let mut offset = 0;
-            for seg in segments {
-                if range.contains(&offset) {
-                    match (&item.cmd, seg.r.as_ref().map(|r| r.kind)) {
-                        (Command::Build { .. }, Some(RefKind::Res)) => found[0] = true,
-                        _ => {}
-                    }
-                }
-                offset += seg.text.len();
-            }
-        }
-        assert_eq!(found, [true]);
     }
 
     #[test]

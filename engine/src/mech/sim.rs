@@ -2,8 +2,7 @@
 //! returning, a surge, the hourly settlement), process everything due at that instant in a fixed
 //! order, then let the 规章 (automation rules) react. Forecasts run the same loop on a copy.
 
-use crate::data::board;
-use crate::data::{balance, content, OrgPerks};
+use crate::data::{balance, content};
 use crate::kernel::clock::{self, Timeline};
 use crate::kernel::geom::Cell;
 use crate::kernel::rng::Rng;
@@ -19,40 +18,14 @@ use crate::mech::world;
 use crate::{l10n, t, txt};
 use std::collections::BTreeMap;
 
-/// 这个系统的玩家命令（登记在 `registry::COMMANDS`）：不是它的命令就返回 None，不碰局面。
-pub fn command(
-    state: &mut crate::mech::state::GameState,
-    cmd: &crate::mech::intent::Command,
-) -> Option<crate::mech::wiring::ActResult> {
-    use crate::mech::intent::Command;
-    Some(match cmd {
-        Command::ChooseMap { index } => choose_map(state, *index),
-        Command::Collapse => collapse(state),
-        _ => return None,
-    })
-}
-
 // ---------------------------------------------------------------------------
 // New game, map choice, cycle reset
 // ---------------------------------------------------------------------------
 
-fn previews(rng: &mut Rng) -> Vec<MapPreview> {
-    let c = content();
-    (0..3)
-        .map(|i| {
-            let seed = rng.next_u64() >> 11;
-            let m = &c.modifiers
-                [(i + rng.below(c.modifiers.len() as u32) as usize) % c.modifiers.len()];
-            mapgen::preview(seed, &m.id)
-        })
-        .collect()
-}
-
-fn empty_cycle(number: u32, previews: Vec<MapPreview>) -> Cycle {
+fn empty_cycle(number: u32) -> Cycle {
     Cycle {
         number,
         phase: Phase::ChoosingMap,
-        previews,
         seed: 0,
         modifier: String::new(),
         board: *crate::data::board::default_board(),
@@ -88,8 +61,7 @@ fn empty_cycle(number: u32, previews: Vec<MapPreview>) -> Cycle {
 }
 
 pub fn new_game(seed: u64, now: i64, device: &str) -> GameState {
-    let mut rng = Rng::new(seed);
-    let pv = previews(&mut rng);
+    let rng = Rng::new(seed);
     let mut rules = BTreeMap::new();
     for r in &content().rules {
         rules.insert(r.id.clone(), false);
@@ -121,7 +93,7 @@ pub fn new_game(seed: u64, now: i64, device: &str) -> GameState {
             departments: Default::default(),
             revealed: Default::default(),
         },
-        cycle: empty_cycle(1, pv),
+        cycle: empty_cycle(1),
         events: vec![],
         debug: false,
         reports: vec![],
@@ -144,86 +116,6 @@ pub fn new_game_with(
     let mut state = new_game(seed, now, device);
     state.cycle.unlocks = crate::mech::unlocks::start(&start.profile);
     state
-}
-
-pub fn choose_map(state: &mut GameState, index: usize) -> Result<(), String> {
-    let _here = state.here();
-    let b = balance();
-    if state.cycle.phase != Phase::ChoosingMap {
-        return Err(t!("err.cycle_started"));
-    }
-    let p = state
-        .cycle
-        .previews
-        .get(index)
-        .ok_or_else(|| t!("err.no_map"))?
-        .clone();
-    let g = mapgen::generate(p.seed, &p.modifier);
-    let level = state.org.level();
-    let cy = &mut state.cycle;
-    cy.phase = Phase::Active;
-    cy.seed = p.seed;
-    cy.modifier = p.modifier.clone();
-    cy.started_at = state.time;
-    cy.set_tiles(g.tiles, &g.owned);
-    cy.set_districts(g.districts, &g.zones);
-    let perks = &b.org_perks;
-    let mut start = b.start_resources.clone();
-    if level >= perks.start_bonus {
-        start.add(&b.start_resources.map(|v| v * perks.start_bonus_bp / 10_000));
-    }
-    crate::mech::ledger::open(cy, start);
-    // 快反规章: the first ring starts fully held.
-    if level >= perks.rapid_response {
-        for i in 0..board::tiles() as Cell {
-            if crate::mech::pressure::starts_held(cy, i) {
-                cy.tile_mut(i).warden = b.warden_max;
-            }
-        }
-    }
-    world::reveal_frontier(cy);
-
-    // Starting crew from HQ, plus every special operative kept from earlier cycles.
-    let mut ops = Vec::new();
-    for class in &crate::data::start::start().crew {
-        let id = state.next_id;
-        state.next_id += 1;
-        ops.push(operative::starter(&mut state.rng, id, class));
-    }
-    for sp in &state.org.specials {
-        ops.push(sp.to_operative());
-    }
-    let squads = 1 + OrgPerks::count(&b.org_perks.squads, level);
-    let mut first: Vec<u32> = ops.iter().take(3).map(|o| o.id.0).collect();
-    join_carried(&state.org, &mut ops, &mut first);
-    let mut sq = Vec::new();
-    for k in 0..squads {
-        let id = state.next_id;
-        state.next_id += 1;
-        sq.push(Squad::new(id, l10n::Text::item("names.squad", k as u16)));
-    }
-    let lead = sq[0].id;
-    state.cycle.set_squads(sq);
-    state.cycle.muster(ops, lead, &first);
-    // 空队补人: a squad the org level adds starts with whoever is left on the bench.
-    crate::mech::squads::fill_empty(state);
-    // Sealed equipment comes back out; filed doctrines start held.
-    state.cycle.restock(&state.org.sealed, &state.org.archive);
-    sealed_people(state);
-    crate::mech::unlocks::seat_departments(state);
-    let n = state.cycle.number;
-    state.event(
-        EventKind::Info,
-        txt!(
-            "event.cycle_started",
-            n = n,
-            modifier = l10n::name("modifier", &p.modifier)
-        ),
-        None,
-        None,
-        None,
-    );
-    Ok(())
 }
 
 /// A new game on a fixed map (`maps.json`) instead of the map choice: the cycle starts right
@@ -255,7 +147,6 @@ pub fn start_map(state: &mut GameState, map: &str) -> Result<(), String> {
     );
     let cy = &mut state.cycle;
     cy.phase = Phase::Active;
-    cy.previews = vec![];
     cy.seed = 0;
     cy.modifier = String::new();
     cy.map = Some(m.id.clone());
@@ -351,90 +242,6 @@ pub fn cycle_results(state: &GameState) -> CycleResults {
         total: management + defense + exploration,
         lines,
     }
-}
-
-/// 收束防线: bank this cycle's results and start choosing the next map.
-pub fn collapse(state: &mut GameState) -> Result<(), String> {
-    if state.cycle.phase != Phase::Active {
-        return Err(t!("err.cycle_not_started"));
-    }
-    // 家只增不减（#263）：不收束。
-    if state.cycle.is_home() {
-        return Err(t!("err.home_stays"));
-    }
-    let r = cycle_results(state);
-    state.org.exp += r.total;
-    state.org.cycles += 1;
-    let kept = balance().history_kept;
-    state.org.record(
-        CycleSummary {
-            number: state.cycle.number,
-            modifier: state.cycle.modifier.clone(),
-            exp: r.total,
-            management: r.management,
-            defense: r.defense,
-            exploration: r.exploration,
-            ended_at: state.time,
-        },
-        kept,
-    );
-    // Special operatives keep what they grew this cycle (not their equipment: it is per-cycle
-    // unless sealed).
-    for op in state
-        .cycle
-        .operatives()
-        .filter(|o| o.persona().special.is_some())
-    {
-        if let Some(slot) = state
-            .org
-            .specials
-            .iter_mut()
-            .find(|s| s.persona.special == op.persona().special)
-        {
-            *slot = SealedSpecial::of(op);
-        }
-    }
-    // 带走: the marked operative with the traits picked; with no mark, whoever was carried in
-    // stays carried as they came, as long as they are still on the roster.
-    let pick = state.org.carry.take();
-    let here = |id: u32| state.cycle.operatives().find(|o| o.id.0 == id);
-    state.org.carried = match pick.as_ref().and_then(|p| here(p.op).map(|o| (o, p))) {
-        Some((op, p)) => Some(SealedSpecial::carried(op, &p.traits)),
-        None => state.org.carried.take().filter(|c| here(c.id.0).is_some()),
-    };
-    let carried = state.org.carried.as_ref().map(|c| c.persona.name.clone());
-    // 旧人重逢池: the ordinary operatives not carried out are remembered, newest last.
-    let kept = state.org.carried.as_ref().map(|c| c.id);
-    let left: Vec<OldFace> = state
-        .cycle
-        .operatives()
-        .filter(|o| o.persona().special.is_none() && Some(o.id) != kept)
-        .map(|o| OldFace::of(o, state.cycle.number))
-        .collect();
-    state.org.remember_faces(left);
-    let pv = previews(&mut state.rng);
-    let next = state.cycle.number + 1;
-    let board = state.cycle.board;
-    state.cycle = empty_cycle(next, pv);
-    // 下一轮的图和这一轮一样大。
-    state.cycle.board = board;
-    state.event(
-        EventKind::Info,
-        txt!("event.collapsed", exp = r.total),
-        None,
-        None,
-        None,
-    );
-    if let Some(name) = carried {
-        state.event(
-            EventKind::Info,
-            txt!("event.carried", name = name),
-            None,
-            None,
-            None,
-        );
-    }
-    Ok(())
 }
 
 /// 封存的东西里能出战的（定义上有“可出战”块：也能装配的人）回来时是一个人：按它的
@@ -869,34 +676,9 @@ mod tests {
 
     fn started(seed: u64) -> GameState {
         let mut s = new_game(seed, 1_000_000_000 - 1_000_000_000 % 3600, "test");
-        choose_map(&mut s, 0).unwrap();
+        crate::mech::sim::start_map(&mut s, "world").unwrap();
+        s.cycle.unlocks = None;
         s
-    }
-
-    /// 潮汐表接着算（`tide_on` 带上一次的副本）在局面走过整个预报跨度之后，还是等于重新预报的：
-    /// 副本落在局面后头时不能接着往后补，补出来的是已经过去的来潮（每日整套随机走查，home_recruit
-    /// 场景，预报跨度 240 秒、干等 4680 秒）。
-    #[test]
-    fn tide_goes_on_only_from_a_copy_not_behind_the_game() {
-        let mut s = started(7);
-        let h = s.cycle.pace().tide_horizon;
-        let prev = tide_on(&s, None);
-        let to = s.time + 3 * h + 60;
-        advance(&mut s, to);
-        let fresh = forecast(&s, h);
-        // 跨度里要有来潮才看得出差别。
-        assert!(!fresh.is_empty());
-        let kept = tide_on(&s, Some(prev));
-        let json = |t: &[TideEntry]| serde_json::to_string(t).unwrap();
-        assert_eq!(json(&kept.entries), json(&fresh));
-    }
-
-    fn ring1_route(s: &GameState) -> Vec<Cell> {
-        let hq = crate::data::board::hq();
-        let n = crate::data::board::neighbors(hq)
-            .find(|n| s.cycle.tile(*n).claimable_kind())
-            .unwrap();
-        vec![n]
     }
 
     #[test]
@@ -967,207 +749,6 @@ mod tests {
         assert!(s.cycle.district(0 as u16).population < homes + 20);
     }
 
-    #[test]
-    fn a_day_offline_is_deterministic() {
-        let mut a = started(11);
-        let mut b = started(11);
-        let r = ring1_route(&a);
-        let sq = a.cycle.squad_at(0).id;
-        crate::mech::squads::sortie(&mut a, sq, &r, true).unwrap();
-        crate::mech::squads::sortie(&mut b, sq, &r, true).unwrap();
-        let t = a.time + 24 * 3600;
-        advance(&mut a, t);
-        // b gets there in small steps: online and offline must agree.
-        let mut step = b.time;
-        while step < t {
-            step = (step + 997).min(t);
-            advance(&mut b, step);
-        }
-        assert_eq!(
-            serde_json::to_string(&a).unwrap(),
-            serde_json::to_string(&b).unwrap()
-        );
-    }
-
-    #[test]
-    fn routes_raise_wardenship_until_claimable() {
-        let mut s = started(3);
-        let r = ring1_route(&s);
-        let sq = s.cycle.squad_at(0).id;
-        crate::mech::squads::sortie(&mut s, sq, &r, true).unwrap();
-        let t = s.time + 6 * 3600;
-        advance(&mut s, t);
-        let tile = s.cycle.tile(r[0]);
-        assert!(tile.warden >= 100, "warden {}", tile.warden);
-        assert!(crate::mech::world::claimable_tiles(&s).contains(&r[0]));
-        crate::mech::territory::claim(&mut s, r[0]).unwrap();
-        assert!(s.cycle.is_owned(r[0]));
-    }
-
-    #[test]
-    fn offline_never_loses_tiles() {
-        let mut s = started(5);
-        let r = ring1_route(&s);
-        let sq = s.cycle.squad_at(0).id;
-        crate::mech::squads::sortie(&mut s, sq, &r, true).unwrap();
-        {
-            let t = s.time + 5 * 3600;
-            advance(&mut s, t);
-        }
-        let claim: Vec<Cell> = crate::mech::world::claimable_tiles(&s);
-        for t in claim {
-            crate::mech::territory::claim(&mut s, t).unwrap();
-        }
-        let owned_before: Vec<usize> = (0..board::tiles())
-            .filter(|i| s.cycle.is_owned((*i) as Cell))
-            .collect();
-        {
-            let t = s.time + 3 * 24 * 3600;
-            advance(&mut s, t);
-        }
-        let owned_after: Vec<usize> = (0..board::tiles())
-            .filter(|i| s.cycle.is_owned((*i) as Cell))
-            .collect();
-        assert_eq!(
-            owned_before, owned_after,
-            "offline must not change the map's shape"
-        );
-    }
-
-    #[test]
-    fn forecast_matches_reality() {
-        let mut s = started(8);
-        let r = ring1_route(&s);
-        let sq = s.cycle.squad_at(0).id;
-        crate::mech::squads::sortie(&mut s, sq, &r, true).unwrap();
-        let tide = forecast(&s, 12 * 3600);
-        assert!(!tide.is_empty());
-        let mut real = s.clone();
-        real.tide_log = Some(vec![]);
-        advance(&mut real, s.time + 12 * 3600);
-        let got = real.tide_log.take().unwrap();
-        assert_eq!(
-            serde_json::to_string(&tide).unwrap(),
-            serde_json::to_string(&got).unwrap()
-        );
-    }
-
-    /// The forecast that gives up at so many lost surges: below the cap it is the forecast itself;
-    /// at the cap it stops (and says so) instead of playing the rest.
-    #[test]
-    fn forecast_below_is_the_forecast_or_gives_up() {
-        let mut s = started(8);
-        let r = ring1_route(&s);
-        let sq = s.cycle.squad_at(0).id;
-        crate::mech::squads::sortie(&mut s, sq, &r, true).unwrap();
-        let secs = 48 * 3600;
-        let tide = forecast(&s, secs);
-        let lost = lost_in(&tide);
-        let full = forecast_below(&s, secs, lost + 1).unwrap();
-        assert_eq!(
-            serde_json::to_string(&tide).unwrap(),
-            serde_json::to_string(&full).unwrap()
-        );
-        if lost > 0 {
-            assert!(forecast_below(&s, secs, lost).is_none());
-        }
-    }
-
-    #[test]
-    fn collapse_keeps_org_and_resets_map() {
-        let mut s = started(2);
-        {
-            let t = s.time + 3600 * 5;
-            advance(&mut s, t);
-        }
-        collapse(&mut s).unwrap();
-        assert_eq!(s.cycle.phase, Phase::ChoosingMap);
-        assert_eq!(s.org.cycles, 1);
-        assert_eq!(s.cycle.previews.len(), 3);
-        choose_map(&mut s, 1).unwrap();
-        assert_eq!(s.cycle.number, 2);
-    }
-
-    /// 带走: the marked operative starts the next cycle in the first squad with only the traits
-    /// picked; with no new mark they are carried again as they came.
-    #[test]
-    fn the_carried_operative_starts_the_next_cycle_in_the_squad() {
-        let mut s = started(2);
-        let id = s.cycle.roster[0].0;
-        {
-            let p = s.op_mut(id).unwrap().persona_mut();
-            p.traits = vec!["a".into(), "b".into()];
-            p.exp_traits = vec!["c".into()];
-            p.counters.insert("kills".into(), 7);
-        }
-        let cap = operative::carry_cap(s.op(id).unwrap().persona().rarity);
-        let all: Vec<String> = ["a", "b", "c"].map(String::from).to_vec();
-        if cap < all.len() {
-            assert!(crate::mech::roster::carry(&mut s, Some(id), &all).is_err());
-        }
-        assert!(crate::mech::roster::carry(&mut s, Some(id), &["x".to_string()]).is_err());
-        let keep = vec!["a".to_string(), "c".to_string()];
-        crate::mech::roster::carry(&mut s, Some(id), &keep).unwrap();
-        let name = s.op(id).unwrap().persona().name.clone();
-        collapse(&mut s).unwrap();
-        assert!(s.org.carry.is_none());
-        choose_map(&mut s, 0).unwrap();
-        let p = s.op(id).expect("carried into the new cycle").persona();
-        assert_eq!(p.name, name);
-        assert_eq!(
-            (p.traits.clone(), p.exp_traits.clone()),
-            (vec!["a".to_string()], vec!["c".to_string()])
-        );
-        assert!(p.counters.is_empty());
-        let squad = s.cycle.squads().next().unwrap().id;
-        assert!(s.cycle.members(squad).any(|m| m == id));
-        assert_eq!(s.cycle.members(squad).count(), 3);
-        // No new mark: the same person, as they came.
-        collapse(&mut s).unwrap();
-        choose_map(&mut s, 0).unwrap();
-        assert_eq!(s.op(id).unwrap().persona().traits, vec!["a".to_string()]);
-        // Marked nobody and they left the roster: nobody is carried.
-        crate::mech::roster::retire(&mut s, id).unwrap();
-        collapse(&mut s).unwrap();
-        assert!(s.org.carried.is_none());
-    }
-
-    /// 旧人重逢池: a collapse remembers the ordinary operatives not carried out (name, class,
-    /// rarity, a grown trait before a rolled one), newest last and only the last few.
-    #[test]
-    fn a_collapse_remembers_who_was_left_behind() {
-        let mut s = started(2);
-        let ids: Vec<u32> = s.cycle.roster.iter().map(|e| e.0).collect();
-        assert!(ids.len() >= 2);
-        let (carried, grown) = (ids[0], ids[1]);
-        let cycle_before = s.cycle.number;
-        s.op_mut(grown).unwrap().persona_mut().exp_traits = vec!["g".into()];
-        crate::mech::roster::carry(&mut s, Some(carried), &[]).unwrap();
-        let want: Vec<OldFace> = ids[1..]
-            .iter()
-            .map(|id| OldFace::of(s.op(*id).unwrap(), cycle_before))
-            .collect();
-        collapse(&mut s).unwrap();
-        assert_eq!(s.org.old_faces, want);
-        let g = &s.org.old_faces[0];
-        assert_eq!((g.mark.as_deref(), g.grown), (Some("g"), true));
-        assert!(s.org.old_faces[1..].iter().all(|f| !f.grown));
-        // The carried one is not on the list.
-        assert!(s
-            .org
-            .old_faces
-            .iter()
-            .all(|f| Some(&f.name) != s.org.carried.as_ref().map(|c| &c.persona.name)));
-        // Only the newest are kept.
-        let cap = crate::data::balance().old_faces_kept;
-        for _ in 0..cap {
-            choose_map(&mut s, 0).unwrap();
-            collapse(&mut s).unwrap();
-        }
-        assert_eq!(s.org.old_faces.len(), cap);
-        assert!(!s.org.old_faces.contains(&want[0]));
-    }
-
     /// 旧人重逢: someone remembered turns up as a city candidate now and then, with their name,
     /// class, rarity and mark, and is taken off the list; hiring stays the player's call.
     #[test]
@@ -1220,79 +801,5 @@ mod tests {
         let c = s.cycle.candidates.last().unwrap();
         assert!(c.familiar);
         assert!(s.cycle.candidate_op(c).persona().exp_traits.contains(&mark));
-    }
-
-    /// 空队补人: a squad the org level adds starts with whoever is left on the bench (here a special
-    /// kept from the last cycle), and a squad with nobody in it takes the next hire.
-    #[test]
-    fn an_empty_squad_takes_the_idle_and_the_next_hire() {
-        let mut s = started(4);
-        s.cycle.stats.surges_held = 10_000;
-        s.cycle.stats.max_ring = 100;
-        let f = s.frame();
-        let now = s.time;
-        (crate::mech::specials::ARRIVE.step)(&mut s, &f, now);
-        let cid = s.cycle.candidates().next().unwrap().id;
-        crate::mech::roster::hire(&mut s, cid).unwrap();
-        collapse(&mut s).unwrap();
-        s.org.exp = 1_000_000;
-        choose_map(&mut s, 0).unwrap();
-        let ids: Vec<u32> = s.cycle.squads().map(|q| q.id).collect();
-        assert!(ids.len() >= 2);
-        assert_eq!(
-            s.cycle.squad_size(ids[1]),
-            1,
-            "the special fills the second squad"
-        );
-        crate::mech::squads::set_squad(&mut s, ids[1], &[]).unwrap();
-        s.cycle.resources[crate::data::Res::with(crate::data::ResRole::Currency)] += 10_000;
-        crate::mech::economy::spawn_city_candidate(&mut s, 0, "militia", "vanguard");
-        let cid = s.cycle.candidates().last().unwrap().id;
-        crate::mech::roster::hire(&mut s, cid).unwrap();
-        assert_eq!(
-            s.cycle.squad_size(ids[1]),
-            1,
-            "the hire joins the empty squad"
-        );
-    }
-
-    /// A special kept from an earlier cycle comes back with its old number after the new crew, so
-    /// the roster is not in number order; hiring keeps the candidate's entity number, dismissing
-    /// drops the entity.
-    #[test]
-    fn specials_return_after_the_crew_with_their_number() {
-        let mut s = started(4);
-        s.cycle.stats.surges_held = 10_000;
-        s.cycle.stats.max_ring = 100;
-        let f = s.frame();
-        let now = s.time;
-        (crate::mech::specials::ARRIVE.step)(&mut s, &f, now);
-        let (cid, eid) = {
-            let c = s.cycle.candidates().next().unwrap();
-            assert!(s.cycle.candidate_op(c).persona().special.is_some());
-            (c.id, c.entity)
-        };
-        assert!(s.op(eid.0).is_none(), "a candidate is not on the roster");
-        crate::mech::roster::hire(&mut s, cid).unwrap();
-        assert_eq!(s.cycle.roster.last(), Some(&eid));
-        assert_eq!(s.org.specials.len(), 1);
-        let n = s.cycle.entities.len();
-        let plain = s
-            .cycle
-            .candidate_ops()
-            .find(|(_, o)| o.persona().special.is_none())
-            .map(|(c, _)| c.id);
-        if let Some(id) = plain {
-            crate::mech::roster::dismiss(&mut s, id).unwrap();
-            assert_eq!(s.cycle.entities.len(), n - 1);
-        }
-        collapse(&mut s).unwrap();
-        choose_map(&mut s, 0).unwrap();
-        let ids = s.cycle.roster_ids();
-        assert_eq!(ids.len(), 4);
-        assert_eq!(*ids.last().unwrap(), eid.0);
-        assert!(ids[..3].iter().all(|i| *i > eid.0));
-        let order: Vec<u32> = s.cycle.operatives().map(|o| o.id.0).collect();
-        assert_eq!(order, ids);
     }
 }

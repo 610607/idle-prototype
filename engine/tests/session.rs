@@ -186,8 +186,8 @@ fn mock_player_plays_a_week_and_the_journal_replays() {
         .filter(|a| a["ok"] == true)
         .count();
     assert!(
-        journal.len() > picks,
-        "setup, picks and claimed tasks are all journaled"
+        journal.len() >= picks,
+        "picks and claimed tasks are all journaled"
     );
     let mut e = session::replay(m.seed, &journal, fin.t).unwrap();
     let save = e.save();
@@ -209,8 +209,10 @@ fn session_start_matches_new_game() {
     };
     session::create(&dir, &setup).unwrap();
     let journal = session::read_journal(&dir).unwrap();
-    assert!(matches!(journal[0].cmd, Command::ChooseMap { index: 0 }));
-    assert!(journal.iter().all(|x| x.t == 0));
+    // 世界地图开局自动化还没解锁，开局设置不下命令。
+    assert!(journal
+        .iter()
+        .all(|x| x.t == 0 && matches!(x.cmd, Command::SetRule { .. } | Command::ClaimTask { .. })));
     let mut plain = textui::new_game(3);
     textui::claim_tasks(&mut plain);
     assert_eq!(

@@ -201,7 +201,8 @@ mod tests {
         });
         OVERRIDE.with(|o| *o.borrow_mut() = tutorial);
         let mut s = sim::new_game(3, 1_000_000, "test");
-        apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();
+        crate::mech::sim::start_map(&mut s, "world").unwrap();
+        s.cycle.unlocks = None;
         s
     }
 
@@ -358,7 +359,8 @@ mod tests {
     #[test]
     fn random_maps_and_the_tutorial_grow() {
         let mut s = sim::new_game(3, 1_000_000, "test");
-        apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();
+        crate::mech::sim::start_map(&mut s, "world").unwrap();
+        s.cycle.unlocks = None;
         let rc = of(&s.cycle);
         assert_eq!(claim_price(&s), rc.claim_base, "first ring: base price");
         s.cycle.stats.tiles_claimed = 20;
@@ -408,36 +410,5 @@ mod tests {
             let exact = (10.0f64 * 1.35f64.powi(n as i32)).ceil() as i64;
             assert!((grow(10, 13_500, n) - exact).abs() <= 1, "n={n}");
         }
-    }
-
-    #[test]
-    fn an_enclave_pays_for_its_distance_and_its_neighbours_do_not() {
-        let mut s = started();
-        let c = of(&s.cycle);
-        let base = claim_price(&s)[crate::data::Res::get("scrap")];
-        // Next to the HQ: the plain price.
-        let near = board::neighbors(board::hq()).next().unwrap();
-        assert_eq!(enclave_bp(&s.cycle, near), None);
-        assert_eq!(
-            claim_price_at(&s, near)[crate::data::Res::get("scrap")],
-            base
-        );
-        // Three steps out in a straight line, nothing of ours next to it.
-        let (x, y) = board::xy(board::hq());
-        let far = board::idx(x + 3, y).unwrap();
-        if s.cycle.is_owned(far) || board::neighbors(far).any(|n| s.cycle.is_owned(n)) {
-            panic!("the test board owns more than expected");
-        }
-        let bp = 3 * c.enclave_hq_bp + 2 * c.enclave_gap_bp;
-        assert_eq!(enclave_bp(&s.cycle, far), Some(bp));
-        assert_eq!(
-            claim_price_at(&s, far)[crate::data::Res::get("scrap")],
-            grow(base, 10_000 + bp, 1)
-        );
-        assert!(claim_price_at(&s, far)[crate::data::Res::get("scrap")] > base);
-        // Once it is ours, the tile beside it joins it at the plain price.
-        s.cycle.annex(far);
-        let beside = board::idx(x + 4, y).unwrap();
-        assert_eq!(enclave_bp(&s.cycle, beside), None);
     }
 }

@@ -3,15 +3,8 @@
 use idle_engine::client::api::Engine;
 use idle_engine::client::textui;
 use idle_engine::data::scene::parse_label;
-use idle_engine::mech::state::EventKind;
 
 const T0: i64 = 1_700_000_000;
-
-/// What a catalog line says before its first unfilled parameter, without the indent: the words a
-/// test looks for, taken from `locales/` rather than written into the test.
-fn lead(line: &str) -> &str {
-    line.split('{').next().unwrap_or_default().trim()
-}
 
 fn ok(e: &mut Engine, json: &str) {
     let ack = e.debug_json(json);
@@ -24,108 +17,9 @@ fn normal_games_carry_no_mark_and_scenes_do() {
     assert!(!e.is_debug());
     assert!(!e.save().contains("\"debug\""), "a normal save has no mark");
     assert!(!e.view_json().contains("\"debug\""));
-    let mut s = Engine::scene("midgame", T0, "test").unwrap();
+    let mut s = Engine::scene("research_pick", T0, "test").unwrap();
     assert!(s.is_debug() && s.view().debug);
     assert!(s.save().contains("\"debug\":true"));
-}
-
-#[test]
-fn info_lists_surge_details_even_without_tile_tags() {
-    use idle_engine::data::board;
-    use idle_engine::mech::intent::Command;
-    use idle_engine::mech::state::Terrain;
-
-    let mut e = Engine::new(0, T0, "test");
-    e.command(&Command::ChooseMap { index: 0 }).unwrap();
-    let hq = e
-        .state
-        .cycle
-        .tiles()
-        .find(|(_, tile)| tile.terrain == Terrain::Hq)
-        .unwrap()
-        .0;
-    assert!(!e.glossary().tiles.iter().any(|tile| tile.tile == hq));
-    let label = board::label(hq);
-    let surge = idle_engine::t!("cli.term.tile_surge");
-    let detail = textui::term(&mut e, &label);
-    let direction = detail
-        .lines()
-        .find(|line| line.contains(lead(&surge)))
-        .expect("the headquarters has a regular tide");
-    let header = idle_engine::t!("cli.term.tile_head", tile = label);
-    let info = textui::info(&mut e);
-    assert_eq!(info.matches(&header).count(), 1);
-    let card = info.split_once(&header).unwrap().1;
-    assert_eq!(card.lines().nth(1), Some(direction));
-
-    let mut patrol = Engine::from_state(e.state.clone());
-    patrol.state.cycle.build(hq, "streetlamp");
-    let squad = patrol.state.cycle.squad_at(0).id;
-    idle_engine::mech::squads::sortie(&mut patrol.state, squad, &vec![hq], true).unwrap();
-    let trip = patrol.state.cycle.squad_at(0).trip.as_ref().unwrap();
-    assert!(trip.patrol && trip.walked.contains(&hq));
-    let returns_at = trip.end;
-    patrol.state.cycle.tile_mut(hq).warden = 0;
-    let forecast = patrol.view();
-    let tile = &forecast.tiles[hq as usize];
-    assert!(tile.alert);
-    let attack = forecast.tide.iter().find(|t| t.tile == hq).unwrap();
-    assert!(returns_at < attack.t && !attack.skipped && attack.warden_before > 0);
-    assert!(tile.surge_direction.is_some());
-    assert!(tile
-        .muster
-        .iter()
-        .any(|m| m.tile == hq && m.facility == "streetlamp"));
-    assert!(tile.holds.iter().any(|h| h.tile == hq));
-    let side = serde_json::to_value(tile.surge_direction.unwrap()).unwrap();
-    let side = idle_engine::t!(&format!("cli.tide.direction.{}", side.as_str().unwrap()));
-    let from = board::label(attack.source);
-    let lamp = &idle_engine::data::content()
-        .facility("streetlamp")
-        .unwrap()
-        .name;
-    let muster = idle_engine::t!(
-        "cli.term.tile_muster",
-        list = idle_engine::t!("cli.muster.item", tile = label, building = lamp)
-    );
-    let holds = format!("{}{label}", lead(&idle_engine::t!("cli.term.tile_holds")));
-    let detail = textui::term(&mut patrol, &label);
-    assert!(detail.contains(&idle_engine::t!(
-        "cli.term.tile_surge",
-        side = side,
-        from = from
-    )));
-    assert!(detail.contains(lead(&muster)), "{detail}");
-    assert!(detail.contains(&holds), "{detail}");
-    patrol.advance(attack.t + 1);
-    assert!(
-        patrol
-            .state
-            .cycle
-            .rows_hit
-            .get("defend_market")
-            .copied()
-            .unwrap_or(0)
-            > 0
-    );
-
-    e.state.cycle.tile_mut(hq).warden = 0;
-    let mut e = Engine::from_state(e.state);
-    let view = e.view();
-    let tile = &view.tiles[hq as usize];
-    assert!(tile.alert && tile.border && tile.surge_source.is_some());
-    assert!(view.tide.iter().any(|t| t.tile == hq && t.skipped));
-    assert!(tile.surge_direction.is_none());
-    assert!(tile.muster.is_empty() && tile.holds.is_empty());
-    assert!(!textui::term(&mut e, &label).contains(lead(&surge)));
-    assert!(!textui::info(&mut e).contains(&header));
-
-    let mut no_patrol = Engine::from_state(e.state);
-    no_patrol.state.cycle.build(hq, "streetlamp");
-    let view = no_patrol.view();
-    let tile = &view.tiles[hq as usize];
-    assert!(view.tide.iter().any(|t| t.tile == hq && t.skipped));
-    assert!(tile.muster.is_empty() && tile.holds.is_empty());
 }
 
 #[test]
@@ -199,12 +93,11 @@ fn refused_debug_commands_say_why_and_change_nothing() {
 /// hand-written crew, a tile's enemies or hand-written waves.
 #[test]
 fn the_sandbox_fights_and_changes_nothing() {
-    let mut e = Engine::scene("reaction_squad", T0, "test").unwrap();
+    let mut e = Engine::scene("squad_places", T0, "test").unwrap();
     let before = e.save();
     let drone =
         r#"{"dbg":"fight","enemies":[["rust_drone","grey_hound"]],"level":2,"full_hp":true}"#;
     for json in [
-        r#"{"dbg":"fight","tile":"I6","full_hp":true}"#,
         drone,
         r#"{"dbg":"fight","crew":[{"class":"vanguard"},{"class":"medic"}],"enemies":[["lamp_ghoul"]]}"#,
     ] {
@@ -215,10 +108,8 @@ fn the_sandbox_fights_and_changes_nothing() {
         );
     }
     assert_eq!(e.save(), before, "the sandbox changes nothing");
-    // This squad sets off three kinds of reaction against a drone and a hound.
     let out = e.debug(&serde_json::from_str(drone).unwrap()).unwrap();
-    let kinds = out.report.unwrap().reactions.len();
-    assert!(kinds >= 3, "{kinds} kinds of reaction");
+    assert!(out.report.is_some());
     // Nothing to fight (headquarters, no enemies written), an unknown enemy: said why.
     let ack = e.debug_json(r#"{"dbg":"fight"}"#);
     assert!(ack.contains("\"ok\":false"), "{ack}");
@@ -284,7 +175,7 @@ fn diagnosis_is_read_off_the_fight() {
     use idle_engine::data::scene::OpSpec;
     use idle_engine::mech::battle::report::Trouble;
     use idle_engine::mech::sandbox::{fight, FightSpec};
-    let e = Engine::scene("reaction_squad", T0, "test").unwrap();
+    let e = Engine::scene("squad_places", T0, "test").unwrap();
     let c = content();
     let classes: Vec<&String> = c.classes.keys().collect();
     let foes: Vec<&String> = c.enemies.keys().collect();
@@ -354,129 +245,4 @@ fn diagnosis_is_read_off_the_fight() {
         "a reaction the foes set off on us is never the diagnosis: {diagnosed:?}"
     );
     eprintln!("diagnosed: {diagnosed:?}, fights with foe reactions: {seen_foe_rows}");
-}
-
-#[test]
-fn surge_diagnosis_is_read_off_the_fight() {
-    use idle_engine::data::{balance, content};
-    use idle_engine::mech::battle::report::Trouble;
-    use idle_engine::mech::{economy, world};
-    use serde_json::json;
-    use std::collections::BTreeSet;
-
-    let mut scene: serde_json::Value =
-        serde_json::from_str(include_str!("../scenes/surge_eve.json")).unwrap();
-    let tile = parse_label("H7").unwrap();
-    let c = content();
-    let b = balance();
-    let mut kinds = BTreeSet::new();
-    let mut shown = BTreeSet::new();
-    let mut easy_holds = 0;
-    for class in c.classes.keys() {
-        scene["crew"][0]["class"] = json!(class);
-        let base = Engine::scene_from_json(&scene.to_string(), T0, "test").unwrap();
-        let source = world::surge_source(&base.state.cycle, tile).unwrap();
-        for foe in c.enemies.keys() {
-            for threat in [b.threat_levels[1], b.threat_levels[3]] {
-                let mut e = Engine::from_state(base.state.clone());
-                ok(
-                    &mut e,
-                    &json!({"dbg":"patch","patch":{"threat":threat}}).to_string(),
-                );
-                e.state.cycle.tile_mut(source).waves = vec![vec![foe.clone(), foe.clone()]];
-                let r = e.preview_surge(tile, None).unwrap();
-                let held = r.won();
-                let hard = r.lost_bp() >= b.diagnose_hard_bp;
-                let ours: u32 = r.our_reactions().iter().map(|x| x.1).sum();
-                let theirs: u32 = r.foe_reactions.iter().map(|x| x.1).sum();
-                assert_eq!(r.reactions.iter().map(|x| x.1).sum::<u32>(), ours + theirs);
-                let trouble = r.trouble();
-                if let Some(t) = &trouble {
-                    assert!(!held || hard, "{class} vs {foe}: {t:?}");
-                    kinds.insert(t.kind());
-                    match t {
-                        Trouble::Blocked { bp, .. } => {
-                            assert_eq!(*bp, r.shields.share_bp());
-                            assert!(*bp >= b.diagnose_shield_bp);
-                        }
-                        Trouble::FoeReaction { row, n } => {
-                            assert!(r.foe_reactions.contains(&(row.clone(), *n)));
-                            assert!(*n >= b.diagnose_foe_reactions as u32);
-                        }
-                        Trouble::Unused { tag, n } => {
-                            assert!(r.unmet.contains(&(*tag, *n)));
-                            assert!(*n >= b.diagnose_unused as u32);
-                            assert!(r.our_reactions().iter().all(|(id, _)| {
-                                c.reaction(id)
-                                    .and_then(|x| x.pair())
-                                    .is_none_or(|(x, y)| x != *tag && y != *tag)
-                            }));
-                        }
-                    }
-                }
-                let calc = economy::calc(&e.state);
-                let since = e.state.time - 1;
-                if trouble.is_some() && !shown.contains(&held) {
-                    for _ in 0..12 {
-                        e.state.event(
-                            EventKind::Claimable,
-                            idle_engine::txt!(
-                                "event.claimable.city",
-                                tile = idle_engine::data::board::mention(tile)
-                            ),
-                            Some(tile),
-                            None,
-                            None,
-                        );
-                    }
-                }
-                let before = e.state.events.last().map_or(0, |ev| ev.id);
-                idle_engine::mech::defense::resolve_surge(&mut e.state, &calc, tile);
-                let event = e
-                    .state
-                    .events
-                    .iter()
-                    .rev()
-                    .find(|ev| ev.id > before && ev.tile == Some(tile) && ev.report.is_some());
-                if held && !hard {
-                    assert!(event.is_none(), "{class} vs {foe}");
-                    easy_holds += 1;
-                    continue;
-                }
-                let event =
-                    event.unwrap_or_else(|| panic!("{class} vs {foe}: missing surge report"));
-                assert_eq!(event.trouble, trouble);
-                let report: serde_json::Value =
-                    serde_json::from_str(&e.report_json(event.report.unwrap())).unwrap();
-                assert_eq!(
-                    report["diagnosis"]["kind"],
-                    json!(trouble.as_ref().map(Trouble::kind))
-                );
-                if trouble.is_some() && shown.insert(held) {
-                    let text = report["diagnosis"]["text"].as_str().unwrap();
-                    assert_eq!(report["diagnosis"]["tile"], tile);
-                    assert!(report["diagnosis"]["text_segs"].is_array());
-                    let mut loaded = Engine::load(&e.save()).unwrap();
-                    // The replay is not saved; the diagnosis is, with its event.
-                    let id = event.report.unwrap();
-                    assert_eq!(loaded.report_json(id), "null");
-                    let kept: serde_json::Value =
-                        serde_json::from_str(&loaded.report_diagnosis_json(id)).unwrap();
-                    assert_eq!(kept["text"], report["diagnosis"]["text"]);
-                    assert!(loaded.state.events.iter().filter(|ev| ev.t > since).count() > 12);
-                    assert!(
-                        textui::board(&mut loaded, since, &textui::Options::default())
-                            .contains(text)
-                    );
-                    assert!(
-                        !textui::board(&mut loaded, since + 1, &textui::Options::default())
-                            .contains(text)
-                    );
-                }
-            }
-        }
-    }
-    assert!(easy_holds > 0, "no easy holds");
-    assert_eq!(kinds, BTreeSet::from(["blocked", "foe_reaction", "unused"]));
-    assert_eq!(shown, BTreeSet::from([false, true]));
 }

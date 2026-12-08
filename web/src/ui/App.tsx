@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { gameOf, sameGame, type Game } from '../engine/client';
-import { t, tn, type Key } from '../i18n';
-import { board } from '../board';
+import { t, type Key } from '../i18n';
 import { resKeys } from '../resources';
 import { Icon } from '../icons';
-import type { Bounds, Command, View } from '../types';
+import type { Command, View } from '../types';
 import { ReportSheet } from './BattleReport';
 import { Board } from './Board';
-import { awaySummary, ConfirmDialog, GameCtx, RefCtx, shows, SQUAD_HEX, useCtx, type Away, type ConfirmAsk, type Ctx, type RefCtxValue, type Sheet, type WorkTab } from './common';
+import { awaySummary, ConfirmDialog, GameCtx, RefCtx, shows, SQUAD_HEX, type Away, type ConfirmAsk, type Ctx, type RefCtxValue, type Sheet, type WorkTab } from './common';
 import { fx, FxLayer, NoticeArea, STREAK_STEPS, streakSeen, streaks } from './Fx';
 import { tierOf } from './payoff';
 import { clearNotices, closePopovers, notify, useLayer } from './layers';
@@ -15,12 +14,12 @@ import { BuildPanel, PlaceBanner } from './Build';
 import { LensBar, lensAvailable, useDistrictLensOn } from './Lens';
 import { DistrictsPanel, HQPanel, OutPanel } from './Panels';
 import { setLookingHome, SkirmishScreen, useLookingHome } from './Skirmish';
-import { Archive, ResearchPanel } from './Research';
+import { ResearchPanel } from './Research';
 import { CandidateSheet, CharPage, DistrictSheet, OpSheet, SquadSheet, TideSheet } from './Sheets';
 import { DebugLayer } from './Debug';
 import { ColumnNav, Dock, Overview, Pills, TaskFlash, useWide, type NavId } from './Shell';
 import { PickSheet, TeamPage } from './Team';
-import { cardRef, RefChip, Said, TermSheet, useGlossary } from './Term';
+import { TermSheet } from './Term';
 import { Badge, Button, Tabs } from './kit';
 
 /** The tabs under the squads. Each shows only once it has something unlocked to show. */
@@ -517,10 +516,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     <GameCtx.Provider value={ctx}>
       <RefCtx.Provider value={refCtx}>
             <div className="app">
-        {view.phase === 'choosing_map' ? (
-          <MapChoice />
-        ) : (
-          // 任务的小地图整屏盖着时，家的画面藏起来（还挂着、量得到大小，回来时原样）：底下的东西点不到也不该被读到。
+        {/* 任务的小地图整屏盖着时，家的画面藏起来（还挂着、量得到大小，回来时原样）：底下的东西点不到也不该被读到。 */}
           <div className="main" data-mv={mobileView} style={inSkirmish ? { visibility: 'hidden' } : undefined} inert={inSkirmish ? true : undefined}>
             <div className="stage">
               {/* another game loaded in place (a scene, an imported save) starts the gauges and
@@ -569,7 +565,6 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
               {wide ? dock : null}
             </div>
           </div>
-        )}
       </div>
       <SkirmishScreen />
       <TermSheet />
@@ -604,73 +599,4 @@ function SheetHost({ sheet, onClose }: { sheet: Sheet; onClose: () => void }) {
     case 'tide':
       return <TideSheet onClose={onClose} />;
   }
-}
-
-function MapChoice() {
-  const { view, run } = useCtx();
-  const g = useGlossary();
-  return (
-    <div className="work-body">
-      <div className="pane" style={{ maxWidth: 1200, margin: '0 auto', width: '100%' }}>
-        <div>
-          <h2 style={{ fontSize: 26 }}>{t('app.choose.title', { n: view.cycle })}</h2>
-          <p className="muted">{t('app.choose.intro')}</p>
-        </div>
-        <div className="mapchoice">
-          {view.previews.map((p) => (
-            <div key={p.index} className="card rivet stack">
-              <MiniMap barriers={p.barriers} />
-              <div className="row">
-                <RefChip r={p.modifier_ref ?? cardRef(g, `modifier.${p.modifier}`, view)} />
-              </div>
-              <div className="small muted">
-                <Said text={p.modifier_desc} segs={p.modifier_desc_segs} />
-              </div>
-              <div className="small">
-                {tn('app.choose.stats', {
-                  rifts: <span className="num">{p.rifts}</span>,
-                  specials: <span className="num">{p.specials}</span>,
-                  districts: <span className="num">{p.districts}</span>,
-                })}
-              </div>
-              <Button variant="primary" onClick={() => run({ cmd: 'choose_map', index: p.index }, t('app.choose.go'))}>
-                {t('app.choose.pick')}
-              </Button>
-            </div>
-          ))}
-        </div>
-        {view.research?.library.length ? <Archive /> : null}
-        <HQPanel />
-      </div>
-    </div>
-  );
-}
-
-function MiniMap({ barriers, bounds }: { barriers: number[]; bounds?: Bounds }) {
-  const { game } = useCtx();
-  const colors = game.content.district_colors;
-  const { w: N, h: H, hq } = board();
-  const s = 8;
-  // A fixed map's rectangle only (random previews use the whole board).
-  const b = bounds ?? { x: 0, y: 0, w: N, h: H };
-  return (
-    <svg viewBox={`${b.x * s} ${b.y * s} ${b.w * s} ${b.h * s}`} style={{ width: '100%', maxWidth: 180, alignSelf: 'center' }} shapeRendering="crispEdges">
-      <rect width={N * s} height={H * s} fill="var(--map-bg)" />
-      {Array.from({ length: N * H }, (_, i) => (
-        <rect
-          key={i}
-          x={(i % N) * s}
-          y={Math.floor(i / N) * s}
-          width={s - 1}
-          height={s - 1}
-          fill={colors.length ? colors[(Math.floor((i % N) / 5) + Math.floor(i / N / 5) * 3) % colors.length]!.rgb : 'var(--map-ground)'}
-          opacity={0.28}
-        />
-      ))}
-      {barriers.map((i) => (
-        <rect key={'b' + i} x={(i % N) * s} y={Math.floor(i / N) * s} width={s - 1} height={s - 1} fill="var(--map-barrier-hi)" />
-      ))}
-      <rect x={hq[0] * s} y={hq[1] * s} width={s - 1} height={s - 1} fill="var(--hazard)" />
-    </svg>
-  );
 }
