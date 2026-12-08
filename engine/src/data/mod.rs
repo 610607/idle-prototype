@@ -2855,9 +2855,12 @@ fn localize(c: &mut Content) {
     for sh in &mut c.stronghold.shells {
         sh.name = text("shell", &sh.id, "name");
     }
+    let sizes: std::collections::HashMap<String, [i32; 2]> =
+        c.props.iter().map(|p| (p.id.clone(), p.size)).collect();
     for m in &mut c.skirmishes {
         m.name = text("area", &m.id, "name");
         m.index_edges();
+        m.index_objects(|id| sizes.get(id).copied().unwrap_or([1, 1]));
         for g in &mut m.groups {
             if let Some(w) = &g.who {
                 g.name = text("person", w, "name");
@@ -3007,9 +3010,22 @@ pub fn validate() -> Vec<String> {
         errs.push("town.json parts: must start in order, inside the day".into());
     }
     for s in &c.skirmishes {
-        for o in &s.objects {
-            if c.prop(&o.id).is_none() {
+        let g = s.grid();
+        for (i, o) in s.objects.iter().enumerate() {
+            let Some(p) = c.prop(&o.id) else {
                 errs.push(format!("{}: object {} is not in props.json", s.id, o.id));
+                continue;
+            };
+            // 大件占的每一格都在图里、没有别的物件。
+            if o.footprint(p.size).any(|[x, y]| {
+                g.idx(x, y)
+                    .and_then(|c| s.obj_ix.get(c as usize).copied().flatten())
+                    != Some(i as u16)
+            }) {
+                errs.push(format!(
+                    "{}: object {} at {:?} leaves the map or overlaps another",
+                    s.id, o.id, o.at
+                ));
             }
         }
         if let Some(f) = &s.floor {

@@ -12,7 +12,7 @@
 |---|---|---|---|
 | 地面 `ground` | 每格一个 | 地板 id（`floor-grass`、`floor-plank`…） | 用：能不能走、地点 |
 | 边 `edges` | 格子的北边 `n`（-y）或西边 `w`（-x） | 样式（`timber-rose`）+ 种类（墙、窗、花窗、门、牢门） | 用：两格之间能不能过、能不能看见 |
-| 物件 `objects` | 每格最多一件（两格的占两格） | 素材 id、朝向 `n/w/s/e`、格内偏移 | 用：挡不挡路、是什么设施 |
+| 物件 `objects` | 每格最多一件（大件占满它的每一格） | 素材 id、朝向 `n/w/s/e`、格内偏移 | 用：挡不挡路、是什么设施 |
 | 挂件 `mounts` | 某格的北边或西边，必须有墙 | 素材 id | 不用（只是画面） |
 | 地点 `places` | 一组格子 | 名字、组（`home` 等） | 用（现有的 places） |
 | 人 `actors` | 格子 | 实体 | 用（局面里的实体，不写在地图里） |
@@ -28,7 +28,7 @@
 |---|---|
 | `floor` | `{ "legend": { "g": "floor-grass", … }, "rows": [ … ] }`，每格一个字。上面表里的“地面”层；改名是因为视图里 `ground` 已经是“空地/墙/入口”。 |
 | `edges` | `[{ "at": [x, y], "side": "n"/"w", "style": "timber", "kind": "wall"/"win"/"flower"/"door"/"jail" }]` |
-| `objects` | `[{ "id": "keg", "at": [x, y], "face": "n", "off": [0, 0] }]`。`id` 是 `engine/content/props.json` 的 id（不带 `prop-`），画图用 `prop-<id>`；`props.json` 还给文字版的字，名字在 `prop.<id>.name`。 |
+| `objects` | `[{ "id": "keg", "at": [x, y], "face": "n", "off": [0, 0] }]`。`id` 是 `engine/content/props.json` 的 id（不带 `prop-`），画图用 `prop-<id>`；`props.json` 还给文字版的字、占几格（`size`，和素材目录的 `size_cells` 一致，`face: "y"` 时对调），名字在 `prop.<id>.name`。大件占的每一格都算它的格子，载入时查出界和重叠。视图的物件多带一个 `size`（已对调）。 |
 | `mounts` | `[{ "id": "torch", "at": [x, y], "side": "n"/"w" }]`，画图用 `mount-<id>-<n|w>`。 |
 | `border` | 圈数。 |
 
@@ -49,12 +49,19 @@
   ],
   "objects": [ { "id": "prop-keg", "at": [3, 1], "face": "n", "off": [0, 0] } ],
   "mounts": [ { "id": "mount-torch", "at": [1, 3], "side": "w" } ],
-  "places": [ { "name": "tavern", "group": "home", "rect": [1, 1, 7, 5] } ]
+  "places": [ { "name": "tavern", "group": "home", "rect": [1, 1, 7, 5] } ],
+  "overlays": [ { "id": "rug-wine", "rect": [4, 3, 3, 2] }, { "id": "mat-door", "at": [4, 6] } ],
+  "scatter": { "seed": 7, "auto": true, "items": [ { "id": "deco-leaves", "at": [9, 3], "off": [2, -1] } ], "clear": [ [6, 8] ] },
+  "lights": [ { "at": [12, 8], "size": "m" } ]
 }
 ```
 
+- `overlays` 铺面（#531）：`rect`（x, y, 宽, 高）的按九宫格拼（素材目录 `overlays.<id>.nine`），`at` 的是单张（`mat-*`）。只是画面，不影响能不能走。
+- `scatter` 散布：`auto` 开着时按 `seed` 和素材目录 `scatter` 里每种地面的撒法自动撒（草地多、土路少、石路更少、屋里不撒）；`items` 是手摆的（`off` 1/8 格），`clear` 是不许撒的格子。编辑器里就是“自动撒 + 刷子添 + 橡皮擦”。
+- `lights` 手摆的光圈，一般不用写：路灯、壁灯、炉子、壁炉、烛台在素材目录里带 `light`，亮窗、开着的门自动出光圈。
 - 边的种类：`wall`、`win`（亮窗）、`flower`（亮窗加花箱，只给民居外墙）、`door`、`jail`（牢门）。样式：`timber`、`brick`、`stone`、`plank`，民居 `timber-cream`、`timber-rose`、`timber-sage`、`timber-mustard`。
 - 物件的 `face` 只给分朝向的东西（酒桶、箱子、炉子、祭坛、货架）；不写时按身后哪条边有墙自动选。长条的（吧台、长椅、长凳、布告板、篱笆）用 `x` / `y` 两种摆法，对应素材的有无 `-y`。
+- 物件占几格看素材目录的 `size_cells`（1×1、2×1、3×1、2×2，`-y` 的转过来）。`at` 写占的格里 x、y 最小那一格；图的锚点落在 `origin`（相对 `at` 那格的格心，单位格，3×1 是中间那格的格心，2×2 是四格交点）。
 - `off` 是格内偏移，单位 1/8 格，每个方向最多 ±4。只改画面，前后遮挡仍按物件所在的格子算。
 
 ## 逻辑怎么读
@@ -68,7 +75,11 @@
 
 1. 先画所有格子（含外圈）的石块和地面，地面按 (x, y) 散列在三款里挑，外圈越往外越往暖暗紫（`#24161e`，页面底色同）混。
 2. 再画毛边（还是地面这一遍，在墙和物件之前）：只在屋外的地面之间。地面有高低（素材目录 `ground.<id>.rank`：土 1 < 土路 2 < 石路、石板 3 < 草 4），一格的东南西北邻格比它高、且邻格那种地面会长毛边（`fringes.<种>.from`），就在这一格上叠 `fringe-<种>-<那条边>`（两款按 (x, y) 散列挑）；斜对角高、而挨着它的两条边都没叠同一种毛边时，叠外角 `fringe-<种>-<nw|ne|sw|se>`。
-3. 再按格子 (x+y, x) 从后往前，每格依次画：北边和西边，柱子，挂件，物件，人。柱子画在格子西北角那一点：碰到这一点的边（这格的北、西边，西邻格的北边，北邻格的西边）里有门或牢门就画；否则有边、且不是一条直线穿过（拐角、T 字、尽头）就画；一条直墙中间不画，免得像篱笆。两格的物件按靠前那格排。墙所在的格子是室内时，用这条边的 `inside` 图（素材目录里有的话）。
-4. 小队在某间房里，或者观察模式看着某间房时：这间房前边的墙、门、柱子换成 `-low` 那张，挂在它们上面的挂件不画。
+3. 再贴铺面（`overlays`），再撒散布小物（`scatter`，`deco-*`，锚点同格子，加 `off`）。
+4. 傍晚和夜里贴光圈（地面之上、物件之下，加亮叠一层）：发光的物件、挂件按素材目录的 `light` 档贴 `light-pool-<s|m|l>` 在它的格心；亮窗、开着的门贴 `light-window-<n|w>` / `light-door-<n|w>` 在那条边所在的格。再贴影子：素材目录 `shadows` 里有的物件，把 `town-shadow/<同 id>` 按 `alpha` 半透明地贴在物件的位置（同锚点）。
+5. 再按格子 (x+y, x) 从后往前，每格依次画：北边和西边，柱子，挂件，物件，人。素材目录里 `layer: top` 的物件（跨街彩旗）不在这一趟，等这一趟画完再整层画。柱子画在格子西北角那一点：碰到这一点的边（这格的北、西边，西邻格的北边，北邻格的西边）里有门或牢门就画；否则有边、且不是一条直线穿过（拐角、T 字、尽头）就画；一条直墙中间不画，免得像篱笆。两格的物件按靠前那格排。三格和 2×2 的大件按 `slices` 把图切成竖条（图里的 x 范围 → 跟着哪一格排），每条跟着自己那格画，小人站在旁边不会被整件盖住；2×2 最后面那格没有自己的竖条，跟着最前面那格。墙所在的格子是室内时，用这条边的 `inside` 图（素材目录里有的话）。
+6. 小队在某间房里，或者观察模式看着某间房时：这间房前边的墙、门、柱子换成 `-low` 那张，挂在它们上面的挂件不画。
 
-素材命名：`fringe-<grass|cobble>-<n|s|w|e>[-2]`、`fringe-<种>-<nw|ne|sw|se>`、`wall-<样式>-<n|w>[-win|-flower][-low]`、`door-<样式>-<n|w>[-low]`、`jaildoor-<n|w>[-low]`、`wall-<样式>-post[-low]`、`mount-<名>-<n|w>`、`prop-<名>[-<朝向>|-y]`。每件素材是哪一层、有哪些朝向和变体，查 `web/src/assets/town/catalog.json`（由 `art/tools/town_catalog.py` 从配方生成）。
+时段：白天用 `town/` 的图，傍晚换 `town-dusk/` 里同 id 的那张（按钟点 2 秒叠化）；站在光圈里的东西换回白天那张（按格判断）。
+
+素材命名：`deco-<种>[-2]`、`rug-<名>-<nw|n|ne|w|c|e|sw|s|se>`、`mat-<名>`、`light-pool-<s|m|l>`、`light-<window|door>-<n|w>`、`fringe-<grass|cobble>-<n|s|w|e>[-2]`、`fringe-<种>-<nw|ne|sw|se>`、`wall-<样式>-<n|w>[-win|-flower][-low]`、`door-<样式>-<n|w>[-low]`、`jaildoor-<n|w>[-low]`、`wall-<样式>-post[-low]`、`mount-<名>-<n|w>`、`prop-<名>[-<朝向>|-y]`。每件素材是哪一层、有哪些朝向和变体，查 `web/src/assets/town/catalog.json`（由 `art/tools/town_catalog.py` 从配方生成）。

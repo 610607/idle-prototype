@@ -251,6 +251,10 @@ pub struct SkirmishDef {
     /// 每格（北边，西边）。
     #[serde(skip)]
     pub edge_ix: Vec<(Option<EdgeKind>, Option<EdgeKind>)>,
+    /// 每格是哪件物件占着（`objects` 的下标，大件占满它的每一格；载入时由
+    /// [`index_objects`](Self::index_objects) 填）。
+    #[serde(skip)]
+    pub obj_ix: Vec<Option<u16>>,
 }
 
 /// 每格一个地板 id：`rows` 里一个字一格，`legend` 说字是哪种地板。
@@ -300,6 +304,27 @@ pub struct EdgeDef {
     pub kind: EdgeKind,
 }
 
+fn one_cell() -> [i32; 2] {
+    [1, 1]
+}
+
+fn is_one_cell(s: &[i32; 2]) -> bool {
+    *s == [1, 1]
+}
+
+impl ObjectDef {
+    /// 占的格子（`at` 是 x、y 最小那格），`size` 是物件表里写的大小。
+    pub fn footprint(&self, size: [i32; 2]) -> impl Iterator<Item = [i32; 2]> {
+        let [w, h] = if self.face.as_deref() == Some("y") {
+            [size[1], size[0]]
+        } else {
+            size
+        };
+        let [x0, y0] = self.at;
+        (0..h).flat_map(move |dy| (0..w).map(move |dx| [x0 + dx, y0 + dy]))
+    }
+}
+
 /// 格子里的一件东西：`props.json` 的 id、朝向（分朝向的东西）、格内偏移（1/8 格）。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ObjectDef {
@@ -324,6 +349,9 @@ pub struct MountDef {
 pub struct PropDef {
     pub id: String,
     pub glyph: char,
+    /// 占几格（横、竖），摆成 `face: "y"` 时横竖对调。不写是一格。
+    #[serde(default = "one_cell", skip_serializing_if = "is_one_cell")]
+    pub size: [i32; 2],
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub solid: bool,
 }
@@ -497,10 +525,31 @@ impl SkirmishDef {
         room
     }
 
-    /// 第 `c` 格的物件。
+    /// 按物件表填每格的物件（载入时调一次）；返回出界、重叠的物件（下标）。
+    pub fn index_objects(&mut self, size: impl Fn(&str) -> [i32; 2]) -> Vec<usize> {
+        let g = self.grid();
+        let mut ix = vec![None; g.tiles() as usize];
+        let mut bad = Vec::new();
+        for (i, o) in self.objects.iter().enumerate() {
+            for [x, y] in o.footprint(size(&o.id)) {
+                match g.idx(x, y) {
+                    Some(c) if ix[c as usize].is_none() => ix[c as usize] = Some(i as u16),
+                    _ => {
+                        if !bad.contains(&i) {
+                            bad.push(i);
+                        }
+                    }
+                }
+            }
+        }
+        self.obj_ix = ix;
+        bad
+    }
+
+    /// 占着第 `c` 格的物件（大件占的每一格都算）。
     pub fn object(&self, c: Cell) -> Option<&ObjectDef> {
-        let (x, y) = self.grid().xy(c);
-        self.objects.iter().find(|o| o.at == [x, y])
+        let i = (*self.obj_ix.get(c as usize)?)?;
+        self.objects.get(i as usize)
     }
 
     /// 带 `tag` 的地点里能站人的格子（不是墙），按地点的先后、再按格子编号。`within` 给了一格时

@@ -1,0 +1,3494 @@
+{
+ "defaults": {
+  "rig": "town",
+  "zoom": 1.28,
+  "yaw": 45,
+  "pitch": 30,
+  "size": [
+   74,
+   84
+  ],
+  "offset": -12.375,
+  "mood": "dusk",
+  "ink": "ink-warm"
+ },
+ "items": [
+  {
+   "id": "floor-plank",
+   "parts": [
+    "base-floor-plank"
+   ],
+   "slots": {
+    "1": "wood"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "floor-plank-2",
+   "parts": [
+    "base-floor-plank-2"
+   ],
+   "slots": {
+    "1": "wood"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "floor-plank-3",
+   "parts": [
+    "base-floor-plank-3"
+   ],
+   "slots": {
+    "1": "wood"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "floor-flag",
+   "parts": [
+    "base-floor-flag"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "floor-flag-2",
+   "parts": [
+    "base-floor-flag-2"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "floor-flag-3",
+   "parts": [
+    "base-floor-flag-3"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "floor-cobble",
+   "parts": [
+    "base-floor-cobble"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "floor-cobble-2",
+   "parts": [
+    "base-floor-cobble-2"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "floor-cobble-3",
+   "parts": [
+    "base-floor-cobble-3"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "floor-dirt",
+   "parts": [
+    "base-floor-dirt"
+   ],
+   "slots": {
+    "1": "earth",
+    "2": "cobble-warm"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "floor-dirt-2",
+   "parts": [
+    "base-floor-dirt-2"
+   ],
+   "slots": {
+    "1": "earth",
+    "2": "cobble-warm"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "floor-dirt-3",
+   "parts": [
+    "base-floor-dirt-3"
+   ],
+   "slots": {
+    "1": "earth",
+    "2": "cobble-warm"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "floor-carpet",
+   "parts": [
+    "base-floor-carpet"
+   ],
+   "slots": {
+    "1": "cobble-warm",
+    "2": "cloth-wine",
+    "3": "brass"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "floor-carpet-2",
+   "parts": [
+    "base-floor-carpet-2"
+   ],
+   "slots": {
+    "1": "cobble-warm",
+    "2": "cloth-wine",
+    "3": "brass"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "floor-carpet-3",
+   "parts": [
+    "base-floor-carpet-3"
+   ],
+   "slots": {
+    "1": "cobble-warm",
+    "2": "cloth-wine",
+    "3": "brass"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "floor-grass",
+   "parts": [
+    "base-floor-grass"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "floor-grass-2",
+   "parts": [
+    "base-floor-grass-2"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "floor-grass-3",
+   "parts": [
+    "base-floor-grass-3"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "floor-path",
+   "parts": [
+    "base-floor-path"
+   ],
+   "slots": {
+    "1": "earth",
+    "2": "cobble-warm"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "floor-path-2",
+   "parts": [
+    "base-floor-path-2"
+   ],
+   "slots": {
+    "1": "earth",
+    "2": "cobble-warm"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "floor-path-3",
+   "parts": [
+    "base-floor-path-3"
+   ],
+   "slots": {
+    "1": "earth",
+    "2": "cobble-warm"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "fringe-grass-n",
+   "parts": [
+    "base-fringe-grass-n"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-grass-n-2",
+   "parts": [
+    "base-fringe-grass-n-2"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-grass-s",
+   "parts": [
+    "base-fringe-grass-s"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-grass-s-2",
+   "parts": [
+    "base-fringe-grass-s-2"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-grass-w",
+   "parts": [
+    "base-fringe-grass-w"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-grass-w-2",
+   "parts": [
+    "base-fringe-grass-w-2"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-grass-e",
+   "parts": [
+    "base-fringe-grass-e"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-grass-e-2",
+   "parts": [
+    "base-fringe-grass-e-2"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-grass-nw",
+   "parts": [
+    "base-fringe-grass-nw"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-grass-ne",
+   "parts": [
+    "base-fringe-grass-ne"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-grass-sw",
+   "parts": [
+    "base-fringe-grass-sw"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-grass-se",
+   "parts": [
+    "base-fringe-grass-se"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-cobble-n",
+   "parts": [
+    "base-fringe-cobble-n"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-cobble-n-2",
+   "parts": [
+    "base-fringe-cobble-n-2"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-cobble-s",
+   "parts": [
+    "base-fringe-cobble-s"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-cobble-s-2",
+   "parts": [
+    "base-fringe-cobble-s-2"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-cobble-w",
+   "parts": [
+    "base-fringe-cobble-w"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-cobble-w-2",
+   "parts": [
+    "base-fringe-cobble-w-2"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-cobble-e",
+   "parts": [
+    "base-fringe-cobble-e"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-cobble-e-2",
+   "parts": [
+    "base-fringe-cobble-e-2"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-cobble-nw",
+   "parts": [
+    "base-fringe-cobble-nw"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-cobble-ne",
+   "parts": [
+    "base-fringe-cobble-ne"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-cobble-sw",
+   "parts": [
+    "base-fringe-cobble-sw"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-cobble-se",
+   "parts": [
+    "base-fringe-cobble-se"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-n",
+   "parts": [
+    "body-wall-timber-n"
+   ],
+   "slots": {
+    "1": "plaster-warm",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-n-win",
+   "parts": [
+    "body-wall-timber-n-win"
+   ],
+   "slots": {
+    "1": "plaster-warm",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-n-low",
+   "parts": [
+    "body-wall-timber-n-low"
+   ],
+   "slots": {
+    "1": "plaster-warm",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-timber-n",
+   "parts": [
+    "body-door-timber-n"
+   ],
+   "slots": {
+    "1": "plaster-warm",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-timber-n-low",
+   "parts": [
+    "body-door-timber-n-low"
+   ],
+   "slots": {
+    "1": "plaster-warm",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-w",
+   "parts": [
+    "body-wall-timber-w"
+   ],
+   "slots": {
+    "1": "plaster-warm",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-w-win",
+   "parts": [
+    "body-wall-timber-w-win"
+   ],
+   "slots": {
+    "1": "plaster-warm",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-w-low",
+   "parts": [
+    "body-wall-timber-w-low"
+   ],
+   "slots": {
+    "1": "plaster-warm",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-timber-w",
+   "parts": [
+    "body-door-timber-w"
+   ],
+   "slots": {
+    "1": "plaster-warm",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-timber-w-low",
+   "parts": [
+    "body-door-timber-w-low"
+   ],
+   "slots": {
+    "1": "plaster-warm",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-post",
+   "parts": [
+    "body-wall-timber-post"
+   ],
+   "slots": {
+    "1": "plaster-warm",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-post-low",
+   "parts": [
+    "body-wall-timber-post-low"
+   ],
+   "slots": {
+    "1": "plaster-warm",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-brick-n",
+   "parts": [
+    "body-wall-brick-n"
+   ],
+   "slots": {
+    "1": "brick",
+    "2": "stone",
+    "3": "stone"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-brick-n-in",
+   "parts": [
+    "body-wall-brick-n-in"
+   ],
+   "slots": {
+    "1": "brick",
+    "2": "stone",
+    "3": "stone",
+    "4": "plaster-warm",
+    "5": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-brick-n-win",
+   "parts": [
+    "body-wall-brick-n-win"
+   ],
+   "slots": {
+    "1": "brick",
+    "2": "stone",
+    "3": "stone"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-brick-n-win-in",
+   "parts": [
+    "body-wall-brick-n-win-in"
+   ],
+   "slots": {
+    "1": "brick",
+    "2": "stone",
+    "3": "stone",
+    "4": "plaster-warm",
+    "5": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-brick-n-low",
+   "parts": [
+    "body-wall-brick-n-low"
+   ],
+   "slots": {
+    "1": "brick",
+    "2": "stone",
+    "3": "stone"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-brick-n",
+   "parts": [
+    "body-door-brick-n"
+   ],
+   "slots": {
+    "1": "brick",
+    "2": "stone",
+    "3": "stone"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-brick-n-low",
+   "parts": [
+    "body-door-brick-n-low"
+   ],
+   "slots": {
+    "1": "brick",
+    "2": "stone",
+    "3": "stone"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-brick-w",
+   "parts": [
+    "body-wall-brick-w"
+   ],
+   "slots": {
+    "1": "brick",
+    "2": "stone",
+    "3": "stone"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-brick-w-in",
+   "parts": [
+    "body-wall-brick-w-in"
+   ],
+   "slots": {
+    "1": "brick",
+    "2": "stone",
+    "3": "stone",
+    "4": "plaster-warm",
+    "5": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-brick-w-win",
+   "parts": [
+    "body-wall-brick-w-win"
+   ],
+   "slots": {
+    "1": "brick",
+    "2": "stone",
+    "3": "stone"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-brick-w-win-in",
+   "parts": [
+    "body-wall-brick-w-win-in"
+   ],
+   "slots": {
+    "1": "brick",
+    "2": "stone",
+    "3": "stone",
+    "4": "plaster-warm",
+    "5": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-brick-w-low",
+   "parts": [
+    "body-wall-brick-w-low"
+   ],
+   "slots": {
+    "1": "brick",
+    "2": "stone",
+    "3": "stone"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-brick-w",
+   "parts": [
+    "body-door-brick-w"
+   ],
+   "slots": {
+    "1": "brick",
+    "2": "stone",
+    "3": "stone"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-brick-w-low",
+   "parts": [
+    "body-door-brick-w-low"
+   ],
+   "slots": {
+    "1": "brick",
+    "2": "stone",
+    "3": "stone"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-brick-post",
+   "parts": [
+    "body-wall-brick-post"
+   ],
+   "slots": {
+    "1": "brick",
+    "2": "stone",
+    "3": "stone"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-brick-post-low",
+   "parts": [
+    "body-wall-brick-post-low"
+   ],
+   "slots": {
+    "1": "brick",
+    "2": "stone",
+    "3": "stone"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-stone-n",
+   "parts": [
+    "body-wall-stone-n"
+   ],
+   "slots": {
+    "1": "cobble-warm",
+    "2": "cobble-warm",
+    "3": "slate"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-stone-n-in",
+   "parts": [
+    "body-wall-stone-n-in"
+   ],
+   "slots": {
+    "1": "cobble-warm",
+    "2": "cobble-warm",
+    "3": "slate",
+    "4": "plaster-warm",
+    "5": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-stone-n-win",
+   "parts": [
+    "body-wall-stone-n-win"
+   ],
+   "slots": {
+    "1": "cobble-warm",
+    "2": "cobble-warm",
+    "3": "slate"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-stone-n-win-in",
+   "parts": [
+    "body-wall-stone-n-win-in"
+   ],
+   "slots": {
+    "1": "cobble-warm",
+    "2": "cobble-warm",
+    "3": "slate",
+    "4": "plaster-warm",
+    "5": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-stone-n-low",
+   "parts": [
+    "body-wall-stone-n-low"
+   ],
+   "slots": {
+    "1": "cobble-warm",
+    "2": "cobble-warm",
+    "3": "slate"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-stone-n",
+   "parts": [
+    "body-door-stone-n"
+   ],
+   "slots": {
+    "1": "cobble-warm",
+    "2": "cobble-warm",
+    "3": "slate"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-stone-n-low",
+   "parts": [
+    "body-door-stone-n-low"
+   ],
+   "slots": {
+    "1": "cobble-warm",
+    "2": "cobble-warm",
+    "3": "slate"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-stone-w",
+   "parts": [
+    "body-wall-stone-w"
+   ],
+   "slots": {
+    "1": "cobble-warm",
+    "2": "cobble-warm",
+    "3": "slate"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-stone-w-in",
+   "parts": [
+    "body-wall-stone-w-in"
+   ],
+   "slots": {
+    "1": "cobble-warm",
+    "2": "cobble-warm",
+    "3": "slate",
+    "4": "plaster-warm",
+    "5": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-stone-w-win",
+   "parts": [
+    "body-wall-stone-w-win"
+   ],
+   "slots": {
+    "1": "cobble-warm",
+    "2": "cobble-warm",
+    "3": "slate"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-stone-w-win-in",
+   "parts": [
+    "body-wall-stone-w-win-in"
+   ],
+   "slots": {
+    "1": "cobble-warm",
+    "2": "cobble-warm",
+    "3": "slate",
+    "4": "plaster-warm",
+    "5": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-stone-w-low",
+   "parts": [
+    "body-wall-stone-w-low"
+   ],
+   "slots": {
+    "1": "cobble-warm",
+    "2": "cobble-warm",
+    "3": "slate"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-stone-w",
+   "parts": [
+    "body-door-stone-w"
+   ],
+   "slots": {
+    "1": "cobble-warm",
+    "2": "cobble-warm",
+    "3": "slate"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-stone-w-low",
+   "parts": [
+    "body-door-stone-w-low"
+   ],
+   "slots": {
+    "1": "cobble-warm",
+    "2": "cobble-warm",
+    "3": "slate"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-stone-post",
+   "parts": [
+    "body-wall-stone-post"
+   ],
+   "slots": {
+    "1": "cobble-warm",
+    "2": "cobble-warm",
+    "3": "slate"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-stone-post-low",
+   "parts": [
+    "body-wall-stone-post-low"
+   ],
+   "slots": {
+    "1": "cobble-warm",
+    "2": "cobble-warm",
+    "3": "slate"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-plank-n",
+   "parts": [
+    "body-wall-plank-n"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-plank-n-in",
+   "parts": [
+    "body-wall-plank-n-in"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "stone",
+    "3": "wood",
+    "4": "plaster-warm",
+    "5": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-plank-n-win",
+   "parts": [
+    "body-wall-plank-n-win"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-plank-n-win-in",
+   "parts": [
+    "body-wall-plank-n-win-in"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "stone",
+    "3": "wood",
+    "4": "plaster-warm",
+    "5": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-plank-n-low",
+   "parts": [
+    "body-wall-plank-n-low"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-plank-n",
+   "parts": [
+    "body-door-plank-n"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-plank-n-low",
+   "parts": [
+    "body-door-plank-n-low"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-plank-w",
+   "parts": [
+    "body-wall-plank-w"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-plank-w-in",
+   "parts": [
+    "body-wall-plank-w-in"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "stone",
+    "3": "wood",
+    "4": "plaster-warm",
+    "5": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-plank-w-win",
+   "parts": [
+    "body-wall-plank-w-win"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-plank-w-win-in",
+   "parts": [
+    "body-wall-plank-w-win-in"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "stone",
+    "3": "wood",
+    "4": "plaster-warm",
+    "5": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-plank-w-low",
+   "parts": [
+    "body-wall-plank-w-low"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-plank-w",
+   "parts": [
+    "body-door-plank-w"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-plank-w-low",
+   "parts": [
+    "body-door-plank-w-low"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-plank-post",
+   "parts": [
+    "body-wall-plank-post"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-plank-post-low",
+   "parts": [
+    "body-wall-plank-post-low"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-cream-n",
+   "parts": [
+    "body-wall-timber-n"
+   ],
+   "slots": {
+    "1": "felt-cream",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-cream-n-win",
+   "parts": [
+    "body-wall-timber-n-win"
+   ],
+   "slots": {
+    "1": "felt-cream",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-cream-n-flower",
+   "parts": [
+    "body-wall-timber-n-win",
+    "gear-flowerbox-n"
+   ],
+   "slots": {
+    "1": "felt-cream",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-cream-n-low",
+   "parts": [
+    "body-wall-timber-n-low"
+   ],
+   "slots": {
+    "1": "felt-cream",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-timber-cream-n",
+   "parts": [
+    "body-door-timber-n"
+   ],
+   "slots": {
+    "1": "felt-cream",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-timber-cream-n-low",
+   "parts": [
+    "body-door-timber-n-low"
+   ],
+   "slots": {
+    "1": "felt-cream",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-cream-w",
+   "parts": [
+    "body-wall-timber-w"
+   ],
+   "slots": {
+    "1": "felt-cream",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-cream-w-win",
+   "parts": [
+    "body-wall-timber-w-win"
+   ],
+   "slots": {
+    "1": "felt-cream",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-cream-w-flower",
+   "parts": [
+    "body-wall-timber-w-win",
+    "gear-flowerbox-w"
+   ],
+   "slots": {
+    "1": "felt-cream",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-cream-w-low",
+   "parts": [
+    "body-wall-timber-w-low"
+   ],
+   "slots": {
+    "1": "felt-cream",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-timber-cream-w",
+   "parts": [
+    "body-door-timber-w"
+   ],
+   "slots": {
+    "1": "felt-cream",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-timber-cream-w-low",
+   "parts": [
+    "body-door-timber-w-low"
+   ],
+   "slots": {
+    "1": "felt-cream",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-cream-post",
+   "parts": [
+    "body-wall-timber-post"
+   ],
+   "slots": {
+    "1": "felt-cream",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-cream-post-low",
+   "parts": [
+    "body-wall-timber-post-low"
+   ],
+   "slots": {
+    "1": "felt-cream",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-rose-n",
+   "parts": [
+    "body-wall-timber-n"
+   ],
+   "slots": {
+    "1": "knit-rose",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-rose-n-win",
+   "parts": [
+    "body-wall-timber-n-win"
+   ],
+   "slots": {
+    "1": "knit-rose",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-rose-n-flower",
+   "parts": [
+    "body-wall-timber-n-win",
+    "gear-flowerbox-n"
+   ],
+   "slots": {
+    "1": "knit-rose",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-rose-n-low",
+   "parts": [
+    "body-wall-timber-n-low"
+   ],
+   "slots": {
+    "1": "knit-rose",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-timber-rose-n",
+   "parts": [
+    "body-door-timber-n"
+   ],
+   "slots": {
+    "1": "knit-rose",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-timber-rose-n-low",
+   "parts": [
+    "body-door-timber-n-low"
+   ],
+   "slots": {
+    "1": "knit-rose",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-rose-w",
+   "parts": [
+    "body-wall-timber-w"
+   ],
+   "slots": {
+    "1": "knit-rose",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-rose-w-win",
+   "parts": [
+    "body-wall-timber-w-win"
+   ],
+   "slots": {
+    "1": "knit-rose",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-rose-w-flower",
+   "parts": [
+    "body-wall-timber-w-win",
+    "gear-flowerbox-w"
+   ],
+   "slots": {
+    "1": "knit-rose",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-rose-w-low",
+   "parts": [
+    "body-wall-timber-w-low"
+   ],
+   "slots": {
+    "1": "knit-rose",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-timber-rose-w",
+   "parts": [
+    "body-door-timber-w"
+   ],
+   "slots": {
+    "1": "knit-rose",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-timber-rose-w-low",
+   "parts": [
+    "body-door-timber-w-low"
+   ],
+   "slots": {
+    "1": "knit-rose",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-rose-post",
+   "parts": [
+    "body-wall-timber-post"
+   ],
+   "slots": {
+    "1": "knit-rose",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-rose-post-low",
+   "parts": [
+    "body-wall-timber-post-low"
+   ],
+   "slots": {
+    "1": "knit-rose",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-sage-n",
+   "parts": [
+    "body-wall-timber-n"
+   ],
+   "slots": {
+    "1": "knit-sage",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-sage-n-win",
+   "parts": [
+    "body-wall-timber-n-win"
+   ],
+   "slots": {
+    "1": "knit-sage",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-sage-n-flower",
+   "parts": [
+    "body-wall-timber-n-win",
+    "gear-flowerbox-n"
+   ],
+   "slots": {
+    "1": "knit-sage",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-sage-n-low",
+   "parts": [
+    "body-wall-timber-n-low"
+   ],
+   "slots": {
+    "1": "knit-sage",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-timber-sage-n",
+   "parts": [
+    "body-door-timber-n"
+   ],
+   "slots": {
+    "1": "knit-sage",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-timber-sage-n-low",
+   "parts": [
+    "body-door-timber-n-low"
+   ],
+   "slots": {
+    "1": "knit-sage",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-sage-w",
+   "parts": [
+    "body-wall-timber-w"
+   ],
+   "slots": {
+    "1": "knit-sage",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-sage-w-win",
+   "parts": [
+    "body-wall-timber-w-win"
+   ],
+   "slots": {
+    "1": "knit-sage",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-sage-w-flower",
+   "parts": [
+    "body-wall-timber-w-win",
+    "gear-flowerbox-w"
+   ],
+   "slots": {
+    "1": "knit-sage",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-sage-w-low",
+   "parts": [
+    "body-wall-timber-w-low"
+   ],
+   "slots": {
+    "1": "knit-sage",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-timber-sage-w",
+   "parts": [
+    "body-door-timber-w"
+   ],
+   "slots": {
+    "1": "knit-sage",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-timber-sage-w-low",
+   "parts": [
+    "body-door-timber-w-low"
+   ],
+   "slots": {
+    "1": "knit-sage",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-sage-post",
+   "parts": [
+    "body-wall-timber-post"
+   ],
+   "slots": {
+    "1": "knit-sage",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-sage-post-low",
+   "parts": [
+    "body-wall-timber-post-low"
+   ],
+   "slots": {
+    "1": "knit-sage",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-mustard-n",
+   "parts": [
+    "body-wall-timber-n"
+   ],
+   "slots": {
+    "1": "knit-mustard",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-mustard-n-win",
+   "parts": [
+    "body-wall-timber-n-win"
+   ],
+   "slots": {
+    "1": "knit-mustard",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-mustard-n-flower",
+   "parts": [
+    "body-wall-timber-n-win",
+    "gear-flowerbox-n"
+   ],
+   "slots": {
+    "1": "knit-mustard",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-mustard-n-low",
+   "parts": [
+    "body-wall-timber-n-low"
+   ],
+   "slots": {
+    "1": "knit-mustard",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-timber-mustard-n",
+   "parts": [
+    "body-door-timber-n"
+   ],
+   "slots": {
+    "1": "knit-mustard",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-timber-mustard-n-low",
+   "parts": [
+    "body-door-timber-n-low"
+   ],
+   "slots": {
+    "1": "knit-mustard",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-mustard-w",
+   "parts": [
+    "body-wall-timber-w"
+   ],
+   "slots": {
+    "1": "knit-mustard",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-mustard-w-win",
+   "parts": [
+    "body-wall-timber-w-win"
+   ],
+   "slots": {
+    "1": "knit-mustard",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-mustard-w-flower",
+   "parts": [
+    "body-wall-timber-w-win",
+    "gear-flowerbox-w"
+   ],
+   "slots": {
+    "1": "knit-mustard",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-mustard-w-low",
+   "parts": [
+    "body-wall-timber-w-low"
+   ],
+   "slots": {
+    "1": "knit-mustard",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-timber-mustard-w",
+   "parts": [
+    "body-door-timber-w"
+   ],
+   "slots": {
+    "1": "knit-mustard",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "door-timber-mustard-w-low",
+   "parts": [
+    "body-door-timber-w-low"
+   ],
+   "slots": {
+    "1": "knit-mustard",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-mustard-post",
+   "parts": [
+    "body-wall-timber-post"
+   ],
+   "slots": {
+    "1": "knit-mustard",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "wall-timber-mustard-post-low",
+   "parts": [
+    "body-wall-timber-post-low"
+   ],
+   "slots": {
+    "1": "knit-mustard",
+    "2": "stone",
+    "3": "wood"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "jaildoor-n",
+   "parts": [
+    "body-jaildoor-n"
+   ],
+   "slots": {
+    "1": "cobble-warm",
+    "2": "cobble-warm",
+    "3": "slate"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "jaildoor-n-low",
+   "parts": [
+    "body-jaildoor-n-low"
+   ],
+   "slots": {
+    "1": "cobble-warm",
+    "2": "cobble-warm",
+    "3": "slate"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "jaildoor-w",
+   "parts": [
+    "body-jaildoor-w"
+   ],
+   "slots": {
+    "1": "cobble-warm",
+    "2": "cobble-warm",
+    "3": "slate"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "jaildoor-w-low",
+   "parts": [
+    "body-jaildoor-w-low"
+   ],
+   "slots": {
+    "1": "cobble-warm",
+    "2": "cobble-warm",
+    "3": "slate"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "mount-torch-n",
+   "parts": [
+    "body-torch-n"
+   ],
+   "slots": {
+    "1": "steel"
+   }
+  },
+  {
+   "id": "mount-notice-n",
+   "parts": [
+    "body-notice-n"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "felt-cream"
+   }
+  },
+  {
+   "id": "mount-shelf-n",
+   "parts": [
+    "body-shelfhang-n"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "brick"
+   }
+  },
+  {
+   "id": "mount-torch-w",
+   "parts": [
+    "body-torch-w"
+   ],
+   "slots": {
+    "1": "steel"
+   }
+  },
+  {
+   "id": "mount-notice-w",
+   "parts": [
+    "body-notice-w"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "felt-cream"
+   }
+  },
+  {
+   "id": "mount-shelf-w",
+   "parts": [
+    "body-shelfhang-w"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "brick"
+   }
+  },
+  {
+   "id": "prop-table",
+   "parts": [
+    "body-table"
+   ],
+   "slots": {
+    "1": "wood",
+    "3": "brass"
+   }
+  },
+  {
+   "id": "prop-stool",
+   "parts": [
+    "body-stool"
+   ],
+   "slots": {
+    "1": "wood"
+   }
+  },
+  {
+   "id": "prop-counter",
+   "parts": [
+    "body-counter"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "leather",
+    "3": "brass"
+   }
+  },
+  {
+   "id": "prop-keg-n",
+   "parts": [
+    "body-keg"
+   ],
+   "slots": {
+    "1": "wood",
+    "3": "brass"
+   }
+  },
+  {
+   "id": "prop-keg-w",
+   "parts": [
+    {
+     "p": "body-keg",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "3": "brass"
+   }
+  },
+  {
+   "id": "prop-keg-s",
+   "parts": [
+    {
+     "p": "body-keg",
+     "yaw": 180
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "3": "brass"
+   }
+  },
+  {
+   "id": "prop-keg-e",
+   "parts": [
+    {
+     "p": "body-keg",
+     "yaw": 270
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "3": "brass"
+   }
+  },
+  {
+   "id": "prop-forge-n",
+   "parts": [
+    "body-forge"
+   ],
+   "slots": {
+    "1": "brick",
+    "3": "leather"
+   }
+  },
+  {
+   "id": "prop-forge-w",
+   "parts": [
+    {
+     "p": "body-forge",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "brick",
+    "3": "leather"
+   }
+  },
+  {
+   "id": "prop-forge-s",
+   "parts": [
+    {
+     "p": "body-forge",
+     "yaw": 180
+    }
+   ],
+   "slots": {
+    "1": "brick",
+    "3": "leather"
+   }
+  },
+  {
+   "id": "prop-forge-e",
+   "parts": [
+    {
+     "p": "body-forge",
+     "yaw": 270
+    }
+   ],
+   "slots": {
+    "1": "brick",
+    "3": "leather"
+   }
+  },
+  {
+   "id": "prop-anvil",
+   "parts": [
+    "body-anvil"
+   ],
+   "slots": {
+    "1": "wood",
+    "3": "steel"
+   }
+  },
+  {
+   "id": "prop-chest-n",
+   "parts": [
+    "body-chest"
+   ],
+   "slots": {
+    "1": "wood",
+    "3": "brass"
+   }
+  },
+  {
+   "id": "prop-chest-w",
+   "parts": [
+    {
+     "p": "body-chest",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "3": "brass"
+   }
+  },
+  {
+   "id": "prop-chest-s",
+   "parts": [
+    {
+     "p": "body-chest",
+     "yaw": 180
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "3": "brass"
+   }
+  },
+  {
+   "id": "prop-chest-e",
+   "parts": [
+    {
+     "p": "body-chest",
+     "yaw": 270
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "3": "brass"
+   }
+  },
+  {
+   "id": "prop-altar-n",
+   "parts": [
+    "body-altar"
+   ],
+   "slots": {
+    "1": "stone",
+    "2": "cloth-wine",
+    "3": "brass"
+   }
+  },
+  {
+   "id": "prop-altar-w",
+   "parts": [
+    {
+     "p": "body-altar",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "stone",
+    "2": "cloth-wine",
+    "3": "brass"
+   }
+  },
+  {
+   "id": "prop-altar-s",
+   "parts": [
+    {
+     "p": "body-altar",
+     "yaw": 180
+    }
+   ],
+   "slots": {
+    "1": "stone",
+    "2": "cloth-wine",
+    "3": "brass"
+   }
+  },
+  {
+   "id": "prop-altar-e",
+   "parts": [
+    {
+     "p": "body-altar",
+     "yaw": 270
+    }
+   ],
+   "slots": {
+    "1": "stone",
+    "2": "cloth-wine",
+    "3": "brass"
+   }
+  },
+  {
+   "id": "prop-pew",
+   "parts": [
+    "body-pew"
+   ],
+   "slots": {
+    "1": "wood"
+   }
+  },
+  {
+   "id": "prop-shelf-n",
+   "parts": [
+    "body-shelf"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "cloth-indigo"
+   }
+  },
+  {
+   "id": "prop-shelf-w",
+   "parts": [
+    {
+     "p": "body-shelf",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "cloth-indigo"
+   }
+  },
+  {
+   "id": "prop-shelf-s",
+   "parts": [
+    {
+     "p": "body-shelf",
+     "yaw": 180
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "cloth-indigo"
+   }
+  },
+  {
+   "id": "prop-shelf-e",
+   "parts": [
+    {
+     "p": "body-shelf",
+     "yaw": 270
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "cloth-indigo"
+   }
+  },
+  {
+   "id": "prop-well",
+   "parts": [
+    "body-well"
+   ],
+   "slots": {
+    "1": "stone",
+    "2": "wood",
+    "3": "slate"
+   }
+  },
+  {
+   "id": "prop-board",
+   "parts": [
+    "body-board"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "cloth-white"
+   }
+  },
+  {
+   "id": "prop-bench",
+   "parts": [
+    "body-bench"
+   ],
+   "slots": {
+    "1": "wood",
+    "3": "steel"
+   }
+  },
+  {
+   "id": "prop-lamp",
+   "parts": [
+    "body-lamp"
+   ],
+   "slots": {
+    "1": "steel",
+    "2": "glow-amber"
+   }
+  },
+  {
+   "id": "prop-tree",
+   "parts": [
+    {
+     "p": "body-tree",
+     "s": 1.7,
+     "at": [
+      0,
+      2.1,
+      0
+     ]
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "meadow"
+   },
+   "size": [
+    74,
+    110
+   ],
+   "offset": -22.53125
+  },
+  {
+   "id": "prop-barrel",
+   "parts": [
+    "body-barrel"
+   ],
+   "slots": {
+    "1": "wood",
+    "3": "steel"
+   }
+  },
+  {
+   "id": "prop-crate",
+   "parts": [
+    "body-crate"
+   ],
+   "slots": {
+    "1": "wood"
+   }
+  },
+  {
+   "id": "prop-counter-y",
+   "parts": [
+    {
+     "p": "body-counter",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "leather",
+    "3": "brass"
+   }
+  },
+  {
+   "id": "prop-pew-y",
+   "parts": [
+    {
+     "p": "body-pew",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "wood"
+   }
+  },
+  {
+   "id": "prop-bench-y",
+   "parts": [
+    {
+     "p": "body-bench",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "3": "steel"
+   }
+  },
+  {
+   "id": "prop-board-y",
+   "parts": [
+    {
+     "p": "body-board",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "cloth-white"
+   }
+  },
+  {
+   "id": "prop-bed",
+   "parts": [
+    "body-bed"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "cloth-indigo"
+   },
+   "size": [
+    138,
+    100
+   ],
+   "offset": -18.625
+  },
+  {
+   "id": "prop-bed-y",
+   "parts": [
+    {
+     "p": "body-bed",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "cloth-indigo"
+   },
+   "size": [
+    138,
+    100
+   ],
+   "offset": -18.625
+  },
+  {
+   "id": "prop-stall",
+   "parts": [
+    "body-stall"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "cloth-wine"
+   },
+   "size": [
+    138,
+    100
+   ],
+   "offset": -18.625
+  },
+  {
+   "id": "prop-stall-y",
+   "parts": [
+    {
+     "p": "body-stall",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "cloth-wine"
+   },
+   "size": [
+    138,
+    100
+   ],
+   "offset": -18.625
+  },
+  {
+   "id": "prop-pine",
+   "parts": [
+    {
+     "p": "body-pine",
+     "s": 1.7,
+     "at": [
+      0,
+      2.1,
+      0
+     ]
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "meadow"
+   },
+   "size": [
+    74,
+    110
+   ],
+   "offset": -22.53125
+  },
+  {
+   "id": "prop-bush",
+   "parts": [
+    {
+     "p": "body-bush",
+     "s": 1.35,
+     "at": [
+      0,
+      1.05,
+      0
+     ]
+    }
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "signal-red"
+   }
+  },
+  {
+   "id": "prop-flowerbed",
+   "parts": [
+    "body-flowerbed"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "leather",
+    "3": "signal-red"
+   }
+  },
+  {
+   "id": "prop-fence",
+   "parts": [
+    "body-fence"
+   ],
+   "slots": {
+    "1": "wood"
+   }
+  },
+  {
+   "id": "prop-rocks",
+   "parts": [
+    "body-rocks"
+   ],
+   "slots": {
+    "1": "stone",
+    "2": "knit-sage"
+   }
+  },
+  {
+   "id": "prop-hay",
+   "parts": [
+    {
+     "p": "body-hay",
+     "s": 1.2,
+     "at": [
+      0,
+      0.6,
+      0
+     ]
+    }
+   ],
+   "slots": {
+    "1": "knit-mustard"
+   }
+  },
+  {
+   "id": "prop-cart",
+   "parts": [
+    "body-cart"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "cloth-olive"
+   }
+  },
+  {
+   "id": "prop-logs",
+   "parts": [
+    "body-logs"
+   ],
+   "slots": {
+    "1": "wood"
+   }
+  },
+  {
+   "id": "prop-puddle",
+   "parts": [
+    "body-puddle"
+   ],
+   "slots": {
+    "1": "cloth-teal"
+   }
+  },
+  {
+   "id": "prop-signpost",
+   "parts": [
+    "body-signpost"
+   ],
+   "slots": {
+    "1": "wood"
+   }
+  },
+  {
+   "id": "prop-fence-y",
+   "parts": [
+    {
+     "p": "body-fence",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "wood"
+   }
+  },
+  {
+   "id": "prop-counter-long",
+   "parts": [
+    "body-counter-long"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "leather",
+    "3": "brass"
+   },
+   "size": [
+    202,
+    116
+   ],
+   "offset": -24.875
+  },
+  {
+   "id": "prop-counter-long-y",
+   "parts": [
+    {
+     "p": "body-counter-long",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "leather",
+    "3": "brass"
+   },
+   "size": [
+    202,
+    116
+   ],
+   "offset": -24.875
+  },
+  {
+   "id": "prop-table-long",
+   "parts": [
+    "body-table-long"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "cloth-wine",
+    "3": "brass"
+   },
+   "size": [
+    202,
+    116
+   ],
+   "offset": -24.875
+  },
+  {
+   "id": "prop-table-long-y",
+   "parts": [
+    {
+     "p": "body-table-long",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "cloth-wine",
+    "3": "brass"
+   },
+   "size": [
+    202,
+    116
+   ],
+   "offset": -24.875
+  },
+  {
+   "id": "prop-fountain",
+   "parts": [
+    "body-fountain"
+   ],
+   "slots": {
+    "1": "cobble-warm",
+    "2": "water",
+    "3": "brass"
+   },
+   "size": [
+    138,
+    132
+   ],
+   "offset": -31.125
+  },
+  {
+   "id": "prop-oak",
+   "parts": [
+    "body-oak"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "meadow"
+   },
+   "size": [
+    138,
+    132
+   ],
+   "offset": -31.125
+  },
+  {
+   "id": "deco-grass",
+   "parts": [
+    "base-deco-grass"
+   ],
+   "slots": {
+    "1": "meadow"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-grass-2",
+   "parts": [
+    "base-deco-grass-2"
+   ],
+   "slots": {
+    "1": "meadow"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-flower-yellow",
+   "parts": [
+    "base-deco-flower-yellow"
+   ],
+   "slots": {
+    "1": "knit-mustard"
+   },
+   "outline": "sel"
+  },
+  {
+   "id": "deco-flower-yellow-2",
+   "parts": [
+    "base-deco-flower-yellow-2"
+   ],
+   "slots": {
+    "1": "knit-mustard"
+   },
+   "outline": "sel"
+  },
+  {
+   "id": "deco-flower-pink",
+   "parts": [
+    "base-deco-flower-pink"
+   ],
+   "slots": {
+    "1": "knit-rose"
+   },
+   "outline": "sel"
+  },
+  {
+   "id": "deco-flower-pink-2",
+   "parts": [
+    "base-deco-flower-pink-2"
+   ],
+   "slots": {
+    "1": "knit-rose"
+   },
+   "outline": "sel"
+  },
+  {
+   "id": "deco-flower-white",
+   "parts": [
+    "base-deco-flower-white"
+   ],
+   "slots": {
+    "1": "cloth-white"
+   },
+   "outline": "sel"
+  },
+  {
+   "id": "deco-flower-white-2",
+   "parts": [
+    "base-deco-flower-white-2"
+   ],
+   "slots": {
+    "1": "cloth-white"
+   },
+   "outline": "sel"
+  },
+  {
+   "id": "deco-pebbles",
+   "parts": [
+    "base-deco-pebbles"
+   ],
+   "slots": {
+    "1": "stone"
+   },
+   "outline": "sel"
+  },
+  {
+   "id": "deco-pebbles-2",
+   "parts": [
+    "base-deco-pebbles-2"
+   ],
+   "slots": {
+    "1": "stone"
+   },
+   "outline": "sel"
+  },
+  {
+   "id": "deco-leaves",
+   "parts": [
+    "base-deco-leaves"
+   ],
+   "slots": {
+    "1": "knit-mustard",
+    "2": "brick"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-leaves-2",
+   "parts": [
+    "base-deco-leaves-2"
+   ],
+   "slots": {
+    "1": "knit-mustard",
+    "2": "brick"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-mushroom",
+   "parts": [
+    "base-deco-mushroom"
+   ],
+   "slots": {
+    "1": "signal-red"
+   },
+   "outline": "sel"
+  },
+  {
+   "id": "deco-mushroom-2",
+   "parts": [
+    "base-deco-mushroom-2"
+   ],
+   "slots": {
+    "1": "signal-red"
+   },
+   "outline": "sel"
+  },
+  {
+   "id": "deco-straw",
+   "parts": [
+    "base-deco-straw"
+   ],
+   "slots": {
+    "1": "knit-mustard"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-straw-2",
+   "parts": [
+    "base-deco-straw-2"
+   ],
+   "slots": {
+    "1": "knit-mustard"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-moss",
+   "parts": [
+    "base-deco-moss"
+   ],
+   "slots": {
+    "1": "meadow"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-moss-2",
+   "parts": [
+    "base-deco-moss-2"
+   ],
+   "slots": {
+    "1": "meadow"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-puddle",
+   "parts": [
+    "base-deco-puddle"
+   ],
+   "slots": {
+    "1": "water"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-puddle-2",
+   "parts": [
+    "base-deco-puddle-2"
+   ],
+   "slots": {
+    "1": "water"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-ruts",
+   "parts": [
+    "base-deco-ruts"
+   ],
+   "slots": {
+    "1": "earth"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-ruts-2",
+   "parts": [
+    "base-deco-ruts-2"
+   ],
+   "slots": {
+    "1": "earth"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-tracks",
+   "parts": [
+    "base-deco-tracks"
+   ],
+   "slots": {
+    "1": "earth"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-tracks-2",
+   "parts": [
+    "base-deco-tracks-2"
+   ],
+   "slots": {
+    "1": "earth"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "prop-flowerpot",
+   "parts": [
+    "body-flowerpot"
+   ],
+   "slots": {
+    "1": "brick",
+    "2": "meadow",
+    "3": "knit-rose"
+   }
+  },
+  {
+   "id": "prop-bucket",
+   "parts": [
+    "body-bucket"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "water",
+    "3": "steel"
+   }
+  },
+  {
+   "id": "prop-broom",
+   "parts": [
+    "body-broom"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "knit-mustard"
+   }
+  },
+  {
+   "id": "prop-sacks",
+   "parts": [
+    "body-sacks"
+   ],
+   "slots": {
+    "1": "felt-cream",
+    "2": "leather"
+   }
+  },
+  {
+   "id": "prop-basket",
+   "parts": [
+    "body-basket"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "signal-red"
+   }
+  },
+  {
+   "id": "prop-candlestand",
+   "parts": [
+    "body-candlestand"
+   ],
+   "slots": {
+    "1": "steel",
+    "2": "cloth-white"
+   }
+  },
+  {
+   "id": "prop-fireplace-n",
+   "parts": [
+    "body-fireplace"
+   ],
+   "slots": {
+    "1": "stone",
+    "2": "glow-amber",
+    "3": "wood"
+   }
+  },
+  {
+   "id": "prop-fireplace-w",
+   "parts": [
+    {
+     "p": "body-fireplace",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "stone",
+    "2": "glow-amber",
+    "3": "wood"
+   }
+  },
+  {
+   "id": "prop-fireplace-s",
+   "parts": [
+    {
+     "p": "body-fireplace",
+     "yaw": 180
+    }
+   ],
+   "slots": {
+    "1": "stone",
+    "2": "glow-amber",
+    "3": "wood"
+   }
+  },
+  {
+   "id": "prop-fireplace-e",
+   "parts": [
+    {
+     "p": "body-fireplace",
+     "yaw": 270
+    }
+   ],
+   "slots": {
+    "1": "stone",
+    "2": "glow-amber",
+    "3": "wood"
+   }
+  },
+  {
+   "id": "prop-plant",
+   "parts": [
+    "body-plant"
+   ],
+   "slots": {
+    "1": "brick",
+    "2": "meadow"
+   }
+  },
+  {
+   "id": "prop-cat",
+   "parts": [
+    "body-cat"
+   ],
+   "slots": {
+    "1": "hair-red",
+    "2": "glow-teal"
+   }
+  },
+  {
+   "id": "prop-chicken",
+   "parts": [
+    "body-chicken"
+   ],
+   "slots": {
+    "1": "cloth-white",
+    "2": "signal-red",
+    "3": "knit-mustard"
+   }
+  },
+  {
+   "id": "prop-clothesline",
+   "parts": [
+    "body-clothesline"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "cloth-teal",
+    "3": "knit-rose"
+   },
+   "size": [
+    138,
+    100
+   ],
+   "offset": -18.625
+  },
+  {
+   "id": "prop-clothesline-y",
+   "parts": [
+    {
+     "p": "body-clothesline",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "cloth-teal",
+    "3": "knit-rose"
+   },
+   "size": [
+    138,
+    100
+   ],
+   "offset": -18.625
+  },
+  {
+   "id": "prop-bunting",
+   "parts": [
+    "body-bunting"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "signal-red",
+    "3": "knit-mustard"
+   },
+   "size": [
+    138,
+    116
+   ],
+   "offset": -24.875
+  },
+  {
+   "id": "prop-bunting-y",
+   "parts": [
+    {
+     "p": "body-bunting",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "signal-red",
+    "3": "knit-mustard"
+   },
+   "size": [
+    138,
+    116
+   ],
+   "offset": -24.875
+  },
+  {
+   "id": "mount-sign-n",
+   "parts": [
+    "body-sign-n"
+   ],
+   "slots": {
+    "1": "steel",
+    "2": "wood",
+    "3": "brass"
+   }
+  },
+  {
+   "id": "mount-awning-n",
+   "parts": [
+    "body-awning-n"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "cloth-white",
+    "3": "steel"
+   }
+  },
+  {
+   "id": "mount-sign-w",
+   "parts": [
+    "body-sign-w"
+   ],
+   "slots": {
+    "1": "steel",
+    "2": "wood",
+    "3": "brass"
+   }
+  },
+  {
+   "id": "mount-awning-w",
+   "parts": [
+    "body-awning-w"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "cloth-white",
+    "3": "steel"
+   }
+  },
+  {
+   "id": "prop-tree-2",
+   "parts": [
+    {
+     "p": "body-tree-2",
+     "s": 1.7,
+     "at": [
+      0,
+      2.1,
+      0
+     ]
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "meadow"
+   },
+   "size": [
+    74,
+    110
+   ],
+   "offset": -22.53125
+  },
+  {
+   "id": "prop-tree-3",
+   "parts": [
+    {
+     "p": "body-tree-3",
+     "s": 1.7,
+     "at": [
+      0,
+      2.1,
+      0
+     ]
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "meadow"
+   },
+   "size": [
+    74,
+    110
+   ],
+   "offset": -22.53125
+  },
+  {
+   "id": "prop-tree-bloom",
+   "parts": [
+    {
+     "p": "body-tree-bloom",
+     "s": 1.7,
+     "at": [
+      0,
+      2.1,
+      0
+     ]
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "meadow",
+    "3": "knit-rose"
+   },
+   "size": [
+    74,
+    110
+   ],
+   "offset": -22.53125
+  },
+  {
+   "id": "prop-pine-2",
+   "parts": [
+    {
+     "p": "body-pine-2",
+     "s": 1.7,
+     "at": [
+      0,
+      2.1,
+      0
+     ]
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "meadow"
+   },
+   "size": [
+    74,
+    110
+   ],
+   "offset": -22.53125
+  },
+  {
+   "id": "rug-wine-nw",
+   "parts": [
+    "base-rug-nw"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "brass"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "rug-wine-n",
+   "parts": [
+    "base-rug-n"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "brass"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "rug-wine-ne",
+   "parts": [
+    "base-rug-ne"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "brass"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "rug-wine-w",
+   "parts": [
+    "base-rug-w"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "brass"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "rug-wine-c",
+   "parts": [
+    "base-rug-c"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "brass"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "rug-wine-e",
+   "parts": [
+    "base-rug-e"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "brass"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "rug-wine-sw",
+   "parts": [
+    "base-rug-sw"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "brass"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "rug-wine-s",
+   "parts": [
+    "base-rug-s"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "brass"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "rug-wine-se",
+   "parts": [
+    "base-rug-se"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "brass"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "mat-door",
+   "parts": [
+    "base-mat-door"
+   ],
+   "slots": {
+    "1": "knit-mustard"
+   }
+  }
+ ]
+}

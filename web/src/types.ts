@@ -1171,12 +1171,14 @@ export interface SkirmishView {
   floor?: string[];
   /** 格子边上的墙、窗、门：at 那格的北边 n 或西边 w；门能过，牢门挡路不挡视线，其余都挡。 */
   edges?: { at: [number, number]; side: 'n' | 'w'; style: string; kind: 'wall' | 'win' | 'flower' | 'door' | 'jail' }[];
-  /** 格子里的物件（props.json）：朝向、格内偏移（1/8 格）。 */
-  objects?: { id: string; name: string; at: [number, number]; face?: string; off?: [number, number] }[];
+  /** 格子里的物件（props.json）：at 是占的格里 x、y 最小那格，size 是占几格（已按摆法对调），朝向、格内偏移（1/8 格）。 */
+  objects?: { id: string; name: string; at: [number, number]; size: [number, number]; face?: string; off?: [number, number] }[];
   /** 挂在墙上的东西。 */
   mounts?: { id: string; at: [number, number]; side: 'n' | 'w' }[];
   /** 地图外画几圈只看不进的景。 */
   border?: number;
+  /** 每格在哪间房：0 是屋外，1、2……是被边围起来的屋子。 */
+  room?: number[];
   at: number | null;
   steps: number;
   entrances: { cell: number; label: string }[];

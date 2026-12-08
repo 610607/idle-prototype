@@ -621,6 +621,305 @@ put('body-crate', '木箱子（户外货堆）：木板箱，四边木框。1 �
 ])
 
 
+# ------------------------------------------------------------------ 大件（#529）
+# 3×1 的沿 x 摆，原点在中间那格的格心；2×2 的原点在四格交点。配方转 90 度出 -y。
+L3 = 3 * C - 2.0   # 三格长的半长（两头各留一点）
+
+put('body-counter-long', '长吧台（三格，沿 x）：长木台、深色台面、前面铜脚踏杆，台上杯子、酒瓶、一个木桶龙头。1 木 2 台面 3 铜', [
+    box([0, -8.0, 0], [L3, 5.0, 6.0], '1'),
+    paint(box([0, -8.0, 6.0], [L3, 4.6, 0.3], pattern={'type': 'cols', 'p': 3.4, 'w': 0.35}), ['1']),
+    box([0, -13.4, 0], [L3 + 0.6, 0.5, 7.0], '2', round=0.2),
+    cap([-L3, -5.0, 7.4], [L3, -5.0, 7.4], 0.45, '3'),
+    *[cyl([x, -14.9, z], 1.1, 1.1, '3') for x, z in ((-36, 2), (-31, 3), (-12, 2.5), (14, 1.5), (30, 3))],
+    *[cyl([x, -16.2, -2.0], 1.2, 2.4, 'glass') for x in (-22, 4, 38)],
+    *[cyl([x, -19.2, -2.0], 0.5, 0.9, 'glass') for x in (-22, 4, 38)],
+    cyl([-4.0, -17.6, -2.5], 3.6, 3.8, '1', rot=[0, 0, 90], round=0.8),
+    *[tor([x, -17.6, -2.5], 3.6, 0.35, '3', rot=[0, 0, 90]) for x in (-6.6, -1.4)],
+])
+put('body-table-long', '长餐桌（三格，沿 x）：长木桌、六条腿，桌上一条桌旗、盘子、杯子、两支蜡烛、一只烤鸡。1 木 2 桌旗 3 铜', [
+    box([0, -12.0, 0], [L3, 0.7, 10.0], '1', round=0.3),
+    *[box([x, -7.5, z], [0.9, 4.2, 0.9], '1') for x in (-L3 + 3, 0, L3 - 3) for z in (-8.2, 8.2)],
+    box([0, -12.8, 0], [L3 - 2, 0.12, 3.0], '2'),
+    *[cyl([x, -12.9, z], 2.2, 0.15, 'cloth-white') for x in (-38, -22, -6, 10, 26, 40) for z in (-6.0, 6.0)],
+    *[cyl([x + 3, -13.8, z], 0.9, 1.0, '3') for x in (-38, -6, 26) for z in (-6.0, 6.0)],
+    *[cyl([x, -14.6, 0], 0.6, 1.6, 'cloth-white') for x in (-16, 18)],
+    *[ell([x, -16.9, 0], [0.45, 0.8, 0.45], 'glow-amber') for x in (-16, 18)],
+    ell([2.0, -14.4, 0], [4.0, 2.2, 3.0], 'brick'),
+    cyl([2.0, -13.0, 0], 4.6, 0.2, '3'),
+])
+put('body-fountain', '喷泉（两格见方）：八角石池、一圈池沿、水面、中间石柱托两层水盘，水往下淌。1 石 2 水 3 铜', [
+    cyl([0, -5.5, 0], 2 * C - 4.0, 2.5, '1', round=0.8),
+    {'op': 'sub', 'cylinder': [0, -7.0, 0], 'r': 2 * C - 7.0, 'h': 2.5},
+    cyl([0, -5.2, 0], 2 * C - 6.8, 0.3, '2'),
+    paint(cyl([0, -5.6, 0], 2 * C - 3.6, 2.6, pattern={'type': 'cols', 'p': 5.0, 'w': 0.4}), ['1']),
+    cyl([0, -12.0, 0], 2.6, 8.0, '1'),
+    cyl([0, -18.5, 0], 11.0, 1.2, '1', round=0.5),
+    cyl([0, -19.5, 0], 9.6, 0.3, '2'),
+    cyl([0, -23.0, 0], 1.6, 3.5, '1'),
+    cyl([0, -27.0, 0], 5.6, 0.9, '1', round=0.4),
+    cyl([0, -27.8, 0], 4.6, 0.25, '2'),
+    ell([0, -30.5, 0], [1.0, 2.4, 1.0], '2'),
+    tor([0, -18.6, 0], 11.0, 0.5, '2'),
+    *[ell([x, -5.8, z], [1.6, 0.4, 1.6], 'cloth-white') for x, z in ((10.5, 0), (0, 10.5), (7.4, 7.4))],
+])
+put('body-oak', '大树（两格见方）：粗树干、露在地上的树根、一大团圆树冠，冠里几团深浅。1 树干 2 叶', [
+    cap([0, G, 0], [1.0, -24.0, 0.6], [4.6, 2.8], '1'),
+    *[cap([0, -4.0, 0], [x, G + 0.4, z], 1.3, '1') for x, z in ((9, 3), (-7, 6), (2, -9), (-8, -4))],
+    sph([0, -40.0, 0], 18.0, '2'),
+    sph([-15.0, -33.0, 6.0], 12.0, '2', blend=3.0),
+    sph([14.0, -34.0, 5.0], 12.5, '2', blend=3.0),
+    sph([2.0, -32.0, 14.0], 11.0, '2', blend=3.0),
+    sph([-4.0, -52.0, -2.0], 10.0, '2', blend=3.0),
+    paint(sph([-6.0, -47.0, 10.0], 7.0), ['2'], 1),
+    paint(sph([10.0, -40.0, 12.0], 6.0), ['2'], 1),
+    paint(sph([-15.0, -28.0, 12.0], 5.0), ['2'], -1),
+    paint(sph([4.0, -27.0, 16.0], 5.0), ['2'], -1),
+])
+
+# ------------------------------------------------------------------ 光圈（#530，傍晚和夜里贴在地上）
+# 平贴在地面上的两级亮斑（外圈暗一级），不做渐变；网页在地面之上、物件之下加亮叠一层。1 光
+
+
+def _glow(shape, tone):
+    return paint(shape, ['1'], 0, tone=tone)
+
+
+for name, cells in (('s', 1.2), ('m', 1.8), ('l', 2.4)):
+    r = cells * 2 * C
+    put(f'fx-light-pool-{name}', f'地上的光圈：半径 {cells} 格的圆，外圈暗一级。1 光', [
+        cyl([0, G - 0.06, 0], r, 0.05, '1'),
+        _glow(cyl([0, G - 0.06, 0], r + 0.2, 0.08), 2),
+        _glow(cyl([0, G - 0.06, 0], r * 0.62, 0.1), 3),
+    ])
+for name, (w, d) in (('window', (6.0, 7.0)), ('door', (7.5, 11.0))):
+    spot = [
+        box([0, G - 0.06, -C + d], [w, 0.05, d], '1'),
+        _glow(box([0, G - 0.06, -C + d], [w + 0.2, 0.08, d + 0.2]), 2),
+        _glow(box([0, G - 0.06, -C + d * 0.7], [w * 0.6, 0.1, d * 0.7]), 3),
+    ]
+    what = '亮窗' if name == 'window' else '开着的门'
+    put(f'fx-light-{name}-n', f'{what}照到地上的一块亮斑：从这格北边往里铺，外圈暗一级。1 光', spot)
+    put(f'fx-light-{name}-w', f'{what}照到地上的一块亮斑：从这格西边往里铺，外圈暗一级。1 光', swap(spot))
+
+# ------------------------------------------------------------------ 散布小物（#531，平贴或矮于 4 单位，不占格不挡路）
+# 每种两款（-2 换一套位置）。一件放在格心，网页按 seed 撒、再挪格内偏移。1 主料 2 副料
+
+
+def _spots(seed, n, r=11.0):
+    """一格里挑 n 个不太挤的点（固定种子，出图稳定）。"""
+    import random
+    rnd = random.Random(seed)
+    out = []
+    while len(out) < n:
+        x, z = rnd.uniform(-r, r), rnd.uniform(-r, r)
+        if all((x - a) ** 2 + (z - b) ** 2 > 16 for a, b, _ in out):
+            out.append((x, z, rnd.random()))
+    return out
+
+
+def _deco(kind, seed):
+    S = []
+    if kind == 'grass':
+        for x, z, k in _spots(seed, 4):
+            for dx, dz, h in ((0, 0, 2.4), (0.9, 0.4, 1.8), (-0.8, 0.5, 1.6)):
+                S.append(cap([x + dx, G, z + dz], [x + dx * 1.8, G - h - k, z + dz * 1.4], 0.35, '1'))
+    elif kind.startswith('flower'):
+        for x, z, k in _spots(seed, 4):
+            S.append(ell([x, G - 0.4, z], [1.6, 0.5, 1.2], 'meadow'))
+            for dx, dz in ((0, 0), (1.2, 0.6), (-1.0, 0.8)):
+                S.append(cap([x + dx, G, z + dz], [x + dx, G - 2.0 - k, z + dz], 0.18, 'meadow'))
+                S.append(sph([x + dx, G - 2.4 - k, z + dz], 0.75, '1'))
+    elif kind == 'pebbles':
+        for x, z, k in _spots(seed, 5):
+            S.append(ell([x, G - 0.4, z], [1.0 + k, 0.7, 0.8 + k * 0.6], '1', rot=[0, k * 90, 0]))
+    elif kind == 'leaves':
+        for x, z, k in _spots(seed, 7, 12.0):
+            S.append(ell([x, G - 0.15, z], [1.3, 0.12, 0.6], '1' if k < 0.6 else '2', rot=[0, k * 180, 0]))
+    elif kind == 'mushroom':
+        for x, z, k in _spots(seed, 3, 9.0):
+            S.append(cyl([x, G - 1.0, z], 0.4, 1.0, 'felt-cream'))
+            S.append(ell([x, G - 2.1, z], [1.3 + k * 0.4, 0.6, 1.3 + k * 0.4], '1'))
+            S.append(paint(sph([x + 0.4, G - 2.6, z + 0.5], 0.3), ['1'], 0, mat='cloth-white'))
+    elif kind == 'straw':
+        for x, z, k in _spots(seed, 8, 12.0):
+            S.append(cap([x - 1.6, G - 0.15, z - k], [x + 1.6, G - 0.15, z + k], 0.16, '1'))
+    elif kind == 'moss':
+        for x, z, k in _spots(seed, 3, 9.0):
+            S.append(ell([x, G - 0.1, z], [2.6 + k * 2, 0.12, 1.4 + k], '1', rot=[0, k * 120, 0]))
+            S.append(paint(ell([x - 0.6, G - 0.2, z], [1.2, 0.2, 0.7]), ['1'], 1))
+    elif kind == 'puddle':
+        x, z, k = _spots(seed, 1, 5.0)[0]
+        S.append(ell([x, G - 0.1, z], [5.0 + k * 2, 0.15, 3.2], '1', rot=[0, k * 60, 0]))
+        S.append(paint(ell([x - 1.6, G - 0.3, z - 1.0], [1.6, 0.3, 0.5]), ['1'], 2))
+    elif kind == 'ruts':
+        off = 0.0 if seed % 2 else 3.0
+        for zz in (-4.5 + off, 4.5 + off):
+            S.append(box([0, G - 0.08, zz], [C - 1.0, 0.1, 0.9], '1'))
+    elif kind == 'tracks':
+        for i, (x, z, k) in enumerate(_spots(seed, 5, 10.0)):
+            for a in (-35, 0, 35):
+                S.append(cap([x, G - 0.1, z], [x + 1.2, G - 0.1, z], 0.16, '1', rot=[0, a + k * 40, 0]))
+    return S
+
+
+DECO = {
+    'grass': ('草簇', 'meadow', None), 'flower-yellow': ('黄花', 'knit-mustard', None), 'flower-pink': ('粉花', 'knit-rose', None),
+    'flower-white': ('白花', 'cloth-white', None), 'pebbles': ('石子', 'stone', None), 'leaves': ('落叶', 'knit-mustard', 'brick'),
+    'mushroom': ('蘑菇', 'signal-red', None), 'straw': ('碎稻草', 'knit-mustard', None), 'moss': ('石缝苔', 'meadow', None),
+    'puddle': ('水洼', 'water', None), 'ruts': ('车辙', 'earth', None), 'tracks': ('鸡爪印', 'earth', None),
+}
+for kind, (nm, _, _) in DECO.items():
+    for v, seed in (('', 1), ('-2', 2)):
+        put(f'base-deco-{kind}{v}', f'散布小物：{nm}（第 {seed} 款，平贴，不挡路）。1 主料 2 副料', _deco(kind, seed * 31 + len(kind)))
+
+# ------------------------------------------------------------------ 生活小物（#531）
+put('body-flowerpot', '花盆：陶盆里一丛花。1 陶 2 叶 3 花', [
+    cyl([0, -5.5, 0], 3.2, 2.5, '1', round=0.4),
+    cyl([0, -8.2, 0], 3.6, 0.4, '1', round=0.2),
+    ell([0, -9.6, 0], [3.4, 2.0, 3.4], '2'),
+    *[sph([x, -11.2, z], 0.9, '3') for x, z in ((-1.5, 1.0), (1.4, 0.6), (0.2, -1.4), (1.8, 2.0))],
+])
+put('body-bucket', '水桶：木桶身、两道铁箍、提梁，里面有水。1 木 2 水 3 铁', [
+    cyl([0, -6.0, 0], 3.4, 3.0, '1', round=0.3),
+    {'op': 'sub', 'cylinder': [0, -8.5, 0], 'r': 2.8, 'h': 1.2},
+    cyl([0, -7.6, 0], 2.9, 0.2, '2'),
+    *[tor([0, y, 0], 3.4, 0.3, '3') for y in (-4.4, -7.8)],
+    tor([0, -9.2, 0], 3.2, 0.25, '3', rot=[90, 0, 0]),
+])
+put('body-broom', '扫帚：靠在墙边，竹柄、一把扎好的草。1 柄 2 草', [
+    cap([-1.0, G - 3.0, -6.0], [1.5, -20.0, -11.0], 0.45, '1'),
+    ell([-1.4, -5.0, -5.4], [2.2, 3.0, 1.2], '2', rot=[-15, 0, 10]),
+    tor([-1.2, -7.6, -6.0], 1.1, 0.3, '1', rot=[75, 0, 0]),
+])
+put('body-sacks', '麻袋堆：三只鼓鼓的麻袋。1 麻袋 2 扎绳', [
+    ell([-3.0, -6.2, 1.0], [4.2, 3.4, 3.4], '1'),
+    ell([3.6, -5.8, -1.0], [3.8, 3.0, 3.2], '1'),
+    ell([0.4, -11.0, 0], [3.6, 2.8, 3.0], '1'),
+    *[cyl([x, y, z], 1.0, 0.5, '2') for x, y, z in ((-3.0, -9.6, 1.0), (3.6, -8.8, -1.0), (0.4, -13.8, 0))],
+])
+put('body-basket', '果篮：编篮装满苹果。1 篮 2 果', [
+    cyl([0, -5.2, 0], 4.0, 2.2, '1', round=0.8),
+    paint(cyl([0, -5.2, 0], 4.2, 2.4, pattern={'type': 'cols', 'p': 1.2, 'w': 0.4}), ['1']),
+    *[sph([x, -7.8, z], 1.2, '2') for x, z in ((-1.6, 0), (1.4, 0.8), (0, -1.6), (0.4, 1.8), (-1.8, 1.8))],
+    tor([0, -8.0, 0], 3.6, 0.3, '1', rot=[90, 0, 0]),
+])
+put('body-candlestand', '落地烛台：铁杆三脚，顶上一支蜡烛。1 铁 2 蜡', [
+    *[cap([0, -5.0, 0], [x, G, z], 0.35, '1') for x, z in ((2.2, 0), (-1.1, 1.9), (-1.1, -1.9))],
+    cap([0, -5.0, 0], [0, -17.0, 0], 0.4, '1'),
+    cyl([0, -17.2, 0], 1.6, 0.3, '1'),
+    cyl([0, -18.6, 0], 0.7, 1.2, '2'),
+    ell([0, -20.6, 0], [0.45, 0.9, 0.45], 'glow-amber'),
+])
+put('body-fireplace', '壁炉（靠 -z）：石砌炉膛、炉台、炉火、上面的烟道。1 石 2 火 3 木', [
+    box([0, -10.0, -10.0], [11.0, 7.0, 4.0], '1', round=0.4),
+    paint(box([0, -10.0, -10.0], [11.2, 7.2, 4.2], pattern={'type': 'bricks', 'p': 1.8, 'w': 0.3, 'L': 4.0}), ['1']),
+    {'op': 'sub', 'box': [0, -7.0, -7.0], 'size': [6.0, 4.5, 3.0]},
+    box([0, -17.4, -9.0], [12.0, 0.6, 5.0], '3'),
+    box([0, -26.0, -11.5], [6.0, 8.0, 2.5], '1'),
+    *[cyl([x, -4.0, -8.0], 0.7, 4.0, '3', rot=[0, 0, 90]) for x in (-1.5,)],
+    ell([0, -6.0, -8.0], [3.8, 2.6, 1.8], 'glow-red'),
+    ell([0, -6.5, -7.6], [2.2, 2.0, 1.2], '2'),
+])
+put('body-plant', '盆栽：大陶盆里一棵阔叶植物。1 陶 2 叶', [
+    cyl([0, -6.0, 0], 3.8, 3.0, '1', round=0.4),
+    cap([0, -8.0, 0], [0.3, -15.0, 0.2], 0.4, 'wood'),
+    *[ell([x, y, z], [3.0, 1.0, 1.6], '2', rot=[0, a, b]) for x, y, z, a, b in (
+        (-2.8, -14.0, 0, 0, 25), (2.8, -15.0, 0.5, 0, -25), (0, -17.5, -1.5, 90, 20), (0.4, -16.0, 2.6, 90, -25), (0, -19.0, 0, 30, 0))],
+])
+put('body-cat', '猫：蹲坐着，尾巴卷在脚边。1 毛 2 眼', [
+    ell([0, -6.0, 0], [2.4, 3.0, 2.0], '1'),
+    sph([0.3, -10.2, 0.9], 2.0, '1'),
+    *[{'octa': [x, -12.2, 0.8], 'r': 0.8, 'tall': 1.4, 'mat': '1'} for x in (-0.9, 1.5)],
+    *[sph([x, -10.4, 2.6], 0.32, '2') for x in (-0.4, 1.0)],
+    cap([1.8, G - 0.6, -1.0], [3.4, G - 0.6, 2.0], 0.6, '1'),
+])
+put('body-chicken', '鸡：圆身子、红冠、黄嘴。1 羽 2 冠 3 嘴', [
+    ell([0, -6.0, 0], [2.6, 2.0, 1.8], '1'),
+    sph([2.2, -8.6, 0], 1.3, '1'),
+    ell([-2.4, -7.6, 0], [0.9, 1.6, 1.0], '1', rot=[0, 0, 30]),
+    ell([2.4, -10.0, 0], [0.7, 0.6, 0.3], '2'),
+    ell([3.4, -8.6, 0], [0.6, 0.3, 0.35], '3'),
+    *[cap([x, -4.4, z], [x, G, z], 0.2, '3') for x, z in ((0.4, -0.7), (0.4, 0.7))],
+])
+put('body-clothesline', '晾衣绳（两格，沿 x）：两根木杆、一条绳，绳上搭着衣服和布。1 木 2 衣 3 布', [
+    *[cap([x, G, 0], [x, -22.0, 0], 0.5, '1') for x in (-27.0, 27.0)],
+    cap([-27.0, -21.0, 0], [27.0, -21.0, 0], 0.18, 'cloth-white'),
+    *[box([x, -17.0 + abs(x) * 0.04, 0], [w, h, 0.25], c, rot=[0, 0, 0]) for x, w, h, c in (
+        (-16.0, 3.4, 4.0, '2'), (-6.0, 3.0, 5.0, '3'), (4.0, 3.6, 3.6, 'cloth-white'), (15.0, 3.0, 4.4, '2'))],
+])
+put('body-bunting', '街上的彩旗（两格，沿 x，挂在高处）：两根细杆、一串三角小旗。1 杆 2 旗 3 旗', [
+    *[cap([x, G, 0], [x, -38.0, 0], 0.35, '1') for x in (-27.0, 27.0)],
+    cap([-27.0, -37.0, 0], [27.0, -37.0, 0], 0.15, '1'),
+    *[{'octa': [x, -34.5 + (x / 27.0) ** 2 * 1.5, 0], 'r': 1.3, 'tall': 1.8, 'mat': '2' if k % 2 else '3'}
+      for k, x in enumerate(range(-24, 25, 4))],
+])
+put('body-sign-n', '店招：北墙上一根铁杆挑出一块木牌（不写字，画一个图形）。1 铁 2 木 3 图形', [
+    cap([0, WY - 3.0, FACE], [0, WY - 3.0, FACE + 6.0], 0.3, '1'),
+    *[cap([0, WY - 3.0, FACE + d], [0, WY - 0.6, FACE + d], 0.12, '1') for d in (2.2, 5.6)],
+    box([0, WY + 2.2, FACE + 3.9], [0.35, 2.6, 2.8], '2', round=0.3),
+    paint(sph([0.4, WY + 2.2, FACE + 3.9], 1.3), ['2'], 0, mat='3'),
+])
+put('body-awning-n', '遮阳篷：北墙门窗上方伸出一片条纹布篷，两根斜撑。1 布 2 白条 3 铁', [
+    box([0, WY - 6.0, FACE + 4.0], [12.0, 0.35, 4.4], '1', rot=[24, 0, 0]),
+    *[paint(box([x, WY - 6.0, FACE + 4.0], [1.5, 0.5, 4.6], rot=[24, 0, 0]), ['1'], 0, mat='2') for x in range(-9, 12, 6)],
+    *[cap([x, WY - 1.0, FACE], [x, WY - 4.4, FACE + 7.4], 0.25, '3') for x in (-10.0, 10.0)],
+])
+for nm in ('sign', 'awning'):
+    p = parts[f'body-{nm}-n']
+    put(f'body-{nm}-w', p['note'].replace('北墙', '西墙'), swap(p['shapes']))
+
+# ------------------------------------------------------------------ 更多树（#531）
+put('body-tree-2', '树（第 2 款）：歪一点的树干、两团扁圆树冠。1 树干 2 叶', [
+    cap([0, G, 0], [-1.2, -15.0, 0.4], [2.0, 1.2], '1'),
+    cap([-1.0, -13.0, 0.3], [3.0, -17.0, 0], 0.8, '1'),
+    ell([-2.0, -21.0, 0], [7.5, 5.5, 7.0], '2'),
+    ell([4.0, -19.0, 1.0], [5.5, 4.5, 5.0], '2', blend=2.0),
+    paint(sph([-3.0, -24.0, 3.0], 3.5), ['2'], 1),
+])
+put('body-tree-3', '树（第 3 款）：高瘦的树干、一团长圆树冠。1 树干 2 叶', [
+    cap([0, G, 0], [0.2, -18.0, 0], [1.6, 1.0], '1'),
+    ell([0, -25.0, 0], [5.5, 8.5, 5.5], '2'),
+    ell([-2.0, -19.0, 2.0], [4.0, 3.5, 4.0], '2', blend=2.0),
+    paint(sph([-2.0, -28.0, 2.5], 3.0), ['2'], 1),
+])
+put('body-pine-2', '松树（第 2 款）：四层、更瘦更高。1 树干 2 叶', [
+    cyl([0, -5.5, 0], 1.2, 2.5, '1'),
+    *[ell([0, y, 0], [r, h, r], '2') for y, r, h in ((-10.5, 6.0, 3.2), (-15.5, 5.0, 3.2), (-20.5, 4.0, 3.0), (-25.0, 2.8, 2.8))],
+    *[paint(ell([-1.6, y - 1.2, 1.6], [r * 0.6, 1.2, r * 0.6]), ['2'], 1) for y, r in ((-10.5, 6.0), (-15.5, 5.0), (-20.5, 4.0))],
+])
+put('body-tree-bloom', '开花的树：树干、三团树冠，冠上点点粉花。1 树干 2 叶 3 花', [
+    *parts['body-tree']['shapes'],
+    *[paint(sph([x, y, z], 1.2), ['2'], 0, mat='3') for x, y, z in (
+        (-4, -26, 5), (2, -27, 6), (5, -22, 6), (-7, -20, 5), (0, -23, 7.5), (-2, -29, 3), (6, -25, 3), (-6, -24, 2))],
+])
+
+# ------------------------------------------------------------------ 铺面（#531，九宫格）
+# 地毯按九宫格拼：-nw/-n/-ne/-w/-c/-e/-sw/-s/-se，一格一张，外边上有一道镶边。门垫是单张。1 毯面 2 镶边
+
+
+def _rug(pos):
+    S = [box([0, G - 0.12, 0], [C, 0.1, C], '1')]
+    e = 2.0
+    if 'n' in pos:
+        S.append(box([0, G - 0.15, -C + e], [C, 0.12, 1.2], '2'))
+    if 's' in pos:
+        S.append(box([0, G - 0.15, C - e], [C, 0.12, 1.2], '2'))
+    if 'w' in pos:
+        S.append(box([-C + e, G - 0.15, 0], [1.2, 0.12, C], '2'))
+    if 'e' in pos:
+        S.append(box([C - e, G - 0.15, 0], [1.2, 0.12, C], '2'))
+    S.append(paint(box([0, G - 0.15, 0], [C, 0.2, C], pattern={'type': 'rows', 'p': 6.0, 'w': 0.6}), ['1'], 1))
+    return S
+
+
+for pos in ('nw', 'n', 'ne', 'w', 'c', 'e', 'sw', 's', 'se'):
+    put(f'base-rug-{pos}', f'地毯九宫格的 {pos} 块（外边镶一道边）。1 毯面 2 镶边', _rug(pos))
+put('base-mat-door', '门垫：门口一块粗麻垫。1 麻', [
+    box([0, G - 0.15, 0], [9.0, 0.2, 6.0], '1', round=0.2),
+    paint(box([0, G - 0.2, 0], [9.2, 0.3, 6.2], pattern={'type': 'cols', 'p': 1.0, 'w': 0.4}), ['1'], 1),
+])
+
+
 # ------------------------------------------------------------------ 表情泡
 # 正面看（yaw 0、pitch 0）的一个白泡，尾巴朝左下，泡里一个符号。原点是泡心，z 朝观众。
 
@@ -742,9 +1041,79 @@ put('body-signpost', '路牌：一根木桩，两块指路的木牌（不写字�
     box([-2.6, -15.0, 0], [3.4, 1.1, 0.4], '1', rot=[0, -30, 0]),
     {'octa': [6.6, -18.0, 1.0], 'r': 1.3, 'tall': 1.0, 'mat': '1'},
 ])
-# 靠墙放的：整件挪到 -z 格边，背贴墙面（配方再转出 -n/-w/-s/-e 四个朝向）
+
+
+def _reach(shapes):
+    """不带旋转的形体在 x、z 上伸到多远（估个大概，用来夹住放大倍数、算靠墙挪多少）。"""
+    xs, zs = [0.0], [0.0]
+    for t in shapes:
+        if t.get('op') in ('sub', 'paint') or 'rot' in t:
+            continue
+        for key, half in (('box', lambda t: (t['size'][0], t['size'][2])), ('cylinder', lambda t: (t['r'], t['r'])),
+                          ('sphere', lambda t: (t['r'], t['r'])), ('ellipsoid', lambda t: (t['r'][0], t['r'][2])),
+                          ('torus', lambda t: (t['R'] + t['r'], t['R'] + t['r'])), ('octa', lambda t: (t['r'], t['r']))):
+            if key in t:
+                hx, hz = half(t)
+                xs += [abs(t[key][0]) + hx]
+                zs += [t[key][2] - hz, t[key][2] + hz]
+        if 'capsule' in t:
+            r = t['r'][0] if isinstance(t['r'], list) else t['r']
+            for q in t['capsule']:
+                xs.append(abs(q[0]) + r)
+                zs += [q[2] - r, q[2] + r]
+    return max(xs), min(zs), max(zs)
+
+
+def grow(shapes, k, kh, lim=C - 2.0):
+    """家具放大（#529）：占地放大 k 倍、高度 kh 倍（从地面量），按格子夹住不出格。转过的形体大小按 k 等比放。"""
+    rx, z0, z1 = _reach(shapes)
+    k = min(k, lim / max(rx, -z0, z1))
+    out = []
+    for t in json.loads(json.dumps(shapes)):
+        turned = 'rot' in t
+        for key in ('box', 'sphere', 'ellipsoid', 'cylinder', 'torus', 'octa'):
+            if key in t:
+                c = t[key]
+                t[key] = [c[0] * k, G + (c[1] - G) * kh, c[2] * k]
+        if 'capsule' in t:
+            t['capsule'] = [[q[0] * k, G + (q[1] - G) * kh, q[2] * k] for q in t['capsule']]
+            t['r'] = [t['r'][0] * k, t['r'][1]] if isinstance(t['r'], list) else t['r'] * k
+        if 'box' in t:
+            t['size'] = [x * k for x in t['size']] if turned else [t['size'][0] * k, t['size'][1] * kh, t['size'][2] * k]
+        if 'cylinder' in t:
+            t['r'] *= k
+            t['h'] *= k if turned else kh
+        if 'sphere' in t:
+            r = t.pop('r')
+            c = t.pop('sphere')
+            t['ellipsoid'], t['r'] = c, [r * k, r * kh, r * k]
+        elif 'ellipsoid' in t:
+            t['r'] = [x * k for x in t['r']] if turned else [t['r'][0] * k, t['r'][1] * kh, t['r'][2] * k]
+        if 'torus' in t:
+            t['R'] *= k
+        if 'octa' in t:
+            t['r'] *= k
+        out.append(t)
+    return out, k
+
+
+# 家具放大（#529，方案第 5 节）：单格家具占格 55–75%，小件 30–40%，高度最多放大一成多。按格子夹住，不出格。
+GROW = {
+    'body-table': (1.375, 1.05), 'body-stool': (1.5, 1.2), 'body-barrel': (1.4, 1.2), 'body-crate': (1.35, 1.15),
+    'body-chest': (1.38, 1.05), 'body-keg': (1.3, 1.3), 'body-anvil': (1.3, 1.05), 'body-forge': (1.2, 1.05),
+    'body-altar': (1.25, 1.0), 'body-shelf': (1.15, 1.0), 'body-well': (1.45, 1.05), 'body-flowerbed': (1.2, 1.0),
+    'body-rocks': (1.3, 1.1), 'body-logs': (1.4, 1.1), 'body-cart': (1.25, 1.05),
+    'body-flowerpot': (1.3, 1.2), 'body-bucket': (1.3, 1.2), 'body-sacks': (1.3, 1.15), 'body-basket': (1.3, 1.2),
+    'body-plant': (1.4, 1.25), 'body-cat': (1.35, 1.35), 'body-chicken': (1.35, 1.35),
+}
+grown = {}
+for name, (k, kh) in GROW.items():
+    m = -_reach(parts[name]['shapes'])[1]
+    parts[name]['shapes'], grown[name] = grow(parts[name]['shapes'], k, kh)
+    grown[name] = (grown[name] - 1) * m
+# 靠墙放的：整件挪到 -z 格边，背贴墙面（配方再转出 -n/-w/-s/-e 四个朝向）；放大后背往后伸了多少就少挪多少
 for name, dz in {'body-keg': 10.0 - T, 'body-chest': 11.0 - T, 'body-forge': 3.8 - T, 'body-altar': 5.0 - T, 'body-shelf': 1.0 - T}.items():
-    parts[name]['shapes'] = back(parts[name]['shapes'], dz)
+    parts[name]['shapes'] = back(parts[name]['shapes'], dz - grown.get(name, 0.0))
     parts[name]['note'] = parts[name]['note'].replace('（靠 -z）', '') + '。背贴本格北墙（墙厚以内）'
 
 with open(os.devnull, 'w'):
