@@ -58,7 +58,7 @@ pub struct Unlocks {
 /// 82: no districts; tiles all stand in the map container (#453).
 /// 83: no apprentice tasks, cycle score, cycle history or organisation level (#453).
 /// 84: no armory, rift dial or power (#453).
-pub const SAVE_VERSION: u32 = 85;
+pub const SAVE_VERSION: u32 = 86;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
