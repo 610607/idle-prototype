@@ -45,7 +45,7 @@ fn setup() -> Board {
     assert_eq!(city.len(), 3, "the map has three empty city tiles");
     for i in &city {
         cy.annex(*i);
-        cy.tile_mut(*i).warden = 100;
+        cy.tile_mut(*i).set_cleared(true);
     }
     let squad = cy.squad_ids()[0];
     let members: Vec<u32> = cy.members(squad).collect();
@@ -187,7 +187,7 @@ fn a_fixed_maps_timed_sentence_keeps_its_phase_through_a_pause() {
         .collect();
     for (&tile, id) in tiles.iter().zip([METRONOME, TWIN_FAC, TWIN_FAC_B]) {
         initial.state.cycle.annex(tile);
-        initial.state.cycle.tile_mut(tile).warden = 100;
+        initial.state.cycle.tile_mut(tile).set_cleared(true);
         initial.state.cycle.build(tile, id);
     }
     let capped_at = start + map.offline_cap_secs;

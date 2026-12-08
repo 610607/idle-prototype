@@ -366,7 +366,7 @@
 | `parked` | 环线撤回 | urgent | `route` | 环线依托的、告急的那一格 | 是（`kind` 仍是 `route`） |
 | `wall` | 小队受阻 | warn | `warn` | 常驻路线上一趟停在它前面的那一格 | 否 |
 | `idle` | 停工 | warn | `prof-worker`（借用） | 停工的建筑那一格（告急的格子不算，它有告急） | 否 |
-| `claim` | 可占领 | chance | `check` | 控制度满的格子（可镇压的裂隙同一种） | 是 |
+| `claim` | 可占领 | chance | `check` | 打下的格子（可镇压的裂隙同一种） | 是 |
 | `policy` | 可定政策 | chance | `policy` | 这个街区里自己的第一格 | 是 |
 | `route` | 小队待命 | warn | `route` | 不挂格子（在家等、没路线、只巡逻） | 是 |
 | `candidate`、`research`、`equip` | 候选人、研究、装备没人带 | chance | `candidate`、`trait-book`、`equip` | 不挂格子 | 是 |

@@ -126,7 +126,6 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
         || !p.own.is_empty()
         || !p.won.is_empty()
         || !p.clear.is_empty()
-        || !p.warden.is_empty()
         || !p.build.is_empty()
         || !p.place.is_empty()
         || !p.formal.is_empty()
@@ -215,10 +214,6 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
             )
         })?;
         u.won.insert(i);
-    }
-    for (k, v) in &p.warden {
-        let i = tile_key("scene.warden", k)?;
-        state.cycle.tile_mut(i).warden = (*v).clamp(0, balance().warden_max);
     }
     // A fixed map's script after the board: what it gives (a scripted building) lands on ground
     // already held, as when the player takes it.
@@ -486,7 +481,7 @@ pub(crate) fn set_resources(
 /// 镇守度打满：能占了，但还没占。
 pub(crate) fn clear(state: &mut GameState, i: Cell) {
     let t = state.cycle.tile_mut(i);
-    t.warden = balance().warden_max;
+    t.set_cleared(true);
     t.set_revealed(true);
 }
 
@@ -748,11 +743,6 @@ pub fn export(state: &GameState) -> SceneDef {
     p.own = owned.iter().map(|i| TileRef::of(*i)).collect();
     if let Some(u) = &cy.unlocks {
         p.won = u.won.iter().map(|i| TileRef::of(*i)).collect();
-    }
-    for (i, t) in cy.tiles() {
-        if t.warden != balance().warden_max && cy.is_owned(i) {
-            p.warden.insert(board::label(i), t.warden);
-        }
     }
     for i in &owned {
         if let Some(f) = cy.facility_on(*i) {

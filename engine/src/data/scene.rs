@@ -219,12 +219,9 @@ pub struct Patch {
     /// 打下核心）。只在有解锁进度的固定地图上有用。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub won: Vec<TileRef>,
-    /// 把这些格子的镇守度打满（清掉，能占了，但还没占）。
+    /// 把这些格子打下（能占了，但还没占）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub clear: Vec<TileRef>,
-    /// 直接定镇守度（格子 → 0～上限）；己方格子定成 0 就是告急。
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub warden: BTreeMap<String, i32>,
     /// 盖建筑：格子 → 设施 id（`facilities.json`，住宅也算），免费，和玩家建造走同一个入口。
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub build: BTreeMap<String, String>,

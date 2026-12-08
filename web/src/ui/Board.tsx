@@ -11,7 +11,7 @@ import type { Game } from '../engine/client';
 import { WalkLayer } from './Walk';
 import { fx, FxMapLayer } from './Fx';
 import { BoardFloats } from './Floats';
-import { RefChip, squadRef, TagChip, Term, useGlossary } from './Term';
+import { RefChip, squadRef, TagChip, useGlossary } from './Term';
 import { artFor, FOG_SINK, iso, mixHex, onDiamond, shadeHex, slab, slabHit, SX, SY, useArt, type SlabLook } from './iso';
 import { BuildingPiece, Diamond, EnemyPiece, hiddenTile, MarkPiece, MaskDefs, pieceHit, pieceSprites, Px, tilePiece, type Piece } from './IsoPieces';
 import { heldTiles, lensAvailable, setDistrictLens, useDistrictLens, useDistrictLensOn } from './Lens';
@@ -560,9 +560,6 @@ export function Board() {
         enemyOpacity={veil ? 0.25 : ghost ? 0.3 : undefined}
         mark={piece?.kind === 'mark' ? piece.icon : undefined}
         markColor={x.terrain === 'special' ? COL.hazard : COL.rift}
-        warden={x.revealed && x.terrain !== 'barrier' && x.terrain !== 'hq' && (x.owned || x.warden > 0) ? x.warden : null}
-        owned={x.owned}
-        wardenUp={flashes.get(x.i) === 'warden'}
         level={x.upgrade && x.upgrade.max > 1 ? x.upgrade.level : null}
         levels={x.upgrade?.max ?? 0}
         kept={x.kept_for !== undefined}
@@ -882,10 +879,6 @@ const StandingTile = memo(function StandingTile(p: {
   enemyOpacity: number | undefined;
   mark: string | undefined;
   markColor: string;
-  /** 守望进度（没有就是 null）。 */
-  warden: number | null;
-  owned: boolean;
-  wardenUp: boolean;
   /** 建筑等级（不画就是 null），levels 是最高级。 */
   level: number | null;
   levels: number;
@@ -900,20 +893,6 @@ const StandingTile = memo(function StandingTile(p: {
       {p.mark !== undefined ? (
         <g opacity={p.veil ? 0.35 : undefined}>
           <MarkPiece icon={p.mark} cx={cx} cy={cy} color={p.markColor} />
-        </g>
-      ) : null}
-      {/* wardenship: progress toward claim on unowned tiles, stability on owned ones, at the tile's front */}
-      {p.warden !== null ? (
-        <g>
-          <rect x={cx - 9} y={cy + 7} width={18} height={4} fill={COL.sunk} />
-          <rect
-            className={'warden' + (p.wardenUp ? ' up' : '')}
-            x={cx - 8}
-            y={cy + 8}
-            style={{ width: Math.round((16 * Math.max(0, Math.min(100, p.warden))) / 100) }}
-            height={2}
-            fill={p.owned ? (p.warden <= 25 ? COL.bad : COL.ink2) : COL.good}
-          />
         </g>
       ) : null}
       {/* building level: one square per level the building has, lit up to where it stands, at the left corner */}
@@ -1060,13 +1039,6 @@ function Legend({ game, view, lens }: { game: Game; view: View; lens: boolean })
             </Swatch>,
             t('board.legend.garrison'),
           )}
-        {row(
-          <Swatch>
-            <rect x="2" y="6" width="16" height="4" fill={COL.sunk} />
-            <rect x="3" y="7" width="9" height="2" fill={COL.good} />
-          </Swatch>,
-          <Term id="word.warden">{t('board.legend.warden')}</Term>,
-        )}
         {view.squads.length > 1 &&
           row(
             <Swatch>
@@ -1090,21 +1062,20 @@ function Legend({ game, view, lens }: { game: Game; view: View; lens: boolean })
   );
 }
 
-/** Tiles that just changed for the better: claimed, or their wardenship went up. Each mark lasts
+/** Tiles just claimed. Each mark lasts
  *  long enough for its animation (style.css) and is then dropped. */
-function useTileFlashes(tiles: TileView[]): Map<number, 'claim' | 'warden'> {
-  const prev = useRef<Map<number, { owned: boolean; warden: number }> | null>(null);
-  const [marks, setMarks] = useState<Map<number, 'claim' | 'warden'>>(new Map());
+function useTileFlashes(tiles: TileView[]): Map<number, 'claim'> {
+  const prev = useRef<Map<number, { owned: boolean }> | null>(null);
+  const [marks, setMarks] = useState<Map<number, 'claim'>>(new Map());
   useEffect(() => {
     const before = prev.current;
-    prev.current = new Map(tiles.map((t) => [t.i, { owned: t.owned, warden: t.warden }]));
+    prev.current = new Map(tiles.map((t) => [t.i, { owned: t.owned }]));
     if (!before) return;
-    const fresh = new Map<number, 'claim' | 'warden'>();
+    const fresh = new Map<number, 'claim'>();
     for (const t of tiles) {
       const b = before.get(t.i);
       if (!b) continue;
       if (t.owned && !b.owned) fresh.set(t.i, 'claim');
-      else if (!t.owned && t.warden > b.warden) fresh.set(t.i, 'warden');
     }
     if (!fresh.size) return;
     setMarks((m) => new Map([...m, ...fresh]));

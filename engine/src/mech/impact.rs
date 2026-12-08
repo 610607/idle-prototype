@@ -378,7 +378,7 @@ fn fightable(state: &GameState, i: Cell) -> bool {
 fn cleared(cy: &crate::mech::state::Cycle, i: Cell) -> bool {
     let (t, owned) = cy.plot(i);
     owned
-        || (t.claimable_kind() && t.warden >= crate::data::balance().warden_max)
+        || (t.claimable_kind() && t.cleared())
         || !t.passable()
         || (t.special == Some(crate::mech::state::SpecialKind::Core) && t.special_done)
 }

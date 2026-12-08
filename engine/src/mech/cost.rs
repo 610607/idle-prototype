@@ -5,8 +5,6 @@
 //! （主城或飞地）再占就是平价。倍数是万分比，整数算：每乘一次向上取整到万分之一，最后向上取整。
 //! 数在 `balance.json` 的 `costs`，固定地图可以在 `maps.json` 里整组换掉。
 
-#[cfg(test)]
-use crate::data::balance;
 use crate::data::board;
 use crate::data::maps::Costs;
 use crate::data::{content, Resources};
@@ -225,7 +223,7 @@ mod tests {
         }
         let v = joined;
         for i in &v {
-            s.cycle.tile_mut(*i).warden = balance().warden_max;
+            s.cycle.tile_mut(*i).set_cleared(true);
         }
         v
     }

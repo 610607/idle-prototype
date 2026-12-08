@@ -152,12 +152,12 @@ pub fn verify_memo() {
 }
 
 /// Everything [`work_out`] reads, written out as bytes into `out`: the map (its reaction rows and
-/// building upgrade table), each tile (marks, terrain, whether it holds any wardenship, its plot,
+/// building upgrade table), each tile (marks, terrain, its plot,
 /// rift dial, special, staff, which district it is in, and the building in use with its level and
 /// pin), each district (residents, trust, priority, policy, instructors, whether contiguous and
 /// formal), and the garrisons' traits and equipment. Content and balance are fixed once loaded.
 /// What changes all the time and the economy does not read (wounds, squads on the road,
-/// resources, how much wardenship) is left out: that is what makes reuse pay. Written by hand,
+/// resources) is left out: that is what makes reuse pay. Written by hand,
 /// field by field: building it has to cost far less than working the economy out.
 fn reads(cy: &crate::mech::state::Cycle, out: &mut Vec<u8>) {
     use crate::kernel::entity::{EntityId, Place};
@@ -204,7 +204,6 @@ fn reads(cy: &crate::mech::state::Cycle, out: &mut Vec<u8>) {
         }
         n(out, t.marks.bits() as i64);
         n(out, t.terrain as i64);
-        n(out, (t.warden > 0) as i64);
         n(out, t.rift.as_ref().map_or(-1, |r| r.dial as i64));
         n(out, t.special.map_or(-1, |k| k as i64));
         n(out, t.special_done as i64);
@@ -415,7 +414,7 @@ pub fn work_out(state: &GameState) -> EconCalc {
             }
             for n in board::neighbors(t) {
                 let (nt, held) = cy.plot(n);
-                if !held || nt.warden <= 0 {
+                if !held || !nt.cleared() {
                     continue;
                 }
                 if nt.terrain == Terrain::Rift {

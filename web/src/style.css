@@ -958,9 +958,7 @@ details > summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; }
   .banner-text { font-size: 15px; }
 }
 
-/* on the map: wardenship filling, a claimed tile flipping over, the fight itself */
-.board rect.warden { transition: width 0.8s ease-out; }
-.board rect.warden.up { fill: var(--hazard-lit); }
+/* on the map: a claimed tile flipping over, the fight itself */
 .fx-claim { transform-box: fill-box; transform-origin: center; animation: claim-flip 0.9s ease-out both; }
 @keyframes claim-flip {
   0% { opacity: 0.95; transform: scaleX(0.08); }
@@ -1018,7 +1016,7 @@ details > summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; }
   .gain { animation: still 1.2s steps(1) both; transform: translateX(-50%); }
   .banner, .banner.good { animation: still 3.4s steps(1) both; }
   .fx-claim { animation: none; display: none; }
-  .board rect.warden, .goal-bar i { transition: none; }
+  .goal-bar i { transition: none; }
 }
 @keyframes still { 0%, 99% { opacity: 1; } 100% { opacity: 0; } }
 

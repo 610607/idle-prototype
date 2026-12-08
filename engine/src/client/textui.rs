@@ -2152,7 +2152,6 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
                 tile = board::said(x.i),
                 ring = x.ring,
                 terrain = terrain(x.terrain),
-                warden = x.warden,
                 claim = if x.claimable {
                     t!("cli.board.claimable")
                 } else {

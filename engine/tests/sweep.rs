@@ -28,7 +28,6 @@ fn game(seed: u64) -> (Engine, Cell, u32) {
     let t = e.state.cycle.tile_mut(tile);
     t.skirmish = Some("nest".into());
     t.set_revealed(true);
-    t.warden = 0;
     // 最弱的一档（家地图换了以后格子的档不一样，测试不跟着它走）。
     t.level = Some(1);
     t.danger_bp = 5000;
@@ -130,7 +129,7 @@ fn clearing_every_group_makes_the_tile_claimable_and_records_a_win() {
 #[test]
 fn leaving_changes_nothing_on_the_tile() {
     let (mut e, tile, squad) = game(7);
-    let before = e.state.cycle.tile(tile).warden;
+    let before = e.state.cycle.tile(tile).cleared();
     e.command(&Command::Sweep {
         squad,
         tile,
@@ -141,7 +140,7 @@ fn leaving_changes_nothing_on_the_tile() {
     e.command(&Command::MissionEnter { entrance: 0 }).unwrap();
     e.command(&Command::MissionLeave).unwrap();
     assert!(e.state.cycle.errand.is_none());
-    assert_eq!(e.state.cycle.tile(tile).warden, before);
+    assert_eq!(e.state.cycle.tile(tile).cleared(), before);
     assert!(!won(&e, tile));
     assert!(
         e.view().missions.sweeps.iter().any(|x| x.tile == tile),

@@ -847,9 +847,8 @@ fn swept(state: &mut GameState, won: bool) -> ActResult {
         debug_assert!(slept.is_ok());
     }
     if let (true, false, Site::Tile(tile)) = (won, again, sk.site) {
-        let max = crate::data::balance().warden_max;
         let t = state.cycle.tile_mut(tile);
-        t.warden = max;
+        t.set_cleared(true);
         t.set_revealed(true);
         let key = if t.terrain == crate::mech::state::Terrain::Rift {
             "event.claimable.rift"

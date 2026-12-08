@@ -277,11 +277,7 @@ impl Glossary {
 }
 
 /// 界面上反复出现的用语（界面自己的词，不是内容）：id 和图标。
-const WORDS: [(&str, &str); 3] = [
-    ("warden", "garrison"),
-    ("trust", "trust"),
-    ("med_line", "res-medicine"),
-];
+const WORDS: [(&str, &str); 2] = [("trust", "trust"), ("med_line", "res-medicine")];
 
 pub(crate) fn at_id(at: Occasion) -> &'static str {
     match at {
@@ -1137,15 +1133,6 @@ fn family_term(f: TagFamily) -> Term {
 fn word_term(state: &GameState, id: &str, icon: &str) -> Term {
     let b = balance();
     let (text, lines, see): (String, Vec<String>, Vec<&str>) = match id {
-        "warden" => (
-            t!(
-                "glossary.word.warden.text",
-                max = b.warden_max,
-                win = b.warden_route_win
-            ),
-            vec![],
-            vec![],
-        ),
         "trust" => (
             t!(
                 "glossary.word.trust.text",

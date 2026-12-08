@@ -125,7 +125,7 @@ fn everything_that_can_be_placed_is_placed() {
             .map(|(i, _)| i)
             .expect("a city tile");
         cy.annex(tile);
-        cy.tile_mut(tile).warden = 100;
+        cy.tile_mut(tile).set_cleared(true);
         cy.build(tile, id);
         assert_ne!(cy.building(tile), Built::Empty, "{id} stands on the tile");
         let _ = economy::calc(&e.state);

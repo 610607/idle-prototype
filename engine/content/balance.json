@@ -1,10 +1,5 @@
 {
   "board": {"w": 15, "h": 15, "hq": [7, 7]},
-  "warden_route_win": 34,
-  "warden_patrol": 5,
-  "warden_counter_restore": 50,
-  "warden_counter_restore_clinic": 75,
-  "start_warden_by_ring": [100, 90, 40, 0, 0, 0, 0, 0],
   "waves_by_level": [1, 1, 1, 2, 2, 2, 3, 3],
   "wave_size_by_level": [2, 2, 2, 2, 3, 3, 3, 3],
   "core_level": 7,
@@ -95,7 +90,6 @@
     "squads": [2],
     "archive": [3, 5],
     "sealed": [5],
-    "rapid_response": 3,
     "start_bonus": 6,
     "start_bonus_bp": 5000
   },
@@ -105,7 +99,6 @@
   "former_share_bp": 1500,
   "building_upgrade": { "costs": [ { "scrap": 150, "parts": 40 }, { "scrap": 400, "parts": 120 } ], "output_bp": [2500, 5000] },
   "zoning": { "formal_max": 99, "size_max": 99 },
-  "warden_max": 100,
   "cache": { "scrap": 80, "parts": 12 },
   "clue": { "intel": 25 },
   "yield_emergency_bp": 6000,
