@@ -58,7 +58,7 @@ function Img({ id, cx, cy, spot = CELL, dim, dusk }: { id: string; cx: number; c
       h={spot.size[1]!}
       dusk={dusk}
       phase={hash01(Math.round(cx), Math.round(cy))}
-      style={dim ? { filter: `brightness(${1 - dim})` } : undefined}
+      style={dim ? { filter: `url(#${voidId(dim)})` } : undefined}
     />
   );
 }
@@ -140,22 +140,79 @@ export function Floor({ id, x, y, dim, fringe, paint = DAY }: { id: string; x: n
 /** 一件要排先后的东西：`d` = x + y（越大越靠前），同一格里按 `layer` 先后（边 0、挂件 1、物件 2）。 */
 export type Item = { key: string; d: number; x: number; layer: number; col: number; node: ReactNode };
 
-/** 外圈的景：只看不进，按格子散一些树丛石头（固定的，不随机）。 */
+/** 外圈的景：只看不进的树墙（固定的，不随机）。按格挑哪种树。 */
 const SCENERY: [number, string][] = [
-  [0.3, 'prop-pine'],
-  [0.45, 'prop-tree'],
-  [0.58, 'prop-bush'],
-  [0.63, 'prop-rocks'],
+  [0.32, 'prop-pine'],
+  [0.52, 'prop-pine-2'],
+  [0.66, 'prop-tree'],
+  [0.76, 'prop-tree-2'],
+  [0.84, 'prop-tree-3'],
+  [0.95, 'prop-bush'],
+  [1, 'prop-rocks'],
 ];
 function hash01(x: number, y: number): number {
   let h = (x * 374761393 + y * 668265263) | 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
+/** 低频噪声（每 `s` 格一个点，中间平滑插值）：树墙按它成丛。 */
+function noise(x: number, y: number, s = 3): number {
+  const [gx, gy] = [Math.floor(x / s), Math.floor(y / s)];
+  const [fx, fy] = [x / s - gx, y / s - gy];
+  const [u, v] = [fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)];
+  const h = (i: number, j: number) => hash01(gx + i + 977, gy + j - 541);
+  return (h(0, 0) * (1 - u) + h(1, 0) * u) * (1 - v) + (h(0, 1) * (1 - u) + h(1, 1) * u) * v;
+}
 
 /** 这一格的外圈有多深（地图里是 0）。 */
 export const ringOf = (sk: SkirmishView, x: number, y: number) => Math.max(0, -x, x - sk.w + 1, -y, y - sk.h + 1);
-export const ringDim = (r: number) => Math.min(0.8, r * 0.18);
+/** 外圈往底色混多少（0–0.9）：按到地图边的距离，每格散列抖一点，不按整圈一刀切。 */
+export const ringDim = (r: number, x: number, y: number, B = 4) => (r ? Math.max(0.08, Math.min(0.9, 0.85 * (r / Math.max(1, B)) + (hash01(x * 3 + 11, y * 5 - 7) - 0.5) * 0.2)) : 0);
+/** 最外一圈的地面成片地缺一些，边是毛的，不是一条直线。 */
+export const ringGone = (r: number, x: number, y: number, B: number) => r >= B && noise(x + 50, y + 50, 2) < 0.5;
+/** 混色分档（滤镜 id）：10 档够看不出台阶。 */
+const VOID_STEPS = 10;
+const voidId = (k: number) => `sk-void-${Math.max(1, Math.min(VOID_STEPS - 1, Math.round(k * VOID_STEPS)))}`;
+/** 外圈往底色 #24161e（--town-void）混的滤镜；放在棋盘 svg 里一次。 */
+export function VoidDefs() {
+  const [r, g, b] = [0x24 / 255, 0x16 / 255, 0x1e / 255];
+  return (
+    <defs>
+      {Array.from({ length: VOID_STEPS - 1 }, (_, i) => {
+        const k = (i + 1) / VOID_STEPS;
+        const m = 1 - k;
+        return (
+          <filter key={i} id={voidId(k)} colorInterpolationFilters="sRGB" x="0" y="0" width="1" height="1">
+            <feColorMatrix type="matrix" values={`${m} 0 0 0 ${k * r} 0 ${m} 0 0 ${k * g} 0 0 ${m} 0 ${k * b} 0 0 0 1 0`} />
+          </filter>
+        );
+      })}
+    </defs>
+  );
+}
+
+/**
+ * 外圈里的路：每个入口往地图外一直铺到边（路面同入口那格，草地入口铺土路），路边立一块路牌。
+ * `road` 的键是 "x,y"。
+ */
+export function ringRoads(sk: SkirmishView): { road: Map<string, string>; signs: [number, number][] } {
+  const road = new Map<string, string>();
+  const signs: [number, number][] = [];
+  const B = sk.border ?? 0;
+  if (!B || !sk.floor) return { road, signs };
+  for (const e of sk.entrances) {
+    const [x, y] = [e.cell % sk.w, Math.floor(e.cell / sk.w)];
+    const [dx, dy] = x === 0 ? [-1, 0] : x === sk.w - 1 ? [1, 0] : y === 0 ? [0, -1] : y === sk.h - 1 ? [0, 1] : [0, 0];
+    if (!dx && !dy) continue;
+    const fl = sk.floor[e.cell];
+    const id = !fl || fl === 'floor-grass' ? 'floor-path' : fl;
+    for (let k = 1; k <= B; k++) road.set(`${x + dx * k},${y + dy * k}`, id);
+    // 路牌立在路的后侧（不挡入口那格）
+    const [px, py] = dx ? [0, -1] : [-1, 0];
+    signs.push([x + dx + px, y + dy + py]);
+  }
+  return { road, signs };
+}
 
 /**
  * 边、柱子、挂件、物件、外圈的景，按 (x + y, x, 层) 排好。`low` 是要画矮墙的那间房（0 = 没有）。
@@ -251,19 +308,27 @@ export function townItems(sk: SkirmishView, low: number, paint: Paint = DAY): It
       );
     }
   }
-  // 外圈的景
+  // 外圈的树墙：最外两圈密（九成），往里稀到三成，按低频噪声成丛；路和路牌那格空着
   const B = sk.border ?? 0;
+  const { road, signs } = ringRoads(sk);
+  const sign = new Set(signs.map(([x, y]) => `${x},${y}`));
   for (let y = -B; y < h + B; y++)
     for (let x = -B; x < w + B; x++) {
       const r = ringOf(sk, x, y);
-      if (!r) continue;
-      const p = hash01(x, y);
-      const id = SCENERY.find(([cut]) => p < cut)?.[1];
+      if (!r || road.has(`${x},${y}`)) continue;
+      const [cx, cy] = isoXY(x, y);
+      if (sign.has(`${x},${y}`)) {
+        const def = OBJECTS['signpost'];
+        push(x, y, 2, `s${x},${y}`, <Img id="prop-signpost" cx={cx} cy={cy} spot={def ? Object.values(def.faces)[0]! : CELL} dusk={paint.dusk} />);
+        continue;
+      }
+      const base = r >= B - 1 ? 0.9 : 0.3 + (0.6 * (r - 1)) / Math.max(1, B - 2);
+      if (hash01(x, y) >= base + (noise(x, y) - 0.5) * 0.7) continue;
+      const id = SCENERY.find(([cut]) => hash01(x * 7 - 3, y * 11 + 5) < cut)?.[1];
       if (!id) continue;
       const def = OBJECTS[id.slice('prop-'.length)];
       const f = def ? Object.values(def.faces)[0]! : CELL;
-      const [cx, cy] = isoXY(x, y);
-      push(x, y, 2, `s${x},${y}`, <Img id={id} cx={cx} cy={cy} spot={f} dim={ringDim(r)} dusk={paint.dusk} />);
+      push(x, y, 2, `s${x},${y}`, <Img id={id} cx={cx} cy={cy} spot={f} dim={ringDim(r, x, y, B)} dusk={paint.dusk} />);
     }
   return out.sort((a, b) => a.d - b.d || a.x - b.x || a.layer - b.layer);
 }

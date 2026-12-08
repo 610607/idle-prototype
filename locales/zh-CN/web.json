@@ -586,7 +586,7 @@
   "errands.sk.sell": "卖",
   "errands.sk.log.chat": "{text}",
   "errands.sk.idle": "点击格子查看路线，再点一次出发。点击人物查看详情。",
-  "errands.sk.idle_enter": "选择一个黄框入口。",
+  "errands.sk.idle_enter": "选一个入口进去。",
   "errands.sk.leave_q": "撤退？任务失败，队员带伤进入信箱。",
   "errands.sk.leave_q_place": "返回大地图？之后可以再来。",
   "errands.sk.leave_q_sweep": "撤退？这一格暂时无法占领，队员回到小队。",
