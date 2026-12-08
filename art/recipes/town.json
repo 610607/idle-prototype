@@ -3054,6 +3054,718 @@
     "1": "glow-amber"
    },
    "outline": "none"
+  },
+  {
+   "id": "deco-grass",
+   "parts": [
+    "base-deco-grass"
+   ],
+   "slots": {
+    "1": "meadow"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-grass-2",
+   "parts": [
+    "base-deco-grass-2"
+   ],
+   "slots": {
+    "1": "meadow"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-flower-yellow",
+   "parts": [
+    "base-deco-flower-yellow"
+   ],
+   "slots": {
+    "1": "knit-mustard"
+   },
+   "outline": "sel"
+  },
+  {
+   "id": "deco-flower-yellow-2",
+   "parts": [
+    "base-deco-flower-yellow-2"
+   ],
+   "slots": {
+    "1": "knit-mustard"
+   },
+   "outline": "sel"
+  },
+  {
+   "id": "deco-flower-pink",
+   "parts": [
+    "base-deco-flower-pink"
+   ],
+   "slots": {
+    "1": "knit-rose"
+   },
+   "outline": "sel"
+  },
+  {
+   "id": "deco-flower-pink-2",
+   "parts": [
+    "base-deco-flower-pink-2"
+   ],
+   "slots": {
+    "1": "knit-rose"
+   },
+   "outline": "sel"
+  },
+  {
+   "id": "deco-flower-white",
+   "parts": [
+    "base-deco-flower-white"
+   ],
+   "slots": {
+    "1": "cloth-white"
+   },
+   "outline": "sel"
+  },
+  {
+   "id": "deco-flower-white-2",
+   "parts": [
+    "base-deco-flower-white-2"
+   ],
+   "slots": {
+    "1": "cloth-white"
+   },
+   "outline": "sel"
+  },
+  {
+   "id": "deco-pebbles",
+   "parts": [
+    "base-deco-pebbles"
+   ],
+   "slots": {
+    "1": "stone"
+   },
+   "outline": "sel"
+  },
+  {
+   "id": "deco-pebbles-2",
+   "parts": [
+    "base-deco-pebbles-2"
+   ],
+   "slots": {
+    "1": "stone"
+   },
+   "outline": "sel"
+  },
+  {
+   "id": "deco-leaves",
+   "parts": [
+    "base-deco-leaves"
+   ],
+   "slots": {
+    "1": "knit-mustard",
+    "2": "brick"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-leaves-2",
+   "parts": [
+    "base-deco-leaves-2"
+   ],
+   "slots": {
+    "1": "knit-mustard",
+    "2": "brick"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-mushroom",
+   "parts": [
+    "base-deco-mushroom"
+   ],
+   "slots": {
+    "1": "signal-red"
+   },
+   "outline": "sel"
+  },
+  {
+   "id": "deco-mushroom-2",
+   "parts": [
+    "base-deco-mushroom-2"
+   ],
+   "slots": {
+    "1": "signal-red"
+   },
+   "outline": "sel"
+  },
+  {
+   "id": "deco-straw",
+   "parts": [
+    "base-deco-straw"
+   ],
+   "slots": {
+    "1": "knit-mustard"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-straw-2",
+   "parts": [
+    "base-deco-straw-2"
+   ],
+   "slots": {
+    "1": "knit-mustard"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-moss",
+   "parts": [
+    "base-deco-moss"
+   ],
+   "slots": {
+    "1": "meadow"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-moss-2",
+   "parts": [
+    "base-deco-moss-2"
+   ],
+   "slots": {
+    "1": "meadow"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-puddle",
+   "parts": [
+    "base-deco-puddle"
+   ],
+   "slots": {
+    "1": "water"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-puddle-2",
+   "parts": [
+    "base-deco-puddle-2"
+   ],
+   "slots": {
+    "1": "water"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-ruts",
+   "parts": [
+    "base-deco-ruts"
+   ],
+   "slots": {
+    "1": "earth"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-ruts-2",
+   "parts": [
+    "base-deco-ruts-2"
+   ],
+   "slots": {
+    "1": "earth"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-tracks",
+   "parts": [
+    "base-deco-tracks"
+   ],
+   "slots": {
+    "1": "earth"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "deco-tracks-2",
+   "parts": [
+    "base-deco-tracks-2"
+   ],
+   "slots": {
+    "1": "earth"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "prop-flowerpot",
+   "parts": [
+    "body-flowerpot"
+   ],
+   "slots": {
+    "1": "brick",
+    "2": "meadow",
+    "3": "knit-rose"
+   }
+  },
+  {
+   "id": "prop-bucket",
+   "parts": [
+    "body-bucket"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "water",
+    "3": "steel"
+   }
+  },
+  {
+   "id": "prop-broom",
+   "parts": [
+    "body-broom"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "knit-mustard"
+   }
+  },
+  {
+   "id": "prop-sacks",
+   "parts": [
+    "body-sacks"
+   ],
+   "slots": {
+    "1": "felt-cream",
+    "2": "leather"
+   }
+  },
+  {
+   "id": "prop-basket",
+   "parts": [
+    "body-basket"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "signal-red"
+   }
+  },
+  {
+   "id": "prop-candlestand",
+   "parts": [
+    "body-candlestand"
+   ],
+   "slots": {
+    "1": "steel",
+    "2": "cloth-white"
+   }
+  },
+  {
+   "id": "prop-fireplace-n",
+   "parts": [
+    "body-fireplace"
+   ],
+   "slots": {
+    "1": "stone",
+    "2": "glow-amber",
+    "3": "wood"
+   }
+  },
+  {
+   "id": "prop-fireplace-w",
+   "parts": [
+    {
+     "p": "body-fireplace",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "stone",
+    "2": "glow-amber",
+    "3": "wood"
+   }
+  },
+  {
+   "id": "prop-fireplace-s",
+   "parts": [
+    {
+     "p": "body-fireplace",
+     "yaw": 180
+    }
+   ],
+   "slots": {
+    "1": "stone",
+    "2": "glow-amber",
+    "3": "wood"
+   }
+  },
+  {
+   "id": "prop-fireplace-e",
+   "parts": [
+    {
+     "p": "body-fireplace",
+     "yaw": 270
+    }
+   ],
+   "slots": {
+    "1": "stone",
+    "2": "glow-amber",
+    "3": "wood"
+   }
+  },
+  {
+   "id": "prop-plant",
+   "parts": [
+    "body-plant"
+   ],
+   "slots": {
+    "1": "brick",
+    "2": "meadow"
+   }
+  },
+  {
+   "id": "prop-cat",
+   "parts": [
+    "body-cat"
+   ],
+   "slots": {
+    "1": "hair-red",
+    "2": "glow-teal"
+   }
+  },
+  {
+   "id": "prop-chicken",
+   "parts": [
+    "body-chicken"
+   ],
+   "slots": {
+    "1": "cloth-white",
+    "2": "signal-red",
+    "3": "knit-mustard"
+   }
+  },
+  {
+   "id": "prop-clothesline",
+   "parts": [
+    "body-clothesline"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "cloth-teal",
+    "3": "knit-rose"
+   },
+   "size": [
+    138,
+    100
+   ],
+   "offset": -18.625
+  },
+  {
+   "id": "prop-clothesline-y",
+   "parts": [
+    {
+     "p": "body-clothesline",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "cloth-teal",
+    "3": "knit-rose"
+   },
+   "size": [
+    138,
+    100
+   ],
+   "offset": -18.625
+  },
+  {
+   "id": "prop-bunting",
+   "parts": [
+    "body-bunting"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "signal-red",
+    "3": "knit-mustard"
+   },
+   "size": [
+    138,
+    116
+   ],
+   "offset": -24.875
+  },
+  {
+   "id": "prop-bunting-y",
+   "parts": [
+    {
+     "p": "body-bunting",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "signal-red",
+    "3": "knit-mustard"
+   },
+   "size": [
+    138,
+    116
+   ],
+   "offset": -24.875
+  },
+  {
+   "id": "mount-sign-n",
+   "parts": [
+    "body-sign-n"
+   ],
+   "slots": {
+    "1": "steel",
+    "2": "wood",
+    "3": "brass"
+   }
+  },
+  {
+   "id": "mount-awning-n",
+   "parts": [
+    "body-awning-n"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "cloth-white",
+    "3": "steel"
+   }
+  },
+  {
+   "id": "mount-sign-w",
+   "parts": [
+    "body-sign-w"
+   ],
+   "slots": {
+    "1": "steel",
+    "2": "wood",
+    "3": "brass"
+   }
+  },
+  {
+   "id": "mount-awning-w",
+   "parts": [
+    "body-awning-w"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "cloth-white",
+    "3": "steel"
+   }
+  },
+  {
+   "id": "prop-tree-2",
+   "parts": [
+    {
+     "p": "body-tree-2",
+     "s": 1.7,
+     "at": [
+      0,
+      2.1,
+      0
+     ]
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "meadow"
+   },
+   "size": [
+    74,
+    110
+   ],
+   "offset": -22.53125
+  },
+  {
+   "id": "prop-tree-3",
+   "parts": [
+    {
+     "p": "body-tree-3",
+     "s": 1.7,
+     "at": [
+      0,
+      2.1,
+      0
+     ]
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "meadow"
+   },
+   "size": [
+    74,
+    110
+   ],
+   "offset": -22.53125
+  },
+  {
+   "id": "prop-tree-bloom",
+   "parts": [
+    {
+     "p": "body-tree-bloom",
+     "s": 1.7,
+     "at": [
+      0,
+      2.1,
+      0
+     ]
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "meadow",
+    "3": "knit-rose"
+   },
+   "size": [
+    74,
+    110
+   ],
+   "offset": -22.53125
+  },
+  {
+   "id": "prop-pine-2",
+   "parts": [
+    {
+     "p": "body-pine-2",
+     "s": 1.7,
+     "at": [
+      0,
+      2.1,
+      0
+     ]
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "meadow"
+   },
+   "size": [
+    74,
+    110
+   ],
+   "offset": -22.53125
+  },
+  {
+   "id": "rug-wine-nw",
+   "parts": [
+    "base-rug-nw"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "brass"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "rug-wine-n",
+   "parts": [
+    "base-rug-n"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "brass"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "rug-wine-ne",
+   "parts": [
+    "base-rug-ne"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "brass"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "rug-wine-w",
+   "parts": [
+    "base-rug-w"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "brass"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "rug-wine-c",
+   "parts": [
+    "base-rug-c"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "brass"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "rug-wine-e",
+   "parts": [
+    "base-rug-e"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "brass"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "rug-wine-sw",
+   "parts": [
+    "base-rug-sw"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "brass"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "rug-wine-s",
+   "parts": [
+    "base-rug-s"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "brass"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "rug-wine-se",
+   "parts": [
+    "base-rug-se"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "brass"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "mat-door",
+   "parts": [
+    "base-mat-door"
+   ],
+   "slots": {
+    "1": "knit-mustard"
+   }
   }
  ]
 }

@@ -9,9 +9,9 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 rec = json.load(open(os.path.join(ROOT, 'art', 'recipes', 'town.json')))
 ids = [r['id'] for r in rec['items']]
 size = {r['id']: r.get('size', rec['defaults']['size']) for r in rec['items']}
-ANCHOR = {(74, 84): [37, 55], (74, 110): [37, 81], (138, 100): [69, 71], (202, 116): [101, 87], (138, 132): [69, 103], (24, 24): [12, 24], (120, 64): [60, 32], (172, 92): [86, 46], (232, 122): [116, 61]}
+ANCHOR = {(74, 84): [37, 55], (74, 110): [37, 81], (138, 100): [69, 71], (202, 116): [101, 87], (138, 132): [69, 103], (138, 116): [69, 87], (24, 24): [12, 24], (120, 64): [60, 32], (172, 92): [86, 46], (232, 122): [116, 61]}
 
-cat = {'cell': {'size': [74, 84], 'anchor': [37, 55], 'note': '边、柱子、挂件都是这个尺寸和锚点；物件看各自的 size_cells、origin、slices；地面按 (x, y) 散列在 variants 里挑；边的 inside 是看得见那面在屋里时用的（没有就用 full）'}, 'ground': {}, 'fringes': {}, 'edges': {}, 'posts': {}, 'mounts': {}, 'objects': {}, 'emotes': {}, 'lights': {}}
+cat = {'cell': {'size': [74, 84], 'anchor': [37, 55], 'note': '边、柱子、挂件都是这个尺寸和锚点；物件看各自的 size_cells、origin、slices；地面按 (x, y) 散列在 variants 里挑；边的 inside 是看得见那面在屋里时用的（没有就用 full）'}, 'ground': {}, 'fringes': {}, 'edges': {}, 'posts': {}, 'mounts': {}, 'objects': {}, 'emotes': {}, 'lights': {}, 'deco': {}, 'overlays': {}}
 
 
 # 毛边：哪几种地面往外长这种边（地面高低：水 < 泥 < 土路 < 石路、石板 < 草，高的往低的那格里长）
@@ -25,6 +25,8 @@ FOOT = {
     ((74, 110), False): {'size_cells': [1, 1], 'origin': [0, 0]},
     ((138, 100), False): {'size_cells': [2, 1], 'origin': [0.5, 0]},
     ((138, 100), True): {'size_cells': [1, 2], 'origin': [0, 0.5]},
+    ((138, 116), False): {'size_cells': [2, 1], 'origin': [0.5, 0]},
+    ((138, 116), True): {'size_cells': [1, 2], 'origin': [0, 0.5]},
     ((202, 116), False): {'size_cells': [3, 1], 'origin': [1, 0], 'slices': [[0, 85, [0, 0]], [85, 117, [1, 0]], [117, 202, [2, 0]]]},
     ((202, 116), True): {'size_cells': [1, 3], 'origin': [0, 1], 'slices': [[0, 85, [0, 2]], [85, 117, [0, 1]], [117, 202, [0, 0]]]},
     ((138, 132), False): {'size_cells': [2, 2], 'origin': [0.5, 0.5], 'slices': [[0, 53, [0, 1]], [53, 85, [1, 1]], [85, 138, [1, 0]]]},
@@ -62,6 +64,12 @@ for i in ids:
         o['faces'][face] = img(i)
         o['faces'][face].update(FOOT[(tuple(size[i]), face == 'y')])
         o['cells'] = o['faces'][face]['size_cells'][0] * o['faces'][face]['size_cells'][1]
+    elif m := re.fullmatch(r'deco-(.+?)(-2)?', i):
+        cat['deco'].setdefault(m[1], {'variants': []})['variants'].append(i)
+    elif m := re.fullmatch(r'(rug-.+)-(nw|ne|sw|se|n|s|w|e|c)', i):
+        cat['overlays'].setdefault(m[1], {'nine': {}})['nine'][m[2]] = i
+    elif i.startswith('mat-'):
+        cat['overlays'][i] = {'one': i}
     elif m := re.fullmatch(r'light-(pool|window|door)-(.+)', i):
         cat['lights'].setdefault(m[1], {})[m[2]] = img(i)
     elif i.startswith('emote-'):
@@ -77,6 +85,19 @@ for st, kinds in cat['edges'].items():
 for name, o in cat['objects'].items():
     o['hug'] = set(o['faces']) == {'n', 'w', 's', 'e'}
 
+# 物件画在哪一层：top = 跨街彩旗这类挂在高处的，物件那一趟之后整层画（人能从底下走过）
+for name in ('bunting',):
+    cat['objects'][name]['layer'] = 'top'
+# 散布（#531）：地图的 scatter.auto 开着时，网页按 seed 在每种地面上撒；per_cell = 每格平均几件，室内的地面不撒
+cat['scatter'] = {
+    'floor-grass': {'per_cell': 0.8, 'pick': ['grass', 'grass', 'flower-yellow', 'flower-pink', 'flower-white', 'pebbles', 'leaves', 'mushroom']},
+    'floor-dirt': {'per_cell': 0.3, 'pick': ['straw', 'pebbles', 'tracks', 'leaves']},
+    'floor-path': {'per_cell': 0.25, 'pick': ['ruts', 'straw', 'pebbles', 'tracks']},
+    'floor-cobble': {'per_cell': 0.1, 'pick': ['moss', 'pebbles', 'puddle']},
+    'floor-flag': {'per_cell': 0.1, 'pick': ['moss', 'pebbles']},
+    'note': '每格按 (seed, x, y) 散列：先定撒不撒、撒几件（不超过 2），再从 pick 里挑一种、挑款、给 1/8 格的偏移；有物件、毛边外角、地点门口、clear 里的格子不撒',
+}
+cat['overlays']['note'] = 'rug-* 按九宫格拼（nine：nw/n/ne/w/c/e/sw/s/se，一格一张，矩形一格宽时只用边那几张也行）；mat-* 单张。地面和毛边之后、散布之前，只是画面'
 # 傍晚版、影子（#530）：art/tools/town_variants.py 生成配方，图在 town-dusk/、town-shadow/，同 id、同尺寸、同锚点
 dusk = json.load(open(os.path.join(ROOT, 'art', 'recipes', 'town-dusk.json')))
 shadow = json.load(open(os.path.join(ROOT, 'art', 'recipes', 'town-shadow.json')))
@@ -86,7 +107,7 @@ cat['shadows'] = {'dir': 'town-shadow', 'ids': sorted(r['id'] for r in shadow['i
                   'note': '物件落在地上的影子：同 id、同尺寸、同锚点，单色；在地面和毛边之后、边和物件之前，按这个透明度贴'}
 cat['lights']['note'] = '傍晚和夜里贴：地面之上、物件之下，加亮叠（lighter）一层，透明度 0.4 左右；pool 按物件的 light 档（s/m/l）贴在它的格心，window/door 贴在亮窗、开着的门那条边所在的格'
 # 自己发光的东西带多大的光圈
-for name, size in {'lamp': 'm', 'forge': 's', 'altar': 's'}.items():
+for name, size in {'lamp': 'm', 'forge': 's', 'altar': 's', 'fireplace': 's', 'candlestand': 's'}.items():
     cat['objects'][name]['light'] = size
 for name in cat['mounts']:
     if name == 'torch':
