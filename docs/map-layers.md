@@ -28,7 +28,7 @@
 |---|---|
 | `floor` | `{ "legend": { "g": "floor-grass", … }, "rows": [ … ] }`，每格一个字。上面表里的“地面”层；改名是因为视图里 `ground` 已经是“空地/墙/入口”。 |
 | `edges` | `[{ "at": [x, y], "side": "n"/"w", "style": "timber", "kind": "wall"/"win"/"flower"/"door"/"jail" }]` |
-| `objects` | `[{ "id": "keg", "at": [x, y], "face": "n", "off": [0, 0] }]`。`id` 是 `engine/content/props.json` 的 id（不带 `prop-`），画图用 `prop-<id>`；`props.json` 还给文字版的字，名字在 `prop.<id>.name`。 |
+| `objects` | `[{ "id": "keg", "at": [x, y], "face": "n", "off": [0, 0] }]`。`id` 是 `engine/content/props.json` 的 id（不带 `prop-`），画图用 `prop-<id>`；`props.json` 还给文字版的字、占几格（`size`，和素材目录的 `size_cells` 一致，`face: "y"` 时对调），名字在 `prop.<id>.name`。大件占的每一格都算它的格子，载入时查出界和重叠。视图的物件多带一个 `size`（已对调）。 |
 | `mounts` | `[{ "id": "torch", "at": [x, y], "side": "n"/"w" }]`，画图用 `mount-<id>-<n|w>`。 |
 | `border` | 圈数。 |
 
