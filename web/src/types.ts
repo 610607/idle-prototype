@@ -1177,6 +1177,8 @@ export interface SkirmishView {
   mounts?: { id: string; at: [number, number]; side: 'n' | 'w' }[];
   /** 地图外画几圈只看不进的景。 */
   border?: number;
+  /** 每格在哪间房：0 是屋外，1、2……是被边围起来的屋子。 */
+  room?: number[];
   at: number | null;
   steps: number;
   entrances: { cell: number; label: string }[];
