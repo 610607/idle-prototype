@@ -1333,8 +1333,8 @@ fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize) {
     // 看见的人记下这件事，和它让谁有了、没了哪个标签，谁被押走了（一件事几句话）。
     let mut facts: Vec<Fact> = Vec::new();
     let mut say = |sk: &mut Skirmish, s: Statement, holds: bool| {
-        let what = sk.claims.id(s);
-        facts.push(Fact { what, holds });
+        let (what, about) = sk.claims.said(&content().claims, s);
+        facts.push(Fact { what, about, holds });
     };
     say(
         sk,

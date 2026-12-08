@@ -437,7 +437,7 @@ fn guards_hear_of_a_theft_and_go_after_the_thief() {
         before.claims.find(&said).is_some_and(|what| {
             lore.knows(
                 idle_engine::kernel::cols::Row(guard as u32),
-                idle_engine::rules::lore::Said { what, holds: true },
+                idle_engine::rules::lore::Said::plain(what, true),
             )
             .is_some()
         })
