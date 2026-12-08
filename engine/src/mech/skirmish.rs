@@ -2252,6 +2252,8 @@ pub fn plan(
     for (i, &c) in path.iter().enumerate() {
         out.path.push(c);
         sk.at = Some(c);
+        // 和真走（[`Walk::enter`]）一样每一格算一步：慢的组、反应的先后、碰面的时刻都按步数。
+        sk.steps += 1;
         if !engage(state, map, &sk, c).is_empty() {
             out.fight_at = Some(i);
         } else {
