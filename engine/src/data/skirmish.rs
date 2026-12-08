@@ -239,6 +239,11 @@ pub struct PlaceDef {
     pub tag: Tag,
     pub at: [i32; 2],
     pub to: [i32; 2],
+    /// 画法：墙的样式和地板（美术 `wall-<样式>-*`、`floor-<地板>`），只给网页画图用。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub floor: Option<String>,
 }
 
 impl PlaceDef {

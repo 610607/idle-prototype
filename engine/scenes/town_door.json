@@ -1,0 +1,24 @@
+{
+  "_doc": "小镇（扩大后 32×24、26 人）：小队站在小镇入口，看居民按时段走动、互动；网页巡检和试玩用。",
+  "map": "world",
+  "elapsed_secs": 1500,
+  "doctrines": [
+    "plating",
+    "etch"
+  ],
+  "resources": {
+    "scrap": 160,
+    "parts": 24,
+    "intel": 30,
+    "medicine": 60,
+    "potion": 3,
+    "flashbang": 1,
+    "decoy": 1,
+    "poison": 1
+  },
+  "reveal_all": true,
+  "mission": {
+    "at": "D12",
+    "potions": 3
+  }
+}

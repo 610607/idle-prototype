@@ -1687,6 +1687,11 @@ pub struct SkirmishPlace {
     pub tag: refs::Ref,
     pub at: [i32; 2],
     pub to: [i32; 2],
+    /// 墙的样式、地板（美术 `wall-<样式>-*`、`floor-<地板>`）；露天的地点没有墙。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wall: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub floor: Option<String>,
 }
 
 /// 一种地形带的标签和它自己的参数。
@@ -2062,6 +2067,8 @@ pub fn skirmish_view(
                 tag: refs::tag(state, p.tag),
                 at: p.at,
                 to: p.to,
+                wall: p.wall.clone(),
+                floor: p.floor.clone(),
             })
             .collect(),
         entrances: map.entrances().into_iter().map(cell).collect(),

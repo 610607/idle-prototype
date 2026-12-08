@@ -1164,7 +1164,7 @@ export interface SkirmishView {
   /** 现在是一天里的哪一段（白天、傍晚、夜里，已经翻好）；没有日夜的地图不写。 */
   part?: string;
   /** 地图上的地点（酒馆、集市、住处……）：长方形 `[x, y]`，两个角都算。 */
-  places?: { tag: Ref; at: [number, number]; to: [number, number] }[];
+  places?: { tag: Ref; at: [number, number]; to: [number, number]; wall?: string; floor?: string }[];
   at: number | null;
   steps: number;
   entrances: { cell: number; label: string }[];

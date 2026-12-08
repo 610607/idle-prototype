@@ -363,6 +363,7 @@ const FILES: &[(&str, &str)] = &[
     ),
     ("street_door", include_str!("../../scenes/street_door.json")),
     ("tower_squad", include_str!("../../scenes/tower_squad.json")),
+    ("town_door", include_str!("../../scenes/town_door.json")),
     (
         "workshop_stock",
         include_str!("../../scenes/workshop_stock.json"),
