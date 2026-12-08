@@ -1,0 +1,14 @@
+{
+  "grammar": {
+    "has": [
+      { "role": "s", "fill": "noun", "needed": true },
+      { "role": "o", "fill": "sign", "needed": true }
+    ],
+    "left": [{ "role": "s", "fill": "noun", "needed": true }],
+    "met": [
+      { "role": "s", "fill": "noun", "needed": true },
+      { "role": "o", "fill": "noun", "needed": true },
+      { "role": "by", "fill": "n", "needed": true }
+    ]
+  }
+}
