@@ -30,6 +30,7 @@ export function SkirmishBoard({
   route,
   marks,
   rooms,
+  floats,
 }: {
   sk: SkirmishView;
   /** 小队画在哪一格（走路的动画里一格一格变）；没进门时没有。 */
@@ -45,6 +46,8 @@ export function SkirmishBoard({
   marks?: SkirmishView['marks'];
   /** 据点里盖好的屋子占的格子（地上铺一层底色）。 */
   rooms?: Set<number>;
+  /** 从棋子上往上飘的字（得到、失去标签，掉血）：`id` 每条不同，放完由调用的地方拿掉。 */
+  floats?: { id: number; cell: number; text: string; tone?: string }[];
 }) {
   useArt();
   const svgRef = useRef<SVGSVGElement>(null);
@@ -156,8 +159,6 @@ export function SkirmishBoard({
               // 地形（积水、毒雾、废墟）叠在格子上，和格子同尺寸、同锚点。
               const ter = sk.terrain?.[c];
               const ov = ter ? slab({ base: 'ov-' + ter }) : null;
-              const grp = sk.groups.findIndex((x) => x.alive && x.cell === c);
-              const foe = grp >= 0 ? sk.groups[grp]!.foes[0] : undefined;
               return (
                 <g key={c}>
                   {s ? (
@@ -184,7 +185,17 @@ export function SkirmishBoard({
                     .map((m) => (
                       <BoardIcon key={m.item} id={resIcon(m.item)} x={cx} y={m.until ? cy - 4 : cy - 12} size={m.until ? 20 : 34} />
                     ))}
-                  {foe ? <EnemyPiece icon={foe.icon ?? ''} bust={enemyBust(foe.id)} cx={cx} cy={cy} /> : null}
+                </g>
+              );
+            })}
+            {/* 各组一枚棋子，单独一层（不被墙压住），换格时和小队一样滑过去；按组的下标排，不跟着换先后 */}
+            {sk.groups.map((x, k) => {
+              const foe = x.foes[0];
+              if (!x.alive || !foe) return null;
+              const [cx, cy] = iso(x.cell);
+              return (
+                <g key={'p' + k} className="sk-piece" style={{ transform: `translate(${cx}px, ${cy}px)`, transition: glide }}>
+                  <EnemyPiece icon={foe.icon ?? ''} bust={enemyBust(foe.id)} cx={0} cy={0} />
                 </g>
               );
             })}
@@ -206,13 +217,27 @@ export function SkirmishBoard({
                   ));
                 })
               : null}
-            {/* 组号最后画，不被前面的墙挡住 */}
+            {/* 组号、名字最后画，不被前面的墙挡住。镇上的人写名字（缩得很小时只写点中的和挨着小队的），敌人写组号 */}
             {sk.groups.map((x, k) => {
               if (!x.alive) return null;
               const [cx, cy] = iso(x.cell);
-              return (
+              const named = !x.foe && !!x.name;
+              if (named && z < 1 && selected !== x.cell && !x.beside) return null;
+              return named ? (
+                <text key={'n' + k} className={'sk-name' + (selected === x.cell ? ' on' : '')} x={cx} y={cy - 34}>
+                  {x.name}
+                </text>
+              ) : (
                 <text key={'n' + k} className="sk-badge" x={cx + 9} y={cy - 30}>
                   {k + 1}
+                </text>
+              );
+            })}
+            {floats?.map((f) => {
+              const [cx, cy] = iso(f.cell);
+              return (
+                <text key={f.id} className={'sk-float ' + (f.tone ?? '')} x={cx} y={cy - 44}>
+                  {f.text}
                 </text>
               );
             })}
