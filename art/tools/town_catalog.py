@@ -11,7 +11,7 @@ ids = [r['id'] for r in rec['items']]
 size = {r['id']: r.get('size', rec['defaults']['size']) for r in rec['items']}
 ANCHOR = {(74, 84): [37, 55], (74, 110): [37, 81], (138, 100): [69, 71], (24, 24): [12, 24]}
 
-cat = {'cell': {'size': [74, 84], 'anchor': [37, 55], 'note': '边、柱子、挂件都是这个尺寸和锚点'}, 'ground': {}, 'edges': {}, 'posts': {}, 'mounts': {}, 'objects': {}, 'emotes': {}}
+cat = {'cell': {'size': [74, 84], 'anchor': [37, 55], 'note': '边、柱子、挂件都是这个尺寸和锚点；地面按 (x, y) 散列在 variants 里挑；边的 inside 是看得见那面在屋里时用的（没有就用 full）'}, 'ground': {}, 'edges': {}, 'posts': {}, 'mounts': {}, 'objects': {}, 'emotes': {}}
 
 
 def img(i):
@@ -20,14 +20,16 @@ def img(i):
 
 
 for i in ids:
-    if i.startswith('floor-'):
-        cat['ground'][i] = img(i)
+    if m := re.fullmatch(r'(floor-.+?)(-[23])?', i):
+        g = cat['ground'].setdefault(m[1], {'variants': []})
+        g['variants'].append(i)
+        g.update({k: v for k, v in img(i).items() if k != 'img'})
     elif m := re.fullmatch(r'wall-(.+)-post(-low)?', i):
         cat['posts'].setdefault(m[1], {})['low' if m[2] else 'full'] = i
-    elif m := re.fullmatch(r'(wall|door)-(.+)-([nw])(-win|-flower)?(-low)?', i):
+    elif m := re.fullmatch(r'(wall|door)-(.+)-([nw])(-win|-flower)?(-low|-in)?', i):
         kind = 'door' if m[1] == 'door' else {None: 'wall', '-win': 'win', '-flower': 'flower'}[m[4]]
         e = cat['edges'].setdefault(m[2], {}).setdefault(kind, {})
-        e.setdefault(m[3], {})['low' if m[5] else 'full'] = i
+        e.setdefault(m[3], {})[{None: 'full', '-low': 'low', '-in': 'inside'}[m[5]]] = i
     elif m := re.fullmatch(r'jaildoor-([nw])(-low)?', i):
         cat['edges'].setdefault('stone', {}).setdefault('jail', {}).setdefault(m[1], {})['low' if m[2] else 'full'] = i
     elif m := re.fullmatch(r'mount-(.+)-([nw])', i):

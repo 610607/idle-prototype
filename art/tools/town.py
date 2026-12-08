@@ -100,10 +100,11 @@ def sub(shape, **k):
 
 
 # ------------------------------------------------------------------ 地板
-# 一格一块，铺满顶面（outline: sel 让相邻两块的接缝是本色的暗级，不是墨线）。1 主料
+# 一格一块，铺满顶面，不描边（不留格线，#527）。每种另出 -2、-3 两款（花纹左右、前后翻过来），网页按 (x, y) 散列挑。1 主料
 
-def floor(t=0.16):
-    return box([0, G - t, 0], [C, t, C], '1')
+def floor(t=0.02):
+    # 很薄不露侧面，四边多伸 0.6 拼起来不留缝；贴边那圈的色级由配方的 edge: flat 拉平，不出格线
+    return box([0, G - t, 0], [C + 0.6, t, C + 0.6], '1')
 
 
 put('base-floor-plank', '木地板：八条横板、错缝的板头、几个木节。1 木', [
@@ -132,7 +133,7 @@ put('base-floor-cobble', '街面卵石：小块错缝的石头。1 石', [
 put('base-floor-dirt', '泥地：压实的土，几块碎石和炭灰。1 土 2 碎石', [
     floor(),
     *[paint(ell([x, G - 0.3, z], [rx, 0.4, rz]), ['1'], s) for x, z, rx, rz, s in
-      [(-7, -6, 6, 4, -1), (8, 5, 5, 6, -1), (-4, 10, 4, 3, 1), (9, -9, 3, 3, 1)]],
+      [(-7, -6, 4, 2.5, -1), (8, 5, 3, 4, -1), (-4, 10, 2.5, 2, 1), (9, -9, 2, 2, 1)]],
     *[ell([x, G - 0.2, z], [r, 0.5, r * 0.8], '2') for x, z, r in [(-11, 3, 1.0), (3, -12, 0.8), (12, 12, 1.1), (-2, 2, 0.7)]],
 ])
 
@@ -147,9 +148,8 @@ put('base-floor-carpet', '神殿地：石板上铺一条长地毯，铜色边。
 
 put('base-floor-grass', '草地：矮草，几簇深一点的草和小白花。1 草 2 花', [
     floor(),
-    paint(box([0, G - 0.25, 0], [C + 0.1, 0.35, C + 0.1]), ['1'], -1),
     *[paint(ell([x, G - 0.3, z], [rx, 0.4, rz]), ['1'], sh) for x, z, rx, rz, sh in
-      [(-8, -7, 5, 4, -1), (7, 6, 6, 4, -1), (-5, 9, 4, 3, 1), (10, -10, 4, 3, 1), (0, 0, 3, 3, 1)]],
+      [(-8, -7, 3.5, 2.5, -1), (7, 6, 4, 2.5, -1), (-5, 9, 2.5, 2, 1), (10, -10, 2.5, 2, 1)]],
     *[cap([x, G - 0.1, z], [x + 0.3, G - 1.2, z + 0.2], 0.3, '1') for x, z in ((-12, 2), (3, -13), (12, 12), (-3, 5), (6, -3))],
     *[sph([x, G - 0.5, z], 0.5, '2') for x, z in ((-10, -12), (9, 2), (-6, 13))],
 ])
@@ -160,6 +160,29 @@ put('base-floor-path', '土路：压实的黄土，两道车辙和碎石。1 土
     *[paint(ell([x, G - 0.3, z], [rx, 0.4, rz]), ['1'], 1) for x, z, rx, rz in ((-8, 0, 4, 2.5), (9, 11, 3, 2))],
     *[ell([x, G - 0.2, z], [r, 0.5, r * 0.8], '2') for x, z, r in ((-12, -10, 0.9), (4, 2, 0.7), (11, -3, 0.8), (-2, 13, 0.7))],
 ])
+
+def flip(shapes, ax):
+    """把一组形体沿 x（ax=0）或 z（ax=2）翻过来：花纹换个位置，接缝仍对齐格边。"""
+    out = []
+    for sh in shapes:
+        t = json.loads(json.dumps(sh))
+        for key in ('box', 'sphere', 'ellipsoid', 'cylinder', 'octa'):
+            if key in t:
+                t[key][ax] = -t[key][ax]
+        if 'capsule' in t:
+            for q in t['capsule']:
+                q[ax] = -q[ax]
+        if 'rot' in t:
+            t['rot'][1] = -t['rot'][1]
+        out.append(t)
+    return out
+
+
+for f in ['plank', 'flag', 'cobble', 'dirt', 'carpet', 'grass', 'path']:
+    base = parts[f'base-floor-{f}']
+    put(f'base-floor-{f}-2', base['note'].split('：')[0] + '第 2 款（左右翻）', flip(base['shapes'], 0))
+    put(f'base-floor-{f}-3', base['note'].split('：')[0] + '第 3 款（前后翻）', flip(base['shapes'], 2))
+
 
 # ------------------------------------------------------------------ 墙（放在格子边上）
 # 学 Elin / Project Zomboid：墙不占格子，放在格子的边上。每格只管自己的两条后边：
@@ -266,6 +289,15 @@ def flowers_n():
     ]
 
 
+def lining_n():
+    """朝屋里那面的内衬：浅灰泥墙面、下半截木护墙板和一道压条。4 灰泥 5 护墙板"""
+    return [
+        box([0, MID, FACE + 0.08], [C, H / 2, 0.12], '4'),
+        box([0, G - H * 0.2, FACE + 0.2], [C, H * 0.2, 0.2], '5'),
+        box([0, G - H * 0.4, FACE + 0.3], [C, 0.4, 0.3], '5'),
+    ]
+
+
 def post_n(st):
     h = T / 2
     return [
@@ -324,6 +356,9 @@ for st, note in STYLES.items():
     for side, (nm, where) in EDGE.items():
         put(f'body-wall-{st}-{side}', f'{note}的{nm}（{where}）。1 墙面 2 墙脚 3 木件/压顶', edge(side, wall_n(st)))
         put(f'body-wall-{st}-{side}-win', f'{note}的{nm}，开一扇亮窗（{where}）。1 墙面 2 墙脚 3 木件/压顶', edge(side, [*wall_n(st), *window_n()]))
+        if st != 'timber':
+            put(f'body-wall-{st}-{side}-in', f'{note}的{nm}，朝屋里那面刷灰泥、下半截木护墙板（墙看得见的那面在屋里时用）。1 墙面 2 墙脚 3 木件 4 灰泥 5 护墙板', edge(side, [*wall_n(st), *lining_n()]))
+            put(f'body-wall-{st}-{side}-win-in', f'{note}的{nm}，开窗，朝屋里那面刷灰泥加护墙板。1 墙面 2 墙脚 3 木件 4 灰泥 5 护墙板', edge(side, [*wall_n(st), *lining_n(), *window_n()]))
         put(f'body-wall-{st}-{side}-low', f'{note}的{nm}矮墙：只剩墙根，小队进屋后房间前边换成它。1 墙面 2 墙脚 3 木件/压顶', edge(side, low(wall_n(st)) + lowcap(-C, C)))
         put(f'body-door-{st}-{side}', f'{note}的{nm}上开门：两头墙垛、门框、门楣、一扇往 +y/+x 开着的门板。1 墙面 2 墙脚 3 木件', edge(side, door_n(st)))
         put(f'body-door-{st}-{side}-low', f'{note}的{nm}门的矮墙档：两头墙根、门槛。1 墙面 2 墙脚 3 木件', edge(side, door_low_n(st)))

@@ -8,11 +8,15 @@
    37,
    55
   ],
-  "note": "边、柱子、挂件都是这个尺寸和锚点"
+  "note": "边、柱子、挂件都是这个尺寸和锚点；地面按 (x, y) 散列在 variants 里挑；边的 inside 是看得见那面在屋里时用的（没有就用 full）"
  },
  "ground": {
   "floor-plank": {
-   "img": "floor-plank",
+   "variants": [
+    "floor-plank",
+    "floor-plank-2",
+    "floor-plank-3"
+   ],
    "size": [
     74,
     84
@@ -23,7 +27,11 @@
    ]
   },
   "floor-flag": {
-   "img": "floor-flag",
+   "variants": [
+    "floor-flag",
+    "floor-flag-2",
+    "floor-flag-3"
+   ],
    "size": [
     74,
     84
@@ -34,7 +42,11 @@
    ]
   },
   "floor-cobble": {
-   "img": "floor-cobble",
+   "variants": [
+    "floor-cobble",
+    "floor-cobble-2",
+    "floor-cobble-3"
+   ],
    "size": [
     74,
     84
@@ -45,7 +57,11 @@
    ]
   },
   "floor-dirt": {
-   "img": "floor-dirt",
+   "variants": [
+    "floor-dirt",
+    "floor-dirt-2",
+    "floor-dirt-3"
+   ],
    "size": [
     74,
     84
@@ -56,7 +72,11 @@
    ]
   },
   "floor-carpet": {
-   "img": "floor-carpet",
+   "variants": [
+    "floor-carpet",
+    "floor-carpet-2",
+    "floor-carpet-3"
+   ],
    "size": [
     74,
     84
@@ -67,7 +87,11 @@
    ]
   },
   "floor-grass": {
-   "img": "floor-grass",
+   "variants": [
+    "floor-grass",
+    "floor-grass-2",
+    "floor-grass-3"
+   ],
    "size": [
     74,
     84
@@ -78,7 +102,11 @@
    ]
   },
   "floor-path": {
-   "img": "floor-path",
+   "variants": [
+    "floor-path",
+    "floor-path-2",
+    "floor-path-3"
+   ],
    "size": [
     74,
     84
@@ -126,20 +154,24 @@
    "wall": {
     "n": {
      "full": "wall-brick-n",
+     "inside": "wall-brick-n-in",
      "low": "wall-brick-n-low"
     },
     "w": {
      "full": "wall-brick-w",
+     "inside": "wall-brick-w-in",
      "low": "wall-brick-w-low"
     }
    },
    "win": {
     "n": {
      "full": "wall-brick-n-win",
+     "inside": "wall-brick-n-win-in",
      "low": "wall-brick-n-low"
     },
     "w": {
      "full": "wall-brick-w-win",
+     "inside": "wall-brick-w-win-in",
      "low": "wall-brick-w-low"
     }
    },
@@ -158,20 +190,24 @@
    "wall": {
     "n": {
      "full": "wall-stone-n",
+     "inside": "wall-stone-n-in",
      "low": "wall-stone-n-low"
     },
     "w": {
      "full": "wall-stone-w",
+     "inside": "wall-stone-w-in",
      "low": "wall-stone-w-low"
     }
    },
    "win": {
     "n": {
      "full": "wall-stone-n-win",
+     "inside": "wall-stone-n-win-in",
      "low": "wall-stone-n-low"
     },
     "w": {
      "full": "wall-stone-w-win",
+     "inside": "wall-stone-w-win-in",
      "low": "wall-stone-w-low"
     }
    },
@@ -200,20 +236,24 @@
    "wall": {
     "n": {
      "full": "wall-plank-n",
+     "inside": "wall-plank-n-in",
      "low": "wall-plank-n-low"
     },
     "w": {
      "full": "wall-plank-w",
+     "inside": "wall-plank-w-in",
      "low": "wall-plank-w-low"
     }
    },
    "win": {
     "n": {
      "full": "wall-plank-n-win",
+     "inside": "wall-plank-n-win-in",
      "low": "wall-plank-n-low"
     },
     "w": {
      "full": "wall-plank-w-win",
+     "inside": "wall-plank-w-win-in",
      "low": "wall-plank-w-low"
     }
    },
