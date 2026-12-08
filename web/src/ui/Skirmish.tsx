@@ -4,7 +4,8 @@ import { Icon } from '../icons';
 import { Cost, Page, useCtx } from './common';
 import { BattleReport as BattleReportView } from './BattleReport';
 import { CharPage, OpSheet } from './Sheets';
-import { SkirmishBoard, STEP_MS } from './SkirmishBoard';
+import { type BoardFx, SkirmishBoard, STEP_MS, type Talk } from './SkirmishBoard';
+import { chatEmotes, emote } from './emotes';
 import { BEAT_MS, reducedMotion } from './Fx';
 import { ClassPortrait } from './Portrait';
 
@@ -259,15 +260,24 @@ function diffLog(prev: SkirmishView | null, next: SkirmishView, potion: string):
 const TALK_GLYPH: Record<string, string> = { met: '…', talk: '…', trade: '$', rumor: '!', doubt: '?' };
 
 /** 这一回合镇上的事，画成头顶的气泡：一件接一件冒，头一件等三拍，往后每件少半拍，最短一拍（12-06 定的连锁节奏）。 */
-function talkFx(sk: SkirmishView): { a: number; b?: number; glyph: string; reply?: string; delay: number }[] {
+function talkFx(sk: SkirmishView): Talk[] {
   const now = (sk.chatter ?? []).filter((c) => c.step === sk.steps && c.a !== undefined).slice(-TALK_MAX);
   let at = 0;
-  return now.map((c, k) => {
+  const out: Talk[] = now.map((c, k) => {
     const delay = at;
     at += Math.max(BEAT_MS, BEAT_MS * 3 - (k * BEAT_MS) / 2);
     const glyph = TALK_GLYPH[c.kind] ?? '…';
-    return { a: c.a, b: c.b, glyph, reply: c.kind === 'met' || c.kind === 'talk' ? glyph : undefined, delay };
+    const img = chatEmotes(c.row, c.kind);
+    return { a: c.a, b: c.b, glyph, reply: c.kind === 'met' || c.kind === 'talk' ? glyph : undefined, img: img.a, replyImg: img.b, delay };
   });
+  // 敌人之间这一回合打起来的：赢的那组头上冒打架泡。
+  (sk.brawls ?? [])
+    .filter((b) => b.step === sk.steps)
+    .forEach((b) => {
+      out.push({ a: b.winner, b: b.winner === b.a ? b.b : b.a, glyph: '!', img: emote('fight'), delay: at });
+      at += BEAT_MS * 2;
+    });
+  return out;
 }
 /** 说完话以后变了什么：他的话带来的标签得失（谁 +某某），和同一回合由它引起的事（连锁），一行一件，最多三行。 */
 function talkResults(sk: SkirmishView, from: number): string[] {
@@ -289,6 +299,21 @@ function talkResults(sk: SkirmishView, from: number): string[] {
 
 /** 一回合最多画几件（多了满屏都是气泡）。 */
 const TALK_MAX = 6;
+/** 键盘走一格：按键 → 格子的 x、y 怎么变。 */
+const KEY_STEP: Record<string, [number, number]> = {
+  ArrowUp: [0, -1],
+  w: [0, -1],
+  ArrowRight: [1, 0],
+  d: [1, 0],
+  ArrowDown: [0, 1],
+  s: [0, 1],
+  ArrowLeft: [-1, 0],
+  a: [-1, 0],
+};
+/** 气泡冒出来要多久（和 style.css 的 sk-pop 一致）。 */
+const POP_MS = 240;
+/** 开打、扔东西的演出留多久（毫秒）。 */
+const FX_MS = 1100;
 
 /** 标签按组分栏（身份、职业、心情……各占一行，组名在前）；没有组的放最后一行。组的先后照第一次出现的先后。 */
 function TagGroups({ tags }: { tags: Ref[] }) {
@@ -390,7 +415,7 @@ function tripSum(trip: Trip | undefined, end: SkirmishView, log: LogLine[]): Tri
 }
 
 /** 走路的动画：从哪一张局面开始画（走之前的），走过的格子，现在到第几格，在第几格停下开打。 */
-type Walking = { sk: SkirmishView; path: number[]; k: number; fightAt?: number; clash: boolean; report?: BattleReport; title?: string; foes?: number[][] };
+type Walking = { sk: SkirmishView; path: number[]; k: number; fightAt?: number; clash: boolean; report?: BattleReport; title?: string; step: number; foes?: number[][] };
 /** 打过的仗的战报（按这一趟和第几步记，消息记录里“回看”用；只留最近几场）。 */
 const fights = new Map<string, BattleReport>();
 function keepFight(id: string, step: number, r: BattleReport) {
@@ -453,6 +478,47 @@ export function SkirmishScreen() {
   const [walking, setWalking] = useState<Walking | null>(null);
   const [auto, setAuto] = useState(false);
   const [overlay, setOverlay] = useState<Overlay | null>(null);
+  // 小仗在地图上打完：底下出结果条（打赢打输、谁掉了血），“重播”才开战报页。
+  const [clashRes, setClashRes] = useState<{ report: BattleReport; title: string; step: number } | null>(null);
+  // 地图上的演出（开打的尘土、扔出去的道具），放完拿掉。
+  const [boardFx, setBoardFx] = useState<BoardFx[]>([]);
+  const fxId = useRef(0);
+  const addFx = (f: Omit<BoardFx, 'key'>) => {
+    if (reducedMotion()) return;
+    const key = ++fxId.current;
+    setBoardFx((xs) => [...xs, { ...f, key }]);
+    window.setTimeout(() => setBoardFx((xs) => xs.filter((x) => x.key !== key)), FX_MS);
+  };
+  // 一回合的连锁气泡正在一件件冒时点了地图：一下全冒出来（记着是哪一回合）。
+  const [fxDone, setFxDone] = useState(-1);
+  // 这一回合的连锁气泡还在一件件冒（第几回合；冒完是 -1）：这时点地图只是让它们一下冒完，不走路。
+  const [chainOn, setChainOn] = useState(-1);
+  // 键盘：方向键或 WASD 走一格，空格待机，回车按主键，Esc 收起（处理函数每次画的时候换成最新的）。
+  const onKey = useRef<((e: KeyboardEvent) => void) | null>(null);
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.ctrlKey || e.metaKey || e.altKey || (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      onKey.current?.(e);
+    };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, []);
+  useEffect(() => {
+    if (!live) return;
+    const last = Math.max(0, ...talkFx(live).map((x) => x.delay));
+    if (last <= 0 || reducedMotion()) return;
+    setChainOn(live.steps);
+    const id = window.setTimeout(() => setChainOn(-1), last + POP_MS);
+    return () => window.clearTimeout(id);
+  }, [live?.steps]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** 开打：在地图上冒尘土，底下出结果条；这一仗打完这一趟就结束了（局面里没有小地图）时照旧开战报页。 */
+  const clash = (report: BattleReport, title: string, step: number, cell: number | null) => {
+    if (auto) return;
+    if (cell !== null) addFx({ kind: 'burst', cell });
+    setSel(null);
+    setClashRes({ report, title, step });
+  };
   // 从棋子上飘起来的字（标签得失、掉血），放完拿掉。
   const [floats, setFloats] = useState<{ id: number; cell: number; text: string; tone?: string }[]>([]);
   const floatId = useRef(0);
@@ -473,6 +539,8 @@ export function SkirmishScreen() {
         // 镇上的事带着自己的回合，按回合排好，最后一行总是最近的事。
         l.sort((a, b) => (a.step ?? 0) - (b.step ?? 0));
         l.splice(0, Math.max(0, l.length - LOG_KEEP));
+        // 结果条写的是记录里的行：记下了就再画一次
+        if (clashRes) bump((n) => n + 1);
       }
       if (p && p.id === id && p.sk !== live) {
         const add = floatsOf(p.sk, live).map((f) => ({ ...f, id: ++floatId.current }));
@@ -519,13 +587,11 @@ export function SkirmishScreen() {
     const last = walking.k >= walking.path.length - 1;
     const atFight = walking.fightAt === walking.k;
     const wait = atFight && !walking.clash ? STEP_MS : atFight ? 600 : STEP_MS;
-    if (atFight && walking.clash && walking.report && !auto) {
-      setOverlay({ kind: 'fight', report: walking.report, title: walking.title ?? '' });
-      setWalking(null);
-      return;
-    }
     const id = window.setTimeout(() => {
-      if (atFight && !walking.clash) setWalking({ ...walking, clash: true });
+      if (atFight && !walking.clash) {
+        setWalking({ ...walking, clash: true });
+        if (walking.report) clash(walking.report, walking.title ?? '', walking.step, walking.path[walking.k]!);
+      }
       else if (last) setWalking(null);
       else setWalking({ ...walking, k: walking.k + 1 });
     }, wait);
@@ -590,7 +656,12 @@ export function SkirmishScreen() {
     return (
       <>
         {end}
-        {overlay && overlay.kind === 'fight' && end ? <FightPage o={overlay} onClose={() => setOverlay(null)} /> : null}
+        {overlay && overlay.kind === 'fight' && end ? (
+          <FightPage o={overlay} onClose={() => setOverlay(null)} />
+        ) : clashRes && end ? (
+          // 这一仗打完这一趟就结束了：地图没了，结果条放不下，照旧开战报页
+          <FightPage o={clashRes} onClose={() => setClashRes(null)} />
+        ) : null}
       </>
     );
   }
@@ -626,8 +697,10 @@ export function SkirmishScreen() {
     if (!run(entrance >= 0 ? { cmd: 'mission_enter', entrance } : { cmd: 'mission_walk', cell })) return false;
     const title = fight ? t('errands.sk.fight_title', { step: fight.step, at: fight.label }) : undefined;
     if (fight && report) keepFight(id, fight.step, report);
-    if (p && p.ok && p.path.length && !reducedMotion()) setWalking({ sk: live, path: p.path, k: 0, fightAt: p.fight_at, clash: false, report, title, foes: p.foes });
-    else if (report && title && !auto) setOverlay({ kind: 'fight', report, title });
+    setClashRes(null);
+    setFxDone(-1);
+    if (p && p.ok && p.path.length && !reducedMotion()) setWalking({ sk: live, path: p.path, k: 0, fightAt: p.fight_at, clash: false, report, title, step: fight?.step ?? 0, foes: p.foes });
+    else if (report && title && fight) clash(report, title, fight.step, p?.path[p.fight_at ?? p.path.length - 1] ?? cell);
     return true;
   };
   const aimKit = aim ? sk.kit?.find((k) => k.id === aim) : undefined;
@@ -654,7 +727,10 @@ export function SkirmishScreen() {
     }
     if (aimKit) {
       if (!inReach(c)) return;
-      if (run({ cmd: 'mission_use', item: aimKit.id, cell: c })) setAim(null);
+      const from = sk.at;
+      if (!run({ cmd: 'mission_use', item: aimKit.id, cell: c })) return;
+      setAim(null);
+      if (from !== null) addFx({ kind: 'throw', cell: c, from, icon: resIcon(aimKit.id) });
       return;
     }
     setSheet(null);
@@ -680,18 +756,19 @@ export function SkirmishScreen() {
     const id = on.id + (on.sweep ?? '');
     const report = game.waitFights()[0];
     const step = (live?.steps ?? 0) + 1;
+    setClashRes(null);
     if (!run({ cmd: 'mission_wait' })) return;
     if (report?.log?.length) {
       const title = t('errands.sk.fight_title', { step, at: cellLabel(sk, sk.at ?? 0) });
       keepFight(id, step, report);
-      if (!auto) setOverlay({ kind: 'fight', report, title });
+      clash(report, title, step, sk.at);
     }
   };
   moves.current = { go, wait };
   // 走路时点一下地图：直接到位；路上要打的仗照旧开战报。
   const skipWalk = () => {
     if (!walking) return;
-    if (walking.fightAt !== undefined && walking.report && !auto) setOverlay({ kind: 'fight', report: walking.report, title: walking.title ?? '' });
+    if (walking.fightAt !== undefined && walking.report) clash(walking.report, walking.title ?? '', walking.step, walking.path[walking.fightAt] ?? null);
     setWalking(null);
   };
   const leave = () => {
@@ -704,7 +781,50 @@ export function SkirmishScreen() {
     setItem(null);
     setSheet(sheet === s ? null : s);
   };
+  onKey.current = (e) => {
+    if (e.key === 'Escape') {
+      if (overlay) setOverlay(null);
+      else if (more) setMore(false);
+      else if (sheet) setSheet(null);
+      else if (aim || placing) (setAim(null), setPlacing(null));
+      else if (clashRes) setClashRes(null);
+      else if (heard) setHeard(null);
+      else setSel(null);
+      return;
+    }
+    if (overlay || sheet || busy || auto || aim || placing) return;
+    if (e.key === 'Enter') {
+      if (sel?.kind === 'group' && mainAct.current) mainAct.current();
+      else if (sel?.kind === 'group' && sk.groups[sel.k]?.approach) go(sk.groups[sel.k]!.approach!.cell);
+      else if (sel?.kind === 'cell') go(sel.cell);
+      else if (sel?.kind === 'door') go(sk.entrances[sel.k]!.cell);
+      else return;
+      e.preventDefault();
+      return;
+    }
+    if (!entered || at === null) return;
+    if (e.key === ' ') {
+      e.preventDefault();
+      if (!e.repeat) wait();
+      return;
+    }
+    // 斜视角：上 = 往右上一格（y−1），右 = 右下（x+1），下 = 左下（y+1），左 = 左上（x−1）
+    const d = KEY_STEP[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+    if (!d) return;
+    e.preventDefault();
+    const [x, y] = [(at % sk.w) + d[0], Math.floor(at / sk.w) + d[1]];
+    if (x < 0 || y < 0 || x >= sk.w || y >= sk.h) return;
+    const c = y * sk.w + x;
+    if (sk.ground[c] === 'wall') return;
+    const g = groupAt(c);
+    if (g >= 0) return setSel({ kind: 'group', k: g });
+    go(c);
+  };
   const lines = logOf(on.id + (on.sweep ?? ''));
+  const chaining = chainOn === sk.steps && fxDone !== sk.steps;
+  // 结果条上的几行：这一仗那一回合的事（不算走路、待机、镇上的闲话）。
+  const clashLines = clashRes ? lines.filter((l) => l.step === clashRes.step && !l.minor && !l.chat) : [];
+  const talks = talkFx(sk).map((x) => (fxDone === sk.steps ? { ...x, delay: 0 } : x));
   // 教人怎么点的话（顶上“这里的人不会攻击你们……”、底栏“点击格子查看路线……”）只在头一回走动之前写。
   if (sk.steps >= 2) {
     markHint('idle');
@@ -1288,8 +1408,9 @@ export function SkirmishScreen() {
         canTap={(c) => !busy && (!entered ? sk.ground[c] === 'entrance' : true)}
         route={route}
         floats={floats}
-        talks={talkFx(sk)}
-        onSkip={walking && !walking.clash ? skipWalk : undefined}
+        talks={talks}
+        fx={boardFx}
+        onSkip={walking && !walking.clash ? skipWalk : chaining ? () => setFxDone(sk.steps) : undefined}
         waitKey={entered && !busy && !auto && sk.groups.some((g) => g.alive && g.act) ? { label: t('errands.sk.wait_hold'), tap: wait, hold: () => setHolding({ step: sk.steps }), release: () => setHolding(null) } : undefined}
       />
       <div className="pills">
@@ -1326,7 +1447,23 @@ export function SkirmishScreen() {
             </div>
           </MoreSheet>
         ) : null}
-        {bar?.talk && !more ? (
+        {clashRes && !sel && !sheet ? (
+          // 小仗打完：结果条（第一行打赢打输，下面谁掉了血、谁倒下），“重播”开战报页
+          <div className={'actionbar sk-actionbar sk-result ' + (clashLines[0]?.tone ?? '')}>
+            <div className="bar-text">
+              <div className="bar-main">
+                <span className="bar-title">{clashLines[0]?.text ?? clashRes.title}</span>
+              </div>
+              {clashLines.length > 1 ? <div className="bar-sub">{clashLines.slice(1).map((l) => l.text).join(t('errands.sk.result_sep'))}</div> : null}
+            </div>
+            <Button small onClick={() => setOverlay({ kind: 'fight', report: clashRes.report, title: clashRes.title })}>
+              {t('errands.sk.replay')}
+            </Button>
+            <Button small variant="ghost" onClick={() => setClashRes(null)}>
+              {t('errands.sk.fight_done')}
+            </Button>
+          </div>
+        ) : bar?.talk && !more ? (
           <button type="button" className="actionbar sk-talk" onClick={() => setHeard(null)} aria-label={t('errands.sk.talk_next')}>
             <span className="sk-talk-face">{bar.talk.face}</span>
             <span className="sk-talk-text">
