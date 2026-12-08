@@ -16,6 +16,21 @@ import { reducedMotion } from './Fx';
 
 /** 墙比地面高多少（地图像素）。 */
 const WALL_RISE = 12;
+/** 头顶的小气泡：一个字（… ? ! $），底下一个小尖。 */
+function Bubble({ x, y, glyph }: { x: number; y: number; glyph: string }) {
+  return (
+    <g className="sk-bubble">
+      <rect x={x - 10} y={y - 15} width={20} height={15} rx={3} />
+      <path d={`M${x - 3} ${y}l3 4l3 -4z`} />
+      <text x={x} y={y - 4}>
+        {glyph}
+      </text>
+    </g>
+  );
+}
+
+/** 按住待机键多久算“按住”（毫秒）。 */
+const HOLD_MS = 450;
 /** 小队走一格的时间（毫秒），和 Skirmish.tsx 播走路的节拍一致。 */
 export const STEP_MS = 160;
 
@@ -31,6 +46,9 @@ export function SkirmishBoard({
   marks,
   rooms,
   floats,
+  onSkip,
+  waitKey,
+  talks,
 }: {
   sk: SkirmishView;
   /** 小队画在哪一格（走路的动画里一格一格变）；没进门时没有。 */
@@ -48,6 +66,12 @@ export function SkirmishBoard({
   rooms?: Set<number>;
   /** 从棋子上往上飘的字（得到、失去标签，掉血）：`id` 每条不同，放完由调用的地方拿掉。 */
   floats?: { id: number; cell: number; text: string; tone?: string }[];
+  /** 这一回合镇上的事：发起的组 `a` 和对象 `b` 头上各冒一个气泡（`glyph`），中间一条虚线；按 `delay` 一件一件冒（连锁）。到下一回合就没了。 */
+  talks?: { a: number; b?: number; glyph: string; reply?: string; delay: number }[];
+  /** 小队走路时点地图：跳过动画，直接到位。 */
+  onSkip?: () => void;
+  /** 缩放键下面的待机键：点一下等一回合，按住连续等（`hold` 开始、`release` 松手）。 */
+  waitKey?: { label: string; tap: () => void; hold: () => void; release: () => void };
 }) {
   useArt();
   const svgRef = useRef<SVGSVGElement>(null);
@@ -114,7 +138,9 @@ export function SkirmishBoard({
   const [W, H] = [dev(vb.w * z), dev(vb.h * z)];
   const order = sk.ground.map((_, c) => c).sort((a, b) => a % sk.w + Math.floor(a / sk.w) - (b % sk.w + Math.floor(b / sk.w)) || a - b);
   const leader = sk.party.find((p) => !p.down) ?? sk.party[0];
+  const held = useRef<{ timer: number; fired: boolean } | null>(null);
   const tap = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (onSkip) return onSkip();
     const m = svgRef.current?.getScreenCTM();
     if (!m) return;
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
@@ -233,6 +259,20 @@ export function SkirmishBoard({
                 </text>
               );
             })}
+            {talks?.map((c, i) => {
+              const ga = sk.groups[c.a];
+              if (!ga?.alive) return null;
+              const gb = c.b !== undefined ? sk.groups[c.b] : undefined;
+              const [ax, ay] = iso(ga.cell);
+              const [bx, by] = gb?.alive ? iso(gb.cell) : [ax, ay];
+              return (
+                <g key={'t' + i} className="sk-talkfx" style={{ animationDelay: `${c.delay}ms` }}>
+                  {gb?.alive && gb.cell !== ga.cell ? <line className="sk-talkline" x1={ax} y1={ay - 24} x2={bx} y2={by - 24} /> : null}
+                  <Bubble x={ax} y={ay - 46} glyph={c.glyph} />
+                  {gb?.alive && c.reply ? <Bubble x={bx} y={by - 46} glyph={c.reply} /> : null}
+                </g>
+              );
+            })}
             {floats?.map((f) => {
               const [cx, cy] = iso(f.cell);
               return (
@@ -251,6 +291,41 @@ export function SkirmishBoard({
         <button type="button" onClick={() => zoomTo(stepZoom(zoomRef.current, -1))} disabled={zoom <= zoomLevels()[0]!} aria-label={t('board.zoom.out')} title={t('board.zoom.out')}>
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="M2 6h10v2H2z" fill="currentColor" /></svg>
         </button>
+        {waitKey ? (
+          <button
+            type="button"
+            className="sk-wait"
+            aria-label={waitKey.label}
+            title={waitKey.label}
+            onPointerDown={() => {
+              const h = { fired: false, timer: 0 };
+              h.timer = window.setTimeout(() => {
+                h.fired = true;
+                waitKey.hold();
+              }, HOLD_MS);
+              held.current = h;
+            }}
+            onPointerUp={() => {
+              const h = held.current;
+              held.current = null;
+              if (!h) return;
+              window.clearTimeout(h.timer);
+              if (h.fired) waitKey.release();
+              else waitKey.tap();
+            }}
+            onPointerLeave={() => {
+              const h = held.current;
+              held.current = null;
+              if (!h) return;
+              window.clearTimeout(h.timer);
+              if (h.fired) waitKey.release();
+            }}
+          >
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+              <path d="M3 1h8v2H9v2l-1 2 1 2v2h2v2H3v-2h2V9l1-2-1-2V3H3z" fill="currentColor" />
+            </svg>
+          </button>
+        ) : null}
       </div>
     </div>
   );
