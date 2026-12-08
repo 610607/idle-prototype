@@ -1782,6 +1782,36 @@ pub struct SkirmishWare {
 pub struct SkirmishChat {
     pub step: u32,
     pub text: String,
+    /// 种类：`met`（两组碰面，反应表“挨着”的行）、`talk`、`trade`、`rumor`（和小队）、`doubt`（改不改主意）。
+    pub kind: &'static str,
+    /// 碰面那一行的 id（`reactions.json`）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub row: Option<String>,
+    /// 发起的组（碰面带 `a` 的那组；说话、交易、传话、起疑是那一组）。
+    pub a: u16,
+    /// 对象组（碰面带 `b` 的那组）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub b: Option<u16>,
+    /// 在哪一格。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub at: Option<Cell>,
+    /// 由第几件引起（`chatter` 下标，连锁）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cause: Option<u32>,
+    /// 这件事改了什么：谁得到、去掉哪个标签。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub changes: Vec<SkirmishChange>,
+    /// 被押走、离开的组。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub left: Vec<u16>,
+}
+
+/// 一件事里一个标签的变化：第 `who` 组得到（`gain`）或去掉 `tag`。
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishChange {
+    pub who: u16,
+    pub tag: Ref,
+    pub gain: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -2099,10 +2129,7 @@ pub fn skirmish_view(
         chatter: sk
             .chatter
             .iter()
-            .map(|c| SkirmishChat {
-                step: c.step,
-                text: crate::mech::skirmish::chat_text(map, &sk.claims, c),
-            })
+            .map(|c| skirmish_chat(state, map, sk, c))
             .collect(),
         last_fight: sk.fights.last().map(|f| SkirmishFight {
             label: g.label(f.at),
@@ -3171,4 +3198,63 @@ pub fn char_sheet(def: &str) -> Option<CharSheet> {
         reads,
         writes,
     })
+}
+
+/// 一件镇上的事给网页的样子：句子加结构（种类、谁和谁、在哪、起因、改了什么）。
+fn skirmish_chat(
+    state: &GameState,
+    map: &crate::data::skirmish::SkirmishDef,
+    sk: &crate::mech::state::Skirmish,
+    c: &crate::mech::state::Chat,
+) -> SkirmishChat {
+    use crate::mech::state::ChatKind;
+    let text = crate::mech::skirmish::chat_text(map, &sk.claims, c);
+    let mut out = SkirmishChat {
+        step: c.step,
+        text,
+        kind: "met",
+        row: None,
+        a: 0,
+        b: None,
+        at: c.at,
+        cause: c.cause,
+        changes: Vec::new(),
+        left: Vec::new(),
+    };
+    match &c.what {
+        ChatKind::Mingle { rule, a, b } => {
+            out.a = *a;
+            out.b = Some(*b);
+            if let Some(m) = content().town.mingle.get(*rule as usize) {
+                out.row = Some(m.id.clone());
+                for (who, gets, loses, leaves) in [
+                    (*a, &m.a_gets, &m.a_loses, m.a_leaves),
+                    (*b, &m.b_gets, &m.b_loses, m.b_leaves),
+                ] {
+                    for &t in gets {
+                        out.changes.push(SkirmishChange {
+                            who,
+                            tag: refs::tag(state, t),
+                            gain: true,
+                        });
+                    }
+                    for &t in loses {
+                        out.changes.push(SkirmishChange {
+                            who,
+                            tag: refs::tag(state, t),
+                            gain: false,
+                        });
+                    }
+                    if leaves {
+                        out.left.push(who);
+                    }
+                }
+            }
+        }
+        ChatKind::Talk { group, .. } => (out.kind, out.a) = ("talk", *group),
+        ChatKind::Trade { group, .. } => (out.kind, out.a) = ("trade", *group),
+        ChatKind::Rumor { group, .. } => (out.kind, out.a) = ("rumor", *group),
+        ChatKind::Doubt { group, .. } => (out.kind, out.a) = ("doubt", *group),
+    }
+    out
 }

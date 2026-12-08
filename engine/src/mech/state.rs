@@ -772,6 +772,10 @@ pub struct Skirmish {
     /// 这一趟镇上发生的事，按先后（存 key 和组号，不存句子）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub chatter: Vec<Chat>,
+    /// 谁的哪个标签是哪件事给的（组号、标签、`chatter` 下标）：后来的事因为这个标签发生时，
+    /// 起因记它（量连锁有多长）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gave: Vec<(u16, crate::data::Tag, u32)>,
     /// 见闻里说的话（`data::grammar::claim` 的陈述），编号就是见闻里的 `Said::what`。
     #[serde(default, skip_serializing_if = "Claims::is_empty")]
     pub claims: Claims,
@@ -904,6 +908,12 @@ impl Crew {
 pub struct Chat {
     pub step: u32,
     pub what: ChatKind,
+    /// 起因：因为哪件事（`chatter` 下标）给的标签才发生的；没有可追的起因是 `None`。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cause: Option<u32>,
+    /// 在哪一格发生（碰面的是带 `a` 的那组站的格子；和小队说话、交易不写）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<Cell>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

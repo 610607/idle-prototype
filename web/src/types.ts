@@ -1215,7 +1215,7 @@ export interface SkirmishView {
   loot?: Resources;
   last_fight?: { label: string; step: number; groups: number; won: boolean };
   /** 这一趟镇上发生的事（人和人的互动、说的话、交易），已经写成句子。 */
-  chatter?: { step: number; text: string }[];
+  chatter?: SkirmishChat[];
   /** 据点里盖好的屋子：占的格子、屋里的家具（营地道具 id）。 */
   shells?: { id: string; name: string; cells: number[]; label: string; furniture: string[] }[];
   /** 据点能盖的屋子：占几格、花多少、家里的钱够不够；每样家具摆进去每小时入账多少。 */
@@ -1224,6 +1224,25 @@ export interface SkirmishView {
   yields?: Resources;
   /** 小队的远程打几格（没人会远程不写）。 */
   reach?: number;
+}
+
+/** 镇上的一件事：句子加结构（`kind` 是 met/talk/trade/rumor/doubt；`cause` 是由第几件引起，连锁）。 */
+export interface SkirmishChat {
+  step: number;
+  text: string;
+  kind: 'met' | 'talk' | 'trade' | 'rumor' | 'doubt';
+  /** 碰面那一行的 id（`reactions.json`）。 */
+  row?: string;
+  /** 发起的组；碰面时是带 `a` 的那组。 */
+  a: number;
+  /** 对象组（碰面）。 */
+  b?: number;
+  at?: number;
+  cause?: number;
+  /** 谁得到（`gain`）、去掉哪个标签。 */
+  changes?: { who: number; tag: Ref; gain: boolean }[];
+  /** 被押走、离开的组。 */
+  left?: number[];
 }
 
 /** 店里的一样货：卖（`sells`）的花家里的钱，收（`buys`）的从这一趟的战利品里卖。 */
