@@ -105,7 +105,7 @@ export function BattleReport({ report, at }: { report: Report; at?: number }) {
     <div className="split">
       <div className="col" style={{ gap: 12 }}>
         <div className="row wrap" style={{ gap: 12 }}>
-          <h3 className={outcomeTone} style={{ fontSize: 20 }}>{OUTCOME_NAMES[report.outcome]}</h3>
+          <OutcomeBanner outcome={report.outcome} tone={outcomeTone} />
           <span className="small muted">
             {t('report.summary', { cleared: report.waves_cleared, total: report.total_waves, rounds: report.rounds, yield: Math.round(report.yield_bp / 100) })}
           </span>
@@ -327,6 +327,25 @@ function ReactionLine({ reactions }: { reactions: [string, number][] }) {
       {reactions.map(([id, n]) => (
         <ReactionChip key={id} term={'reaction.' + id} name={name(id)} n={n} known={rows.get(id)?.known ?? true} second={!!rows.get(id)?.by} />
       ))}
+    </div>
+  );
+}
+
+/** 胜负横幅：一条带子砸下来，赢了金色加一道反光、星星往外迸，输了红色晃两下（设计者 12-08：“胜”字换掉，要有动感）。 */
+function OutcomeBanner({ outcome, tone }: { outcome: string; tone: 'good' | 'bad' }) {
+  const word = outcome === 'victory' ? t('report.banner.victory') : OUTCOME_NAMES[outcome];
+  return (
+    <div className={'ob-banner ' + tone + (outcome === 'victory' ? ' win' : '')} role="status">
+      {outcome === 'victory' ? (
+        <span className="ob-stars" aria-hidden>
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <i key={i} style={{ '--a': `${i * 60}deg` } as React.CSSProperties}>
+              <Icon id="star" size={14} />
+            </i>
+          ))}
+        </span>
+      ) : null}
+      <span className="ob-word">{word}</span>
     </div>
   );
 }

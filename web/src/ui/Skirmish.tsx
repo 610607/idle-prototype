@@ -478,6 +478,9 @@ export function SkirmishScreen() {
   const [item, setItem] = useState<number | null>(null);
   // 选了一件投掷道具：在地图上点目标格（投掷距离内的格子描边）。
   const [aim, setAim] = useState<string | null>(null);
+  // 投掷先点一格看落点管多大一片（描出来），再点同一格才扔。
+  const [aimAt, setAimAt] = useState<number | null>(null);
+  useEffect(() => setAimAt(null), [aim]);
   // 据点里选了一种屋子：在地图上点左上角那一格（放得下的格子描边）。
   const [placing, setPlacing] = useState<string | null>(null);
   const [walking, setWalking] = useState<Walking | null>(null);
@@ -679,10 +682,11 @@ export function SkirmishScreen() {
   const busy = walking !== null;
   const at = walking ? walking.path[walking.k]! : sk.at;
   const entered = at !== null;
-  const alive = sk.groups.filter((g) => g.alive);
   const dist = (a: number, b: number) => Math.abs((a % sk.w) - (b % sk.w)) + Math.abs(Math.floor(a / sk.w) - Math.floor(b / sk.w));
   // 警戒范围和远程射程罩着的格子（射程还要看中间有没有墙，这里只按距离标）。
-  const watched = (c: number) => alive.some((g) => dist(c, g.cell) <= Math.max(g.alert, g.reach ?? 0));
+  // 平时不画（设计者 12-08：满地红块太乱），点开某一组才画它的；路线预演照旧会写在哪停下开打。
+  const eye = sel?.kind === 'group' && sk.groups[sel.k]?.alive ? sk.groups[sel.k]! : null;
+  const watched = (c: number) => !!eye && dist(c, eye.cell) <= Math.max(eye.alert, eye.reach ?? 0);
   const groupAt = (c: number) => sk.groups.findIndex((g) => g.alive && g.cell === c);
   // 路线预演：点的格子，或点中那一组的“挨着它”的格子。
   const goal = busy || !sel ? null : sel.kind === 'cell' ? sel.cell : sel.kind === 'group' ? (sk.groups[sel.k]?.approach?.cell ?? null) : null;
@@ -737,7 +741,8 @@ export function SkirmishScreen() {
       return;
     }
     if (aimKit) {
-      if (!inReach(c)) return void flash(c, t('errands.sk.too_far'));
+      if (!inReach(c)) return void (sk.ground[c] !== 'wall' && flash(c, t('errands.sk.too_far')));
+      if (aimAt !== c) return setAimAt(c);
       const from = sk.at;
       if (!run({ cmd: 'mission_use', item: aimKit.id, cell: c })) return;
       setAim(null);
@@ -931,7 +936,13 @@ export function SkirmishScreen() {
       <div className="stack" style={{ gap: 8 }}>
         <span className="small">{t('errands.kit.aim', { name: resName(aimKit.id), n: aimKit.reach })}</span>
         <span className="small muted">{kitText(aimKit)}</span>
+        {aimAt !== null ? <span className="small">{t(aimKit.area ? 'errands.kit.aim_area' : 'errands.kit.aim_here', { n: aimKit.area ?? 0, at: cellLabel(sk, aimAt) })}</span> : null}
         <div className="sk-btns">
+          {aimAt !== null ? (
+            <Button variant="primary" onClick={() => click(aimAt)}>
+              {t('errands.kit.throw')}
+            </Button>
+          ) : null}
           <Button onClick={() => setAim(null)}>
             {t('errands.sk.cancel')}
           </Button>
@@ -1133,29 +1144,10 @@ export function SkirmishScreen() {
     const toward = g.approach && entered ? game.previewWalk(g.approach.cell) : null;
     card = (
       <div className="stack" style={{ gap: 8 }}>
-        <div className="row wrap small" style={{ gap: 4, alignItems: 'center' }}>
-          <strong>{t('errands.map.group', { n: sel.k + 1 })}</strong>
-          <span className="muted">{t('errands.sk.foes_n', { n: g.foes.length })}</span>
-        </div>
-        <div className="stack sk-foes" style={{ gap: 4 }}>
+        {/* 和队伍页同一种列表：每人一行（头像、名字、生命条、攻击），点一行开人物页 */}
+        <div className="list sk-foes">
           {g.foes.map((r, i) => (
-            <div key={i} className="row small" style={{ gap: 6, alignItems: 'center' }}>
-              <RefChip r={r} />
-              {g.defs.length === g.foes.length ? (
-                <button className="btn small" aria-label={t('term.char_page')} onClick={() => setOverlay({ kind: 'char', def: g.defs[i]! })}>
-                  <Icon id="roster" size={16} />
-                </button>
-              ) : null}
-              {g.stats?.[i] ? (
-                <span className="muted">
-                  {g.stats[i]!.hp <= 0
-                    ? t('errands.sk.foe_gone')
-                    : g.stats[i]!.hp < g.stats[i]!.max
-                      ? t('errands.sk.foe_stats_hurt', { hp: g.stats[i]!.hp, max: g.stats[i]!.max, atk: g.stats[i]!.atk })
-                      : t('errands.sk.foe_stats', { hp: g.stats[i]!.hp, atk: g.stats[i]!.atk })}
-                </span>
-              ) : null}
-            </div>
+            <FoeRow key={i} r={r} stat={g.stats?.[i]} onClick={g.defs.length === g.foes.length ? () => setOverlay({ kind: 'char', def: g.defs[i]! }) : undefined} />
           ))}
         </div>
         {g.reach ? <span className="small bad">{t('errands.sk.reach', { n: g.reach })}</span> : null}
@@ -1414,6 +1406,10 @@ export function SkirmishScreen() {
         onCell={click}
         watched={watched}
         target={aimKit ? new Set(sk.ground.map((_, c) => c).filter(inReach)) : plan ? new Set(sk.ground.map((_, c) => c).filter(fits)) : new Set()}
+        areas={[
+          ...(aimKit && aimAt !== null ? [{ cell: aimAt, n: aimKit.area ?? 0, aim: true }] : []),
+          ...(sk.marks ?? []).filter((m) => m.until && m.area).map((m) => ({ cell: m.cell, n: m.area!, aim: false })),
+        ]}
         rooms={roomCells}
         marks={sk.marks}
         selected={walking?.clash ? (walking.path[walking.k] ?? null) : sel?.kind === 'group' ? sk.groups[sel.k]!.cell : sel?.kind === 'door' ? sk.entrances[sel.k]!.cell : null}
@@ -1624,6 +1620,34 @@ function PartyPage({ sk, onOpen }: { sk: SkirmishView; onOpen: (op: number) => v
           ))}
         </div>
     </Section>
+  );
+}
+
+/** 敌人一行：和队伍页的人物行一样（头像、名字、生命条），多写攻击；点开人物页。 */
+function FoeRow({ r, stat, onClick }: { r: Ref; stat?: { hp: number; max: number; atk: number }; onClick?: () => void }) {
+  const gone = !!stat && stat.hp <= 0;
+  const pct = stat ? Math.round((Math.max(0, stat.hp) * 100) / Math.max(1, stat.max)) : 100;
+  const tone = gone || pct < 30 ? 'bad' : pct < 60 ? 'warn' : 'good';
+  return (
+    <ListButton onClick={onClick} disabled={!onClick}>
+      <div className="op-avatar">
+        <Icon id={r.icon ?? ''} size={32} />
+      </div>
+      <div className="grow">
+        <div className="row wrap" style={{ gap: 6, alignItems: 'center' }}>
+          <RefChip r={r} />
+          {stat && !gone ? <span className="small muted">{t('errands.sk.foe_atk', { atk: stat.atk })}</span> : null}
+        </div>
+        {stat ? (
+          <div className={'hp ' + tone + (gone ? ' down' : '')}>
+            <span className="hp-bar">
+              <i style={{ width: `${pct}%` }} />
+            </span>
+            <span className="hp-label">{gone ? t('errands.sk.foe_gone') : t('panels.hp.now', { hp: stat.hp, max: stat.max })}</span>
+          </div>
+        ) : null}
+      </div>
+    </ListButton>
   );
 }
 
