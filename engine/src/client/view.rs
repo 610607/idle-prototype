@@ -1587,6 +1587,9 @@ pub struct SkirmishView {
     /// 现在是一天里的哪一段（`town.json` 的 `parts`，名字已经翻好）；没有日夜的地图没有。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub part: Option<String>,
+    /// 这一段的 id（`day`、`evening`、`night`），网页按它换傍晚的图、点灯。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub part_id: Option<String>,
     /// 地图上的地点（酒馆、集市、住处……）：长方形，两个角都算在里面。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub places: Vec<SkirmishPlace>,
@@ -2100,6 +2103,11 @@ pub fn skirmish_view(
         at: sk.at,
         steps: sk.steps,
         part: crate::mech::skirmish::day_part(map, sk),
+        part_id: if map.places.is_empty() {
+            None
+        } else {
+            content().town.part(sk.steps).map(|p| p.id.clone())
+        },
         places: map
             .places
             .iter()

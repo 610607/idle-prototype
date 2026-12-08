@@ -6,7 +6,16 @@ import catalog from '../assets/town/catalog.json';
 import { SX, SY } from './iso';
 
 const urls = import.meta.glob('../assets/town/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const duskUrls = import.meta.glob('../assets/town-dusk/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const shadowUrls = import.meta.glob('../assets/town-shadow/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const art = (id: string): string | undefined => urls[`../assets/town/${id}.png`];
+/** 傍晚版（美术 #530，同尺寸同锚点）；没有就用白天那张。 */
+const artAt = (id: string, dusk?: boolean): string | undefined => (dusk && duskUrls[`../assets/town-dusk/${id}.png`]) || art(id);
+
+/** 怎么画这一遍：傍晚换 town-dusk 的图，光圈里（`lit` 里的格 "x,y"）的东西照旧用白天的。 */
+export type Paint = { dusk: boolean; lit: Set<string> };
+const DAY: Paint = { dusk: false, lit: new Set() };
+const duskAt = (p: Paint, x: number, y: number) => p.dusk && !p.lit.has(`${x},${y}`);
 
 type Spot = { size: number[]; anchor: number[] };
 const CELL: Spot = catalog.cell;
@@ -15,8 +24,8 @@ const OBJECTS = catalog.objects as unknown as Record<string, { cells: number; fa
 export const isoXY = (x: number, y: number): [number, number] => [(x - y) * SX, (x + y) * SY];
 
 /** 一张图放在格心 (cx, cy)：按锚点摆。 */
-function Img({ id, cx, cy, spot = CELL, dim }: { id: string; cx: number; cy: number; spot?: Spot; dim?: number }) {
-  const url = art(id);
+function Img({ id, cx, cy, spot = CELL, dim, dusk }: { id: string; cx: number; cy: number; spot?: Spot; dim?: number; dusk?: boolean }) {
+  const url = artAt(id, dusk);
   if (!url) return null;
   return (
     <image
@@ -73,12 +82,13 @@ export function fringesAt(ground: (x: number, y: number) => string | undefined, 
 }
 
 /** 地板图（铺在石板上）。外圈 `dim` 越往外越暗。 */
-export function Floor({ id, x, y, dim, fringe }: { id: string; x: number; y: number; dim?: number; fringe?: string[] }) {
+export function Floor({ id, x, y, dim, fringe, paint = DAY }: { id: string; x: number; y: number; dim?: number; fringe?: string[]; paint?: Paint }) {
   const [cx, cy] = isoXY(x, y);
+  const dusk = duskAt(paint, x, y);
   return (
     <>
-      <Img id={floorId(id, x, y)} cx={cx} cy={cy} dim={dim} />
-      {fringe?.map((f) => <Img key={f} id={f} cx={cx} cy={cy} dim={dim} />)}
+      <Img id={floorId(id, x, y)} cx={cx} cy={cy} dim={dim} dusk={dusk} />
+      {fringe?.map((f) => <Img key={f} id={f} cx={cx} cy={cy} dim={dim} dusk={dusk} />)}
     </>
   );
 }
@@ -106,7 +116,7 @@ export const ringDim = (r: number) => Math.min(0.8, r * 0.18);
 /**
  * 边、柱子、挂件、物件、外圈的景，按 (x + y, x, 层) 排好。`low` 是要画矮墙的那间房（0 = 没有）。
  */
-export function townItems(sk: SkirmishView, low: number): Item[] {
+export function townItems(sk: SkirmishView, low: number, paint: Paint = DAY): Item[] {
   const { w, h } = sk;
   const room = (x: number, y: number) => (x >= 0 && y >= 0 && x < w && y < h ? (sk.room?.[y * w + x] ?? 0) : 0);
   const edges = new Map<string, NonNullable<SkirmishView['edges']>[number]>();
@@ -142,7 +152,7 @@ export function townItems(sk: SkirmishView, low: number): Item[] {
       // 看得见的那面在屋里（这一格是室内）：有 inside 图就用（美术 #533）
       else if ((e.kind === 'wall' || e.kind === 'win') && room(x, y) > 0 && art(id + '-in')) id += '-in';
       if (!art(id) && e.kind === 'flower') id = `wall-${st}-${side}-win`;
-      parts.push(<Img key={side} id={id} cx={cx} cy={cy} />);
+      parts.push(<Img key={side} id={id} cx={cx} cy={cy} dusk={duskAt(paint, x, y)} />);
     }
     // 柱子画在这一格西北角那一点：碰到它的四条边（本格 n、w，西邻 n，北邻 w）里有门、牢门就画；
     // 否则有边、又不是一条直墙从中间穿过（拐角、T 字、尽头）才画（docs/map-layers.md）
@@ -153,7 +163,7 @@ export function townItems(sk: SkirmishView, low: number): Item[] {
     const doorish = touch.some((e) => e && (e.kind === 'door' || e.kind === 'jail'));
     if (any && (doorish || !straight)) {
       const lo = front(x, y, 'n') || front(x, y, 'w') || front(x - 1, y, 'n') || front(x, y - 1, 'w');
-      parts.push(<Img key="post" id={`wall-${any.style}-post${lo ? '-low' : ''}`} cx={cx} cy={cy} />);
+      parts.push(<Img key="post" id={`wall-${any.style}-post${lo ? '-low' : ''}`} cx={cx} cy={cy} dusk={duskAt(paint, x, y)} />);
     }
     if (parts.length) push(x, y, 0, 'e' + k, <g>{parts}</g>);
   }
@@ -161,34 +171,31 @@ export function townItems(sk: SkirmishView, low: number): Item[] {
     const [x, y] = m.at;
     if (front(x, y, m.side)) continue; // 墙矮了，挂在上面的不画
     const [cx, cy] = isoXY(x, y);
-    push(x, y, 1, `m${x},${y},${m.side}`, <Img id={`mount-${m.id}-${m.side}`} cx={cx} cy={cy} />);
+    push(x, y, 1, `m${x},${y},${m.side}`, <Img id={`mount-${m.id}-${m.side}`} cx={cx} cy={cy} dusk={duskAt(paint, x, y)} />);
   }
-  // 物件：两格的（床、摊位）两格各记一条，合成一张，按靠前那格排
-  const at = new Map<string, string>();
-  for (const o of sk.objects ?? []) at.set(`${o.at[0]},${o.at[1]}`, o.id);
-  const done = new Set<string>();
-  for (const o of sk.objects ?? []) {
-    const [x, y] = o.at;
-    const def = OBJECTS[o.id];
-    if (!def || done.has(`${x},${y}`)) continue;
-    let [fx, fy] = [x, y];
-    let face = o.face ?? (def.hug ? 'n' : 'x');
-    if (def.cells === 2) {
-      if (at.get(`${x + 1},${y}`) === o.id) {
-        [fx, face] = [x + 1, 'x'];
-        done.add(`${x + 1},${y}`);
-      } else if (at.get(`${x},${y + 1}`) === o.id) {
-        [fy, face] = [y + 1, 'y'];
-        done.add(`${x},${y + 1}`);
-      }
+  // 物件：at 是占的格里 x、y 最小那格；大件按 slices 切成竖条，每条跟着自己那格排（docs/map-layers.md）
+  for (const p of placed(sk)) {
+    const dusk = duskAt(paint, p.x, p.y);
+    if (!p.slices) {
+      push(p.x, p.y, 2, `o${p.at[0]},${p.at[1]}`, <Img id={p.img} cx={p.cx} cy={p.cy} spot={p.spot} dusk={dusk} />);
+      continue;
     }
-    const f = def.faces[face] ?? Object.values(def.faces)[0]!;
-    const [ax, ay] = isoXY(x, y);
-    const [bx, by] = isoXY(fx, fy);
-    const off = o.off ?? [0, 0];
-    const cx = (ax + bx) / 2 + ((off[0] - off[1]) * SX) / 8;
-    const cy = (ay + by) / 2 + ((off[0] + off[1]) * SY) / 8;
-    push(fx, fy, 2, `o${x},${y}`, <Img id={f.img} cx={cx} cy={cy} spot={f} />);
+    const url = artAt(p.img, dusk);
+    if (!url) continue;
+    const [left, top] = [Math.round(p.cx - p.spot.anchor[0]!), Math.round(p.cy - p.spot.anchor[1]!)];
+    const [w, h] = [p.spot.size[0]!, p.spot.size[1]!];
+    for (const [x0, x1, [dx, dy]] of p.slices) {
+      const [sx, sy] = [p.at[0] + dx, p.at[1] + dy];
+      push(
+        sx,
+        sy,
+        2,
+        `o${p.at[0]},${p.at[1]}:${x0}`,
+        <svg x={left + x0} y={top} width={x1 - x0} height={h} viewBox={`${x0} 0 ${x1 - x0} ${h}`} overflow="hidden">
+          <image href={url} x={0} y={0} width={w} height={h} />
+        </svg>,
+      );
+    }
   }
   // 外圈的景
   const B = sk.border ?? 0;
@@ -202,7 +209,7 @@ export function townItems(sk: SkirmishView, low: number): Item[] {
       const def = OBJECTS[id.slice('prop-'.length)];
       const f = def ? Object.values(def.faces)[0]! : CELL;
       const [cx, cy] = isoXY(x, y);
-      push(x, y, 2, `s${x},${y}`, <Img id={id} cx={cx} cy={cy} spot={f} dim={ringDim(r)} />);
+      push(x, y, 2, `s${x},${y}`, <Img id={id} cx={cx} cy={cy} spot={f} dim={ringDim(r)} dusk={paint.dusk} />);
     }
   return out.sort((a, b) => a.d - b.d || a.x - b.x || a.layer - b.layer);
 }
@@ -218,4 +225,99 @@ export function occluders(items: Item[], pieces: [number, number][]): Item[] {
     const near = pieces.filter(([px, py]) => Math.abs(px - py - it.col) <= 1);
     return near.some(([px, py]) => px + py < it.d && px + py >= it.d - 3) && !near.some(([px, py]) => px + py >= it.d && px + py <= it.d + 2);
   });
+}
+
+/** 地形里有小镇图的（路灯）：在分层地图上当物件画（`prop-<地形 id>`）。 */
+export const terrainProp = (id: string | undefined) => !!id && !!OBJECTS[id];
+/** 物件清单加上当物件画的地形。 */
+function objectsOf(sk: SkirmishView): NonNullable<SkirmishView['objects']> {
+  const extra = (sk.terrain ?? []).flatMap((id, c) => (terrainProp(id) ? [{ id, name: '', at: [c % sk.w, Math.floor(c / sk.w)] as [number, number], size: [1, 1] as [number, number] }] : []));
+  return [...(sk.objects ?? []), ...extra];
+}
+
+type Face = { img: string; size_cells?: number[]; origin?: number[]; slices?: [number, number, [number, number]][] } & Spot;
+type Placed = { img: string; cx: number; cy: number; spot: Spot; at: [number, number]; x: number; y: number; light?: string; slices?: Face['slices'] };
+/** 镇上摆的物件按画面摆好：按占几格挑摆法，图的锚点对着 at + origin（单位格），按靠前那格排。 */
+function placed(sk: SkirmishView): Placed[] {
+  const out: Placed[] = [];
+  for (const o of objectsOf(sk)) {
+    const def = OBJECTS[o.id] as unknown as { hug: boolean; light?: string; faces: Record<string, Face> } | undefined;
+    if (!def) continue;
+    const size = o.size ?? [1, 1];
+    const faces = Object.entries(def.faces);
+    const fit = faces.find(([, f]) => f.size_cells?.[0] === size[0] && f.size_cells?.[1] === size[1]);
+    const face = (o.face && def.faces[o.face]) || (fit && size.join() !== '1,1' ? fit[1] : undefined) || def.faces[def.hug ? 'n' : 'x'] || faces[0]![1];
+    const [ox, oy] = face.origin ?? [0, 0];
+    const off = o.off ?? [0, 0];
+    const [bx, by] = isoXY(o.at[0] + ox!, o.at[1] + oy!);
+    out.push({
+      img: face.img,
+      cx: bx + ((off[0] - off[1]) * SX) / 8,
+      cy: by + ((off[0] + off[1]) * SY) / 8,
+      spot: face,
+      at: o.at,
+      x: o.at[0] + size[0] - 1,
+      y: o.at[1] + size[1] - 1,
+      light: def.light,
+      slices: face.slices,
+    });
+  }
+  return out;
+}
+
+const SHADOW = (catalog as unknown as { shadows?: { alpha: number } }).shadows;
+/** 地上的影子（美术 #530）：物件同锚点、半透明，贴在地面之后、边和物件之前。 */
+export function TownShadows({ sk }: { sk: SkirmishView }) {
+  return (
+    <g opacity={SHADOW?.alpha ?? 0.35}>
+      {placed(sk).map((p) => {
+        const url = shadowUrls[`../assets/town-shadow/${p.img}.png`];
+        return url ? <image key={`${p.x},${p.y}`} href={url} x={Math.round(p.cx - p.spot.anchor[0]!)} y={Math.round(p.cy - p.spot.anchor[1]!)} width={p.spot.size[0]} height={p.spot.size[1]} /> : null;
+      })}
+    </g>
+  );
+}
+
+type LightDefs = { pool: Record<string, { img: string } & Spot>; window: Record<string, { img: string } & Spot>; door: Record<string, { img: string } & Spot> };
+const LIGHTS = (catalog as unknown as { lights?: LightDefs }).lights;
+const MOUNT_LIGHT = catalog.mounts as unknown as Record<string, { light?: string }>;
+/** 光圈照到几格（曼哈顿）：小的只照自己那格。 */
+const REACH: Record<string, number> = { s: 0, m: 1, l: 2 };
+
+/** 傍晚和夜里的光：发光的物件、挂件贴光圈，亮窗贴窗光；`lit` 是光圈照到的格（这些格的东西照旧用白天的图）。 */
+export function townLights(sk: SkirmishView): { node: ReactNode; lit: Set<string> } {
+  const lit = new Set<string>();
+  const pools: { x: number; y: number; size: string; cx: number; cy: number }[] = [];
+  for (const p of placed(sk)) if (p.light) pools.push({ x: p.x, y: p.y, size: p.light, cx: p.cx, cy: p.cy });
+  for (const m of sk.mounts ?? []) {
+    const size = MOUNT_LIGHT[m.id]?.light;
+    if (!size) continue;
+    const [x, y] = m.side === 'n' ? [m.at[0], m.at[1]] : [m.at[0], m.at[1]];
+    const [cx, cy] = isoXY(x, y);
+    pools.push({ x, y, size, cx, cy });
+  }
+  for (const p of pools) {
+    const r = REACH[p.size] ?? 0;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.abs(dx) + Math.abs(dy) <= r) lit.add(`${p.x + dx},${p.y + dy}`);
+  }
+  if (!LIGHTS) return { node: null, lit };
+  const imgs: ReactNode[] = [];
+  const put = (key: string, d: ({ img: string } & Spot) | undefined, cx: number, cy: number) => {
+    const url = d && art(d.img);
+    if (url) imgs.push(<image key={key} href={url} x={Math.round(cx - d.anchor[0]!)} y={Math.round(cy - d.anchor[1]!)} width={d.size[0]} height={d.size[1]} />);
+  };
+  pools.forEach((p, i) => put('p' + i, LIGHTS.pool[p.size], p.cx, p.cy));
+  for (const e of sk.edges ?? []) {
+    if (e.kind !== 'win' && e.kind !== 'flower') continue;
+    const [cx, cy] = isoXY(e.at[0], e.at[1]);
+    put(`w${e.at[0]},${e.at[1]},${e.side}`, LIGHTS.window[e.side], cx, cy);
+  }
+  return {
+    node: (
+      <g className="sk-light" opacity={0.4} style={{ mixBlendMode: 'plus-lighter' }} pointerEvents="none">
+        {imgs}
+      </g>
+    ),
+    lit,
+  };
 }

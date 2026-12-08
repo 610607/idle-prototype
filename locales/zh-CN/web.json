@@ -993,6 +993,8 @@
   "errands.sk.watch_speed": "{n}倍",
   "errands.sk.watch_end": "不看了",
   "errands.sk.title_part": "{name}·{part}",
+  "errands.sk.purse": "身上有钱 {money}",
+  "errands.sk.purse_goods": "身上有钱 {money}，货 {goods}",
   "errands.sk.result_sep": "；",
   "errands.sk.float_gain": "+{name}",
   "errands.sk.float_lose": "−{name}",

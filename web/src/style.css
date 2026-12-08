@@ -2,6 +2,8 @@
    棋盘背景是煤黑暗场 (#13110f)，界面是暗石与羊皮纸两种表面（各带一组墨色），强调色为朱砂与骨白；
    九宫格贴图按整数像素放大，硬边、实色偏移投影，不带圆角、毛玻璃或蓝紫大色块。 */
 :root {
+  /* 小镇地图外圈和底色（美术 #533） */
+  --town-void: #24161e;
   --chip-height: 24px;
   --chip-compact-height: 22px;
   --chip-prose-gap: 4px;
@@ -2335,3 +2337,7 @@ button.sk-member:hover { background: var(--panel-2); }
 .sk-rise { transform-box: fill-box; transform-origin: 50% 100%; animation: sk-rise 0.9s ease-out both; }
 @keyframes sk-rise { 0% { transform: rotate(-90deg); opacity: 0; } 50% { transform: rotate(-30deg); opacity: 1; } 75% { transform: rotate(6deg); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .sk-rise { animation: none; } }
+/* 小镇分层地图（#534 之后）：底色同外圈的暖暗紫；白天和傍晚换图时新的一遍淡入 */
+.board-frame.sk-town { background: var(--town-void); }
+.sk-xfade { animation: sk-xfade 2s linear both; }
+@keyframes sk-xfade { from { opacity: 0; } to { opacity: 1; } }

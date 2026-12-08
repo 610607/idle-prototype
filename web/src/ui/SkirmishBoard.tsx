@@ -14,8 +14,10 @@ import { Diamond, EnemyPiece, Px } from './IsoPieces';
 import { clearRect, dev, fitZoom, stepZoom, useMapGestures, useMapPad, useMapZoom, zoomLevels } from './mapview';
 import { reducedMotion } from './Fx';
 import { emote } from './emotes';
-import { Floor, fringesAt, isoXY, occluders, ringDim, ringOf, townItems } from './townLayers';
+import { Floor, fringesAt, isoXY, occluders, ringDim, ringOf, terrainProp, townItems, townLights, TownShadows, type Paint } from './townLayers';
 
+/** 白天和傍晚的图叠化多久（毫秒，美术 #530）。 */
+const DUSK_MS = 2000;
 /** 墙比地面高多少（地图像素）。 */
 const WALL_RISE = 12;
 /** 头顶的小气泡：有表情泡的图就画图（#499，自带泡和左下角的小尖），没有就画一个字（… ? ! $），底下一个小尖。 */
@@ -102,6 +104,18 @@ export function SkirmishBoard({
   const [fallen, setFallen] = useState<{ id: string; cell: number; icon: string; def: string }[]>([]);
   // 刚醒过来的组（打倒的镇民过一阵会醒，#521）：棋子从地上立起来。
   const [risen, setRisen] = useState<Set<number>>(new Set());
+  // 时段换了：记下换之前是不是傍晚，2 秒里新旧两遍叠着画
+  const [fade, setFade] = useState<boolean | null>(null);
+  const wasDusk = useRef<boolean | null>(null);
+  const duskNow = !!sk.floor && (sk.part_id === 'evening' || sk.part_id === 'night');
+  useEffect(() => {
+    const was = wasDusk.current;
+    wasDusk.current = duskNow;
+    if (was === null || was === duskNow || reducedMotion()) return;
+    setFade(was);
+    const id = window.setTimeout(() => setFade(null), DUSK_MS);
+    return () => window.clearTimeout(id);
+  }, [duskNow]);
   useEffect(() => {
     const was = seen.current;
     seen.current = sk.groups;
@@ -270,7 +284,13 @@ export function SkirmishBoard({
   // 分层地图：小队站的那间房（没进门时是点中的人在的那间）前墙画矮的
   const layered = !!sk.floor;
   const lowRoom = sk.room ? ((at !== null ? sk.room[at] : selected != null ? sk.room[selected] : 0) ?? 0) : 0;
-  const items = layered ? townItems(sk, lowRoom) : [];
+  // 傍晚、夜里换傍晚的图、点灯（美术 #530）；换的时候新旧两遍叠 2 秒
+  const dusk = layered && (sk.part_id === 'evening' || sk.part_id === 'night');
+  const lights = dusk ? townLights(sk) : null;
+  const paint: Paint = { dusk, lit: lights?.lit ?? new Set() };
+  const items = layered ? townItems(sk, lowRoom, paint) : [];
+  const old = fade !== null ? { dusk: fade, lit: fade ? (townLights(sk).lit) : new Set<string>() } : null;
+  const oldItems = old ? townItems(sk, lowRoom, old) : [];
   const xy = (c: number): [number, number] => [c % sk.w, Math.floor(c / sk.w)];
   const pieceCells = layered ? [...sk.groups.filter((g) => g.alive).map((g) => xy(g.cell)), ...(at !== null ? [xy(at)] : []), ...fallen.map((f) => xy(f.cell))] : [];
   const front = layered ? occluders(items, pieceCells) : [];
@@ -286,8 +306,35 @@ export function SkirmishBoard({
     return sk.room?.[c] ? undefined : sk.floor?.[c];
   };
   const glide = reducedMotion() ? undefined : `transform ${STEP_MS}ms linear`;
+  /** 分层地图的地面一遍：外圈和图里的石板、地板、毛边，按 (x + y, x) 从后往前。 */
+  const floors = (p: Paint) => (
+    <>
+      {ring.map(([x, y, r]) => {
+        const [cx, cy] = isoXY(x, y);
+        const s = slab({ base: 'slab-wild', dim: 1 - ringDim(r) });
+        return (
+          <g key={`r${x},${y}`}>
+            {s ? <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} /> : null}
+            <Floor id="floor-grass" x={x} y={y} dim={ringDim(r)} fringe={fringesAt(groundAt, x, y)} paint={p} />
+          </g>
+        );
+      })}
+      {order.map((c) => {
+        const fl = sk.floor?.[c];
+        if (!fl || sk.ground[c] === 'wall') return null;
+        const [cx, cy] = iso(c);
+        const [x, y] = [c % sk.w, Math.floor(c / sk.w)];
+        return (
+          <g key={c}>
+            {wild ? <Px url={wild.url} x={cx + wild.dx} y={cy + wild.dy} w={wild.w} h={wild.h} /> : null}
+            <Floor id={fl} x={x} y={y} fringe={fringesAt(groundAt, x, y)} paint={p} />
+          </g>
+        );
+      })}
+    </>
+  );
   return (
-    <div className="board-frame">
+    <div className={'board-frame' + (layered ? ' sk-town' : '')}>
       <div className="board-scroll" data-layer="board" ref={scrollRef} style={pad ? { padding: 0 } : undefined}>
         <div className="board-world" style={{ width: W, height: H, ...(pad ? { margin: `${pad.top}px ${pad.x}px ${pad.bottom}px` } : null) }}>
           <svg
@@ -299,16 +346,8 @@ export function SkirmishBoard({
             role="img"
             aria-label={t('errands.map.board')}
           >
-            {ring.map(([x, y, r]) => {
-              const [cx, cy] = isoXY(x, y);
-              const s = slab({ base: 'slab-wild', dim: 1 - ringDim(r) });
-              return (
-                <g key={`r${x},${y}`}>
-                  {s ? <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} /> : null}
-                  <Floor id="floor-grass" x={x} y={y} dim={ringDim(r)} fringe={fringesAt(groundAt, x, y)} />
-                </g>
-              );
-            })}
+            {old ? floors(old) : null}
+            {layered ? <g className={old ? 'sk-xfade' : undefined}>{floors(paint)}</g> : null}
             {order.map((c) => {
               const g = sk.ground[c];
               const [cx, cy] = iso(c);
@@ -321,14 +360,12 @@ export function SkirmishBoard({
               );
               // 地形（积水、毒雾、废墟）叠在格子上，和格子同尺寸、同锚点。
               const ter = sk.terrain?.[c];
-              const ov = ter ? slab({ base: 'ov-' + ter }) : null;
+              const ov = ter && !(layered && terrainProp(ter)) ? slab({ base: 'ov-' + ter }) : null;
               const fl = sk.floor?.[c];
               return (
                 <g key={c}>
                   {fl && !wall ? (
                     <>
-                      {wild ? <Px url={wild.url} x={cx + wild.dx} y={cy + wild.dy} w={wild.w} h={wild.h} /> : null}
-                      <Floor id={fl} x={c % sk.w} y={Math.floor(c / sk.w)} fringe={fringesAt(groundAt, c % sk.w, Math.floor(c / sk.w))} />
                       {watched(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--danger" opacity={0.35} /> : sk.lit?.[c] ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--hazard-lit" opacity={0.2} /> : null}
                     </>
                   ) : s ? (
@@ -360,9 +397,20 @@ export function SkirmishBoard({
               );
             })}
             {/* 分层地图：格子边上的墙、挂件、家具、外圈的景，从后往前 */}
-            {items.map((it) => (
-              <g key={it.key}>{it.node}</g>
-            ))}
+            {layered ? <TownShadows sk={sk} /> : null}
+            {lights?.node}
+            {old ? (
+              <g>
+                {oldItems.map((it) => (
+                  <g key={it.key}>{it.node}</g>
+                ))}
+              </g>
+            ) : null}
+            <g className={old ? 'sk-xfade' : undefined}>
+              {items.map((it) => (
+                <g key={it.key}>{it.node}</g>
+              ))}
+            </g>
             {/* 各组一枚棋子，单独一层（不被墙压住），换格时和小队一样滑过去；按组的下标排，不跟着换先后 */}
             {sk.groups.map((x, k) => {
               const foe = x.foes[0];
