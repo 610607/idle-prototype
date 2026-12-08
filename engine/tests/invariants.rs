@@ -26,8 +26,8 @@ use idle_engine::data::Res;
 use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::battle::report::BattleReport;
 use idle_engine::mech::intent::Command;
-use idle_engine::mech::state::{Phase, TideEntry};
-use idle_engine::mech::{economy, field, scene, sim, world};
+use idle_engine::mech::state::Phase;
+use idle_engine::mech::{economy, field, scene, world};
 
 struct Rng(u64);
 impl Rng {
@@ -61,13 +61,6 @@ fn same(a: &Engine, b: &Engine, what: &str, at: &str) {
 }
 
 /// `(from, to]` 里的潮汐表条目。
-fn window(t: &[TideEntry], from: i64, to: i64) -> Vec<String> {
-    t.iter()
-        .filter(|e| e.t > from && e.t <= to)
-        .map(|e| serde_json::to_string(e).unwrap())
-        .collect()
-}
-
 /// 7. 实体表的查找表和实体一致（#41）；8. 小队里没有重复队员（#43）；9. 资源不为负。
 fn structure(e: &Engine, at: &str) {
     let cy = &e.state.cycle;
@@ -168,37 +161,8 @@ fn walk(start: &Engine, seed: u64, steps: u64, check: bool) -> (Engine, Vec<Opti
                     "推进可分段",
                     &format!("{at} dt={dt} cut={cut}"),
                 );
-                // 3. 预报一致
-                let h = e.state.cycle.pace().tide_horizon;
-                let early = sim::forecast(&e.state, h);
-                let mut later = Engine::load(&e.save()).unwrap();
-                later.advance(t + dt);
-                if later.state.cycle.phase == Phase::Active {
-                    let late = sim::forecast(&later.state, h);
-                    assert_eq!(
-                        window(&early, t + dt, t + h),
-                        window(&late, t + dt, t + h),
-                        "预报一致不成立：{at} dt={dt}"
-                    );
-                }
             }
             e.advance(t + dt);
-            if check && e.state.cycle.phase == Phase::Active {
-                // 10. 接着算的预报（引擎缓存的潮汐表，没下命令时接着上一次的副本往后算）和重新
-                // 算的一样。
-                let h = e.state.cycle.pace().tide_horizon;
-                let fresh = sim::forecast(&e.state, h);
-                let kept: Vec<String> = e
-                    .tide()
-                    .iter()
-                    .map(|x| serde_json::to_string(x).unwrap())
-                    .collect();
-                let fresh: Vec<String> = fresh
-                    .iter()
-                    .map(|x| serde_json::to_string(x).unwrap())
-                    .collect();
-                assert_eq!(kept, fresh, "接着算的预报和重新算的不一样：{at} dt={dt}");
-            }
             log.push(None);
         }
     }

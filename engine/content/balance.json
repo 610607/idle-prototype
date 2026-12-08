@@ -1,7 +1,5 @@
 {
   "board": {"w": 15, "h": 15, "hq": [7, 7]},
-  "surge_interval": 14400,
-  "surge_slots": 8,
   "warden_route_win": 34,
   "warden_patrol": 5,
   "warden_surge_loss": 25,
@@ -127,7 +125,6 @@
     "start_bonus": 6,
     "start_bonus_bp": 5000
   },
-  "tide_horizon": 43200,
   "goal_stall_secs": 60,
   "costs": { "claim_base": { "scrap": 10 }, "claim_mult_bp": 10200, "claim_ring_bp": [10000, 10000, 18000, 32400, 58320, 104976, 377914, 1360489], "build_mult_bp": 11500, "enclave_hq_bp": 1000, "enclave_gap_bp": 2500, "loot_level_bp": [10000, 10000, 18000, 32400, 58320, 104976, 188957, 340122], "output_level_bp": [10000, 10000, 18000, 32400, 58320, 104976, 188957, 340122], "storage_ring_bp": [10000, 10000, 18000, 32400, 58320, 104976, 377914, 1360489] },
   "former_bonus_bp": 2500,

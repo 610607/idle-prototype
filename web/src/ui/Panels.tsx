@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
-import type { ArmoryView, OpView, PendingView, TideView } from '../types';
+import type { ArmoryView, OpView, PendingView } from '../types';
 import { resWith } from '../resources';
-import { Bar, Cost, fastPace, fmtAgo, fmtClock, fmtIn, Rarity, Section, shows, softDisabled, TagIO, useCtx } from './common';
-import { cardRef, districtRef, opRef, RefChip, resRef, Said, TagChip, Term, TileLink, useGlossary } from './Term';
+import { Bar, Cost, fmtAgo, fmtIn, Rarity, Section, shows, softDisabled, TagIO, useCtx } from './common';
+import { cardRef, districtRef, opRef, RefChip, resRef, Said, TagChip, Term, useGlossary } from './Term';
 import { HomeErrands } from './Errands';
 import { Button, Chip, Empty, ListButton } from './kit';
 
@@ -14,94 +14,10 @@ export const PENDING_ICON: Record<string, string> = {
   claim: 'check',
   candidate: 'candidate',
   policy: 'policy',
-  defend: 'garrison',
   research: 'trait-book',
   equip: 'equip',
   alert_more: 'alert',
-  defend_more: 'garrison',
 };
-
-export function TideStrip() {
-  const { game, view, now, open, flyToTile } = useCtx();
-  const fast = fastPace(view);
-  const H = fast && view.pace ? view.pace.tide_horizon : game.balance.tide_horizon;
-  const unit = fast ? 60 : 3600;
-  const last = Math.max(1, Math.round(H / unit));
-  const W = 480;
-  const lost = view.tide.filter((e) => !e.held && !e.skipped).length;
-  const x = (tm: number) => 4 + ((tm - now) / H) * (W - 8);
-  const hours = Array.from({ length: last + 1 }, (_, k) => k);
-  const title = fast ? t('panels.tide_strip.title_min', { m: last }) : t('panels.tide_strip.title', { h: last });
-  const lanes: number[] = [];
-  const marks = view.tide
-    .filter((e) => e.t - now <= H)
-    .map((e) => {
-      const px = x(e.t);
-      let lane = 0;
-      while (lanes[lane] !== undefined && px - lanes[lane]! < 7) lane++;
-      lanes[lane] = px;
-      return { e, px, lane: Math.min(lane, 2) };
-    });
-  return (
-    <div className="tide-strip">
-      <div className="head">
-        <span className="section-badge">
-          <Icon id="tide" />
-        </span>
-        <h4>{title}</h4>
-        <span className="grow">
-          {t('panels.tide_strip.count', { n: view.tide.length })}
-          {view.tide_pending ? (
-            <span className="muted">{t('panels.tide_strip.pending')}</span>
-          ) : lost ? (
-            <b className="bad">{t('panels.tide_strip.lost', { n: lost })}</b>
-          ) : (
-            <span className="good">{t('panels.tide_strip.all_held')}</span>
-          )}
-        </span>
-        <Button variant="ghost" small onClick={() => open({ kind: 'tide' }, true)}>
-          {t('panels.tide_strip.full_table')}
-        </Button>
-      </div>
-      <svg viewBox={`0 0 ${W} 40`} preserveAspectRatio="none" role="img" aria-label={title} style={view.tide_pending ? { opacity: 0.5 } : undefined}>
-        <rect x={0} y={4} width={W} height={22} fill="var(--sunk)" />
-        {hours.map((h) => (
-          <g key={h}>
-            <rect x={x(now + h * unit) - 0.5} y={fast || h % 4 === 0 ? 4 : 20} width={1} height={fast || h % 4 === 0 ? 22 : 6} fill="var(--line)" />
-            {fast || h % 3 === 0 ? (
-              <text x={x(now + h * unit)} y={38} textAnchor={h === 0 ? 'start' : h === last ? 'end' : 'middle'}>
-                {h === 0 ? t('panels.tide_strip.now') : fast ? t('panels.tide_strip.in_min', { m: h }) : fmtClock(now + h * unit)}
-              </text>
-            ) : null}
-          </g>
-        ))}
-        {marks.map(({ e, px, lane }, k) => (
-          <g
-            key={k}
-            className="tick"
-            onClick={() => flyToTile(e.tile)}
-          >
-            <rect
-              x={px - 2.5}
-              y={6 + lane * 6.5}
-              width={5}
-              height={5.5}
-              fill={e.skipped ? 'var(--ink-3)' : e.held ? 'var(--ink-2)' : 'var(--bad)'}
-              opacity={e.skipped ? 0.5 : 1}
-            />
-            <title>
-              {t('panels.tide_strip.mark', {
-                time: fmtClock(e.t),
-                tile: e.tile_ref.name,
-                result: e.skipped ? t('panels.tide.skipped') : e.held ? t('panels.tide.held') : t('panels.tide_strip.lost_wave', { wave: String(e.lost_wave) }),
-              })}
-            </title>
-          </g>
-        ))}
-      </svg>
-    </div>
-  );
-}
 
 /** 见习任务。`undone`：只列还没做完的（挂机下拉里，做完能领的已经在上面一条条列着）。 */
 export function Apprentice({ undone }: { undone?: boolean }) {
@@ -138,7 +54,7 @@ export function Apprentice({ undone }: { undone?: boolean }) {
   );
 }
 
-export const NOW_ORDER: PendingView['kind'][] = ['alert', 'defend', 'alert_more', 'defend_more', 'claim', 'candidate', 'policy', 'research', 'equip', 'map'];
+export const NOW_ORDER: PendingView['kind'][] = ['alert', 'alert_more', 'claim', 'candidate', 'policy', 'research', 'equip', 'map'];
 const NOW_PER_KIND = 2;
 
 export function NowRow() {
@@ -149,7 +65,7 @@ export function NowRow() {
     if (p.kind === 'candidate' && p.candidate !== undefined) open({ kind: 'candidate', candidate: p.candidate }, true);
     else if (p.kind === 'policy' && p.district !== undefined) open({ kind: 'district', district: p.district }, true);
     else if (p.kind === 'research') goTab('research');
-    else if (p.kind === 'alert_more' || p.kind === 'defend_more') open({ kind: 'tide' }, true);
+    else if (p.kind === 'alert_more' && p.tiles?.length) flyToTile(p.tiles[0]!);
     else if (p.tile !== undefined) flyToTile(p.tile);
   };
   const chips: ReactNode[] = [];
@@ -333,47 +249,6 @@ export function NextUnlocks() {
         ))}
       </div>
     </Section>
-  );
-}
-
-export function TideRows({ rows }: { rows: TideView[] }) {
-  const { now, open, setFocusTile } = useCtx();
-  return (
-    <table className="tide">
-      <thead>
-        <tr>
-          <th>{t('panels.tide.col_time')}</th>
-          <th>{t('panels.tide.col_tile')}</th>
-          <th>{t('panels.tide.col_result')}</th>
-          <th>
-            <Term id="word.warden">{t('panels.tide.col_warden')}</Term>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((e, k) => (
-          <tr
-            key={k}
-            className={e.skipped ? 'skipped' : e.held ? '' : 'lost'}
-            onClick={() => {
-              setFocusTile(e.tile);
-              open({ kind: 'tile', tile: e.tile });
-            }}
-          >
-            <td className="num">
-              {fmtClock(e.t)} <span className="faint tiny">{fmtIn(e.t - now)}</span>
-            </td>
-            <td>
-              <TileLink r={e.tile_ref} tile={e.tile} />
-            </td>
-            <td>{e.skipped ? t('panels.tide.skipped') : e.held ? t('panels.tide.held') : t('panels.tide.lost_wave', { wave: String(e.lost_wave), total: e.total_waves })}</td>
-            <td className="num">
-              {e.warden_before}→{e.warden_after}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
   );
 }
 
@@ -623,15 +498,9 @@ export function DistrictsPanel() {
   );
 }
 
-/** 出门（界面结构 N1，#335）：敌袭预报和任务板；远征解锁后加远征整备。 */
+/** 出门（界面结构 N1，#335）：任务板；远征解锁后加远征整备。 */
 export function OutPanel() {
-  const { view } = useCtx();
-  return (
-    <>
-      {view.threat && view.phase === 'active' ? <TideStrip /> : null}
-      <HomeErrands />
-    </>
-  );
+  return <HomeErrands />;
 }
 
 export function HQPanel() {
@@ -640,11 +509,8 @@ export function HQPanel() {
   const org = view.org;
   // 营造·部门：部门、接下来能解锁、组织、规章（界面结构 N1，#335；原来的总部页）。特殊人物在队伍·招募，
   // 封存和军械在队伍·装备，见习任务在挂机下拉，本轮信息、记录、存档在 ⋯ 菜单，任务板在出门。
-  // 敌袭预报：有出门页时在出门页最上面（出门的人不守家），没有时在这里。
-  const out = view.phase === 'active' && !!view.missions && shows(view, 'missions');
   return (
     <>
-      {view.threat && view.phase === 'active' && !out ? <TideStrip /> : null}
       {view.phase === 'active' ? (
         <Departments />
       ) : null}

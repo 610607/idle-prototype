@@ -7,7 +7,7 @@
 //! `session` is the play-session protocol on top (docs/eval-interface.md): schedule, observation
 //! and action JSON, session directory. It reads and writes files, so it stays out of wasm.
 use crate::client::api::Engine;
-use crate::client::view::{OpView, SurgeDirection, TideView, TileView, View};
+use crate::client::view::{OpView, TileView, View};
 use crate::data::board::{self};
 use crate::data::refs::RefKind;
 use crate::data::unlocks::System;
@@ -2128,103 +2128,6 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
                     .unwrap_or_default(),
         );
     }
-    let lost: Vec<String> = TideView::attacks(&v.tide)
-        .filter(|x| !x.held)
-        .map(|x| {
-            t!(
-                "cli.board.lost_one",
-                tile = board::said(x.tile),
-                h = (x.t - v.time + 3599) / 3600,
-                wave = x.lost_wave.unwrap_or(0),
-                waves = x.total_waves,
-                before = x.warden_before,
-                after = x.warden_after
-            )
-        })
-        .collect();
-    if v.tide.is_open() && wait_unit(&v) < 3600 {
-        // A fast map (the tutorial): every tide coming, by the second, where from and how it goes.
-        let each: Vec<String> = TideView::attacks(&v.tide)
-            .take(4)
-            .map(|x| {
-                t!(
-                    "cli.board.tide_one_secs",
-                    tile = board::said(x.tile),
-                    when = clock_text((x.t - v.time).max(0)),
-                    from = board::said(x.source),
-                    result = if x.held {
-                        t!("cli.board.tide_holds")
-                    } else {
-                        t!(
-                            "cli.board.tide_falls",
-                            wave = x.lost_wave.unwrap_or(0),
-                            waves = x.total_waves,
-                            before = x.warden_before,
-                            after = x.warden_after
-                        )
-                    }
-                )
-            })
-            .collect();
-        line(
-            &mut o,
-            t!(
-                "cli.board.tide_secs",
-                span = clock_text(e.state.cycle.pace().tide_horizon),
-                n = TideView::attacks(&v.tide).count(),
-                lost = lost.len(),
-                list = if each.is_empty() {
-                    String::new()
-                } else {
-                    t!("cli.colon_list", list = each.join(&t!("cli.sep.item")))
-                }
-            ),
-        );
-    } else if v.tide.is_open() {
-        line(
-            &mut o,
-            t!(
-                "cli.board.tide",
-                h = e.state.cycle.pace().tide_horizon / 3600,
-                n = TideView::attacks(&v.tide).count(),
-                lost = lost.len(),
-                list = if lost.is_empty() {
-                    String::new()
-                } else {
-                    t!(
-                        "cli.colon_list",
-                        list = lost
-                            .into_iter()
-                            .take(8)
-                            .collect::<Vec<_>>()
-                            .join(&t!("cli.sep.item"))
-                    )
-                }
-            ),
-        );
-    }
-    // 守城时入场：接下来几次来潮打到的格子，各有哪些建筑入场。
-    if v.tide.is_open() {
-        let mut seen: Vec<Cell> = Vec::new();
-        for x in TideView::attacks(&v.tide) {
-            if seen.contains(&x.tile) || seen.len() >= 4 {
-                continue;
-            }
-            seen.push(x.tile);
-            if let Some(tv) = v.tiles.iter().find(|tv| tv.i == x.tile) {
-                if !tv.muster.is_empty() {
-                    line(
-                        &mut o,
-                        t!(
-                            "cli.board.muster",
-                            tile = board::said(x.tile),
-                            list = muster_list(&tv.muster)
-                        ),
-                    );
-                }
-            }
-        }
-    }
     if v.results.is_open() {
         line(
             &mut o,
@@ -3068,13 +2971,13 @@ fn info_text(e: &mut Engine) -> String {
     let mut tagged = g.tiles.iter().peekable();
     for tile in &v.tiles {
         if tagged.peek().is_some_and(|x| x.tile == tile.i) {
-            tile_card(&mut o, &g, tagged.next().unwrap(), Some(tile), &v.tide);
+            tile_card(&mut o, &g, tagged.next().unwrap(), Some(tile));
         } else if has_tile_defence(tile) {
             line(
                 &mut o,
                 t!("cli.term.tile_head", tile = board::label(tile.i)),
             );
-            tile_defence(&mut o, tile, &v.tide);
+            tile_defence(&mut o, tile);
         } else {
             continue;
         }
@@ -3298,33 +3201,10 @@ fn holds_line(o: &mut String, h: &[crate::client::view::HoldView]) {
 }
 
 fn has_tile_defence(tile: &TileView) -> bool {
-    tile.surge_direction.is_some() || !tile.muster.is_empty() || !tile.holds.is_empty()
+    !tile.muster.is_empty() || !tile.holds.is_empty()
 }
 
-fn tile_defence(o: &mut String, tile: &TileView, tide: &[TideView]) {
-    if let (Some(attack), Some(direction)) = (
-        TideView::attacks(tide).find(|x| x.tile == tile.i),
-        tile.surge_direction,
-    ) {
-        let key = match direction {
-            SurgeDirection::North => "cli.tide.direction.north",
-            SurgeDirection::East => "cli.tide.direction.east",
-            SurgeDirection::South => "cli.tide.direction.south",
-            SurgeDirection::West => "cli.tide.direction.west",
-            SurgeDirection::Here => "cli.tide.direction.here",
-        };
-        line(
-            o,
-            t!(
-                "cli.term.tile_surge",
-                from = board::said(attack.source),
-                side = t!(key)
-            ),
-        );
-        if tile.muster.is_empty() {
-            line(o, t!("cli.term.tile_muster_none"));
-        }
-    }
+fn tile_defence(o: &mut String, tile: &TileView) {
     if !tile.muster.is_empty() {
         line(
             o,
@@ -3341,7 +3221,6 @@ fn tile_card(
     g: &crate::client::glossary::Glossary,
     x: &crate::client::links::TileInfo,
     tile: Option<&TileView>,
-    tide: &[TideView],
 ) {
     line(o, t!("cli.term.tile_head", tile = board::label(x.tile)));
     let tags: Vec<String> = x
@@ -3380,7 +3259,7 @@ fn tile_card(
         );
     }
     if let Some(tile) = tile {
-        tile_defence(o, tile, tide);
+        tile_defence(o, tile);
     }
     if !x.can.is_empty() {
         let names: Vec<String> = x
@@ -3445,10 +3324,10 @@ fn term_text(e: &mut Engine, q: &str) -> String {
         let v = e.view();
         let tile = v.tiles.get(i as usize);
         match (g.tiles.iter().find(|x| x.tile == i), tile) {
-            (Some(x), _) => tile_card(&mut o, &g, x, tile, &v.tide),
+            (Some(x), _) => tile_card(&mut o, &g, x, tile),
             (None, Some(tile)) if has_tile_defence(tile) || !tile.matters.is_empty() => {
                 line(&mut o, t!("cli.term.tile_head", tile = board::label(i)));
-                tile_defence(&mut o, tile, &v.tide);
+                tile_defence(&mut o, tile);
             }
             (None, _) => line(&mut o, t!("cli.term.tile_none", tile = board::label(i))),
         }
@@ -3788,17 +3667,9 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
             });
         }
     }
-    // Counters the auto rule did not take (it only takes predicted wins).
     let mut hopeless = vec![];
     for x in v.tiles.iter().filter(|x| x.alert) {
-        if !crate::mech::outlook::counter_lifts(&e.state, x.i) {
-            hopeless.push(x.i);
-            continue;
-        }
-        m.push(Item {
-            label: t!("cli.menu.counter", tile = x.r#ref.name, ring = x.ring),
-            cmd: Command::Counter { tile: x.i },
-        });
+        hopeless.push(x.i);
     }
     if let Some(first) = hopeless.first() {
         let labels: Vec<String> = hopeless.iter().map(|x| board::label(*x)).collect();
@@ -3810,53 +3681,6 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
             ),
             cmd: Command::Abandon { tile: *first },
         });
-    }
-    // Garrisons for tiles the forecast says will fall.
-    let mut lost: Vec<Cell> = v
-        .tide
-        .iter()
-        .filter(|x| !x.held && !x.skipped)
-        .map(|x| x.tile)
-        .collect();
-    lost.sort();
-    lost.dedup();
-    for tile in lost.iter().take(6) {
-        let cur = v.tiles[*tile as usize].garrison;
-        let mut n = 0;
-        for o in e
-            .garrison_options(*tile)
-            .iter()
-            .filter(|o| o.held && !o.current)
-        {
-            let Some(id) = o.op else { continue };
-            let Some(op) = &o.op_ref else { continue };
-            m.push(Item {
-                label: t!(
-                    "cli.menu.garrison",
-                    tile = board::label(*tile),
-                    name = op.name,
-                    hp = o.hp_left_pct,
-                    busy = o
-                        .busy
-                        .as_ref()
-                        .map(|b| t!("cli.menu.garrison_busy", what = b))
-                        .unwrap_or_default(),
-                    replace = if cur.is_some() {
-                        t!("cli.menu.garrison_replace")
-                    } else {
-                        String::new()
-                    }
-                ),
-                cmd: Command::Garrison {
-                    op: id,
-                    tile: Some(*tile),
-                },
-            });
-            n += 1;
-            if n >= 2 {
-                break;
-            }
-        }
     }
     // Hires the player can pay for.
     let currency = Res::with(ResRole::Currency);
@@ -3899,15 +3723,13 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
             .filter_map(homes)
             .filter(|(_, idle, _, _)| *idle > 0);
         let spot = if v.bounds.is_some() {
-            // A fixed map: a defence building where the next tide comes, then the plot that used
-            // to be this building, then one whose neighbours it links with, then a home whose
+            // A fixed map: the plot that used to be this building, then one whose neighbours it links with, then a home whose
             // residents still have a roof once it is gone, then the rest.
             let def = content().facility(&f.id);
             candidates
                 .max_by_key(|(i, idle, _, d)| {
                     let x = &v.tiles[*i as usize];
                     (
-                        def.map_or(0, |def| tide_pref(e, &v, def, *i)),
                         x.former_id() == Some(f.id.as_str()),
                         def.map_or(0, |def| link_gain(e, &v, def, *i)),
                         // Not the plot that was homes before: people live there.
@@ -4831,29 +4653,6 @@ fn skirmish_items(m: &mut Vec<Item>, e: &Engine, sk: &crate::mech::skirmish::Ski
             cmd: Command::MissionWalk { cell },
         });
     }
-}
-
-/// How much a building suits a plot for the tide forecast: one that acts on the defenders near it
-/// (`defence`) wants the tile the tide comes for (2) or one within its reach (1); a defence
-/// building that only adds posts wants another plot of that tile's district (1).
-fn tide_pref(e: &Engine, v: &View, def: &crate::data::FacilityDef, tile: Cell) -> i32 {
-    let targets: Vec<Cell> = v.tide.iter().map(|x| x.tile).collect();
-    if targets.is_empty() {
-        return 0;
-    }
-    if !def.defence.is_empty() {
-        if targets.contains(&tile) {
-            return 2;
-        }
-        let near = targets
-            .iter()
-            .any(|t| board::manhattan(*t, tile) <= def.radius);
-        return near as i32;
-    }
-    let same = targets
-        .iter()
-        .any(|t| *t != tile && e.state.cycle.district_of(*t) == e.state.cycle.district_of(tile));
-    (def.kind == crate::data::FacilityKind::Defense && same) as i32
 }
 
 /// The 邻格联动 (basis points) a building of `def` would get on `tile` from what stands on its

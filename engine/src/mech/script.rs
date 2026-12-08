@@ -12,7 +12,7 @@ use crate::data::maps::{hint_key, MapDef, ScriptEntry};
 use crate::data::{condition::Condition, content};
 use crate::kernel::geom::Cell;
 use crate::mech::operative::{self, Origin};
-use crate::mech::state::{EventKind, GameState, PlannedTide, Script};
+use crate::mech::state::{EventKind, GameState, Script};
 use crate::txt;
 
 /// The script state a cycle on `map` starts with (none when the map has no script).
@@ -169,13 +169,6 @@ fn fire(state: &mut GameState, map: &MapDef, e: &ScriptEntry) {
     crate::mech::mapgen::open(&mut state.cycle, map, &e.id);
     let now = state.time;
     let s = state.cycle.script.as_mut().unwrap();
-    if let Some(td) = &g.tide {
-        s.tides.push(PlannedTide {
-            tile: td.tile,
-            at: now + td.secs,
-            every: td.secs,
-        });
-    }
     s.fired.push(e.id.clone());
     s.fired_at.push(now);
     if e.hint {
@@ -287,67 +280,6 @@ pub fn current_hint(state: &GameState) -> Option<(String, i64)> {
     let map = map_of(state)?;
     let id = s.hint.as_ref()?;
     Some((hint_key(&map.id, id), s.hint_at))
-}
-
-/// The next moment strictly after `t` a scripted 来潮 is due (`Gift::tide`).
-pub fn next_tide_after(cy: &crate::mech::state::Cycle, t: i64) -> Option<i64> {
-    cy.script
-        .as_ref()?
-        .tides
-        .iter()
-        .map(|x| x.at)
-        .filter(|at| *at > t)
-        .min()
-}
-
-/// 离线暂停时保留每场编排来潮离触发还有多久。
-pub fn pause_tides(state: &mut GameState, gap: i64) {
-    if let Some(script) = &mut state.cycle.script {
-        for tide in &mut script.tides {
-            tide.at += gap;
-        }
-    }
-}
-
-/// Scripted 来潮 due at `t` come in (tile order, after the map's own): each is fought like any
-/// surge on its tile; one held is done, one not held comes again `every` seconds later.
-pub fn tides(state: &mut GameState, calc: &crate::mech::economy::EconCalc, t: i64) {
-    let Some(s) = state.cycle.script.as_ref() else {
-        return;
-    };
-    let mut due: Vec<Cell> = s
-        .tides
-        .iter()
-        .filter(|x| x.at == t)
-        .map(|x| x.tile)
-        .collect();
-    if due.is_empty() {
-        return;
-    }
-    due.sort_unstable();
-    due.dedup();
-    for tile in due {
-        // A scripted tide teaches; it never knocks a tile into alert (a fixed map may not have
-        // counter-attacks open yet): a tile too low to take one loss is topped up first.
-        let loss = crate::data::balance().warden_surge_loss;
-        if state.cycle.is_owned(tile) && state.cycle.tile(tile).warden <= loss {
-            state.cycle.tile_mut(tile).warden = loss + 1;
-        }
-        // A tile that is not ours (given up since) takes no tide: it comes again later.
-        let held = state.cycle.is_owned(tile) && {
-            let held_before = state.cycle.stats.surges_held;
-            crate::mech::defense::resolve_surge(state, calc, tile);
-            state.cycle.stats.surges_held > held_before
-        };
-        let s = state.cycle.script.as_mut().unwrap();
-        if held {
-            s.tides.retain(|x| !(x.tile == tile && x.at == t));
-        } else {
-            for x in s.tides.iter_mut().filter(|x| x.tile == tile && x.at == t) {
-                x.at += x.every.max(1);
-            }
-        }
-    }
 }
 
 /// Whether a scripted entry has fired.

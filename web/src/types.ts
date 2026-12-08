@@ -321,8 +321,6 @@ export interface CraftsView {
 
 export type SpecialKind = 'landmark' | 'cache' | 'clue' | 'core';
 
-export type SurgeDirection = 'north' | 'east' | 'south' | 'west' | 'here';
-
 /** 不是人、能出战的我们的一样东西（能随队的建筑），引擎的 `UnitView`。 */
 export interface UnitView {
   id: number;
@@ -371,10 +369,8 @@ export interface TileView {
   natives: number;
   /** 巢穴强度 in percent (100 = as the ring says). */
   danger_pct: number;
-  next_surge?: number;
   surge_source?: number;
-  surge_direction?: SurgeDirection;
-  /** Buildings entering in the first attack from the tide forecast. */
+  /** Buildings entering when a surge hits this tile. */
   muster?: MusterView[];
   /** 守城时撑: the border tiles the building on this tile enters for when a surge hits them, and
    * the row it meets there (`muster` read the other way round; engine `HoldView`). */
@@ -582,21 +578,6 @@ export interface HoldView {
   row: DefendRowView;
 }
 
-export interface TideView {
-  /** 引用：格子；来潮从哪一格来。 */
-  tile_ref: Ref;
-  source_ref: Ref;
-  t: number;
-  tile: number;
-  held: boolean;
-  lost_wave: number | null;
-  total_waves: number;
-  warden_before: number;
-  warden_after: number;
-  source: number;
-  skipped: boolean;
-}
-
 export interface PendingView {
   /** 引用：格子、队员、候选人、街区（有哪个给哪个）。`text` 的分段。 */
   tile_ref?: Ref;
@@ -604,13 +585,13 @@ export interface PendingView {
   candidate_ref?: Ref;
   district_ref?: Ref;
   text_segs?: Seg[];
-  kind: 'map' | 'alert' | 'alert_more' | 'claim' | 'candidate' | 'policy' | 'defend' | 'defend_more' | 'research' | 'equip';
+  kind: 'map' | 'alert' | 'alert_more' | 'claim' | 'candidate' | 'policy' | 'research' | 'equip';
   text: string;
   tile?: number;
   op?: number;
   candidate?: number;
   district?: number;
-  /** 折叠行（alert_more、defend_more）：这一种的全部格子，连同另列出来的前几件。 */
+  /** 折叠行（alert_more）：这一种的全部格子，连同另列出来的前几件。 */
   tiles?: number[];
 }
 
@@ -623,7 +604,7 @@ export interface MatterView {
   squad_ref?: Ref;
   facility_ref?: Ref;
   text_segs?: Seg[];
-  kind: 'alert' | 'claim' | 'candidate' | 'policy' | 'defend' | 'research' | 'equip' | 'idle';
+  kind: 'alert' | 'claim' | 'candidate' | 'policy' | 'research' | 'equip' | 'idle';
   /** 短名（紧凑档卡片的标题）。 */
   name: string;
   level: 'urgent' | 'warn' | 'chance';
@@ -729,7 +710,6 @@ export interface View {
   power?: [number, number, number];
   /** Absent while `threat` is locked. */
   threat?: { value: number; level_bp: number; strength_bp: number; next: number };
-  self_sufficient: boolean;
   /** 这张图在运行、暂停还是逐步（引擎 `MapMode`）；运行时不写。 */
   mode?: 'running' | 'paused';
   /** 这一局在家（#263）；不是家不写。 */
@@ -756,10 +736,6 @@ export interface View {
   /** 工坊造装备、拆装备; absent while `craft` is locked. */
   crafts?: CraftsView;
   facilities?: FacilityOption[];
-  /** The 来潮 forecast. Absent in the engine's JSON while `threat` is locked; the client fills []. */
-  tide: TideView[];
-  /** 预报还在算（#354）：`tide` 是上一次的，新的分几帧算完再补一张视图。 */
-  tide_pending?: boolean;
   pending: PendingView[];
   events: GameEvent[];
   org: OrgView;
@@ -856,9 +832,6 @@ export interface Pace {
   get_up_secs: number;
   /** HP back per hour of the pace at home, in basis points of max (0: none). */
   rest_bp: number;
-  surge_interval: number;
-  surge_slots: number;
-  tide_horizon: number;
 }
 
 export interface TaskView {
@@ -1060,8 +1033,6 @@ export interface DryRun {
   shortfall?: Resources;
   irreversible: boolean;
   deltas: Delta[];
-  tide_before: TideView[];
-  tide_after: TideView[];
 }
 
 export interface GarrisonOption {
@@ -1308,8 +1279,6 @@ export interface Balance {
   bag_slots: number;
   /** 镇上一个人列出他最近知道的几件事（见闻）。 */
   lore_shown: number;
-  surge_interval: number;
-  tide_horizon: number;
   trust_policy: number;
   contiguity_trust: number;
   contiguity_output_bp: number;

@@ -5,13 +5,13 @@
 use crate::data::{balance, content};
 use crate::kernel::clock::{self, Timeline};
 use crate::kernel::rng::Rng;
-use crate::mech::defense;
+#[cfg(test)]
 use crate::mech::economy;
 use crate::mech::mapgen;
 use crate::mech::operative::{self};
 use crate::mech::registry::BEATS;
 use crate::mech::state::*;
-use crate::mech::wiring::{Beat, Frame};
+use crate::mech::wiring::Frame;
 use crate::mech::world;
 use crate::{l10n, t, txt};
 use std::collections::BTreeMap;
@@ -96,7 +96,6 @@ pub fn new_game(seed: u64, now: i64, device: &str) -> GameState {
         debug: false,
         reports: vec![],
         command_shortfall: None,
-        tide_log: None,
         trace: None,
         away: None,
         mailbox: vec![],
@@ -400,233 +399,6 @@ fn skip(state: &mut GameState, gap: i64) {
     for pause in BEATS.iter().filter_map(|beat| beat.pause) {
         pause(state, gap);
     }
-}
-
-/// 时钟：来潮。地图自己的（按格子顺序，边境在这一刻固定）和固定地图编排的，共用回城之后、来潮之前
-/// 算一次的经济数，所以是一步。
-pub const SURGE: Beat = Beat {
-    name: "surge",
-    next: |s, f, t| {
-        [
-            defense::surge_next(f, t),
-            crate::mech::script::next_tide_after(&s.cycle, t),
-        ]
-        .into_iter()
-        .flatten()
-        .min()
-    },
-    due: |s, f, t| {
-        defense::surge_due(f, t) || crate::mech::script::next_tide_after(&s.cycle, t - 1) == Some(t)
-    },
-    pause: Some(crate::mech::script::pause_tides),
-    step: |state, f, t| {
-        let calc = economy::calc(state);
-        defense::surges(state, &calc, f, t);
-        crate::mech::script::tides(state, &calc, t);
-    },
-};
-
-/// 时钟：整点记一次防线自给（跟着结算，自己不定时刻）。
-pub const SELF_SUFFICIENT: Beat = Beat::each_instant("self_sufficient", |state, f, t| {
-    if f.hour_due(t) {
-        self_sufficiency_tick(state);
-    }
-});
-
-/// 防线自给: every border tile holds its surges.
-pub fn self_sufficient(state: &GameState) -> bool {
-    let border = world::border_tiles(&state.cycle);
-    if border.is_empty() {
-        return false;
-    }
-    border.iter().all(|i| {
-        // Proven, not assumed: the last surge here was held.
-        !state.cycle.is_alert(*i) && state.cycle.tile(*i).last_surge == Some(true)
-    })
-}
-
-fn self_sufficiency_tick(state: &mut GameState) {
-    if self_sufficient(state) {
-        state.cycle.stats.self_sufficient_hours += 1;
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Forecast
-// ---------------------------------------------------------------------------
-
-/// Run a copy forward and collect every surge: the tide table.
-pub fn forecast(state: &GameState, secs: i64) -> Vec<TideEntry> {
-    forecast_run(state, secs).0
-}
-
-/// [`forecast`], also handing back the copy where the forecast left it (at `state.time + secs`),
-/// so that a later forecast of the same game can go on from there ([`extend_run`]).
-pub fn forecast_run(state: &GameState, secs: i64) -> (Vec<TideEntry>, GameState) {
-    let mut copy = state.scratch();
-    copy.tide_log = Some(Vec::new());
-    copy.trace = None;
-    let target = copy.time + secs;
-    advance(&mut copy, target);
-    let tide = copy.tide_log.replace(Vec::new()).unwrap_or_default();
-    (tide, copy)
-}
-
-/// Go on with a forecast's copy ([`forecast_run`]) to `to`, returning the surges on the way. Equal
-/// to the tail of a fresh forecast from the game as it is by then, when the game took no command in
-/// between (time passing is all that happened to it) and neither run is cut short by the offline
-/// cap ([`forecast_capped`]): playing on is the same whether the game or a copy of it plays.
-pub fn extend_run(copy: &mut GameState, to: i64) -> Vec<TideEntry> {
-    advance(copy, to);
-    copy.tide_log.replace(Vec::new()).unwrap_or_default()
-}
-
-/// A tide table with the copy that made it (`forecast_run`), so the next one can go on from it.
-pub struct TideRun {
-    pub entries: Vec<TideEntry>,
-    copy: GameState,
-    /// The game's revision and time the run started from.
-    revision: u64,
-    from: i64,
-}
-
-/// The tide table of `state` over its horizon (`Pace::tide_horizon`). When `prev` was made from
-/// the same game with no command since (same revision, earlier or same time, its copy not yet
-/// behind the game) and neither run is
-/// cut by the offline cap, it is `prev`'s tail played on from `prev`'s copy ([`extend_run`]),
-/// equal to a fresh [`forecast_run`] (`tests/invariants.rs` checks it) at a sliver of the cost.
-pub fn tide_on(state: &GameState, prev: Option<TideRun>) -> TideRun {
-    let horizon = state.cycle.pace().tide_horizon;
-    let (now, revision) = (state.time, state.revision);
-    let end = now + horizon;
-    let prev = prev.filter(|p| tide_goes_on(state, p));
-    match prev {
-        Some(mut p) => {
-            p.entries.retain(|e| e.t > now);
-            let more = extend_run(&mut p.copy, end);
-            p.entries.extend(more);
-            p.from = now;
-            p
-        }
-        None => {
-            let (entries, copy) = forecast_run(state, horizon);
-            TideRun {
-                entries,
-                copy,
-                revision,
-                from: now,
-            }
-        }
-    }
-}
-
-/// A forecast played in pieces (#354): the same copy as [`forecast_run`] is played on a slice of
-/// game time at a time, so a client can spread it over several frames. Playing on in pieces is the
-/// same as playing on in one go (the game itself is played on second by second), as long as the
-/// forecast is not cut by the offline cap ([`forecast_capped`]): the cap only cuts one long jump,
-/// so such a forecast is not started in pieces ([`TideJob::start`] gives `None`).
-pub struct TideJob {
-    copy: GameState,
-    end: i64,
-    entries: Vec<TideEntry>,
-    revision: u64,
-    from: i64,
-}
-
-impl TideJob {
-    /// The forecast of `state` over its horizon, not yet played; `None` when the offline cap would
-    /// cut it (then only [`tide_on`] in one go gives the same table).
-    pub fn start(state: &GameState) -> Option<TideJob> {
-        let horizon = state.cycle.pace().tide_horizon;
-        if forecast_capped(state, horizon) {
-            return None;
-        }
-        let mut copy = state.scratch();
-        copy.tide_log = Some(Vec::new());
-        copy.trace = None;
-        Some(TideJob {
-            end: copy.time + horizon,
-            copy,
-            entries: Vec::new(),
-            revision: state.revision,
-            from: state.time,
-        })
-    }
-
-    /// Whether this forecast still stands for `state`: no command since it started (time passing
-    /// is fine, [`tide_on`] plays the rest on from it).
-    pub fn fits(&self, state: &GameState) -> bool {
-        self.revision == state.revision && self.from <= state.time
-    }
-
-    /// Play on at most `secs` more game seconds; true once the whole horizon is played.
-    pub fn step(&mut self, secs: i64) -> bool {
-        let to = (self.copy.time + secs.max(1)).min(self.end);
-        if to > self.copy.time {
-            let more = extend_run(&mut self.copy, to);
-            self.entries.extend(more);
-        }
-        self.copy.time >= self.end
-    }
-
-    /// The finished forecast, as [`forecast_run`] would have made it at the start; hand it to
-    /// [`tide_on`] to bring it up to the game's time.
-    pub fn finish(self) -> TideRun {
-        TideRun {
-            entries: self.entries,
-            copy: self.copy,
-            revision: self.revision,
-            from: self.from,
-        }
-    }
-}
-
-/// Whether [`tide_on`] with `prev` goes on from it (cheap) rather than forecasting afresh.
-pub fn tide_goes_on(state: &GameState, prev: &TideRun) -> bool {
-    let horizon = state.cycle.pace().tide_horizon;
-    // 副本得还没落在局面后头：落后了（干等的比预报跨度还久），从副本接着补会把已经过去的那段
-    // 来潮也补进表里，而且补得比重新预报还久，不如重新算。
-    prev.revision == state.revision
-        && prev.from <= state.time
-        && state.time <= prev.copy.time
-        && prev.copy.time <= state.time + horizon
-        && !forecast_capped(state, horizon)
-}
-
-/// Whether a forecast `secs` long from `state` is cut short by the fixed map's offline cap
-/// (`MapDef::offline_cap_secs`): it then plays the cap and skips the rest.
-pub fn forecast_capped(state: &GameState, secs: i64) -> bool {
-    state
-        .cycle
-        .map
-        .as_deref()
-        .and_then(|m| content().map(m))
-        .is_some_and(|m| m.offline_cap_secs > 0 && secs > m.offline_cap_secs)
-}
-
-/// 来潮失守了几次（潮汐表里没守住、也不是因告急跳过的）。
-pub fn lost_in(tide: &[TideEntry]) -> usize {
-    tide.iter().filter(|e| !e.held && !e.skipped_alert).count()
-}
-
-/// 和 [`forecast`] 一样往后算潮汐表，但失守数到 `cap` 次就停，返回 `None`；没数到就是整张表。
-/// 机器人比较几个候选命令时用：比眼下最好的那个失守得还多的，不用算完。停之前走的和 `forecast`
-/// 一模一样（`clock::advance_until`）；固定地图上一次补算会被截断的长度（`offline_cap_secs`）
-/// 照旧整段算。
-pub fn forecast_below(state: &GameState, secs: i64, cap: usize) -> Option<Vec<TideEntry>> {
-    let mut copy = state.scratch();
-    copy.tide_log = Some(Vec::new());
-    copy.trace = None;
-    let target = copy.time + secs;
-    if forecast_capped(&copy, secs) {
-        advance(&mut copy, target);
-    } else {
-        clock::advance_until(&mut copy, target, |s| {
-            s.tide_log.as_deref().map_or(0, lost_in) >= cap
-        });
-    }
-    let tide = copy.tide_log.take().unwrap_or_default();
-    (lost_in(&tide) < cap).then_some(tide)
 }
 
 #[cfg(test)]

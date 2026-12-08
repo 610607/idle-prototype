@@ -551,13 +551,7 @@ pub struct TileView {
     /// 巢穴强度 in percent (100 = as the ring says).
     pub danger_pct: i32,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub next_surge: Option<i64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub surge_source: Option<Cell>,
-    /// 来潮预报 `tide` 里这一格下一场真打（没跳过）的那场从哪边入场；裂隙从本格入场（`here`）。
-    /// 只有现在边界上自己的格子才有；不计入会话的 `view_sha`（`View::for_digest`）。
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub surge_direction: Option<SurgeDirection>,
     /// 守城时入场：下次来潮打到这一格时，哪几座建筑带着类别标签入场、各给什么（边界上自己的格子
     /// 才有）。预报里这一格有真打的一场，就是那一场开战时的名单（来潮预演已经把它们算进去）；
     /// 没有，就按现在的局面算（没告急的格子才有）。
@@ -655,31 +649,6 @@ pub struct DefendGiftView {
     pub tag: String,
     pub n: i32,
     pub to: crate::data::DefendTo,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SurgeDirection {
-    North,
-    East,
-    South,
-    West,
-    Here,
-}
-
-impl SurgeDirection {
-    fn from_source(tile: Cell, source: Cell) -> Option<Self> {
-        let (x, y) = board::xy(tile);
-        let (sx, sy) = board::xy(source);
-        match (sx - x, sy - y) {
-            (0, -1) => Some(Self::North),
-            (1, 0) => Some(Self::East),
-            (0, 1) => Some(Self::South),
-            (-1, 0) => Some(Self::West),
-            (0, 0) => Some(Self::Here),
-            _ => None,
-        }
-    }
 }
 
 /// 守城时入场：来潮打到这一格时入场的一座建筑和它碰上的一行（`mech::field::muster`）。
@@ -1143,33 +1112,6 @@ pub struct FacilityOption {
 }
 
 #[derive(Serialize)]
-pub struct TideView {
-    pub t: i64,
-    pub tile: Cell,
-    /// 引用：格子。
-    pub tile_ref: Ref,
-    pub held: bool,
-    pub lost_wave: Option<u8>,
-    pub total_waves: u8,
-    pub warden_before: i32,
-    pub warden_after: i32,
-    pub source: Cell,
-    /// 引用：来潮从哪一格来。
-    pub source_ref: Ref,
-    pub skipped: bool,
-    /// 这一场开战时入场的建筑（预演里记下的，`muster` 用）。
-    #[serde(skip)]
-    muster: Vec<crate::mech::state::Muster>,
-}
-
-impl TideView {
-    /// 预报里真打的几场（告急跳过的不算）。
-    pub(super) fn attacks(entries: &[Self]) -> impl Iterator<Item = &Self> {
-        entries.iter().filter(|e| !e.skipped)
-    }
-}
-
-#[derive(Serialize)]
 pub struct PendingView {
     pub kind: &'static str,
     pub text: String,
@@ -1193,7 +1135,7 @@ pub struct PendingView {
     /// 引用：街区。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub district_ref: Option<Ref>,
-    /// 折叠行（`alert_more`、`defend_more`）：这一种的全部格子，连同另列出来的前几件（`client::matters::bar`）。
+    /// 折叠行（`alert_more`）：这一种的全部格子，连同另列出来的前几件（`client::matters::bar`）。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub tiles: Vec<Cell>,
 }
@@ -1574,7 +1516,6 @@ pub struct View {
     /// 威胁：来潮按统计分数变强（`mech::pressure::reading`）；absent while locked.
     #[serde(skip_serializing_if = "Gated::closed")]
     pub threat: Gated<crate::mech::pressure::Reading>,
-    pub self_sufficient: bool,
     /// 这张图在运行、暂停还是逐步（`mech::errand`）；运行时不写。
     #[serde(skip_serializing_if = "MapMode::is_running")]
     pub mode: MapMode,
@@ -1617,13 +1558,6 @@ pub struct View {
     pub depot_refs: Vec<Ref>,
     #[serde(skip_serializing_if = "Gated::closed")]
     pub facilities: Gated<Vec<FacilityOption>>,
-    /// The 来潮 forecast; absent while the threat block is locked.
-    #[serde(skip_serializing_if = "Gated::closed")]
-    pub tide: Gated<Vec<TideView>>,
-    /// 预报还在算（#354）：这张视图的 `tide` 和由它推出的提醒是上一次算好的，命令之后的
-    /// 新预报分几帧算完再补一张视图（`Engine::view_json_quick`）。只有网页会拿到 true。
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub tide_pending: bool,
     pub pending: Vec<PendingView>,
     pub events: Vec<EventView>,
     pub org: OrgView,
@@ -1781,9 +1715,8 @@ impl View {
         !self.locked.contains(&s)
     }
 
-    /// 会话指纹 `view_sha` 用的视图（docs/eval-interface.md）：去掉 `surge_direction`，`muster` 和
-    /// `holds` 按现在的局面重算（边界上自己的、没告急的格子），和它们改读来潮预报以前一样。这几项
-    /// 都从视图里已有的局面和预报 `tide` 推得出来，不多带信息；不重复计入指纹。
+    /// 会话指纹 `view_sha` 用的视图（docs/eval-interface.md）：`muster` 和 `holds` 按现在的局面
+    /// 重算（边界上自己的、没告急的格子）。
     /// 只有会话协议（`textui::session`，网页版不编）用它。
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn for_digest(&mut self, state: &GameState) {
@@ -1792,7 +1725,6 @@ impl View {
         }
         let calc = economy::calc(state);
         for tile in &mut self.tiles {
-            tile.surge_direction = None;
             tile.muster = if tile.border && !tile.alert {
                 muster_view(&crate::mech::field::muster(state, &calc, tile.i))
             } else {
@@ -2989,27 +2921,6 @@ fn terrain_name(t: &Tile) -> &'static str {
     }
 }
 
-pub fn tide_view(entries: &[TideEntry]) -> Vec<TideView> {
-    entries
-        .iter()
-        .map(|e| TideView {
-            t: e.t,
-            tile: e.tile,
-            tile_ref: refs::of(RefKind::Tile, e.tile),
-            source_ref: refs::of(RefKind::Tile, e.source),
-
-            held: e.held,
-            lost_wave: e.lost_wave,
-            total_waves: e.total_waves,
-            warden_before: e.warden_before,
-            warden_after: e.warden_after,
-            source: e.source,
-            skipped: e.skipped_alert,
-            muster: e.muster.clone(),
-        })
-        .collect()
-}
-
 /// What each organisation level unlocks, from `balance.org_perks` and the doctrines' levels.
 fn perks(level: u32) -> Vec<PerkView> {
     let b = balance();
@@ -3058,7 +2969,7 @@ fn perks(level: u32) -> Vec<PerkView> {
     out
 }
 
-pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
+pub fn build(state: &GameState) -> View {
     use crate::data::unlocks::System;
     use crate::mech::unlocks;
     let _here = state.here();
@@ -3169,7 +3080,6 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
             threat: Gated::new(open(System::Threat), || {
                 crate::mech::pressure::reading(state)
             }),
-            self_sufficient: false,
             mode: cy.mode,
             home: cy.is_home(),
             mailbox: mailbox_view(state),
@@ -3191,8 +3101,6 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
             crafts: Gated::new(open(System::Craft), CraftsView::default),
             depot_refs: vec![],
             facilities: Gated::new(open(System::Build), Vec::new),
-            tide: Gated::new(open(System::Threat) || open(System::Garrison), Vec::new),
-            tide_pending: false,
             pending: vec![PendingView {
                 kind: "map",
                 text: t!("view.pending.choose_map"),
@@ -3231,30 +3139,12 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
     let calc = economy::calc(state);
     let border: Vec<Cell> = world::border_tiles(cy);
     let pace = cy.pace();
-    // The 来潮 forecast shows with the threat reading, or once there is a garrison to make ready
-    // (教学关：来潮是编排送的，只露预告).
-    let tide_block = Gated::new(open(System::Threat) || open(System::Garrison), || {
-        tide_view(tide)
-    });
-    let mut first_attacks = BTreeMap::new();
-    for attack in TideView::attacks(&tide_block) {
-        first_attacks.entry(attack.tile).or_insert(attack);
-    }
     let mut tiles: Vec<TileView> = (0..board::tiles() as Cell)
         .map(|i| {
             let t = cy.tile(i);
             let is_border = border.contains(&i);
             let alert = cy.is_alert(i);
             let surge_source = is_border.then(|| world::surge_source(cy, i)).flatten();
-            let attack = first_attacks.get(&i);
-            let next_surge = is_border.then(|| {
-                let scripted = cy
-                    .script
-                    .as_ref()
-                    .and_then(|s| s.tides.iter().filter(|x| x.tile == i).map(|x| x.at).min());
-                crate::mech::defense::next_surge_after(&pace, cy.paused_secs, i, state.time)
-                    .min(scripted.unwrap_or(i64::MAX))
-            });
             let rift = t.rift.as_ref().filter(|_| t.revealed()).map(|r| {
                 let k = c.rift_kind(&r.kind);
                 RiftView {
@@ -3326,16 +3216,11 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
                 special_done: t.special_done,
                 natives: if t.revealed() { t.natives } else { 0 },
                 danger_pct: if t.revealed() { t.danger() / 100 } else { 100 },
-                next_surge,
                 surge_source,
-                surge_direction: attack
-                    .filter(|_| is_border)
-                    .and_then(|x| SurgeDirection::from_source(i, x.source)),
-                muster: match attack {
-                    _ if !is_border => vec![],
-                    Some(x) => muster_view(&x.muster),
-                    None if alert => vec![],
-                    None => muster_view(&crate::mech::field::muster(state, &calc, i)),
+                muster: if is_border && !alert {
+                    muster_view(&crate::mech::field::muster(state, &calc, i))
+                } else {
+                    vec![]
                 },
                 holds: vec![],
                 enemies: if t.revealed() && !cy.is_owned(i) {
@@ -3582,34 +3467,14 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
     for i in crate::mech::world::claimable_tiles(state) {
         let t = cy.tile(i);
         let (before, after) = crate::mech::world::border_after_claim(state, i);
+        // 没有敌袭：边界和守不守得住先不提。
         let key = if t.terrain == Terrain::Rift {
             "view.pending.suppress"
-        } else if pace.surge_interval == 0 {
-            // No surges on this map: the border and holding it do not matter yet.
-            "view.pending.claim_quiet"
         } else {
-            "view.pending.claim"
-        };
-        use crate::mech::defense;
-        let (hold, guard) = match crate::mech::preview::claim(state, i) {
-            // No surges on this map: nothing to hold.
-            _ if pace.surge_interval == 0 => (String::new(), None),
-            defense::ClaimForecast::Holds => (t!("view.pending.claim_holds"), None),
-            defense::ClaimForecast::Guard(op) => (
-                t!(
-                    "view.pending.claim_guard",
-                    name = state
-                        .op(op)
-                        .map(|o| RefKind::Op.mark(op, &o.persona().name.render()))
-                        .unwrap_or_default()
-                ),
-                Some(op),
-            ),
-            defense::ClaimForecast::Falls => (t!("view.pending.claim_falls"), None),
+            "view.pending.claim_quiet"
         };
         matters.push(Matter {
             tile: Some(i),
-            op: guard,
             ..Matter::new(
                 Mk::Claim,
                 t!(
@@ -3617,7 +3482,7 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
                     tile = board::said(i),
                     before = before,
                     after = after,
-                    hold = hold
+                    hold = ""
                 ),
             )
         });
@@ -3651,31 +3516,6 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
                 )
             });
         }
-    }
-    let mut warned = std::collections::BTreeSet::new();
-    for e in tide.iter().filter(|e| !e.held && !e.skipped_alert) {
-        if !warned.insert(e.tile) {
-            continue;
-        }
-        let mins = (e.t - state.time).max(0) / 60;
-        let when = if mins < 60 {
-            t!("view.pending.in_minutes", n = mins)
-        } else {
-            t!("view.pending.in_hours", n = (mins + 30) / 60)
-        };
-        matters.push(Matter {
-            tile: Some(e.tile),
-            ..Matter::new(
-                Mk::Defend,
-                t!(
-                    "view.pending.defend",
-                    tile = board::said(e.tile),
-                    when = when,
-                    wave = e.lost_wave.unwrap_or(1),
-                    waves = e.total_waves
-                ),
-            )
-        });
     }
     if !cy.research_offers.is_empty() {
         matters.push(Matter::new(Mk::Research, t!("view.pending.research_pick")));
@@ -3767,18 +3607,10 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
                     district_ref: m.district.map(|d| refs::get(state, RefKind::District, d)),
                 }
             }
-            // Long lists of the same kind fold into one line that opens the tide table.
+            // Long lists of the same kind fold into one line.
             mt::BarLine::Fold { kind, count, tiles } => PendingView {
                 kind,
-                text: if kind == "alert_more" {
-                    t!("view.pending.alert_more", n = count)
-                } else {
-                    t!(
-                        "view.pending.defend_more",
-                        n = count,
-                        h = cy.pace().tide_horizon / 3600
-                    )
-                },
+                text: t!("view.pending.alert_more", n = count),
                 tile: None,
                 op: None,
                 candidate: None,
@@ -3823,7 +3655,6 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
         threat: Gated::new(open(System::Threat), || {
             crate::mech::pressure::reading(state)
         }),
-        self_sufficient: sim::self_sufficient(state),
         mode: cy.mode,
         home: cy.is_home(),
         mailbox: mailbox_view(state),
@@ -3858,8 +3689,6 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
         }),
         crafts: Gated::new(open(System::Craft), || crafts_view(state)),
         facilities,
-        tide: tide_block,
-        tide_pending: false,
         pending,
         events,
         org,

@@ -7,7 +7,6 @@
 
 use idle_engine::client::api::Engine;
 use idle_engine::data::content;
-use idle_engine::mech::script::next_tide_after;
 
 const T0: i64 = 1_700_000_000;
 
@@ -65,8 +64,7 @@ fn within_the_cap_one_advance_equals_any_split() {
     }
 }
 
-/// 超过上限的一次补算 = 先实际玩上限那么久，再暂停余下的：累计暂停秒数、下一次来潮都按
-/// 暂停平移；暂停前后存读档不改结果。
+/// 超过上限的一次补算 = 先实际玩上限那么久，再暂停余下的：累计暂停秒数；暂停前后存读档不改结果。
 #[test]
 fn past_the_cap_plays_the_cap_then_pauses_the_rest() {
     let cap = cap();
@@ -90,31 +88,6 @@ fn past_the_cap_plays_the_cap_then_pauses_the_rest() {
                 paused0 + extra,
                 "累计暂停秒数（{at}）"
             );
-            assert_eq!(
-                over.state.cycle.stats.surges_lost, played.state.cycle.stats.surges_lost,
-                "暂停期间不结算来潮（{at}）"
-            );
-            assert_eq!(
-                next_tide_after(&over.state.cycle, from + d),
-                next_tide_after(&played.state.cycle, from + cap).map(|t| t + extra),
-                "下一次来潮平移暂停的秒数（{at}）"
-            );
-            // 整点的防线自给计时（周期事件）：参照里下一个整点在 h，补算超上限的那份在 h + 暂停秒数。
-            let hours = |e: &Engine| e.state.cycle.stats.self_sufficient_hours;
-            assert_eq!(hours(&over), hours(&played), "暂停期间不计整点（{at}）");
-            let mut probe = Engine::load(&played.save()).unwrap();
-            let h = (from + cap + 1..=from + cap + 3600)
-                .find(|t| {
-                    let n = hours(&probe);
-                    probe.advance(*t);
-                    hours(&probe) > n
-                })
-                .unwrap_or_else(|| panic!("一小时内有一次整点（{at}）"));
-            let mut o = Engine::load(&over.save()).unwrap();
-            o.advance(h + extra - 1);
-            assert_eq!(hours(&o), hours(&played), "整点前一秒还没计（{at}）");
-            o.advance(h + extra);
-            assert_eq!(hours(&o), hours(&played) + 1, "整点平移暂停的秒数（{at}）");
             assert_eq!(
                 over.state.events.len(),
                 played.state.events.len(),
