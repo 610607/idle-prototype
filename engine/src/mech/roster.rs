@@ -155,8 +155,6 @@ pub fn hire(state: &mut GameState, candidate: u32) -> ActResult {
         let squad = state.cycle.squad(sq).unwrap().mention();
         let text = txt!("event.hired_joined", name = name, squad = squad);
         state.event(EventKind::Info, text, None, Some(c.entity.0), None);
-        let now = state.time;
-        crate::mech::routes::try_start(state, sq, now);
         return Ok(());
     }
     state.event(
@@ -178,7 +176,7 @@ pub fn hire_cost(c: &crate::mech::state::Candidate, special: bool) -> i64 {
     }
 }
 
-/// Put a new hire in the first squad with room (a trip under way goes on; they go next time).
+/// Put a new hire in the first squad with room.
 fn join_first_squad(state: &mut GameState, op: u32) {
     let size = balance().squad_size;
     let Some(sq) = state
@@ -190,8 +188,6 @@ fn join_first_squad(state: &mut GameState, op: u32) {
         return;
     };
     state.cycle.enlist(sq, op);
-    let now = state.time;
-    crate::mech::routes::try_start(state, sq, now);
 }
 
 /// Customised recruits open once a district is contiguous this cycle, or after the first cycle.
@@ -338,7 +334,6 @@ pub fn retire(state: &mut GameState, op_id: u32) -> ActResult {
     if op.locked {
         return Err(t!("err.locked"));
     }
-    home(state, op_id)?;
     let op = state.op(op_id).expect("roster entity").persona();
     let (d, p) = (op.origin_district, op.origin_prof.clone());
     let name = op.name.clone();
@@ -369,20 +364,6 @@ pub fn retire(state: &mut GameState, op_id: u32) -> ActResult {
     Ok(())
 }
 
-/// Someone out on a trip with a squad cannot be stationed or retired until they are back: the
-/// same answer as moving them to another squad (`squads::set_squad`). Not queued like a lineup
-/// change: a garrison or a retirement is one step the player takes once they are home.
-pub fn home(state: &GameState, op_id: u32) -> ActResult {
-    match crate::mech::routes::out_with(state, op_id) {
-        Some(sq) => Err(t!(
-            "err.squad_member_away",
-            name = state.op_mention(op_id).render(),
-            squad = state.cycle.squad(sq).unwrap().said()
-        )),
-        None => Ok(()),
-    }
-}
-
 pub fn unassign(state: &mut GameState, op_id: u32) {
     state.cycle.bench(op_id);
 }
@@ -391,7 +372,6 @@ pub fn garrison(state: &mut GameState, op_id: u32, tile: Option<Cell>) -> ActRes
     if state.op(op_id).is_none() {
         return Err(t!("err.no_op"));
     }
-    home(state, op_id)?;
     if let Some(t) = tile {
         state.cycle.tile_opt(t).ok_or_else(|| t!("err.no_tile"))?;
         if !state.cycle.is_owned(t) {

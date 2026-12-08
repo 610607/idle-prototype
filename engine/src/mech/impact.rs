@@ -2,9 +2,8 @@
 //! 有人的小队打一场它眼下要打的仗，比较前后；再按本局套路（`mech::routine`）说它能补上或加强
 //! 哪种反应；对哪支小队都没影响时，说缺什么。
 //!
-//! 每支小队打哪一仗：挂着路线的（下一趟要走的，跑一趟的优先），上一趟停下的那一格（墙），没停过就是路线上第一
-//! 个要打的格；都没有就是领地边上派得出去的格子里最难打的一格（下一堵墙，学说的差别在那里才
-//! 看得出）；再没有就是上一趟打的最后一格。打的时候人人满血、
+//! 每支小队打哪一仗：领地边上一步就到的格子里最难打的一格（下一堵墙，学说的差别在那里才
+//! 看得出）。打的时候人人满血、
 //! 不带上一场留下的标签，只看学说本身。战斗是确定的，所以一场就是结论。
 //!
 //! 只在有待选的牌时算，不进视图（客户端单独取，像本局套路）。
@@ -16,7 +15,6 @@ use crate::data::board;
 use crate::data::sentence::Sentence;
 use crate::mech::battle;
 use crate::mech::battle::report::{BattleReport, Side, UnitSpec};
-use crate::mech::routes;
 use crate::mech::routine::{self, Lack, MarkKind, Spot, Unmet};
 use crate::mech::state::GameState;
 
@@ -247,7 +245,7 @@ pub fn research(state: &GameState) -> Vec<OfferImpact> {
         return vec![];
     }
     let fight = |st: &GameState, tile: Cell, party: &[UnitSpec]| {
-        Fight::of(&battle::simulate(&routes::route_battle(
+        Fight::of(&battle::simulate(&crate::mech::field::tile_battle(
             st, party, tile, false,
         )))
     };
@@ -364,7 +362,7 @@ fn combos(r: &routine::Routines, id: &str) -> Vec<Combo> {
         .collect()
 }
 
-/// 一格挨着自己没告急的地（出击 1 趟一步就到）。
+/// 一格挨着自己没告急的地（一步就到）。
 fn next_door(cy: &crate::mech::state::Cycle, i: Cell) -> bool {
     !cy.is_owned(i) && board::neighbors(i).any(|n| cy.is_owned(n) && !cy.is_alert(n))
 }
@@ -373,40 +371,26 @@ fn next_door(cy: &crate::mech::state::Cycle, i: Cell) -> bool {
 fn fightable(state: &GameState, i: Cell) -> bool {
     let cy = &state.cycle;
     let t = cy.tile(i);
-    !routes::cleared(cy, i) && t.revealed() && !t.waves.is_empty()
+    !cleared(cy, i) && t.revealed() && !t.waves.is_empty()
 }
 
-/// 小队 `squad` 眼下可能要打的仗在哪几格（见文件头）：路线是一格；什么都没定时是领地
-/// 边上派得出去的每一格（`research` 取其中最难的一场）；再没有就是上一趟打的最后一格。
+/// 没什么可打了：自己的、已经打下来能占的、封住的核心、走不过去的。
+fn cleared(cy: &crate::mech::state::Cycle, i: Cell) -> bool {
+    let (t, owned) = cy.plot(i);
+    owned
+        || (t.claimable_kind() && t.warden >= crate::data::balance().warden_max)
+        || !t.passable()
+        || (t.special == Some(crate::mech::state::SpecialKind::Core) && t.special_done)
+}
+
+/// 小队 `squad` 眼下可能要打的仗在哪几格：领地边上一步就到的每一格（`research` 取其中最难的一场）。
 pub fn targets(state: &GameState, squad: u32) -> Vec<Cell> {
     let cy = &state.cycle;
-    let Some(s) = cy.squad(squad) else {
+    if cy.squad(squad).is_none() {
         return vec![];
-    };
-    let route = s.next_route();
-    if !route.is_empty() {
-        let wall = s
-            .trip
-            .as_ref()
-            .or(s.last.as_ref())
-            .and_then(|t| t.stopped_at)
-            .filter(|&t| fightable(state, t));
-        if let Some(t) = wall.or_else(|| route.iter().copied().find(|&t| fightable(state, t))) {
-            return vec![t];
-        }
     }
-    let next: Vec<Cell> = board::all()
+    board::all()
         .filter(|&i| fightable(state, i) && next_door(cy, i))
-        .collect();
-    if !next.is_empty() {
-        return next;
-    }
-    s.trip
-        .as_ref()
-        .or(s.last.as_ref())
-        .and_then(|t| t.inputs.last())
-        .map(|(t, _)| *t)
-        .into_iter()
         .collect()
 }
 
@@ -510,7 +494,7 @@ mod tests {
                     .collect();
                 for t in targets(&s, sq.id) {
                     let fight = |st: &GameState, party: &[UnitSpec]| {
-                        Fight::of(&battle::simulate(&routes::route_battle(
+                        Fight::of(&battle::simulate(&crate::mech::field::tile_battle(
                             st, party, t, false,
                         )))
                     };

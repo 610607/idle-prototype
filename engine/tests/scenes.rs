@@ -163,22 +163,5 @@ fn exported_scenes_build_back() {
             assert_eq!(post(a, x), post(b, y), "{name}");
         }
         assert_eq!(s.org.codex, back.org.codex, "{name}");
-        let pending = |c: &Cycle| c.squads().map(|q| q.pending.clone()).collect::<Vec<_>>();
-        assert_eq!(pending(a), pending(b), "{name}");
     }
-}
-
-/// 场景许诺的结果（`promise`：说明里写的“往东打就能打出第一次反应”这类）照着打一遍都兑现
-/// （issue 5：旧教学关场景说能打出第一次反应，实际是 0 次）。
-#[test]
-fn every_scene_keeps_its_promises() {
-    let mut checked = 0;
-    for name in scene::names() {
-        let def = scene::get(name).unwrap().unwrap();
-        let s = built(name);
-        let bad = idle_engine::mech::promise::broken(&s, &def.head.promise);
-        assert!(bad.is_empty(), "scene {name}: {bad:?}");
-        checked += def.head.promise.len();
-    }
-    eprintln!("{checked} promises");
 }

@@ -9,7 +9,6 @@ import type {
   DoctrineView,
   Glossary,
   GlossaryRow,
-  PassedView,
   ReactionLinks,
   Ref,
   RefCard,
@@ -1048,24 +1047,6 @@ export function DefendLine({ rows, label }: { rows: DefendRowView[] | undefined;
         <DefendGives key={r.id} row={r} />
       ))}
     </span>
-  );
-}
-
-export function PassedLine({ passed, label }: { passed: PassedView[] | undefined; label: string }) {
-  const { view } = useCtx();
-  if (!passed?.length) return null;
-  return (
-    <div className="row wrap small passed-line">
-      <Term id="at.pass">
-        <span className="tiny muted">{label}</span>
-      </Term>
-      {passed.map((x, k) => (
-        <span key={k} className="row">
-          <RefChip r={x.tile_ref ?? tileRef(view, x.tile)} />
-          <PassById r={x.ref} term={`reaction.${x.id}`} name={x.ref.name} />
-        </span>
-      ))}
-    </div>
   );
 }
 

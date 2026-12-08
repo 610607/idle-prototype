@@ -70,13 +70,10 @@ pub fn path(state: &GameState, from: Cell, to: Cell) -> Option<Vec<Cell>> {
         .map(|p| p.into_iter().map(|c| c as Cell).collect())
 }
 
-/// 小队现在能不能出门走：有人、站得起来、没在出击、没在小地图里。
+/// 小队现在能不能出门走：有人、站得起来、没在小地图里。
 fn ready(state: &GameState, squad: u32) -> ActResult {
-    let Some(s) = state.cycle.squad(squad) else {
+    if state.cycle.squad(squad).is_none() {
         return Err(t!("err.sweep_squad"));
-    };
-    if s.trip.is_some() || !s.route.is_empty() || s.once.is_some() {
-        return Err(t!("err.sweep_squad_busy"));
     }
     if state
         .cycle

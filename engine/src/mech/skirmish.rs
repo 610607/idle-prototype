@@ -31,7 +31,7 @@ use crate::mech::battle;
 use crate::mech::battle::report::UnitSpec;
 use crate::mech::battle::report::{BattleInput, BattleReport};
 use crate::mech::field::{self, Lineup, Occasion};
-use crate::mech::routes::{self, Member};
+use crate::mech::party::{self, Member};
 pub use crate::mech::state::{Brawl, Crew, Dropped, End, Fight, Folk, Light, Site, Skirmish};
 use crate::mech::state::{GameState, Hurt};
 use crate::rules::actor::{self, Cast, Life};
@@ -195,7 +195,7 @@ fn members(state: &GameState, party: &[EntityId], hurt: &[(u32, Hurt)]) -> Vec<M
             .get(*id)
             .filter(|e| e.state.fighter.is_some())
         {
-            routes::join(state, o, None, &mut out);
+            party::join(state, o, None, &mut out);
         }
     }
     for m in &mut out {
@@ -430,7 +430,7 @@ fn standing(party: &[Member]) -> Vec<UnitSpec> {
     party
         .iter()
         .filter(|m| m.host.is_none())
-        .filter_map(|m| routes::unit_of(party, m))
+        .filter_map(|m| party::unit_of(party, m))
         .collect()
 }
 
@@ -913,7 +913,7 @@ impl Walk<'_> {
         if let Some(r) = self.reports.as_mut() {
             r.push(report.clone());
         }
-        routes::wound(&mut party, &report, routes::carries_tags(self.state));
+        party::wound(&mut party, &report, party::carries_tags(self.state));
         sk.hurt = party.into_iter().map(|m| (m.id, m.hurt)).collect();
         let gone = if report.won() {
             groups.len()

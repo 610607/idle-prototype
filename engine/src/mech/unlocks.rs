@@ -9,7 +9,6 @@ use crate::data::content;
 use crate::data::event::{Event, EventKind as Happened};
 use crate::data::refs::RefKind;
 use crate::data::unlocks::{Condition, DepartmentDef, System, UnlockDef, HOUSING};
-use crate::kernel::geom::Cell;
 use crate::mech::intent::Command;
 use crate::mech::state::{EventKind, GameState, Phase, Unlocks};
 use crate::{l10n, t, txt};
@@ -237,16 +236,6 @@ pub fn refresh(state: &mut GameState) {
     if state.cycle.unlocks.is_none() {
         return;
     }
-    // Wins from the trips that came back (each squad's last trip stays until its next return).
-    let wins: Vec<Cell> = state
-        .cycle
-        .squads()
-        .filter_map(|s| s.last.as_ref())
-        .flat_map(|t| t.results.iter())
-        .filter(|r| r.outcome == crate::mech::battle::report::Outcome::Victory)
-        .map(|r| r.tile)
-        .collect();
-    state.cycle.unlocks.as_mut().unwrap().won.extend(wins);
     // Read with the unlocks in place: a condition may read them (`won` on a tile).
     let mut opened = Vec::new();
     for def in &content().unlocks.unlocks {

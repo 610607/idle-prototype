@@ -84,7 +84,7 @@ pub enum Lasts {
     Trip,
     /// 一直带着：在会带标签的地图上（`MapDef::carry_tags`），一仗打完身上还有的或这一仗挨上的
     /// 记在队员身上，下一仗开局就挂着，回家也不清；路线经过医疗建筑、治疗、倒下才清
-    /// （`mech::routes::plan_trip`、`mech::medic`）。
+    /// （`mech::party`、`mech::medic`）。
     Always,
     /// 只到这一回合结束：反应牌（反应族必写这一种；持有「余波」开关的一方打出的多留一回合）。
     Round,
@@ -1339,7 +1339,7 @@ pub struct Balance {
     /// What a patrol brings back per owned border tile it walks (a squad stopped at a wall).
     pub patrol_loot: Resources,
     /// 暗轨调防: seconds per step from headquarters a squad takes, once, to take up a route based
-    /// on ground of ours that is cut off from headquarters (`routes::outpost`).
+    /// on ground of ours that is cut off from headquarters.
     pub deploy_step_secs: i64,
     /// 小地图上一格打起来，声响比警戒范围多传几格（带“追猎”“掠食”的组听见了朝那一格走）。
     #[serde(default)]

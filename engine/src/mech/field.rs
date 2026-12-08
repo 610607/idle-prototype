@@ -416,3 +416,15 @@ pub fn surge_with(
     input.record = record;
     Some((battle::simulate(&input), source))
 }
+
+/// The fight for `tile`: a lineup and the tile's waves, handed to the field.
+pub fn tile_battle(
+    state: &GameState,
+    members: &[UnitSpec],
+    tile: Cell,
+    record: bool,
+) -> crate::mech::battle::report::BattleInput {
+    let occasion = Occasion::Route { tile };
+    let theirs = foes(state, &occasion).map(|f| f.0).unwrap_or_default();
+    stage(state, &occasion, Lineup::of(members), theirs, record)
+}

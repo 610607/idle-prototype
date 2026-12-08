@@ -1,7 +1,5 @@
 [
-  {"id": "route", "when": {"any": [{"read": "route_wins", "at_least": 1}, {"read": "routes_out", "at_least": 1}]}, "reward": {"scrap": 30}},
-  {"id": "win", "when": {"read": "route_wins", "at_least": 1}, "after": "route", "reward": {"parts": 4}},
-  {"id": "claim", "when": {"read": "tiles_claimed", "at_least": 1}, "after": "win", "reward": {"intel": 10}},
+  {"id": "claim", "when": {"read": "tiles_claimed", "at_least": 1}, "reward": {"intel": 10}},
   {"id": "research", "when": {"read": "research_draws", "at_least": 1}, "after": "claim", "reward": {"intel": 10}},
   {"id": "garrison", "when": {"read": "garrisons", "at_least": 1}, "after": "claim", "reward": {"parts": 4}},
   {"id": "build", "when": {"all": [{"read": "active", "at_least": 1}, {"read": "built", "at_least": 1}]}, "after": "claim", "reward": {"scrap": 40}},

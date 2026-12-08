@@ -262,8 +262,7 @@ pub fn note(state: &mut GameState, report: &BattleReport) {
     note_reactions(state, &report.reactions);
 }
 
-/// `note` for a list of reactions and counts (a route's fight, filed when it is fought:
-/// `routes::file_found`).
+/// `note` for a list of reactions and counts.
 pub fn note_reactions(state: &mut GameState, reactions: &[(String, u32)]) {
     if reactions.is_empty() {
         return;
@@ -332,7 +331,7 @@ mod tests {
         let tile = crate::data::board::neighbors(crate::data::board::hq())
             .find(|n| !s.cycle.is_owned(*n))
             .unwrap();
-        let input = crate::mech::routes::route_battle(&s, &specs, tile, false);
+        let input = crate::mech::field::tile_battle(&s, &specs, tile, false);
         for (u, base) in input.allies.iter().zip(&specs) {
             assert_eq!(u.max_hp, base.max_hp + 12);
             assert_eq!(u.def, base.def + 3);
@@ -356,7 +355,7 @@ mod tests {
             let tile = crate::data::board::neighbors(crate::data::board::hq())
                 .find(|n| !s.cycle.is_owned(*n))
                 .unwrap();
-            let report = crate::mech::battle::simulate(&crate::mech::routes::route_battle(
+            let report = crate::mech::battle::simulate(&crate::mech::field::tile_battle(
                 &s, &specs, tile, true,
             ));
             let first = &report
@@ -394,7 +393,7 @@ mod tests {
     #[test]
     fn reactions_light_up_the_codex_once() {
         let mut s = started(5);
-        let mut report = crate::mech::battle::simulate(&crate::mech::routes::route_battle(
+        let mut report = crate::mech::battle::simulate(&crate::mech::field::tile_battle(
             &s,
             &[],
             crate::data::board::neighbors(crate::data::board::hq())

@@ -49,33 +49,24 @@ pub enum MatterKind {
     Policy,
     /// 预报里下一次来潮会打下这一格（`View::tide`）。
     Defend,
-    /// 环线依托的地告急，小队撤回待命（挂在告急的那一格上）。
-    Parked,
-    /// 小队没事做：在家等、没有路线、路线全在领地里。
-    Route,
     /// 研究：挑一条条令，或情报够研究一次。
     Research,
     /// 教学关：仓库里的装备没人带。
     Equip,
     /// 建筑停工：自己没告急的格子上，要人的建筑一个人也没上工。
     Idle,
-    /// 小队撞墙：常驻路线上一趟停在这一格前没打（`Trip::stopped_at`）。
-    Wall,
 }
 
 impl MatterKind {
-    pub const ALL: [MatterKind; 11] = [
+    pub const ALL: [MatterKind; 8] = [
         MatterKind::Alert,
         MatterKind::Claim,
         MatterKind::Candidate,
         MatterKind::Policy,
         MatterKind::Defend,
-        MatterKind::Parked,
-        MatterKind::Route,
         MatterKind::Research,
         MatterKind::Equip,
         MatterKind::Idle,
-        MatterKind::Wall,
     ];
 
     pub fn id(self) -> &'static str {
@@ -85,21 +76,17 @@ impl MatterKind {
             MatterKind::Candidate => "candidate",
             MatterKind::Policy => "policy",
             MatterKind::Defend => "defend",
-            MatterKind::Parked => "parked",
-            MatterKind::Route => "route",
             MatterKind::Research => "research",
             MatterKind::Equip => "equip",
             MatterKind::Idle => "idle",
-            MatterKind::Wall => "wall",
         }
     }
 
-    /// 在待办条里的 `kind`；不进待办条的是 `None`（停工、撞墙：网页另从小队和格子上读，界面
+    /// 在待办条里的 `kind`；不进待办条的是 `None`（停工：网页另从小队和格子上读，界面
     /// 改版时再定要不要进条）。
     pub fn bar_kind(self) -> Option<&'static str> {
         match self {
-            MatterKind::Parked => Some("route"),
-            MatterKind::Idle | MatterKind::Wall => None,
+            MatterKind::Idle => None,
             k => Some(k.id()),
         }
     }
@@ -121,20 +108,17 @@ impl MatterKind {
             MatterKind::Candidate => "candidate",
             MatterKind::Policy => "policy",
             MatterKind::Defend => "surge",
-            MatterKind::Parked => "route",
-            MatterKind::Route => "route",
             MatterKind::Research => "trait-book",
             MatterKind::Equip => "equip",
             // 借用工人职业的图标；停工要一张自己的图（docs/design-v2-ui.md 第十二节）。
             MatterKind::Idle => "prof-worker",
-            MatterKind::Wall => "warn",
         }
     }
 
     pub fn level(self) -> Level {
         match self {
-            MatterKind::Alert | MatterKind::Defend | MatterKind::Parked => Level::Urgent,
-            MatterKind::Route | MatterKind::Idle | MatterKind::Wall => Level::Warn,
+            MatterKind::Alert | MatterKind::Defend => Level::Urgent,
+            MatterKind::Idle => Level::Warn,
             MatterKind::Claim
             | MatterKind::Candidate
             | MatterKind::Policy
@@ -151,7 +135,6 @@ impl MatterKind {
             MatterKind::Candidate => Some(System::Hire),
             MatterKind::Policy => Some(System::Policy),
             MatterKind::Defend => Some(System::Garrison),
-            MatterKind::Parked | MatterKind::Route | MatterKind::Wall => Some(System::Routes),
             MatterKind::Research => Some(System::Research),
             MatterKind::Equip => Some(System::Equipment),
             MatterKind::Idle => Some(System::Build),

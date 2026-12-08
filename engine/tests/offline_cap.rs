@@ -7,7 +7,6 @@
 
 use idle_engine::client::api::Engine;
 use idle_engine::data::content;
-use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::script::next_tide_after;
 
 const T0: i64 = 1_700_000_000;
@@ -19,21 +18,9 @@ fn cap() -> i64 {
     cap
 }
 
-/// 教学图开局，小队出击一趟（拉长到横跨补算窗口），先玩 `lead` 秒。
+/// 世界地图开局，先玩 `lead` 秒。
 fn start(lead: i64) -> Engine {
     let mut e = Engine::new_map(0, T0, "test", "world").unwrap();
-    let sq = e.state.cycle.squads().next().unwrap().id;
-    let hq = e
-        .state
-        .cycle
-        .tiles()
-        .find(|(_, t)| t.terrain == idle_engine::mech::state::Terrain::Hq)
-        .map(|(i, _)| i)
-        .unwrap();
-    let north = hq - idle_engine::data::board::w() as Cell;
-    idle_engine::mech::squads::sortie(&mut e.state, sq, &vec![north], false).unwrap();
-    // 让这一趟横跨整个补算窗口（上限两侧都在路上），它的到期时刻就是要保留剩余时间的待办。
-    e.state.squad_mut(sq).unwrap().trip.as_mut().unwrap().end = T0 + lead + cap() + 90;
     // 边境格都算守住过：每个整点都记一次防线自给，整点这个周期事件看得见。
     for i in idle_engine::mech::world::border_tiles(&e.state.cycle) {
         e.state.cycle.tile_mut(i).last_surge = Some(true);
@@ -78,8 +65,8 @@ fn within_the_cap_one_advance_equals_any_split() {
     }
 }
 
-/// 超过上限的一次补算 = 先实际玩上限那么久，再暂停余下的：累计暂停秒数、下一次来潮、本趟到期的
-/// 剩余时间都按暂停平移；暂停前后存读档不改结果。
+/// 超过上限的一次补算 = 先实际玩上限那么久，再暂停余下的：累计暂停秒数、下一次来潮都按
+/// 暂停平移；暂停前后存读档不改结果。
 #[test]
 fn past_the_cap_plays_the_cap_then_pauses_the_rest() {
     let cap = cap();
@@ -128,21 +115,6 @@ fn past_the_cap_plays_the_cap_then_pauses_the_rest() {
             assert_eq!(hours(&o), hours(&played), "整点前一秒还没计（{at}）");
             o.advance(h + extra);
             assert_eq!(hours(&o), hours(&played) + 1, "整点平移暂停的秒数（{at}）");
-            let ends = |e: &Engine| -> Vec<Option<i64>> {
-                e.state
-                    .cycle
-                    .squads()
-                    .map(|s| s.trip.as_ref().map(|t| t.end))
-                    .collect()
-            };
-            assert_eq!(
-                ends(&over),
-                ends(&played)
-                    .into_iter()
-                    .map(|x| x.map(|t| t + extra))
-                    .collect::<Vec<_>>(),
-                "路上那趟的到期时刻平移暂停的秒数（{at}）"
-            );
             assert_eq!(
                 over.state.events.len(),
                 played.state.events.len(),

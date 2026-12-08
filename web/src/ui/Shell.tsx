@@ -8,9 +8,9 @@ import { t, tn } from '../i18n';
 import { Icon } from '../icons';
 import { DebugKey } from './Debug';
 import { SquadBriefs } from './Team';
-import type { MatterView, PendingView, Resources, SnapUnit, SquadView, View } from '../types';
+import type { MatterView, PendingView, Resources, View } from '../types';
 import { resKeys, resName, resIcon, resWith } from '../resources';
-import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, HpShieldBar, Section, shows, softDisabled, SQUAD_HEX, useCtx, type WorkTab } from './common';
+import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, Section, shows, softDisabled, SQUAD_HEX, useCtx, type WorkTab } from './common';
 import { Gauge } from './Fx';
 import { useDistrictLens } from './Lens';
 import { setFloatsOn, useFloatsOn } from './Floats';
@@ -19,10 +19,7 @@ import { holdNoticeSlot, noticeStore, onNoticePreempt, useLayer } from './layers
 import { setToolsSlot } from './slot';
 import { usePrimaryShown } from './primary';
 import { TilePanel, TileTagsBrief } from './TileSheet';
-import { cardRef, heldTags, opRef, PassById, RefChip, resRef, Said, shieldLike, squadRef, TagChip, Term, TileLink, useGlossary } from './Term';
-import { clock, liveFight } from './Fight';
-import { reactionRows } from './Floats';
-import { loopRoute } from './Plan';
+import { cardRef, opRef, PassById, RefChip, resRef, Said, squadRef, Term, TileLink, useGlossary } from './Term';
 import type { NavItem } from './App';
 import { SkirmishBackLine } from './Skirmish';
 import { MailKey, PauseKey } from './Errands';
@@ -246,7 +243,7 @@ function ResPill({ items, stocks, land }: { items: { key: string; node: ReactNod
  *  while away, what each squad is doing, the gains taken with one tap right there, and the log. It
  *  lights up while something waits to be taken. A formal run only (the tutorial is played seated). */
 function IdlePill() {
-  const { view, now, away, clearAway, run, open: openSheet, goTab, game } = useCtx();
+  const { view, away, clearAway, run, open: openSheet, goTab, game } = useCtx();
   const g = useGlossary();
   const [open, setOpen] = useState(false);
   // Hire previews, once per view: the button is off when the roster is full or scrap is short.
@@ -275,7 +272,6 @@ function IdlePill() {
   const any = offers.length || draw || cands.length || tasks.length || depts.length;
   const squads = view.squads.filter((s) => s.members.length);
   const label = n ? t('shell.idle.pill_has', { n }) : t('shell.idle.title');
-  const healRes = resWith('healing');
   const curRes = resWith('currency');
   const rshRes = resWith('research');
   return (
@@ -305,47 +301,12 @@ function IdlePill() {
             {squads.length ? (
               <div className="stack small" style={{ gap: 6 }}>
                 <span className="faint tiny">{t('shell.idle.squads')}</span>
-                {squads.map((s) => {
-                  const trip = s.running;
-                  const mode: ReactNode = s.wait
-                    ? tn('shell.idle.wait', { why: <Said text={s.wait.text} segs={s.wait.text_segs} /> })
-                    : s.once && !trip
-                      ? tn('shell.idle.once', { tile: <TileLink tile={s.route[s.route.length - 1]!} /> })
-                      : s.parked?.length
-                        ? t('shell.idle.parked')
-                        : s.route.length
-                          ? t('shell.idle.route', { n: s.route.length })
-                          : t('shell.idle.standby');
-                  // 每小时净产出 of the standing route, from the engine's laps run ahead (x100).
-                  const net = s.net_per_hour;
-                  const rates = net ? resKeys().map((k, j) => ({ k, v: net[j] ?? 0 })).filter((x) => x.v !== 0) : [];
-                  return (
-                    <div key={s.id} className="stack" style={{ gap: 2 }}>
-                      <div className="row" style={{ gap: 6 }}>
-                        <RefChip r={s.ref ?? squadRef(view, s.id)} />
-                        <span className="grow ellipsis">{mode}</span>
-                        <span className="muted num">{trip ? (trip.end - now <= 0 ? t('shell.act.back') : fmtIn(trip.end - now)) : ''}</span>
-                      </div>
-                      {rates.length ? (
-                        <div className="row wrap tiny muted" style={{ gap: 6 }} title={t('shell.idle.rate_hint')}>
-                          <span>{t('shell.idle.rate')}</span>
-                          {rates.map((x) => (
-                            <RefChip key={x.k} r={resRef(x.k)} n={fmtRate(x.v)} compact />
-                          ))}
-                          {s.med_laps_left !== undefined ? (
-                            <span className="warn">
-                              {tn('shell.idle.med_short', { res: <RefChip r={resRef(healRes)} />, n: s.med_laps_left })}
-                            </span>
-                          ) : null}
-                        </div>
-                      ) : s.med_laps_left !== undefined ? (
-                        <div className="tiny warn">
-                          {tn('shell.idle.med_short', { res: <RefChip r={resRef(healRes)} />, n: s.med_laps_left })}
-                        </div>
-                      ) : null}
-                    </div>
-                  );
-                })}
+                {squads.map((s) => (
+                  <div key={s.id} className="row" style={{ gap: 6 }}>
+                    <RefChip r={s.ref ?? squadRef(view, s.id)} />
+                    <span className="grow ellipsis">{t('shell.idle.standby')}</span>
+                  </div>
+                ))}
               </div>
             ) : null}
             {any ? (
@@ -455,14 +416,7 @@ function usePendingAct(): (p: PendingView) => void {
       else open({ kind: 'op', op: p.op }, true);
     }
     else if (p.kind === 'alert_more' || p.kind === 'defend_more') open({ kind: 'tide' }, true);
-    else if (p.kind === 'route') {
-      // The squad named in the line (by its reference, else by the name it starts with) opens;
-      // without one, look at the tile.
-      const sqId = p.text_segs?.find((seg) => seg.ref?.kind === 'squad')?.ref?.id;
-      const s = (sqId !== undefined ? view.squads.find((x) => String(x.id) === sqId) : undefined) ?? view.squads.find((x) => p.text.startsWith(x.ref.name));
-      if (s) open({ kind: 'squad', squad: s.id }, true);
-      else if (p.tile !== undefined) flyToTile(p.tile);
-    } else if (p.tile !== undefined) flyToTile(p.tile);
+    else if (p.tile !== undefined) flyToTile(p.tile);
   };
 }
 
@@ -521,8 +475,7 @@ function useTodos(): Todo[] {
   return out.sort((a, b) => Number(!!a.disabled) - Number(!!b.disabled));
 }
 
-/** Where a blocker ranks (docs/design-v2-ui.md §3.2): 0 the surge breaks through, 1 a route's ground
- *  is lost and its squad stands by, 2 a squad stopped at a wall or has nothing to do; then the
+/** Where a blocker ranks (docs/design-v2-ui.md §3.2): 0 the surge breaks through; then the
  *  decisions that block nothing but still need a thought (a policy, land to claim). Gains are not
  *  here: they wait under the idle pill. */
 function blockRank(p: PendingView): number | null {
@@ -532,8 +485,6 @@ function blockRank(p: PendingView): number | null {
     case 'alert_more':
     case 'defend_more':
       return 0;
-    case 'route':
-      return p.tile !== undefined ? 1 : 2;
     case 'policy':
       return 3;
     case 'claim':
@@ -547,15 +498,9 @@ function blockRank(p: PendingView): number | null {
 
 /** The blockers of a formal run, most urgent first. */
 function useBlocks(): Todo[] {
-  const { view, setFocusTile, flyToTile, open } = useCtx();
+  const { view } = useCtx();
   const act = usePendingAct();
   const out: (Todo & { rank: number; sub: number })[] = [];
-  const healRes = resWith('healing');
-  const showRoute = (s: SquadView) => {
-    const route = loopRoute(s);
-    if (route.length) setFocusTile(route[0]!);
-    open({ kind: 'squad', squad: s.id });
-  };
   view.pending.forEach((p, k) => {
     const rank = blockRank(p);
     if (rank === null) return;
@@ -572,53 +517,6 @@ function useBlocks(): Todo[] {
       go: () => act(p),
     });
   });
-  // 待办条里点一格：和坐标引用一样，镜头飞过去、那一格闪一下（docs/design-v2-ui.md 第十二节第 2 条）。
-  const look = (tile: number) => flyToTile(tile);
-  for (const s of view.squads) {
-    if (!s.members.length) continue;
-    const sq = <RefChip r={s.ref ?? squadRef(view, s.id)} />;
-    if (s.wait) {
-      out.push({
-        key: 'a' + s.id,
-        icon: 'alert',
-        label: tn('shell.block.wait', { squad: sq, why: <Said text={s.wait.text} segs={s.wait.text_segs} /> }),
-        title: t('shell.block.wait', { squad: s.ref.name, why: s.wait.text }),
-        tone: 'wall',
-        level: 'amber',
-        rank: 2,
-        sub: 0,
-        go: () => open({ kind: 'squad', squad: s.id }),
-      });
-    } else if (!s.once && s.route.length && !s.parked?.length && s.last?.stopped) {
-      const at = s.last.stopped;
-      const wm = view.tiles[at.tile]?.matters?.find((m) => m.kind === 'wall' && m.squad === s.id);
-      out.push({
-        key: 'w' + s.id,
-        icon: wm?.icon ?? 'warn',
-        label: wm ? <Said text={wm.text} segs={wm.text_segs} /> : tn('shell.block.wall', { squad: sq, tile: <TileLink r={at.tile_ref} tile={at.tile} /> }),
-        title: wm?.text ?? t('shell.block.wall', { squad: s.ref.name, tile: at.tile_ref.name }),
-        tone: 'wall',
-        level: 'amber',
-        rank: 2,
-        sub: 0,
-        matterTile: at.tile,
-        go: () => look(at.tile),
-      });
-    } else if (loopRoute(s).length && s.med_laps_left !== undefined) {
-      // 整圈耗药超标: the route's laps use medicine faster than the stock lasts; a tap plans it anew.
-      out.push({
-        key: 'm' + s.id,
-        icon: 'route',
-        label: tn('shell.block.med_short', { squad: sq, res: <RefChip r={resRef(healRes)} />, n: s.med_laps_left }),
-        title: t('shell.block.med_short', { squad: s.ref.name, res: resName(healRes), n: s.med_laps_left }),
-        tone: 'wall',
-        level: 'amber',
-        rank: 2,
-        sub: 1,
-        go: () => showRoute(s),
-      });
-    }
-  }
   return out.sort((a, b) => a.rank - b.rank || a.sub - b.sub);
 }
 
@@ -675,104 +573,19 @@ function useScreenTodos(): Todo[] {
   return view.pace ? every : blocks;
 }
 
-/** 底栏的小队那一条，和打仗时它展开成的战况条：在打仗的小队换成战况条（两边每个单位的血、
- *  护盾、标签，和这一下打了什么，即战报日志那一行），别的小队照旧留在那一条里。战况条跟地图
- *  回放同一张时间表，每落地一条日志才重画一次，不逐帧；点它打开这一仗的战报，停在同一条。 */
-function SquadLines({ otherwise }: { otherwise: ReactNode }) {
-  const { game, view, open } = useCtx();
-  const rows = reactionRows(useGlossary());
-  const [, tick] = useState(0);
-  const lives = view.squads.map((s, i) => ({ s, i, ...liveFight(game, view, s, rows) }));
-  const wake = Math.min(...lives.map((l) => l.wake));
-  useEffect(() => {
-    if (wake === Infinity) return;
-    const ms = Math.max(30, (wake - clock(game)) * 1000 + 10);
-    const id = window.setTimeout(() => tick((x) => x + 1), Math.min(ms, 60_000));
-    return () => window.clearTimeout(id);
-  });
-  const fights = lives.filter((l) => l.live);
-  // The one line over the keys (docs/design-v2-ui.md 十四): a fight going on, else the first to-do.
-  if (!fights.length) return <>{otherwise}</>;
-  return (
-    <>
-      {fights.map(({ s, i, live }) => {
-        const { tile, report, entry } = live!;
-        const log = report.log;
-        const at = Math.max(0, entry);
-        let snap: SnapUnit[] | undefined;
-        for (let k = at; k >= 0 && !snap; k--) if (log[k]?.snap?.length) snap = log[k]!.snap;
-        snap ??= log.find((e) => e.snap?.length)?.snap;
-        const e = entry >= 0 ? log[entry] : undefined;
-        const name = view.tiles[tile]?.ref.name ?? String(tile);
-        const go = () => open({ kind: 'report', title: `${s.ref.name} · ${name}`, load: () => report, at });
-        return (
-          <div
-            key={s.id}
-            className="line fight-strip"
-            onClick={go}
-          >
-            <span className="fs-head">
-              <b style={{ color: SQUAD_HEX[i % SQUAD_HEX.length] }}>{s.ref.name}</b>
-              {/* 战况条每落地一条就换内容，里面的词条只看不点（点了会随下一条消失）：点哪都打开战报，在那里点。 */}
-              <span className="fs-said" inert>
-                {e && e.kind !== 'round' ? <Said text={e.text} segs={e.text_segs} /> : e ? t('report.log.round', { n: e.round }) : t('shell.fight.start')}
-              </span>
-              <button type="button" className="fs-open" aria-label={t('shell.fight.open', { squad: s.ref.name, tile: name })} title={t('shell.fight.open', { squad: s.ref.name, tile: name })}>
-                <Icon id="report" />
-              </button>
-            </span>
-            {snap ? (
-              <span className="fs-field" inert>
-                <FsSide units={snap.filter((u) => u.side === 'ally' && !u.fixture)} actor={e?.actor} target={e?.target} />
-                <span className="fs-vs faint">{t('report.field.vs')}</span>
-                <FsSide units={snap.filter((u) => u.side === 'enemy')} actor={e?.actor} target={e?.target} />
-              </span>
-            ) : null}
-          </div>
-        );
-      })}
-    </>
-  );
-}
-
-/** 战况条的一边：每个单位一格，图标、血和护盾、身上的标签。 */
-function FsSide({ units, actor, target }: { units: SnapUnit[]; actor?: string; target?: string }) {
-  const { game } = useCtx();
-  const held = heldTags(game);
-  return (
-    <span className="fs-side">
-      {units.map((u, k) => {
-        const pct = (u.hp * 100) / Math.max(1, u.max_hp);
-        return (
-          <span key={k} className={'fs-unit' + (u.alive ? '' : ' dead') + (u.name === actor ? ' actor' : '') + (u.name === target ? ' target' : '')} title={u.name}>
-            <Icon id={u.icon} size={14} />
-            <span className="fs-bar">
-              <HpShieldBar hp={u.hp} max={u.max_hp} shield={u.alive ? Math.max(0, u.shield) : 0} tone={pct < 30 ? 'bad' : pct < 60 ? 'warn' : 'good'} />
-              <span className="fs-tags">
-                {u.alive ? held.map((d, j) => ((u.tags[j] ?? 0) > 0 && !shieldLike(d) ? <TagChip key={d.id} tag={d.id} n={u.tags[j]} compact="dot" /> : null)) : null}
-              </span>
-            </span>
-          </span>
-        );
-      })}
-    </span>
-  );
-}
-
 /** Under the 队伍 key: a thin bar for each squad with people in it, its trip so far while out
  *  (the squad's colour), else its health (green, amber, red). Replaces the squads' line over the
  *  keys (docs/design-v2-ui.md 十四). */
 function SquadBars() {
-  const { view, now } = useCtx();
+  const { view } = useCtx();
   const bars = view.squads
     .map((s, i) => {
       const ms = s.members.map((id) => view.operatives.find((o) => o.id === id)).filter(Boolean) as View['operatives'];
       if (!ms.length) return null;
-      const trip = s.running;
       const hp = ms.reduce((x, m) => x + (m.health.down ? 0 : m.health.hp), 0);
       const max = ms.reduce((x, m) => x + m.health.max, 0);
-      const pct = trip ? Math.min(100, Math.max(0, ((now - trip.start) * 100) / Math.max(1, trip.end - trip.start))) : (hp * 100) / Math.max(1, max);
-      const tone = trip ? 'out' : pct < 30 ? 'bad' : pct < 60 ? 'warn' : 'good';
+      const pct = (hp * 100) / Math.max(1, max);
+      const tone = pct < 30 ? 'bad' : pct < 60 ? 'warn' : 'good';
       return (
         <i key={s.id} className={'nav-bar ' + tone} style={{ ['--squad' as string]: SQUAD_HEX[i % SQUAD_HEX.length] }}>
           <i style={{ width: `${Math.round(pct)}%` }} />
@@ -1113,7 +926,7 @@ function GoalKey() {
   );
 }
 
-/** 概况页（桌面右栏的默认页，docs/design-v2-ui.md 十四）：任务卡整段、打仗的战况条、每队一行、
+/** 概况页（桌面右栏的默认页，docs/design-v2-ui.md 十四）：任务卡整段、每队一行、
  *  整张待办单。 */
 export function Overview() {
   const todos = useScreenTodos();
@@ -1121,7 +934,6 @@ export function Overview() {
   return (
     <div className="overview">
       <TaskCard />
-      <SquadLines otherwise={null} />
       <SquadBriefs />
       {todos.length ? (
         <div className="overview-todos">
@@ -1168,7 +980,7 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
   const { view, game, run, selectedTile, selectTile } = useCtx();
   const g = useGlossary();
   const squads = view.squads.filter((s) => s.members.length);
-  const squad = squads.find((s) => !s.running) ?? squads[0];
+  const squad = squads[0];
   const tile = selectedTile !== null ? view.tiles[selectedTile] : undefined;
   const sweep = tile ? view.missions?.sweeps?.find((x) => x.tile === tile.i) : undefined;
   // The tile's panel open: its main action takes the red key (primary.ts).
@@ -1198,7 +1010,7 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
         {t('shell.bar.claim_go')}
       </PrimaryKey>
     );
-  } else if (sweep && squad && !squad.running && (squad.walk || squad.at !== tile.i)) {
+  } else if (sweep && squad && (squad.walk || squad.at !== tile.i)) {
     // 世界地图（#447）：小队要先走到这个地点上才能进去。
     tileAction = true;
     const dry = game.dryRun({ cmd: 'travel', squad: squad.id, tile: tile.i });
@@ -1211,7 +1023,7 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
         {t('shell.bar.travel_go')}
       </PrimaryKey>
     );
-  } else if (sweep && squad && !squad.running) {
+  } else if (sweep && squad) {
     // 这一格写了小地图（#288）：主操作是派一支在家的小队进去逐个击破。
     tileAction = true;
     const who = <RefChip r={squad.ref ?? squadRef(view, squad.id)} />;
@@ -1226,7 +1038,7 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
         {t('shell.bar.sweep_go')}
       </PrimaryKey>
     );
-  } else if (squad && !squad.running && tile.terrain !== 'barrier' && tile.terrain !== 'hq' && !tile.owned && squad.at !== tile.i && game.dryRun({ cmd: 'travel', squad: squad.id, tile: tile.i }).ok) {
+  } else if (squad && tile.terrain !== 'barrier' && tile.terrain !== 'hq' && !tile.owned && squad.at !== tile.i && game.dryRun({ cmd: 'travel', squad: squad.id, tile: tile.i }).ok) {
     // 世界地图上随便一格（#447）：小队走过去，路上亮开周围。
     tileAction = true;
     text = tn('shell.bar.travel', { squad: <RefChip r={squad.ref ?? squadRef(view, squad.id)} />, tile: tLink });
@@ -1455,7 +1267,6 @@ function findTodoKey(m: MatterView, tileIdx: number, view: View, todos: Todo[]):
     const fold = view.pending.findIndex((p) => p.kind === `${m.kind}_more` && p.tiles?.includes(tileIdx));
     if (fold >= 0 && todos.some((x) => x.key === 'p' + fold)) return 'p' + fold;
   }
-  if (m.kind === 'wall' && m.squad !== undefined && todos.some((x) => x.key === 'w' + m.squad)) return 'w' + m.squad;
   return null;
 }
 
@@ -1487,7 +1298,7 @@ function MatterPopover({
       open({ kind: 'district', district: m.district }, true);
       return;
     }
-    if (m.kind === 'claim' || m.kind === 'wall') {
+    if (m.kind === 'claim') {
       flyToTile(tTile.i);
       return;
     }
@@ -1605,8 +1416,8 @@ export function Dock({
           </div>
         ) : null}
         {/* the tile's panel open: it takes the room the lines above the bar had */}
-        {/* one line over the keys: a fight going on, else the most urgent to-do; a selected tile's bar takes it */}
-        {lens || sheet || tile !== null || wide ? null : <SquadLines otherwise={<TodoLine todos={todos} />} />}
+        {/* one line over the keys: the most urgent to-do; a selected tile's bar takes it */}
+        {lens || sheet || tile !== null || wide ? null : <TodoLine todos={todos} />}
         {routeEditor ?? (
           <ActionBar
             more={more}

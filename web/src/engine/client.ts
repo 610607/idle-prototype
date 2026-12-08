@@ -18,7 +18,6 @@ import type {
   ResourceDef,
   DryRun,
   GarrisonOption,
-  SortiePreview,
   WalkPreview,
   SkirmishView,
   View,
@@ -309,12 +308,6 @@ export class Game {
     return JSON.parse(this.engine.preview_surge(tile, code)) as BattleReport | null;
   }
 
-  /** 出击预演: what a `sortie` with these anchors would do now (filled-in route, each tile, closure,
-   *  waiting at home, other squads' locks; for `repeat` the laps run ahead). */
-  previewSortie(squad: number, anchors: number[], repeat: boolean): SortiePreview {
-    return JSON.parse(this.engine.preview_sortie(squad, JSON.stringify(anchors), repeat)) as SortiePreview;
-  }
-
   /** 小地图走路预演：点 `cell` 以后小队一格一格走过哪几格、在哪一格停下开打（没进门时 `cell` 是入口）。 */
   previewWalk(cell: number): WalkPreview {
     // main 上旧的 WebAssembly 没有这个入口（合并后才重编）：那时不播走路，直接走。
@@ -369,10 +362,6 @@ export class Game {
   /** The diagnosis behind report `id`: kept with its event, so still there once the replay is gone. */
   reportDiagnosis(id: number): Diagnosis | null {
     return JSON.parse(this.engine.report_diagnosis(id)) as Diagnosis | null;
-  }
-
-  tripBattle(squad: number, tile: number): BattleReport | null {
-    return JSON.parse(this.engine.trip_battle(squad, tile)) as BattleReport | null;
   }
 
   persist(): void {

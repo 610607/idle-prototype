@@ -2,14 +2,13 @@ import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
-import type { Command, HeldRefitView, OpView, RoutineSource, SquadView, Tag, View } from '../types';
-import { resIndex, resKeys, resWith } from '../resources';
-import { Bar, Cost, DryRunView, fmtIn, OUTCOME_NAMES, Page, Rarity, Section, shows, softDisabled, SQUAD_HEX, TagChip, TagIO, useCtx } from './common';
+import type { OpView, RoutineSource, SquadView, Tag, View } from '../types';
+import { resIndex, resWith } from '../resources';
+import { Bar, Cost, DryRunView, Page, Rarity, Section, shows, softDisabled, SQUAD_HEX, TagChip, TagIO, useCtx } from './common';
 import { ArmoryPanel, HealButton, HpBar, SealedSection, SpecialsSection } from './Panels';
 import { OpDetail } from './Sheets';
 import { RoutineMarks, useRoutine } from './Routine';
-import { cardRef, DiagnosisLine, opRef, PassedLine, ReactionChip, RefChip, resRef, Said, squadRef, Term, TileLink, useGlossary } from './Term';
-import { loopRoute } from './Plan';
+import { cardRef, opRef, ReactionChip, RefChip, resRef, Said, squadRef, Term, useGlossary } from './Term';
 import { Portrait } from './Portrait';
 import { Badge, Button, Chip, Empty, ListRow, Segmented, Tabs } from './kit';
 
@@ -17,18 +16,6 @@ let shownSquad: number | null = null;
 
 export function squadSize(game: { balance: { squad_size: number } }): number {
   return game.balance.squad_size;
-}
-
-export function lineupOf(s: SquadView): number[] {
-  return s.pending ?? s.members;
-}
-
-export function lineupNote(s: SquadView, done: string): string {
-  return s.running ? t('team.later.note', { what: done }) : done;
-}
-
-export function awayWith(squads: SquadView[], op: number, squad?: number): SquadView | undefined {
-  return squads.find((x) => x.id !== squad && x.running && x.members.includes(op));
 }
 
 function classIcon(classes: [string, string, string][], id: string): string | undefined {
@@ -74,7 +61,6 @@ function SquadTabTail({ s }: { s: SquadView }) {
       <span className="num">
         {s.members.length}/{squadSize(game)}
       </span>
-      {s.last?.stopped ? <Icon id="warn" size={16} className="warn" /> : s.running ? <Icon id="route" size={16} /> : null}
     </>
   );
 }
@@ -125,70 +111,17 @@ function MedHead() {
 }
 
 /** What a squad is doing now, in a line: on the squad's card and in the overview (desktop). */
-function squadStatus(view: View, now: number, s: SquadView, members: OpView[]): ReactNode {
-  const trip = s.running;
-  const routes = shows(view, 'routes');
-  const loop = loopRoute(s);
-  const after = trip ? (
-    <>
-      {s.queued?.length ? tn('panels.squad.queued', { tile: <TileLink tile={s.queued[s.queued.length - 1]!} /> }) : null}
-      {trip.once && loop.length ? t('panels.squad.then_loop') : null}
-    </>
-  ) : null;
-  return !members.length
-    ? t('panels.squad.no_members')
-    : s.force
-      ? t('panels.squad.force_next')
-      : trip
-        ? trip.end - now <= 0
-          ? t('panels.squad.arriving')
-          : (
-            <>
-              {t(trip.once ? 'panels.squad.on_dispatch' : 'panels.squad.on_route', { left: fmtIn(trip.end - now) })}
-              {trip.results.length
-                ? tn('panels.squad.heading', {
-                    tiles: trip.results.map((r, k) => (
-                      <span key={r.tile}>
-                        {k > 0 ? t('panels.sep.list') : null}
-                        <TileLink r={r.tile_ref} tile={r.tile} />
-                      </span>
-                    )),
-                  })
-                : null}
-              {trip.deploy_secs ? t('panels.squad.deploying', { time: fmtIn(trip.deploy_secs) }) : null}
-              {after}
-            </>
-          )
-        : s.wait
-          ? tn('panels.squad.wait', { why: <Said text={s.wait.text} segs={s.wait.text_segs} /> })
-          : members.every((m) => m.health.down)
-            ? t('panels.squad.all_down')
-            : s.route.length
-              ? t('panels.squad.ready')
-              : s.parked?.length
-                ? t('panels.squad.parked')
-                : routes
-                  ? t('panels.squad.no_route')
-                  : t('panels.squad.idle_dispatch');
+function squadStatus(members: OpView[]): ReactNode {
+  return !members.length ? t('panels.squad.no_members') : members.every((m) => m.health.down) ? t('panels.squad.all_down') : t('panels.squad.ready');
 }
 
 function SquadCard({ s, color }: { s: SquadView; color: string }) {
-  const { game, view, now, open } = useCtx();
-  const stop = s.last?.stopped ?? null;
+  const { game, view, open } = useCtx();
   const members = s.members.map((id) => view.operatives.find((o) => o.id === id)).filter(Boolean) as OpView[];
-  const trip = s.running;
   const edit = shows(view, 'squad');
   const size = squadSize(game);
-  const loop = loopRoute(s);
-  const tileNodes = (r: number[], sep: string) =>
-    r.map((i, k) => (
-      <span key={`${i}:${k}`}>
-        {k > 0 ? sep : null}
-        <TileLink tile={i} />
-      </span>
-    ));
-  const status = squadStatus(view, now, s, members);
-  const hurt = members.filter((m) => m.health.heal && !m.health.away && (m.health.down || m.health.hp < m.health.max));
+  const status = squadStatus(members);
+  const hurt = members.filter((m) => m.health.heal && (m.health.down || m.health.hp < m.health.max));
   return (
     <div className="squad-card" style={{ ['--squad' as string]: color }}>
       <div className="squad-head">
@@ -207,7 +140,7 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
         </div>
         <div className="small muted squad-status">{status}</div>
       </div>
-      {!members.length && !s.pending && edit ? (
+      {!members.length && edit ? (
         <div className="row squad-empty">
           <span className="small muted grow">{t('team.empty.hint')}</span>
           <Button variant="primary" small onClick={() => open({ kind: 'pick', squad: s.id })}>
@@ -215,9 +148,8 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
           </Button>
         </div>
       ) : null}
-      <PendingLine s={s} />
       <div className="formation">
-        <Formation s={s} canAdd={edit && lineupOf(s).length < size} canMove={edit} />
+        <Formation s={s} canAdd={edit && s.members.length < size} canMove={edit} />
         <div className="squad-info">
           <SquadTags s={s} members={members} />
           {hurt.length ? (
@@ -227,131 +159,13 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
           ) : null}
         </div>
       </div>
-      {loop.length || trip || s.last ? (
-        <details className="squad-trip">
-          <summary>
-            <Icon id="route" size={16} />
-            {t('panels.squad.trip')}
-          </summary>
-          <div className="stack" style={{ gap: 6 }}>
-            {trip ? <Bar value={now - trip.start} max={trip.end - trip.start} /> : null}
-            {loop.length ? <div className="row wrap small faint" style={{ gap: 4 }}>{tn('panels.squad.route_list', { tiles: tileNodes(loop, ' → ') })}</div> : null}
-            {trip ? <PassedLine passed={trip.passed} label={t('panels.squad.passed_now')} /> : <PassedLine passed={s.last?.passed} label={t('panels.squad.passed_last')} />}
-            {s.last ? (
-              <div className={'row wrap small ' + (s.last.outcome === 'victory' ? 'good' : 'bad')} style={{ gap: 4 }}>
-                {s.last.results.length
-                  ? tn('panels.squad.last_results', {
-                      outcome: OUTCOME_NAMES[s.last.outcome],
-                      results: s.last.results.map((r, k) => (
-                        <span key={r.tile}>
-                          {k > 0 ? t('panels.sep.list') : null}
-                          <TileLink r={r.tile_ref} tile={r.tile} />
-                        </span>
-                      )),
-                    })
-                  : t('panels.squad.last_patrol', { outcome: OUTCOME_NAMES[s.last.outcome] })}
-                {s.last.forced ? t('panels.squad.forced') : null}
-                {s.last.healed_at?.length
-                  ? tn('panels.squad.healed_at', {
-                      tiles: tileNodes(s.last.healed_at, t('panels.sep.list')),
-                      medical: <TagChip tag="medical" />,
-                    })
-                  : null}
-                {resKeys()
-                  .filter((k) => (s.last!.loot[k] ?? 0) > 0)
-                  .map((k) => (
-                    <RefChip key={k} r={resRef(k)} n={`+${s.last!.loot[k]}`} compact />
-                  ))}
-              </div>
-            ) : null}
-          </div>
-        </details>
-      ) : null}
-      <DiagnosisLine d={s.last?.diagnosis} />
-      {stop ? (
-        <div className="row wrap small warn stop-line" style={{ gap: 6 }}>
-          <span className="grow">
-            {tn(stop.low_hp ? 'panels.squad.stopped_hp' : 'panels.squad.stopped', {
-              tile: <TileLink r={stop.tile_ref} tile={stop.tile} />,
-              outcome: stop.outcome ? OUTCOME_NAMES[stop.outcome] : '',
-            })}
-          </span>
-          {stop.report !== null ? (
-            <Button variant="ghost" small onClick={() => open({ kind: 'report', title: `${s.ref.name} · ${stop.tile_ref.name}`, load: () => game.report(stop.report!), diagnosis: () => game.reportDiagnosis(stop.report!) })}>
-              {t('panels.squad.why')}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
     </div>
-  );
-}
-
-export function PendingLine({ s }: { s: SquadView }) {
-  const { view, run } = useCtx();
-  if (!s.pending && !s.refits?.length) return null;
-  const joins = s.pending?.filter((m) => !s.members.includes(m)) ?? [];
-  const leaves = s.pending ? s.members.filter((m) => !s.pending!.includes(m)) : [];
-  return (
-    <>
-      {s.pending ? (
-        <div className="row wrap squad-pending" style={{ gap: 4 }}>
-          <Chip tone="warn">{t('team.later.title')}</Chip>
-          {joins.map((m) => (
-            <span key={'in' + m} className="chip good">
-              {tn('team.later.in', { name: <RefChip r={opRef(view, m)} /> })}
-            </span>
-          ))}
-          {leaves.map((m) => (
-            <span key={'out' + m} className="chip bad">
-              {tn('team.later.out', { name: <RefChip r={opRef(view, m)} /> })}
-            </span>
-          ))}
-          <Button variant="ghost" small onClick={() => run({ cmd: 'set_squad', squad: s.id, members: s.members }, t('team.later.undone', { squad: s.ref.name }))}>
-            {t('team.later.undo')}
-          </Button>
-        </div>
-      ) : null}
-      {s.refits?.map((h) => (
-        <div key={'refit' + h.host} className="row wrap squad-pending" style={{ gap: 4 }}>
-          <Chip tone="warn">{t('team.later.title')}</Chip>
-          <Chip>{refitSaid(h)}</Chip>
-          <RefitUndo host={h.host} />
-        </div>
-      ))}
-    </>
-  );
-}
-
-/** One held change to what someone carries, as a sentence with its mentions. */
-export function refitSaid(h: HeldRefitView): ReactNode {
-  const name = <RefChip r={h.host_ref} />;
-  if (h.kind === 'equip' && h.item_ref) return tn('team.later.refit_equip', { name, item: <RefChip r={h.item_ref} /> });
-  if (h.kind === 'fit' && h.op_ref) return tn('team.later.refit_fit', { name, op: <RefChip r={h.op_ref} /> });
-  return tn('team.later.refit_off', { name });
-}
-
-/** 撤销 a held change: ask for what the host carries now (the engine drops what was held). */
-export function RefitUndo({ host }: { host: number }) {
-  const { view, run } = useCtx();
-  const o = view.operatives.find((x) => x.id === host);
-  if (!o) return null;
-  const cmd: Command = o.riders?.length
-    ? { cmd: 'fit', host: o.id, op: Number(o.riders[0].id) }
-    : o.equipment
-      ? { cmd: 'equip', op: o.id, item: o.equipment.id }
-      : { cmd: 'equip', op: o.id, item: null };
-  return (
-    <Button variant="ghost" small onClick={() => run(cmd, t('team.later.refit_undone', { name: o.ref.name }))}>
-      {t('team.later.undo')}
-    </Button>
   );
 }
 
 /** 阵盘: the six real places, two rows by three columns (slot = column × 2 + row). Tap someone,
  *  then another place: they move there, or change places with whoever stands there. Tap them
- *  again for their sheet. An empty place with nobody picked adds a member. Out on a trip, the
- *  places shown and changed are the ones held for when the squad is back. */
+ *  again for their sheet. An empty place with nobody picked adds a member. */
 /** A drag in the formation: who, from which slot, where the pointer is and over which slot. */
 type Drag = { id: number; from: number; x: number; y: number; over: number | null; moved: boolean };
 /** Pixels a press travels before it is a drag (less is a tap: the sheet opens). */
@@ -365,7 +179,7 @@ function Formation({ s, canAdd, canMove }: { s: SquadView; canAdd: boolean; canM
   // A press that turned into a drag: its click does not open the sheet.
   const dragged = useRef(false);
   const boardRef = useRef<HTMLDivElement>(null);
-  const cells = s.pending_cells ?? s.cells;
+  const cells = s.cells;
   const who = (id: number | null) => (id == null ? undefined : view.operatives.find((o) => o.id === id));
   // 随队的建筑: what stands in the lineup without being a person (`View.units`).
   const unit = (id: number | null) => (id == null ? undefined : view.units?.find((u) => u.id === id));
@@ -376,7 +190,7 @@ function Formation({ s, canAdd, canMove }: { s: SquadView; canAdd: boolean; canM
   const moveTo = (id: number, slot: number) => {
     const other = cells[slot] ?? null;
     const done = other != null && other !== id ? t('team.arrange.swapped', { op: nameOf(id), other: nameOf(other) }) : t('team.arrange.moved', { op: nameOf(id) });
-    run({ cmd: 'arrange', squad: s.id, op: id, slot }, lineupNote(s, done));
+    run({ cmd: 'arrange', squad: s.id, op: id, slot }, done);
   };
   const slotAt = (x: number, y: number): number | null => {
     const el = document.elementFromPoint(x, y)?.closest('[data-slot]');
@@ -513,7 +327,7 @@ function Formation({ s, canAdd, canMove }: { s: SquadView; canAdd: boolean; canM
           })}
         </div>
       ))}
-      {canMove && s.members.length ? <div className="tiny faint formation-hint">{s.pending_cells ? t('team.arrange.tip_later') : t('team.arrange.tip')}</div> : null}
+      {canMove && s.members.length ? <div className="tiny faint formation-hint">{t('team.arrange.tip')}</div> : null}
       {/* 虚影挂到 body 上：页面里有带 transform 的祖先时，position: fixed 会改按那个祖先定位，虚影就跑偏了 */}
       {ghost
         ? createPortal(
@@ -662,8 +476,8 @@ function UnitPicks({ squad, base, full }: { squad: number; base: number[]; full:
           const can = inIt || (u.marches && !full && !elsewhere && !u.health.down);
           const tap = () =>
             inIt
-              ? run({ cmd: 'set_squad', squad, members: base.filter((m) => m !== u.id) }, lineupNote(s, t('team.unit.out_done', { name })))
-              : run({ cmd: 'set_squad', squad, members: [...base, u.id] }, lineupNote(s, t('team.unit.in_done', { name, squad: s.ref.name })));
+              ? run({ cmd: 'set_squad', squad, members: base.filter((m) => m !== u.id) }, t('team.unit.out_done', { name }))
+              : run({ cmd: 'set_squad', squad, members: [...base, u.id] }, t('team.unit.in_done', { name, squad: s.ref.name }));
           const why = inIt ? t('team.unit.in') : elsewhere ? t('team.unit.elsewhere') : !u.marches ? t('team.unit.cannot') : full ? t('team.pick.full_hint', { squad: s.ref.name }) : u.health.down ? t('team.unit.down') : t('team.unit.can');
           return (
             <div key={u.id} className={'unit-pick row' + (inIt ? ' selected' : '')}>
@@ -700,7 +514,7 @@ export function PickSheet({ squad, replace, onClose }: { squad: number; replace?
       </Page>
     );
   const size = squadSize(game);
-  const base = lineupOf(s);
+  const base = s.members;
   const out = replace !== undefined && base.includes(replace) ? view.operatives.find((o) => o.id === replace) : undefined;
   const full = base.length >= size;
   const classes = [...new Map(view.operatives.map((o) => [o.class, o.class_ref.name])).entries()];
@@ -724,12 +538,12 @@ export function PickSheet({ squad, replace, onClose }: { squad: number; replace?
     const inIt = base.includes(o.id);
     if (out) {
       if (o.id === out.id) return onClose();
-      if (run({ cmd: 'set_squad', squad, members: base.map((m) => (m === out.id ? o.id : m)) }, lineupNote(s, t('team.pick.replaced', { op: o.ref.name, out: out.ref.name, squad: s.ref.name }))))
+      if (run({ cmd: 'set_squad', squad, members: base.map((m) => (m === out.id ? o.id : m)) }, t('team.pick.replaced', { op: o.ref.name, out: out.ref.name, squad: s.ref.name })))
         popTo(0);
       return;
     }
-    if (inIt) run({ cmd: 'set_squad', squad, members: base.filter((m) => m !== o.id) }, lineupNote(s, t('sheets.assign.left', { op: o.ref.name, squad: s.ref.name })));
-    else run({ cmd: 'set_squad', squad, members: [...base, o.id] }, lineupNote(s, t('sheets.assign.joined', { op: o.ref.name, squad: s.ref.name })));
+    if (inIt) run({ cmd: 'set_squad', squad, members: base.filter((m) => m !== o.id) }, t('sheets.assign.left', { op: o.ref.name, squad: s.ref.name }));
+    else run({ cmd: 'set_squad', squad, members: [...base, o.id] }, t('sheets.assign.joined', { op: o.ref.name, squad: s.ref.name }));
   };
   const color = SQUAD_HEX[si % SQUAD_HEX.length]!;
   return (
@@ -782,7 +596,6 @@ export function PickSheet({ squad, replace, onClose }: { squad: number; replace?
           {out
             ? tn('team.pick.hint_replace', { name: <RefChip r={opRef(view, out.id)} />, squad: <RefChip r={s.ref ?? squadRef(view, s.id)} /> })
             : tn('team.pick.hint_add', { squad: <RefChip r={s.ref ?? squadRef(view, s.id)} />, n: base.length, size })}
-          {s.running ? t('team.pick.hint_later') : ''}
         </span>
       </div>
       {shown.length === 0 ? <Empty>{t('team.pick.none')}</Empty> : null}
@@ -791,10 +604,7 @@ export function PickSheet({ squad, replace, onClose }: { squad: number; replace?
           const inIt = base.includes(o.id);
           const a = o.assignment;
           const other = a.t === 'squad' && a.squad !== squad ? view.squads.findIndex((x) => x.id === a.squad) : -1;
-          const away = awayWith(view.squads, o.id, squad);
-          const mark = away ? (
-            <Chip tone="warn">{t('team.pick.away', { squad: away.ref.name })}</Chip>
-          ) : inIt ? (
+          const mark = inIt ? (
             <Chip className="solid" style={{ background: color }}>
               {out && o.id === out.id ? t('team.pick.out') : t('team.pick.in')}
             </Chip>
@@ -808,7 +618,7 @@ export function PickSheet({ squad, replace, onClose }: { squad: number; replace?
               {t('team.pick.garrison')}
             </Chip>
           ) : null;
-          const blocked = !!away || (out ? inIt && o.id !== out.id : !inIt && full);
+          const blocked = out ? inIt && o.id !== out.id : !inIt && full;
           return <OpCard key={o.id} o={o} inPick onClick={() => tap(o)} mark={mark} selected={inIt} disabled={blocked} />;
         })}
       </div>
@@ -830,7 +640,7 @@ let candidatesSeen = 0;
 export function healOrder(ops: OpView[]): OpView[] {
   const missing = (o: OpView) => (o.health.max - o.health.hp) / Math.max(1, o.health.max);
   return ops
-    .filter((o) => o.health.heal && !o.health.away && (o.health.down || o.health.hp < o.health.max))
+    .filter((o) => o.health.heal && (o.health.down || o.health.hp < o.health.max))
     .sort((a, b) => Number(b.health.down) - Number(a.health.down) || missing(b) - missing(a) || a.id - b.id);
 }
 
@@ -925,7 +735,6 @@ export function AllPanel() {
       title: (
         <span className="row" style={{ gap: 6, ['--squad' as string]: SQUAD_HEX[i % SQUAD_HEX.length] }}>
           <RefChip r={q.ref ?? squadRef(view, q.id)} />
-          <span className="tiny muted">{q.running ? t('team.all.away') : t('team.all.home')}</span>
         </span>
       ),
       ops: q.members.map((id) => view.operatives.find((o) => o.id === id)).filter((o): o is OpView => !!o),
@@ -1158,7 +967,7 @@ export function GearPanel() {
 
 /** 概况页（桌面右栏，docs/design-v2-ui.md 十四）：每队一行，名字、在做什么、全队血量。 */
 export function SquadBriefs() {
-  const { view, now } = useCtx();
+  const { view } = useCtx();
   const rows = view.squads
     .map((s, i) => {
       const members = s.members.map((id) => view.operatives.find((o) => o.id === id)).filter(Boolean) as OpView[];
@@ -1169,7 +978,7 @@ export function SquadBriefs() {
       return (
         <div key={s.id} className="list-item squad-brief" style={{ ['--squad' as string]: SQUAD_HEX[i % SQUAD_HEX.length] }}>
           <RefChip r={s.ref ?? squadRef(view, s.id)} />
-          <span className="grow small muted squad-brief-status">{squadStatus(view, now, s, members)}</span>
+          <span className="grow small muted squad-brief-status">{squadStatus(members)}</span>
           <span className="squad-brief-hp">
             <Bar value={hp} max={max} tone={pct < 30 ? 'bad' : pct < 60 ? 'warn' : 'good'} />
           </span>

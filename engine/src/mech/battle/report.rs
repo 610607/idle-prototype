@@ -345,9 +345,6 @@ pub enum LogKind {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct LogEntry {
-    /// 许诺核对用的行动者实体，不进客户端战报。
-    #[serde(skip)]
-    pub(crate) actor_entity: Option<EntityId>,
     pub id: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cause: Option<u32>,

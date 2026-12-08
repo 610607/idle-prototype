@@ -1,10 +1,8 @@
-//! 小队：编队、出击（跑一趟或循环）、召回、强攻（docs/design-v2-decouple.md 第 8 步；出击—返回见
-//! docs/design-v2-routes.md 八）。路线怎么补、怎么查、怎么出发在 `routes`。
+//! 小队：编队、站位、配装（docs/design-v2-decouple.md 第 8 步）。
 
-use crate::data::{balance, board};
-use crate::kernel::geom::Cell;
+use crate::data::balance;
 use crate::mech::query::{formation, moved};
-use crate::mech::state::{GameState, Leg, Spot};
+use crate::mech::state::{GameState, Spot};
 use crate::mech::wiring::ActResult;
 use crate::t;
 
@@ -37,12 +35,9 @@ pub fn command(
     })
 }
 
-/// `Command::SetSquad`: who is in the squad. Whoever stays keeps the slot they stand in (or are
-/// held to stand in); newcomers take default slots, in `members` order (`query::formation`).
-/// A squad at home takes the lineup at once. One out on a trip keeps the lineup it left with (the
-/// trip was worked out with it) and holds the new one as 回来后生效 (`Squad::pending`), taken up
-/// when it is back (`routes::take_pending`); setting the lineup it has now drops what was held.
-/// Nobody is taken out of another squad that is out.
+/// `Command::SetSquad`: who is in the squad. Whoever stays keeps the slot they stand in;
+/// newcomers take default slots, in `members` order (`query::formation`); whoever is left out
+/// goes to the bench.
 pub fn set_squad(state: &mut GameState, squad: u32, members: &[u32]) -> ActResult {
     let b = balance();
     if members.len() > b.squad_size {
@@ -64,78 +59,30 @@ pub fn set_squad(state: &mut GameState, squad: u32, members: &[u32]) -> ActResul
             return Err(t!("err.cannot_march", name = name));
         }
     }
-    let Some(sq) = state.cycle.squad(squad) else {
+    if state.cycle.squad(squad).is_none() {
         return Err(t!("err.no_squad"));
-    };
-    let out = sq.trip.is_some();
-    for m in members {
-        if let Some(other) = crate::mech::routes::out_with(state, *m).filter(|o| *o != squad) {
-            let name = state.op_mention(*m).render();
-            let with = state.cycle.squad(other).unwrap().said();
-            return Err(t!("err.squad_member_away", name = name, squad = with));
-        }
     }
-    let base = crate::mech::routes::next_spots(state, squad);
-    let mut spots = formation(&base, members, |m| state.cycle.default_row(m));
-    if out {
-        // The people it is out with again is 撤销: nothing is held, places included.
-        let now = state.cycle.spots(squad);
-        let mut a: Vec<u32> = members.to_vec();
-        let mut b: Vec<u32> = now.iter().map(|s| s.op).collect();
-        a.sort_unstable();
-        b.sort_unstable();
-        if a == b {
-            spots = now;
-        }
-        // Whoever is held here leaves what other squads hold for when they are back.
-        let ids: Vec<u32> = state.cycle.squads().map(|s| s.id).collect();
-        for id in ids.into_iter().filter(|id| *id != squad) {
-            let mine = state.cycle.spots(id);
-            let s = state.squad_mut(id).unwrap();
-            if let Some(p) = s.pending.as_mut() {
-                p.retain(|x| !members.contains(&x.op));
-                if *p == mine {
-                    s.pending = None;
-                }
-            }
-        }
-        hold(state, squad, spots);
-        return Ok(());
-    }
-    crate::mech::routes::lineup(state, squad, &spots);
-    let now = state.time;
-    crate::mech::routes::try_start(state, squad, now);
+    let base = state.cycle.spots(squad);
+    let spots = formation(&base, members, |m| state.cycle.default_row(m));
+    state.cycle.set_formation(squad, &spots);
     Ok(())
-}
-
-/// A squad out on a trip holds `spots` for when it is back; the lineup it has now is nothing to
-/// hold.
-fn hold(state: &mut GameState, squad: u32, spots: Vec<Spot>) {
-    let held = (spots != state.cycle.spots(squad)).then_some(spots);
-    state.squad_mut(squad).unwrap().pending = held;
 }
 
 /// `Command::Arrange`: stand `op` in lineup slot `slot` (`query::LINEUP`) of the squad. A member
 /// changes places with whoever stood there. Something of ours that can fight and is not in the
 /// squad (someone on the bench, a building on its tile) comes in: whoever stood in that slot
-/// stands down (`Cycle::stand_down`), and an empty slot takes it only while the squad has room. A
-/// squad out on a trip holds the change for when it is back, like `set_squad`.
+/// stands down (`Cycle::stand_down`), and an empty slot takes it only while the squad has room.
 pub fn arrange(state: &mut GameState, squad: u32, op: u32, slot: u16) -> ActResult {
-    let Some(sq) = state.cycle.squad(squad) else {
+    if state.cycle.squad(squad).is_none() {
         return Err(t!("err.no_squad"));
-    };
-    let out = sq.trip.is_some();
-    let base = crate::mech::routes::next_spots(state, squad);
+    }
+    let base = state.cycle.spots(squad);
     let spots = if base.iter().any(|s| s.op == op) {
         moved(&base, op, slot).ok_or_else(|| t!("err.arrange_no_slot"))?
     } else {
         joining(state, squad, &base, op, slot)?
     };
-    if out {
-        hold(state, squad, spots);
-    } else {
-        state.cycle.set_formation(squad, &spots);
-    }
+    state.cycle.set_formation(squad, &spots);
     Ok(())
 }
 
@@ -162,18 +109,14 @@ fn joining(
     Ok(spots)
 }
 
-/// Whether `op` may come into the squad from outside: something of ours that can fight, not out
-/// with another squad, that a lineup takes (it marches: `cat::MOBILE`, its own or given it from
+/// Whether `op` may come into the squad from outside: something of ours that can fight, that a
+/// lineup takes (it marches: `cat::MOBILE`, its own or given it from
 /// below).
 fn can_join(state: &GameState, squad: u32, op: u32) -> ActResult {
     let Some(e) = state.cycle.fighter(op) else {
         return Err(t!("err.no_op"));
     };
-    if let Some(other) = crate::mech::routes::out_with(state, op).filter(|o| *o != squad) {
-        let name = crate::mech::unit::name(e).render();
-        let with = state.cycle.squad(other).unwrap().said();
-        return Err(t!("err.squad_member_away", name = name, squad = with));
-    }
+    let _ = squad;
     if !state.cycle.marches(e) {
         let name = crate::mech::unit::name(e).render();
         return Err(t!("err.cannot_march", name = name));
@@ -182,36 +125,45 @@ fn can_join(state: &GameState, squad: u32, op: u32) -> ActResult {
 }
 
 /// `Command::Fit`: roster member `op` (something that can be fitted) goes into `host`'s gear
-/// slot, out of its squad, garrison or bench (`Cycle::ride`); whatever was there comes off. Nobody
-/// out on a trip is moved, on either side: then it is held for when they are back
-/// (`routes::refit`).
+/// slot, out of its squad, garrison or bench (`Cycle::ride`); whatever was there comes off.
 pub fn fit(state: &mut GameState, host: u32, op: u32) -> ActResult {
     if state.cycle.fighter(host).is_none() || state.op(op).is_none() {
         return Err(t!("err.no_op"));
     }
-    crate::mech::routes::refit(state, crate::mech::state::HeldRefit::Fit { host, op })
+    if state
+        .cycle
+        .fighter(host)
+        .and_then(|h| state.cycle.worn(h))
+        .is_some_and(|w| w.0 == op)
+    {
+        return Ok(());
+    }
+    let r = state.cycle.ride(host, op);
+    crate::mech::stash::refused(state, host, r, "err.fit_refused")
 }
 
 /// `Command::Equip`: put an item from the stash on `host` (anything of ours with a gear slot: an
-/// operative, a building), or take off what it carries (`item: None`); held for when it is back
-/// while that would move someone out on a trip (`routes::refit`).
+/// operative, a building), or take off what it carries (`item: None`).
 pub fn equip(state: &mut GameState, host: u32, item: Option<&str>) -> ActResult {
-    if state.cycle.fighter(host).is_none() {
+    let Some(h) = state.cycle.fighter(host) else {
         return Err(t!("err.no_op"));
-    }
+    };
     if let Some(it) = item {
         state.cycle.stashed(it).ok_or_else(|| t!("err.no_item"))?;
     }
-    crate::mech::routes::refit(
-        state,
-        crate::mech::state::HeldRefit::Equip {
-            host,
-            item: item.map(str::to_string),
-        },
-    )
+    let cy = &state.cycle;
+    let worn = cy.worn(h);
+    let same = match item {
+        None => worn.is_none(),
+        Some(it) => worn.is_some_and(|w| cy.operative(w.0).is_none() && cy.def_of(w) == it),
+    };
+    if same {
+        return Ok(());
+    }
+    crate::mech::stash::equip(state, host, item)
 }
 
-/// 空队补人: a squad with nobody in it (at home, nothing held for it) takes whoever is on the
+/// 空队补人: a squad with nobody in it takes whoever is on the
 /// bench, in roster order, up to a full squad. Run when a cycle starts, so a second squad does
 /// not open empty while someone stands idle.
 pub fn fill_empty(state: &mut GameState) {
@@ -233,7 +185,7 @@ pub fn fill_empty(state: &mut GameState) {
     }
 }
 
-/// The first squad with nobody in it, at home with no lineup held for it: where a new hire goes.
+/// The first squad with nobody in it: where a new hire goes.
 pub fn first_empty(state: &GameState) -> Option<u32> {
     state
         .cycle
@@ -243,70 +195,5 @@ pub fn first_empty(state: &GameState) -> Option<u32> {
 }
 
 fn empty_at_home(state: &GameState, squad: u32) -> bool {
-    state.cycle.squad_size(squad) == 0
-        && state
-            .cycle
-            .squad(squad)
-            .is_some_and(|s| s.trip.is_none() && s.pending.is_none())
-}
-
-/// 出击 (`Command::Sortie`): check the route through `anchors` and give it to the squad, without
-/// setting out (`sortie` does; the preview plans the trip itself). `repeat`: the standing route
-/// (循环出击), taken up when the trip under way is back; an empty one clears it. Else a one-off
-/// (出击 1 趟) that goes next, the standing route staying for the trips after it.
-pub fn order(state: &mut GameState, squad: u32, anchors: &[Cell], repeat: bool) -> ActResult {
-    if state.cycle.squad(squad).is_none() {
-        return Err(t!("err.no_squad"));
-    }
-    if anchors.is_empty() {
-        if !repeat {
-            return Err(t!("err.route_empty"));
-        }
-        let s = state.squad_mut(squad).unwrap();
-        s.route.clear();
-        s.anchors.clear();
-        s.parked.clear();
-        return Ok(());
-    }
-    let members = crate::mech::routes::next_members(state, squad);
-    if members.is_empty() {
-        return Err(t!("err.squad_empty"));
-    }
-    let route = crate::mech::routes::fill_for(state, squad, &members, anchors, repeat)?;
-    crate::mech::routes::validate(state, &members, &route)?;
-    crate::mech::routes::exclusive(state, squad, &route, repeat)?;
-    let cy = &state.cycle;
-    if !repeat && !route.iter().any(|&i| crate::mech::routes::fights_on(cy, i)) {
-        let last = route.last().copied().unwrap_or_default();
-        return Err(t!("err.sortie_no_fight", tile = board::said(last)));
-    }
-    let leg = Leg {
-        anchors: anchors.to_vec(),
-        route,
-    };
-    let s = state.squad_mut(squad).unwrap();
-    if repeat {
-        s.route = leg.route;
-        s.anchors = leg.anchors;
-        s.parked.clear();
-        s.deploy = true;
-    } else {
-        s.once = Some(leg);
-    }
-    Ok(())
-}
-
-/// 出击：给小队一条路线（`order`），在家就出发。玩家命令删了（#453），旧随机地图的场景、
-/// 测试和评估机器人还用它；单次出击记一次派遣，不空的循环路线记一次定路线（部门条件读）。
-pub fn sortie(state: &mut GameState, squad: u32, anchors: &[Cell], repeat: bool) -> ActResult {
-    order(state, squad, anchors, repeat)?;
-    use crate::data::event::{Event, EventKind};
-    if !repeat {
-        crate::mech::bus::emit(state, Event::new(EventKind::Dispatched));
-    } else if !anchors.is_empty() {
-        crate::mech::bus::emit(state, Event::new(EventKind::RouteSet));
-    }
-    let now = state.time;
-    crate::mech::routes::try_start(state, squad, now);
-    Ok(())
+    state.cycle.squad_size(squad) == 0 && state.cycle.squad(squad).is_some()
 }

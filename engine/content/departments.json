@@ -2,13 +2,6 @@
   "_doc": "Departments, see docs/unlocks.md. when: founding condition (an unlock condition); cost: what founding costs; grants: unlock ids it opens, every cycle once founded (founded departments live on the organisation and carry over, free); shown_after: an unlock that must be open before the department is listed at all (absent: always listed); wired: false while its automation is not built yet (it can be founded but grants nothing).",
   "departments": [
     {
-      "id": "dispatch_office",
-      "when": { "count": "dispatched", "at_least": 5 },
-      "cost": { "scrap": 15 },
-      "grants": ["routes"],
-      "wired": true
-    },
-    {
       "id": "medical_office",
       "when": { "read": "built", "id": "clinic", "at_least": 1 },
       "cost": {},

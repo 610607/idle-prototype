@@ -6,7 +6,7 @@ use crate::kernel::entity::{ContainerId, DefId, Entity, EntityId, Place, Store};
 use crate::kernel::geom::Cell;
 use crate::kernel::rng::Rng;
 use crate::l10n::Text;
-use crate::mech::battle::report::{BattleReport, Outcome};
+use crate::mech::battle::report::BattleReport;
 use crate::rules::actor::Cast;
 use crate::t;
 use serde::{Deserialize, Serialize};
@@ -71,7 +71,7 @@ pub struct Unlocks {
 /// 61: the old tutorial retired (#287): no map ending, no records, hint keys moved to `home`.
 /// 62: a squad can sweep a home tile's small map (`Errand::squad`, `Tile::skirmish`, #288).
 /// 63: potions carried into a small map (`Skirmish::potions`).
-pub const SAVE_VERSION: u32 = 72;
+pub const SAVE_VERSION: u32 = 73;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -575,184 +575,11 @@ impl SealedSpecial {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct TileResult {
-    pub tile: Cell,
-    pub outcome: Outcome,
-    pub rounds: u32,
-    #[serde(default)]
-    pub report: Option<u32>,
-    /// Fought with something passing a building of ours gave (`Station::boosted`).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub boosted: bool,
-    /// What the foes' shields did in this fight (诊断“护盾没人处理”).
-    #[serde(
-        default,
-        skip_serializing_if = "crate::mech::battle::report::ShieldRead::is_empty"
-    )]
-    pub shields: crate::mech::battle::report::ShieldRead,
-    /// 战报诊断：这一仗没打赢或赢得吃力时，主要卡在哪（`BattleReport::trouble`）。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub trouble: Option<crate::mech::battle::report::Trouble>,
-}
-
-/// One tile of a planned trip in walking order, with the party's health after it (整圈连算:
-/// wounds carry from fight to fight). Kept in memory only, like `Trip::inputs`.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Station {
-    pub tile: Cell,
-    /// A fight was fought here.
-    pub fought: bool,
-    /// A medical building of ours healed the party here.
-    pub healed: bool,
-    /// The party's health after this tile, percent of everyone's max HP together.
-    pub hp_pct: i32,
-    /// How many of the party are down after this tile.
-    pub down: u32,
-    /// 路过: the pass rows of the reaction table that went off here (ids, table order).
-    pub passed: Vec<String>,
-    /// The fight here was fought with something passing gave (on the party or on a foe).
-    pub boosted: bool,
-    /// Reactions the fight here set off, by id, how many times.
-    pub reactions: Vec<(String, u32)>,
-    /// Of `reactions`, how many the foes set off on the party (战报诊断, the eval kit).
-    pub foe_reactions: u32,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct Trip {
-    pub start: i64,
-    pub end: i64,
-    pub results: Vec<TileResult>,
-    /// Tiles actually walked (route prefix up to where the squad turned back).
-    pub walked: Vec<Cell>,
-    pub outcome: Outcome,
-    pub loot: Resources,
-    #[serde(default)]
-    pub drops: Vec<String>,
-    /// Per-operative counter increments to apply on return.
-    #[serde(default)]
-    pub counters: BTreeMap<u32, BTreeMap<String, i32>>,
-    /// Battle inputs per fought tile, kept in memory so a client can replay any fight with the
-    /// full cause-chain log (combat is pure, so re-simulating gives the identical result).
-    #[serde(skip)]
-    pub inputs: Vec<(Cell, crate::mech::battle::report::BattleInput)>,
-    /// The tiles walked with the party's health after each (`Station`); in memory only.
-    #[serde(skip)]
-    pub chain: Vec<Station>,
-    /// The tile the squad stopped in front of: the fight there is not a sure win, so it was not
-    /// fought (design v2: routes stop at walls). `None` when the route was walked to the end or
-    /// the trip was a hard fight.
-    #[serde(default)]
-    pub stopped_at: Option<Cell>,
-    /// Report of the fight the squad turned down at `stopped_at` (why it stopped). Stored again
-    /// only when the stop moves, so walls do not fill the report buffer.
-    #[serde(default)]
-    pub stop_report: Option<u32>,
-    /// How the turned-down fight would have ended.
-    #[serde(default)]
-    pub stop_outcome: Option<Outcome>,
-    /// What the foes' shields did in the turned-down fight (诊断“护盾没人处理”).
-    #[serde(
-        default,
-        skip_serializing_if = "crate::mech::battle::report::ShieldRead::is_empty"
-    )]
-    pub stop_shields: crate::mech::battle::report::ShieldRead,
-    /// 战报诊断 of the turned-down fight (`BattleReport::trouble`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub stop_trouble: Option<crate::mech::battle::report::Trouble>,
-    /// A hard fight (`Command::Assault`): every tile fought, a loss always sends the squad to rest.
-    #[serde(default)]
-    pub forced: bool,
-    /// No hostile tile fought: the trip only walked owned ground (yields `patrol_loot`).
-    #[serde(default)]
-    pub patrol: bool,
-    /// Who went (the members standing when it set out) and their health when it is back; written
-    /// to their fighter blocks on return (`medic::commit`). A heal while they are out changes this.
-    #[serde(default)]
-    pub hp: BTreeMap<u32, Hurt>,
-    /// The turned-down fight would be won at full health: the squad stopped for lack of HP.
-    #[serde(default)]
-    pub stop_hp: bool,
-    /// 环线: the route is a ring back to ground of ours (`routes::anchor`) and was walked whole,
-    /// so there was no way back to walk.
-    #[serde(default)]
-    pub closed: bool,
-    /// 暗轨调防: seconds this trip took on top to get the squad to its outpost (`Squad::deploy`).
-    #[serde(default, skip_serializing_if = "is_zero_i64")]
-    pub deploy: i64,
-    /// Owned medical buildings passed on the way that healed the squad.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub healed_at: Vec<Cell>,
-    /// 路过: the pass rows of the reaction table that went off on the way, where (row ids).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub passed: Vec<(Cell, String)>,
-    /// This trip is a one-off (出击 1 趟): its route and anchors. `None` for a lap of the
-    /// standing route.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub once: Option<Leg>,
-    /// The reactions each fight of this trip set off, filed in the codex at the moment that
-    /// fight is over on the trip's timeline (`routes::segments`), not when the trip is worked
-    /// out at departure: a name comes out when the fight it went off in is fought. Emptied as
-    /// they are filed (`routes::file_found`).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub found: Vec<Found>,
-}
-
-/// What one fight of a trip set off, and when it is fought (`Trip::found`).
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-pub struct Found {
-    /// The second the fight is over (`routes::segments`, rounded up).
-    pub at: i64,
-    pub reactions: Vec<(String, u32)>,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Squad {
     pub id: u32,
     pub name: Text,
     /// The lineup: the container its members are in (`Cycle::members`).
     pub lineup: ContainerId,
-    pub route: Vec<Cell>,
-    #[serde(default)]
-    pub trip: Option<Trip>,
-    #[serde(default)]
-    pub last: Option<Trip>,
-    #[serde(default)]
-    pub trips: u32,
-    /// The next trip is a hard fight (`Command::Assault`); cleared when that trip is planned.
-    #[serde(default)]
-    pub force: bool,
-    /// 出击 1 趟 (`Command::Sortie` with `repeat: false`) waiting to go: the next trip walks it
-    /// instead of the standing route, which stays and is taken up again when that trip is back.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub once: Option<Leg>,
-    /// The anchors the player set the standing route by (`route` is them with the way between
-    /// filled in, `mech::routes::fill`); kept while the route is put away (`parked`).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub anchors: Vec<Cell>,
-    /// Why the squad stays at home with a route to walk (`mech::routes::waiting`); it sets out by
-    /// itself once that is over.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub wait: Option<Wait>,
-    /// 环线 put away: the ground the ring came back to fell into alert, so the squad stands by
-    /// at headquarters with the route kept here; it is taken up again once that ground is held
-    /// (`mech::routes::try_start`). Setting another route drops it.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub parked: Vec<Cell>,
-    /// 暗轨调防: the route was just taken up and is based on an outpost (`routes::outpost`), so
-    /// the next trip takes the way there on top; cleared when that trip is planned.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub deploy: bool,
-    /// 回来后生效的换人: the lineup set while the squad was out (`Command::SetSquad` or
-    /// `Command::Arrange` on a squad with a trip under way), each member with the lineup slot it
-    /// will stand in, taken up when that trip is back (`routes::take_pending`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub pending: Option<Vec<Spot>>,
-    /// 回来后生效的配装调整 (docs/design-v2-tag-flow.md 第 7 节“边角”): a change to what someone
-    /// carries asked for while it would move someone out with this squad, applied in order when
-    /// this squad is back (`routes::take_refits`), after the trip's wounds are written back.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub refits: Vec<HeldRefit>,
     /// 世界地图上走的路（`mech::travel`，#447）：没有时站在总部格。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub walk: Option<Walk>,
@@ -775,34 +602,6 @@ impl Walk {
     }
 }
 
-/// One change to what `host` carries held for when the squad it waits on is back
-/// (`Squad::refits`).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "t", rename_all = "snake_case")]
-pub enum HeldRefit {
-    /// `Command::Equip`: the first item of definition `item` in the stash goes on `host` then;
-    /// `None` takes off what it carries.
-    Equip { host: u32, item: Option<String> },
-    /// `Command::Fit`: roster member `op` goes into `host`'s gear slot then.
-    Fit { host: u32, op: u32 },
-}
-
-impl HeldRefit {
-    pub fn host(&self) -> u32 {
-        match self {
-            HeldRefit::Equip { host, .. } | HeldRefit::Fit { host, .. } => *host,
-        }
-    }
-
-    /// Who goes into the slot, for a fit.
-    pub fn rider(&self) -> Option<u32> {
-        match self {
-            HeldRefit::Fit { op, .. } => Some(*op),
-            HeldRefit::Equip { .. } => None,
-        }
-    }
-}
-
 /// One member of a lineup and the slot it stands in (`mech::query::LINEUP`: `column × 2 + row`).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Spot {
@@ -811,24 +610,12 @@ pub struct Spot {
 }
 
 impl Squad {
-    /// A squad with no route and nobody in it. `Cycle::add_squad` opens its lineup.
+    /// A squad with nobody in it. `Cycle::add_squad` opens its lineup.
     pub fn new(id: u32, name: Text) -> Self {
         Squad {
             id,
             name,
             lineup: ContainerId(u32::MAX),
-            route: vec![],
-            trip: None,
-            last: None,
-            trips: 0,
-            force: false,
-            once: None,
-            anchors: vec![],
-            wait: None,
-            parked: vec![],
-            deploy: false,
-            pending: None,
-            refits: vec![],
             walk: None,
         }
     }
@@ -844,41 +631,6 @@ impl Squad {
     pub fn said(&self) -> String {
         crate::data::refs::RefKind::Squad.mark(self.id, &self.name.render())
     }
-
-    /// The route the next trip walks: the one-off waiting to go, else the standing route.
-    pub fn next_route(&self) -> &[Cell] {
-        match &self.once {
-            Some(l) => &l.route,
-            None => &self.route,
-        }
-    }
-}
-
-/// One route as the player gave it (`Command::Sortie`): the anchors, and the whole way with the
-/// tiles between them filled in (`mech::routes::fill`).
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Leg {
-    pub anchors: Vec<Cell>,
-    pub route: Vec<Cell>,
-}
-
-/// Why a squad with a route stays at home (`mech::routes::waiting`).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Wait {
-    pub kind: WaitKind,
-    /// Who it waits for (the first one in the lineup), when that is one operative.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub op: Option<u32>,
-}
-
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum WaitKind {
-    /// The 用药线 is on and someone is below it (or down) and cannot be healed now: medicine or
-    /// rest first.
-    Hurt,
-    /// Everybody in the squad is down.
-    Down,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -929,7 +681,6 @@ pub struct CycleStats {
     pub core_sealed: bool,
     pub self_sufficient_hours: i32,
     pub tiles_claimed: i32,
-    pub route_wins: i32,
     pub candidates: i32,
     pub best_trust: i32,
     pub contiguous_districts: i32,
@@ -1855,7 +1606,7 @@ impl GameState {
         }
     }
 
-    /// Put a report back under the number it had (see `routes::plan_trip`): no new number.
+    /// Put a report back under the number it had : no new number.
     pub fn restore_report(&mut self, id: u32, report: impl FnOnce() -> BattleReport) {
         if self.tide_log.is_none() {
             self.reports.push((id, report()));

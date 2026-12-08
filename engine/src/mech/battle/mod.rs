@@ -199,7 +199,7 @@ pub fn touching(a: (Row, u16), b: (Row, u16)) -> bool {
 }
 
 /// A fighter that comes into the fight behind a shield (what entering does for it, read without
-/// fighting; 路过给敌人的标签挑人用，`routes::gift_target`): it starts with stacks of the tag a shield
+/// fighting): it starts with stacks of the tag a shield
 /// gauge stands for, or one of its own sentences (its kin's, its own rule) puts a shield on itself
 /// when it enters or at the start of a round. Read off the sentences, no enemy named.
 pub fn comes_shielded(u: &UnitSpec) -> bool {
@@ -689,7 +689,6 @@ impl<'a, 'd> Battle<'a, 'd> {
         let id = self.next_id;
         self.next_id += 1;
         if self.input.record {
-            let actor_entity = actor.and_then(|i| self.units[i].entity);
             let actor = actor.map(|i| self.units[i].name.to_string());
             let target = target.map(|i| self.units[i].name.to_string());
             let snap = self
@@ -711,7 +710,6 @@ impl<'a, 'd> Battle<'a, 'd> {
                 })
                 .collect();
             self.log.push(LogEntry {
-                actor_entity,
                 id,
                 cause,
                 depth,

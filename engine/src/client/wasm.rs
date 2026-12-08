@@ -112,10 +112,6 @@ impl WasmEngine {
         self.inner.report_diagnosis_json(id)
     }
 
-    pub fn trip_battle(&self, squad: u32, tile: Cell) -> String {
-        self.inner.json(|e| e.trip_battle(squad, tile))
-    }
-
     pub fn garrison_options(&self, tile: Cell) -> String {
         self.inner.json(|e| e.garrison_options(tile))
     }
@@ -128,14 +124,6 @@ impl WasmEngine {
             id => Some(Some(id as u32)),
         };
         self.inner.json(|e| e.preview_surge(tile, choice))
-    }
-
-    /// 出击预演 (`Engine::preview_sortie`), as JSON. `anchors_json` is the anchors as a JSON
-    /// array of tile indices.
-    pub fn preview_sortie(&self, squad: u32, anchors_json: &str, repeat: bool) -> String {
-        let anchors: Vec<Cell> = serde_json::from_str(anchors_json).unwrap_or_default();
-        self.inner
-            .json(|e| e.preview_sortie(squad, &anchors, repeat))
     }
 
     /// 小地图走路预演 (`Engine::preview_walk`), as JSON.

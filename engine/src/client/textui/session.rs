@@ -804,7 +804,6 @@ impl Session {
             T0 + self.plan[i - 1] * HOUR
         };
         let _ = self.e.tide();
-        let _ = self.e.squad_laps();
         let mut text = crate::l10n::with_refs(|| board(&mut self.e, since, &self.opts));
         let read_text = |state, text: String| {
             if crate::l10n::has_marks(&text) {

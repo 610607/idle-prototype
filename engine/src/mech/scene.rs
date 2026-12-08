@@ -333,8 +333,8 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
         let id = recruit(state, spec)?;
         place(state, id, spec)?;
     }
-    for (k, sq) in p.squads.iter().enumerate() {
-        set_squad(state, k, sq)?;
+    for k in 0..p.squads.len() {
+        squad_id(state, k);
     }
     for spec in &p.candidates {
         candidate(state, spec)?;
@@ -576,33 +576,6 @@ fn squad_id(state: &mut GameState, k: usize) -> u32 {
             .add_squad(Squad::new(id, Text::item("names.squad", n)));
     }
     state.cycle.squad_at(k).id
-}
-
-fn set_squad(state: &mut GameState, k: usize, sq: &SquadSpec) -> Result<(), String> {
-    let id = squad_id(state, k);
-    if !sq.anchors.is_empty() {
-        let anchors = sq
-            .anchors
-            .iter()
-            .map(|t| tile_of("scene.squads.anchors", t))
-            .collect::<Result<Vec<Cell>, String>>()?;
-        crate::mech::squads::sortie(state, id, &anchors, true)
-            .map_err(|e| step("scene.squads", k, e))?;
-    }
-    if let Some(who) = &sq.pending {
-        let roster: Vec<u32> = state.cycle.operatives().map(|o| o.id.0).collect();
-        let members =
-            who.iter()
-                .map(|&n| {
-                    roster.get(n).copied().ok_or_else(|| {
-                        t!("err.scene.unknown", field = "scene.squads.pending", id = n)
-                    })
-                })
-                .collect::<Result<Vec<u32>, String>>()?;
-        crate::mech::squads::set_squad(state, id, &members)
-            .map_err(|e| step("scene.squads.pending", k, e))?;
-    }
-    Ok(())
 }
 
 /// 一个新人（还不在名单上）：按职业生成，再按 `spec` 改。
@@ -849,18 +822,8 @@ pub fn export(state: &GameState) -> SceneDef {
         }
     }
     let squads: Vec<u32> = cy.squads().map(|s| s.id).collect();
-    let roster: Vec<u32> = cy.operatives().map(|o| o.id.0).collect();
-    p.squads = cy
-        .squads()
-        .map(|s| SquadSpec {
-            anchors: s.anchors.iter().map(|i| TileRef::of(*i)).collect(),
-            pending: s.pending.as_ref().map(|who| {
-                who.iter()
-                    .filter_map(|m| roster.iter().position(|x| *x == m.op))
-                    .collect()
-            }),
-        })
-        .collect();
+    let _roster: Vec<u32> = cy.operatives().map(|o| o.id.0).collect();
+    p.squads = cy.squads().map(|_| SquadSpec {}).collect();
     let mut crew = Vec::new();
     for o in cy.operatives() {
         let pe = o.persona();

@@ -167,12 +167,12 @@ JSON 里写了没有的时机、条件或动词，或者动词的参数多了、
 | 2 | 城市 | `economy` `layout` `zoning` | 经营：居民、岗位、产出、政策、建筑摆放和升级、街区 |
 | 3 | 战斗支撑 | `medic` `doctrine` `routine` | 血量和医疗、条令、本局套路（只读） |
 | 4 | 战场 | `field` `defense` | 一场战斗的输入怎么拼、守城和敌袭 |
-| 5 | 出征 | `routes` | 出击—返回的路线：锚点补路、闭合、多队互斥、在家等、出发和回城 |
+| 5 | 出征 | `party` | 一队人进格子战斗：入场（伤、标签、装备）、打完写回 |
 | 6 | 进度 | `measure` `unlocks` `tasks` `script` `specials` | 地图上的量、解锁、新手任务、固定地图的编排、特别队员 |
 | 7 | 操作 | `territory` `roster` `squads` | 跨系统的玩家操作：领地、人员、小队 |
-| 8 | 预测 | `preview` `impact` | 在局面副本上试一遍：出击预测（补好的路、每格结果、闭合、锁格、整圈连算）、占格以后、守军候选、研究候选的影响 |
+| 8 | 预测 | `preview` `impact` | 在局面副本上试一遍：占格以后、守军候选、研究候选的影响 |
 | 9 | 编排 | `sim` `commands` `registry` `outlook` | 开局和换轮、时钟、命令分发、登记表、试运行 |
-| 10 | 调试 | `scene` `sandbox` `debug` `promise` | 场景搭局面、调试命令、战斗沙盘、照着打一遍核对提示和场景许诺的结果 |
+| 10 | 调试 | `scene` `sandbox` `debug` | 场景搭局面、调试命令、战斗沙盘 |
 
 **登记表**（`mech/registry.rs`）：系统把自己的东西登记在按顺序写好的 `const` 数组里，不往 `sim.rs`、`commands.rs` 的中心分支里加分支。不用 trait 对象、链接期收集或 `HashMap`，顺序就是写出来的顺序。
 
