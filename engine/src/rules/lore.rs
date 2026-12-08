@@ -11,8 +11,8 @@
 //!
 //! 存放按列（#213，[`crate::kernel::cols`]）：见闻是变长的，放旁表；丢了几条是一列。
 //!
-//! 认知（[`Belief`]，#456）：事实写成“谁带着（或不带）哪个标签”，可以和真的不一样，听到相反的
-//! 改不改由游戏说（[`Lore::revise`]、[`Lore::tell_beliefs`]）。
+//! 说得对错的见闻（[`Claim`]、[`Said`]，#456）：见闻是游戏按自己句式拼的任意一句陈述，可以和
+//! 真的不一样；同一件事听到矛盾的说法，改不改由游戏说（[`Lore::revise`]、[`Lore::tell_claims`]）。
 
 use crate::kernel::cols::{Col, Row, Side};
 use serde::{Deserialize, Serialize};
@@ -149,21 +149,27 @@ impl<F: Copy + Eq> Lore<F> {
     }
 }
 
-/// 认知（#456 第 3 步）：一条见闻说的是“`about` 带着（或不带）`tag`”。认知和 `about` 真带着
-/// 什么分开记，可以不一样（认为乞丐是王子）。同一个人对同一个 `about` 的同一个 `tag` 只有一条
-/// 认知；听到相反的，改不改由游戏说（[`Lore::revise`]，通常问反应表，例：带“固执”的不改）。
+/// 一条可以说对说错的见闻（#456 第 3 步）。见闻说的是什么由游戏定：通常是按游戏的句式拼起来的
+/// 一句陈述（谁带着什么标签、谁对谁做了什么、什么条件成立……），不限一种形式。说的是同一件事
+/// （[`Claim::about`] 相同）、但说法不同的两条互相矛盾，同一个人只留一条（[`Lore::revise`]）。
+pub trait Claim: Copy + Eq {
+    /// 这条说的是哪件事（去掉“对还是不对”以后剩下的部分）。
+    type About: Copy + Eq;
+    fn about(&self) -> Self::About;
+}
+
+/// 认为一句陈述 `what` 成立（`holds`）或不成立。`what` 是游戏的陈述（或它的编号）；认知和
+/// 真实情况分开记，可以不一样（认为乞丐是王子）。
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct Belief<S, T> {
-    pub about: S,
-    pub tag: T,
-    /// 认为带着（`true`）还是认为不带（`false`）。
+pub struct Said<S> {
+    pub what: S,
     pub holds: bool,
 }
 
-impl<S: Eq, T: Eq> Belief<S, T> {
-    /// 说的是不是同一件事（同一个人的同一个标签），不管认为带不带。
-    pub fn same_subject(&self, o: &Self) -> bool {
-        self.about == o.about && self.tag == o.tag
+impl<S: Copy + Eq> Claim for Said<S> {
+    type About = S;
+    fn about(&self) -> S {
+        self.what
     }
 }
 
@@ -174,40 +180,33 @@ pub enum Revised<F> {
     Learned,
     /// 早就这么认为，没变。
     Same,
-    /// 本来认为相反的（`was`），改了。
+    /// 本来的说法（`was`）和新的矛盾，改了。
     Changed { was: Heard<F> },
-    /// 本来认为相反的，没改（游戏说不改）。
+    /// 本来的说法和新的矛盾，没改（游戏说不改）。
     Kept,
 }
 
-impl<S: Copy + Eq, T: Copy + Eq> Lore<Belief<S, T>> {
-    /// `who` 对 `about` 带不带 `tag` 的认知。
-    pub fn belief(&self, who: Row, about: S, tag: T) -> Option<&Heard<Belief<S, T>>> {
-        self.known
-            .get(who)
-            .iter()
-            .find(|h| h.fact.about == about && h.fact.tag == tag)
+impl<F: Claim> Lore<F> {
+    /// `who` 对 `about` 这件事的说法。
+    pub fn on(&self, who: Row, about: F::About) -> Option<&Heard<F>> {
+        self.known.get(who).iter().find(|h| h.fact.about() == about)
     }
 
-    /// `who` 是不是认为 `about` 带着 `tag`（没有认知是 `None`）。
-    pub fn thinks(&self, who: Row, about: S, tag: T) -> Option<bool> {
-        self.belief(who, about, tag).map(|h| h.fact.holds)
-    }
-
-    /// `who` 得到一条认知 `h`。没有这件事的认知就记下（满了丢最早的）；一样的不动；相反的
-    /// 问 `change(旧的, 新的)`：`true` 就在原处换成新的（来源、时刻、怎么知道都换），`false`
+    /// `who` 得到一条见闻 `h`。没听过这件事就记下（满了丢最早的）；一样的不动；矛盾的问
+    /// `change(旧的, 新的)`：`true` 就在原处换成新的（来源、时刻、怎么知道都换），`false`
     /// 就不改。
     pub fn revise(
         &mut self,
         who: Row,
-        h: Heard<Belief<S, T>>,
-        change: impl FnOnce(&Heard<Belief<S, T>>, &Heard<Belief<S, T>>) -> bool,
-    ) -> Revised<Belief<S, T>> {
+        h: Heard<F>,
+        change: impl FnOnce(&Heard<F>, &Heard<F>) -> bool,
+    ) -> Revised<F> {
+        let about = h.fact.about();
         let at = self
             .known
             .get(who)
             .iter()
-            .position(|x| x.fact.same_subject(&h.fact));
+            .position(|x| x.fact.about() == about);
         match at {
             None => {
                 self.learn(who, h);
@@ -215,7 +214,7 @@ impl<S: Copy + Eq, T: Copy + Eq> Lore<Belief<S, T>> {
             }
             Some(i) => {
                 let old = self.known.get(who)[i];
-                if old.fact.holds == h.fact.holds {
+                if old.fact == h.fact {
                     Revised::Same
                 } else if change(&old, &h) {
                     self.known.get_mut(who)[i] = h;
@@ -227,20 +226,20 @@ impl<S: Copy + Eq, T: Copy + Eq> Lore<Belief<S, T>> {
         }
     }
 
-    /// `a` 和 `b` 碰面，互相说自己的认知（先 `a` 说给 `b`、再 `b` 说给 `a`，按各自知道的先后；
-    /// `tell(说的人, 听的人, 认知)` 不放行的不说）。听的人按 [`Lore::revise`] 收，相反的问
-    /// `change(听的人, 旧的, 新的)`。返回有变化的（谁、新认知、怎样了），按发生的先后。
-    pub fn tell_beliefs(
+    /// `a` 和 `b` 碰面，互相说自己知道的（先 `a` 说给 `b`、再 `b` 说给 `a`，按各自知道的先后，
+    /// 说的都是碰面前的；`tell(说的人, 听的人, 见闻)` 不放行的不说）。听的人按 [`Lore::revise`]
+    /// 收，矛盾的问 `change(听的人, 旧的, 新的)`。返回有变化的（谁、见闻、怎样了），按发生的先后。
+    pub fn tell_claims(
         &mut self,
         a: Row,
         b: Row,
         at: i64,
-        mut tell: impl FnMut(Row, Row, Belief<S, T>) -> bool,
-        mut change: impl FnMut(Row, &Heard<Belief<S, T>>, &Heard<Belief<S, T>>) -> bool,
-    ) -> Vec<(Row, Belief<S, T>, Revised<Belief<S, T>>)> {
+        mut tell: impl FnMut(Row, Row, F) -> bool,
+        mut change: impl FnMut(Row, &Heard<F>, &Heard<F>) -> bool,
+    ) -> Vec<(Row, F, Revised<F>)> {
         let mut out = Vec::new();
-        let from_a: Vec<_> = self.of(a).iter().map(|h| h.fact).collect();
-        let from_b: Vec<_> = self.of(b).iter().map(|h| h.fact).collect();
+        let from_a: Vec<F> = self.of(a).iter().map(|h| h.fact).collect();
+        let from_b: Vec<F> = self.of(b).iter().map(|h| h.fact).collect();
         for (to, from, facts) in [(b, a, from_a), (a, b, from_b)] {
             for fact in facts {
                 if !tell(from, to, fact) {
@@ -266,9 +265,13 @@ impl<S: Copy + Eq, T: Copy + Eq> Lore<Belief<S, T>> {
 mod tests {
     use super::*;
 
-    type B = Belief<u8, char>;
+    /// 测试里的陈述：（关于谁，说的是什么标签）。游戏里是按句式拼起来的任意一句。
+    type B = Said<(u8, char)>;
     fn b(about: u8, tag: char, holds: bool) -> B {
-        Belief { about, tag, holds }
+        Said {
+            what: (about, tag),
+            holds,
+        }
     }
     fn saw(fact: B, at: i64) -> Heard<B> {
         Heard {
@@ -281,7 +284,7 @@ mod tests {
 
     /// 设计者的例子：甲认为乙是王子，乙其实是乞丐。甲听丙说乙不是王子就改；固执的丁不改。
     #[test]
-    fn a_belief_changes_unless_the_game_says_keep() {
+    fn a_claim_changes_unless_the_game_says_keep() {
         let mut l: Lore<B> = Lore::new(8);
         let (jia, yi, bing, ding) = (l.push(), l.push(), l.push(), l.push());
         let prince = 'p';
@@ -303,28 +306,40 @@ mod tests {
             l.revise(jia, saw(b(yi_id, prince, true), 3), |_, _| true),
             Revised::Same
         );
-        assert_eq!(l.belief(jia, yi_id, prince).unwrap().at, 1);
+        assert_eq!(l.on(jia, (yi_id, prince)).unwrap().at, 1);
         // 丙说给甲：甲改了，来源是丙（甲也说给丙，丙这次不改；两边说的都是碰面前的认知）。
-        let out = l.tell_beliefs(bing, jia, 5, |_, _, _| true, |who, _, _| who == jia);
+        let out = l.tell_claims(bing, jia, 5, |_, _, _| true, |who, _, _| who == jia);
         assert!(matches!(out[0], (r, f, Revised::Changed { .. }) if r == jia && !f.holds));
-        assert_eq!(l.thinks(jia, yi_id, prince), Some(false));
-        assert_eq!(l.belief(jia, yi_id, prince).unwrap().from, Some(bing));
+        assert_eq!(
+            l.on(jia, (yi_id, prince)).map(|h| h.fact.holds),
+            Some(false)
+        );
+        assert_eq!(l.on(jia, (yi_id, prince)).unwrap().from, Some(bing));
         assert_eq!(out[1].2, Revised::Kept);
-        assert_eq!(l.thinks(bing, yi_id, prince), Some(false));
+        assert_eq!(
+            l.on(bing, (yi_id, prince)).map(|h| h.fact.holds),
+            Some(false)
+        );
         // 丁固执：不改。
         let stubborn = |who: Row| who == ding;
-        let out = l.tell_beliefs(bing, ding, 6, |_, _, _| true, |who, _, _| !stubborn(who));
+        let out = l.tell_claims(bing, ding, 6, |_, _, _| true, |who, _, _| !stubborn(who));
         assert_eq!(out.len(), 2, "{out:?}");
         assert_eq!(out[0].2, Revised::Kept);
-        assert_eq!(l.thinks(ding, yi_id, prince), Some(true));
+        assert_eq!(
+            l.on(ding, (yi_id, prince)).map(|h| h.fact.holds),
+            Some(true)
+        );
         // 丁也把自己的说给丙，丙这次被说动了。
         assert!(matches!(out[1].2, Revised::Changed { .. }));
-        assert_eq!(l.thinks(bing, yi_id, prince), Some(true));
+        assert_eq!(
+            l.on(bing, (yi_id, prince)).map(|h| h.fact.holds),
+            Some(true)
+        );
     }
 
     /// 改认知只在原处换，不占新的一条，上限照旧。
     #[test]
-    fn changing_a_belief_keeps_its_place() {
+    fn changing_a_claim_keeps_its_place() {
         let mut l: Lore<B> = Lore::new(2);
         let a = l.push();
         l.revise(a, saw(b(1, 'x', true), 1), |_, _| true);
