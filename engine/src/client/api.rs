@@ -438,17 +438,14 @@ impl Engine {
             }
             Kind::Housing => t!("delta.housing"),
             Kind::Unhoused => t!("delta.unhoused"),
-            Kind::Talent => t!("delta.talent"),
             Kind::Roster => t!("delta.roster"),
             Kind::Population => t!("delta.population"),
-            Kind::Candidates => t!("delta.candidates"),
         };
         let fmt = |v: &Value| match v {
             Value::Count(n) => n.to_string(),
             Value::Rate(v) => fmt_rate(*v),
             Value::Power(supply, demand) => format!("{}/{}", supply, demand),
             Value::Absent => "—".into(),
-            Value::Talent(r) => t!("delta.per_hour", v = format!("{:.1}", *r as f64 / 100.0)),
         };
         Delta {
             label,

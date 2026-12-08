@@ -81,7 +81,7 @@ fn unfinished_protocol_four_session_cannot_resume() {
     let dir = tmp("protocol-four");
     assert_eq!(
         session::create(&dir, &Setup::default()).unwrap().protocol,
-        5
+        6
     );
     assert!(!dir.join(FINAL).exists());
     let path = dir.join(MANIFEST);
@@ -93,7 +93,7 @@ fn unfinished_protocol_four_session_cannot_resume() {
     let err = session::observe(&dir).unwrap_err();
     assert_eq!(
         err,
-        idle_engine::t!("cli.session.err.protocol", got = 4, want = 5)
+        idle_engine::t!("cli.session.err.protocol", got = 4, want = 6)
     );
     assert_eq!(session::act(&dir, &Action::default()).unwrap_err(), err);
     assert_eq!(snapshot(&dir), before);

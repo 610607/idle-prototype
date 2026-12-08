@@ -313,7 +313,6 @@ pub fn scales(def: &crate::data::FacilityDef) -> bool {
         || content()
             .def(&def.id)
             .is_some_and(crate::mech::reactions::levelled)
-        || def.talent_bp > 0
         || (def.kind == crate::data::FacilityKind::Defense && def.jobs > 0)
 }
 

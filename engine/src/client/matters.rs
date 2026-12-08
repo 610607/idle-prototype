@@ -37,8 +37,6 @@ pub enum Level {
 pub enum MatterKind {
     /// 镇守度满，可占领或可镇压（`world::claimable_tiles`）。
     Claim,
-    /// 候选人想入伙。
-    Candidate,
     /// 街区信任够了，可以定政策（挂在这个街区自己的第一格上）。
     Policy,
     /// 研究：挑一条条令，或情报够研究一次。
@@ -50,9 +48,8 @@ pub enum MatterKind {
 }
 
 impl MatterKind {
-    pub const ALL: [MatterKind; 6] = [
+    pub const ALL: [MatterKind; 5] = [
         MatterKind::Claim,
-        MatterKind::Candidate,
         MatterKind::Policy,
         MatterKind::Research,
         MatterKind::Equip,
@@ -62,7 +59,6 @@ impl MatterKind {
     pub fn id(self) -> &'static str {
         match self {
             MatterKind::Claim => "claim",
-            MatterKind::Candidate => "candidate",
             MatterKind::Policy => "policy",
             MatterKind::Research => "research",
             MatterKind::Equip => "equip",
@@ -83,7 +79,6 @@ impl MatterKind {
     pub fn icon(self) -> &'static str {
         match self {
             MatterKind::Claim => "check",
-            MatterKind::Candidate => "candidate",
             MatterKind::Policy => "policy",
             MatterKind::Research => "trait-book",
             MatterKind::Equip => "equip",
@@ -95,11 +90,9 @@ impl MatterKind {
     pub fn level(self) -> Level {
         match self {
             MatterKind::Idle => Level::Warn,
-            MatterKind::Claim
-            | MatterKind::Candidate
-            | MatterKind::Policy
-            | MatterKind::Research
-            | MatterKind::Equip => Level::Chance,
+            MatterKind::Claim | MatterKind::Policy | MatterKind::Research | MatterKind::Equip => {
+                Level::Chance
+            }
         }
     }
 
@@ -107,7 +100,6 @@ impl MatterKind {
     pub fn system(self) -> Option<System> {
         match self {
             MatterKind::Claim => Some(System::Claim),
-            MatterKind::Candidate => Some(System::Hire),
             MatterKind::Policy => Some(System::Policy),
             MatterKind::Research => Some(System::Research),
             MatterKind::Equip => Some(System::Equipment),
@@ -129,7 +121,6 @@ pub struct Matter {
     pub text: String,
     pub tile: Option<Cell>,
     pub op: Option<u32>,
-    pub candidate: Option<u32>,
     pub district: Option<u16>,
     pub squad: Option<u32>,
     /// 停工的那座建筑（设施 id）。
@@ -143,7 +134,6 @@ impl Matter {
             text,
             tile: None,
             op: None,
-            candidate: None,
             district: None,
             squad: None,
             facility: None,
@@ -166,8 +156,6 @@ pub struct MatterView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub op: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub candidate: Option<u32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub district: Option<u16>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub squad: Option<u32>,
@@ -176,8 +164,6 @@ pub struct MatterView {
     /// 引用（docs/ref-contract.md）：上面几个编号各自指的东西，有哪个给哪个。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub op_ref: Option<Ref>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub candidate_ref: Option<Ref>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub district_ref: Option<Ref>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -208,7 +194,6 @@ impl MatterView {
     pub fn of(state: &GameState, m: &Matter, pending: Option<usize>) -> MatterView {
         MatterView {
             op_ref: m.op.map(|x| refs::get(state, RefKind::Op, x)),
-            candidate_ref: m.candidate.map(|x| refs::get(state, RefKind::Candidate, x)),
             district_ref: m.district.map(|x| refs::get(state, RefKind::District, x)),
             squad_ref: m.squad.map(|x| refs::get(state, RefKind::Squad, x)),
             facility_ref: m
@@ -221,7 +206,6 @@ impl MatterView {
             icon: m.kind.icon(),
             text: m.text.clone(),
             op: m.op,
-            candidate: m.candidate,
             district: m.district,
             squad: m.squad,
             facility: m.facility.clone(),

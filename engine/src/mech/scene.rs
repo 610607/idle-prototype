@@ -14,8 +14,7 @@ use crate::kernel::entity::EntityId;
 use crate::kernel::geom::Cell;
 use crate::l10n::Text;
 use crate::mech::doctrine;
-use crate::mech::economy;
-use crate::mech::operative::{self, Origin};
+use crate::mech::operative;
 use crate::mech::state::{GameState, Phase, Squad};
 use crate::mech::{script, sim, unlocks};
 use crate::{t, txt};
@@ -137,8 +136,6 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
         || p.crew.is_some()
         || !p.recruits.is_empty()
         || !p.squads.is_empty()
-        || !p.candidates.is_empty()
-        || p.hire_all
         || !p.guards.is_empty()
         || !p.doctrines.is_empty()
         || !p.items.is_empty()
@@ -312,16 +309,6 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
     }
     for k in 0..p.squads.len() {
         squad_id(state, k);
-    }
-    for spec in &p.candidates {
-        candidate(state, spec)?;
-    }
-    if p.hire_all {
-        let ids: Vec<u32> = state.cycle.candidates().map(|c| c.id).collect();
-        for c in ids {
-            free(state, |s| crate::mech::roster::hire(s, c))
-                .map_err(|e| step("scene.hire_all", c, e))?;
-        }
     }
     for (k, class) in &p.guards {
         let i = tile_key("scene.guards", k)?;
@@ -559,17 +546,7 @@ pub(crate) fn person(
         return Err(t!("err.scene.unknown", field = "scene.class", id = class));
     }
     let id = state.alloc_id();
-    let origin = Origin {
-        label: txt!("origin.hq"),
-        district: None,
-        profession: None,
-        flavor_trait: None,
-        policy_trait: None,
-        rarity_bonus_bp: 0,
-        min_rarity: 0,
-        lock_trait: None,
-    };
-    let mut op = operative::generate(&mut state.rng, id, class, &origin);
+    let mut op = operative::generate(&mut state.rng, id, class, txt!("origin.hq"));
     persona(&mut op, spec)?;
     Ok(op)
 }
@@ -640,13 +617,6 @@ pub(super) fn recruit(state: &mut GameState, spec: &OpSpec) -> Result<u32, Strin
     state.cycle.roster.push(id);
     state.cycle.bench(id.0);
     Ok(id.0)
-}
-
-/// 候选池里来一个人。
-fn candidate(state: &mut GameState, spec: &OpSpec) -> Result<(), String> {
-    let op = person(state, spec)?;
-    economy::push_candidate(state, op, txt!("origin.hq"));
-    Ok(())
 }
 
 /// 名单上一个人的位置、装备、血量和标签。

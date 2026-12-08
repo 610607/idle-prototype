@@ -47,7 +47,6 @@ fn beats_keep_their_order() {
             "rest",
             "standing_rules",
             "publish",
-            "specials",
             "walk",
             "every",
             "unlocks",
@@ -67,7 +66,6 @@ fn rules_keep_their_order() {
             hooks::RULE_AUTO_MEDICATE,
             hooks::RULE_AUTO_RESEARCH,
             hooks::RULE_AUTO_CLAIM,
-            hooks::RULE_AUTO_RECRUIT,
         ]
     );
 }

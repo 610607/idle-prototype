@@ -18,7 +18,7 @@
 | 字段 | 意思 |
 |---|---|
 | `kind` | 种类，封闭的枚举（下表），没有兜底 |
-| `id` | 种类里的编号（字符串；队员、候选人、小队、街区、格子是数字的十进制写法） |
+| `id` | 种类里的编号（字符串；队员、小队、街区、格子是数字的十进制写法） |
 | `term` | 词条 id，`<kind>.<id>`：词条表的键，也是网页元件的 `data-term` |
 | `name` | 现在显示的名字（没碰出过的反应、反应牌写“？？？”，和词条卡一致） |
 | `icon` | 图标 id（`icons/pixel/<id>.txt`），没有就不写 |
@@ -56,7 +56,6 @@
 | `at` | 反应表的场合 | 场合 id | 卡片 |
 | `family` | 标签的族 | 族 id | 卡片 |
 | `op` | 一名队员 | 实体编号 | 面板（队员详情） |
-| `candidate` | 一名候选人 | 候选人编号 | 面板（候选人详情） |
 | `squad` | 一支小队 | 小队编号 | 面板（小队） |
 | `district` | 一个街区 | 街区编号 | 面板（街区） |
 | `tile` | 一格 | 格子下标 | 镜头飞到格子 |
@@ -100,7 +99,7 @@
 - `terms`：原来的几种（标签、反应、场合、族、用语、这一局开了的建筑、敌人族），样子不变。
 - `more`：引用契约补上的种类。网页现在按老种类表读 `terms`，迁到引用契约之前先分开放，免得旧代码查出不认识的种类。
   - 内容里的东西各一张说明卡：资源（是什么；从哪来：哪些建筑产出、裂隙、出击打赢；用在哪：招募、研究、治疗、哪些建筑要它、工坊造什么要它，都从内容和数值表读，不认资源 id）、条令、敌人（族、规则、会挂的标签）、装备、特质、技能、职阶（有哪些技能）、职业（练出来是什么职阶）、政策、特别队员、自动化、新手任务、军械、局面修正、部门、解锁、地图、裂隙，以及这一局还没开的建筑。
-  - 局面里的东西各一张指路的卡（名字、图标和引用一样，`open` 是 `panel` 或 `fly`，说明写“点开是队员详情”之类）：每名队员、候选人、小队、街区，和棋盘上每一格。
+  - 局面里的东西各一张指路的卡（名字、图标和引用一样，`open` 是 `panel` 或 `fly`，说明写“点开是队员详情”之类）：每名队员、小队、街区，和棋盘上每一格。
 - 每张卡多了 `open`（打开方式），`kind` 是 `RefKind`。
 - 查：`Glossary::lookup(种类, 编号)`、`get("<种类>.<编号>")` 两边都查；`named(名字)` 给出叫这个名字的全部卡（跨种类重名时不止一张）；`find` 是原来的按名字/去前缀的 id 找，有歧义取第一张。
 
@@ -129,7 +128,6 @@
 | `OpView` | `special` | `special_ref` |
 | `OpView` | `status`（句子） | `status_segs` |
 | `HealthView.carried[]` | `id` `name` `icon` | `ref`（tag） |
-| `CandidateView` | `id`（和 `op.name`） | `ref`（candidate） |
 | `RiftView` | `kind` `name` | `ref`（rift） |
 | `TileView` | `i` `label` | `ref`（tile） |
 | `TileView` | `district` | `district_ref` |
@@ -137,18 +135,15 @@
 | `TileView` | `garrison` | `garrison_ref` |
 | `TileView` | `former` | 设施旧址用 `former_ref`；曾是民居用 `former_housing: true`，不造民居词条 |
 | `TileView.links[]` | `near`；`category`（名字） | `near_ref`；`category_ref` |
-| `TileView.matters[]`（`MatterView`） | `op` `candidate` `district` `squad` `facility`；`text` | `op_ref` `candidate_ref` `district_ref` `squad_ref` `facility_ref`；`text_segs` |
+| `TileView.matters[]`（`MatterView`） | `op` `district` `squad` `facility`；`text` | `op_ref` `district_ref` `squad_ref` `facility_ref`；`text_segs` |
 | `DefendRowView` | `id` `term` `name`；`tag` | `ref`；`tag_ref`；`effects_segs` |
 | `MusterView` | `tile` `label`；`facility` `name` `icon` | `tile_ref`；`facility_ref` |
 | `HoldView` | `tile` `label` | `tile_ref` |
 | `EnemyBrief` | `id` `name` `icon`；`kin` `kin_name` | `ref`；`kin_ref` |
-| `TalentView` | `prof` `name` `icon` | `ref`（profession） |
 | `PolicyOption` | `id` `name` | `ref` |
 | `DistrictView` | `id` `name` | `ref`（带 `color`） |
 | `DistrictView` | `policy` | `policy_ref` |
 | `DistrictView.specialty[]` | `id` `name` | `ref`（tag） |
-| `CustomizeOption` | `prof` `prof_name` `prof_icon` | `prof_ref` |
-| `CustomizeClass` | `id` `name` `icon` | `ref`（class） |
 | `TripView` | `drops`（装备 id） | `drops_refs` |
 | `TripView.results[]`、`stopped` | `tile` `label` | `tile_ref` |
 | `PassedView` | `tile` `label`；`id` `name` | `tile_ref`；`ref`（reaction） |
@@ -157,9 +152,8 @@
 | `DepartmentView` | `id` `name` | `ref` |
 | `FacilityOption` | `id` `name` `icon`；`category`（名字）；`profession` | `ref`；`category_ref`；`profession_ref` |
 | `TideView` | `tile` `label`；`source` | `tile_ref`；`source_ref` |
-| `PendingView` | `tile` `op` `candidate` `district`；`text` | `tile_ref` `op_ref` `candidate_ref` `district_ref`；`text_segs` |
+| `PendingView` | `tile` `op` `district`；`text` | `tile_ref` `op_ref` `district_ref`；`text_segs` |
 | `GameEvent`（`view.events[]`） | `text` | `text_segs` |
-| `SpecialView` | `id` `name` | `ref` |
 | `OrgView.rules[]` | `id` `name` | `ref` |
 | `OrgView.history[]` | `modifier_name` | `modifier_ref` |
 | `OrgView.carry` | `op` `name`；`traits` `trait_names` | `op_ref`；`trait_refs` |
@@ -190,7 +184,7 @@ Rust 视图结构体直接定义输出字段。评估会话协议升到 4，旧�
 接了（提到的东西都带引用）：
 
 - 事件（`view.events[].text`）：格子、小队、队员、街区（事件参数里的 `Arg::Ref`），以及存成 `<种类>.<编号>.name` 的内容名字（自动化、职业、条令、反应、装备、任务、解锁、部门、军械、局面修正……）。
-- 待办条（`pending[].text`）和每格的事（`tiles[].matters[].text`）：格子、小队、街区、队员、候选人、建筑、装备。
+- 待办条（`pending[].text`）和每格的事（`tiles[].matters[].text`）：格子、小队、街区、队员、建筑、装备。
 - 战报日志（`LogEntry.text`）：出手和挨打的单位（队员、敌人、建筑；民兵、守卫没有种类，留纯名字）、标签、反应、技能、来源（特质、装备、条令、建筑、敌人族）。
 - 战报诊断（`Diagnosis.text/body`）：格子、标签、见过的反应。
 - 队员状态（`OpView.status`）、小队在等（`WaitView.text`）、驻守候选的“忙”（`GarrisonOption.busy`）：小队、格子、队员。

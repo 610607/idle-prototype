@@ -735,7 +735,7 @@ function DialBlock({ t }: { t: TileView }) {
   const dials: Dial[] = ['mine', 'balance', 'seal'];
   const [dry, setDry] = useState<{ d: Dial; r: DryRun } | null>(null);
   return (
-    <Section title={tr('tile.dial.title')} icon={`dial-${r.dial}`} tone="elec" hint={tr('tile.dial.talent', { pct: r.talent_pct })}>
+    <Section title={tr('tile.dial.title')} icon={`dial-${r.dial}`} tone="elec">
       <p className="small muted" style={{ margin: '0 0 8px' }}>
         {tn('tile.dial.help', { crystal: <RefChip r={resRef('crystal')} /> })}
       </p>

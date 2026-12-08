@@ -31,7 +31,6 @@
   {"id": "market_district", "at": "district", "tag": "market", "by_level": true, "do": [{"verb": "modify", "what": "output", "res": "scrap", "bp": 1500}]},
   {"id": "night_watch_workshop", "at": "district", "tag": "night_watch_society", "on": "workshop", "do": [{"verb": "modify", "what": "output", "bp": -5000}]},
   {"id": "market_day_scrap", "at": "district", "tag": "market_day", "do": [{"verb": "modify", "what": "output", "res": "scrap", "bp": 2000}]},
-  {"id": "apprentice_talent", "at": "district", "tag": "apprenticeship", "do": [{"verb": "modify", "what": "talent", "bp": -2500}]},
   {"id": "cohabit_rift", "at": "district", "tag": "cohabitation", "do": [{"verb": "switch", "rule": "cohabit"}]},
   {"id": "pass_guard", "at": "pass", "tag": "guard", "give": {"tag": "fortify", "n": 1}},
   {"id": "pass_academic", "at": "pass", "tag": "academic", "give": {"tag": "mark", "n": 1, "to": "foe"}},

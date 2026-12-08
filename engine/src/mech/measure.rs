@@ -110,8 +110,6 @@ pub fn read(state: &GameState, r: &Reading) -> Option<i32> {
         }),
         Qty::ReactionKinds => n(cy.reactions.len()),
         Qty::TilesClaimed => Some(st.tiles_claimed),
-        Qty::Hired => Some(st.hired),
-        Qty::Customized => Some(st.customized),
         Qty::MaxRing => Some(st.max_ring),
         Qty::MaxTrust => Some(
             cy.districts()

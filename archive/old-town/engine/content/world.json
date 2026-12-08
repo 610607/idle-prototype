@@ -1,0 +1,47 @@
+{
+  "district_traits": ["street_smart", "night_market_voice", "electrician_roots", "archive_habit", "scavenger_eye", "precise", "rift_neighbor"],
+  "district_colors": [{"id": "jade", "rgb": "#4fae6a"}, {"id": "cyan", "rgb": "#2fb8c4"}, {"id": "sky", "rgb": "#3f8ef2"}, {"id": "cobalt", "rgb": "#3a4ccc"}, {"id": "rose", "rgb": "#e47ab0"}, {"id": "crimson", "rgb": "#cc3040"}, {"id": "lime", "rgb": "#b4d03c"}, {"id": "magenta", "rgb": "#c43aa8"}, {"id": "sea", "rgb": "#13806a"}, {"id": "ice", "rgb": "#bfeef8"}],
+  "rift_kinds": [
+    {"id": "mist", "icon": "rift-mist", "class": "mist_walker", "residents": [8, 14]},
+    {"id": "echo", "icon": "rift-echo", "class": "echo_body", "residents": [6, 12]},
+    {"id": "glass", "icon": "rift-glass", "class": "glass_gardener", "residents": [6, 10]}
+  ],
+  "kins": [
+    {"id": "glass", "icon": "rift-glass", "uses": ["shield", "fortify"], "layers": [
+      [{"when": "enter", "who": "own", "do": [{"verb": "add", "q": "shield", "bp": 2500, "of": "max_hp"}]}]
+    ]}
+  ],
+  "modifiers": [
+    {"id": "static_turbulence", "favored_tag": "shock", "ally_tags": [["shock", 1]], "enemy_tags": [], "core_enemy": "turbulence_eye"},
+    {"id": "dense_fog", "favored_tag": "erosion", "ally_tags": [], "enemy_tags": [], "fog_penalty": 1, "core_enemy": "mist_heart"}
+  ],
+  "specials": [
+    {"id": "old_postman", "class": "old_postman", "when": {"read": "max_trust", "at_least": 100}},
+    {"id": "fog_man", "class": "fog_man", "when": {"read": "max_ring", "at_least": 6}},
+    {"id": "operator", "class": "operator", "when": "never"}
+  ],
+  "policies": [
+    {"id": "night_watch_society", "gives": [{"give": {"cat": "night_watch_society"}, "to": {"space": "district"}}], "defence": [{"when": "enter", "if": {"read": "defending", "at_least": 1}, "who": "side", "do": [{"verb": "add", "q": "stacks", "tag": "fortify", "n": 1}]}]},
+    {"id": "market_day", "gives": [{"give": {"cat": "market_day"}, "to": {"space": "district"}}], "defence": [{"when": "always", "who": "side", "do": [{"verb": "modify", "what": "surge", "bp": 500}]}]},
+    {"id": "apprenticeship", "gives": [{"give": {"cat": "apprenticeship"}, "to": {"space": "district"}}], "recruit_trait": "precise"},
+    {"id": "cohabitation", "gives": [{"give": {"cat": "cohabitation"}, "to": {"space": "district"}}]}
+  ],
+  "equipment": [
+    {"id": "riot_shield", "icon": "equip-shield", "rarity": 1, "effects": [{"when": "enter", "who": "own", "do": [{"verb": "add", "q": "stacks", "tag": "fortify", "n": 1, "to": "own"}]}, {"when": "always", "who": "own", "do": [{"verb": "modify", "what": "stats", "def": 3}]}]},
+    {"id": "tuning_fork", "icon": "equip-fork", "rarity": 1, "effects": [{"when": "own_hit", "who": "event", "do": [{"verb": "add", "q": "stacks", "tag": "shock", "n": 1}]}]},
+    {"id": "spotter_scope", "icon": "equip-scope", "rarity": 2, "effects": [{"when": "always", "if": {"read": "stacks", "of": "target", "tag": "mark", "at_least": 1}, "who": "own", "do": [{"verb": "modify", "what": "damage", "stage": "vs_tag", "bp": 2000}]}]},
+    {"id": "shield_breaker", "icon": "equip-breaker", "rarity": 1, "effects": [{"when": "always", "if": {"read": "stacks", "of": "target", "tag": "shield", "at_least": 1}, "who": "own", "do": [{"verb": "modify", "what": "damage", "stage": "vs_tag", "bp": 8000}]}]},
+    {"id": "rift_ink", "icon": "equip-ink", "rarity": 2, "effects": [{"when": "own_hit", "who": "event", "do": [{"verb": "add", "q": "stacks", "tag": "erosion", "n": 1}]}]},
+    {"id": "capacitor", "icon": "equip-capacitor", "rarity": 3, "effects": [{"when": "always", "who": "own", "do": [{"verb": "switch", "rule": "absorb", "tag": "shock"}]}]},
+    {"id": "resonance_coil", "icon": "equip-coil", "rarity": 3, "effects": [{"when": "tag_landed", "if": {"event": {"reached": 3}}, "who": "event", "do": [{"verb": "extra_action"}], "cost": {"per_round": 1}}]},
+    {"id": "carriage", "icon": "equip-carriage", "rarity": 0, "effects": [], "gives": [{"give": {"cat": "mobile"}, "to": {"up": 1}}]}
+  ],
+  "plot_marks": [{"id": "lit"}, {"id": "watched"}],
+  "rules": [
+    {"id": "auto_claim", "icon": "rule"},
+    {"id": "auto_recruit", "icon": "rule"},
+    {"id": "auto_medicate", "icon": "rule"},
+    {"id": "auto_research", "icon": "rule"}
+  ],
+  "relations": [{ "a": "town", "b": "player", "is": "friendly" }]
+}

@@ -61,7 +61,6 @@ const EMITTERS: &[(&str, &[&str])] = &[
     // 玩家亲手做的事（R5）：命令被接受以后，按命令认出来。
     ("Claimed", &["unlocks::played"]),
     ("Built", &["unlocks::played"]),
-    ("Hired", &["unlocks::played"]),
     ("Healed", &["medic::heal_all", "unlocks::played"]),
     ("Equipped", &["unlocks::played"]),
     ("Rearranged", &["unlocks::played"]),

@@ -3,7 +3,7 @@
 // doing, one line for what to do next, the action bar (the selected tile's one main action) and a
 // small tab pill that shows a peek on a long press. Everything shows one line and opens in place.
 import { defaultKit, defaultPotions } from './Skirmish';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
 import { DebugKey } from './Debug';
@@ -243,14 +243,9 @@ function ResPill({ items, stocks, land }: { items: { key: string; node: ReactNod
  *  while away, what each squad is doing, the gains taken with one tap right there, and the log. It
  *  lights up while something waits to be taken. A formal run only (the tutorial is played seated). */
 function IdlePill() {
-  const { view, away, clearAway, run, open: openSheet, goTab, game } = useCtx();
+  const { view, away, clearAway, run, goTab } = useCtx();
   const g = useGlossary();
   const [open, setOpen] = useState(false);
-  // Hire previews, once per view: the button is off when the roster is full or scrap is short.
-  const hire = useMemo(
-    () => new Map((view.candidates ?? []).map((c) => [c.id, game.dryRun({ cmd: 'hire', candidate: c.id }).ok])),
-    [game, view.candidates, view.revision], // eslint-disable-line react-hooks/exhaustive-deps
-  );
   const close = () => {
     setOpen(false);
     clearAway();
@@ -263,16 +258,14 @@ function IdlePill() {
   const offers = r?.offers ?? [];
   // Ready to draw: the engine lists it only while the pool still has something to give.
   const draw = !!r && !offers.length && view.pending.some((p) => p.kind === 'research');
-  const cands = view.candidates ?? [];
   const tasks = view.tasks?.open.filter((x) => x.done) ?? [];
   const depts = view.departments.filter((d) => !d.founded && d.ready);
   // What the badge counts: everything here that one tap takes, and the summary of an absence until
   // the panel has shown it.
-  const n = (offers.length || draw ? 1 : 0) + cands.filter((c) => hire.get(c.id)).length + tasks.length + depts.filter((d) => d.can_found).length + (away && !open ? 1 : 0);
-  const any = offers.length || draw || cands.length || tasks.length || depts.length;
+  const n = (offers.length || draw ? 1 : 0) + tasks.length + depts.filter((d) => d.can_found).length + (away && !open ? 1 : 0);
+  const any = offers.length || draw || tasks.length || depts.length;
   const squads = view.squads.filter((s) => s.members.length);
   const label = n ? t('shell.idle.pill_has', { n }) : t('shell.idle.title');
-  const curRes = resWith('currency');
   const rshRes = resWith('research');
   return (
     <>
@@ -342,21 +335,6 @@ function IdlePill() {
                     <Cost cost={{ [rshRes]: r.cost }} have={view.resources} />
                   </button>
                 ) : null}
-                {cands.map((c) => (
-                  <div key={'c' + c.id} className="collect-row">
-                    <button className="todo" onClick={() => openSheet({ kind: 'candidate', candidate: c.id }, true)} title={t('shell.idle.candidate_open')}>
-                      <span className="ellipsis grow">
-                        {tn('shell.idle.candidate', {
-                          name: <RefChip r={c.ref ?? { kind: 'candidate', id: String(c.id), term: `candidate.${c.id}`, name: c.op.ref.name, icon: c.op.ref.icon, open: 'panel' }} />,
-                          class: <RefChip r={c.op.class_ref ?? cardRef(g, `class.${c.op.class}`, view)} />,
-                        })}
-                      </span>
-                    </button>
-                    <button className="todo go flex-none" {...softDisabled(!hire.get(c.id), () => run({ cmd: 'hire', candidate: c.id }, t('sheets.candidate.hired', { name: c.op.ref.name })))}>
-                      {c.cost ? tn('shell.idle.hire_cost', { cost: <Cost cost={{ [curRes]: c.cost }} have={view.resources} /> }) : t('shell.idle.hire_free')}
-                    </button>
-                  </div>
-                ))}
                 {tasks.map((x) => (
                   <button key={'t' + x.id} className="todo go" onClick={() => run({ cmd: 'claim_task', task: x.id }, t('panels.tasks.claimed', { name: x.ref.name }))} title={x.desc}>
                     <Icon id="check" size={16} />
@@ -406,8 +384,7 @@ function usePendingAct(): (p: PendingView) => void {
   const { view, open, run, setFocusTile, goTab, flyToTile } = useCtx();
   return (p: PendingView) => {
     if (p.tile !== undefined) setFocusTile(p.tile);
-    if (p.kind === 'candidate' && p.candidate !== undefined) open({ kind: 'candidate', candidate: p.candidate }, true);
-    else if (p.kind === 'policy' && p.district !== undefined) open({ kind: 'district', district: p.district }, true);
+    if (p.kind === 'policy' && p.district !== undefined) open({ kind: 'district', district: p.district }, true);
     else if (p.kind === 'research') goTab('research');
     else if (p.kind === 'equip' && p.op !== undefined) {
       // The staged game's nudge: one tap puts the stash's first item on the operative it names.
@@ -420,9 +397,9 @@ function usePendingAct(): (p: PendingView) => void {
 }
 
 /** Everything waiting on the player, most urgent first: the engine's pending list, departments ready
- *  to found, finished tasks, candidates. The tutorial's line and the map's peek. */
+ *  to found, finished tasks. The tutorial's line and the map's peek. */
 function useTodos(): Todo[] {
-  const { view, run, open } = useCtx();
+  const { view, run } = useCtx();
   const g = useGlossary();
   const act = usePendingAct();
   const out: Todo[] = [];
@@ -458,18 +435,6 @@ function useTodos(): Todo[] {
       tone: 'go',
       go: () => run({ cmd: 'claim_task', task: x.id }, t('panels.tasks.claimed', { name: x.ref.name })),
     });
-  for (const c of view.candidates ?? [])
-    if (!view.pending.some((p) => p.candidate === c.id))
-      out.push({
-        key: 'c' + c.id,
-        icon: c.op.ref.icon ?? '',
-        label: tn('now.candidate', {
-          name: <RefChip r={c.ref ?? { kind: 'candidate', id: String(c.id), term: `candidate.${c.id}`, name: c.op.ref.name, icon: c.op.ref.icon, open: 'panel' }} />,
-        }),
-        title: t('now.candidate', { name: c.op.ref.name }),
-        tone: 'candidate',
-        go: () => open({ kind: 'candidate', candidate: c.id }, true),
-      });
   // What can be done right now comes before what is still waiting on a stock.
   return out.sort((a, b) => Number(!!a.disabled) - Number(!!b.disabled));
 }
@@ -1224,7 +1189,6 @@ function Peek({ id }: { id: NavId }) {
     return (
       <div className="stack small" style={{ gap: 4 }}>
         <div>{t('shell.peek.roster', { n: view.operatives.length })}</div>
-        {view.candidates?.length ? <div className="warn">{t('shell.peek.candidates', { n: view.candidates.length })}</div> : null}
       </div>
     );
   if (id === 'hq')

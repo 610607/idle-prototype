@@ -31,17 +31,9 @@ fn refusals() -> Vec<Command> {
             tile: 0,
             facility: None,
         },
-        Command::Hire { candidate: 999 },
         Command::Retire { op: 999 },
         Command::PickDoctrine {
             doctrine: "nope".into(),
-        },
-        Command::Customize {
-            district: 999,
-            profession: "nope".into(),
-            class: None,
-            lock: None,
-            rarity: None,
         },
     ]);
     v

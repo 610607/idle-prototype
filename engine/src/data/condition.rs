@@ -95,10 +95,6 @@ pub enum Qty {
     ReactionKinds,
     /// 这一轮占下的格数（规章占的也算）。
     TilesClaimed,
-    /// 这一轮招了几个人。
-    Hired,
-    /// 这一轮定制过几个人。
-    Customized,
     /// 这一轮路线到过的最深的环。
     MaxRing,
     /// 有地的街区里最高的信任。
@@ -184,8 +180,6 @@ impl Qty {
             | Qty::ResearchDraws
             | Qty::ReactionKinds
             | Qty::TilesClaimed
-            | Qty::Hired
-            | Qty::Customized
             | Qty::MaxRing
             | Qty::MaxTrust
             | Qty::Garrisons
@@ -348,7 +342,7 @@ mod tests {
         ]);
         assert_eq!(all.progress(&mut |_| Some(1)), Some((2, 2)));
         assert_eq!(all.need(), 2);
-        let any = Condition::Any(vec![Condition::at_least(Qty::Hired, 1)]);
+        let any = Condition::Any(vec![Condition::at_least(Qty::Built, 1)]);
         assert_eq!(any.progress(&mut |_| Some(0)), Some((0, 1)));
     }
 }

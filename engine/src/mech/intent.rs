@@ -44,23 +44,6 @@ pub enum Command {
         tile: Cell,
         dial: Dial,
     },
-    Hire {
-        candidate: u32,
-    },
-    Dismiss {
-        candidate: u32,
-    },
-    /// Raise a candidate on purpose from a district's residents (mid-cycle or after a cycle).
-    Customize {
-        district: u16,
-        profession: String,
-        #[serde(default)]
-        class: Option<String>,
-        #[serde(default)]
-        lock: Option<String>,
-        #[serde(default)]
-        rarity: Option<u8>,
-    },
     Retire {
         op: u32,
     },
@@ -353,8 +336,6 @@ impl Command {
             | Command::AutoLayout { .. }
             | Command::PinBuilding { .. } => Some(System::Layout),
             Command::SetDial { .. } => Some(System::Dial),
-            Command::Hire { .. } | Command::Dismiss { .. } => Some(System::Hire),
-            Command::Customize { .. } => Some(System::Customize),
             Command::Retire { .. } | Command::Lock { .. } | Command::Seal { .. } => {
                 Some(System::Retire)
             }

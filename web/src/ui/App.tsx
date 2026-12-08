@@ -14,7 +14,7 @@ import { LensBar, lensAvailable, useDistrictLensOn } from './Lens';
 import { DistrictsPanel, HQPanel, OutPanel } from './Panels';
 import { setLookingHome, SkirmishScreen, useLookingHome } from './Skirmish';
 import { ResearchPanel } from './Research';
-import { CandidateSheet, CharPage, DistrictSheet, OpSheet, SquadSheet } from './Sheets';
+import { CharPage, DistrictSheet, OpSheet, SquadSheet } from './Sheets';
 import { DebugLayer } from './Debug';
 import { ColumnNav, Dock, Overview, Pills, TaskFlash, useWide, type NavId } from './Shell';
 import { PickSheet, TeamPage } from './Team';
@@ -23,14 +23,14 @@ import { Badge, Button, Tabs } from './kit';
 
 /** The tabs under the squads. Each shows only once it has something unlocked to show. */
 type Lower = Exclude<WorkTab, 'squads' | 'roster'>;
-/** One operative is already on the squad card; the roster joins the squads' sheet with a second, or hiring. */
-const rosterShown = (v: View) => v.operatives.length > 1 || !!v.candidates || !!v.inventory;
+/** One operative is already on the squad card; the roster joins the squads' sheet with a second. */
+const rosterShown = (v: View) => v.operatives.length > 1 || !!v.inventory;
 // 界面结构 N1（设计者 12-06，#335）：底栏 地图·队伍·营造·研究·出门。总部拆开：部门（id 仍是 'hq'：
 // 部门、接下来能解锁、组织等级、规章）并进营造；研究单独一个键；出门是任务板。
 const outShown = (v: View) => v.phase === 'active' && !!v.missions && shows(v, 'missions');
 const LOWER: { id: Lower; name: string; icon: string; shown: (v: View) => boolean }[] = [
   { id: 'build', name: t('app.tab.build'), icon: 'housing', shown: (v) => !!v.facilities },
-  { id: 'districts', name: t('app.tab.districts'), icon: 'trust', shown: (v) => v.districts.some((d) => d.owned) && (shows(v, 'policy') || shows(v, 'district') || shows(v, 'customize') || !v.pace) },
+  { id: 'districts', name: t('app.tab.districts'), icon: 'trust', shown: (v) => v.districts.some((d) => d.owned) && (shows(v, 'policy') || shows(v, 'district') || !v.pace) },
   { id: 'hq', name: t('app.tab.depts'), icon: 'org', shown: () => true },
   { id: 'research', name: t('app.tab.research'), icon: 'trait-book', shown: (v) => !!v.research },
   { id: 'out', name: t('app.tab.out'), icon: 'route', shown: outShown },
@@ -68,8 +68,6 @@ function sameSheet(a: Sheet, b: Sheet): boolean {
       return a.op === (b as typeof a).op;
     case 'char':
       return a.def === (b as typeof a).def;
-    case 'candidate':
-      return a.candidate === (b as typeof a).candidate;
     case 'district':
       return a.district === (b as typeof a).district;
     case 'squad':
@@ -364,7 +362,6 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
 
   const badge = (x: NavId) => {
     // The map's pending work is the 该做的事 line itself: no badge on top of it.
-    if (x === 'squads' && view.candidates?.length) return <Badge tone="ink">{view.candidates.length}</Badge>;
     if (x === 'districts') {
       const n = view.districts.filter((d) => d.policy_unlocked && !d.policy).length;
       return n ? <Badge tone="ink">{n}</Badge> : null;
@@ -391,14 +388,13 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   const inSkirmish = skOn && !looking;
   // Phones show one column at a time: the map while planning, a page when one is open.
   const mobileView = placing ? 'map' : pages.length ? 'page' : mv;
-  // A page lights the key it belongs to: someone, a squad, a pick or a candidate → 队伍; a district
+  // A page lights the key it belongs to: someone, a squad or a pick → 队伍; a district
   // → its tab; the rest (a report, the surge table) the key it was opened from.
   const pageNav = (s: Sheet | undefined): NavId => {
     switch (s?.kind) {
       case 'op':
       case 'squad':
       case 'pick':
-      case 'candidate':
         return 'squads';
       case 'district':
         return lowers.some((x) => x.id === 'districts') ? 'districts' : 'map';
@@ -501,8 +497,6 @@ function SheetHost({ sheet, onClose }: { sheet: Sheet; onClose: () => void }) {
       return <OpSheet key={sheet.op} op={sheet.op} onClose={onClose} />;
     case 'char':
       return <CharPage key={sheet.def} def={sheet.def} onClose={onClose} />;
-    case 'candidate':
-      return <CandidateSheet candidate={sheet.candidate} onClose={onClose} />;
     case 'district':
       return <DistrictSheet district={sheet.district} onClose={onClose} />;
     case 'report':

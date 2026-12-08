@@ -25,14 +25,6 @@
       "grants": ["layout"],
       "shown_after": "industry",
       "wired": true
-    },
-    {
-      "id": "personnel_office",
-      "when": { "count": "hired", "at_least": 4 },
-      "cost": { "scrap": 40 },
-      "grants": [],
-      "shown_after": "rules",
-      "wired": false
     }
   ]
 }

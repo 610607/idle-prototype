@@ -17,7 +17,6 @@ export type Sheet =
   | { kind: 'op'; op: number }
   /** 一个角色定义的人物页（敌人、NPC 等，#378）。 */
   | { kind: 'char'; def: string }
-  | { kind: 'candidate'; candidate: number }
   | { kind: 'district'; district: number }
   /** `diagnosis`: for a stored report, its diagnosis kept with the event (`game.reportDiagnosis`),
    *  shown when the replay itself is gone (after a reload, or dropped for newer ones). */
@@ -213,8 +212,6 @@ export function pageLabel(view: View, s: Sheet): string {
       return view.operatives.find((o) => o.id === s.op)?.ref.name ?? t('common.crumb.op');
     case 'char':
       return t('sheets.char.title');
-    case 'candidate':
-      return view.candidates?.find((c) => c.id === s.candidate)?.op.ref.name ?? t('common.crumb.candidate');
     case 'district':
       return view.districts.find((d) => d.id === s.district)?.ref.name ?? t('common.crumb.district');
     case 'report':
@@ -263,8 +260,6 @@ const PER_HOUR = templateRe('delta.per_hour');
 /** Dry-run rows about systems a map may not have open: (label pattern, shown while). */
 const DELTA_GATES: [RegExp, (v: View) => boolean][] = [
   [templateRe('delta.power'), (v) => !!v.power],
-  // A fixed map's districts do not build up talent (home): its row would only mislead.
-  [templateRe('delta.talent'), (v) => !v.pace],
 ];
 
 /** A dry-run value as this map counts it: "x/时" (per hour of the pace) becomes per minute on a fast map. */

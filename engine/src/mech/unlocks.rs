@@ -189,7 +189,6 @@ fn played(cmd: &Command) -> Option<Event<u32>> {
     Some(match cmd {
         Command::Claim { .. } => Event::new(Happened::Claimed),
         Command::Build { .. } => Event::new(Happened::Built),
-        Command::Hire { .. } => Event::new(Happened::Hired),
         // 一键治疗 says it once for each one it healed (`medic::heal_all`).
         Command::Heal { .. } => Event::new(Happened::Healed),
         Command::Equip { item: Some(_), .. } => Event::new(Happened::Equipped),

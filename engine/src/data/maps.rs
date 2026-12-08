@@ -188,9 +188,6 @@ pub struct MapDef {
     /// condition holds.
     #[serde(default)]
     pub script: Vec<ScriptEntry>,
-    /// False: districts grow no talent, so no candidate comes by itself (only the script's).
-    #[serde(default = "yes")]
-    pub talent: bool,
     /// Routes walk through a tile that is claimable but not claimed yet instead of fighting it
     /// again, and a manual dispatch to one is refused (claim it instead).
     #[serde(default)]
@@ -296,9 +293,6 @@ pub struct Gift {
     /// Trust the district of `tile` gains at once (it drifts back toward its target as usual).
     #[serde(default)]
     pub trust: i32,
-    /// A candidate who walks in.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub candidate: Option<GiftCandidate>,
     /// Unlock ids opened.
     #[serde(default)]
     pub unlock: Vec<String>,
@@ -323,17 +317,6 @@ pub struct Gift {
     /// `"reaction:pass_guard"`）：进 `Org::revealed`，以后照真名写。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reveal: Vec<String>,
-}
-
-/// A scripted candidate: a class, hired for nothing when `free`, straight into the first squad
-/// with room when `joins`.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct GiftCandidate {
-    pub class: String,
-    #[serde(default)]
-    pub free: bool,
-    #[serde(default)]
-    pub joins: bool,
 }
 
 fn tile_opt<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Cell>, D::Error> {
@@ -547,11 +530,6 @@ impl MapDef {
             }
             if (g.residents > 0 || g.trust != 0) && g.tile.is_none() {
                 errs.push(format!("{at}: residents need a tile (its district)"));
-            }
-            if let Some(cand) = &g.candidate {
-                if !c.classes.contains_key(&cand.class) {
-                    errs.push(format!("{at}: unknown class {}", cand.class));
-                }
             }
             for u in &g.unlock {
                 if c.unlocks.get(u).is_none() {

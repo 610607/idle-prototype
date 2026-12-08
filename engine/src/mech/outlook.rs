@@ -19,10 +19,8 @@ pub struct Metrics {
     pub trust_targets: Vec<TrustTarget>,
     pub unhoused: i32,
     pub housing: i32,
-    pub talent_rate: i32,
     pub roster: usize,
     pub population: i32,
-    pub candidates: usize,
 }
 
 #[derive(Serialize, Clone, PartialEq)]
@@ -45,14 +43,8 @@ pub fn metrics(state: &GameState) -> Metrics {
             .collect(),
         unhoused: calc.districts.iter().map(|d| d.unhoused).sum(),
         housing: calc.districts.iter().map(|d| d.housing).sum(),
-        talent_rate: calc
-            .districts
-            .iter()
-            .map(|d| d.talent_rate.values().sum::<i32>())
-            .sum(),
         roster: cy.roster_size(),
         population: cy.districts().map(|d| d.population).sum(),
-        candidates: cy.candidate_count(),
     }
 }
 
@@ -68,10 +60,8 @@ pub enum Kind {
     TrustTarget(u16, Text),
     Housing,
     Unhoused,
-    Talent,
     Roster,
     Population,
-    Candidates,
 }
 
 /// 一项读数的值。
@@ -85,8 +75,6 @@ pub enum Value {
     Power(i32, i32),
     /// 之前没有这一项。
     Absent,
-    /// 人才每小时的进度，x100。
-    Talent(i32),
 }
 
 /// 变了的一项：前后的值，和变好还是变坏（引擎的判断，客户端只上色）。
@@ -173,14 +161,6 @@ pub fn changes(a: &Metrics, b: &Metrics) -> Vec<Change> {
             better: b.unhoused < a.unhoused,
         });
     }
-    if a.talent_rate != b.talent_rate {
-        out.push(Change {
-            kind: Kind::Talent,
-            before: Value::Talent(a.talent_rate),
-            after: Value::Talent(b.talent_rate),
-            better: b.talent_rate > a.talent_rate,
-        });
-    }
     if a.roster != b.roster {
         out.push(Change {
             kind: Kind::Roster,
@@ -195,15 +175,6 @@ pub fn changes(a: &Metrics, b: &Metrics) -> Vec<Change> {
             before: Value::Count(a.population as i64),
             after: Value::Count(b.population as i64),
             better: b.population > a.population,
-        });
-    }
-    // Only new candidates: hiring one away is already shown as a roster change.
-    if b.candidates > a.candidates {
-        out.push(Change {
-            kind: Kind::Candidates,
-            before: Value::Count(a.candidates as i64),
-            after: Value::Count(b.candidates as i64),
-            better: b.candidates > a.candidates,
         });
     }
     out

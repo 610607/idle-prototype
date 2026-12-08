@@ -23,7 +23,7 @@ pub struct SourceView {
     pub icon: String,
     /// 带着它的队员或候选人（学说、仓库里的装备没有）。
     pub who: Option<String>,
-    /// squad / roster / stash / held / offer / candidate。
+    /// squad / roster / stash / held / offer。
     pub at: String,
     /// 要敌人身上先有这个标签才转得出来。
     pub need: Option<TagChip>,
@@ -81,12 +81,6 @@ pub struct OfferMarks {
     pub marks: Vec<MarkView>,
 }
 
-#[derive(Serialize, Clone, Debug)]
-pub struct CandidateMarks {
-    pub id: u32,
-    pub marks: Vec<MarkView>,
-}
-
 /// 本局套路。
 #[derive(Serialize, Clone, Debug, Default)]
 pub struct RoutineView {
@@ -101,8 +95,6 @@ pub struct RoutineView {
     pub rest: Vec<RoutineEntry>,
     /// 研究三选一的牌上的标记。
     pub offers: Vec<OfferMarks>,
-    /// 候选人身上的标记。
-    pub candidates: Vec<CandidateMarks>,
 }
 
 fn thing(kind: Kind, id: &str) -> (String, String) {
@@ -155,7 +147,6 @@ fn placed(at: &str, who: Option<&str>, thing: &str) -> String {
         "stash" => t!("view.routine.src.stash", thing = thing),
         "held" => t!("view.routine.src.held", thing = thing),
         "offer" => t!("view.routine.src.offer", thing = thing),
-        "candidate" => t!("view.routine.src.candidate", who = w, thing = thing),
         _ => thing.to_string(),
     }
 }
@@ -170,12 +161,6 @@ pub(crate) fn source(state: &GameState, o: &Origin, need: Need) -> SourceView {
         Spot::Stash => ("stash", None),
         Spot::Held => ("held", None),
         Spot::Offer => ("offer", None),
-        Spot::Candidate { candidate } => (
-            "candidate",
-            cy.candidate(*candidate).map(|c| {
-                RefKind::Candidate.mark(candidate, &cy.candidate_op(c).persona().name.render())
-            }),
-        ),
         Spot::Foe => ("foe", None),
     };
     let label = placed(at, who.as_deref(), &with_need(&name, need));
@@ -348,14 +333,6 @@ pub fn routine_view(state: &GameState) -> RoutineView {
             .iter()
             .map(|(id, ms)| OfferMarks {
                 id: id.clone(),
-                marks: shown_marks(state, ms),
-            })
-            .collect(),
-        candidates: r
-            .candidates
-            .iter()
-            .map(|(id, ms)| CandidateMarks {
-                id: *id,
                 marks: shown_marks(state, ms),
             })
             .collect(),
