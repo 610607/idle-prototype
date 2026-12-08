@@ -1251,9 +1251,6 @@ pub struct BuildingUpgrade {
 pub struct Balance {
     /// The board's size and where the HQ sits (`data::board`).
     pub board: board::Board,
-    /// Volunteers = housed residents x trust / volunteer_div, capped.
-    pub volunteer_div: i32,
-    pub volunteer_cap: i32,
     /// Surges carry this share of the source tile's strength (before attention).
     pub surge_strength_bp: i32,
     /// Defence battles: living defenders heal this share of max HP between waves.
@@ -1373,18 +1370,6 @@ pub struct Balance {
     #[serde(default = "default_tile_danger_bp")]
     pub tile_danger_bp: [i32; 2],
     pub roster_cap: usize,
-    pub housing_capacity: i32,
-    /// Residents born or drawn in per housing tile per hour, x10000, at trust 50 (scaled like
-    /// talent: 0.5x at trust 0, 1.5x at trust 100). Only into free housing. 0 = no growth.
-    #[serde(default)]
-    pub growth_bp: i32,
-    /// Share of residents with no home at all (not counting homes on alert tiles, whose people
-    /// shelter and come back) who leave each hour, x10000; at least one while any are left. 0 = stay.
-    #[serde(default)]
-    pub homeless_leave_bp: i32,
-    pub natives_base: i32,
-    pub natives_per_ring: i32,
-    pub natives_rand: i32,
     pub trust_start: i32,
     pub trust_policy: i32,
     pub hq_power: i32,
@@ -1441,9 +1426,6 @@ pub struct Balance {
     /// 知识库 slots at organisation level 1 (more from `org_perks.archive`).
     #[serde(default = "default_archive_slots")]
     pub archive_slots: usize,
-    /// Cycle score: one point per this many residents.
-    #[serde(default = "default_score_pop_div")]
-    pub score_pop_div: i32,
     /// Cycle score weights for the other lines (成果, docs/prototype-v2.md).
     #[serde(default)]
     pub score: ScoreDef,
@@ -1499,9 +1481,6 @@ pub struct Balance {
     pub trust_service_cap: i32,
     /// 街区里有自己的地挨着自己的地标：加这么多（一个街区只算一次）。
     pub trust_landmark: i32,
-    /// 无处可住：每这么多人扣一点，至少扣一点，最多扣 `trust_unhoused_cap`。
-    pub trust_unhoused_per: i32,
-    pub trust_unhoused_cap: i32,
     /// 街区里有要电的设施而供电不足：加这么多（负数是扣）。
     pub trust_blackout: i32,
     /// 有带“驻守涨信任”的队员驻守在街区里：加这么多。
@@ -1509,11 +1488,6 @@ pub struct Balance {
     /// 信任一天天向目标靠：差得比这多时一次走 `trust_drift_fast_step` 点，否则一点。
     pub trust_drift_fast_over: i32,
     pub trust_drift_fast_step: i32,
-    /// 人口增长的信任系数（万分比）：基数 + 信任 × 每点。
-    pub trust_growth_base_bp: i32,
-    pub trust_growth_per_bp: i32,
-    /// 居民搬去别的街区：那边的信任至少高这么多。
-    pub migrate_trust_gap: i32,
     /// 把民居改成防御设施时，街区信任当场扣这么多。
     pub trust_lost_military_build: i32,
     // ---- 队员（`mech::operative`） ----
@@ -1613,12 +1587,8 @@ fn default_breakthrough_step_bp() -> i32 {
 fn default_tile_danger_bp() -> [i32; 2] {
     [10_000, 10_000]
 }
-fn default_score_pop_div() -> i32 {
-    20
-}
 
-/// Points per unit of each cycle stat. Management also counts trust and residents
-/// (`score_pop_div`).
+/// Points per unit of each cycle stat. Management also counts trust.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ScoreDef {
     /// Per owned tile (the HQ does not count).

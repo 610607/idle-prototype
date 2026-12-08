@@ -352,7 +352,6 @@ export interface TileView {
   rift?: RiftView;
   special?: SpecialKind;
   special_done: boolean;
-  natives: number;
   /** 巢穴强度 in percent (100 = as the ring says). */
   danger_pct: number;
   surge_source?: number;
@@ -404,20 +403,12 @@ export interface DistrictView {
   trust: number;
   trust_target: number;
   trust_factors: [string, number][];
-  population: number;
-  housing: number;
-  unhoused: number;
-  employed: number;
   militia: number;
-  volunteers: number;
   policy: string | null;
   policy_unlocked: boolean;
   /** Absent while the policy system is locked (`locked`). */
   policy_options?: PolicyOption[];
-  priority: string[];
   flavor: TraitView;
-  /** Residents gained per hour x100 (0 when housing is full). */
-  growth_x100: number;
 }
 
 export interface SquadView {
@@ -706,7 +697,7 @@ export interface GoalWhy {
 
 /** Command groups / view blocks the unlock registry gates (`data::unlocks::System`). */
 export type UnlockSystem =
-  | 'dispatch' | 'squad' | 'claim' | 'build' | 'garrison' | 'policy' | 'priority'
+  | 'dispatch' | 'squad' | 'claim' | 'build' | 'garrison' | 'policy'
   | 'rules' | 'gambits' | 'equipment' | 'research' | 'tasks' | 'armory' | 'dial' | 'retire'
   | 'medicine' | 'med_line' | 'score' | 'power' | 'org_level' | 'codex' | 'layout' | 'craft' | 'district'
   | 'pause' | 'mailbox' | 'missions';
@@ -1192,7 +1183,6 @@ export interface Balance {
   contiguity_trust: number;
   contiguity_output_bp: number;
   former_bonus_bp: number;
-  housing_capacity: number;
   warden_max: number;
   warden_route_win: number;
   warden_counter_restore: number;
@@ -1240,7 +1230,6 @@ export type Command =
   | { cmd: 'set_dial'; tile: number; dial: Dial }
   | { cmd: 'retire'; op: number }
   | { cmd: 'set_policy'; district: number; policy: string | null }
-  | { cmd: 'set_priority'; district: number; priority: string[] }
   | { cmd: 'set_rule'; rule: string; on: boolean }
   | { cmd: 'set_gambits'; op: number; gambits: Gambit[] }
   | { cmd: 'equip'; op: number; item: string | null }

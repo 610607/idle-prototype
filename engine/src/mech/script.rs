@@ -85,12 +85,6 @@ fn fire(state: &mut GameState, map: &MapDef, e: &ScriptEntry) {
     state.gain(&g.resources);
     if let (Some(t), Some(f)) = (g.tile, &g.facility) {
         state.cycle.build(t, f);
-        state.cycle.tile_mut(t).staff = g.staff;
-    }
-    if g.residents > 0 {
-        if let Some(d) = g.tile.and_then(|t| state.cycle.district_of(t)) {
-            state.cycle.district_mut(d).population += g.residents;
-        }
     }
     if g.trust != 0 {
         if let Some(d) = g.tile.and_then(|t| state.cycle.district_of(t)) {

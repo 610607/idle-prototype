@@ -121,7 +121,6 @@ pub fn reach(cmd: &Command) -> Reach {
         // keeps to what changes the game.
         | Command::PaintDistrict { .. }
         | Command::Retire { .. }
-        | Command::SetPriority { .. }
         | Command::SetGambits { .. }
 
         | Command::Lock { .. }
@@ -196,10 +195,6 @@ pub fn samples() -> Vec<Command> {
         Command::SetPolicy {
             district: 3,
             policy: Some("night_watch".into()),
-        },
-        Command::SetPriority {
-            district: 3,
-            priority: vec!["militia".into()],
         },
         Command::SetRule {
             rule: "auto_claim".into(),
@@ -2304,23 +2299,7 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
         }
     }
     line(&mut o, t!("cli.board.districts"));
-    let empty: Vec<String> = v
-        .districts
-        .iter()
-        .filter(|d| d.owned > 0 && d.population == 0 && d.housing == 0)
-        .map(|d| {
-            t!(
-                "cli.board.district_color",
-                name = d.r#ref.name,
-                color = color_name(d.color)
-            )
-        })
-        .collect();
-    for d in v
-        .districts
-        .iter()
-        .filter(|d| d.owned > 0 && (d.population > 0 || d.housing > 0))
-    {
+    for d in v.districts.iter().filter(|d| d.owned > 0) {
         line(
             &mut o,
             t!(
@@ -2329,14 +2308,6 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
                 color = color_name(d.color),
                 owned = d.owned,
                 total = d.total,
-                pop = d.population,
-                housing = d.housing,
-                unhoused = if d.unhoused > 0 {
-                    t!("cli.board.unhoused", n = d.unhoused)
-                } else {
-                    String::new()
-                },
-                employed = d.employed,
                 militia = d.militia,
                 trust = d.trust,
                 target = d.trust_target,
@@ -2383,16 +2354,6 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
                 ),
             );
         }
-    }
-    if !empty.is_empty() {
-        line(
-            &mut o,
-            t!(
-                "cli.board.empty_districts",
-                n = empty.len(),
-                list = list(&empty)
-            ),
-        );
     }
     let mut built: std::collections::BTreeMap<String, usize> = Default::default();
     for x in v
@@ -3567,38 +3528,26 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
     for f in v.facilities.iter().filter(|f| f.visible && f.affordable) {
         let homes = |x: &crate::client::view::TileView| {
             let d = v.districts.iter().find(|d| Some(d.id) == x.district)?;
-            Some((x.i, d.population - d.employed, d.r#ref.name.clone(), d))
+            Some((x.i, d.r#ref.name.clone()))
         };
-        let candidates = v
+        // The plot that used to be this building, then one whose neighbours it links with, then
+        // one that was not homes before, then the lowest tile.
+        let def = content().facility(&f.id);
+        let spot = v
             .tiles
             .iter()
             .filter(|x| x.owned && x.terrain == "city" && x.usage_id() == "housing")
             .filter_map(homes)
-            .filter(|(_, idle, _, _)| *idle > 0);
-        let spot = if v.bounds.is_some() {
-            // A fixed map: the plot that used to be this building, then one whose neighbours it links with, then a home whose
-            // residents still have a roof once it is gone, then the rest.
-            let def = content().facility(&f.id);
-            candidates
-                .max_by_key(|(i, idle, _, d)| {
-                    let x = &v.tiles[*i as usize];
-                    (
-                        x.former_id() == Some(f.id.as_str()),
-                        def.map_or(0, |def| link_gain(e, &v, def, *i)),
-                        // Not the plot that was homes before: people live there.
-                        x.former_id() != Some(crate::data::unlocks::HOUSING),
-                        d.housing - crate::data::balance().housing_capacity >= d.population,
-                        *idle,
-                        std::cmp::Reverse(*i),
-                    )
-                })
-                .map(|(i, idle, name, _)| (i, idle, name))
-        } else {
-            candidates
-                .max_by_key(|(i, idle, _, _)| (*idle, std::cmp::Reverse(*i)))
-                .map(|(i, idle, name, _)| (i, idle, name))
-        };
-        let Some((tile, idle, district)) = spot else {
+            .max_by_key(|(i, _)| {
+                let x = &v.tiles[*i as usize];
+                (
+                    x.former_id() == Some(f.id.as_str()),
+                    def.map_or(0, |def| link_gain(e, &v, def, *i)),
+                    x.former_id() != Some(crate::data::unlocks::HOUSING),
+                    std::cmp::Reverse(*i),
+                )
+            });
+        let Some((tile, district)) = spot else {
             continue;
         };
         let cmd = Command::Build {
@@ -3628,7 +3577,6 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                 name = f.r#ref.name,
                 tile = board::label(tile),
                 district = district,
-                idle = idle,
                 jobs = f.jobs,
                 power = f.power,
                 cost = build_cost_text(&f.cost),

@@ -165,18 +165,7 @@ pub fn zone(state: &mut GameState, tile: Cell, district: u16) -> ActResult {
     if !joined(&rest) {
         return Err(t!("err.zoning_split", tile = label));
     }
-    // The residents on that tile's share of the district go with it; trust by head count.
-    let src = cy.district(from);
-    let share = src.population / here.len().max(1) as i32;
-    let (src_trust, dst_pop, dst_trust) = (src.trust, to.population, to.trust);
     state.cycle.move_tile(tile, district);
-    state.cycle.district_mut(from).population -= share;
-    let d = state.cycle.district_mut(district);
-    d.population += share;
-    if dst_pop + share > 0 {
-        d.trust = ((dst_trust as i64 * dst_pop as i64 + src_trust as i64 * share as i64)
-            / (dst_pop + share) as i64) as i32;
-    }
     // Whole-district standing follows the new borders.
     for id in [from, district] {
         let whole = {

@@ -90,7 +90,6 @@ fn the_probe_produces_in_a_building_slot() {
     assert_eq!(cy.building(a), Built::Facility(PROBE));
     assert_eq!(cy.squad_of(cy.operative(probe).unwrap()), None);
     assert!(!cy.members(squad).any(|m| m == probe));
-    cy.tile_mut(a).staff = 2;
     let after = economy::calc(&e.state).income.clone();
     assert!(after[0] > before[0], "the slot it stands in yields");
 

@@ -20,7 +20,6 @@ pub enum System {
     Build,
     Garrison,
     Policy,
-    Priority,
     Rules,
     Gambits,
     Equipment,
@@ -59,14 +58,13 @@ pub enum System {
 }
 
 impl System {
-    pub const ALL: [System; 27] = [
+    pub const ALL: [System; 26] = [
         System::Dispatch,
         System::Squad,
         System::Claim,
         System::Build,
         System::Garrison,
         System::Policy,
-        System::Priority,
         System::Rules,
         System::Gambits,
         System::Equipment,

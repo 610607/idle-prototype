@@ -66,8 +66,6 @@ fn game() -> Game {
     cy.annex(tile);
     cy.tile_mut(tile).warden = 100;
     cy.build(tile, &tower());
-    let d = cy.district_of(tile).unwrap();
-    cy.district_mut(d).population = 40;
     cy.stash(&carriage());
     let tower = cy.building_entity(tile).unwrap().id.0;
     let squad = cy.squad_at(0).id;

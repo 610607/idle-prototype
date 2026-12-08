@@ -436,10 +436,7 @@ impl Engine {
                     district = RefKind::District.mark(id, &name.render())
                 )
             }
-            Kind::Housing => t!("delta.housing"),
-            Kind::Unhoused => t!("delta.unhoused"),
             Kind::Roster => t!("delta.roster"),
-            Kind::Population => t!("delta.population"),
         };
         let fmt = |v: &Value| match v {
             Value::Count(n) => n.to_string(),

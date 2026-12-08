@@ -43,17 +43,14 @@ pub enum MatterKind {
     Research,
     /// 教学关：仓库里的装备没人带。
     Equip,
-    /// 建筑停工：自己没告急的格子上，要人的建筑一个人也没上工。
-    Idle,
 }
 
 impl MatterKind {
-    pub const ALL: [MatterKind; 5] = [
+    pub const ALL: [MatterKind; 4] = [
         MatterKind::Claim,
         MatterKind::Policy,
         MatterKind::Research,
         MatterKind::Equip,
-        MatterKind::Idle,
     ];
 
     pub fn id(self) -> &'static str {
@@ -62,17 +59,12 @@ impl MatterKind {
             MatterKind::Policy => "policy",
             MatterKind::Research => "research",
             MatterKind::Equip => "equip",
-            MatterKind::Idle => "idle",
         }
     }
 
-    /// 在待办条里的 `kind`；不进待办条的是 `None`（停工：网页另从小队和格子上读，界面
-    /// 改版时再定要不要进条）。
+    /// 在待办条里的 `kind`；不进待办条的是 `None`（现在每种都进）。
     pub fn bar_kind(self) -> Option<&'static str> {
-        match self {
-            MatterKind::Idle => None,
-            k => Some(k.id()),
-        }
+        Some(self.id())
     }
 
     /// 图标 id（`icons/pixel/<id>.txt`）。
@@ -82,14 +74,11 @@ impl MatterKind {
             MatterKind::Policy => "policy",
             MatterKind::Research => "trait-book",
             MatterKind::Equip => "equip",
-            // 借用工人职业的图标；停工要一张自己的图（docs/design-v2-ui.md 第十二节）。
-            MatterKind::Idle => "prof-worker",
         }
     }
 
     pub fn level(self) -> Level {
         match self {
-            MatterKind::Idle => Level::Warn,
             MatterKind::Claim | MatterKind::Policy | MatterKind::Research | MatterKind::Equip => {
                 Level::Chance
             }
@@ -103,7 +92,6 @@ impl MatterKind {
             MatterKind::Policy => Some(System::Policy),
             MatterKind::Research => Some(System::Research),
             MatterKind::Equip => Some(System::Equipment),
-            MatterKind::Idle => Some(System::Build),
         }
     }
 
@@ -295,27 +283,5 @@ mod tests {
         let mut e = Engine::new(11, 1_700_000_000, "test");
         n += bar_and_tiles_agree(&e.view(), "home");
         assert!(n > 0, "only {n} matters on tiles");
-    }
-
-    /// 停工：街区里一个居民都没有时，要人的建筑都挂上停工，带着设施 id；它们不进待办条。
-    #[test]
-    fn a_building_with_nobody_at_work_is_idle() {
-        use crate::client::api::Engine;
-        let mut e = Engine::scene("research_pick", 1_700_000_000, "test").unwrap();
-        for d in e.state.cycle.districts_mut() {
-            d.population = 0;
-        }
-        let v = e.view();
-        let idle: Vec<&MatterView> = v
-            .tiles
-            .iter()
-            .flat_map(|t| t.matters.iter())
-            .filter(|m| m.kind == "idle")
-            .collect();
-        assert!(!idle.is_empty());
-        assert!(idle
-            .iter()
-            .all(|m| m.facility.is_some() && m.pending.is_none()));
-        bar_and_tiles_agree(&v, "idle");
     }
 }

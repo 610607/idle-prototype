@@ -60,7 +60,8 @@ pub struct Unlocks {
 /// 62: a squad can sweep a home tile's small map (`Errand::squad`, `Tile::skirmish`, #288).
 /// 63: potions carried into a small map (`Skirmish::potions`).
 /// 78: no candidates, talent, instructors or old faces (#453).
-pub const SAVE_VERSION: u32 = 78;
+/// 79: no population, staff, natives or job priority; buildings are fully staffed (#453).
+pub const SAVE_VERSION: u32 = 79;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -125,9 +126,6 @@ pub struct Tile {
     pub terrain: Terrain,
     /// 镇守度 0..=100.
     pub warden: i32,
-    /// Residents living here; they join the district when the tile is claimed.
-    #[serde(default)]
-    pub natives: i32,
     /// The building slots: position 0 holds the building in use, position 1 a building kept
     /// while the tile is abandoned (it goes back to 0 when the tile is retaken). Opened when the
     /// board is laid (`Cycle::set_tiles`).
@@ -166,10 +164,6 @@ pub struct Tile {
     /// `Cycle::set_former`: the plot's entity carries that building's origin tags.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub former: Option<String>,
-    /// Workers who came with a scripted building (`mech::script`): they fill its jobs before the
-    /// district's residents do and live on site (no housing). None on random maps.
-    #[serde(default, skip_serializing_if = "is_zero")]
-    pub staff: i32,
 }
 
 impl Tile {
@@ -214,12 +208,6 @@ pub struct District {
     /// Opened when the districts are founded (`Cycle::set_districts`).
     pub zone: ContainerId,
     pub trust: i32,
-    pub population: i32,
-    /// Growth progress toward the next resident, x10000.
-    #[serde(default)]
-    pub growth: i32,
-    /// Profession fill order for jobs.
-    pub priority: Vec<String>,
     #[serde(default)]
     pub policy: Option<String>,
     /// District flavour trait given to candidates raised here.

@@ -190,14 +190,12 @@ mod tests {
             })
             .next()
             .unwrap();
-        let d = s.cycle.district_of(a).unwrap();
         for t in [a, b] {
             s.cycle.annex(t);
             let tt = s.cycle.tile_mut(t);
             tt.warden = 100;
         }
         s.cycle.build(a, "watchtower");
-        s.cycle.district_mut(d).population = 20;
         let calc = economy::calc(&s);
         let setup = surge_setup(&s, &calc, b, None, BattleKind::Surge)
             .expect("a surge reaches this border tile");
@@ -273,7 +271,6 @@ mod tests {
                 (n.len() == 2).then_some((t, n))
             })
             .unwrap();
-        let d = s.cycle.district_of(b).unwrap();
         for t in [b, near[0], near[1]] {
             s.cycle.annex(t);
             s.cycle.tile_mut(t).warden = 100;
@@ -303,7 +300,6 @@ mod tests {
         for t in [near[1], b, near[0]] {
             s.cycle.build(t, &guard.id);
         }
-        s.cycle.district_mut(d).population = 30;
         let calc = economy::calc(&s);
         let m = field::muster(&s, &calc, b);
         let ours: Vec<Cell> = m
@@ -325,11 +321,5 @@ mod tests {
         assert!(r.log.iter().any(|l| {
             l.source.as_deref() == Some(&format!("fac:{}", guard.id)) && l.tags.contains(&fortify)
         }));
-        // Nobody at work: nothing enters.
-        s.cycle.district_mut(d).population = 0;
-        let calc = economy::calc(&s);
-        assert!(field::muster(&s, &calc, b)
-            .iter()
-            .all(|x| x.facility.jobs == 0));
     }
 }
