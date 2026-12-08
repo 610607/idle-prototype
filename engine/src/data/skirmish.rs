@@ -572,6 +572,9 @@ pub struct MingleDef {
     pub when: Vec<MetIf>,
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub cd: u32,
+    /// 旁观行（[`MetRow::seen`]）：只在看见别人出事时来。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seen: Option<Seen>,
 }
 
 /// 反应表里场合“挨着”的一行（#456 第 2 步）：两个不敌对的人挨上，一边带 `meet` 的第一个
@@ -588,6 +591,17 @@ pub struct MetRow {
     pub cd: u32,
     #[serde(rename = "do", default, skip_serializing_if = "Vec::is_empty")]
     pub then: Vec<MetStep>,
+    /// 旁观：写了就不是挨着时来，而是看见别人出了 `of` 那件事（反应表里碰面行的 id，或者
+    /// `provoke`：小队对谁动手）时来。甲是看见的人（离出事的地方不超过 `near` 格、看得见），
+    /// 乙是做事的人（小队动手时是挨打的人）。旁观行不再引出旁观。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seen: Option<Seen>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Seen {
+    pub of: String,
+    pub near: i32,
 }
 
 /// “挨着”这一行的一个条件：`who` 身上有 `has` 里每一个、没有 `lacks` 里任何一个。
@@ -723,6 +737,7 @@ impl MetRow {
             b_back: 0,
             when: self.when.clone(),
             cd: self.cd,
+            seen: self.seen.clone(),
         };
         for s in &self.then {
             match s {

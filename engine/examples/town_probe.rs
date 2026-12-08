@@ -17,6 +17,10 @@ fn main() {
     let log = args.iter().any(|a| a == "--log");
     let board = args.iter().any(|a| a == "--board");
     let watch = args.iter().any(|a| a == "--watch");
+    // `--provoke=K`：第 10 回合对第 K 组动手（看旁观的人怎么反应）。
+    let provoke: Option<u16> = args
+        .iter()
+        .find_map(|a| a.strip_prefix("--provoke=").and_then(|x| x.parse().ok()));
     let nums: Vec<usize> = args.iter().filter_map(|a| a.parse().ok()).collect();
     let rounds = nums.first().copied().unwrap_or(200);
     let door = nums.get(1).copied().unwrap_or(0);
@@ -56,7 +60,11 @@ fn main() {
     let mut active = 0usize;
     let mut seen = 0usize;
     let mut done = 0usize;
-    for _ in 0..rounds {
+    for i in 0..rounds {
+        if let Some(group) = provoke.filter(|_| i == 10) {
+            e.command(&Command::MissionProvoke { group })
+                .expect("provoke");
+        }
         if e.command(&step).is_err() {
             break;
         }

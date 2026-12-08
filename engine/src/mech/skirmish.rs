@@ -657,6 +657,8 @@ pub fn provoke(map: &SkirmishDef, sk: &mut Skirmish, k: usize) -> Result<(), Ref
     }
     let feud = Tag::named(hooks::TAG_FEUD).ok_or(Refused::NoWay)?;
     sk.crew.status.get_mut(Row(k as u32)).push(feud);
+    // 旁边看见的人：反应表里旁观“动手”的行（卫兵冲过来、镇上的人气头上……）。
+    witness(map, sk, "provoke", k, sk.pos(k), None);
     Ok(())
 }
 
@@ -1142,9 +1144,16 @@ impl Walk<'_> {
         } else {
             report.waves_cleared as usize
         };
+        let back = crate::data::balance().knocked_back;
         for &g in groups.iter().take(gone) {
             sk.kill(g as usize);
             sk.loot.add(&self.map.groups[g as usize].loot);
+            // 本不敌对的人（镇上的人）只是被打倒：过一阵醒过来，回原地。
+            let calm = crate::mech::sides::between(sk.side, faction_of(self.map, sk, g as usize))
+                != Stance::Hostile;
+            if calm && back > 0 {
+                sk.timers.back.push((g, sk.steps + back));
+            }
         }
         noise(self.map, sk, at, &groups);
         sk.fights.push(Fight {
@@ -1553,6 +1562,9 @@ fn mingle(map: &SkirmishDef, sk: &mut Skirmish) {
                     |_, _| true,
                     |_| std::iter::once(y),
                     |(r, m), x, y| {
+                        if m.seen.is_some() {
+                            return None;
+                        }
                         let pair = if known_tag(sk, y, x, m.a, &tx) && known_tag(sk, x, y, m.b, &ty)
                         {
                             (x, y)
@@ -1591,7 +1603,7 @@ fn mingle(map: &SkirmishDef, sk: &mut Skirmish) {
                 first
             };
             if let Some((r, (a, b))) = hit {
-                happen(map, sk, r, a, b);
+                happen(map, sk, r, a, b, None);
             }
             // 挨着的两个人看见对方的身份（排斥位上看得出的标签），再互相说自己知道的事。
             if sk.alive(x) && sk.alive(y) {
@@ -1717,6 +1729,12 @@ fn tick_timers(map: &SkirmishDef, sk: &mut Skirmish) {
         }
         sk.crew.alive.set(Row(k as u32), true);
         sk.set_pos(k as usize, home);
+        // 醒过来、放回来的人不再记仇。
+        sk.crew
+            .status
+            .get_mut(Row(k as u32))
+            .retain(|t| t.id() != hooks::TAG_FEUD);
+        sk.stir(k as usize);
     }
     sk.timers.back = keep;
 }
@@ -1724,7 +1742,8 @@ fn tick_timers(map: &SkirmishDef, sk: &mut Skirmish) {
 /// 反应表“挨着”的第 `r` 行在带 `a` 的组和带 `b` 的组之间发生：改标签、押走，记进 `chatter`；
 /// 两个当事人和离得近的人（`lore_sight`，含小队）都看见了，各记下这件事说明的几句话（谁有了、
 /// 没了哪个标签，谁被押走了）。
-fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize) {
+/// `by` 给了就是起因（旁观行：看见的那件事），不给按两边身上前面的事给的标签找。
+fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize, by: Option<u32>) {
     let m = &content().town.mingle[r];
     let (pa, pb) = (sk.pos(a), sk.pos(b));
     sk.met.note((a as u16, b as u16), r as u16, ());
@@ -1738,6 +1757,7 @@ fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize) {
         })
         .map(|&(_, _, i)| i)
         .max();
+    let cause = by.or(cause);
     let me = sk.chatter.len() as u32;
     let now = sk.steps;
     for (who, gets, lasts) in [(a, &m.a_gets, m.a_for), (b, &m.b_gets, m.b_for)] {
@@ -1853,6 +1873,59 @@ fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize) {
     }
     for k in learned {
         sk.stir(k);
+    }
+    if m.seen.is_none() && sk.alive(a) {
+        witness(map, sk, &m.id, a, pa, Some(me));
+    }
+}
+
+/// 有人看见第 `doer` 组在 `at` 做了 `of` 那件事（碰面行的 id，或者 `provoke`）：反应表里旁观的
+/// 行（[`crate::data::skirmish::MetRow::seen`]），按表里的先后，每个离得够近、看得见的人对上第一条
+/// 就来一次（甲是看见的人，乙是做事的人）。`cause` 是看见的那件事。
+fn witness(
+    map: &SkirmishDef,
+    sk: &mut Skirmish,
+    of: &str,
+    doer: usize,
+    at: Cell,
+    cause: Option<u32>,
+) {
+    let rules = &content().town.mingle;
+    let g = map.grid();
+    let fits = |tags: &[Tag], want: Tag| tags.iter().any(|&t| t == want || t.under(want));
+    for c in 0..map.groups.len() {
+        if c == doer || !sk.alive(c) || !sk.alive(doer) {
+            continue;
+        }
+        let pc = sk.pos(c);
+        let (tc, td) = (tags_of(map, sk, c), tags_of(map, sk, doer));
+        let hit = rules.iter().enumerate().find(|(r, m)| {
+            let Some(s) = &m.seen else { return false };
+            s.of == of
+                && g.manhattan(pc, at) <= s.near
+                && fits(&tc, m.a)
+                && fits(&td, m.b)
+                && known_tag(sk, c, doer, m.b, &td)
+                && m.when.iter().all(|w| {
+                    let tags = match w.who {
+                        MetWho::A => &tc,
+                        MetWho::B => &td,
+                    };
+                    w.has.iter().all(|t| tags.contains(t))
+                        && !w.lacks.iter().any(|t| tags.contains(t))
+                })
+                && sk
+                    .timers
+                    .last
+                    .iter()
+                    .find(|l| (l.0, l.1, l.2) == (c as u16, doer as u16, *r as u16))
+                    .is_none_or(|l| m.cd > 0 && sk.steps >= l.3 + m.cd)
+                && (m.cd > 0 || sk.met.count((c as u16, doer as u16), *r as u16, ()) == 0)
+                && clear_line(map, sk, pc, at)
+        });
+        if let Some((r, _)) = hit {
+            happen(map, sk, r, c, doer, cause);
+        }
     }
 }
 
