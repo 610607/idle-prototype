@@ -14,7 +14,7 @@ import { Diamond, EnemyPiece, Px } from './IsoPieces';
 import { clearRect, dev, fitZoom, stepZoom, useMapGestures, useMapPad, useMapZoom, zoomLevels } from './mapview';
 import { reducedMotion } from './Fx';
 import { emote } from './emotes';
-import { Floor, fringesAt, isoXY, occluders, ringDim, ringOf, terrainProp, townItems, townLights, TownShadows, type Paint } from './townLayers';
+import { Floor, fringesAt, isoXY, occluders, ringDim, ringOf, terrainProp, TownGround, townItems, townLights, TownShadows, TownTop, type Paint } from './townLayers';
 
 /** 白天和傍晚的图叠化多久（毫秒，美术 #530）。 */
 const DUSK_MS = 2000;
@@ -217,6 +217,16 @@ export function SkirmishBoard({
     const m = svgRef.current?.getScreenCTM();
     if (!m) return;
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    // 先认人：点在棋子身上（不只是脚下那格）也算点中他，靠前的先认
+    const hit = sk.groups
+      .filter((g) => g.alive)
+      .map((g) => g.cell)
+      .sort((a, b) => (b % sk.w) + Math.floor(b / sk.w) - ((a % sk.w) + Math.floor(a / sk.w)))
+      .find((c) => {
+        const [cx, cy] = iso(c);
+        return Math.abs(p.x - cx) <= 14 && p.y >= cy - 44 && p.y <= cy + 4 && canTap(c);
+      });
+    if (hit !== undefined) return onCell(hit);
     // 前面的格子先认（和画的先后反过来）
     for (const c of [...order].reverse()) {
       if (sk.ground[c] === 'wall') continue;
@@ -231,7 +241,12 @@ export function SkirmishBoard({
     }
   };
   // 镜头外发生的事（镇上的人说话、开打、扔东西）：地图边上一个小箭头指过去，点一下镜头挪过去。
-  const spots = [...(talks ?? []).map((c) => sk.groups[c.a]).filter((g) => g?.alive).map((g) => g!.cell), ...(fx ?? []).map((f) => f.cell)];
+  // 还没进门时入口也算：开局镜头里看不见入口，边上给个箭头
+  const spots = [
+    ...(talks ?? []).map((c) => sk.groups[c.a]).filter((g) => g?.alive).map((g) => g!.cell),
+    ...(fx ?? []).map((f) => f.cell),
+    ...(at === null ? sk.entrances.map((e) => e.cell) : []),
+  ];
   const spotKey = spots.join(',');
   const [arrows, setArrows] = useState<{ cell: number; x: number; y: number; deg: number }[]>([]);
   const aim = () => {
@@ -286,10 +301,12 @@ export function SkirmishBoard({
   const lowRoom = sk.room ? ((at !== null ? sk.room[at] : selected != null ? sk.room[selected] : 0) ?? 0) : 0;
   // 傍晚、夜里换傍晚的图、点灯（美术 #530）；换的时候新旧两遍叠 2 秒
   const dusk = layered && (sk.part_id === 'evening' || sk.part_id === 'night');
-  const lights = dusk ? townLights(sk) : null;
+  // 有人的屋子窗才亮（屋里有镇上的人或小队）
+  const home = new Set([...sk.groups.filter((g) => g.alive).map((g) => sk.room?.[g.cell] ?? 0), at !== null ? (sk.room?.[at] ?? 0) : 0].filter(Boolean));
+  const lights = dusk ? townLights(sk, home) : null;
   const paint: Paint = { dusk, lit: lights?.lit ?? new Set() };
   const items = layered ? townItems(sk, lowRoom, paint) : [];
-  const old = fade !== null ? { dusk: fade, lit: fade ? (townLights(sk).lit) : new Set<string>() } : null;
+  const old = fade !== null ? { dusk: fade, lit: fade ? townLights(sk, home).lit : new Set<string>() } : null;
   const oldItems = old ? townItems(sk, lowRoom, old) : [];
   const xy = (c: number): [number, number] => [c % sk.w, Math.floor(c / sk.w)];
   const pieceCells = layered ? [...sk.groups.filter((g) => g.alive).map((g) => xy(g.cell)), ...(at !== null ? [xy(at)] : []), ...fallen.map((f) => xy(f.cell))] : [];
@@ -397,6 +414,7 @@ export function SkirmishBoard({
               );
             })}
             {/* 分层地图：格子边上的墙、挂件、家具、外圈的景，从后往前 */}
+            {layered ? <TownGround sk={sk} paint={paint} /> : null}
             {layered ? <TownShadows sk={sk} /> : null}
             {lights?.node}
             {old ? (
@@ -419,7 +437,10 @@ export function SkirmishBoard({
               return (
                 <g key={'p' + k} className="sk-piece" style={{ transform: `translate(${cx}px, ${cy}px)`, transition: glide }}>
                   <g className={risen.has(k) ? 'sk-rise' : undefined}>
-                    <EnemyPiece icon={foe.icon ?? ''} bust={enemyBust(foe.id)} cx={0} cy={0} />
+                    {/* 镇上的人站着时上下起伏一像素（美术 #532），各人错开 */}
+                    <g className={layered && !x.foe ? 'sk-bob' : undefined} style={layered && !x.foe ? { animationDelay: `-${(k * 377) % 1600}ms` } : undefined}>
+                      <EnemyPiece icon={foe.icon ?? ''} bust={enemyBust(foe.id)} cx={0} cy={0} />
+                    </g>
                   </g>
                 </g>
               );
@@ -451,6 +472,8 @@ export function SkirmishBoard({
                 ))}
               </g>
             ) : null}
+            {/* 跨街彩旗这类挂在头顶的，最后整层画 */}
+            {layered ? <TownTop sk={sk} paint={paint} /> : null}
             {/* 路线的点：从脚下一格一格连过去，停下开打的那格之后不画 */}
             {route && at !== null
               ? [at, ...route.path].slice(0, (route.stop ?? route.path.length - 1) + 2).flatMap((c, k, all) => {
