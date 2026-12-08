@@ -1102,6 +1102,8 @@ export function SkirmishScreen() {
       card = (
         <div className="stack" style={{ gap: 8 }}>
           {g.tags?.length ? <TagGroups tags={g.tags} /> : null}
+          {/* 身上的钱和货（货只在有时写） */}
+          {g.purse ? <div className="small">{t(g.purse[1] ? 'errands.sk.purse_goods' : 'errands.sk.purse', { money: g.purse[0], goods: g.purse[1] })}</div> : null}
           {heard?.k === k
             ? (sk.chatter ?? []).slice(heard.from, heard.from + 1).map((c, i) => (
                 <div key={'h' + i} className="small good">
