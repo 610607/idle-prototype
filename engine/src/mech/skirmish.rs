@@ -108,6 +108,7 @@ impl Skirmish {
                 .find_map(|e| crate::mech::sides::faction(e.def.as_str())),
             met: Default::default(),
             chatter: Vec::new(),
+            gave: Vec::new(),
             claims: Default::default(),
             shells: Vec::new(),
         };
@@ -785,6 +786,8 @@ pub fn talk(map: &SkirmishDef, sk: &mut Skirmish, k: usize) -> Result<(), Refuse
         );
         sk.chatter.push(crate::mech::state::Chat {
             step: sk.steps,
+            cause: None,
+            at: None,
             what: crate::mech::state::ChatKind::Rumor {
                 group: k as u16,
                 fact,
@@ -806,6 +809,8 @@ pub fn talk(map: &SkirmishDef, sk: &mut Skirmish, k: usize) -> Result<(), Refuse
         .count();
     sk.chatter.push(crate::mech::state::Chat {
         step: sk.steps,
+        cause: None,
+        at: None,
         what: crate::mech::state::ChatKind::Talk {
             group: k as u16,
             tag: said[before % said.len()],
@@ -1569,6 +1574,8 @@ fn observe(map: &SkirmishDef, sk: &mut Skirmish, k: usize, j: usize) {
             if changed || !sk.chatter.iter().any(|c| c.what == what) {
                 sk.chatter.push(crate::mech::state::Chat {
                     step: sk.steps,
+                    cause: None,
+                    at: None,
                     what,
                 });
             }
@@ -1606,6 +1613,23 @@ fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize) {
     let m = &content().town.mingle[r];
     let (pa, pb) = (sk.pos(a), sk.pos(b));
     sk.met.note((a as u16, b as u16), r as u16, ());
+    // 起因：哪一边对上这一行的标签是前面哪件事给的（取最近的一件）。
+    let fits = |t: Tag, want: Tag| t == want || t.under(want);
+    let cause = sk
+        .gave
+        .iter()
+        .filter(|&&(k, t, _)| {
+            (k as usize == a && fits(t, m.a)) || (k as usize == b && fits(t, m.b))
+        })
+        .map(|&(_, _, i)| i)
+        .max();
+    let me = sk.chatter.len() as u32;
+    for (who, gets) in [(a, &m.a_gets), (b, &m.b_gets)] {
+        for &t in gets {
+            sk.gave.retain(|&(k, x, _)| !(k as usize == who && x == t));
+            sk.gave.push((who as u16, t, me));
+        }
+    }
     for t in &m.a_gets {
         if !sk.crew.status.get(Row(a as u32)).contains(t) {
             sk.crew.status.get_mut(Row(a as u32)).push(*t);
@@ -1634,6 +1658,8 @@ fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize) {
     }
     sk.chatter.push(crate::mech::state::Chat {
         step: sk.steps,
+        cause,
+        at: Some(pa),
         what: crate::mech::state::ChatKind::Mingle {
             rule: r as u16,
             a: a as u16,

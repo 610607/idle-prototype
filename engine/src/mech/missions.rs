@@ -443,6 +443,8 @@ pub fn trade(state: &mut GameState, k: usize, item: &str, buy: bool) -> ActResul
     let sk = skirmish_mut(state).expect("checked");
     sk.chatter.push(crate::mech::state::Chat {
         step: sk.steps,
+        cause: None,
+        at: None,
         what: crate::mech::state::ChatKind::Trade {
             group: k as u16,
             item: item.to_string(),
