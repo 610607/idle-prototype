@@ -2868,6 +2868,107 @@
    "slots": {
     "1": "wood"
    }
+  },
+  {
+   "id": "prop-counter-long",
+   "parts": [
+    "body-counter-long"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "leather",
+    "3": "brass"
+   },
+   "size": [
+    202,
+    116
+   ],
+   "offset": -24.875
+  },
+  {
+   "id": "prop-counter-long-y",
+   "parts": [
+    {
+     "p": "body-counter-long",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "leather",
+    "3": "brass"
+   },
+   "size": [
+    202,
+    116
+   ],
+   "offset": -24.875
+  },
+  {
+   "id": "prop-table-long",
+   "parts": [
+    "body-table-long"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "cloth-wine",
+    "3": "brass"
+   },
+   "size": [
+    202,
+    116
+   ],
+   "offset": -24.875
+  },
+  {
+   "id": "prop-table-long-y",
+   "parts": [
+    {
+     "p": "body-table-long",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "cloth-wine",
+    "3": "brass"
+   },
+   "size": [
+    202,
+    116
+   ],
+   "offset": -24.875
+  },
+  {
+   "id": "prop-fountain",
+   "parts": [
+    "body-fountain"
+   ],
+   "slots": {
+    "1": "cobble-warm",
+    "2": "water",
+    "3": "brass"
+   },
+   "size": [
+    138,
+    132
+   ],
+   "offset": -31.125
+  },
+  {
+   "id": "prop-oak",
+   "parts": [
+    "body-oak"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "meadow"
+   },
+   "size": [
+    138,
+    132
+   ],
+   "offset": -31.125
   }
  ]
 }
