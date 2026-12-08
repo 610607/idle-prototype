@@ -21,15 +21,10 @@ pub struct TerrainDef {
     /// 地图里代表它的字（不能是 `.`、`#`、`E`）。
     pub glyph: char,
     /// 这一格带的标签（地面族：积水、毒雾、废墟、路灯；带数的是标签自己读的参数，例如路灯照几格）。
-    /// 道具放出来的地面标签（毒瓶的毒雾）落到哪格，那格就按带这个标签的地形算。
+    /// 道具放出来的地面标签（毒瓶的毒雾）落到哪格，那格就按带这个标签的地形算。在这格开打时
+    /// 给双方挂什么写在反应表“在这格开打”的行里（#483）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<(Tag, i32)>,
-    /// 在这一格（或挨着它）开打时双方每人开场挂的标签。
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub both: Vec<(Tag, i32)>,
-    /// 站在这一格上的一方每人开场挂的标签（掩体）。
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub own: Vec<(Tag, i32)>,
 }
 
 /// 小地图里用的一种道具（`kits.json` 的一行，第三轮方案“多种道具”）：家里花 `cost` 做一件，存成
@@ -51,8 +46,8 @@ pub struct KitDef {
     /// 放下的东西带的标签（发光、挡路、毒雾……，带数的是标签自己读的参数）：格子的标签从它来。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub puts: Vec<(Tag, i32)>,
-    /// 还没改成标签的用法（对人用的回血、闪光晃人、诱饵、雷、瞭望台、帐篷；#483 第 4c、4d 步
-    /// 改成反应行）。不写是只放下 `puts`。
+    /// 还没改成标签的用法（对人用的回血、闪光晃人、诱饵、帐篷；#483 第 4d 步和第 5 步改成
+    /// 反应行）。不写是只放下 `puts`。
     #[serde(rename = "use", default, skip_serializing_if = "Option::is_none")]
     pub effect: Option<KitUse>,
 }
@@ -64,22 +59,14 @@ impl KitDef {
     }
 }
 
-/// 道具做什么（还没改成标签的部分）。
+/// 道具做什么（还没改成标签的部分；雷和瞭望台开打时给的标签在反应表“在这格开打”的行里）。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
 pub enum KitUse {
     /// 给一个还站着的人回 `hp` 生命（回满为止，不花步数）。
     Heal { hp: i32 },
-    /// 闪光：这一格 `reach` 格以内的组停一回合（亮是 `puts` 的发光）。
-    Flash { reach: i32 },
     /// 诱饵：放着的回合里带“追猎”的组朝它走，不追小队。
     Decoy {},
-    /// 雷：在它旁边开打时，那一方每人开场挂 `tags`（炸一次就没了）。
-    Mine { tags: Vec<(Tag, i32)> },
-    /// 营地建筑：瞭望台。敌人站在离它 `reach` 格以内开打时，敌方每人开场挂 `tags`。
-    Watch { reach: i32, tags: Vec<(Tag, i32)> },
-    /// 营地建筑：医疗帐篷。小队挨着它待机一回合，还站着的人各回 `hp` 生命。
-    Tent { hp: i32 },
 }
 
 fn is_zero_u32(n: &u32) -> bool {
@@ -505,6 +492,68 @@ pub struct DoubtRow {
     pub who: Tag,
     #[serde(default)]
     pub keep: bool,
+}
+
+/// 反应表“在这格开打”的一行（#483）：小地图上开打时，带 `on` 的东西（地形、扔下的道具）离哪一方
+/// 站的格子不超过 `near` 格（`by_count` 时按它带的数），按 `to` 给一方或双方每人开场挂 `give`；
+/// `spend` 的东西用了就没了（雷）。地形只看两边站的那两格。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct GroundRow {
+    pub on: Tag,
+    #[serde(default)]
+    pub to: GroundTo,
+    #[serde(default, skip_serializing_if = "is_zero_i32")]
+    pub near: i32,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub by_count: bool,
+    pub give: Vec<(Tag, i32)>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub spend: bool,
+}
+
+/// “放下”这一行（#483）：放下一件带 `on` 的东西时，那一格 `near` 格以内的敌人组怎么样。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PutRow {
+    pub on: Tag,
+    #[serde(default, skip_serializing_if = "is_zero_i32")]
+    pub near: i32,
+    #[serde(rename = "do")]
+    pub does: PutDo,
+}
+
+/// [`PutRow`] 做的事。
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PutDo {
+    /// 晃一回合：这一回合不动（闪光）。
+    Daze,
+}
+
+/// “待机”这一行（#483）：小队待机一回合时，离它 `near` 格以内有带 `on` 的东西（格子或放下的），
+/// 还站着的人各回 `mend` 生命；几行都够得着取最多的一行。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RestRow {
+    pub on: Tag,
+    #[serde(default, skip_serializing_if = "is_zero_i32")]
+    pub near: i32,
+    pub mend: i32,
+}
+
+/// [`GroundRow`] 给谁。
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GroundTo {
+    /// 够得着哪一方就给哪一方（站在废墟上的一方、踩到雷的一方）。
+    #[default]
+    Here,
+    /// 够得着任何一方，双方都给（积水：两边都感电）；同一行只给一次。
+    Both,
+    /// 只看敌方：够得着敌方站的格子就给敌方（瞭望台）。
+    Foe,
+}
+
+fn is_zero_i32(n: &i32) -> bool {
+    *n == 0
 }
 
 /// “挨着”这一行做的一步。`who` 是甲（`a`）或乙（`b`）。

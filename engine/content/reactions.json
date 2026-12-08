@@ -35,5 +35,12 @@
   {"id": "cards", "at": "met", "meet": ["cards", "cards"]},
   {"id": "sing", "at": "met", "meet": ["singing", "gentle"]},
   {"id": "greet", "at": "met", "meet": ["resident", "town"]},
-  {"id": "stubborn", "at": "doubt", "who": "stubborn", "keep": true}
+  {"id": "stubborn", "at": "doubt", "who": "stubborn", "keep": true},
+  {"id": "wet_shock", "at": "ground", "on": "wet", "to": "both", "give": [["shock", 1]]},
+  {"id": "toxic_erosion", "at": "ground", "on": "toxic", "to": "both", "give": [["erosion", 2]]},
+  {"id": "rubble_cover", "at": "ground", "on": "rubble", "to": "here", "give": [["fortify", 1]]},
+  {"id": "sentry_mark", "at": "ground", "on": "sentry", "to": "foe", "by_count": true, "give": [["mark", 1]]},
+  {"id": "explosive_shock", "at": "ground", "on": "explosive", "to": "here", "near": 1, "give": [["shock", 2]], "spend": true},
+  {"id": "dazzle_daze", "at": "put", "on": "dazzle", "near": 2, "do": "daze"},
+  {"id": "first_aid_mend", "at": "rest", "on": "first_aid", "near": 1, "mend": 15}
 ]

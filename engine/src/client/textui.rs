@@ -1406,11 +1406,12 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
         };
         let name = t!(&format!("cli.board.terrain.{}", t.id));
         let mut parts = Vec::new();
-        if !t.both.is_empty() {
-            parts.push(t!("cli.board.terrain_both", tags = tags(&t.both)));
+        let (both, own) = crate::mech::skirmish::terrain_gives(t);
+        if !both.is_empty() {
+            parts.push(t!("cli.board.terrain_both", tags = tags(&both)));
         }
-        if !t.own.is_empty() {
-            parts.push(t!("cli.board.terrain_own", tags = tags(&t.own)));
+        if !own.is_empty() {
+            parts.push(t!("cli.board.terrain_own", tags = tags(&own)));
         }
         let light = crate::mech::skirmish::light_of(&t.tags);
         if light > 0 {
@@ -3698,6 +3699,12 @@ fn kit_items(m: &mut Vec<Item>, e: &Engine, sk: &crate::mech::skirmish::Skirmish
         let name = Res::get(id).name();
         let mut cells: Vec<Cell> = Vec::new();
         let solid = def.puts.iter().any(|(t, _)| t.def().solid);
+        // 踩上去才起作用、用了就没的（雷）：放在去最近那组的路上。
+        let trap = def.puts.iter().any(|(t, _)| {
+            crate::data::content().reactions.iter().any(
+                |r| matches!(&r.row, crate::data::ReactionRow::Ground(g) if g.on == *t && g.spend),
+            )
+        });
         match &def.effect {
             Some(KitUse::Heal { hp }) => {
                 if hurt {
@@ -3712,14 +3719,14 @@ fn kit_items(m: &mut Vec<Item>, e: &Engine, sk: &crate::mech::skirmish::Skirmish
                 }
                 continue;
             }
-            _ if def.camp && solid => {
+            _ if (def.camp && solid) || trap => {
                 if let Some((_, goal)) = crate::mech::skirmish::nearest(map, sk) {
                     if let Ok(p) = crate::mech::skirmish::path_to(map, sk, goal) {
                         cells.extend(p.first().map(|&c| c as Cell));
                     }
                 }
             }
-            Some(KitUse::Flash { .. }) | None if !def.camp => {
+            None if !def.camp => {
                 for k in 0..map.groups.len() {
                     if let Some(c) = crate::mech::skirmish::group_at(map, sk, k)
                         .filter(|&c| sk.alive(k) && g.manhattan(at, c) <= def.reach)
@@ -3752,13 +3759,6 @@ fn kit_items(m: &mut Vec<Item>, e: &Engine, sk: &crate::mech::skirmish::Skirmish
                         .or(free.first())
                         .copied(),
                 );
-            }
-            Some(KitUse::Mine { .. }) => {
-                if let Some((_, goal)) = crate::mech::skirmish::nearest(map, sk) {
-                    if let Ok(p) = crate::mech::skirmish::path_to(map, sk, goal) {
-                        cells.extend(p.first().map(|&c| c as Cell));
-                    }
-                }
             }
             Some(KitUse::Decoy { .. }) => {
                 cells.extend(

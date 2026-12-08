@@ -1464,10 +1464,16 @@ pub enum Occasion {
     Met,
     /// 听到矛盾的说法（#462）：一个人对一件事已经有说法，又看见、听说了不一样的。
     Doubt,
+    /// 在这格开打（#483）：小地图上开打时，两边站的格子和附近地上的东西给双方开场挂标签。
+    Ground,
+    /// 放下东西（#483）：小地图上放下一件带标签的东西时。
+    Put,
+    /// 待机（#483）：小地图上小队原地待机一回合时，附近的东西。
+    Rest,
 }
 
 impl Occasion {
-    pub const ALL: [Occasion; 7] = [
+    pub const ALL: [Occasion; 10] = [
         Occasion::Target,
         Occasion::Tile,
         Occasion::Adjacent,
@@ -1475,6 +1481,9 @@ impl Occasion {
         Occasion::Defend,
         Occasion::Met,
         Occasion::Doubt,
+        Occasion::Ground,
+        Occasion::Put,
+        Occasion::Rest,
     ];
 
     #[inline]
@@ -1501,6 +1510,12 @@ pub enum ReactionRow {
     Met(skirmish::MetRow),
     /// 这一边是听到矛盾说法的人。
     Doubt(skirmish::DoubtRow),
+    /// 这一边是开打的一方，那一边是格子上的东西。
+    Ground(skirmish::GroundRow),
+    /// 这一边是放下的东西，那一边是附近的敌人组。
+    Put(skirmish::PutRow),
+    /// 这一边是待机的小队，那一边是附近的东西。
+    Rest(skirmish::RestRow),
 }
 
 impl ReactionRow {
@@ -1513,6 +1528,9 @@ impl ReactionRow {
             ReactionRow::Defend(_) => Occasion::Defend,
             ReactionRow::Met(_) => Occasion::Met,
             ReactionRow::Doubt(_) => Occasion::Doubt,
+            ReactionRow::Ground(_) => Occasion::Ground,
+            ReactionRow::Put(_) => Occasion::Put,
+            ReactionRow::Rest(_) => Occasion::Rest,
         }
     }
 }
@@ -1869,6 +1887,29 @@ impl ReactionDef {
                     d.who.is_held(),
                     "a doubt row reads an origin tag of the listener",
                 );
+            }
+            ReactionRow::Ground(g) => {
+                bad(
+                    g.on.is_held(),
+                    "a ground row reads an origin tag of a thing on the ground",
+                );
+                bad(
+                    g.give.iter().any(|(t, _)| !t.is_held()),
+                    "a ground row gives fighters state tags",
+                );
+            }
+            ReactionRow::Put(p) => {
+                bad(
+                    p.on.is_held(),
+                    "a put row reads an origin tag of the thing put down",
+                );
+            }
+            ReactionRow::Rest(r) => {
+                bad(
+                    r.on.is_held(),
+                    "a rest row reads an origin tag of a thing nearby",
+                );
+                bad(r.mend <= 0, "a rest row mends a positive amount");
             }
             ReactionRow::Defend(p) => {
                 use condition::Qty;

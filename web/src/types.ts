@@ -1248,11 +1248,7 @@ export interface SkirmishKit {
   /** 还没改成标签的用法；没有是只放下 `puts`。 */
   use?:
     | { t: 'heal'; hp: number }
-    | { t: 'flash'; reach: number }
-    | { t: 'decoy' }
-    | { t: 'mine'; tags: [string, number][] }
-    | { t: 'watch'; reach: number; tags: [string, number][] }
-    | { t: 'tent'; hp: number };
+    | { t: 'decoy' };
 }
 
 /** 小地图走路预演（引擎 `WalkPreview`）：依次走进的格子，在第几格挨上敌人停下开打。 */
