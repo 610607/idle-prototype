@@ -867,4 +867,3 @@ function DistrictLink({ id }: { id: number }) {
     </button>
   );
 }
-
