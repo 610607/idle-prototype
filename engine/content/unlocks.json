@@ -49,7 +49,6 @@
     },
     { "id": "policy", "gates": ["policy"], "when": "never" },
     { "id": "district", "gates": ["district"], "when": "never" },
-    { "id": "priority", "gates": ["priority"], "when": "never" },
     { "id": "lamp", "gates": [], "facilities": ["streetlamp"], "when": "never" },
     {
       "id": "garrison",

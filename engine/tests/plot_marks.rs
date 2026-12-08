@@ -34,14 +34,12 @@ fn setup() -> (GameState, Cell, Cell) {
         })
         .next()
         .unwrap();
-    let d = s.cycle.district_of(a).unwrap();
     for t in [a, b] {
         s.cycle.annex(t);
         s.cycle.tile_mut(t).warden = 100;
         s.cycle.tile_mut(t).set_revealed(true);
         s.cycle.set_former(t, None);
     }
-    s.cycle.district_mut(d).population = 20;
     (s, a, b)
 }
 

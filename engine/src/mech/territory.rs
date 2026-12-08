@@ -109,8 +109,6 @@ pub fn claim(state: &mut GameState, tile: Cell) -> ActResult {
         return Err(t!("err.warden_not_full"));
     }
     let terrain = t.terrain;
-    let natives = t.natives;
-    let district = state.cycle.district_of(tile);
     let first = !t.ever_owned;
     let deepest_before = crate::mech::pressure::research_level(&state.cycle);
     let price = crate::mech::cost::claim_price_at(state, tile);
@@ -131,9 +129,6 @@ pub fn claim(state: &mut GameState, tile: Cell) -> ActResult {
             state.cycle.raze(tile);
         }
     }
-    if let Some(d) = district {
-        state.cycle.district_mut(d).population += natives;
-    }
     // Retaking an abandoned tile restores it but scores nothing new (docs/game-issues.md 17).
     if first {
         state.cycle.stats.tiles_claimed += 1;
@@ -145,7 +140,7 @@ pub fn claim(state: &mut GameState, tile: Cell) -> ActResult {
     let text = match terrain {
         Terrain::Rift => txt!("event.claimed.rift", tile = label),
         Terrain::Special => txt!("event.claimed.special", tile = label),
-        _ => txt!("event.claimed.city", tile = label, n = natives),
+        _ => txt!("event.claimed.city", tile = label),
     };
     state.event(EventKind::Claimed, text, Some(tile), None, None);
     if first {

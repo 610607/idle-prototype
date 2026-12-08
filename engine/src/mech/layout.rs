@@ -63,9 +63,6 @@ pub fn move_building(state: &mut GameState, from: Cell, to: Cell) -> ActResult {
         return Err(t!("err.layout_nothing", tile = board::said(from)));
     }
     state.cycle.swap_buildings(from, to);
-    let (a, b) = (state.cycle.tile(from).staff, state.cycle.tile(to).staff);
-    state.cycle.tile_mut(from).staff = b;
-    state.cycle.tile_mut(to).staff = a;
     world::reveal_frontier(&mut state.cycle);
     Ok(())
 }
@@ -154,7 +151,7 @@ fn total(cy: &crate::mech::state::Cycle, at: &BTreeMap<Cell, &'static str>) -> i
 }
 
 /// `Command::AutoLayout` (自动摆放): within one district of ours, buildings waiting in the depot
-/// go onto homes the district can spare (it keeps a roof over everyone), then the buildings
+/// go onto homes, then the buildings
 /// without a 钉子 change places two at a time while a swap makes the district's [`worth`] larger,
 /// the best swap first. Tiles in alert stay as they are. Nothing to improve is not an error: the
 /// event says so.
@@ -170,20 +167,13 @@ pub fn auto(state: &mut GameState, district: u16) -> ActResult {
         .filter(|t| plot(state, *t).is_ok() && !cy.building_pinned(*t))
         .collect();
     let mut moved = 0;
-    let cap = crate::data::balance().housing_capacity;
     loop {
-        let calc = crate::mech::economy::calc(state);
         let cy = &state.cycle;
-        let spare = calc
-            .districts
-            .iter()
-            .find(|d| d.id == district)
-            .map_or(0, |d| d.housing - cy.district(district).population);
         let homes: Vec<Cell> = free.iter().copied().filter(|t| cy.is_housing(*t)).collect();
         let kind = cy
             .depot()
             .find_map(|(_, f)| content().facility(f).map(|d| d.id.as_str()));
-        let (Some(kind), true) = (kind, spare >= cap && !homes.is_empty()) else {
+        let (Some(kind), true) = (kind, !homes.is_empty()) else {
             break;
         };
         let at = standing(cy);
@@ -227,9 +217,6 @@ pub fn auto(state: &mut GameState, district: u16) -> ActResult {
         }
         let Some((_, a, b)) = best else { break };
         state.cycle.swap_buildings(a, b);
-        let (x, y) = (state.cycle.tile(a).staff, state.cycle.tile(b).staff);
-        state.cycle.tile_mut(a).staff = y;
-        state.cycle.tile_mut(b).staff = x;
         moved += 1;
     }
     world::reveal_frontier(&mut state.cycle);
@@ -478,7 +465,6 @@ mod tests {
         // A generator supplies more power per level; an outpost has more posts.
         s.cycle.raze(a);
         s.cycle.build(a, "generator");
-        s.cycle.tile_mut(a).staff = 4;
         assert_ne!(next_level(&s.cycle, a), Step::None);
         let before = crate::mech::economy::calc(&s).power_supply;
         s.cycle.raise_building(a);

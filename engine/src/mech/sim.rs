@@ -5,8 +5,6 @@
 use crate::data::{balance, content};
 use crate::kernel::clock::{self, Timeline};
 use crate::kernel::rng::Rng;
-#[cfg(test)]
-use crate::mech::economy;
 use crate::mech::mapgen;
 use crate::mech::operative::{self};
 use crate::mech::registry::BEATS;
@@ -156,10 +154,6 @@ pub fn start_map(state: &mut GameState, map: &str) -> Result<(), String> {
         }
         cy.tile_mut(i).ever_owned = true;
         cy.build(i, crate::data::hooks::HOUSING);
-        let natives = cy.tile(i).natives;
-        if let Some(d) = cy.district_of(i) {
-            cy.district_mut(d).population += natives;
-        }
     }
     crate::mech::ledger::open(cy, m.resources.clone());
     // A small map keeps a small medicine stock: its 用药线 starts with a reserve to match.
@@ -383,43 +377,5 @@ fn skip(state: &mut GameState, gap: i64) {
     state.cycle.paused_secs += gap;
     for pause in BEATS.iter().filter_map(|beat| beat.pause) {
         pause(state, gap);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::kernel::geom::Cell;
-
-    fn started(seed: u64) -> GameState {
-        let mut s = new_game(seed, 1_000_000_000 - 1_000_000_000 % 3600, "test");
-        crate::mech::sim::start_map(&mut s, "world").unwrap();
-        s.cycle.unlocks = None;
-        s
-    }
-
-    #[test]
-    fn housing_fills_by_growth_and_the_homeless_leave() {
-        let mut s = started(9);
-        let city: Vec<Cell> = s
-            .cycle
-            .district_tiles(0)
-            .filter(|t| s.cycle.tile(*t).terrain == Terrain::City)
-            .collect();
-        for t in &city {
-            s.cycle.annex(*t);
-            let tt = s.cycle.tile_mut(*t);
-            tt.warden = 100;
-            s.cycle.build(*t, crate::data::hooks::HOUSING);
-        }
-        let homes = city.len() as i32 * balance().housing_capacity;
-        s.cycle.district_mut(0 as u16).population = 1;
-        for _ in 0..200 {
-            economy::hourly(&mut s);
-        }
-        assert_eq!(s.cycle.district(0 as u16).population, homes);
-        s.cycle.district_mut(0 as u16).population = homes + 20;
-        economy::hourly(&mut s);
-        assert!(s.cycle.district(0 as u16).population < homes + 20);
     }
 }

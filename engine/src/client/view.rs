@@ -531,7 +531,6 @@ pub struct TileView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub special: Option<SpecialKind>,
     pub special_done: bool,
-    pub natives: i32,
     /// 巢穴强度 in percent (100 = as the ring says).
     pub danger_pct: i32,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -843,12 +842,7 @@ pub struct DistrictView {
     pub trust: i32,
     pub trust_target: i32,
     pub trust_factors: Vec<(String, i32)>,
-    pub population: i32,
-    pub housing: i32,
-    pub unhoused: i32,
-    pub employed: i32,
     pub militia: i32,
-    pub volunteers: i32,
     pub policy: Option<String>,
     /// 引用：定下的政策。
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -856,10 +850,7 @@ pub struct DistrictView {
     pub policy_unlocked: bool,
     #[serde(skip_serializing_if = "Gated::closed")]
     pub policy_options: Gated<Vec<PolicyOption>>,
-    pub priority: Vec<String>,
     pub flavor: TraitView,
-    /// Residents gained per hour x100 right now (0 when housing is full).
-    pub growth_x100: i32,
 }
 
 #[derive(Serialize)]
@@ -3000,7 +2991,6 @@ pub fn build(state: &GameState) -> View {
                 rift,
                 special: if t.revealed() { t.special } else { None },
                 special_done: t.special_done,
-                natives: if t.revealed() { t.natives } else { 0 },
                 danger_pct: if t.revealed() { t.danger() / 100 } else { 100 },
                 surge_source,
                 muster: if is_border {
@@ -3119,18 +3109,11 @@ pub fn build(state: &GameState) -> View {
                         (name, f.trust)
                     })
                     .collect(),
-                population: d.population,
-                housing: dc.housing,
-                unhoused: dc.unhoused,
-                employed: dc.employed,
                 militia: dc.militia,
-                volunteers: dc.volunteers,
                 policy: d.policy.clone(),
                 policy_unlocked,
                 policy_options,
-                priority: d.priority.clone(),
                 flavor: trait_view(&d.flavor, false),
-                growth_x100: dc.growth_rate / 100,
             }
         })
         .collect();
@@ -3278,33 +3261,6 @@ pub fn build(state: &GameState) -> View {
                 });
             }
         }
-    }
-    // 停工: a building of ours that wants people has nobody at work (an alert tile is its own
-    // matter).
-    for f in calc
-        .facilities
-        .iter()
-        .filter(|f| f.jobs > 0 && f.workers == 0)
-    {
-        if !cy.is_owned(f.tile) {
-            continue;
-        }
-        let name = c
-            .facility(&f.facility)
-            .map(|d| RefKind::Facility.mark(&d.id, &d.name))
-            .unwrap_or_default();
-        matters.push(Matter {
-            tile: Some(f.tile),
-            facility: Some(f.facility.clone()),
-            ..Matter::new(
-                Mk::Idle,
-                t!(
-                    "view.matter.idle_text",
-                    tile = board::said(f.tile),
-                    name = name
-                ),
-            )
-        });
     }
     // A staged game hides the matters of systems still locked.
     if !unlocks::all_open(state) {

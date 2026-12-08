@@ -662,7 +662,6 @@ export function DistrictSheet({ district, onClose }: { district: number; onClose
       aside={
         <>
           <DistrictPaint d={d} />
-          {shows(view, 'priority') ? <DistrictPriority d={d} /> : null}
           {d.policy_options ? <DistrictPolicy d={d} /> : null}
           <Section title={t('sheets.district.tiles')} icon="map" hint={`${d.owned}/${d.total}`}>
             <div className="row wrap" style={{ gap: 4 }}>
@@ -679,11 +678,7 @@ export function DistrictSheet({ district, onClose }: { district: number; onClose
           owned: d.owned,
           total: d.total,
           contiguous: d.contiguous ? t('sheets.district.contiguous', { output: b.contiguity_output_bp / 100, trust: b.contiguity_trust }) : '',
-          population: d.population,
-          housing: d.housing,
-          employed: d.employed,
         })}
-        {d.unhoused ? <b className="bad">{t('sheets.district.unhoused', { n: d.unhoused })}</b> : null}
       </div>
       <div className="trait">
         <div className="row wrap small" style={{ gap: 6 }}>
@@ -737,44 +732,6 @@ function DistrictPaint({ d }: { d: DistrictView }) {
           );
         })}
       </div>
-    </Section>
-  );
-}
-
-function DistrictPriority({ d }: { d: DistrictView }) {
-  const { view, run } = useCtx();
-  const g = useGlossary();
-  const [prio, setPrio] = useState<string[]>(d.priority);
-  const prioDirty = JSON.stringify(prio) !== JSON.stringify(d.priority);
-  return (
-    <Section title={t('sheets.priority.title')} icon="priority" hint={t('sheets.priority.hint')}>
-      <div className="stack" style={{ gap: 3 }}>
-        {prio.map((p, k) => {
-          const pr = cardRef(g, `profession.${p}`, view);
-          return (
-            <div key={p} className="row small">
-              <span className="num faint">{k + 1}</span>
-              <span className="grow">{pr ? <RefChip r={pr} /> : p}</span>
-              <button
-                className="btn small ghost"
-                disabled={k === 0}
-                onClick={() => {
-                  const n = [...prio];
-                  [n[k - 1], n[k]] = [n[k]!, n[k - 1]!];
-                  setPrio(n);
-                }}
-              >
-                ↑
-              </button>
-            </div>
-          );
-        })}
-      </div>
-      {prioDirty ? (
-        <Button variant="primary" small style={{ marginTop: 6 }} onClick={() => run({ cmd: 'set_priority', district: d.id, priority: prio }, t('sheets.priority.saved'))}>
-          {t('sheets.priority.save')}
-        </Button>
-      ) : null}
     </Section>
   );
 }

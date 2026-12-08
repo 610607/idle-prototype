@@ -51,10 +51,6 @@ pub enum Command {
         district: u16,
         policy: Option<String>,
     },
-    SetPriority {
-        district: u16,
-        priority: Vec<String>,
-    },
     SetRule {
         rule: String,
         on: bool,
@@ -342,7 +338,6 @@ impl Command {
             // A district's standing and borders; its policy is a block of its own.
             Command::SetFormal { .. } | Command::Zone { .. } => Some(System::District),
             Command::SetPolicy { .. } => Some(System::Policy),
-            Command::SetPriority { .. } => Some(System::Priority),
             // 用药线 belongs with the other medicine controls, not the general rules.
             Command::SetRule { rule, .. } if rule == hooks::RULE_AUTO_MEDICATE => {
                 Some(System::MedLine)

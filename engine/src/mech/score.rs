@@ -48,8 +48,6 @@ pub fn breakdown(state: &GameState) -> Vec<Item> {
         .iter()
         .map(|d| d.trust as i64 / b.score_trust_div as i64)
         .sum();
-    let pop: i64 =
-        owned_d.iter().map(|d| d.population as i64).sum::<i64>() / b.score_pop_div.max(1) as i64;
     // 告急的格子停产，也不算“手里有的”：丢了地，分数和威胁一起掉（docs/design-v2-outline.md
     // “威胁”），放手不管时守不住的格子掉进告急，威胁随之回落，其余的格子就守得住了。
     let owned = |i: Cell, t: &crate::mech::state::Tile| cy.is_owned(i) && t.terrain != Terrain::Hq;
@@ -94,7 +92,6 @@ pub fn breakdown(state: &GameState) -> Vec<Item> {
     use Group::*;
     vec![
         item("trust", "results.trust", Management, trust),
-        item("population", "results.population", Management, pop),
         item(
             "contiguous",
             "results.contiguous",

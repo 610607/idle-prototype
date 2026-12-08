@@ -17,10 +17,7 @@ pub struct Metrics {
     pub power: (i32, i32),
     pub claimable: usize,
     pub trust_targets: Vec<TrustTarget>,
-    pub unhoused: i32,
-    pub housing: i32,
     pub roster: usize,
-    pub population: i32,
 }
 
 #[derive(Serialize, Clone, PartialEq)]
@@ -41,10 +38,7 @@ pub fn metrics(state: &GameState) -> Metrics {
             .filter(|d| d.owned > 0)
             .map(|d| TrustTarget(cy.district(d.id).name.clone(), d.trust_target, d.id))
             .collect(),
-        unhoused: calc.districts.iter().map(|d| d.unhoused).sum(),
-        housing: calc.districts.iter().map(|d| d.housing).sum(),
         roster: cy.roster_size(),
-        population: cy.districts().map(|d| d.population).sum(),
     }
 }
 
@@ -58,10 +52,7 @@ pub enum Kind {
     Power,
     /// 这个街区的信任目标。
     TrustTarget(u16, Text),
-    Housing,
-    Unhoused,
     Roster,
-    Population,
 }
 
 /// 一项读数的值。
@@ -144,37 +135,12 @@ pub fn changes(a: &Metrics, b: &Metrics) -> Vec<Change> {
             });
         }
     }
-    // Building over a home: residents stay for now but have nowhere to live later.
-    if a.housing != b.housing {
-        out.push(Change {
-            kind: Kind::Housing,
-            before: Value::Count(a.housing as i64),
-            after: Value::Count(b.housing as i64),
-            better: b.housing > a.housing,
-        });
-    }
-    if a.unhoused != b.unhoused {
-        out.push(Change {
-            kind: Kind::Unhoused,
-            before: Value::Count(a.unhoused as i64),
-            after: Value::Count(b.unhoused as i64),
-            better: b.unhoused < a.unhoused,
-        });
-    }
     if a.roster != b.roster {
         out.push(Change {
             kind: Kind::Roster,
             before: Value::Count(a.roster as i64),
             after: Value::Count(b.roster as i64),
             better: b.roster > a.roster,
-        });
-    }
-    if a.population != b.population {
-        out.push(Change {
-            kind: Kind::Population,
-            before: Value::Count(a.population as i64),
-            after: Value::Count(b.population as i64),
-            better: b.population > a.population,
         });
     }
     out

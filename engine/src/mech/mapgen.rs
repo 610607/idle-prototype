@@ -36,7 +36,6 @@ fn blank_tile(terrain: Terrain) -> Tile {
         marks,
         terrain,
         warden: 0,
-        natives: 0,
         site: ContainerId(u32::MAX),
         guard: ContainerId(u32::MAX),
         ever_owned: false,
@@ -50,7 +49,6 @@ fn blank_tile(terrain: Terrain) -> Tile {
         last_surge: None,
         level: None,
         former: None,
-        staff: 0,
     }
 }
 
@@ -108,7 +106,6 @@ fn lay(t: &mut Tile, d: &crate::data::maps::MapTileDef, map: &crate::data::maps:
             t.level = Some(d.level.unwrap_or(map.level));
             t.warden = d.warden.unwrap_or(map.warden);
             t.danger_bp = d.danger_bp.unwrap_or(10_000);
-            t.natives = d.natives;
             t.waves = d.waves.clone();
             t.skirmish = d.skirmish.clone();
             t.revisit = d.revisit;
@@ -170,7 +167,6 @@ pub fn fixed(map: &crate::data::maps::MapDef) -> GeneratedMap {
             zone[i as usize] = d.district;
         }
     }
-    let professions: Vec<String> = content().professions.iter().map(|p| p.id.clone()).collect();
     let zones: Vec<Vec<Cell>> = (0..map.districts.len() as u16)
         .map(|id| {
             (0..board::tiles() as Cell)
@@ -189,9 +185,6 @@ pub fn fixed(map: &crate::data::maps::MapDef) -> GeneratedMap {
                 name: Text::item("names.district", d.name),
                 zone: ContainerId(u32::MAX),
                 trust: b.trust_start,
-                population: 0,
-                growth: 0,
-                priority: professions.clone(),
                 policy: None,
                 flavor: d.flavor.clone(),
                 contiguous: false,

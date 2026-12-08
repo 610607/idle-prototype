@@ -1,8 +1,6 @@
-//! Management: residents live in housing, fill facility jobs by the district's priority, become
-//! professions, accumulate talent, and grow candidates. Trust drives talent and migration.
-//! Outputs are written per hour. Resources accrue continuously in the ledger at the hourly rate
-//! this module computes (`mech::ledger`, #273 第 2.4 节); trust, talent, growth, migration and
-//! rifts step once per hour of the pace (`Pace::hour_secs`).
+//! Management: what the buildings put out (every post filled), power, district trust. Resources
+//! accrue continuously in the ledger at the hourly rate this module computes (`mech::ledger`,
+//! #273 第 2.4 节); trust and rifts step once per hour of the pace (`Pace::hour_secs`).
 
 use crate::data::board;
 use crate::data::refs::RefKind;
@@ -25,7 +23,6 @@ pub fn command(
     use crate::mech::intent::Command;
     Some(match cmd {
         Command::SetPolicy { district, policy } => set_policy(state, *district, policy.as_deref()),
-        Command::SetPriority { district, priority } => set_priority(state, *district, priority),
         _ => return None,
     })
 }
@@ -45,23 +42,15 @@ pub struct FacilityCalc {
 pub struct DistrictCalc {
     pub id: u16,
     pub owned: usize,
-    pub housing: i32,
-    /// Housing including homes on alert tiles.
-    pub shelter: i32,
-    pub unhoused: i32,
-    pub employed: i32,
-    pub jobs: BTreeMap<String, i32>,
+    /// Posts per profession in the district's buildings (every post is filled).
     pub workers: BTreeMap<String, i32>,
     pub militia: i32,
-    pub volunteers: i32,
     pub trust_target: i32,
     /// What makes up the trust target, line by line; the view renders the text.
     pub trust_factors: Vec<TrustFactor>,
     /// 街区专精 (`mech::reactions`: the origin tags stacked in the district).
     #[serde(skip)]
     pub specialty: Vec<crate::mech::reactions::Line>,
-    /// Residents gained per hour x10000 (0 when housing is full).
-    pub growth_rate: i32,
 }
 
 /// One line of a district's trust target (`DistrictCalc::trust_factors`).
@@ -216,13 +205,11 @@ fn reads(cy: &crate::mech::state::Cycle, out: &mut Vec<u8>) {
         n(out, t.marks.bits() as i64);
         n(out, t.terrain as i64);
         n(out, (t.warden > 0) as i64);
-        n(out, t.natives as i64);
         n(out, t.rift.as_ref().map_or(-1, |r| r.dial as i64));
         n(out, t.special.map_or(-1, |k| k as i64));
         n(out, t.special_done as i64);
         n(out, t.level.map_or(-1, |l| l as i64));
         os(out, t.former.as_deref());
-        n(out, t.staff as i64);
         match cy.building_entity(i) {
             Some(b) => {
                 s(out, &b.def);
@@ -236,8 +223,6 @@ fn reads(cy: &crate::mech::state::Cycle, out: &mut Vec<u8>) {
     for d in cy.districts() {
         n(out, d.id as i64);
         n(out, d.trust as i64);
-        n(out, d.population as i64);
-        all(out, &d.priority);
         os(out, d.policy.as_deref());
         n(out, d.contiguous as i64);
         n(out, d.formal as i64);
@@ -267,76 +252,47 @@ pub fn work_out(state: &GameState) -> EconCalc {
     let working = crate::mech::reactions::working(cy);
     let near = |t: Cell| working.get(t as usize).copied().flatten();
 
-    // 1. Jobs and workers per district, filled by profession priority, facilities in tile order.
+    // 1. Buildings per district: every post is filled (人口和岗位随 #453 删了，见 archive/).
     let mut fac: Vec<FacilityCalc> = Vec::new();
     for d in cy.districts() {
         let mut dc = DistrictCalc {
             id: d.id,
             ..Default::default()
         };
-        let mut tiles_by_prof: BTreeMap<String, Vec<usize>> = BTreeMap::new();
         for t in cy.district_tiles(d.id) {
             if !cy.is_owned(t) {
                 continue;
             }
             dc.owned += 1;
-            let here = built[t as usize];
-            if here == Built::Housing {
-                dc.shelter += b.housing_capacity;
-            }
-            match here {
-                Built::Housing => dc.housing += b.housing_capacity,
-                Built::Facility(id) => {
-                    if let Some(f) = c.facility(id) {
-                        let fi = fac.len();
-                        // A scripted building's own staff fill its jobs first.
-                        // 建筑升级: a defence building has more posts per level.
-                        let jobs = if f.kind == FacilityKind::Defense {
-                            crate::mech::layout::graded(cy, t, f.jobs)
-                        } else {
-                            f.jobs
-                        };
-                        let staff = cy.tile(t).staff.clamp(0, jobs);
-                        fac.push(FacilityCalc {
-                            tile: t,
-                            facility: id.to_string(),
-                            jobs,
-                            workers: staff,
-                            ..Default::default()
-                        });
-                        if let Some(p) = &f.profession {
-                            *dc.jobs.entry(p.clone()).or_insert(0) += jobs;
-                            if staff > 0 {
-                                *dc.workers.entry(p.clone()).or_insert(0) += staff;
-                            }
-                            tiles_by_prof.entry(p.clone()).or_default().push(fi);
-                        }
-                    }
-                }
-                Built::Empty => {}
+            let Built::Facility(id) = built[t as usize] else {
+                continue;
+            };
+            let Some(f) = c.facility(id) else {
+                continue;
+            };
+            // 建筑升级: a defence building has more posts per level.
+            let jobs = if f.kind == FacilityKind::Defense {
+                crate::mech::layout::graded(cy, t, f.jobs)
+            } else {
+                f.jobs
+            };
+            fac.push(FacilityCalc {
+                tile: t,
+                facility: id.to_string(),
+                jobs,
+                workers: jobs,
+                ..Default::default()
+            });
+            if let Some(p) = &f.profession {
+                *dc.workers.entry(p.clone()).or_insert(0) += jobs;
             }
         }
-        let mut free = d.population;
-        for p in &d.priority {
-            for &fi in tiles_by_prof.get(p).map(|v| v.as_slice()).unwrap_or(&[]) {
-                let n = free.min(fac[fi].jobs - fac[fi].workers);
-                fac[fi].workers += n;
-                free -= n;
-                *dc.workers.entry(p.clone()).or_insert(0) += n;
-            }
-        }
-        dc.employed = d.population - free;
-        dc.unhoused = (d.population - dc.housing).max(0);
-        // Housed residents who trust you turn out as volunteers when the tide comes.
-        let housed = d.population.min(dc.housing);
-        dc.volunteers = (housed * d.trust / b.volunteer_div.max(1)).min(b.volunteer_cap);
-        let defending: i32 = c
+        dc.militia = c
             .professions
             .iter()
             .filter(|p| p.defends)
             .filter_map(|p| dc.workers.get(&p.id))
             .sum();
-        dc.militia = defending + dc.volunteers;
         out.districts.push(dc);
     }
 
@@ -424,7 +380,7 @@ pub fn work_out(state: &GameState) -> EconCalc {
         }
     }
 
-    // 4. Trust targets and growth.
+    // 4. Trust targets.
     for dc in out.districts.iter_mut() {
         let d = cy.district(dc.id);
         if dc.owned == 0 {
@@ -489,12 +445,6 @@ pub fn work_out(state: &GameState) -> EconCalc {
         if d.contiguous {
             factors.push(TrustFactor::new("trust.contiguous", b.contiguity_trust));
         }
-        if dc.unhoused > 0 {
-            factors.push(TrustFactor::new(
-                "trust.unhoused",
-                -(dc.unhoused / b.trust_unhoused_per).clamp(1, b.trust_unhoused_cap),
-            ));
-        }
         let needs_power = cy.district_tiles(d.id).any(|t| {
             cy.is_owned(t)
                 && cy
@@ -519,11 +469,6 @@ pub fn work_out(state: &GameState) -> EconCalc {
         }
         dc.trust_target = factors.iter().map(|f| f.trust).sum::<i32>().clamp(0, 100);
         dc.trust_factors = factors;
-        let trust_bp = b.trust_growth_base_bp + d.trust * b.trust_growth_per_bp;
-        if d.population < dc.housing {
-            let homes = (dc.housing / b.housing_capacity.max(1)) as i64;
-            dc.growth_rate = (homes * b.growth_bp as i64 * trust_bp as i64 / 10_000) as i32;
-        }
     }
     out.facilities = fac;
     out
@@ -552,7 +497,7 @@ pub const SETTLE: crate::mech::wiring::Beat = crate::mech::wiring::Beat {
     },
 };
 
-/// 整点：信任、增长、迁移、裂隙、驻守经验走一步（资源产出由账本按速率连续累积，
+/// 整点：信任、裂隙、驻守经验走一步（资源产出由账本按速率连续累积，
 /// `mech::ledger`，不在这里付）。
 pub fn settle(state: &mut GameState) {
     let calc = calc(state);
@@ -592,7 +537,7 @@ pub fn policy_open(state: &GameState, district: u16) -> bool {
         && crate::mech::world::district_owned(cy, district) > 0
 }
 
-/// The hour's step: trust, growth, migration, rifts, garrison experience.
+/// The hour's step: trust, rifts, garrison experience.
 fn hour_step(state: &mut GameState, calc: &EconCalc) {
     let c = content();
     let b = balance();
@@ -614,50 +559,6 @@ fn hour_step(state: &mut GameState, calc: &EconCalc) {
         if trust > state.cycle.stats.best_trust {
             state.cycle.stats.best_trust = trust;
         }
-    }
-
-    // Growth: free housing fills over time, faster where residents trust you. People with no
-    // home at all drift away.
-    for dc in &calc.districts {
-        let d = state.cycle.district_mut(dc.id);
-        let homeless = d.population - dc.shelter;
-        if b.homeless_leave_bp > 0 && homeless > 0 && dc.owned > 0 {
-            let leave = (homeless * b.homeless_leave_bp / 10_000).max(1);
-            d.population -= leave;
-        }
-        if dc.growth_rate <= 0 {
-            d.growth = 0;
-            continue;
-        }
-        d.growth += dc.growth_rate;
-        let born = (d.growth / 10_000).min(dc.housing - d.population);
-        d.growth %= 10_000;
-        d.population += born.max(0);
-    }
-
-    // Migration: one resident per hour from the least to the most trusted district with room.
-    let mut best: Option<(usize, usize, i32)> = None;
-    for a in &calc.districts {
-        if a.owned == 0 || state.cycle.district(a.id).population <= 0 {
-            continue;
-        }
-        for h in &calc.districts {
-            if h.owned == 0 || h.id == a.id {
-                continue;
-            }
-            let room = h.housing - state.cycle.district(h.id).population;
-            let diff = state.cycle.district(h.id).trust - state.cycle.district(a.id).trust;
-            if room > 0
-                && diff >= balance().migrate_trust_gap
-                && best.is_none_or(|(_, _, bd)| diff > bd)
-            {
-                best = Some((a.id as usize, h.id as usize, diff));
-            }
-        }
-    }
-    if let Some((from, to, _)) = best {
-        state.cycle.district_mut(from as u16).population -= 1;
-        state.cycle.district_mut(to as u16).population += 1;
     }
 
     // Rifts: dial decides crystals and residents.
@@ -738,26 +639,6 @@ pub fn policy_check(state: &GameState, district: u16, policy: Option<&str>) -> A
 pub fn set_policy(state: &mut GameState, district: u16, policy: Option<&str>) -> ActResult {
     policy_check(state, district, policy)?;
     state.cycle.district_mut(district).policy = policy.map(|s| s.to_string());
-    Ok(())
-}
-
-pub fn set_priority(state: &mut GameState, district: u16, priority: &[String]) -> ActResult {
-    let c = content();
-    let d = state
-        .cycle
-        .district_mut_opt(district)
-        .ok_or_else(|| t!("err.no_district"))?;
-    let mut p: Vec<String> = priority
-        .iter()
-        .filter(|x| c.profession(x).is_some())
-        .cloned()
-        .collect();
-    for prof in &c.professions {
-        if !p.contains(&prof.id) {
-            p.push(prof.id.clone());
-        }
-    }
-    d.priority = p;
     Ok(())
 }
 

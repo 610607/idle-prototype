@@ -128,7 +128,6 @@ fn everything_that_can_be_placed_is_placed() {
         cy.tile_mut(tile).warden = 100;
         cy.build(tile, id);
         assert_ne!(cy.building(tile), Built::Empty, "{id} stands on the tile");
-        cy.tile_mut(tile).staff = 1;
         let _ = economy::calc(&e.state);
         // A surge on that tile, with the building standing there.
         let _ = e.preview_surge(tile, None);

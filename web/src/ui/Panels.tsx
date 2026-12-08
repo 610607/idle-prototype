@@ -443,11 +443,7 @@ export function DistrictsPanel() {
                 <span>
                   <span className="faint">{t('panels.districts.tiles')}</span> <span className="num">{d.owned}/{d.total}</span>
                 </span>
-                <span>
-                  <span className="faint">{t('panels.districts.population')}</span> <span className="num">{d.population}</span>
-                </span>
                 {d.contiguous ? <Chip tone="good">{t('panels.districts.contiguous')}</Chip> : null}
-                {d.unhoused ? <Chip tone="bad">{t('panels.districts.unhoused', { n: d.unhoused })}</Chip> : null}
               </div>
               {d.owned ? (
                 <div className="row small">

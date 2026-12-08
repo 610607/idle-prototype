@@ -218,7 +218,6 @@ function Status({ t }: { t: TileView }) {
   }
   if (t.revealed && !t.owned && t.terrain !== 'barrier' && t.terrain !== 'hq' && t.danger_pct !== 100)
     items.push([tr('tile.status.danger'), <span className={t.danger_pct > 100 ? 'bad' : 'good'}>{tr('tile.status.danger_value', { n: t.danger_pct })}</span>]);
-  if (t.revealed && t.natives) items.push([tr('tile.status.natives'), tr('tile.status.natives_value', { n: t.natives })]);
   if (t.owned && t.workers) items.push([tr('tile.status.workers'), `${t.workers[0]} / ${t.workers[1]}`]);
   if (t.frozen) {
     const fr = cardRef(g, `facility.${t.frozen}`, view);
@@ -658,7 +657,6 @@ function BuildBlock({ t }: { t: TileView }) {
             <Icon id="housing" size={20} />
             <div className="grow">
               <b>{tr('tile.build.revert')}</b>
-              <div className="small muted">{tr('tile.build.revert_desc', { n: game.balance.housing_capacity })}</div>
             </div>
           </button>
         ) : null}
@@ -859,7 +857,7 @@ function DistrictLink({ id }: { id: number }) {
       <div className="grow">
         <RefChip r={d.ref ?? districtRef(view, id)} />
         <div className="small muted">
-          {tr('tile.district.stats', { owned: d.owned, total: d.total, trust: d.trust, target: d.trust_target, pop: d.population })}
+          {tr('tile.district.stats', { owned: d.owned, total: d.total, trust: d.trust, target: d.trust_target })}
           {d.contiguous ? tr('tile.district.contiguous') : ''}
         </div>
       </div>

@@ -102,8 +102,6 @@ pub struct MapTileDef {
     /// 巢穴强度 in basis points; default 10000.
     #[serde(default)]
     pub danger_bp: Option<i32>,
-    #[serde(default)]
-    pub natives: i32,
     /// 曾经的用途: the facility id (or `housing`) this plot suits.
     #[serde(default)]
     pub former: Option<String>,
@@ -273,23 +271,16 @@ pub struct Goal {
 pub struct Gift {
     #[serde(default)]
     pub resources: super::Resources,
-    /// The tile `facility` stands on and whose district gets the `residents`.
+    /// The tile `facility` stands on and whose district gets the `trust`.
     #[serde(
         default,
         deserialize_with = "tile_opt",
         skip_serializing_if = "Option::is_none"
     )]
     pub tile: Option<Cell>,
-    /// A building put on `tile`, ready (no cost), with `staff` workers of its own.
+    /// A building put on `tile`, ready (no cost).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub facility: Option<String>,
-    /// Workers who come with the building: they fill its jobs first and need no housing
-    /// (`Tile::staff`).
-    #[serde(default)]
-    pub staff: i32,
-    /// Residents joining the district of `tile`.
-    #[serde(default)]
-    pub residents: i32,
     /// Trust the district of `tile` gains at once (it drifts back toward its target as usual).
     #[serde(default)]
     pub trust: i32,
@@ -528,8 +519,8 @@ impl MapDef {
                     errs.push(format!("{at}: tile {t} is not a city tile of the map"));
                 }
             }
-            if (g.residents > 0 || g.trust != 0) && g.tile.is_none() {
-                errs.push(format!("{at}: residents need a tile (its district)"));
+            if g.trust != 0 && g.tile.is_none() {
+                errs.push(format!("{at}: trust needs a tile (its district)"));
             }
             for u in &g.unlock {
                 if c.unlocks.get(u).is_none() {

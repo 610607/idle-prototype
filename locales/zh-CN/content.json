@@ -678,8 +678,6 @@
   "unlock.policy.hint": "街区信任足够时，可以设定政策。",
   "unlock.district.name": "设立街区",
   "unlock.district.hint": "把边街设为正式街区，或把一格划给相邻街区。",
-  "unlock.priority.name": "岗位顺序",
-  "unlock.priority.hint": "设定居民优先去哪种岗位。",
   "unlock.garrison.name": "驻守",
   "unlock.garrison.hint": "派队员驻守格子。",
   "unlock.lamp.name": "路灯",
