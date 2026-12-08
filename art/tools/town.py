@@ -1116,6 +1116,107 @@ for name, dz in {'body-keg': 10.0 - T, 'body-chest': 11.0 - T, 'body-forge': 3.8
     parts[name]['shapes'] = back(parts[name]['shapes'], dz - grown.get(name, 0.0))
     parts[name]['note'] = parts[name]['note'].replace('（靠 -z）', '') + '。背贴本格北墙（墙厚以内）'
 
+
+# ------------------------------------------------------------------ 水和水岸（#532）
+# 水是最低一级的地面：水面略低于地面，几道波纹（第 2 帧波纹挪开）。别的地面碰到水，在水那格叠土坎 fringe-bank。1 水
+
+
+def _water(frame):
+    sh = [box([0, G - 0.02, 0], [C + 0.6, 0.02, C + 0.6], '1'), paint(box([0, G - 0.02, 0], [C + 0.7, 0.1, C + 0.7]), ['1'], 0, tone=2)]
+    d = 2.2 if frame else 0.0
+    for x, z, rx in ((-8, -9, 4.0), (6, -2, 5.0), (-4, 6, 3.5), (9, 11, 3.0), (-12, 12, 2.5)):
+        sh.append(paint(box([x + d, G - 0.02, z + d * 0.5], [rx, 0.2, 0.4]), ['1'], 0, tone=3))
+    for x, z in ((-2, -12), (11, 4), (-10, 1)):
+        sh.append(paint(box([x - d, G - 0.02, z], [1.4, 0.2, 0.35]), ['1'], 0, tone=4))
+    return sh
+
+
+for fr, suf in ((0, ''), (1, '-f2')):
+    base = _water(fr)
+    put(f'base-floor-water{suf}', '水：比地面低一点的水面，几道亮的波纹（-f2 是第 2 帧，波纹挪开）。1 水', base)
+    put(f'base-floor-water-2{suf}', '水第 2 款（左右翻）', flip(base, 0))
+    put(f'base-floor-water-3{suf}', '水第 3 款（前后翻）', flip(base, 2))
+
+
+def _bank(seed):
+    # 岸在 -z 边：一道比水面高的土坎，坎顶一排草，坎脚几块石头
+    rnd = _r.Random(seed)
+    out = [box([0, G - 0.4, -C + 2.4], [C + 0.6, 1.2, 3.0], '1', round=0.5)]
+    x = -C - 0.5
+    while x < C + 0.5:
+        r = rnd.uniform(2.0, 3.4)
+        out.append(ell([x + r * 0.6, G - 0.4, -C + 4.6], [r, 1.2, rnd.uniform(1.6, 2.8)], '1'))
+        x += r * 1.3
+    out.append(box([0, G - 1.7, -C + 1.2], [C + 0.6, 0.3, 1.8], '2'))
+    for _ in range(7):
+        xx, zz = rnd.uniform(-C + 1, C - 1), rnd.uniform(-C + 0.6, -C + 3.4)
+        out.append(cap([xx, G - 1.6, zz], [xx + rnd.uniform(-0.6, 0.6), G - 3.6, zz + 0.4], 0.35, '2'))
+    out += [ell([rnd.uniform(-C + 2, C - 2), G + 0.2, rnd.uniform(-C + 6.6, -C + 7.6)], [1.3, 0.6, 1.0], 'stone') for _ in range(3)]
+    return out
+
+
+for d in 'nswe':
+    for v, seed in (('', 1), ('-2', 2)):
+        put(f'base-fringe-bank-{d}{v}', f'水岸的土坎（岸在 {d} 边，第 {seed} 款），叠在水那格。1 土 2 草', _turn(_bank(seed * 10 + 'nswe'.index(d)), d))
+for d in ('nw', 'ne', 'sw', 'se'):
+    put(f'base-fringe-bank-{d}', f'水岸土坎的外角（只有 {d} 斜对角是岸时用）。1 土 2 草', _turn_corner([
+        ell([-C + 0.5, G - 0.4, -C + 0.5], [6.0, 1.2, 6.0], '1'),
+        ell([-C + 0.5, G - 1.5, -C + 0.5], [4.0, 0.4, 4.0], '2'),
+        cap([-C + 2.0, G - 1.6, -C + 2.0], [-C + 2.3, G - 3.4, -C + 2.0], 0.35, '2')], d))
+
+# ------------------------------------------------------------------ 动效的第 2 帧（#532）
+# 同一件东西多出一张 -f2，网页两张来回换（几百毫秒一换，每件按格子散列错开相位）。
+
+
+def _nudge(shapes, test, dx=0.0, dy=0.0, dz=0.0, scale=None):
+    out = []
+    for t in json.loads(json.dumps(shapes)):
+        if test(t):
+            for key in ('box', 'sphere', 'ellipsoid', 'cylinder', 'octa', 'torus'):
+                if key in t:
+                    t[key] = [t[key][0] + dx, t[key][1] + dy, t[key][2] + dz]
+            if 'capsule' in t:
+                t['capsule'] = [[q[0] + dx, q[1] + dy, q[2] + dz] for q in t['capsule']]
+            if scale:
+                if 'r' in t:
+                    t['r'] = [x * s for x, s in zip(t['r'], scale)] if isinstance(t['r'], list) else t['r'] * scale[0]
+                if 'size' in t:
+                    t['size'] = [x * s for x, s in zip(t['size'], scale)]
+        out.append(t)
+    return out
+
+
+def _mat(*names):
+    return lambda t: t.get('mat') in names
+
+
+# 树冠：叶子那一团往 +x 挪一点
+for name in ('body-tree', 'body-tree-2', 'body-tree-3', 'body-tree-bloom', 'body-pine', 'body-pine-2', 'body-bush', 'body-oak'):
+    leaf = '1' if name == 'body-bush' else '2'
+    put(f'{name}-f2', parts[name]['note'].split('：')[0] + '（动效第 2 帧：树冠被风吹偏一点）',
+        _nudge(parts[name]['shapes'], lambda t, m=leaf: t.get('mat') == m or (t.get('op') == 'paint' and m in t.get('on', [])), dx=0.7, dz=-0.3))
+# 灯火、炉火：火苗缩一点、往上窜一点
+put('body-lamp-f2', '路灯（动效第 2 帧：灯笼上半暗一档，像火苗晃了一下）',
+    parts['body-lamp']['shapes'] + [paint(box([0, -28.6, 0], [2.5, 1.6, 2.5]), ['2'], -2)])
+for name, fire in (('body-forge', ('glow-red', 'glow-amber')), ('body-fireplace', ('glow-red', '2')), ('body-torch-n', ('glow-amber',)),
+                   ('body-torch-w', ('glow-amber',)), ('body-candlestand', ('glow-amber',))):
+    moved = _nudge(parts[name]['shapes'], _mat(*fire), dy=-0.6, scale=[0.8, 1.4, 0.8])
+    flare = [paint({k: v for k, v in t.items() if k != 'mat'}, [t['mat']], 1) for t in moved if t.get('mat') in fire[:1]]
+    put(f'{name}-f2', parts[name]['note'].split('：')[0] + '（动效第 2 帧：火苗往上窜、亮一档）', moved + flare)
+# 晾的衣服、彩旗：往 +x 飘一点
+put('body-clothesline-f2', '晾衣绳（动效第 2 帧：衣服被风吹偏）',
+    _nudge(parts['body-clothesline']['shapes'], lambda t: 'box' in t, dx=0.8, dz=0.6))
+put('body-bunting-f2', '跨街彩旗（动效第 2 帧：小旗被风吹偏）',
+    _nudge(parts['body-bunting']['shapes'], lambda t: 'octa' in t, dx=0.5, dz=0.8))
+
+# 烟：四帧，一串烟团往上飘、变大变淡。原点是烟囱口，网页按素材目录里物件的 smoke 偏移贴。1 烟
+for k in range(4):
+    puffs = []
+    for i in range(3):
+        t = (k + i * 4) / 12.0
+        puffs.append(sph([5.0 * t + 0.8 * i, -2.0 - t * 30.0, -2.0 * t], 2.0 + t * 4.0, '1'))
+    put(f'fx-smoke-{k + 1}', f'烟（第 {k + 1} 帧）：三团烟往上飘、越往上越大。1 烟', puffs)
+
 with open(os.devnull, 'w'):
     pass
 os.makedirs(OUT, exist_ok=True)

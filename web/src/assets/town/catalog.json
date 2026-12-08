@@ -120,6 +120,22 @@
     55
    ],
    "rank": 2
+  },
+  "floor-water": {
+   "variants": [
+    "floor-water",
+    "floor-water-2",
+    "floor-water-3"
+   ],
+   "size": [
+    74,
+    84
+   ],
+   "anchor": [
+    37,
+    55
+   ],
+   "rank": 0
   }
  },
  "fringes": {
@@ -197,6 +213,48 @@
      "fringe-cobble-se"
     ]
    }
+  },
+  "bank": {
+   "from": [
+    "floor-dirt",
+    "floor-path",
+    "floor-cobble",
+    "floor-flag",
+    "floor-grass"
+   ],
+   "sides": {
+    "n": [
+     "fringe-bank-n",
+     "fringe-bank-n-2"
+    ],
+    "s": [
+     "fringe-bank-s",
+     "fringe-bank-s-2"
+    ],
+    "w": [
+     "fringe-bank-w",
+     "fringe-bank-w-2"
+    ],
+    "e": [
+     "fringe-bank-e",
+     "fringe-bank-e-2"
+    ]
+   },
+   "corners": {
+    "nw": [
+     "fringe-bank-nw"
+    ],
+    "ne": [
+     "fringe-bank-ne"
+    ],
+    "sw": [
+     "fringe-bank-sw"
+    ],
+    "se": [
+     "fringe-bank-se"
+    ]
+   },
+   "note": "水岸：水是最低一级（rank 0），旁边的地面不管哪种都在水那格叠土坎，不叠各自的毛边"
   }
  },
  "edges": {
@@ -2958,6 +3016,24 @@
    "floor-plank",
    "floor-plank-2",
    "floor-plank-3",
+   "floor-water",
+   "floor-water-2",
+   "floor-water-2-f2",
+   "floor-water-3",
+   "floor-water-3-f2",
+   "floor-water-f2",
+   "fringe-bank-e",
+   "fringe-bank-e-2",
+   "fringe-bank-n",
+   "fringe-bank-n-2",
+   "fringe-bank-ne",
+   "fringe-bank-nw",
+   "fringe-bank-s",
+   "fringe-bank-s-2",
+   "fringe-bank-se",
+   "fringe-bank-sw",
+   "fringe-bank-w",
+   "fringe-bank-w-2",
    "fringe-cobble-e",
    "fringe-cobble-e-2",
    "fringe-cobble-n",
@@ -2982,6 +3058,10 @@
    "fringe-grass-sw",
    "fringe-grass-w",
    "fringe-grass-w-2",
+   "fx-smoke-1",
+   "fx-smoke-2",
+   "fx-smoke-3",
+   "fx-smoke-4",
    "jaildoor-n",
    "jaildoor-n-low",
    "jaildoor-w",
@@ -2996,7 +3076,9 @@
    "mount-sign-n",
    "mount-sign-w",
    "mount-torch-n",
+   "mount-torch-n-f2",
    "mount-torch-w",
+   "mount-torch-w-f2",
    "prop-altar-e",
    "prop-altar-n",
    "prop-altar-s",
@@ -3013,9 +3095,13 @@
    "prop-broom",
    "prop-bucket",
    "prop-bunting",
+   "prop-bunting-f2",
    "prop-bunting-y",
+   "prop-bunting-y-f2",
    "prop-bush",
+   "prop-bush-f2",
    "prop-candlestand",
+   "prop-candlestand-f2",
    "prop-cart",
    "prop-cat",
    "prop-chest-e",
@@ -3024,7 +3110,9 @@
    "prop-chest-w",
    "prop-chicken",
    "prop-clothesline",
+   "prop-clothesline-f2",
    "prop-clothesline-y",
+   "prop-clothesline-y-f2",
    "prop-counter",
    "prop-counter-long",
    "prop-counter-long-y",
@@ -3033,15 +3121,23 @@
    "prop-fence",
    "prop-fence-y",
    "prop-fireplace-e",
+   "prop-fireplace-e-f2",
    "prop-fireplace-n",
+   "prop-fireplace-n-f2",
    "prop-fireplace-s",
+   "prop-fireplace-s-f2",
    "prop-fireplace-w",
+   "prop-fireplace-w-f2",
    "prop-flowerbed",
    "prop-flowerpot",
    "prop-forge-e",
+   "prop-forge-e-f2",
    "prop-forge-n",
+   "prop-forge-n-f2",
    "prop-forge-s",
+   "prop-forge-s-f2",
    "prop-forge-w",
+   "prop-forge-w-f2",
    "prop-fountain",
    "prop-hay",
    "prop-keg-e",
@@ -3049,12 +3145,16 @@
    "prop-keg-s",
    "prop-keg-w",
    "prop-lamp",
+   "prop-lamp-f2",
    "prop-logs",
    "prop-oak",
+   "prop-oak-f2",
    "prop-pew",
    "prop-pew-y",
    "prop-pine",
    "prop-pine-2",
+   "prop-pine-2-f2",
+   "prop-pine-f2",
    "prop-plant",
    "prop-puddle",
    "prop-rocks",
@@ -3072,8 +3172,12 @@
    "prop-table-long-y",
    "prop-tree",
    "prop-tree-2",
+   "prop-tree-2-f2",
    "prop-tree-3",
+   "prop-tree-3-f2",
    "prop-tree-bloom",
+   "prop-tree-bloom-f2",
+   "prop-tree-f2",
    "prop-well",
    "rug-wine-c",
    "rug-wine-e",
@@ -3254,5 +3358,204 @@
   ],
   "alpha": 0.35,
   "note": "物件落在地上的影子：同 id、同尺寸、同锚点，单色；在地面和毛边之后、边和物件之前，按这个透明度贴"
+ },
+ "anim": {
+  "frames": {
+   "floor-water": [
+    "floor-water",
+    "floor-water-f2"
+   ],
+   "floor-water-2": [
+    "floor-water-2",
+    "floor-water-2-f2"
+   ],
+   "floor-water-3": [
+    "floor-water-3",
+    "floor-water-3-f2"
+   ],
+   "mount-torch-n": [
+    "mount-torch-n",
+    "mount-torch-n-f2"
+   ],
+   "mount-torch-w": [
+    "mount-torch-w",
+    "mount-torch-w-f2"
+   ],
+   "prop-forge-n": [
+    "prop-forge-n",
+    "prop-forge-n-f2"
+   ],
+   "prop-forge-w": [
+    "prop-forge-w",
+    "prop-forge-w-f2"
+   ],
+   "prop-forge-s": [
+    "prop-forge-s",
+    "prop-forge-s-f2"
+   ],
+   "prop-forge-e": [
+    "prop-forge-e",
+    "prop-forge-e-f2"
+   ],
+   "prop-lamp": [
+    "prop-lamp",
+    "prop-lamp-f2"
+   ],
+   "prop-tree": [
+    "prop-tree",
+    "prop-tree-f2"
+   ],
+   "prop-pine": [
+    "prop-pine",
+    "prop-pine-f2"
+   ],
+   "prop-bush": [
+    "prop-bush",
+    "prop-bush-f2"
+   ],
+   "prop-oak": [
+    "prop-oak",
+    "prop-oak-f2"
+   ],
+   "prop-candlestand": [
+    "prop-candlestand",
+    "prop-candlestand-f2"
+   ],
+   "prop-fireplace-n": [
+    "prop-fireplace-n",
+    "prop-fireplace-n-f2"
+   ],
+   "prop-fireplace-w": [
+    "prop-fireplace-w",
+    "prop-fireplace-w-f2"
+   ],
+   "prop-fireplace-s": [
+    "prop-fireplace-s",
+    "prop-fireplace-s-f2"
+   ],
+   "prop-fireplace-e": [
+    "prop-fireplace-e",
+    "prop-fireplace-e-f2"
+   ],
+   "prop-clothesline": [
+    "prop-clothesline",
+    "prop-clothesline-f2"
+   ],
+   "prop-clothesline-y": [
+    "prop-clothesline-y",
+    "prop-clothesline-y-f2"
+   ],
+   "prop-bunting": [
+    "prop-bunting",
+    "prop-bunting-f2"
+   ],
+   "prop-bunting-y": [
+    "prop-bunting-y",
+    "prop-bunting-y-f2"
+   ],
+   "prop-tree-2": [
+    "prop-tree-2",
+    "prop-tree-2-f2"
+   ],
+   "prop-tree-3": [
+    "prop-tree-3",
+    "prop-tree-3-f2"
+   ],
+   "prop-tree-bloom": [
+    "prop-tree-bloom",
+    "prop-tree-bloom-f2"
+   ],
+   "prop-pine-2": [
+    "prop-pine-2",
+    "prop-pine-2-f2"
+   ]
+  },
+  "ms": {
+   "floor-water": 900,
+   "flame": 260,
+   "tree": 1400,
+   "cloth": 700
+  },
+  "kind": {
+   "floor-water": "floor-water",
+   "floor-water-2": "floor-water",
+   "floor-water-3": "floor-water",
+   "mount-torch-n": "flame",
+   "mount-torch-w": "flame",
+   "prop-forge-n": "flame",
+   "prop-forge-w": "flame",
+   "prop-forge-s": "flame",
+   "prop-forge-e": "flame",
+   "prop-lamp": "flame",
+   "prop-candlestand": "flame",
+   "prop-fireplace-n": "flame",
+   "prop-fireplace-w": "flame",
+   "prop-fireplace-s": "flame",
+   "prop-fireplace-e": "flame",
+   "prop-tree": "tree",
+   "prop-pine": "tree",
+   "prop-bush": "tree",
+   "prop-oak": "tree",
+   "prop-tree-2": "tree",
+   "prop-tree-3": "tree",
+   "prop-tree-bloom": "tree",
+   "prop-pine-2": "tree",
+   "prop-clothesline": "cloth",
+   "prop-clothesline-y": "cloth",
+   "prop-bunting": "cloth",
+   "prop-bunting-y": "cloth"
+  },
+  "smoke": {
+   "frames": [
+    "fx-smoke-1",
+    "fx-smoke-2",
+    "fx-smoke-3",
+    "fx-smoke-4"
+   ],
+   "ms": 220,
+   "size": [
+    74,
+    84
+   ],
+   "anchor": [
+    37,
+    75
+   ],
+   "at": {
+    "prop-forge-n": [
+     8,
+     -41
+    ],
+    "prop-forge-w": [
+     -10,
+     -41
+    ],
+    "prop-forge-s": [
+     -10,
+     -32
+    ],
+    "prop-forge-e": [
+     8,
+     -32
+    ],
+    "prop-fireplace-n": [
+     6,
+     -42
+    ],
+    "prop-fireplace-w": [
+     -8,
+     -42
+    ],
+    "prop-fireplace-s": [
+     -14,
+     -32
+    ],
+    "prop-fireplace-e": [
+     13,
+     -32
+    ]
+   }
+  },
+  "note": "frames：同一件东西的两帧，按 ms 来回换（kind 定用哪档），每件按 (x, y) 散列错开相位；傍晚版 town-dusk/ 里也有 -f2，影子不动。smoke：贴在物件锚点 + at 偏移（像素）处，烟图的锚点对上去，四帧循环。萤火虫、蝴蝶、人站着起伏是网页画的，不出图"
  }
 }

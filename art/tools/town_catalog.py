@@ -15,7 +15,8 @@ cat = {'cell': {'size': [74, 84], 'anchor': [37, 55], 'note': '边、柱子、�
 
 
 # 毛边：哪几种地面往外长这种边（地面高低：水 < 泥 < 土路 < 石路、石板 < 草，高的往低的那格里长）
-FRINGE_FROM = {'grass': ['floor-grass'], 'cobble': ['floor-cobble', 'floor-flag']}
+FRINGE_FROM = {'grass': ['floor-grass'], 'cobble': ['floor-cobble', 'floor-flag'],
+               'bank': ['floor-dirt', 'floor-path', 'floor-cobble', 'floor-flag', 'floor-grass']}
 
 
 # 物件占几格（size_cells：x 向、y 向）、锚点在哪（origin：相对 at 那格的格心，单位格）、
@@ -40,7 +41,14 @@ def img(i):
     return {'img': i, 'size': [w, h], 'anchor': ANCHOR[(w, h)]}
 
 
+# 动效（#532）：-f2 是同一件东西的第 2 帧，不单独进目录，记在 anim 里；fx-smoke-1..4 是烟的四帧
+anim = {}
 for i in ids:
+    if i.endswith('-f2'):
+        anim[i[:-3]] = [i[:-3], i]
+        continue
+    if i.startswith('fx-smoke-'):
+        continue
     if m := re.fullmatch(r'(floor-.+?)(-[23])?', i):
         g = cat['ground'].setdefault(m[1], {'variants': []})
         g['variants'].append(i)
@@ -75,7 +83,7 @@ for i in ids:
     elif i.startswith('emote-'):
         cat['emotes'][i[6:]] = img(i)
 # 地面高低：高的往相邻的低格里长毛边（只在屋外的地面之间）
-for g, r in {'floor-dirt': 1, 'floor-path': 2, 'floor-cobble': 3, 'floor-flag': 3, 'floor-grass': 4}.items():
+for g, r in {'floor-water': 0, 'floor-dirt': 1, 'floor-path': 2, 'floor-cobble': 3, 'floor-flag': 3, 'floor-grass': 4}.items():
     cat['ground'][g]['rank'] = r
 # 低墙档：wall/win/flower 的矮墙都用同一张 wall-…-low
 for st, kinds in cat['edges'].items():
@@ -112,6 +120,22 @@ for name, size in {'lamp': 'm', 'forge': 's', 'altar': 's', 'fireplace': 's', 'c
 for name in cat['mounts']:
     if name == 'torch':
         cat['mounts'][name]['light'] = 's'
+# 动效（#532）
+cat['anim'] = {
+    'frames': anim,
+    'ms': {'floor-water': 900, 'flame': 260, 'tree': 1400, 'cloth': 700},
+    'kind': {**{k: 'floor-water' for k in anim if k.startswith('floor-water')},
+             **{k: 'flame' for k in anim if re.match(r'(prop-(lamp|forge|fireplace|candlestand)|mount-torch)', k)},
+             **{k: 'tree' for k in anim if re.match(r'prop-(tree|pine|bush|oak)', k)},
+             **{k: 'cloth' for k in anim if re.match(r'prop-(clothesline|bunting)', k)}},
+    'smoke': {'frames': [f'fx-smoke-{k}' for k in range(1, 5)], 'ms': 220, 'size': [74, 84], 'anchor': [37, 75],
+              'at': {f'prop-{n}-{f}': xy for n, d in {'forge': {'n': [8, -41], 'w': [-10, -41], 's': [-10, -32], 'e': [8, -32]},
+                                                       'fireplace': {'n': [6, -42], 'w': [-8, -42], 's': [-14, -32], 'e': [13, -32]}}.items()
+                     for f, xy in d.items()}},
+    'note': 'frames：同一件东西的两帧，按 ms 来回换（kind 定用哪档），每件按 (x, y) 散列错开相位；傍晚版 town-dusk/ 里也有 -f2，影子不动。'
+            'smoke：贴在物件锚点 + at 偏移（像素）处，烟图的锚点对上去，四帧循环。萤火虫、蝴蝶、人站着起伏是网页画的，不出图',
+}
+cat['fringes']['bank']['note'] = '水岸：水是最低一级（rank 0），旁边的地面不管哪种都在水那格叠土坎，不叠各自的毛边'
 out = os.path.join(ROOT, 'web', 'src', 'assets', 'town', 'catalog.json')
 with open(out, 'w') as fh:
     json.dump(cat, fh, ensure_ascii=False, indent=1)
