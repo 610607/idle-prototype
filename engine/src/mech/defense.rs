@@ -418,7 +418,8 @@ mod tests {
     #[test]
     fn staffed_facilities_stand_with_nearby_defenders() {
         let mut s = crate::mech::sim::new_game(2, 1_000_000_000 - 1_000_000_000 % 3600, "test");
-        crate::mech::sim::choose_map(&mut s, 0).unwrap();
+        crate::mech::sim::start_map(&mut s, "world").unwrap();
+        s.cycle.unlocks = None;
         // Two owned city tiles of one district next to each other: a watchtower and a target.
         let cy = &s.cycle;
         let (a, b) = cy
@@ -502,7 +503,8 @@ mod tests {
     fn buildings_next_to_a_surge_enter_with_their_tags() {
         use crate::data::{DefendTo, Occasion, ReactionRow, Tag};
         let mut s = crate::mech::sim::new_game(2, 1_000_000_000 - 1_000_000_000 % 3600, "test");
-        crate::mech::sim::choose_map(&mut s, 0).unwrap();
+        crate::mech::sim::start_map(&mut s, "world").unwrap();
+        s.cycle.unlocks = None;
         let cy = &s.cycle;
         let city = |t: Cell| cy.tile(t).terrain == Terrain::City;
         // A city tile the surges can reach, with two city neighbours of the same district.

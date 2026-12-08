@@ -442,7 +442,7 @@ try {
   await p.evaluate(() => document.getElementById('audit-bad-f')?.remove());
 
   // 11 缩小时格子头顶只标“事”：在大领地场景缩到最小档，点 .matter-pin 打开 .matter-pop，按 Escape 收起；点待办条的地图键也能打开
-  await p.goto(`${base}?scene=collapse_eve`);
+  await p.goto(`${base}?scene=workshop_stock`);
   await p.waitForSelector('svg.board g[data-tile]');
   await p.addStyleTag({ content: STILL });
   await p.waitForTimeout(200);
@@ -480,7 +480,7 @@ try {
   expect('11 缩小时头顶“事”图标：点开详情弹层、按 Escape 关、待办条可跳回', matterOk.ok, `${JSON.stringify(matterOk)}`);
   await ctx.close();
 
-  const codex = await page('collapse_eve');
+  const codex = await page('workshop_stock');
   await codex.p.locator('.nav-key').filter({ has: codex.p.getByText('总部', { exact: true }) }).click();
   await codex.p.getByRole('tab', { name: /^研究/ }).click();
   const pict = codex.p.locator('#codex-panel .rx-icon[src*="react-lock-on"]').first();
@@ -510,7 +510,7 @@ try {
   expect('编队和队员页用原生尺寸胸像', small === 48 && large === 96 && (await foe.getAttribute('width')) === '24');
   await portraits.ctx.close();
 
-  const seals = await page('midgame');
+  const seals = await page('workshop_stock');
   const lensKey = seals.p.locator('.lens-key');
   await lensKey.click();
   const hq = seals.p.locator('svg.board [data-seal="tok-hq"]');
@@ -552,7 +552,7 @@ try {
     corner === hqTile && transparent === adjacent, JSON.stringify({ corner, hqTile, transparent, adjacent }));
   await seals.ctx.close();
 
-  const overlap = await page('midgame');
+  const overlap = await page('workshop_stock');
   await overlap.p.locator('.lens-key').click();
   const coveredHq = overlap.p.locator('svg.board [data-seal="tok-hq"]');
   await coveredHq.waitFor({ state: 'attached' });

@@ -4,7 +4,7 @@
 //
 //   node audit/run.mjs                 跑一遍，和基线（audit/baseline.json）比：问题变多就以 1 退出
 //   node audit/run.mjs --bless         跑一遍，把现在的问题记成新基线
-//   node audit/run.mjs --scenes midgame,surge_eve --vp phone   只跑一部分（不比基线）
+//   node audit/run.mjs --scenes workshop_stock,research_pick --vp phone   只跑一部分（不比基线）
 //   node audit/run.mjs --out <目录>    结果放哪（默认系统临时目录下的 web-audit/）
 //   node audit/run.mjs --jobs 4        同时开几个页面
 //   node audit/run.mjs --react-dev     换 React 开发版走同样的路，只收开发期警告（第 6 项），每日整套跑
@@ -63,10 +63,10 @@ const VIEWPORTS = [
   ['desktop', { width: 1280, height: 800 }],
 ].filter(([n]) => !vpOnly || n === vpOnly);
 // 快检里桌面宽度只走这几个场景（加上场景以外的几个画面），点格子只在这几个场景里点：两种宽度、各个场景的
-// 点击框和排版毛病大多是同一个，挑教学关地图、随机地图，建筑多的、小队在外的、来潮和战报的各一个。
+// 点击框和排版毛病大多是同一个，挑世界地图开局、门口、建筑和装备、研究的各一个。
 // 全检和点名的场景（--scenes）照旧都走。名单里的场景没了，巡检报错退出（改名单，别让它悄悄变短）。
-const QUICK_DESKTOP = ['world_start', 'rescue_door', 'collapse_eve', 'tide_entry'];
-const QUICK_BOARD = ['world_start', 'collapse_eve', 'midgame'];
+const QUICK_DESKTOP = ['world_start', 'rescue_door', 'workshop_stock', 'research_pick'];
+const QUICK_BOARD = ['world_start', 'workshop_stock', 'research_pick'];
 const trimmed = quick && !only;
 // 假的钟：计时器（战报回放、横幅和提示条的计时）只在巡检让它走的时候走，每一步走固定的毫秒数；
 // 场景从同一个 Date.now 开始；走计时器时，页面和游戏读到的时间一起向前。每次跑出来的画面一样。
@@ -676,27 +676,6 @@ async function walkScene(scene, vp) {
       await home(job);
     }
 
-    if (scene === 'tide_entry') {
-      const mismatch = (text) => findings.push({ check: 'error', kind: 'surge-entry', scene, vp: job.vp, text });
-      const tile = await page.evaluate(() => window.__idle.view().tiles.find((x) => x.surge_direction && x.muster?.length)?.i);
-      if (tile === undefined) mismatch('守城入场场景没有预报支援');
-      else {
-        await page.evaluate((i) => window.__idle.open({ kind: 'tile', tile: i }), tile);
-        await settle(job, 60);
-        const marks = await page.evaluate((i) => {
-          const v = window.__idle.view().tiles[i];
-          const direction = document.querySelector('[data-surge-entry]')?.getAttribute('data-surge-entry');
-          const support = [...document.querySelectorAll('[data-surge-support]')].map((e) => Number(e.getAttribute('data-surge-support')));
-          return direction === v.surge_direction && support.join() === [...new Set(v.muster.map((m) => m.tile))].join();
-        }, tile);
-        if (!marks) mismatch('棋盘守城标记与引擎预报不一致');
-        await page.locator('.bar-plus').click();
-        await pause(job, 80);
-        if (!(await page.locator('.surge-entry .tile-chip').count())) mismatch('地块面板未显示入场来处');
-        await home(job);
-      }
-    }
-
     // 敌格：行动栏、规划栏（同时来两条横幅）、出击后的提示条
     let planned = false;
     for (const i of pickTiles.foes) {
@@ -834,15 +813,6 @@ async function walkExtra(name, vp) {
     if (name === 'start') {
       await boot(job, '');
       await snap(job, 'start', 'start');
-    } else if (name === 'mapchoice') {
-      await boot(job, '?scene=collapse_eve');
-      await page.evaluate(() => {
-        const h = window.__idle;
-        h.game.command({ cmd: 'collapse' });
-        h.refresh();
-      });
-      await settle(job, 300);
-      await snap(job, 'collapse_eve', 'mapchoice', { terms: true });
     }
   } catch (e) {
     if (e.stall) throw e;
@@ -873,7 +843,7 @@ const queue = [];
 for (const vp of VIEWPORTS) {
   const some = trimmed && vp[0] !== 'phone' ? scenes.filter((s) => QUICK_DESKTOP.includes(s)) : scenes;
   for (const s of some) queue.push([`${s}/${vp[0]}`, () => walkScene(s, vp)]);
-  if (!only) for (const x of ['start', 'mapchoice']) queue.push([`${x}/${vp[0]}`, () => walkExtra(x, vp)]);
+  if (!only) for (const x of ['start']) queue.push([`${x}/${vp[0]}`, () => walkExtra(x, vp)]);
 }
 // 慢的组（要点格子的）排在前面，免得最后剩一组慢的单独跑。
 if (trimmed) queue.sort(([a], [b]) => Number(QUICK_BOARD.includes(b.replace(/\/phone$/, ''))) - Number(QUICK_BOARD.includes(a.replace(/\/phone$/, ''))));

@@ -104,9 +104,9 @@ R5 起开放条件是通用的条件式（`data::condition`，见 [design-v2-dec
 | `retire` | 退役、锁定、封存 | | never |
 | `threat` | 局面块“威胁”和敌袭预报（`threat`：局面数据的 `threat`、`tide`）；敌袭预报在 `garrison` 开着时也写（能驻守就要看得到敌袭） | | never（2026-12-04 起教学关不再授予：第三章只开 `garrison`，预报跟着它露出来） |
 | `layout` | 调整布局（`layout`：`move_building`、`store_building`、`place_building`、`auto_layout`、`pin_building`） | | never（规划部门授予；第三章加。以前挪、收、摆回跟着 `build`） |
-| `collapse` | 结束本轮；局面块“本轮成果”（`score`）、“组织等级”（`org_level`：局面数据的 `org.perks`，文字版的“组织：Lv.”一行） | | never |
+| `collapse` | 局面块“本轮成果”（`score`）、“组织等级”（`org_level`：局面数据的 `org.perks`，文字版的“组织：Lv.”一行）；结束本轮的命令随随机地图删了（#453） | | never |
 
-选地图（`choose_map`）、成立部门（`found_department`）和街区换主色（`paint_district`，只是外观）不归任何命令组，永远能用；成立部门由每个部门自己的 `shown_after` 管。
+成立部门（`found_department`）和街区换主色（`paint_district`，只是外观）不归任何命令组，永远能用；成立部门由每个部门自己的 `shown_after` 管。
 
 ### 只是局面块的命令组
 
@@ -253,8 +253,8 @@ S7 起 `System` 里有四项不管任何命令，只管局面数据里的一块�
 “有 6 座建筑”先用“建造 6 次”代替（`built` 不写 `id` 只数设施、不数住房，没有“建筑总数”这个量）。
 
 - **状态**：成立过的部门在 `Org::departments`（组织上，结束本轮不清）。命令 `found_department` 检查：列出了、没成立过、条件满足、付得起；然后扣钱、记下、写事件 `event.department_founded`（`EventKind::Unlock`，爽点归 `unlock`），再逐个授予 `grants`（`mech::unlocks::grant`，有解锁状态时各写一条 `event.unlocked`）。
-- **开局**：`sim::start_map`、`sim::choose_map` 设好解锁状态以后调 `mech::unlocks::seat_departments`：每个成立过的部门的 `grants` 直接加进已开的集合，不写事件，不花钱。
-- **全部开放的局**（随机地图）：部门照样列出、照样能成立（条件读 `Cycle::done` 和这一轮的统计），但没有解锁状态，授予什么都不改变，所以机器人能做的事不变。
+- **开局**：`sim::start_map` 设好解锁状态以后调 `mech::unlocks::seat_departments`：每个成立过的部门的 `grants` 直接加进已开的集合，不写事件，不花钱。
+- **全部开放的局**（不写地图的调试场景）：部门照样列出、照样能成立（条件读 `Cycle::done` 和这一轮的统计），但没有解锁状态，授予什么都不改变，所以机器人能做的事不变。
 - **局面数据**：`departments`（`view::DepartmentView`：名字、说明、成立没有、条件够没有、现在能不能成立、条件的说法、进度、花费、接上没有）。文字版在局面里打印“[部门]”，能成立的进菜单；网页在地图下面“接下来能解锁”之后一块。
 
 ## 代码

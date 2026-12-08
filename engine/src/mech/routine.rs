@@ -969,11 +969,12 @@ pub fn unmet(state: &GameState, squad: u32, id: &str) -> Option<Unmet> {
 mod tests {
     use super::*;
     use crate::data::sentence::Cost;
-    use crate::mech::sim::{choose_map, new_game};
+    use crate::mech::sim::new_game;
 
     fn started(seed: u64) -> GameState {
         let mut s = new_game(seed, 1_000_000_000 - 1_000_000_000 % 3600, "test");
-        choose_map(&mut s, 0).unwrap();
+        crate::mech::sim::start_map(&mut s, "world").unwrap();
+        s.cycle.unlocks = None;
         s
     }
 

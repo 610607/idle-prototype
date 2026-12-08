@@ -1775,7 +1775,6 @@ pub fn facility_tags(def: &crate::data::FacilityDef) -> (Vec<Tag>, Vec<Tag>) {
 mod tests {
     use super::*;
     use crate::client::api::Engine;
-    use crate::mech::intent::Command;
 
     /// 站位的条件有字：排、列、同一列的、挨着站的（第 2c 步；正式内容还没有用到）。
     #[test]
@@ -1821,7 +1820,7 @@ mod tests {
 
     fn started() -> Engine {
         let mut e = Engine::new(11, 1_700_000_000, "test");
-        e.command(&Command::ChooseMap { index: 0 }).unwrap();
+        e.state.cycle.unlocks = None;
         e
     }
 
@@ -1961,7 +1960,7 @@ mod tests {
     /// 图鉴的计数（视图里的 `CodexTally`，网页和文字版都读它）和图鉴里“战斗里”两组的行对得上。
     #[test]
     fn the_codex_tally_counts_the_battle_groups_apart() {
-        let e = Engine::scene("midgame", 1_700_000_000, "test").unwrap();
+        let e = Engine::scene("research_pick", 1_700_000_000, "test").unwrap();
         let g = glossary(&e.state);
         let rows = |research: bool| -> Vec<&RowView> {
             g.terms
@@ -2004,7 +2003,7 @@ mod tests {
     #[test]
     fn tile_rows_match_the_view_links() {
         use crate::mech::reactions::{in_force, With};
-        let mut e = Engine::scene("midgame", 1_700_000_000, "test").unwrap();
+        let mut e = Engine::scene("research_pick", 1_700_000_000, "test").unwrap();
         let v = e.view();
         let g = glossary(&e.state);
         let cy = &e.state.cycle;

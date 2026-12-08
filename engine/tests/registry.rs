@@ -16,7 +16,7 @@ const T0: i64 = 1_000_000_000 - 1_000_000_000 % 3600;
 #[test]
 fn every_command_has_exactly_one_handler() {
     let mut e = Engine::new(7, T0, "test");
-    e.command(&Command::ChooseMap { index: 0 }).unwrap();
+    e.state.cycle.unlocks = None;
     let before = serde_json::to_string(&e.state).unwrap();
     for cmd in textui::samples() {
         let mut takers = 0;
@@ -127,7 +127,7 @@ fn walk(mut s: GameState, hours: i64) {
 #[test]
 fn the_clock_walks_a_random_map_and_home() {
     let mut e = Engine::new(3, T0, "test");
-    e.command(&Command::ChooseMap { index: 0 }).unwrap();
+    e.state.cycle.unlocks = None;
     walk(e.state, 24);
     let e = Engine::new_map(3, T0, "test", "world").unwrap();
     walk(e.state, 2);
@@ -139,7 +139,7 @@ fn the_clock_walks_a_random_map_and_home() {
 fn a_rule_that_is_not_awake_does_nothing() {
     use idle_engine::mech::registry::awake;
     let mut e = Engine::new(3, T0, "test");
-    e.command(&Command::ChooseMap { index: 0 }).unwrap();
+    e.state.cycle.unlocks = None;
     for r in RULES {
         e.command(&Command::SetRule {
             rule: r.id.to_string(),

@@ -19,7 +19,6 @@
 | --- | --- |
 | `cargo run --profile fast --example synergy [bare] [equip] [regen] [react]` | 10 个职业组成的全部 220 支三人队（可重复）爬梯子；加法模型能解释多少；两两交互；装备增益随队伍怎么变 |
 | `cargo run --profile fast --example doctrines [rate\|payoff\|stack\|regen]` | 规则改写（条令）单独 / 两两 / 成套发给全队，看平均提升、排名是否洗牌、是否超出加法 |
-| `cargo run --profile fast --example fixtures` | 守城：驻守职业 × 32 种设施组合（设施当「固定物」进战斗） |
 | `cargo run --profile fast --example bot 6 72`、`--example militia` | 已有的自动玩家与守城曲线，看宏观资源流和难度 |
 
 - **梯子（期望前沿）**：第 1–7 圈各取 8 个真实地图格的路线战（两种异界形态各半），之后 6 级是第 7 圈敌人 ×1.25/1.5/1.75/2/2.5/3。分数 = 每级胜率之和，满分 13。
@@ -233,7 +232,7 @@
 | 规则类效果对整边生效：任何一个站着的队员（或固定物）持有，全队享受 | `combat.rs` 的 `side_effect`、`transmute` |
 | 标签反应表与结算，战报新增 `reactions`（各反应触发次数） | `engine/content/reactions.json`，`combat.rs` 的 `tag_reactions` |
 | 固定物：`UnitSpec.fixture`，不能被选中、没有回合、不算存活，只反应、只借规则 | `combat.rs` |
-| 三个探索脚本 | `engine/evalkit/examples/synergy.rs`、`doctrines.rs`、`fixtures.rs` |
+| 探索脚本 | `engine/evalkit/examples/synergy.rs`、`doctrines.rs`（`fixtures.rs` 随随机地图删了，#453） |
 
 还没有接进内容和界面：没有任何职业、装备、设施或政策带上这些效果，客户端也不显示反应。
 

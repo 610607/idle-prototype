@@ -96,7 +96,7 @@ fn main() {
         let mut sums = [[Out::default(); 3]; 2];
         for seed in 0..seeds {
             let mut e = Engine::new(seed, T0, "cost");
-            e.command(&Command::ChooseMap { index: 0 }).unwrap();
+            e.state.cycle.unlocks = None;
             for r in ["auto_claim", "auto_recruit", "auto_counter"] {
                 e.command(&Command::SetRule {
                     rule: r.into(),

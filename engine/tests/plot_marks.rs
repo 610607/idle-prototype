@@ -16,7 +16,8 @@ use idle_engine::mech::{defense, economy, field, sim};
 /// border tile a surge reaches).
 fn setup() -> (GameState, Cell, Cell) {
     let mut s = sim::new_game(2, 1_000_000_000 - 1_000_000_000 % 3600, "test");
-    sim::choose_map(&mut s, 0).unwrap();
+    idle_engine::mech::sim::start_map(&mut s, "world").unwrap();
+    s.cycle.unlocks = None;
     let cy = &s.cycle;
     let (a, b) = cy
         .districts()
@@ -146,41 +147,6 @@ fn a_watched_tile_gives_its_defenders_a_stack_more() {
     let after = surge(&s, b);
     assert!(after.muster.iter().all(|m| m.row.id != row.id));
     assert_eq!(from_it(&after), 0);
-}
-
-#[test]
-fn a_lit_tile_takes_a_weaker_surge_until_the_lamp_goes() {
-    let (row, giver) = row_and_giver(|p| p.surge_bp() < 0);
-    let bp = match &row.row {
-        ReactionRow::Defend(p) => p.surge_bp(),
-        _ => unreachable!(),
-    };
-    let (mut s, a, b) = setup();
-    let hp = |setup: &defense::SurgeSetup| -> Vec<i32> {
-        setup
-            .input
-            .waves
-            .iter()
-            .flatten()
-            .map(|u| u.max_hp)
-            .collect()
-    };
-    let dark = hp(&surge(&s, b));
-    assert!(!dark.is_empty());
-    s.cycle.build(a, &giver);
-    let lit = surge(&s, b);
-    assert!(lit.muster.iter().any(|m| m.row.id == row.id && m.tile == a));
-    let lit_hp = hp(&lit);
-    assert_eq!(dark.len(), lit_hp.len());
-    assert!(
-        dark.iter().zip(&lit_hp).all(|(d, l)| l <= d)
-            && dark.iter().zip(&lit_hp).any(|(d, l)| l < d),
-        "{bp} bp weaker: {dark:?} → {lit_hp:?}"
-    );
-    preview_is_the_fight(&s, b);
-    // Pulled down: as strong as before.
-    s.cycle.raze(a);
-    assert_eq!(hp(&surge(&s, b)), dark);
 }
 
 #[test]

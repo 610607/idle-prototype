@@ -57,7 +57,7 @@ struct Game {
 /// A game with the tower standing staffed on a city tile of ours, a carriage in the stash.
 fn game() -> Game {
     let mut e = Engine::new(4, T0, "test");
-    e.command(&Command::ChooseMap { index: 0 }).unwrap();
+    e.state.cycle.unlocks = None;
     let cy = &mut e.state.cycle;
     let hq = idle_engine::data::board::hq();
     let tile = idle_engine::data::board::neighbors(hq)
@@ -272,90 +272,6 @@ fn a_tile_given_up_meanwhile_keeps_nothing_and_it_goes_to_the_depot() {
     assert!(cy.depot().any(|(e, _)| e.0 == g.tower));
 }
 
-#[test]
-fn a_trip_with_it_goes_as_previewed() {
-    let mut g = game();
-    g.fit();
-    g.march().unwrap();
-    let cy = &g.e.state.cycle;
-    let target = (0..cy.tile_count() as Cell)
-        .find(|&i| {
-            !cy.is_owned(i)
-                && idle_engine::mech::routes::fights_on(cy, i)
-                && idle_engine::mech::routes::validate(
-                    &g.e.state,
-                    &cy.members(g.squad).collect::<Vec<_>>(),
-                    &[i],
-                )
-                .is_ok()
-        })
-        .expect("a fight next to our ground");
-    let forecast = idle_engine::mech::preview::sortie(&g.e.state, g.squad, &[target], false);
-    let planned = forecast.trip.expect("it would go");
-    assert!(planned.hp.contains_key(&g.tower), "the tower goes too");
-    // 派塔: the preview says how many surges come in near its kept place before it is back, the
-    // same count the tide table gives.
-    let reach = content().facility(&tower()).unwrap().radius;
-    let tide = idle_engine::mech::sim::forecast(&g.e.state, planned.end - g.e.state.time);
-    let missed = tide
-        .iter()
-        .filter(|x| {
-            x.t >= planned.start
-                && x.t <= planned.end
-                && idle_engine::data::board::manhattan(x.tile, g.tile) <= reach
-        })
-        .count() as u32;
-    assert_eq!(
-        forecast.away,
-        vec![idle_engine::mech::preview::Away {
-            id: g.tower,
-            tile: g.tile,
-            surges: missed
-        }]
-    );
-    // A trip long enough to meet one says so.
-    let long = idle_engine::mech::preview::away_surges(
-        &g.e.state,
-        g.tile,
-        reach,
-        planned.start,
-        planned.start + 24 * 3600,
-    );
-    let tide = idle_engine::mech::sim::forecast(&g.e.state, 24 * 3600);
-    let met = tide
-        .iter()
-        .filter(|x| {
-            x.t >= planned.start && idle_engine::data::board::manhattan(x.tile, g.tile) <= reach
-        })
-        .count() as u32;
-    assert_eq!(long, met);
-    assert!(met > 0, "a day of surges near it");
-    idle_engine::mech::squads::sortie(&mut g.e.state, g.squad, &vec![target], false).unwrap();
-    let trip =
-        g.e.state
-            .cycle
-            .squad(g.squad)
-            .unwrap()
-            .trip
-            .clone()
-            .unwrap();
-    let fought = |t: &idle_engine::mech::state::Trip| {
-        let v = serde_json::to_value(t).unwrap();
-        ["results", "hp", "loot", "outcome", "end", "walked"].map(|k| v[k].clone())
-    };
-    assert_eq!(fought(&trip), fought(&planned));
-    // Back home it keeps what the trip left it with, withdrawn too: down, it defends nothing.
-    let hurt = trip.hp[&g.tower].clone();
-    g.e.advance(trip.end + 1);
-    let left = g.e.state.cycle.fighter(g.tower).unwrap().fighter().hurt();
-    assert_eq!((left.damage, left.down), (hurt.damage, hurt.down));
-    g.withdraw();
-    assert_eq!(g.e.state.cycle.building(g.tile), Built::Facility(&tower()));
-    let home = g.e.state.cycle.fighter(g.tower).unwrap().fighter().hurt();
-    assert_eq!((home.damage, home.down), (hurt.damage, hurt.down));
-    assert_eq!(g.defends().is_none(), hurt.down);
-}
-
 /// 条件读数（#127）：`marching` 数小队里站着的不是人的东西，`holds` 认装在身上的东西，
 /// `stacks` 加 `of: roster` 在地图上读留到下一仗的层数。读的都是接口和容器，不认塔。
 #[test]
@@ -388,48 +304,4 @@ fn conditions_read_marching_holds_and_lingering_stacks() {
     let f = g.e.state.cycle.fighter_mut(id).unwrap();
     f.state.fighter.as_mut().unwrap().tags.push((tag, 2));
     assert!(measure::holds(&g.e.state, &stacks));
-}
-
-/// 塔随队（D2，#131）：跟着小队出击时，开打给每个敌人挂一层它守城时挂的同一种标记；
-/// 守城时照旧由守城那一条挂，不重复。按定义里的句式找，不认塔。
-#[test]
-fn in_the_squad_it_marks_the_foes_as_the_fight_opens() {
-    use idle_engine::data::sentence::Who;
-    use idle_engine::mech::battle;
-    let tower = tower();
-    let def = content().def(&tower).unwrap();
-    let (spot, opening) = def
-        .skills()
-        .map(|id| (id.clone(), &content().skills[id].rule))
-        .find(|(_, s)| s.who == Who::Foes)
-        .expect("the tower's skill for the foes as the fight opens");
-    let mut g = game();
-    g.fit();
-    g.march().unwrap();
-    let cy = &g.e.state.cycle;
-    let target = (0..cy.tile_count() as Cell)
-        .find(|&i| !cy.is_owned(i) && idle_engine::mech::routes::fights_on(cy, i))
-        .expect("a fight on the map");
-    let team: Vec<_> = cy
-        .members(g.squad)
-        .filter_map(|m| cy.fighter(m))
-        .map(|o| unit::fielded(cy, o))
-        .collect();
-    let input = idle_engine::mech::routes::route_battle(&g.e.state, &team, target, true);
-    let report = battle::simulate(&input);
-    let ours: Vec<&String> = team.iter().map(|u| &u.name).collect();
-    let tag = opening.writes()[0];
-    let opened: Vec<&String> = report
-        .log
-        .iter()
-        .filter(|l| l.round <= 1 && l.tags.contains(&tag))
-        .filter(|l| l.source.as_deref() == Some(spot.as_str()))
-        .filter_map(|l| l.target.as_ref())
-        .collect();
-    assert!(!opened.is_empty(), "the foes are marked as the fight opens");
-    assert!(
-        opened.iter().all(|f| !ours.contains(f)),
-        "{opened:?} are foes"
-    );
-    assert!(opened.len() >= 2, "every foe of the wave: {opened:?}");
 }

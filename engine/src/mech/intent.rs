@@ -12,9 +12,6 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
 pub enum Command {
-    ChooseMap {
-        index: usize,
-    },
     /// Who is in a squad: whoever stays keeps their place, newcomers take default places.
     SetSquad {
         squad: u32,
@@ -135,15 +132,6 @@ pub enum Command {
     /// Next step on a 军械 track: a level (scrap), or the breakthrough it waits for.
     Upgrade {
         track: String,
-    },
-    Collapse,
-    /// 带走: mark the operative who goes into the next cycle and the traits they keep (no `op`
-    /// clears the mark). Takes effect at `Collapse`.
-    Carry {
-        #[serde(default)]
-        op: Option<u32>,
-        #[serde(default)]
-        traits: Vec<String>,
     },
     /// Heal an operative with medicine to `hp` (full when absent); with too little medicine it
     /// heals as far as the medicine goes (`mech::medic::heal`).
@@ -337,7 +325,6 @@ impl Command {
     /// `None` is never gated. No catch-all arm: a new command does not compile until classified.
     pub fn system(&self) -> Option<System> {
         match self {
-            Command::ChooseMap { .. } => None,
             Command::Pause | Command::Resume => Some(System::Pause),
             Command::ClaimParcel { .. } => Some(System::Mailbox),
             Command::StartMission { .. } => Some(System::Missions),
@@ -396,7 +383,6 @@ impl Command {
             | Command::Archive { .. } => Some(System::Research),
             Command::ClaimTask { .. } => Some(System::Tasks),
             Command::Upgrade { .. } => Some(System::Armory),
-            Command::Collapse | Command::Carry { .. } => Some(System::Collapse),
             Command::Heal { .. } | Command::HealAll { .. } => Some(System::Medicine),
             Command::SetMedLine { .. } => Some(System::MedLine),
         }

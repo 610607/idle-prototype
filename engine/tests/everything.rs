@@ -12,7 +12,6 @@ use idle_engine::mech::battle;
 use idle_engine::mech::battle::report::{BattleInput, BattleKind, UnitSpec};
 use idle_engine::mech::defense;
 use idle_engine::mech::economy;
-use idle_engine::mech::intent::Command;
 use idle_engine::mech::query::Built;
 use idle_engine::mech::state::Terrain;
 
@@ -118,7 +117,7 @@ fn everything_that_can_be_placed_is_placed() {
     assert!(buildings.len() > 5, "the facilities and housing");
     for id in buildings {
         let mut e = Engine::new(3, T0, "test");
-        e.command(&Command::ChooseMap { index: 0 }).unwrap();
+        e.state.cycle.unlocks = None;
         let cy = &mut e.state.cycle;
         let tile = cy
             .tiles()

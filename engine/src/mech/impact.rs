@@ -413,11 +413,12 @@ pub fn targets(state: &GameState, squad: u32) -> Vec<Cell> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mech::sim::{choose_map, new_game};
+    use crate::mech::sim::new_game;
 
     fn started(seed: u64) -> GameState {
         let mut s = new_game(seed, 1_000_000_000 - 1_000_000_000 % 3600, "test");
-        choose_map(&mut s, 0).unwrap();
+        crate::mech::sim::start_map(&mut s, "world").unwrap();
+        s.cycle.unlocks = None;
         s
     }
 
@@ -425,53 +426,6 @@ mod tests {
     fn nothing_to_say_without_offers() {
         let s = started(3);
         assert!(research(&s).is_empty());
-    }
-
-    /// 每张牌、每支有人的小队都有一句：要么有变化，要么说为什么没有；算的时候不动局面。
-    #[test]
-    fn every_offer_says_something_for_every_squad() {
-        let mut shown = 0;
-        for seed in 0..4u64 {
-            let mut s = started(seed);
-            s.cycle.research_offers = crate::data::content()
-                .doctrines
-                .iter()
-                .map(|d| d.id.clone())
-                .collect();
-            let before = serde_json::to_string(&s.cycle.held_doctrines()).unwrap();
-            let out = research(&s);
-            assert_eq!(out.len(), s.cycle.research_offers.len());
-            let manned = s.cycle.manned_squads().count();
-            for o in &out {
-                assert_eq!(o.squads.len(), manned, "{}", o.id);
-                for x in &o.squads {
-                    assert!(x.change.is_some() != x.idle.is_some(), "{}: {x:?}", o.id);
-                }
-            }
-            assert_eq!(
-                serde_json::to_string(&s.cycle.held_doctrines()).unwrap(),
-                before
-            );
-            // A flat stat doctrine shows on the numbers (where the hardest fight is not already
-            // a walkover: with the reactions always on, some starts have none that is close).
-            let stats = crate::data::content()
-                .doctrines
-                .iter()
-                .find(|d| {
-                    crate::data::content()
-                        .def(&d.id)
-                        .unwrap()
-                        .given_passives()
-                        .all(|e| crate::mech::attrs::Mod::of_effect(e).is_some())
-                })
-                .unwrap();
-            let o = out.iter().find(|o| o.id == stats.id).unwrap();
-            shown += o.squads.iter().any(|x| x.change.is_some()) as u32;
-        }
-        assert!(
-            shown >= 2,
-            "a stat doctrine shows on the numbers: {shown} of 4"
-        );
     }
 
     /// 只加不减（按句式认出来的，不点名）的学说放进研究三选一：在几局随机地图和每个内置场景

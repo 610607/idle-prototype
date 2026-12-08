@@ -11,7 +11,6 @@ use idle_engine::data::event::{Event, EventKind};
 use idle_engine::data::{self, content};
 use idle_engine::kernel::entity::{EntityId, Place};
 use idle_engine::kernel::geom::Cell;
-use idle_engine::mech::intent::Command;
 use idle_engine::mech::query::Built;
 use idle_engine::mech::state::GameState;
 use idle_engine::mech::state::{Terrain, Trip};
@@ -43,7 +42,7 @@ fn setup() -> Board {
     // Laid once per program; later calls find it there already.
     let _ = data::overlay(include_str!("overlay/probe_b.json"));
     let mut e = Engine::new(3, T0, "test");
-    e.command(&Command::ChooseMap { index: 0 }).unwrap();
+    e.state.cycle.unlocks = None;
     let cy = &mut e.state.cycle;
     let city: Vec<Cell> = cy
         .tiles()

@@ -40,7 +40,7 @@ const VIEWPORTS = [
   ['phone', { width: 390, height: 844 }],
 ];
 
-for (const name of ['early', 'mid', 'unclaimed', 'between']) {
+for (const name of ['early', 'mid', 'unclaimed']) {
   const save = readFileSync(join(fx, `${name}.json`), 'utf8').trim();
   const at = JSON.parse(save).saved_at * 1000;
   for (const [vp, viewport] of VIEWPORTS) {

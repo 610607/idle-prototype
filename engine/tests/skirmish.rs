@@ -20,7 +20,8 @@ const T0: i64 = 1_760_000_000;
 
 fn game(seed: u64) -> GameState {
     let mut s = sim::new_game(seed, T0, "test");
-    sim::choose_map(&mut s, 0).unwrap();
+    idle_engine::mech::sim::start_map(&mut s, "world").unwrap();
+    s.cycle.unlocks = None;
     s
 }
 

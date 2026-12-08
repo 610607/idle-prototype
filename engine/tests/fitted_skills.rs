@@ -10,7 +10,6 @@ use idle_engine::client::textui;
 use idle_engine::data::{self, content, Gambit};
 use idle_engine::mech::battle::report::{BattleInput, BattleKind, LogKind};
 use idle_engine::mech::battle::simulate;
-use idle_engine::mech::intent::Command;
 use idle_engine::mech::unit;
 use idle_engine::mech::unit::enemy_spec;
 use idle_engine::mech::{roster, stash};
@@ -25,7 +24,7 @@ fn setup() -> (Engine, u32) {
     // Laid once per program; later calls find it there already.
     let _ = data::overlay(include_str!("overlay/fitted_skills.json"));
     let mut e = Engine::new(5, 1_760_000_000, "test");
-    e.command(&Command::ChooseMap { index: 0 }).unwrap();
+    e.state.cycle.unlocks = None;
     let op = e
         .state
         .cycle

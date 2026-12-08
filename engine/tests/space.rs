@@ -18,7 +18,6 @@ use idle_engine::data::{self, board, content, Tag};
 use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::battle::report::BattleKind;
 use idle_engine::mech::field::{self, Occasion};
-use idle_engine::mech::intent::Command;
 use idle_engine::mech::state::Terrain;
 use idle_engine::mech::{economy, reactions};
 
@@ -29,7 +28,7 @@ const T0: i64 = 1_760_000_000;
 fn setup() -> (Engine, Cell, Cell, Cell) {
     let _ = data::overlay(include_str!("overlay/space.json"));
     let mut e = Engine::new(3, T0, "test");
-    e.command(&Command::ChooseMap { index: 0 }).unwrap();
+    e.state.cycle.unlocks = None;
     let cy = &mut e.state.cycle;
     let city = |i: Cell| cy.tile_opt(i).is_some_and(|t| t.terrain == Terrain::City);
     let (a, b, far) = (0..cy.tile_count() as Cell)

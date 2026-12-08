@@ -71,7 +71,7 @@ pub struct Unlocks {
 /// 61: the old tutorial retired (#287): no map ending, no records, hint keys moved to `home`.
 /// 62: a squad can sweep a home tile's small map (`Errand::squad`, `Tile::skirmish`, #288).
 /// 63: potions carried into a small map (`Skirmish::potions`).
-pub const SAVE_VERSION: u32 = 71;
+pub const SAVE_VERSION: u32 = 72;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -941,16 +941,6 @@ pub struct CycleStats {
     pub customized: i32,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct MapPreview {
-    pub seed: u64,
-    pub modifier: String,
-    pub barriers: Vec<Cell>,
-    pub rifts: i32,
-    pub specials: i32,
-    pub districts: i32,
-}
-
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Phase {
@@ -962,7 +952,6 @@ pub enum Phase {
 pub struct Cycle {
     pub number: u32,
     pub phase: Phase,
-    pub previews: Vec<MapPreview>,
     pub seed: u64,
     pub modifier: String,
     /// 这张图的棋盘（#245）：多大、总部在哪。入口用 `data::board::within` 进到它里面算。
@@ -1903,7 +1892,7 @@ impl crate::kernel::save::Saved for GameState {
 mod tests {
     use super::*;
     use crate::kernel::save::{decode, encode, Envelope};
-    use crate::mech::{commands, sim};
+    use crate::mech::sim;
 
     #[test]
     fn old_cycles_fold_into_one_line() {
@@ -1954,11 +1943,7 @@ mod tests {
     #[test]
     fn round_trip_keeps_state_and_future() {
         let mut s = sim::new_game(7, 1_000_000, "test");
-        commands::apply(
-            &mut s,
-            &crate::mech::intent::Command::ChooseMap { index: 0 },
-        )
-        .unwrap();
+        sim::start_map(&mut s, "world").unwrap();
         sim::advance(&mut s, 1_000_000 + 5 * 3600);
         let json = encode(&s);
         let mut loaded: GameState = decode(&json).unwrap();

@@ -22,8 +22,8 @@ mkdirSync(out, { recursive: true });
 export const SHOTS = [
   ['start', '?nosave'],
   ['world_start', '?scene=world_start'],
-  ['midgame', '?scene=midgame'],
-  ['surge_eve', '?scene=surge_eve'],
+  ['workshop_stock', '?scene=workshop_stock'],
+  ['squad_places', '?scene=squad_places'],
   ['research_pick', '?scene=research_pick'],
   ['rescue_door', '?scene=rescue_door'],
 ];

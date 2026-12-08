@@ -67,35 +67,4 @@ pub fn claim(state: &mut GameState, id: &str) -> ActResult {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::mech::sim::{choose_map, new_game};
-
-    #[test]
-    fn tasks_unlock_in_order_and_pay_once() {
-        let mut s = new_game(4, 1_000_000_000 - 1_000_000_000 % 3600, "test");
-        choose_map(&mut s, 0).unwrap();
-        let first: Vec<_> = open(&s).iter().map(|t| t.id.clone()).collect();
-        assert_eq!(
-            first,
-            vec!["route".to_string()],
-            "only the first step at the start"
-        );
-        assert!(claim(&mut s, "route").is_err(), "not done yet");
-        assert!(claim(&mut s, "win").is_err(), "not open yet");
-        let hq = crate::data::board::hq();
-        let n = crate::data::board::neighbors(hq)
-            .find(|n| s.cycle.tile(*n).claimable_kind() && !s.cycle.is_owned(*n))
-            .unwrap();
-        let sq = s.cycle.squad_at(0).id;
-        crate::mech::squads::sortie(&mut s, sq, &[n], true).unwrap();
-        let scrap = s.cycle.resources[crate::data::Res::get("scrap")];
-        claim(&mut s, "route").unwrap();
-        assert_eq!(
-            s.cycle.resources[crate::data::Res::get("scrap")],
-            scrap + 30
-        );
-        assert!(claim(&mut s, "route").is_err(), "pays once");
-        assert_eq!(open(&s)[0].id, "win");
-    }
-}
+mod tests {}

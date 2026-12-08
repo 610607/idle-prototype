@@ -1,6 +1,6 @@
 //! Saves for the web text dump (`web/scripts/text_dump.mjs`): a fresh game, one well into its
-//! cycle, the same game left to run with auto-claim off (so tiles wait to be claimed) and the
-//! screen between cycles. Deterministic, so the dump only changes when the text does.
+//! cycle, and the same game left to run with auto-claim off (so tiles wait to be
+//! claimed). Deterministic, so the dump only changes when the text does.
 //!
 //! ```text
 //! cargo run --release --example web_fixtures -- <out-dir>
@@ -34,6 +34,4 @@ fn main() {
     let now = idle.state.time;
     idle.advance(now + 8 * 3600);
     write("unclaimed", &idle);
-    e.command(&Command::Collapse).unwrap();
-    write("between", &e);
 }

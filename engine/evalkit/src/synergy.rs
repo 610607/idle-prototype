@@ -42,7 +42,8 @@ pub fn encounters() -> Vec<Vec<Enc>> {
     let mut raw: Vec<Vec<(Vec<Vec<String>>, &str)>> = (0..=RINGS).map(|_| Vec::new()).collect();
     for seed in 0..40u64 {
         for modifier in ["static_turbulence", "dense_fog"] {
-            let m = mapgen::generate(seed, modifier);
+            let _ = modifier; // 随机地图删了（#453），评估冻结中，先拿世界地图顶上
+            let m = mapgen::fixed(c.map("world").unwrap());
             for (i, t) in m.tiles() {
                 let r = ring(i);
                 if t.waves.is_empty() || t.terrain == Terrain::Hq || r < 1 || r > RINGS {

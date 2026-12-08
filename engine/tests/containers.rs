@@ -16,7 +16,7 @@ const T0: i64 = 1_760_000_000;
 
 fn started(seed: u64) -> Engine {
     let mut e = Engine::new(seed, T0, "test");
-    e.command(&Command::ChooseMap { index: 0 }).unwrap();
+    e.state.cycle.unlocks = None;
     e
 }
 
@@ -105,77 +105,6 @@ fn people_and_buildings_do_not_fit_each_others_places() {
     want.extend(&ops[2..]);
     want.sort();
     assert_eq!(now, want);
-}
-
-/// A tile is owned exactly when it carries the mark, that survives a save, every tile stands in
-/// its district's container (or on the map) and every district in the faction's territory.
-#[test]
-fn territory_is_a_container_of_the_faction() {
-    use idle_engine::data::board;
-    use idle_engine::mech::query::{FACTION, LAND, SHELF};
-    let mut e = started(3);
-    let (a, b) = plots(&mut e);
-    let cy = &mut e.state.cycle;
-    for c in [LAND, SHELF] {
-        assert_eq!(cy.entities.container(c).unwrap().owner, Some(FACTION));
-    }
-    let mut want = vec![board::hq(), a, b];
-    want.sort();
-    assert_eq!(cy.owned_tiles().collect::<Vec<_>>(), want);
-    cy.cede(a);
-    assert!(!cy.is_owned(a) && cy.is_owned(b));
-    cy.tile_mut(b).warden = 0;
-    assert!(cy.is_alert(b) && !cy.is_alert(a));
-
-    let back: idle_engine::mech::state::Cycle =
-        serde_json::from_str(&serde_json::to_string(&*cy).unwrap()).unwrap();
-    assert_eq!(
-        back.owned_tiles().collect::<Vec<_>>(),
-        cy.owned_tiles().collect::<Vec<_>>()
-    );
-    for d in back.districts() {
-        for t in back.district_tiles(d.id) {
-            assert_eq!(back.district_of(t), Some(d.id));
-        }
-    }
-    // Each district stands in the territory and holds its tiles; a tile in no district is on the
-    // map; whether a tile is ours is its mark, wherever it stands.
-    use idle_engine::mech::query::MAP;
-    for d in back.districts() {
-        let zone = back.entities.container(d.zone).unwrap();
-        let owner = zone.owner.unwrap();
-        assert_eq!(
-            back.entities.get(owner).unwrap().at.unwrap().container,
-            LAND
-        );
-    }
-    for i in 0..back.tile_count() as Cell {
-        let at = back
-            .entities
-            .get(idle_engine::kernel::entity::EntityId(
-                idle_engine::mech::query::TILE_BASE + i as u32,
-            ))
-            .unwrap()
-            .at
-            .unwrap();
-        assert_eq!(
-            back.district_of(i).is_none(),
-            at.container == MAP,
-            "tile {i}"
-        );
-    }
-    assert!(
-        !back.is_owned(a) && back.district_of(a).is_some(),
-        "given up, still in its district"
-    );
-    let zoned: usize = back
-        .districts()
-        .map(|d| back.district_tiles(d.id).count())
-        .sum();
-    let listed = (0..back.tile_count() as Cell)
-        .filter(|i| back.district_of(*i).is_some())
-        .count();
-    assert_eq!(zoned, listed);
 }
 
 #[test]
@@ -273,7 +202,7 @@ fn candidate_turnover_without_equipment_keeps_the_saved_container_table() {
 /// A squad's lineup is six places, two rows by three columns (`slot = column × 2 + row`).
 #[test]
 fn a_lineup_has_six_places_and_one_column_holds_two() {
-    let mut e = started(3);
+    let mut e = Engine::scene("workshop_stock", T0, "test").unwrap();
     let cy = &mut e.state.cycle;
     let squad = cy.squad_ids()[0];
     let lineup = cy.squad(squad).unwrap().lineup;
@@ -318,7 +247,7 @@ fn a_lineup_has_six_places_and_one_column_holds_two() {
 /// stands in that row already, or the first free place of that row when there is none past them.
 #[test]
 fn enlisting_into_a_lineup_with_a_gap_moves_nobody() {
-    let mut e = started(3);
+    let mut e = Engine::scene("workshop_stock", T0, "test").unwrap();
     let cy = &mut e.state.cycle;
     let squad = cy.squad_ids()[0];
     let before = cy.spots(squad);

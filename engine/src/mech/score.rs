@@ -165,12 +165,13 @@ pub fn value(items: &[Item], id: &str) -> i64 {
 mod tests {
     use super::*;
     use crate::data::Resources;
-    use crate::mech::sim::{choose_map, new_game};
+    use crate::mech::sim::new_game;
 
     #[test]
     fn full_stores_stop_the_score_and_the_threat() {
         let mut s = new_game(7, 1_000_000_000 - 1_000_000_000 % 3600, "test");
-        choose_map(&mut s, 0).unwrap();
+        crate::mech::sim::start_map(&mut s, "world").unwrap();
+        s.cycle.unlocks = None;
         let cap = balance().storage_cap.clone();
         s.cycle.resources = cap.clone();
         let score = total(&s);
@@ -199,7 +200,8 @@ mod tests {
     #[test]
     fn a_tile_on_alert_drops_out_of_the_score_and_the_threat() {
         let mut s = new_game(7, 1_000_000_000 - 1_000_000_000 % 3600, "test");
-        choose_map(&mut s, 0).unwrap();
+        crate::mech::sim::start_map(&mut s, "world").unwrap();
+        s.cycle.unlocks = None;
         let tile = crate::data::board::neighbors(crate::data::board::hq())
             .find(|n| s.cycle.tile(*n).claimable_kind())
             .expect("a claimable neighbour of HQ");
