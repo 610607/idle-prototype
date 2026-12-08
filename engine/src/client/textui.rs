@@ -1709,7 +1709,7 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
             t!(
                 "cli.board.skirmish_chat",
                 step = c.step,
-                text = crate::mech::skirmish::chat_text(map, &sk.chatter, c)
+                text = crate::mech::skirmish::chat_text(map, &sk.claims, c)
             ),
         );
     }

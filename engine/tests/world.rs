@@ -12,6 +12,16 @@ fn world() -> Engine {
     Engine::from_state(scene::build_named("world_start", T0, "test").unwrap())
 }
 
+/// 小队站到这一格上（世界地图上走过去了，`mech::travel`）。
+fn stand(e: &mut Engine, tile: Cell) {
+    let sq = squad(e);
+    e.state.cycle.squad_mut(sq).unwrap().walk = Some(idle_engine::mech::state::Walk {
+        path: vec![tile],
+        at: 0,
+        next: None,
+    });
+}
+
 fn squad(e: &Engine) -> u32 {
     e.state.cycle.squads().next().unwrap().id
 }
@@ -20,6 +30,10 @@ fn squad(e: &Engine) -> u32 {
 fn the_world_holds_three_places_that_open_again_and_again() {
     let mut e = world();
     let places = missions::sweepable(&e.state);
+    let places: Vec<_> = places
+        .into_iter()
+        .filter(|p| e.state.cycle.tile(p.0).revisit)
+        .collect();
     assert_eq!(places.len(), 3, "stronghold, town and dungeon");
     for &(tile, _) in &places {
         assert!(e.state.cycle.tile(tile).revisit);
@@ -28,6 +42,7 @@ fn the_world_holds_three_places_that_open_again_and_again() {
     // 每个地点进去、离开，再进一次都行。
     for &(tile, _) in &places {
         for _ in 0..2 {
+            stand(&mut e, tile);
             e.command(&Command::Sweep {
                 squad: sq,
                 tile,
@@ -40,7 +55,7 @@ fn the_world_holds_three_places_that_open_again_and_again() {
             e.advance(t + 1);
             assert!(e.state.cycle.errand.is_none(), "left {tile}");
         }
-        assert_eq!(missions::sweepable(&e.state).len(), 3);
+        assert!(missions::sweepable(&e.state).iter().any(|p| p.0 == tile));
     }
 }
 
@@ -53,6 +68,7 @@ fn winning_in_the_dungeon_does_not_make_it_claimable() {
         .unwrap();
     assert!(groups > 0, "the dungeon has foes");
     let sq = squad(&e);
+    stand(&mut e, tile);
     e.command(&Command::Sweep {
         squad: sq,
         tile,
@@ -78,6 +94,7 @@ fn dungeon(e: &Engine) -> Cell {
 
 fn enter(e: &mut Engine, tile: Cell) {
     let sq = squad(e);
+    stand(e, tile);
     e.command(&Command::Sweep {
         squad: sq,
         tile,
@@ -300,6 +317,7 @@ fn the_stronghold_keeps_its_rooms_and_pays_by_the_hour() {
     let tent = idle_engine::data::Res::get("tent");
     idle_engine::mech::ledger::set(&mut e.state.cycle, tent, 2);
     let sq = squad(&e);
+    stand(&mut e, tile);
     e.command(&Command::Sweep {
         squad: sq,
         tile,
@@ -360,6 +378,7 @@ fn the_stronghold_keeps_its_rooms_and_pays_by_the_hour() {
     let med = idle_engine::data::Res::get("medicine");
     assert!(e.state.cycle.rate[med.idx()] >= want[med] * 10_000);
     // 再进来，屋子和帐篷都还在。
+    stand(&mut e, tile);
     e.command(&Command::Sweep {
         squad: sq,
         tile,
@@ -384,7 +403,8 @@ fn guards_hear_of_a_theft_and_go_after_the_thief() {
     let rule = |id: &str| c.town.mingle.iter().position(|m| m.id == id).unwrap() as u16;
     let (steal, arrest) = (rule("steal"), rule("arrest"));
     let mut caught = None;
-    for _ in 0..300 {
+    // 消息要碰面才传得开，卫兵听说的早晚看人怎么走。
+    for _ in 0..600 {
         let before = on_map(&mut e).clone();
         e.command(&Command::MissionWait).unwrap();
         let sk = on_map(&mut e).clone();
@@ -399,17 +419,31 @@ fn guards_hear_of_a_theft_and_go_after_the_thief() {
     }
     let (before, guard, thief) = caught.expect("the thief is caught in the end");
     // 抓人以前，这个卫兵已经知道（看见或听说）小偷偷了东西：通缉是看不出来的。
-    let theft = before
-        .chatter
-        .iter()
-        .position(
-            |c| matches!(c.what, ChatKind::Mingle { rule, a, .. } if rule == steal && a == thief),
-        )
-        .expect("the thief stole first") as u16;
+    let stole = &c.town.mingle[steal as usize];
+    assert!(before.chatter.iter().any(
+        |c| matches!(c.what, ChatKind::Mingle { rule, a, .. } if rule == steal && a == thief)
+    ));
     let lore = &before.crew.cast.lore;
+    let knew = stole.a_gets.iter().any(|&t| {
+        let said = idle_engine::data::vocab::Statement::new(idle_engine::data::vocab::Pred::Has)
+            .with(
+                idle_engine::data::vocab::Role::S,
+                idle_engine::data::grammar::claim::Term::Noun(thief as u32),
+            )
+            .with(
+                idle_engine::data::vocab::Role::O,
+                idle_engine::data::grammar::claim::Term::Sign(t),
+            );
+        before.claims.find(&said).is_some_and(|what| {
+            lore.knows(
+                idle_engine::kernel::cols::Row(guard as u32),
+                idle_engine::rules::lore::Said::plain(what, true),
+            )
+            .is_some()
+        })
+    });
     assert!(
-        lore.knows(idle_engine::kernel::cols::Row(guard as u32), theft)
-            .is_some(),
+        knew,
         "{} caught {} without knowing",
         idle_engine::mech::skirmish::group_name(map, guard as usize),
         idle_engine::mech::skirmish::group_name(map, thief as usize)

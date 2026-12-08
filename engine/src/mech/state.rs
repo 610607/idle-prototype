@@ -59,8 +59,8 @@ pub struct Unlocks {
 /// 61: the old tutorial retired (#287): no map ending, no records, hint keys moved to `home`.
 /// 62: a squad can sweep a home tile's small map (`Errand::squad`, `Tile::skirmish`, #288).
 /// 63: potions carried into a small map (`Skirmish::potions`).
-/// 75: no candidates, talent, instructors or old faces (#453).
-pub const SAVE_VERSION: u32 = 75;
+/// 77: no candidates, talent, instructors or old faces (#453).
+pub const SAVE_VERSION: u32 = 77;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -867,7 +867,15 @@ pub struct Skirmish {
     /// 这一趟镇上发生的事，按先后（存 key 和组号，不存句子）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub chatter: Vec<Chat>,
+    /// 见闻里说的话（`data::grammar::claim` 的陈述），编号就是见闻里的 `Said::what`。
+    #[serde(default, skip_serializing_if = "Claims::is_empty")]
+    pub claims: Claims,
 }
+
+/// 小地图见闻里说的话。
+pub type Claims = crate::data::grammar::claim::Claims<crate::data::vocab::Game>;
+/// 见闻里的一条：哪句话（`Skirmish::claims` 的编号），认为成立还是不成立。
+pub type Fact = crate::rules::lore::Said<u32>;
 
 /// 小地图上各组的状态（底座线第 3 项）：一种量一列（`kernel::cols`），行号就是组号；站在哪一格
 /// 和见闻、这一回合想做的事一起放在规则层的角色表（`rules::actor::Cast`）。进门前就按定义填好，
@@ -879,9 +887,9 @@ pub struct Crew {
     /// 角色表（`rules::actor`），行号对齐组号，最后多一行是小队：
     /// - 站位：每组站在哪一格（一开始是定义写的格子，会走的组走动后跟着变）；小队这一行不放在图上
     ///   （小队的格子是 `Skirmish::at`）。
-    /// - 见闻：谁知道镇上哪些事，事是 `chatter` 的下标。
+    /// - 见闻：谁知道镇上哪些事，一条是 `Skirmish::claims` 里的一句话和认不认为它成立。
     /// - 承诺：这一回合想做的事（`motives.json` 优先表挑的那一行，对着哪一格；每回合重挑）。
-    pub cast: Cast<u16, crate::data::skirmish::Motive, Cell>,
+    pub cast: Cast<Fact, crate::data::skirmish::Motive, Cell>,
     /// 被惊动了（巡逻、追猎的组在追小队）。
     pub roused: Col<bool>,
     /// 巡逻的组下一个要去的点（`route` 的下标，`route.len()` 是回起点）。
@@ -1002,8 +1010,8 @@ pub enum ChatKind {
     Talk { group: u16, tag: crate::data::Tag },
     /// 小队在第 `group` 组的店里买（`buy`）或卖了一件 `item`。
     Trade { group: u16, item: String, buy: bool },
-    /// 第 `group` 组把听说的事（`chatter` 的第 `fact` 条）告诉了小队。
-    Rumor { group: u16, fact: u16 },
+    /// 第 `group` 组把听说的事（`claims` 里的一句和成不成立）告诉了小队。
+    Rumor { group: u16, fact: Fact },
 }
 
 /// 离开一个能反复进的地点时冻结下来的小地图（`Tile::revisit`，12-07 方向丙）：哪些组还在

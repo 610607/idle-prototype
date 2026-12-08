@@ -2320,7 +2320,7 @@ pub fn skirmish_view(
             .iter()
             .map(|c| SkirmishChat {
                 step: c.step,
-                text: crate::mech::skirmish::chat_text(map, &sk.chatter, c),
+                text: crate::mech::skirmish::chat_text(map, &sk.claims, c),
             })
             .collect(),
         last_fight: sk.fights.last().map(|f| SkirmishFight {

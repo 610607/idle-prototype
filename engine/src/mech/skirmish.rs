@@ -20,8 +20,10 @@
 //! 这一步只有小地图自己的局面（[`Skirmish`]），不动 `GameState`；进出、结束进信箱
 //! （`mech::errand`）、塔、多队、战利品在后面几步接。小地图走步不推进大地图（12-07 方向丙）。
 
+use crate::data::grammar::claim::Term;
 use crate::data::grammar::sides::Stance;
 use crate::data::skirmish::{Act, Ground, KitUse, Mod, Motive, SkirmishDef, TerrainDef};
+use crate::data::vocab::{Pred, Role, Statement};
 use crate::data::Tag;
 use crate::data::{balance, content};
 use crate::kernel::cols::Row;
@@ -33,7 +35,7 @@ use crate::mech::battle::report::{BattleInput, BattleReport};
 use crate::mech::field::{self, Lineup, Occasion};
 use crate::mech::party::{self, Member};
 pub use crate::mech::state::{Brawl, Crew, Dropped, End, Fight, Folk, Light, Site, Skirmish};
-use crate::mech::state::{GameState, Hurt};
+use crate::mech::state::{Fact, GameState, Hurt};
 use crate::rules::actor::{self, Cast, Life};
 use crate::rules::agenda::Commit;
 use crate::rules::agenda::{self, Urgent};
@@ -106,6 +108,7 @@ impl Skirmish {
                 .find_map(|e| crate::mech::sides::faction(e.def.as_str())),
             met: Default::default(),
             chatter: Vec::new(),
+            claims: Default::default(),
             shells: Vec::new(),
         }
     }
@@ -662,7 +665,7 @@ pub fn acts(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Vec<&'static str> {
 /// 一件镇上的事写成句子。
 pub fn chat_text(
     map: &SkirmishDef,
-    all: &[crate::mech::state::Chat],
+    claims: &crate::mech::state::Claims,
     c: &crate::mech::state::Chat,
 ) -> String {
     use crate::mech::state::ChatKind;
@@ -684,11 +687,7 @@ pub fn chat_text(
             t!(&format!("talk.{}.text", tag.id()), who = who(*group))
         }
         ChatKind::Rumor { group, fact } => {
-            let what = all
-                .get(*fact as usize)
-                .filter(|f| !matches!(f.what, ChatKind::Rumor { .. }))
-                .map(|f| chat_text(map, all, f))
-                .unwrap_or_default();
+            let what = claim_text(map, claims, *fact);
             t!("chat.rumor", who = who(*group), what = what)
         }
         ChatKind::Trade { group, item, buy } => {
@@ -1104,16 +1103,48 @@ pub fn shown_tags(map: &SkirmishDef, sk: &Skirmish, j: usize) -> Vec<Tag> {
 }
 
 /// 第 `k` 组知道的镇上的事，按知道的先后，每条一句：自己看见的，或者从谁那里听说的。
+/// 见闻里的一条说成一句话：发生了什么（那一行的 `mingle.<id>.text`）、“谁成了什么”“谁不再是
+/// 什么”“谁被押走了”（`claim.<谓语>`）。
+pub fn claim_text(map: &SkirmishDef, claims: &crate::mech::state::Claims, f: Fact) -> String {
+    let Some(st) = claims.get(f.what) else {
+        return String::new();
+    };
+    let name = |r: Role| match st.part(r) {
+        Some(Term::Noun(k)) if (*k as usize) < map.groups.len() => group_name(map, *k as usize),
+        _ => String::new(),
+    };
+    let who = name(Role::S);
+    if st.verb == Pred::Met {
+        let row = match st.part(Role::By) {
+            Some(Term::N(r)) => content().town.mingle.get(*r as usize),
+            _ => None,
+        };
+        return row
+            .map(|m| t!(&format!("mingle.{}.text", m.id), a = who, b = name(Role::O)))
+            .unwrap_or_default();
+    }
+    let what = match st.part(Role::O) {
+        Some(Term::Sign(t)) => t.name(),
+        _ => String::new(),
+    };
+    let verb = match st.verb {
+        Pred::Has => "has",
+        Pred::Left => "left",
+        Pred::Met => unreachable!(),
+    };
+    let not = if f.holds { "" } else { "_not" };
+    t!(&format!("claim.{verb}{not}"), s = who, o = what)
+}
+
 pub fn lore_lines(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Vec<String> {
     sk.crew
         .cast
         .lore
         .of(Row(k as u32))
         .iter()
-        .filter_map(|h| {
-            let c = sk.chatter.get(h.fact as usize)?;
-            let what = chat_text(map, &sk.chatter, c);
-            Some(match h.from {
+        .map(|h| {
+            let what = claim_text(map, &sk.claims, h.fact);
+            match h.from {
                 Some(Row(f)) if (f as usize) < map.groups.len() => {
                     t!(
                         "chat.heard_from",
@@ -1122,7 +1153,7 @@ pub fn lore_lines(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Vec<String> {
                     )
                 }
                 _ => t!("chat.heard_saw", what = what),
-            })
+            }
         })
         .collect()
 }
@@ -1162,18 +1193,18 @@ impl reveal::Sight<Tag> for Looker<'_> {
 
 /// 第 `k` 组知不知道第 `j` 组在镇上的哪件事里得了 `tag`（自己看见的、听人说的都算）。
 fn heard_of(sk: &Skirmish, k: usize, j: usize, tag: Tag) -> bool {
-    let rules = &content().town.mingle;
-    sk.crew.cast.lore.of(Row(k as u32)).iter().any(|h| {
-        match sk.chatter.get(h.fact as usize).map(|c| &c.what) {
-            Some(crate::mech::state::ChatKind::Mingle { rule, a, b }) => {
-                rules.get(*rule as usize).is_some_and(|m| {
-                    (*a as usize == j && m.a_gets.contains(&tag))
-                        || (*b as usize == j && m.b_gets.contains(&tag))
-                })
-            }
-            _ => false,
-        }
-    })
+    let Some(what) = sk.claims.find(&has(j, tag)) else {
+        return false;
+    };
+    // 后知道的算数（先看见得了、后看见去掉）。
+    sk.crew
+        .cast
+        .lore
+        .of(Row(k as u32))
+        .iter()
+        .rev()
+        .find(|h| h.fact.what == what)
+        .is_some_and(|h| h.fact.holds)
 }
 
 /// 挨着的两组不敌对的人按反应表里“挨着”的行来一下（一对人挑第一条对得上的、这一趟还没发生过
@@ -1251,8 +1282,16 @@ fn mingle(map: &SkirmishDef, sk: &mut Skirmish) {
     }
 }
 
-/// `town.json` 的第 `r` 条互动在带 `a` 的组和带 `b` 的组之间发生：改标签、押走，记进 `chatter`；
-/// 两个当事人和离得近的人（`lore_sight`，含小队）都看见了，记进各自的见闻。
+/// “第 `who` 组带着 `tag`”。
+fn has(who: usize, tag: Tag) -> Statement {
+    Statement::new(Pred::Has)
+        .with(Role::S, Term::Noun(who as u32))
+        .with(Role::O, Term::Sign(tag))
+}
+
+/// 反应表“挨着”的第 `r` 行在带 `a` 的组和带 `b` 的组之间发生：改标签、押走，记进 `chatter`；
+/// 两个当事人和离得近的人（`lore_sight`，含小队）都看见了，各记下这件事说明的几句话（谁有了、
+/// 没了哪个标签，谁被押走了）。
 fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize) {
     let m = &content().town.mingle[r];
     let (pa, pb) = (sk.pos(a), sk.pos(b));
@@ -1291,7 +1330,38 @@ fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize) {
             b: b as u16,
         },
     });
-    let fact = (sk.chatter.len() - 1) as u16;
+    // 看见的人记下这件事，和它让谁有了、没了哪个标签，谁被押走了（一件事几句话）。
+    let mut facts: Vec<Fact> = Vec::new();
+    let mut say = |sk: &mut Skirmish, s: Statement, holds: bool| {
+        let (what, about) = sk.claims.said(&content().claims, s);
+        facts.push(Fact { what, about, holds });
+    };
+    say(
+        sk,
+        Statement::new(Pred::Met)
+            .with(Role::S, Term::Noun(a as u32))
+            .with(Role::O, Term::Noun(b as u32))
+            .with(Role::By, Term::N(r as i32)),
+        true,
+    );
+    for (who, gets, loses, leaves) in [
+        (a, &m.a_gets, &m.a_loses, m.a_leaves),
+        (b, &m.b_gets, &m.b_loses, m.b_leaves),
+    ] {
+        for &t in gets {
+            say(sk, has(who, t), true);
+        }
+        for &t in loses {
+            say(sk, has(who, t), false);
+        }
+        if leaves {
+            say(
+                sk,
+                Statement::new(Pred::Left).with(Role::S, Term::Noun(who as u32)),
+                true,
+            );
+        }
+    }
     let n = map.groups.len();
     let g = map.grid();
     let sight = crate::data::balance().lore_sight;
@@ -1303,13 +1373,15 @@ fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize) {
     let at = sk.steps as i64;
     let mut mind = Mind::idle(sk);
     let mut learned = Vec::new();
-    for k in 0..n {
-        if saw[k] && actor::see(&mut mind, at, Row(k as u32), fact) {
-            learned.push(k);
+    for &fact in &facts {
+        for k in 0..n {
+            if saw[k] && actor::see(&mut mind, at, Row(k as u32), fact) && !learned.contains(&k) {
+                learned.push(k);
+            }
         }
-    }
-    if party {
-        actor::see(&mut mind, at, Row(n as u32), fact);
+        if party {
+            actor::see(&mut mind, at, Row(n as u32), fact);
+        }
     }
     for k in learned {
         sk.stir(k);
@@ -1408,16 +1480,27 @@ impl<'a> Mind<'a> {
 }
 
 impl Life for Mind<'_> {
-    type Fact = u16;
+    type Fact = Fact;
     type Act = Motive;
     type Target = Cell;
 
-    fn cast(&self) -> &Cast<u16, Motive, Cell> {
+    fn cast(&self) -> &Cast<Fact, Motive, Cell> {
         &self.sk.crew.cast
     }
 
-    fn cast_mut(&mut self) -> &mut Cast<u16, Motive, Cell> {
+    fn cast_mut(&mut self) -> &mut Cast<Fact, Motive, Cell> {
         &mut self.sk.crew.cast
+    }
+
+    /// 亲眼看见的不信别人说的；听来的换成后听到的。
+    fn revises(
+        &self,
+        _who: Row,
+        old: &crate::rules::lore::Heard<Fact>,
+        new: &crate::rules::lore::Heard<Fact>,
+    ) -> bool {
+        use crate::rules::lore::How;
+        !(old.how == How::Saw && new.how == How::Told)
     }
 
     fn choose(&self, t: i64, who: Row, current: Option<u8>) -> Option<Commit<Motive, Cell>> {
