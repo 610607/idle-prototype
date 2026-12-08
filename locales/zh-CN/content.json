@@ -899,5 +899,14 @@
   "tag.fam_temper.name": "脾气",
   "tag.fam_temper.desc": "性子。",
   "tag.fam_standing.name": "处境",
-  "tag.fam_standing.desc": "眼下惹上的事。"
+  "tag.fam_standing.desc": "眼下惹上的事。",
+  "reaction.arrest.name": "抓捕",
+  "reaction.steal.name": "偷窃",
+  "reaction.calm.name": "劝住",
+  "reaction.quarrel.name": "吵架",
+  "reaction.haggle.name": "讲价",
+  "reaction.drink.name": "对饮",
+  "reaction.cards.name": "打牌",
+  "reaction.sing.name": "唱歌",
+  "reaction.greet.name": "打招呼"
 }

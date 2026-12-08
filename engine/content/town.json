@@ -1,15 +1,4 @@
 {
-  "mingle": [
-    { "id": "arrest", "a": "watchman", "b": "wanted", "b_leaves": true },
-    { "id": "steal", "a": "thief", "b": "traveler", "a_gets": ["wanted"] },
-    { "id": "calm", "a": "watchman", "b": "angry", "b_loses": ["angry"] },
-    { "id": "quarrel", "a": "hothead", "b": "hothead", "a_gets": ["angry"], "b_gets": ["angry"] },
-    { "id": "haggle", "a": "traveler", "b": "merchant" },
-    { "id": "drink", "a": "drinking", "b": "drinking" },
-    { "id": "cards", "a": "cards", "b": "cards" },
-    { "id": "sing", "a": "singing", "b": "gentle" },
-    { "id": "greet", "a": "resident", "b": "town" }
-  ],
   "hidden": ["wanted"],
   "shops": [
     {

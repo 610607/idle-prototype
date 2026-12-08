@@ -181,7 +181,36 @@ fn hits_of(state: &GameState, r: &ReactionDef) -> u32 {
         Occasion::Tile | Occasion::Adjacent | Occasion::Stacked | Occasion::District => {
             city_hits(state).get(&r.id).copied().unwrap_or(0)
         }
+        // 小地图上的事记在小地图的聊天里，不计数。
+        Occasion::Met => 0,
     }
+}
+
+/// “挨着”的一行做什么，一步一句。
+fn met_effects(m: &crate::data::skirmish::MetRow) -> Vec<String> {
+    use crate::data::skirmish::{MetStep, MetWho};
+    let who = |w: &MetWho| match w {
+        MetWho::A => m.meet[0].said(),
+        MetWho::B => m.meet[1].said(),
+    };
+    let names = |tags: &[Tag]| {
+        tags.iter()
+            .map(|t| t.said())
+            .collect::<Vec<_>>()
+            .join(&t!("glossary.sep"))
+    };
+    m.then
+        .iter()
+        .map(|s| match s {
+            MetStep::Gain { who: w, tags } => {
+                t!("glossary.do.met_gain", who = who(w), tags = names(tags))
+            }
+            MetStep::Lose { who: w, tags } => {
+                t!("glossary.do.met_lose", who = who(w), tags = names(tags))
+            }
+            MetStep::Leave { who: w } => t!("glossary.do.met_leave", who = who(w)),
+        })
+        .collect()
 }
 
 /// 研究加的行由哪条条令打开。
@@ -266,6 +295,7 @@ pub(crate) fn at_id(at: Occasion) -> &'static str {
         Occasion::Pass => "pass",
         Occasion::Defend => "defend",
         Occasion::District => "district",
+        Occasion::Met => "met",
     }
 }
 
@@ -702,6 +732,17 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
             };
             ("give", tags, when, defend_effects(p))
         }
+        ReactionRow::Met(m) => {
+            let [a, b] = m.meet;
+            let mut tags = vec![a, b];
+            tags.dedup();
+            (
+                "meet",
+                tags,
+                t!("glossary.when.met", a = a.said(), b = b.said()),
+                met_effects(m),
+            )
+        }
     };
     let known = at != Occasion::Target || state.org.codex.get(&r.id).copied().unwrap_or(0) > 0;
     let name = if known {
@@ -876,6 +917,14 @@ pub(crate) fn mentions(r: &ReactionDef, tag: Tag) -> bool {
                 || p.then
                     .iter()
                     .any(|o| matches!(o, Outcome::Set { tags, .. } if tags.contains(&tag)))
+        }
+        ReactionRow::Met(m) => {
+            use crate::data::skirmish::MetStep;
+            m.meet.contains(&tag)
+                || m.then.iter().any(|s| match s {
+                    MetStep::Gain { tags, .. } | MetStep::Lose { tags, .. } => tags.contains(&tag),
+                    MetStep::Leave { .. } => false,
+                })
         }
     }
 }

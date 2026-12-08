@@ -1769,10 +1769,12 @@ pub enum Occasion {
     Defend,
     /// 本街区：街区里的建筑，和别处给全街区的东西（往哪传 `{"space": "district"}`）。
     District,
+    /// 挨着（#456 第 2 步）：小地图上两个不敌对的人挨上（以前是 `town.json` 的互动表）。
+    Met,
 }
 
 impl Occasion {
-    pub const ALL: [Occasion; 7] = [
+    pub const ALL: [Occasion; 8] = [
         Occasion::Target,
         Occasion::Tile,
         Occasion::Adjacent,
@@ -1780,6 +1782,7 @@ impl Occasion {
         Occasion::Pass,
         Occasion::Defend,
         Occasion::District,
+        Occasion::Met,
     ];
 
     #[inline]
@@ -1805,6 +1808,8 @@ pub enum ReactionRow {
     Defend(DefendRow),
     /// 这一边是街区里的建筑，那一边是给全街区的东西。
     District(DistrictRow),
+    /// 这一边和那一边是小地图上挨着的两个人。
+    Met(skirmish::MetRow),
 }
 
 impl ReactionRow {
@@ -1817,6 +1822,7 @@ impl ReactionRow {
             ReactionRow::Pass(_) => Occasion::Pass,
             ReactionRow::Defend(_) => Occasion::Defend,
             ReactionRow::District(_) => Occasion::District,
+            ReactionRow::Met(_) => Occasion::Met,
         }
     }
 }
@@ -2192,6 +2198,12 @@ impl ReactionDef {
                     "a pass row does `heal` (max_hp, all_allies), `set` stacks to 0 or `switch` bank",
                 );
             }
+            ReactionRow::Met(m) => {
+                bad(
+                    m.meet.iter().any(|t| t.is_held()),
+                    "people meet with their origin tags",
+                );
+            }
             ReactionRow::Defend(p) => {
                 use condition::Qty;
                 use sentence::{Of, Per, Rel, Switch};
@@ -2275,7 +2287,7 @@ impl ReactionDef {
 /// 反应表按场合分好的行号（表里的先后不变）；叠到门槛的行再按标签分组。
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ReactionIndex {
-    by_occasion: [Vec<u16>; 7],
+    by_occasion: [Vec<u16>; 8],
     piles: Vec<(Tag, Vec<u16>)>,
 }
 
@@ -2798,7 +2810,15 @@ fn load() -> Content {
     let skirmishes: Vec<skirmish::SkirmishDef> = parse("skirmish.json");
     let terrains: Vec<skirmish::TerrainDef> = parse("terrains.json");
     let kits: Vec<skirmish::KitDef> = parse("kits.json");
-    let town: skirmish::TownFile = parse("town.json");
+    let mut town: skirmish::TownFile = parse("town.json");
+    // 人和人碰上会怎样写在反应表里（场合“挨着”），小地图按表里的先后读。
+    town.mingle = reactions
+        .iter()
+        .filter_map(|r| match &r.row {
+            ReactionRow::Met(m) => Some(m.to_mingle(&r.id)),
+            _ => None,
+        })
+        .collect();
     let stronghold: skirmish::StrongholdFile = parse("stronghold.json");
     let motives: skirmish::MotiveFile = parse("motives.json");
     let mut missions: Vec<missions::MissionDef> = parse("missions.json");
@@ -3408,7 +3428,7 @@ pub fn validate() -> Vec<String> {
     }
     for m in &c.town.mingle {
         if !crate::l10n::has(&format!("mingle.{}.text", m.id)) {
-            errs.push(format!("town.json mingle {}: no text", m.id));
+            errs.push(format!("reactions.json {}: no mingle text", m.id));
         }
     }
     for k in &c.kits {
