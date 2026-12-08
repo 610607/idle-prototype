@@ -556,7 +556,8 @@
  "mounts": {
   "torch": {
    "n": "mount-torch-n",
-   "w": "mount-torch-w"
+   "w": "mount-torch-w",
+   "light": "s"
   },
   "notice": {
    "n": "mount-notice-n",
@@ -824,7 +825,8 @@
      ]
     }
    },
-   "hug": true
+   "hug": true,
+   "light": "s"
   },
   "anvil": {
    "cells": 1,
@@ -1013,7 +1015,8 @@
      ]
     }
    },
-   "hug": true
+   "hug": true,
+   "light": "s"
   },
   "pew": {
    "cells": 1,
@@ -1277,7 +1280,8 @@
      ]
     }
    },
-   "hug": false
+   "hug": false,
+   "light": "m"
   },
   "tree": {
    "cells": 1,
@@ -2139,5 +2143,388 @@
     24
    ]
   }
+ },
+ "lights": {
+  "pool": {
+   "s": {
+    "img": "light-pool-s",
+    "size": [
+     120,
+     64
+    ],
+    "anchor": [
+     60,
+     32
+    ]
+   },
+   "m": {
+    "img": "light-pool-m",
+    "size": [
+     172,
+     92
+    ],
+    "anchor": [
+     86,
+     46
+    ]
+   },
+   "l": {
+    "img": "light-pool-l",
+    "size": [
+     232,
+     122
+    ],
+    "anchor": [
+     116,
+     61
+    ]
+   }
+  },
+  "window": {
+   "n": {
+    "img": "light-window-n",
+    "size": [
+     74,
+     84
+    ],
+    "anchor": [
+     37,
+     55
+    ]
+   },
+   "w": {
+    "img": "light-window-w",
+    "size": [
+     74,
+     84
+    ],
+    "anchor": [
+     37,
+     55
+    ]
+   }
+  },
+  "door": {
+   "n": {
+    "img": "light-door-n",
+    "size": [
+     74,
+     84
+    ],
+    "anchor": [
+     37,
+     55
+    ]
+   },
+   "w": {
+    "img": "light-door-w",
+    "size": [
+     74,
+     84
+    ],
+    "anchor": [
+     37,
+     55
+    ]
+   }
+  },
+  "note": "傍晚和夜里贴：地面之上、物件之下，加亮叠（lighter）一层，透明度 0.4 左右；pool 按物件的 light 档（s/m/l）贴在它的格心，window/door 贴在亮窗、开着的门那条边所在的格"
+ },
+ "dusk": {
+  "dir": "town-dusk",
+  "ids": [
+   "door-brick-n",
+   "door-brick-n-low",
+   "door-brick-w",
+   "door-brick-w-low",
+   "door-plank-n",
+   "door-plank-n-low",
+   "door-plank-w",
+   "door-plank-w-low",
+   "door-stone-n",
+   "door-stone-n-low",
+   "door-stone-w",
+   "door-stone-w-low",
+   "door-timber-cream-n",
+   "door-timber-cream-n-low",
+   "door-timber-cream-w",
+   "door-timber-cream-w-low",
+   "door-timber-mustard-n",
+   "door-timber-mustard-n-low",
+   "door-timber-mustard-w",
+   "door-timber-mustard-w-low",
+   "door-timber-n",
+   "door-timber-n-low",
+   "door-timber-rose-n",
+   "door-timber-rose-n-low",
+   "door-timber-rose-w",
+   "door-timber-rose-w-low",
+   "door-timber-sage-n",
+   "door-timber-sage-n-low",
+   "door-timber-sage-w",
+   "door-timber-sage-w-low",
+   "door-timber-w",
+   "door-timber-w-low",
+   "floor-carpet",
+   "floor-carpet-2",
+   "floor-carpet-3",
+   "floor-cobble",
+   "floor-cobble-2",
+   "floor-cobble-3",
+   "floor-dirt",
+   "floor-dirt-2",
+   "floor-dirt-3",
+   "floor-flag",
+   "floor-flag-2",
+   "floor-flag-3",
+   "floor-grass",
+   "floor-grass-2",
+   "floor-grass-3",
+   "floor-path",
+   "floor-path-2",
+   "floor-path-3",
+   "floor-plank",
+   "floor-plank-2",
+   "floor-plank-3",
+   "fringe-cobble-e",
+   "fringe-cobble-e-2",
+   "fringe-cobble-n",
+   "fringe-cobble-n-2",
+   "fringe-cobble-ne",
+   "fringe-cobble-nw",
+   "fringe-cobble-s",
+   "fringe-cobble-s-2",
+   "fringe-cobble-se",
+   "fringe-cobble-sw",
+   "fringe-cobble-w",
+   "fringe-cobble-w-2",
+   "fringe-grass-e",
+   "fringe-grass-e-2",
+   "fringe-grass-n",
+   "fringe-grass-n-2",
+   "fringe-grass-ne",
+   "fringe-grass-nw",
+   "fringe-grass-s",
+   "fringe-grass-s-2",
+   "fringe-grass-se",
+   "fringe-grass-sw",
+   "fringe-grass-w",
+   "fringe-grass-w-2",
+   "jaildoor-n",
+   "jaildoor-n-low",
+   "jaildoor-w",
+   "jaildoor-w-low",
+   "mount-notice-n",
+   "mount-notice-w",
+   "mount-shelf-n",
+   "mount-shelf-w",
+   "mount-torch-n",
+   "mount-torch-w",
+   "prop-altar-e",
+   "prop-altar-n",
+   "prop-altar-s",
+   "prop-altar-w",
+   "prop-anvil",
+   "prop-barrel",
+   "prop-bed",
+   "prop-bed-y",
+   "prop-bench",
+   "prop-bench-y",
+   "prop-board",
+   "prop-board-y",
+   "prop-bush",
+   "prop-cart",
+   "prop-chest-e",
+   "prop-chest-n",
+   "prop-chest-s",
+   "prop-chest-w",
+   "prop-counter",
+   "prop-counter-long",
+   "prop-counter-long-y",
+   "prop-counter-y",
+   "prop-crate",
+   "prop-fence",
+   "prop-fence-y",
+   "prop-flowerbed",
+   "prop-forge-e",
+   "prop-forge-n",
+   "prop-forge-s",
+   "prop-forge-w",
+   "prop-fountain",
+   "prop-hay",
+   "prop-keg-e",
+   "prop-keg-n",
+   "prop-keg-s",
+   "prop-keg-w",
+   "prop-lamp",
+   "prop-logs",
+   "prop-oak",
+   "prop-pew",
+   "prop-pew-y",
+   "prop-pine",
+   "prop-puddle",
+   "prop-rocks",
+   "prop-shelf-e",
+   "prop-shelf-n",
+   "prop-shelf-s",
+   "prop-shelf-w",
+   "prop-signpost",
+   "prop-stall",
+   "prop-stall-y",
+   "prop-stool",
+   "prop-table",
+   "prop-table-long",
+   "prop-table-long-y",
+   "prop-tree",
+   "prop-well",
+   "wall-brick-n",
+   "wall-brick-n-in",
+   "wall-brick-n-low",
+   "wall-brick-n-win",
+   "wall-brick-n-win-in",
+   "wall-brick-post",
+   "wall-brick-post-low",
+   "wall-brick-w",
+   "wall-brick-w-in",
+   "wall-brick-w-low",
+   "wall-brick-w-win",
+   "wall-brick-w-win-in",
+   "wall-plank-n",
+   "wall-plank-n-in",
+   "wall-plank-n-low",
+   "wall-plank-n-win",
+   "wall-plank-n-win-in",
+   "wall-plank-post",
+   "wall-plank-post-low",
+   "wall-plank-w",
+   "wall-plank-w-in",
+   "wall-plank-w-low",
+   "wall-plank-w-win",
+   "wall-plank-w-win-in",
+   "wall-stone-n",
+   "wall-stone-n-in",
+   "wall-stone-n-low",
+   "wall-stone-n-win",
+   "wall-stone-n-win-in",
+   "wall-stone-post",
+   "wall-stone-post-low",
+   "wall-stone-w",
+   "wall-stone-w-in",
+   "wall-stone-w-low",
+   "wall-stone-w-win",
+   "wall-stone-w-win-in",
+   "wall-timber-cream-n",
+   "wall-timber-cream-n-flower",
+   "wall-timber-cream-n-low",
+   "wall-timber-cream-n-win",
+   "wall-timber-cream-post",
+   "wall-timber-cream-post-low",
+   "wall-timber-cream-w",
+   "wall-timber-cream-w-flower",
+   "wall-timber-cream-w-low",
+   "wall-timber-cream-w-win",
+   "wall-timber-mustard-n",
+   "wall-timber-mustard-n-flower",
+   "wall-timber-mustard-n-low",
+   "wall-timber-mustard-n-win",
+   "wall-timber-mustard-post",
+   "wall-timber-mustard-post-low",
+   "wall-timber-mustard-w",
+   "wall-timber-mustard-w-flower",
+   "wall-timber-mustard-w-low",
+   "wall-timber-mustard-w-win",
+   "wall-timber-n",
+   "wall-timber-n-low",
+   "wall-timber-n-win",
+   "wall-timber-post",
+   "wall-timber-post-low",
+   "wall-timber-rose-n",
+   "wall-timber-rose-n-flower",
+   "wall-timber-rose-n-low",
+   "wall-timber-rose-n-win",
+   "wall-timber-rose-post",
+   "wall-timber-rose-post-low",
+   "wall-timber-rose-w",
+   "wall-timber-rose-w-flower",
+   "wall-timber-rose-w-low",
+   "wall-timber-rose-w-win",
+   "wall-timber-sage-n",
+   "wall-timber-sage-n-flower",
+   "wall-timber-sage-n-low",
+   "wall-timber-sage-n-win",
+   "wall-timber-sage-post",
+   "wall-timber-sage-post-low",
+   "wall-timber-sage-w",
+   "wall-timber-sage-w-flower",
+   "wall-timber-sage-w-low",
+   "wall-timber-sage-w-win",
+   "wall-timber-w",
+   "wall-timber-w-low",
+   "wall-timber-w-win"
+  ],
+  "note": "傍晚版：同 id、同尺寸、同锚点；按钟点和白天版叠化切换，光圈里的东西换回白天版"
+ },
+ "shadows": {
+  "dir": "town-shadow",
+  "ids": [
+   "prop-altar-e",
+   "prop-altar-n",
+   "prop-altar-s",
+   "prop-altar-w",
+   "prop-anvil",
+   "prop-barrel",
+   "prop-bed",
+   "prop-bed-y",
+   "prop-bench",
+   "prop-bench-y",
+   "prop-board",
+   "prop-board-y",
+   "prop-bush",
+   "prop-cart",
+   "prop-chest-e",
+   "prop-chest-n",
+   "prop-chest-s",
+   "prop-chest-w",
+   "prop-counter",
+   "prop-counter-long",
+   "prop-counter-long-y",
+   "prop-counter-y",
+   "prop-crate",
+   "prop-fence",
+   "prop-fence-y",
+   "prop-flowerbed",
+   "prop-forge-e",
+   "prop-forge-n",
+   "prop-forge-s",
+   "prop-forge-w",
+   "prop-fountain",
+   "prop-hay",
+   "prop-keg-e",
+   "prop-keg-n",
+   "prop-keg-s",
+   "prop-keg-w",
+   "prop-lamp",
+   "prop-logs",
+   "prop-oak",
+   "prop-pew",
+   "prop-pew-y",
+   "prop-pine",
+   "prop-rocks",
+   "prop-shelf-e",
+   "prop-shelf-n",
+   "prop-shelf-s",
+   "prop-shelf-w",
+   "prop-signpost",
+   "prop-stall",
+   "prop-stall-y",
+   "prop-stool",
+   "prop-table",
+   "prop-table-long",
+   "prop-table-long-y",
+   "prop-tree",
+   "prop-well"
+  ],
+  "alpha": 0.35,
+  "note": "物件落在地上的影子：同 id、同尺寸、同锚点，单色；在地面和毛边之后、边和物件之前，按这个透明度贴"
  }
 }

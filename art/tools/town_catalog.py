@@ -9,9 +9,9 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 rec = json.load(open(os.path.join(ROOT, 'art', 'recipes', 'town.json')))
 ids = [r['id'] for r in rec['items']]
 size = {r['id']: r.get('size', rec['defaults']['size']) for r in rec['items']}
-ANCHOR = {(74, 84): [37, 55], (74, 110): [37, 81], (138, 100): [69, 71], (202, 116): [101, 87], (138, 132): [69, 103], (24, 24): [12, 24]}
+ANCHOR = {(74, 84): [37, 55], (74, 110): [37, 81], (138, 100): [69, 71], (202, 116): [101, 87], (138, 132): [69, 103], (24, 24): [12, 24], (120, 64): [60, 32], (172, 92): [86, 46], (232, 122): [116, 61]}
 
-cat = {'cell': {'size': [74, 84], 'anchor': [37, 55], 'note': '边、柱子、挂件都是这个尺寸和锚点；物件看各自的 size_cells、origin、slices；地面按 (x, y) 散列在 variants 里挑；边的 inside 是看得见那面在屋里时用的（没有就用 full）'}, 'ground': {}, 'fringes': {}, 'edges': {}, 'posts': {}, 'mounts': {}, 'objects': {}, 'emotes': {}}
+cat = {'cell': {'size': [74, 84], 'anchor': [37, 55], 'note': '边、柱子、挂件都是这个尺寸和锚点；物件看各自的 size_cells、origin、slices；地面按 (x, y) 散列在 variants 里挑；边的 inside 是看得见那面在屋里时用的（没有就用 full）'}, 'ground': {}, 'fringes': {}, 'edges': {}, 'posts': {}, 'mounts': {}, 'objects': {}, 'emotes': {}, 'lights': {}}
 
 
 # 毛边：哪几种地面往外长这种边（地面高低：水 < 泥 < 土路 < 石路、石板 < 草，高的往低的那格里长）
@@ -62,6 +62,8 @@ for i in ids:
         o['faces'][face] = img(i)
         o['faces'][face].update(FOOT[(tuple(size[i]), face == 'y')])
         o['cells'] = o['faces'][face]['size_cells'][0] * o['faces'][face]['size_cells'][1]
+    elif m := re.fullmatch(r'light-(pool|window|door)-(.+)', i):
+        cat['lights'].setdefault(m[1], {})[m[2]] = img(i)
     elif i.startswith('emote-'):
         cat['emotes'][i[6:]] = img(i)
 # 地面高低：高的往相邻的低格里长毛边（只在屋外的地面之间）
@@ -75,6 +77,20 @@ for st, kinds in cat['edges'].items():
 for name, o in cat['objects'].items():
     o['hug'] = set(o['faces']) == {'n', 'w', 's', 'e'}
 
+# 傍晚版、影子（#530）：art/tools/town_variants.py 生成配方，图在 town-dusk/、town-shadow/，同 id、同尺寸、同锚点
+dusk = json.load(open(os.path.join(ROOT, 'art', 'recipes', 'town-dusk.json')))
+shadow = json.load(open(os.path.join(ROOT, 'art', 'recipes', 'town-shadow.json')))
+cat['dusk'] = {'dir': 'town-dusk', 'ids': sorted(r['id'] for r in dusk['items']),
+               'note': '傍晚版：同 id、同尺寸、同锚点；按钟点和白天版叠化切换，光圈里的东西换回白天版'}
+cat['shadows'] = {'dir': 'town-shadow', 'ids': sorted(r['id'] for r in shadow['items']), 'alpha': 0.35,
+                  'note': '物件落在地上的影子：同 id、同尺寸、同锚点，单色；在地面和毛边之后、边和物件之前，按这个透明度贴'}
+cat['lights']['note'] = '傍晚和夜里贴：地面之上、物件之下，加亮叠（lighter）一层，透明度 0.4 左右；pool 按物件的 light 档（s/m/l）贴在它的格心，window/door 贴在亮窗、开着的门那条边所在的格'
+# 自己发光的东西带多大的光圈
+for name, size in {'lamp': 'm', 'forge': 's', 'altar': 's'}.items():
+    cat['objects'][name]['light'] = size
+for name in cat['mounts']:
+    if name == 'torch':
+        cat['mounts'][name]['light'] = 's'
 out = os.path.join(ROOT, 'web', 'src', 'assets', 'town', 'catalog.json')
 with open(out, 'w') as fh:
     json.dump(cat, fh, ensure_ascii=False, indent=1)
