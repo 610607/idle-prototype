@@ -621,6 +621,61 @@ put('body-crate', '木箱子（户外货堆）：木板箱，四边木框。1 �
 ])
 
 
+# ------------------------------------------------------------------ 大件（#529）
+# 3×1 的沿 x 摆，原点在中间那格的格心；2×2 的原点在四格交点。配方转 90 度出 -y。
+L3 = 3 * C - 2.0   # 三格长的半长（两头各留一点）
+
+put('body-counter-long', '长吧台（三格，沿 x）：长木台、深色台面、前面铜脚踏杆，台上杯子、酒瓶、一个木桶龙头。1 木 2 台面 3 铜', [
+    box([0, -8.0, 0], [L3, 5.0, 6.0], '1'),
+    paint(box([0, -8.0, 6.0], [L3, 4.6, 0.3], pattern={'type': 'cols', 'p': 3.4, 'w': 0.35}), ['1']),
+    box([0, -13.4, 0], [L3 + 0.6, 0.5, 7.0], '2', round=0.2),
+    cap([-L3, -5.0, 7.4], [L3, -5.0, 7.4], 0.45, '3'),
+    *[cyl([x, -14.9, z], 1.1, 1.1, '3') for x, z in ((-36, 2), (-31, 3), (-12, 2.5), (14, 1.5), (30, 3))],
+    *[cyl([x, -16.2, -2.0], 1.2, 2.4, 'glass') for x in (-22, 4, 38)],
+    *[cyl([x, -19.2, -2.0], 0.5, 0.9, 'glass') for x in (-22, 4, 38)],
+    cyl([-4.0, -17.6, -2.5], 3.6, 3.8, '1', rot=[0, 0, 90], round=0.8),
+    *[tor([x, -17.6, -2.5], 3.6, 0.35, '3', rot=[0, 0, 90]) for x in (-6.6, -1.4)],
+])
+put('body-table-long', '长餐桌（三格，沿 x）：长木桌、六条腿，桌上一条桌旗、盘子、杯子、两支蜡烛、一只烤鸡。1 木 2 桌旗 3 铜', [
+    box([0, -12.0, 0], [L3, 0.7, 10.0], '1', round=0.3),
+    *[box([x, -7.5, z], [0.9, 4.2, 0.9], '1') for x in (-L3 + 3, 0, L3 - 3) for z in (-8.2, 8.2)],
+    box([0, -12.8, 0], [L3 - 2, 0.12, 3.0], '2'),
+    *[cyl([x, -12.9, z], 2.2, 0.15, 'cloth-white') for x in (-38, -22, -6, 10, 26, 40) for z in (-6.0, 6.0)],
+    *[cyl([x + 3, -13.8, z], 0.9, 1.0, '3') for x in (-38, -6, 26) for z in (-6.0, 6.0)],
+    *[cyl([x, -14.6, 0], 0.6, 1.6, 'cloth-white') for x in (-16, 18)],
+    *[ell([x, -16.9, 0], [0.45, 0.8, 0.45], 'glow-amber') for x in (-16, 18)],
+    ell([2.0, -14.4, 0], [4.0, 2.2, 3.0], 'brick'),
+    cyl([2.0, -13.0, 0], 4.6, 0.2, '3'),
+])
+put('body-fountain', '喷泉（两格见方）：八角石池、一圈池沿、水面、中间石柱托两层水盘，水往下淌。1 石 2 水 3 铜', [
+    cyl([0, -5.5, 0], 2 * C - 4.0, 2.5, '1', round=0.8),
+    {'op': 'sub', 'cylinder': [0, -7.0, 0], 'r': 2 * C - 7.0, 'h': 2.5},
+    cyl([0, -5.2, 0], 2 * C - 6.8, 0.3, '2'),
+    paint(cyl([0, -5.6, 0], 2 * C - 3.6, 2.6, pattern={'type': 'cols', 'p': 5.0, 'w': 0.4}), ['1']),
+    cyl([0, -12.0, 0], 2.6, 8.0, '1'),
+    cyl([0, -18.5, 0], 11.0, 1.2, '1', round=0.5),
+    cyl([0, -19.5, 0], 9.6, 0.3, '2'),
+    cyl([0, -23.0, 0], 1.6, 3.5, '1'),
+    cyl([0, -27.0, 0], 5.6, 0.9, '1', round=0.4),
+    cyl([0, -27.8, 0], 4.6, 0.25, '2'),
+    ell([0, -30.5, 0], [1.0, 2.4, 1.0], '2'),
+    tor([0, -18.6, 0], 11.0, 0.5, '2'),
+    *[ell([x, -5.8, z], [1.6, 0.4, 1.6], 'cloth-white') for x, z in ((10.5, 0), (0, 10.5), (7.4, 7.4))],
+])
+put('body-oak', '大树（两格见方）：粗树干、露在地上的树根、一大团圆树冠，冠里几团深浅。1 树干 2 叶', [
+    cap([0, G, 0], [1.0, -24.0, 0.6], [4.6, 2.8], '1'),
+    *[cap([0, -4.0, 0], [x, G + 0.4, z], 1.3, '1') for x, z in ((9, 3), (-7, 6), (2, -9), (-8, -4))],
+    sph([0, -40.0, 0], 18.0, '2'),
+    sph([-15.0, -33.0, 6.0], 12.0, '2', blend=3.0),
+    sph([14.0, -34.0, 5.0], 12.5, '2', blend=3.0),
+    sph([2.0, -32.0, 14.0], 11.0, '2', blend=3.0),
+    sph([-4.0, -52.0, -2.0], 10.0, '2', blend=3.0),
+    paint(sph([-6.0, -47.0, 10.0], 7.0), ['2'], 1),
+    paint(sph([10.0, -40.0, 12.0], 6.0), ['2'], 1),
+    paint(sph([-15.0, -28.0, 12.0], 5.0), ['2'], -1),
+    paint(sph([4.0, -27.0, 16.0], 5.0), ['2'], -1),
+])
+
 # ------------------------------------------------------------------ 表情泡
 # 正面看（yaw 0、pitch 0）的一个白泡，尾巴朝左下，泡里一个符号。原点是泡心，z 朝观众。
 
@@ -742,9 +797,77 @@ put('body-signpost', '路牌：一根木桩，两块指路的木牌（不写字�
     box([-2.6, -15.0, 0], [3.4, 1.1, 0.4], '1', rot=[0, -30, 0]),
     {'octa': [6.6, -18.0, 1.0], 'r': 1.3, 'tall': 1.0, 'mat': '1'},
 ])
-# 靠墙放的：整件挪到 -z 格边，背贴墙面（配方再转出 -n/-w/-s/-e 四个朝向）
+
+
+def _reach(shapes):
+    """不带旋转的形体在 x、z 上伸到多远（估个大概，用来夹住放大倍数、算靠墙挪多少）。"""
+    xs, zs = [0.0], [0.0]
+    for t in shapes:
+        if t.get('op') in ('sub', 'paint') or 'rot' in t:
+            continue
+        for key, half in (('box', lambda t: (t['size'][0], t['size'][2])), ('cylinder', lambda t: (t['r'], t['r'])),
+                          ('sphere', lambda t: (t['r'], t['r'])), ('ellipsoid', lambda t: (t['r'][0], t['r'][2])),
+                          ('torus', lambda t: (t['R'] + t['r'], t['R'] + t['r'])), ('octa', lambda t: (t['r'], t['r']))):
+            if key in t:
+                hx, hz = half(t)
+                xs += [abs(t[key][0]) + hx]
+                zs += [t[key][2] - hz, t[key][2] + hz]
+        if 'capsule' in t:
+            r = t['r'][0] if isinstance(t['r'], list) else t['r']
+            for q in t['capsule']:
+                xs.append(abs(q[0]) + r)
+                zs += [q[2] - r, q[2] + r]
+    return max(xs), min(zs), max(zs)
+
+
+def grow(shapes, k, kh, lim=C - 2.0):
+    """家具放大（#529）：占地放大 k 倍、高度 kh 倍（从地面量），按格子夹住不出格。转过的形体大小按 k 等比放。"""
+    rx, z0, z1 = _reach(shapes)
+    k = min(k, lim / max(rx, -z0, z1))
+    out = []
+    for t in json.loads(json.dumps(shapes)):
+        turned = 'rot' in t
+        for key in ('box', 'sphere', 'ellipsoid', 'cylinder', 'torus', 'octa'):
+            if key in t:
+                c = t[key]
+                t[key] = [c[0] * k, G + (c[1] - G) * kh, c[2] * k]
+        if 'capsule' in t:
+            t['capsule'] = [[q[0] * k, G + (q[1] - G) * kh, q[2] * k] for q in t['capsule']]
+            t['r'] = [t['r'][0] * k, t['r'][1]] if isinstance(t['r'], list) else t['r'] * k
+        if 'box' in t:
+            t['size'] = [x * k for x in t['size']] if turned else [t['size'][0] * k, t['size'][1] * kh, t['size'][2] * k]
+        if 'cylinder' in t:
+            t['r'] *= k
+            t['h'] *= k if turned else kh
+        if 'sphere' in t:
+            r = t.pop('r')
+            c = t.pop('sphere')
+            t['ellipsoid'], t['r'] = c, [r * k, r * kh, r * k]
+        elif 'ellipsoid' in t:
+            t['r'] = [x * k for x in t['r']] if turned else [t['r'][0] * k, t['r'][1] * kh, t['r'][2] * k]
+        if 'torus' in t:
+            t['R'] *= k
+        if 'octa' in t:
+            t['r'] *= k
+        out.append(t)
+    return out, k
+
+
+# 家具放大（#529，方案第 5 节）：单格家具占格 55–75%，小件 30–40%，高度最多放大一成多。按格子夹住，不出格。
+GROW = {
+    'body-table': (1.375, 1.05), 'body-stool': (1.5, 1.2), 'body-barrel': (1.4, 1.2), 'body-crate': (1.35, 1.15),
+    'body-chest': (1.38, 1.05), 'body-keg': (1.3, 1.3), 'body-anvil': (1.3, 1.05), 'body-forge': (1.2, 1.05),
+    'body-altar': (1.25, 1.0), 'body-shelf': (1.15, 1.0), 'body-well': (1.45, 1.05), 'body-flowerbed': (1.2, 1.0),
+    'body-rocks': (1.3, 1.1), 'body-logs': (1.4, 1.1), 'body-cart': (1.25, 1.05),
+}
+grown = {}
+for name, (k, kh) in GROW.items():
+    m = -_reach(parts[name]['shapes'])[1]
+    parts[name]['shapes'], grown[name] = grow(parts[name]['shapes'], k, kh)
+    grown[name] = (grown[name] - 1) * m
+# 靠墙放的：整件挪到 -z 格边，背贴墙面（配方再转出 -n/-w/-s/-e 四个朝向）；放大后背往后伸了多少就少挪多少
 for name, dz in {'body-keg': 10.0 - T, 'body-chest': 11.0 - T, 'body-forge': 3.8 - T, 'body-altar': 5.0 - T, 'body-shelf': 1.0 - T}.items():
-    parts[name]['shapes'] = back(parts[name]['shapes'], dz)
+    parts[name]['shapes'] = back(parts[name]['shapes'], dz - grown.get(name, 0.0))
     parts[name]['note'] = parts[name]['note'].replace('（靠 -z）', '') + '。背贴本格北墙（墙厚以内）'
 
 with open(os.devnull, 'w'):
