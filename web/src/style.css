@@ -2338,7 +2338,9 @@ button.sk-member:hover { background: var(--panel-2); }
 @keyframes sk-rise { 0% { transform: rotate(-90deg); opacity: 0; } 50% { transform: rotate(-30deg); opacity: 1; } 75% { transform: rotate(6deg); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .sk-rise { animation: none; } }
 /* 小镇分层地图（#534 之后）：底色同外圈的暖暗紫；白天和傍晚换图时新的一遍淡入 */
-.board-frame.sk-town { background: var(--town-void); }
+.board-frame.sk-town,
+.stage > .board-frame.sk-town,
+.sk-town > .board-scroll { background: var(--town-void); }
 .sk-xfade { animation: sk-xfade 2s linear both; }
 @keyframes sk-xfade { from { opacity: 0; } to { opacity: 1; } }
 /* 小镇动效（美术 #532）：两帧来回换、炉子冒烟四帧、人站着起伏一像素 */

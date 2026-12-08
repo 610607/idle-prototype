@@ -14,7 +14,7 @@ import { Diamond, EnemyPiece, Px } from './IsoPieces';
 import { clearRect, dev, fitZoom, stepZoom, useMapGestures, useMapPad, useMapZoom, zoomLevels } from './mapview';
 import { reducedMotion } from './Fx';
 import { emote } from './emotes';
-import { Floor, fringesAt, isoXY, occluders, ringDim, ringOf, terrainProp, TownGround, townItems, townLights, TownShadows, TownTop, type Paint } from './townLayers';
+import { Floor, fringesAt, occluders, ringDim, ringGone, ringOf, ringRoads, terrainProp, VoidDefs, TownGround, townItems, townLights, TownShadows, TownTop, type Paint } from './townLayers';
 
 /** 白天和傍晚的图叠化多久（毫秒，美术 #530）。 */
 const DUSK_MS = 2000;
@@ -314,39 +314,26 @@ export function SkirmishBoard({
   const ring: [number, number, number][] = [];
   for (let y = -B; y < sk.h + B; y++) for (let x = -B; x < sk.w + B; x++) if (ringOf(sk, x, y)) ring.push([x, y, ringOf(sk, x, y)]);
   ring.sort((a, b) => a[0] + a[1] - (b[0] + b[1]) || a[0] - b[0]);
-  const wild = layered ? slab({ base: 'slab-wild' }) : null;
+  const roads = layered ? ringRoads(sk).road : new Map<string, string>();
   // 屋外的地面（外圈是草）：给毛边看邻格用
   const groundAt = (x: number, y: number): string | undefined => {
     if (x < -B || y < -B || x >= sk.w + B || y >= sk.h + B) return undefined;
-    if (x < 0 || y < 0 || x >= sk.w || y >= sk.h) return 'floor-grass';
+    if (x < 0 || y < 0 || x >= sk.w || y >= sk.h) return roads.get(`${x},${y}`) ?? 'floor-grass';
     const c = y * sk.w + x;
     return sk.room?.[c] ? undefined : sk.floor?.[c];
   };
   const glide = reducedMotion() ? undefined : `transform ${STEP_MS}ms linear`;
-  /** 分层地图的地面一遍：外圈和图里的石板、地板、毛边，按 (x + y, x) 从后往前。 */
+  /** 分层地图的地面一遍：外圈和图里的地板、毛边，按 (x + y, x) 从后往前。不垫石板（地图边不露石块侧面）。 */
   const floors = (p: Paint) => (
     <>
-      {ring.map(([x, y, r]) => {
-        const [cx, cy] = isoXY(x, y);
-        const s = slab({ base: 'slab-wild', dim: 1 - ringDim(r) });
-        return (
-          <g key={`r${x},${y}`}>
-            {s ? <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} /> : null}
-            <Floor id="floor-grass" x={x} y={y} dim={ringDim(r)} fringe={fringesAt(groundAt, x, y)} paint={p} />
-          </g>
-        );
-      })}
+      {ring.map(([x, y, r]) => ringGone(r, x, y, B) ? null : (
+        <Floor key={`r${x},${y}`} id={roads.get(`${x},${y}`) ?? 'floor-grass'} x={x} y={y} dim={ringDim(r, x, y, B)} fringe={fringesAt(groundAt, x, y)} paint={p} />
+      ))}
       {order.map((c) => {
         const fl = sk.floor?.[c];
         if (!fl || sk.ground[c] === 'wall') return null;
-        const [cx, cy] = iso(c);
         const [x, y] = [c % sk.w, Math.floor(c / sk.w)];
-        return (
-          <g key={c}>
-            {wild ? <Px url={wild.url} x={cx + wild.dx} y={cy + wild.dy} w={wild.w} h={wild.h} /> : null}
-            <Floor id={fl} x={x} y={y} fringe={fringesAt(groundAt, x, y)} paint={p} />
-          </g>
-        );
+        return <Floor key={c} id={fl} x={x} y={y} fringe={fringesAt(groundAt, x, y)} paint={p} />;
       })}
     </>
   );
@@ -363,6 +350,7 @@ export function SkirmishBoard({
             role="img"
             aria-label={t('errands.map.board')}
           >
+            {layered ? <VoidDefs /> : null}
             {old ? floors(old) : null}
             {layered ? <g className={old ? 'sk-xfade' : undefined}>{floors(paint)}</g> : null}
             {order.map((c) => {
@@ -396,7 +384,7 @@ export function SkirmishBoard({
                     )
                   ) : null}
                   {ov ? <Px url={ov.url} x={cx + ov.dx} y={cy + ov.dy} w={ov.w} h={ov.h} /> : null}
-                  {g === 'entrance' ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: at === null ? 3 : 1.5, dash: at === null ? undefined : 4 }} color={at === null ? '--hazard-lit' : '--hazard'} /> : null}
+                  {g === 'entrance' && !layered ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: at === null ? 3 : 1.5, dash: at === null ? undefined : 4 }} color={at === null ? '--hazard-lit' : '--hazard'} /> : null}
                   {areaAt(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--hazard-lit" opacity={areaAt(c) === 2 ? 0.6 : 0.22} /> : null}
                   {rooms?.has(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--rust" opacity={0.45} /> : null}
                   {target.has(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--hazard-lit" /> : null}
