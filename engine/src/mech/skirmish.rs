@@ -364,10 +364,13 @@ pub fn area_of(tags: &[(Tag, i32)]) -> i32 {
     let put = tags
         .iter()
         .flat_map(|&(t, _)| {
-            content().reactions.iter().filter_map(move |r| match &r.row {
-                crate::data::ReactionRow::Put(p) if p.on == t => Some(p.near),
-                _ => None,
-            })
+            content()
+                .reactions
+                .iter()
+                .filter_map(move |r| match &r.row {
+                    crate::data::ReactionRow::Put(p) if p.on == t => Some(p.near),
+                    _ => None,
+                })
         })
         .max()
         .unwrap_or(0);

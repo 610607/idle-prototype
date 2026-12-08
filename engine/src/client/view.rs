@@ -2106,7 +2106,9 @@ pub fn skirmish_view(
                 cell: m.cell,
                 label: g.label(m.cell),
                 until: m.until,
-                area: c.kit(&m.item).map_or(0, |k| crate::mech::skirmish::area_of(&k.puts)),
+                area: c
+                    .kit(&m.item)
+                    .map_or(0, |k| crate::mech::skirmish::area_of(&k.puts)),
             })
             .collect(),
         shells: sk
