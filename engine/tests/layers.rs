@@ -259,9 +259,6 @@ fn content_ids() -> std::collections::BTreeSet<String> {
     let mut out = std::collections::BTreeSet::new();
     for e in std::fs::read_dir(dir).unwrap() {
         let p = e.unwrap().path();
-        if p.file_name().unwrap() == "tasks.json" {
-            continue;
-        }
         let v: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
         walk(&v, &mut out);
@@ -280,11 +277,6 @@ fn mechanics_name_content_only_through_hooks() {
     files(&root.join("mech"), &mut fs);
     let mut bad = Vec::new();
     for f in fs {
-        // The apprentice task checks are a vocabulary of conditions ("archive" = something is in
-        // the archive), not content ids, even where the words coincide.
-        if f.file_name().unwrap() == "tasks.rs" {
-            continue;
-        }
         let text = std::fs::read_to_string(&f).unwrap();
         for (n, line) in body(&text).lines().enumerate() {
             if line.trim_start().starts_with("//") {

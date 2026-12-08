@@ -87,7 +87,6 @@ fn main() {
             let now = e.state.time;
             e.advance(now + 2 * 3600);
             h += 2;
-            textui::claim_tasks(&mut e);
             if h % 8 == 0 {
                 snapshot(&mut o, &mut e, &format!("seed {seed} h {h}"), &mut seen);
             }

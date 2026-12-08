@@ -67,19 +67,15 @@ pub fn new_game(seed: u64, now: i64, device: &str) -> GameState {
         time: now,
         next_id: 1,
         org: Org {
-            exp: 0,
             cycles: 0,
             carry: None,
             carried: None,
             rules,
             specials: vec![],
             sealed: vec![],
-            history: vec![],
-            earlier: None,
             archive: vec![],
             known_doctrines: vec![],
             codex: Default::default(),
-            tasks_done: vec![],
             med_line: Default::default(),
             departments: Default::default(),
             revealed: Default::default(),
@@ -190,35 +186,6 @@ pub fn start_map(state: &mut GameState, map: &str) -> Result<(), String> {
     // What the script gives at once (its opening hint).
     crate::mech::script::refresh(state);
     Ok(())
-}
-
-#[derive(Clone, Debug, Default, serde::Serialize)]
-pub struct CycleResults {
-    pub management: i64,
-    pub defense: i64,
-    pub exploration: i64,
-    pub total: i64,
-    pub lines: Vec<(String, i64)>,
-}
-
-pub fn cycle_results(state: &GameState) -> CycleResults {
-    use crate::mech::score::{self, Group};
-    let items = score::breakdown(state);
-    let lines = items
-        .iter()
-        .filter(|i| i.always)
-        .map(|i| (l10n::tr(i.key), i.value))
-        .collect();
-    let management = score::group_total(&items, Group::Management);
-    let defense = score::group_total(&items, Group::Defense);
-    let exploration = score::group_total(&items, Group::Exploration);
-    CycleResults {
-        management,
-        defense,
-        exploration,
-        total: management + defense + exploration,
-        lines,
-    }
 }
 
 /// 封存的东西里能出战的（定义上有“可出战”块：也能装配的人）回来时是一个人：按它的

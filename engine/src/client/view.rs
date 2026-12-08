@@ -5,13 +5,13 @@ use crate::client::refs::{self, Ref};
 use crate::data::board;
 use crate::data::refs::RefKind;
 use crate::data::sentence::When;
-use crate::data::{balance, content, Gambit, OrgPerks, Res, ResRole, Resources, Stat, Tag};
+use crate::data::{balance, content, Gambit, Res, ResRole, Resources, Stat, Tag};
 use crate::kernel::geom::Cell;
 use crate::mech::attrs::sourced_skills;
 use crate::mech::economy;
 use crate::mech::operative::{self, Derived, RARITY_NAMES};
 use crate::mech::query::{Built, Post};
-use crate::mech::sim::{self, CycleResults};
+
 use crate::mech::state::*;
 use crate::mech::world;
 use crate::t;
@@ -920,36 +920,10 @@ pub struct RuleView {
 }
 
 #[derive(Serialize)]
-pub struct PerkView {
-    pub level: u32,
-    pub text: String,
-    pub unlocked: bool,
-}
-
-/// A finished cycle: the saved summary and its climate's name.
-#[derive(Serialize)]
-pub struct HistoryView {
-    #[serde(flatten)]
-    pub summary: CycleSummary,
-    /// 引用：那一轮的局面修正。
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub modifier_ref: Option<Ref>,
-}
-
-#[derive(Serialize)]
 pub struct OrgView {
-    pub level: u32,
-    pub exp: i64,
-    pub next: Option<i64>,
     pub cycles: u32,
     #[serde(skip_serializing_if = "Gated::closed")]
     pub rules: Gated<Vec<RuleView>>,
-    #[serde(skip_serializing_if = "Gated::closed")]
-    pub perks: Gated<Vec<PerkView>>,
-    pub history: Vec<HistoryView>,
-    /// 并成一行的更早几轮（#246）。
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub earlier: Option<crate::mech::state::EarlierCycles>,
     pub sealed_slots: usize,
     /// 带走: who is marked to go into the next cycle, and the traits they keep.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -968,42 +942,6 @@ pub struct CarryView {
     pub traits: Vec<String>,
     /// 引用：带走的特质，和 `traits` 对齐。
     pub trait_refs: Vec<Ref>,
-}
-
-#[derive(Serialize)]
-pub struct TaskView {
-    pub id: String,
-    /// 引用：见习任务。
-    pub r#ref: Ref,
-    pub group: String,
-    pub desc: String,
-    pub reward: Resources,
-    pub done: bool,
-}
-
-#[derive(Serialize, Default)]
-pub struct TasksView {
-    pub open: Vec<TaskView>,
-    pub claimed: usize,
-    pub total: usize,
-}
-
-pub fn tasks_view(state: &GameState) -> TasksView {
-    TasksView {
-        open: crate::mech::tasks::open(state)
-            .into_iter()
-            .map(|t| TaskView {
-                id: t.id.clone(),
-                r#ref: refs::of(RefKind::Task, &t.id),
-                group: t.group.clone(),
-                desc: t.desc.clone(),
-                reward: t.reward.clone(),
-                done: crate::mech::tasks::done(state, t),
-            })
-            .collect(),
-        claimed: state.org.tasks_done.len(),
-        total: content().tasks.len(),
-    }
 }
 
 #[derive(Serialize)]
@@ -1310,15 +1248,10 @@ pub struct View {
     pub pending: Vec<PendingView>,
     pub events: Vec<EventView>,
     pub org: OrgView,
-    /// 本轮成果; absent while locked.
-    #[serde(skip_serializing_if = "Gated::closed")]
-    pub results: Gated<CycleResults>,
     #[serde(skip_serializing_if = "Gated::closed")]
     pub research: Gated<ResearchView>,
     #[serde(skip_serializing_if = "Gated::closed")]
     pub armory: Gated<Vec<ArmoryView>>,
-    #[serde(skip_serializing_if = "Gated::closed")]
-    pub tasks: Gated<TasksView>,
     #[serde(skip_serializing_if = "Gated::closed")]
     pub med_line: Gated<MedLineView>,
     /// Systems still locked (`mech::unlocks`); absent when everything is open.
@@ -2662,48 +2595,6 @@ fn terrain_name(t: &Tile) -> &'static str {
     }
 }
 
-/// What each organisation level unlocks, from `balance.org_perks` and the doctrines' levels.
-fn perks(level: u32) -> Vec<PerkView> {
-    let b = balance();
-    let p = &b.org_perks;
-    let mut out = Vec::new();
-    for l in 2..=b.org_levels.len() as u32 {
-        let at = |list: &[u32]| list.iter().filter(|&&x| x == l).count();
-        let mut row = |text: String| {
-            out.push(PerkView {
-                level: l,
-                text,
-                unlocked: level >= l,
-            })
-        };
-        if at(&p.squads) > 0 {
-            row(t!(
-                "view.perk.squads",
-                n = 1 + OrgPerks::count(&p.squads, l)
-            ));
-        }
-        if at(&p.sealed) > 0 {
-            row(t!("view.perk.sealed", n = at(&p.sealed)));
-        }
-        if at(&p.archive) > 0 {
-            row(t!("view.perk.archive", n = at(&p.archive)));
-        }
-        if p.start_bonus == l {
-            row(t!("view.perk.start_bonus", pct = p.start_bonus_bp / 100));
-        }
-        let doctrines: String = content()
-            .doctrines
-            .iter()
-            .filter(|d| d.level == l)
-            .map(|d| t!("view.perk.doctrine", name = d.name))
-            .collect();
-        if !doctrines.is_empty() {
-            row(t!("view.perk.doctrines", list = doctrines));
-        }
-    }
-    out
-}
-
 pub fn build(state: &GameState) -> View {
     use crate::data::unlocks::System;
     use crate::mech::unlocks;
@@ -2712,11 +2603,7 @@ pub fn build(state: &GameState) -> View {
     let b = balance();
     let cy = &state.cycle;
     let open = |s: System| unlocks::system_open(state, s);
-    let level = state.org.level();
     let org = OrgView {
-        level,
-        exp: state.org.exp,
-        next: b.org_levels.get(level as usize).copied(),
         cycles: state.org.cycles,
         rules: Gated::new(open(System::Rules), || {
             c.rules
@@ -2730,19 +2617,6 @@ pub fn build(state: &GameState) -> View {
                 })
                 .collect()
         }),
-        perks: Gated::new(open(System::OrgLevel), || perks(level)),
-        history: state
-            .org
-            .history
-            .iter()
-            .map(|h| HistoryView {
-                summary: h.clone(),
-                modifier_ref: c
-                    .modifier(&h.modifier)
-                    .map(|m| refs::of(RefKind::Modifier, &m.id)),
-            })
-            .collect(),
-        earlier: state.org.earlier.clone(),
         sealed_slots: crate::mech::stash::sealed_slots(state),
         carry: state.org.carry.as_ref().and_then(|p| {
             state.op(p.op)?;
@@ -2810,12 +2684,10 @@ pub fn build(state: &GameState) -> View {
             }],
             events,
             org,
-            results: Gated::new(open(System::Score), || sim::cycle_results(state)),
             research: Gated::new(open(System::Research) || open(System::Codex), || {
                 research_view(state)
             }),
             armory: Gated::new(open(System::Armory), || armory_view(state)),
-            tasks: Gated::new(open(System::Tasks), || tasks_view(state)),
             med_line: Gated::new(open(System::MedLine), || med_line_view(state)),
             locked: unlocks::locked_systems(state),
             next: next_view(state),
@@ -3159,12 +3031,10 @@ pub fn build(state: &GameState) -> View {
         pending,
         events,
         org,
-        results: Gated::new(open(System::Score), || sim::cycle_results(state)),
         research: Gated::new(open(System::Research) || open(System::Codex), || {
             research_view(state)
         }),
         armory: Gated::new(open(System::Armory), || armory_view(state)),
-        tasks: Gated::new(open(System::Tasks), || tasks_view(state)),
         med_line: Gated::new(open(System::MedLine), || med_line_view(state)),
         locked: unlocks::locked_systems(state),
         next: next_view(state),

@@ -72,7 +72,6 @@
   "recruit_stats": { "base": 35, "spread": 25, "per_rarity": 4, "min": 15, "max": 90 },
   "special_rarity": 3,
   "low_hp_survival_pct": 30,
-  "history_kept": 20,
   "events_kept": 200,
   "reports_kept": 40,
   "research_base": 10,
@@ -80,15 +79,6 @@
   "reroll_base": 80,
   "reroll_step": 60,
   "archive_slots": 1,
-  "score": { "tile": 4, "facility": 6, "stored_bp": 2000, "operative": 10, "item": 4, "doctrine": 8, "armory_level": 1, "armory_break": 10, "rift": 15, "core": 120, "stock_div": { "scrap": 50, "parts": 10, "intel": 20, "crystal": 5 } },
-  "org_levels": [0, 100, 250, 500, 900, 1400, 2000],
-  "org_perks": {
-    "squads": [2],
-    "archive": [3, 5],
-    "sealed": [5],
-    "start_bonus": 6,
-    "start_bonus_bp": 5000
-  },
   "goal_stall_secs": 60,
   "costs": { "claim_base": { "scrap": 10 }, "claim_mult_bp": 10200, "claim_ring_bp": [10000, 10000, 18000, 32400, 58320, 104976, 377914, 1360489], "build_mult_bp": 11500, "enclave_hq_bp": 1000, "enclave_gap_bp": 2500, "loot_level_bp": [10000, 10000, 18000, 32400, 58320, 104976, 188957, 340122], "output_level_bp": [10000, 10000, 18000, 32400, 58320, 104976, 188957, 340122], "storage_ring_bp": [10000, 10000, 18000, 32400, 58320, 104976, 377914, 1360489] },
   "former_bonus_bp": 2500,

@@ -17,7 +17,7 @@ export type ResRole = 'currency' | 'research' | 'healing' | 'rift' | 'potion';
 export type RefKind =
   | 'tag' | 'reaction' | 'facility' | 'kin' | 'enemy' | 'doctrine' | 'res'
   | 'op' | 'squad' | 'tile'
-  | 'equip' | 'trait' | 'skill' | 'class' | 'profession' | 'special' | 'rule' | 'task'
+  | 'equip' | 'trait' | 'skill' | 'class' | 'profession' | 'special' | 'rule'
   | 'armory' | 'modifier' | 'department' | 'unlock' | 'map' | 'mission' | 'rift'
   | 'word' | 'at' | 'family';
 
@@ -517,38 +517,12 @@ export interface GameEvent {
 }
 
 export interface OrgView {
-  level: number;
-  exp: number;
-  next: number | null;
   cycles: number;
   /** Absent while the rules system is locked. */
   rules?: { id: string; ref: Ref; desc_segs?: Seg[];  desc: string; on: boolean }[];
-  /** Absent while the organisation level is locked (`org_level`). */
-  perks?: { level: number; text: string; unlocked: boolean }[];
-  history: {
-    number: number;
-    modifier: string;
-    /** 引用：那一轮的局面修正。 */
-    modifier_ref?: Ref;
-    exp: number;
-    management: number;
-    defense: number;
-    exploration: number;
-    ended_at: number;
-  }[];
-  /** 并成一行的更早几轮（`history` 只留最近几轮）。 */
-  earlier?: { cycles: number; exp: number; management: number; defense: number; exploration: number; best_exp: number };
   sealed_slots: number;
   carry?: { op: number; op_ref: Ref;  traits: string[];  trait_refs: Ref[] };
   carried?: number;
-}
-
-export interface CycleResults {
-  management: number;
-  defense: number;
-  exploration: number;
-  total: number;
-  lines: [string, number][];
 }
 
 export interface View {
@@ -599,11 +573,8 @@ export interface View {
   pending: PendingView[];
   events: GameEvent[];
   org: OrgView;
-  /** 本轮成果; absent while `score` is locked. */
-  results?: CycleResults;
   research?: ResearchView;
   armory?: ArmoryView[];
-  tasks?: TasksView;
   /** 用药线 (absent while locked). */
   med_line?: MedLineView;
   /** Systems still locked (absent when everything is open: random-map games). */
@@ -657,7 +628,7 @@ export interface GoalWhy {
 export type UnlockSystem =
   | 'dispatch' | 'squad' | 'claim' | 'build' | 'garrison'
   | 'rules' | 'gambits' | 'equipment' | 'research' | 'tasks' | 'armory' | 'dial' | 'retire'
-  | 'medicine' | 'med_line' | 'score' | 'power' | 'org_level' | 'codex' | 'layout' | 'craft'
+  | 'medicine' | 'med_line' | 'power' | 'codex' | 'layout' | 'craft'
   | 'pause' | 'mailbox' | 'missions';
 
 export interface NextUnlock {
@@ -691,23 +662,6 @@ export interface Pace {
   get_up_secs: number;
   /** HP back per hour of the pace at home, in basis points of max (0: none). */
   rest_bp: number;
-}
-
-export interface TaskView {
-  /** 引用：见习任务。 */
-  ref: Ref;
-  desc_segs?: Seg[];
-  id: string;
-  group: string;
-  desc: string;
-  reward: Resources;
-  done: boolean;
-}
-
-export interface TasksView {
-  open: TaskView[];
-  claimed: number;
-  total: number;
 }
 
 export interface DoctrineView {
@@ -1140,7 +1094,6 @@ export interface Balance {
   contiguity_output_bp: number;
   former_bonus_bp: number;
   storage_cap: Resources;
-  org_perks: { archive: number[] };
   /** Members per squad. */
   squad_size: number;
 }
@@ -1186,7 +1139,6 @@ export type Command =
   | { cmd: 'lock'; op: number; locked: boolean }
   | { cmd: 'research' }
   | { cmd: 'reroll' }
-  | { cmd: 'claim_task'; task: string }
   | { cmd: 'pick_doctrine'; doctrine: string }
   | { cmd: 'archive'; doctrine: string; on: boolean }
   | { cmd: 'upgrade'; track: string }

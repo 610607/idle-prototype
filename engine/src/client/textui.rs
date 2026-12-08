@@ -123,7 +123,7 @@ pub fn reach(cmd: &Command) -> Reach {
         // 封存：菜单里不放。
         | Command::Seal { .. }
         | Command::Archive { .. } => Reach::Json,
-        Command::SetRule { .. } | Command::ClaimTask { .. } => Reach::Auto,
+        Command::SetRule { .. } => Reach::Auto,
     }
 }
 
@@ -216,9 +216,6 @@ pub fn samples() -> Vec<Command> {
         Command::Archive {
             doctrine: "react".into(),
             on: true,
-        },
-        Command::ClaimTask {
-            task: "claim".into(),
         },
         Command::Upgrade {
             track: "arms".into(),
@@ -470,26 +467,6 @@ pub fn setup(e: &mut Engine) {
             on: true,
         });
     }
-}
-
-/// Finished 见习任务 are free; both players claim them automatically.
-pub fn claim_tasks(e: &mut Engine) -> Vec<String> {
-    let _here = e.state.here();
-    let done: Vec<(String, String)> = e
-        .view()
-        .tasks
-        .open
-        .iter()
-        .filter(|t| t.done)
-        .map(|t| (t.id.clone(), t.r#ref.name.clone()))
-        .collect();
-    let mut out = vec![];
-    for (id, name) in done {
-        if e.command(&Command::ClaimTask { task: id }).is_ok() {
-            out.push(name);
-        }
-    }
-    out
 }
 
 fn op_name(v: &View, id: u32) -> String {
@@ -1236,38 +1213,9 @@ fn line(o: &mut String, s: String) {
     o.push('\n');
 }
 
-/// Organisation level, experience and what each level unlocks (the web's 总部 → 组织 panel).
-fn org(o: &mut String, v: &View) {
-    let g = &v.org;
-    line(
-        o,
-        match g.next {
-            Some(next) => t!("cli.org.title", level = g.level, exp = g.exp, next = next),
-            None => t!("cli.org.title_max", level = g.level, exp = g.exp),
-        },
-    );
-    for p in &g.perks {
-        line(
-            o,
-            t!(
-                if p.unlocked {
-                    "cli.org.perk_on"
-                } else {
-                    "cli.org.perk_off"
-                },
-                level = p.level,
-                text = p.text
-            ),
-        );
-    }
-}
-
 /// The rest of the web's 总部 page: rules, special operatives, sealed items, past cycles.
 fn hq(o: &mut String, v: &View) {
     let g = &v.org;
-    if v.shows(System::OrgLevel) {
-        org(o, v);
-    }
     if v.shows(System::Rules) {
         line(o, t!("cli.rules.title"));
     }
@@ -1287,41 +1235,6 @@ fn hq(o: &mut String, v: &View) {
         );
     }
     keep_lines(o, v);
-    if !g.history.is_empty() {
-        line(o, t!("cli.history.title"));
-        if let Some(e) = &g.earlier {
-            line(
-                o,
-                t!(
-                    "cli.history.earlier",
-                    n = e.cycles,
-                    exp = e.exp,
-                    m = e.management,
-                    d = e.defense,
-                    x = e.exploration,
-                    best = e.best_exp
-                ),
-            );
-        }
-        for h in &g.history {
-            let s = &h.summary;
-            line(
-                o,
-                t!(
-                    "cli.history.one",
-                    n = s.number,
-                    modifier = h
-                        .modifier_ref
-                        .as_ref()
-                        .map_or(s.modifier.as_str(), |r| r.name.as_str()),
-                    exp = s.exp,
-                    m = s.management,
-                    d = s.defense,
-                    x = s.exploration
-                ),
-            );
-        }
-    }
 }
 
 /// The 知识库: every doctrine researched so far; the archived ones start the next cycle held.
@@ -2012,43 +1925,6 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
                 + &crate::mech::cost::shortfall_reason(&v.resources, p)
                     .map(|reason| t!("cli.shortfall_suffix", reason = reason))
                     .unwrap_or_default(),
-        );
-    }
-    if v.results.is_open() {
-        line(
-            &mut o,
-            t!(
-                "cli.board.score",
-                total = v.results.total,
-                m = v.results.management,
-                d = v.results.defense,
-                x = v.results.exploration
-            ),
-        );
-        if !v.results.lines.is_empty() {
-            let l: Vec<String> = v
-                .results
-                .lines
-                .iter()
-                .map(|(k, n)| format!("{k}{n}"))
-                .collect();
-            line(
-                &mut o,
-                t!(
-                    "cli.board.score_lines",
-                    lines = l.join(&t!("cli.sep.comma"))
-                ),
-            );
-        }
-    }
-    let g = &v.org;
-    if v.shows(System::OrgLevel) {
-        line(
-            &mut o,
-            match g.next {
-                Some(next) => t!("cli.board.org", level = g.level, exp = g.exp, next = next),
-                None => t!("cli.board.org_max", level = g.level, exp = g.exp),
-            },
         );
     }
     line(&mut o, t!("cli.board.map"));
@@ -4443,11 +4319,10 @@ fn summary_text(e: &mut Engine) -> String {
         .map(|&r| format!("{}={}", r.id(), v.resources[r]))
         .collect();
     format!(
-        "h={} owned={} ring={} exp={} ops={} doctrines={} reactions={} lit={} {} [{}]",
+        "h={} owned={} ring={} ops={} doctrines={} reactions={} lit={} {} [{}]",
         hour(e, &v),
         v.tiles.iter().filter(|x| x.owned).count(),
         st.max_ring,
-        v.results.total,
         v.operatives.len(),
         held.len(),
         e.state.cycle.reactions.values().sum::<u32>(),
@@ -4493,7 +4368,6 @@ mod tests {
         let mut e = new_game(1);
         let mut kinds = std::collections::BTreeSet::new();
         for turn in 0..10 {
-            claim_tasks(&mut e);
             let since = e.state.time - MAX_WAIT * 3600;
             let text = board(&mut e, since, &opts) + &info(&mut e);
             let items = menu(&mut e, &opts);

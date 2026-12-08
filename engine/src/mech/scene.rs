@@ -39,10 +39,6 @@ pub fn build(def: &SceneDef, now: i64, device: &str) -> Result<GameState, String
     let start = now - def.run().max(0);
     let mut s = sim::new_game(h.seed, start - def.elapsed().max(0), device);
     s.debug = true;
-    // Org experience decides how many squads and what start bonus the cycle opens with.
-    if let Some(x) = def.patch.org_exp {
-        s.org.exp = x;
-    }
     if let Some(n) = def.patch.cycles {
         s.org.cycles = n;
     }
@@ -116,9 +112,6 @@ pub(crate) fn active(state: &GameState) -> Result<(), String> {
 /// 把一张改动清单做到局面上（场景和调试命令共用），按字段在 `Patch` 里写的顺序。
 pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
     state.debug = true;
-    if let Some(x) = p.org_exp {
-        state.org.exp = x;
-    }
     if let Some(n) = p.cycles {
         state.org.cycles = n;
     }
@@ -700,7 +693,6 @@ pub fn export(state: &GameState) -> SceneDef {
     h.map = cy.map.clone();
     h.elapsed_secs = Some((state.time - cy.started_at).max(0));
     let p = &mut d.patch;
-    p.org_exp = Some(state.org.exp);
     p.cycles = (state.org.cycles > 0).then_some(state.org.cycles);
     if let Some(s) = &cy.script {
         p.script = s.fired.last().cloned();

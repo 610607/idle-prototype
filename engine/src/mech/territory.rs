@@ -160,11 +160,10 @@ pub fn claim(state: &mut GameState, tile: Cell) -> ActResult {
     // A new ring brings its doctrines into the research pool.
     let deepest = crate::mech::pressure::research_level(&state.cycle);
     if deepest > deepest_before {
-        let level = state.org.level();
         let n = content()
             .doctrines
             .iter()
-            .filter(|d| d.level <= level && d.ring > deepest_before && d.ring <= deepest)
+            .filter(|d| d.ring > deepest_before && d.ring <= deepest)
             .count();
         if n > 0 {
             state.event(

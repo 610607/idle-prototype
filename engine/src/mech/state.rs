@@ -64,7 +64,8 @@ pub struct Unlocks {
 /// 80: wardenship is gone; a tile cleared for claiming carries the `cleared` plot mark (#453).
 /// 81: no district trust or policies (#453).
 /// 82: no districts; tiles all stand in the map container (#453).
-pub const SAVE_VERSION: u32 = 82;
+/// 83: no apprentice tasks, cycle score, cycle history or organisation level (#453).
+pub const SAVE_VERSION: u32 = 83;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1038,72 +1039,15 @@ pub struct Parcel {
     pub resources: Resources,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct CycleSummary {
-    pub number: u32,
-    pub modifier: String,
-    pub exp: i64,
-    pub management: i64,
-    pub defense: i64,
-    pub exploration: i64,
-    pub ended_at: i64,
-}
-
-/// 并成一行的更早几轮（#246）：轮数、各项分数的合计，和组织经验最多的那一轮得了多少。
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct EarlierCycles {
-    pub cycles: u32,
-    pub exp: i64,
-    pub management: i64,
-    pub defense: i64,
-    pub exploration: i64,
-    pub best_exp: i64,
-}
-
-impl EarlierCycles {
-    pub fn add(&mut self, s: &CycleSummary) {
-        self.best_exp = if self.cycles == 0 {
-            s.exp
-        } else {
-            self.best_exp.max(s.exp)
-        };
-        self.cycles += 1;
-        self.exp += s.exp;
-        self.management += s.management;
-        self.defense += s.defense;
-        self.exploration += s.exploration;
-    }
-}
-
-impl Org {
-    /// 记下一轮的总结；超过 `kept` 轮的最早几轮并进 [`Org::earlier`]。
-    pub fn record(&mut self, s: CycleSummary, kept: usize) {
-        self.history.push(s);
-        if self.history.len() > kept {
-            let n = self.history.len() - kept;
-            let e = self.earlier.get_or_insert_with(Default::default);
-            for old in self.history.drain(..n) {
-                e.add(&old);
-            }
-        }
-    }
-}
-
 /// Persists across cycles.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Org {
-    pub exp: i64,
     pub cycles: u32,
     pub rules: BTreeMap<String, bool>,
     /// Special operatives recruited (kept across cycles).
     pub specials: Vec<SealedSpecial>,
     /// Equipment kept in sealed storage.
     pub sealed: Vec<String>,
-    /// 最近几轮的总结（`balance.json` 的 `history_kept`），更早的并进 [`Org::earlier`]。
-    pub history: Vec<CycleSummary>,
-    /// 并掉的更早几轮：轮数、各项合计和最好的一轮（#246）。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub earlier: Option<EarlierCycles>,
     /// 知识库: doctrines filed to start every cycle already held.
     #[serde(default)]
     pub archive: Vec<String>,
@@ -1113,9 +1057,6 @@ pub struct Org {
     /// Reaction codex: total times each reaction went off, across cycles.
     #[serde(default)]
     pub codex: BTreeMap<String, u32>,
-    /// 见习任务 whose reward has been claimed.
-    #[serde(default)]
-    pub tasks_done: Vec<String>,
     /// 用药线 settings (the rule itself is `rules[RULE_AUTO_MEDICATE]`).
     #[serde(default)]
     pub med_line: MedLine,
@@ -1133,17 +1074,6 @@ pub struct Org {
     /// The operative carried out of the last cycle; every cycle starts with them in the squad.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub carried: Option<SealedSpecial>,
-}
-
-impl Org {
-    /// The organisation's level: how many of `balance.org_levels` its experience has reached.
-    pub fn level(&self) -> u32 {
-        crate::data::balance()
-            .org_levels
-            .iter()
-            .filter(|x| self.exp >= **x)
-            .count() as u32
-    }
 }
 
 /// `Org::carry`: the operative marked to be carried and the traits they keep.
@@ -1475,40 +1405,6 @@ mod tests {
     use super::*;
     use crate::kernel::save::{decode, encode, Envelope};
     use crate::mech::sim;
-
-    #[test]
-    fn old_cycles_fold_into_one_line() {
-        let mut org = sim::new_game(7, 1_000_000, "test").org;
-        let one = |n: u32| CycleSummary {
-            number: n,
-            modifier: String::new(),
-            exp: n as i64 * 10,
-            management: 1,
-            defense: 2,
-            exploration: 3,
-            ended_at: n as i64,
-        };
-        for n in 1..=25 {
-            org.record(one(n), 20);
-        }
-        assert_eq!(org.history.len(), 20);
-        assert_eq!(org.history[0].number, 6);
-        assert_eq!(
-            org.earlier,
-            Some(EarlierCycles {
-                cycles: 5,
-                exp: 150,
-                management: 5,
-                defense: 10,
-                exploration: 15,
-                best_exp: 50,
-            })
-        );
-        // 没到上限时不并。
-        let mut fresh = sim::new_game(7, 1_000_000, "test").org;
-        fresh.record(one(1), 20);
-        assert_eq!(fresh.earlier, None);
-    }
 
     #[test]
     fn round_trip_keeps_state_and_future() {

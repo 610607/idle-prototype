@@ -3,7 +3,7 @@
 //! set of rule changes that multiply once they close a loop through the reaction table. Reactions
 //! that go off light up the codex; a few doctrines can be filed in the 知识库 to start every cycle.
 
-use crate::data::{balance, content, DoctrineDef, OrgPerks, Res, ResRole};
+use crate::data::{balance, content, DoctrineDef, Res, ResRole};
 
 use crate::mech::battle::report::BattleReport;
 use crate::mech::state::*;
@@ -68,42 +68,33 @@ pub fn research_cost(state: &GameState) -> i64 {
     b.research_base + b.research_step * state.cycle.research_count as i64
 }
 
-pub fn archive_slots(state: &GameState) -> usize {
-    let level = state.org.level();
-    let b = balance();
-    b.archive_slots + OrgPerks::count(&b.org_perks.archive, level)
+pub fn archive_slots(_state: &GameState) -> usize {
+    balance().archive_slots
 }
 
 /// Doctrines that can still be drawn this cycle.
 pub fn pool(state: &GameState) -> Vec<&'static DoctrineDef> {
-    let level = state.org.level();
     let cy = &state.cycle;
     let ring = crate::mech::pressure::research_level(cy);
     content()
         .doctrines
         .iter()
-        .filter(|d| d.level <= level && d.ring <= ring)
+        .filter(|d| d.ring <= ring)
         .filter(|d| !cy.holds_doctrine(&d.id) && !cy.research_offers.contains(&d.id))
         .collect()
 }
 
-/// The next ring that adds doctrines to this cycle's pool, and how many (at the current
-/// organisation level).
+/// The next ring that adds doctrines to this cycle's pool, and how many.
 pub fn next_unlock(state: &GameState) -> Option<(i32, usize)> {
-    let level = state.org.level();
     let ring = crate::mech::pressure::research_level(&state.cycle);
     let c = content();
     let next = c
         .doctrines
         .iter()
-        .filter(|d| d.level <= level && d.ring > ring)
+        .filter(|d| d.ring > ring)
         .map(|d| d.ring)
         .min()?;
-    let n = c
-        .doctrines
-        .iter()
-        .filter(|d| d.level <= level && d.ring == next)
-        .count();
+    let n = c.doctrines.iter().filter(|d| d.ring == next).count();
     Some((next, n))
 }
 

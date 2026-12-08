@@ -14,7 +14,7 @@ import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, Section, shows, softDisab
 import { Gauge } from './Fx';
 import { useDistrictLens } from './Lens';
 import { setFloatsOn, useFloatsOn } from './Floats';
-import { Apprentice, HistorySection, HpBar, LogLine, NOW_ORDER, PENDING_ICON, NextUnlocks, SaveSection } from './Panels';
+import { HpBar, LogLine, NOW_ORDER, PENDING_ICON, NextUnlocks, SaveSection } from './Panels';
 import { holdNoticeSlot, noticeStore, onNoticePreempt, useLayer } from './layers';
 import { setToolsSlot } from './slot';
 import { usePrimaryShown } from './primary';
@@ -133,8 +133,6 @@ export function Pills() {
             </div>
             {game.offset ? <Chip tone="warn">{t('app.fast_forward', { h: Math.round(game.offset / 3600) })}</Chip> : null}
             {view.pace ? <LogLine /> : null}
-            {/* 本轮信息、记录、存档与调试（docs/design-v2-ui.md 十四：从总部挪来） */}
-            <HistorySection />
             {/* 设置：飘字开关，以后的音量、动画也放这里 */}
             <Section title={t('shell.menu.settings')} icon="rules">
               <label className="switch small">
@@ -258,12 +256,11 @@ function IdlePill() {
   const offers = r?.offers ?? [];
   // Ready to draw: the engine lists it only while the pool still has something to give.
   const draw = !!r && !offers.length && view.pending.some((p) => p.kind === 'research');
-  const tasks = view.tasks?.open.filter((x) => x.done) ?? [];
   const depts = view.departments.filter((d) => !d.founded && d.ready);
   // What the badge counts: everything here that one tap takes, and the summary of an absence until
   // the panel has shown it.
-  const n = (offers.length || draw ? 1 : 0) + tasks.length + depts.filter((d) => d.can_found).length + (away && !open ? 1 : 0);
-  const any = offers.length || draw || tasks.length || depts.length;
+  const n = (offers.length || draw ? 1 : 0) + depts.filter((d) => d.can_found).length + (away && !open ? 1 : 0);
+  const any = offers.length || draw || depts.length;
   const squads = view.squads.filter((s) => s.members.length);
   const label = n ? t('shell.idle.pill_has', { n }) : t('shell.idle.title');
   const rshRes = resWith('research');
@@ -335,13 +332,6 @@ function IdlePill() {
                     <Cost cost={{ [rshRes]: r.cost }} have={view.resources} />
                   </button>
                 ) : null}
-                {tasks.map((x) => (
-                  <button key={'t' + x.id} className="todo go" onClick={() => run({ cmd: 'claim_task', task: x.id }, t('panels.tasks.claimed', { name: x.ref.name }))} title={x.desc}>
-                    <Icon id="check" size={16} />
-                    <span className="ellipsis grow">{tn('now.task', { name: <RefChip r={x.ref ?? cardRef(g, `task.${x.id}`, view)} /> })}</span>
-                    <Cost cost={x.reward} />
-                  </button>
-                ))}
                 {depts.map((d) => (
                   <button key={'d' + d.id} className={'todo ' + (d.can_found ? 'go' : '')} {...softDisabled(!d.can_found, () => run({ cmd: 'found_department', department: d.id }, t('panels.dept.done', { name: d.ref.name })))} title={d.desc}>
                     <Icon id="org" size={16} />
@@ -353,8 +343,6 @@ function IdlePill() {
             ) : (
               <span className="faint small">{t('shell.idle.nothing')}</span>
             )}
-            {/* 见习任务（docs/design-v2-ui.md 十四：从总部挪来）：做完的在上面能直接领，这里列还在做的 */}
-            <Apprentice undone />
             <LogLine />
           </div>
         </>
@@ -396,7 +384,7 @@ function usePendingAct(): (p: PendingView) => void {
 }
 
 /** Everything waiting on the player, most urgent first: the engine's pending list, departments ready
- *  to found, finished tasks. The tutorial's line and the map's peek. */
+ *  to found. The tutorial's line and the map's peek. */
 function useTodos(): Todo[] {
   const { view, run } = useCtx();
   const g = useGlossary();
@@ -424,15 +412,6 @@ function useTodos(): Todo[] {
       cost: <Cost cost={d.cost} have={view.resources} />,
       disabled: !d.can_found,
       go: () => run({ cmd: 'found_department', department: d.id }, t('panels.dept.done', { name: d.ref.name })),
-    });
-  for (const x of view.tasks?.open.filter((x) => x.done) ?? [])
-    out.push({
-      key: 't' + x.id,
-      icon: 'check',
-      label: tn('now.task', { name: <RefChip r={x.ref ?? cardRef(g, `task.${x.id}`, view)} /> }),
-      title: t('now.task', { name: x.ref.name }),
-      tone: 'go',
-      go: () => run({ cmd: 'claim_task', task: x.id }, t('panels.tasks.claimed', { name: x.ref.name })),
     });
   // What can be done right now comes before what is still waiting on a stock.
   return out.sort((a, b) => Number(!!a.disabled) - Number(!!b.disabled));

@@ -1087,9 +1087,6 @@ pub struct DoctrineDef {
     pub name: String,
     pub icon: String,
     pub rarity: i32,
-    /// Organisation level at which the doctrine enters the research pool.
-    #[serde(default)]
-    pub level: u32,
     /// Ring the cycle must have reached (deepest tile owned) before it enters the pool.
     #[serde(default)]
     pub ring: i32,
@@ -1152,24 +1149,6 @@ pub struct ArmoryDef {
     pub breakthrough_bp: i32,
     /// Highest level in one cycle.
     pub max: i32,
-}
-
-/// 见习任务: a "do it once" task attached to one system, with a small reward.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct TaskDef {
-    pub id: String,
-    #[serde(default)]
-    pub group: String,
-    #[serde(default)]
-    pub name: String,
-    #[serde(default)]
-    pub desc: String,
-    /// When it is done (a condition read on the map, `data::condition`).
-    pub when: condition::Condition,
-    /// Shown once this task has been claimed.
-    #[serde(default)]
-    pub after: Option<String>,
-    pub reward: Resources,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -1368,8 +1347,6 @@ pub struct Balance {
     pub low_hp_survival_pct: i32,
     /// 事件日志最多留几条（最新的留下，#246）。
     pub events_kept: usize,
-    /// 往轮的总结留最近几轮的明细，更早的并成一行总计（`Org::earlier`，#246）。
-    pub history_kept: usize,
     /// 完整战报最多留几份（不进存档，能从局面重算，#246）。
     pub reports_kept: usize,
     /// Research: intel for the n-th draw of a cycle = base + step x n.
@@ -1382,15 +1359,9 @@ pub struct Balance {
     pub reroll_base: i64,
     #[serde(default = "default_reroll_step")]
     pub reroll_step: i64,
-    /// 知识库 slots at organisation level 1 (more from `org_perks.archive`).
+    /// 知识库 slots.
     #[serde(default = "default_archive_slots")]
     pub archive_slots: usize,
-    /// Cycle score weights for the other lines (成果, docs/prototype-v2.md).
-    #[serde(default)]
-    pub score: ScoreDef,
-    /// Organisation experience needed for each level (level 1 at the first entry).
-    pub org_levels: Vec<i64>,
-    pub org_perks: OrgPerks,
     /// 编排的当前目标开着多久还没做到算卡住（秒），条目自己没写 `goal.stall_secs` 时用这个
     /// （`mech::script::goal`）。
     pub goal_stall_secs: i64,
@@ -1473,25 +1444,6 @@ impl Balance {
     }
 }
 
-/// What each organisation level unlocks. A list gives +1 for every entry at or below the level
-/// (so `[3, 5]` is +1 from level 3 and +2 from level 5).
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct OrgPerks {
-    pub squads: Vec<u32>,
-    pub archive: Vec<u32>,
-    pub sealed: Vec<u32>,
-    /// From this level a cycle starts with extra materials, x10000 of the start amount.
-    pub start_bonus: u32,
-    pub start_bonus_bp: i64,
-}
-
-impl OrgPerks {
-    /// Entries of `list` at or below `level`.
-    pub fn count(list: &[u32], level: u32) -> usize {
-        list.iter().filter(|&&l| l <= level).count()
-    }
-}
-
 fn one_sec() -> i64 {
     1
 }
@@ -1515,52 +1467,6 @@ fn default_breakthrough_step_bp() -> i32 {
 }
 fn default_tile_danger_bp() -> [i32; 2] {
     [10_000, 10_000]
-}
-
-/// Points per unit of each cycle stat.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct ScoreDef {
-    /// Per owned tile (the HQ does not count).
-    pub tile: i64,
-    /// Per facility on an owned tile.
-    pub facility: i64,
-    /// 收在库房里的建筑按这个比例（万分比）算 `facility`。
-    pub stored_bp: i64,
-    /// Per operative on the roster.
-    pub operative: i64,
-    /// Per item held, equipped or in the stash.
-    pub item: i64,
-    /// Per doctrine learned this cycle.
-    pub doctrine: i64,
-    /// Per armory level (all tracks), and per breakthrough.
-    pub armory_level: i64,
-    pub armory_break: i64,
-    /// Per owned rift.
-    pub rift: i64,
-    /// For the sealed core.
-    pub core: i64,
-    /// Resources in stock: one point per this many of each (stock counts low); a resource left
-    /// out (zero) does not count.
-    pub stock_div: Resources,
-}
-
-impl Default for ScoreDef {
-    fn default() -> Self {
-        ScoreDef {
-            tile: 4,
-            facility: 6,
-            stored_bp: 2000,
-            operative: 10,
-            item: 4,
-            doctrine: 8,
-            armory_level: 1,
-            armory_break: 10,
-            rift: 15,
-            core: 120,
-            // No stock counts unless `balance.json` says how much of each makes a point.
-            stock_div: Resources::default(),
-        }
-    }
 }
 
 /// Two different tags meeting on one enemy (prototype, see docs/gameplay-exploration.md).
@@ -2202,7 +2108,6 @@ pub struct Content {
     pub reaction_index: ReactionIndex,
     pub doctrines: Vec<DoctrineDef>,
     pub armory: Vec<ArmoryDef>,
-    pub tasks: Vec<TaskDef>,
     /// 任务板（`missions.json`，#259）。
     pub missions: Vec<missions::MissionDef>,
     /// Fixed maps (`maps.json`).
@@ -2396,7 +2301,6 @@ const FILES: &[(&str, &str)] = &[
         "doctrines.json",
         include_str!("../../content/doctrines.json"),
     ),
-    ("tasks.json", include_str!("../../content/tasks.json")),
     ("missions.json", include_str!("../../content/missions.json")),
     (
         "armory_tracks.json",
@@ -2571,7 +2475,6 @@ fn load() -> Content {
     let reactions: Vec<ReactionDef> =
         serde_json::from_value(rows).unwrap_or_else(|e| panic!("content/reactions.json: {e}"));
     let doctrines: Vec<DoctrineDef> = parse("doctrines.json");
-    let tasks: Vec<TaskDef> = parse("tasks.json");
     let skirmishes: Vec<skirmish::SkirmishDef> = parse("skirmish.json");
     let terrains: Vec<skirmish::TerrainDef> = parse("terrains.json");
     let kits: Vec<skirmish::KitDef> = parse("kits.json");
@@ -2692,7 +2595,6 @@ fn load() -> Content {
         reactions,
         doctrines,
         armory,
-        tasks,
         missions,
         maps,
         skirmishes,
@@ -2758,15 +2660,10 @@ pub fn map_conditions(c: &Content) -> impl Iterator<Item = (String, &condition::
             .iter()
             .map(move |e| (format!("map {} script {}", m.id, e.id), &e.when))
     });
-    let tasks = c
-        .tasks
+    let missions = c
+        .missions
         .iter()
-        .map(|t| (format!("task {}", t.id), &t.when))
-        .chain(
-            c.missions
-                .iter()
-                .map(|m| (format!("mission {}", m.id), &m.when)),
-        );
+        .map(|m| (format!("mission {}", m.id), &m.when));
     let specials = c
         .specials
         .iter()
@@ -2775,7 +2672,7 @@ pub fn map_conditions(c: &Content) -> impl Iterator<Item = (String, &condition::
         .chain(profiles)
         .chain(departments)
         .chain(maps)
-        .chain(tasks)
+        .chain(missions)
         .chain(specials)
 }
 
@@ -2967,11 +2864,6 @@ fn localize(c: &mut Content) {
     for m in &mut c.missions {
         m.name = text("mission", &m.id, "name");
         m.desc = text("mission", &m.id, "desc");
-    }
-    for t in &mut c.tasks {
-        t.group = text("task", &t.id, "group");
-        t.name = text("task", &t.id, "name");
-        t.desc = text("task", &t.id, "desc");
     }
 }
 

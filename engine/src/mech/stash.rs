@@ -1,7 +1,7 @@
 //! 装备的得到（docs/design-v2-decouple.md 第 3 步）：出征掉落、编排赠送等各处拿到一件装备都走
 //! 这里。已经有的（在库里、在谁身上或封存了）拆成零件。第 8 步起穿戴和封存也在这里。
 
-use crate::data::{balance, OrgPerks};
+use crate::data::balance;
 use crate::kernel::geom::Cell;
 use crate::l10n;
 use crate::mech::state::{EventKind, GameState};
@@ -145,9 +145,8 @@ pub fn dismantle(state: &mut GameState, item: &str) -> ActResult {
 
 /// How many items can be sealed at once: the base slots plus the organisation perks reached.
 /// The seal command and the HQ view both read it.
-pub fn sealed_slots(state: &GameState) -> usize {
-    let b = balance();
-    b.sealed_slots + OrgPerks::count(&b.org_perks.sealed, state.org.level())
+pub fn sealed_slots(_state: &GameState) -> usize {
+    balance().sealed_slots
 }
 
 pub fn seal(state: &mut GameState, item: &str, on: bool) -> ActResult {

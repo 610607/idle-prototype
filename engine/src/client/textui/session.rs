@@ -14,7 +14,7 @@
 //! commands and auto-claimed tasks all land in it. [`replay`] rebuilds the final save from the seed
 //! and the journal; [`save_digest`] is the `save_sha` of final.json and [`view_digest`] its
 //! `view_sha`.
-use super::{board, claim_tasks, line, menu, run, setup, summary, Item, Options, DEVICE, T0};
+use super::{board, line, menu, run, setup, summary, Item, Options, DEVICE, T0};
 use crate::client::api::Engine;
 use crate::client::refs::{self, Seg};
 use crate::mech::intent::Command;
@@ -89,7 +89,6 @@ pub struct Entry {
 pub struct Summary {
     pub owned: usize,
     pub ring: i64,
-    pub score: i64,
     pub ops: usize,
     pub doctrines: usize,
     pub reactions: u64,
@@ -453,7 +452,6 @@ pub fn summarize(e: &mut Engine) -> Summary {
     Summary {
         owned: v.tiles.iter().filter(|x| x.owned).count(),
         ring: st.max_ring as i64,
-        score: v.results.total,
         ops: v.operatives.len(),
         doctrines: v.research.held.len(),
         reactions: e.state.cycle.reactions.values().map(|n| *n as u64).sum(),
@@ -512,7 +510,6 @@ pub fn create(dir: &Path, s: &Setup) -> Result<Observation, String> {
     let mut e = Engine::new(s.seed, T0, DEVICE);
     e.state.trace = Some(vec![]);
     setup(&mut e);
-    claim_tasks(&mut e);
     let journal = drain(&mut e);
     let m = Manifest {
         protocol: PROTOCOL,
@@ -626,7 +623,6 @@ pub fn act(dir: &Path, action: &Action) -> Result<Observation, String> {
     };
     if !last {
         s.e.advance(T0 + s.plan[i + 1] * HOUR);
-        claim_tasks(&mut s.e);
     }
     let journal = drain(&mut s.e);
 

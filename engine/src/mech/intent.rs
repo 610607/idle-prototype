@@ -94,10 +94,6 @@ pub enum Command {
         doctrine: String,
         on: bool,
     },
-    /// Claim the reward of a finished 见习任务.
-    ClaimTask {
-        task: String,
-    },
     /// Next step on a 军械 track: a level (scrap), or the breakthrough it waits for.
     Upgrade {
         track: String,
@@ -324,7 +320,6 @@ impl Command {
             | Command::Reroll
             | Command::PickDoctrine { .. }
             | Command::Archive { .. } => Some(System::Research),
-            Command::ClaimTask { .. } => Some(System::Tasks),
             Command::Upgrade { .. } => Some(System::Armory),
             Command::Heal { .. } | Command::HealAll { .. } => Some(System::Medicine),
             Command::SetMedLine { .. } => Some(System::MedLine),
