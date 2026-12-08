@@ -91,18 +91,6 @@ impl WasmEngine {
         self.inner.view_json()
     }
 
-    /// The view without waiting for a new forecast (#354, `Engine::view_json_quick`): it may carry
-    /// the last forecast and `tide_pending`; then call `tide_work` from frame to frame.
-    pub fn view_quick(&mut self) -> String {
-        self.inner.view_json_quick()
-    }
-
-    /// Play the pending forecast on by at most `secs` game seconds; true once it is done
-    /// (`Engine::tide_work`).
-    pub fn tide_work(&mut self, secs: f64) -> bool {
-        self.inner.tide_work(secs as i64)
-    }
-
     pub fn report(&self, id: u32) -> String {
         self.inner.report_json(id)
     }

@@ -17,7 +17,7 @@ use crate::mech::doctrine;
 use crate::mech::economy;
 use crate::mech::operative::{self, Origin};
 use crate::mech::state::{GameState, Phase, Squad};
-use crate::mech::{defense, script, sim, unlocks};
+use crate::mech::{script, sim, unlocks};
 use crate::{t, txt};
 use std::collections::BTreeMap;
 
@@ -66,28 +66,6 @@ pub fn build(def: &SceneDef, now: i64, device: &str) -> Result<GameState, String
         sim::advance(&mut s, now);
     }
     s.time = s.time.max(now);
-    if let Some(ss) = &h.surge_soon {
-        let i = tile_of("scene.surge_soon", &ss.tile)?;
-        if crate::mech::world::surge_source(&s.cycle, i).is_none() {
-            return Err(step(
-                "scene.surge_soon",
-                board::label(i),
-                t!("err.debug.no_surge"),
-            ));
-        }
-        let at = defense::next_surge_after(&s.cycle.pace(), s.cycle.paused_secs, i, s.time);
-        if at == i64::MAX {
-            return Err(step(
-                "scene.surge_soon",
-                board::label(i),
-                t!("err.debug.no_surge"),
-            ));
-        }
-        let to = at - ss.secs.max(1);
-        if to > s.time {
-            sim::advance(&mut s, to);
-        }
-    }
     Ok(s)
 }
 

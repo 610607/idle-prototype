@@ -47,8 +47,6 @@ pub enum MatterKind {
     Candidate,
     /// 街区信任够了，可以定政策（挂在这个街区自己的第一格上）。
     Policy,
-    /// 预报里下一次来潮会打下这一格（`View::tide`）。
-    Defend,
     /// 研究：挑一条条令，或情报够研究一次。
     Research,
     /// 教学关：仓库里的装备没人带。
@@ -58,12 +56,11 @@ pub enum MatterKind {
 }
 
 impl MatterKind {
-    pub const ALL: [MatterKind; 8] = [
+    pub const ALL: [MatterKind; 7] = [
         MatterKind::Alert,
         MatterKind::Claim,
         MatterKind::Candidate,
         MatterKind::Policy,
-        MatterKind::Defend,
         MatterKind::Research,
         MatterKind::Equip,
         MatterKind::Idle,
@@ -75,7 +72,6 @@ impl MatterKind {
             MatterKind::Claim => "claim",
             MatterKind::Candidate => "candidate",
             MatterKind::Policy => "policy",
-            MatterKind::Defend => "defend",
             MatterKind::Research => "research",
             MatterKind::Equip => "equip",
             MatterKind::Idle => "idle",
@@ -95,7 +91,6 @@ impl MatterKind {
     pub fn fold(self) -> Option<&'static str> {
         match self {
             MatterKind::Alert => Some("alert_more"),
-            MatterKind::Defend => Some("defend_more"),
             _ => None,
         }
     }
@@ -107,7 +102,6 @@ impl MatterKind {
             MatterKind::Claim => "check",
             MatterKind::Candidate => "candidate",
             MatterKind::Policy => "policy",
-            MatterKind::Defend => "surge",
             MatterKind::Research => "trait-book",
             MatterKind::Equip => "equip",
             // 借用工人职业的图标；停工要一张自己的图（docs/design-v2-ui.md 第十二节）。
@@ -117,7 +111,7 @@ impl MatterKind {
 
     pub fn level(self) -> Level {
         match self {
-            MatterKind::Alert | MatterKind::Defend => Level::Urgent,
+            MatterKind::Alert => Level::Urgent,
             MatterKind::Idle => Level::Warn,
             MatterKind::Claim
             | MatterKind::Candidate
@@ -134,7 +128,6 @@ impl MatterKind {
             MatterKind::Claim => Some(System::Claim),
             MatterKind::Candidate => Some(System::Hire),
             MatterKind::Policy => Some(System::Policy),
-            MatterKind::Defend => Some(System::Garrison),
             MatterKind::Research => Some(System::Research),
             MatterKind::Equip => Some(System::Equipment),
             MatterKind::Idle => Some(System::Build),

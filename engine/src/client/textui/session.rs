@@ -340,7 +340,7 @@ pub fn save_digest(save: &str) -> String {
 }
 
 /// The `view_sha` of final.json: hash of the plain view, before presentation segments are added,
-/// without the fields derived from the tide forecast (`View::for_digest`).
+/// with the defence fields made afresh (`View::for_digest`).
 pub fn view_digest(e: &mut Engine) -> String {
     let mut v = e.view();
     v.for_digest(&e.state);
@@ -803,7 +803,6 @@ impl Session {
         } else {
             T0 + self.plan[i - 1] * HOUR
         };
-        let _ = self.e.tide();
         let mut text = crate::l10n::with_refs(|| board(&mut self.e, since, &self.opts));
         let read_text = |state, text: String| {
             if crate::l10n::has_marks(&text) {

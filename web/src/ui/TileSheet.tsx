@@ -4,7 +4,7 @@ import { Icon } from '../icons';
 import { board, xy } from '../board';
 import { resWith } from '../resources';
 import type { Command, DefendRowView, Dial, DryRun, GarrisonOption, MusterView, TileView, View } from '../types';
-import { Cost, DIAL_NAMES, DryRunView, fastPace, fmtIn, Section, shows, softDisabled, TagIO, useCtx } from './common';
+import { Cost, DIAL_NAMES, DryRunView, Section, shows, softDisabled, TagIO, useCtx } from './common';
 import {
   cardRef,
   CarryIO,
@@ -85,7 +85,7 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
         {t.owned && t.district !== undefined && !t.alert && shows(view, 'district') ? <ZoneBlock t={t} /> : null}
         {defense ? (
           <DefenseBlock t={t} />
-        ) : t.surge_direction || (t.border && t.owned && !t.alert) ? (
+        ) : t.border && t.owned && !t.alert ? (
           <Section title={tr('tile.defense.title')} icon="garrison" tone="hazard">
             <MusterLine t={t} />
           </Section>
@@ -209,7 +209,7 @@ function MattersBlock({ t }: { t: TileView }) {
 }
 
 function Status({ t }: { t: TileView }) {
-  const { view, now } = useCtx();
+  const { view } = useCtx();
   const g = useGlossary();
   const items: [string, ReactNode, string?][] = [];
   if (view.bounds) {
@@ -237,21 +237,6 @@ function Status({ t }: { t: TileView }) {
       }),
     ]);
   }
-  // 预报里这一格有真打的一场就读那一场；预报里没有这一格（超出预报的时长，或来潮还没解锁）时按排期算。
-  const forecast = view.tide.filter((e) => e.tile === t.i);
-  const attack = forecast.find((e) => !e.skipped);
-  if (attack)
-    items.push([
-      tr('tile.status.next_surge'),
-      tn('tile.status.next_surge_value', { in: fmtIn(attack.t - now), from: <TileLink r={attack.source_ref} tile={attack.source} /> }),
-      'word.surge',
-    ]);
-  else if (t.next_surge !== undefined && !forecast.length)
-    items.push([
-      tr('tile.status.next_surge'),
-      tn('tile.status.next_surge_value', { in: fmtIn(t.next_surge - now), from: <TileLink tile={t.surge_source ?? 0} /> }),
-      'word.surge',
-    ]);
   // 站在这一格上的小队（世界地图，#447）。
   const here = view.squads.filter((q) => q.at === t.i && q.members.length).map((q) => q.id);
   if (here.length)
@@ -535,11 +520,10 @@ function AlertBlock({ t }: { t: TileView }) {
 }
 
 function DefenseBlock({ t }: { t: TileView }) {
-  const { game, view, run, open, now } = useCtx();
+  const { game, view, run, open } = useCtx();
   const g = useGlossary();
   const [opts, setOpts] = useState<GarrisonOption[] | null>(null);
   const current = t.garrison !== undefined ? view.operatives.find((o) => o.id === t.garrison) : undefined;
-  const tide = view.tide.filter((e) => e.tile === t.i);
   const load = () => setOpts(game.garrisonOptions(t.i));
   return (
     <Section
@@ -548,21 +532,6 @@ function DefenseBlock({ t }: { t: TileView }) {
       tone="hazard"
       hint={current ? tn('tile.defense.held_by', { name: <RefChip r={t.garrison_ref ?? opRef(view, current.id)} /> }) : tr('tile.defense.none')}
     >
-      {tide.length ? (
-        <div className="row wrap small" style={{ gap: 6, marginBottom: 8 }}>
-          <span className="muted">
-            {fastPace(view) && view.pace
-              ? tr('tile.defense.tide_min', { m: Math.round(view.pace.tide_horizon / 60), s: Math.max(0, tide[0]!.t - now) })
-              : tr('tile.defense.tide', { h: game.balance.tide_horizon / 3600 })}
-          </span>
-          {tide.map((e, k) => (
-            <span key={k} className={'chip ' + (e.skipped ? '' : e.held ? 'good' : 'bad')} style={e.skipped ? { color: 'var(--ink-3)' } : undefined}>
-              <Icon id="wave" size={12} />
-              {e.skipped ? tr('panels.tide.skipped') : e.held ? tr('tile.defense.tide_held') : tr('tile.defense.tide_lost', { wave: e.lost_wave ?? '?' })}
-            </span>
-          ))}
-        </div>
-      ) : null}
       <MusterLine t={t} />
       {!opts ? (
         <Button onClick={load}>
@@ -634,20 +603,11 @@ const MUSTER_GROUPS = [
 function MusterLine({ t }: { t: TileView }) {
   const { view } = useCtx();
   const g = useGlossary();
-  // 预报里这一格有真打的一场：写从哪边入场，名单是那一场开战时的；没有就按现在的局面（告急的格子没有）。
-  const direction = t.surge_direction;
-  const attack = direction ? view.tide.find((e) => e.tile === t.i && !e.skipped) : undefined;
-  if (!attack && (!t.owned || t.alert)) return null;
+  // 按现在的局面（告急的格子没有）。
+  if (!t.owned || t.alert) return null;
   const muster = t.muster ?? [];
   return (
     <div className="muster" style={{ marginBottom: 8 }}>
-      {direction && attack ? (
-        <div className="row surge-entry small">
-          <span className="muted">{tr('tile.defense.entry')}</span>
-          <span>{tr(`tile.defense.entry.${direction}`)}</span>
-          <TileLink r={attack.source_ref} tile={attack.source} />
-        </div>
-      ) : null}
       <Term id="at.defend">
         <span className="small muted">{tr('tile.defense.muster')}</span>
       </Term>
@@ -671,7 +631,7 @@ function MusterLine({ t }: { t: TileView }) {
           );
         })
       ) : (
-        <div className="small faint">{tr(attack ? 'tile.defense.muster_none' : 'tile.defense.muster_none_now')}</div>
+        <div className="small faint">{tr('tile.defense.muster_none_now')}</div>
       )}
     </div>
   );

@@ -415,7 +415,7 @@ function usePendingAct(): (p: PendingView) => void {
       if (it) run({ cmd: 'equip', op: p.op, item: it.id }, t('sheets.equip.equipped', { item: it.ref.name }));
       else open({ kind: 'op', op: p.op }, true);
     }
-    else if (p.kind === 'alert_more' || p.kind === 'defend_more') open({ kind: 'tide' }, true);
+    else if (p.kind === 'alert_more' && p.tiles?.length) flyToTile(p.tiles[0]!);
     else if (p.tile !== undefined) flyToTile(p.tile);
   };
 }
@@ -481,9 +481,7 @@ function useTodos(): Todo[] {
 function blockRank(p: PendingView): number | null {
   switch (p.kind) {
     case 'alert':
-    case 'defend':
     case 'alert_more':
-    case 'defend_more':
       return 0;
     case 'policy':
       return 3;
@@ -1263,7 +1261,7 @@ function Peek({ id }: { id: NavId }) {
 
 function findTodoKey(m: MatterView, tileIdx: number, view: View, todos: Todo[]): string | null {
   if (m.pending !== undefined && todos.some((x) => x.key === 'p' + m.pending)) return 'p' + m.pending;
-  if (m.kind === 'alert' || m.kind === 'defend') {
+  if (m.kind === 'alert') {
     const fold = view.pending.findIndex((p) => p.kind === `${m.kind}_more` && p.tiles?.includes(tileIdx));
     if (fold >= 0 && todos.some((x) => x.key === 'p' + fold)) return 'p' + fold;
   }

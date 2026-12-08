@@ -5,8 +5,8 @@
 //
 // It writes deterministic saves with the engine example `web_fixtures`, serves the app with vite,
 // freezes the clock, and in a desktop and a phone viewport opens every tab and every sheet (each
-// tile, operative, candidate, district, squad, battle report, surge preview of each owned tile
-// and the tide table). For each
+// tile, operative, candidate, district, squad, battle report, surge preview of each owned tile).
+// For each
 // screen it records the visible text and the title / aria-label / placeholder / alt attributes.
 // Opening sheets goes through `window.__idle`, which App sets in dev builds only.
 import { execFileSync } from 'node:child_process';
@@ -105,8 +105,6 @@ for (const name of ['early', 'mid', 'unclaimed']) {
         await dump(`${kind} ${id}`);
       }
     }
-    await page.evaluate(() => window.__idle.open({ kind: 'tide' }, true));
-    await dump('tide');
     await ctx.close();
   }
 }

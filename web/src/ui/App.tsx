@@ -14,7 +14,7 @@ import { LensBar, lensAvailable, useDistrictLensOn } from './Lens';
 import { DistrictsPanel, HQPanel, OutPanel } from './Panels';
 import { setLookingHome, SkirmishScreen, useLookingHome } from './Skirmish';
 import { ResearchPanel } from './Research';
-import { CandidateSheet, CharPage, DistrictSheet, OpSheet, SquadSheet, TideSheet } from './Sheets';
+import { CandidateSheet, CharPage, DistrictSheet, OpSheet, SquadSheet } from './Sheets';
 import { DebugLayer } from './Debug';
 import { ColumnNav, Dock, Overview, Pills, TaskFlash, useWide, type NavId } from './Shell';
 import { PickSheet, TeamPage } from './Team';
@@ -76,8 +76,6 @@ function sameSheet(a: Sheet, b: Sheet): boolean {
       return a.squad === (b as typeof a).squad;
     case 'pick':
       return a.squad === (b as typeof a).squad && a.replace === (b as typeof a).replace;
-    case 'tide':
-      return true;
     case 'report':
       return a.title === (b as typeof a).title;
   }
@@ -125,13 +123,6 @@ function celebrate(prev: View, next: View) {
     if (!prev.operatives.some((x) => x.id === o.id)) fx.emit({ kind: 'banner', text: t('fx.recruit', { name: o.ref.name }), sub: o.class_ref.name, icon: o.ref.icon ?? '', tone: 'good' });
 }
 
-/** 预测分片（#354）：一帧里最多算这么久，留出画面和输入的时间。 */
-const TIDE_FRAME_MS = 8;
-/** 每片大约算这么久；片数按耗时自调。 */
-const TIDE_PIECE_MS = 4;
-/** 第一片推进的游戏秒数。 */
-const TIDE_SLICE_START = 600;
-
 export function App({ game, onRestart }: { game: Game; onRestart: () => void }) {
   const [view, setView] = useState<View>(() => game.view());
   const [now, setNow] = useState(() => game.now());
@@ -152,54 +143,14 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   const viewRef = useRef(view);
   const workRef = useRef<HTMLDivElement>(null);
 
-  // 敌袭预测分几帧算（#354）：命令之后先用上一张预测画出来，新的在帧与帧之间算完再补一张视图。
-  const tideTimer = useRef<number | null>(null);
-  const tideFrame = useRef<number | null>(null);
-  const tideSecs = useRef(TIDE_SLICE_START);
-  const refreshRef = useRef<() => void>(() => {});
-  const pumpTide = useCallback(() => {
-    if (tideTimer.current !== null) return;
-    const slice = () => {
-      tideTimer.current = null;
-      const start = performance.now();
-      let done = false;
-      while (!done && performance.now() - start < TIDE_FRAME_MS) {
-        const s = performance.now();
-        done = game.tideWork(tideSecs.current);
-        const ms = performance.now() - s;
-        // 每片的游戏秒数按上一片的耗时调，让一片大约花 TIDE_PIECE_MS。
-        if (ms > 0.5) tideSecs.current = Math.max(60, Math.min(43200, Math.round((tideSecs.current * TIDE_PIECE_MS) / ms)));
-      }
-      if (done) refreshRef.current();
-      else tideTimer.current = window.setTimeout(slice, 0);
-    };
-    // 第一片等这一帧画出来再算：按下的结果先上屏。
-    if (tideFrame.current !== null) return;
-    tideFrame.current = window.requestAnimationFrame(() => {
-      tideFrame.current = null;
-      tideTimer.current = window.setTimeout(slice, 0);
-    });
-  }, [game]);
-  useEffect(
-    () => () => {
-      if (tideTimer.current !== null) window.clearTimeout(tideTimer.current);
-      if (tideFrame.current !== null) window.cancelAnimationFrame(tideFrame.current);
-      tideFrame.current = null;
-      tideTimer.current = null;
-    },
-    [game],
-  );
-
   const refresh = useCallback(() => {
-    const next = game.viewQuick();
-    if (next.tide_pending) pumpTide();
+    const next = game.view();
     // Another game loaded in place (a scene, an imported save): its recruits and unlocks are not news.
     if (sameGame(viewRef.current, next)) celebrate(viewRef.current, next);
     viewRef.current = next;
     setView(next);
     lastRefresh.current = Date.now();
-  }, [game, pumpTide]);
-  refreshRef.current = refresh;
+  }, [game]);
 
   // Clock: advance the engine every second; rebuild the view when something happened, or at the
   // map's redraw interval; save at its save interval.
@@ -560,7 +511,5 @@ function SheetHost({ sheet, onClose }: { sheet: Sheet; onClose: () => void }) {
       return <SquadSheet squad={sheet.squad} onClose={onClose} />;
     case 'pick':
       return <PickSheet squad={sheet.squad} replace={sheet.replace} onClose={onClose} />;
-    case 'tide':
-      return <TideSheet onClose={onClose} />;
   }
 }

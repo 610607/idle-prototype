@@ -29,12 +29,6 @@ pub struct Pace {
     /// 随机地图读 `balance.json` 的 `rest_bp`。0 是不回。只是兜底，免得没药又打不动的时候卡死。
     #[serde(default)]
     pub rest_bp: i64,
-    /// 每格多久来一次潮；0 是不来潮。
-    pub surge_interval: i64,
-    /// 来潮错开成几个时段（各格的相位是 `surge_interval / surge_slots` 的整数倍）。
-    pub surge_slots: i64,
-    /// 潮汐表往前算多久。
-    pub tide_horizon: i64,
 }
 
 impl Pace {
@@ -59,14 +53,11 @@ impl Pace {
         (self.trip_secs(0, battles, rounds) + travel).max(self.min_trip_secs)
     }
 
-    /// 自查：倍数要整除 3600，来潮要有时段。
+    /// 自查：倍数要整除 3600。
     pub fn check(&self, ctx: &str) -> Vec<String> {
         let mut errs = Vec::new();
         if self.output_mult <= 0 || 3600 % self.output_mult != 0 {
             errs.push(format!("{ctx}: output_mult must divide 3600"));
-        }
-        if self.surge_interval < 0 || (self.surge_interval > 0 && self.surge_slots <= 0) {
-            errs.push(format!("{ctx}: surges need slots"));
         }
         if !(0..=10_000).contains(&self.rest_bp) {
             errs.push(format!("{ctx}: rest_bp must be 0..=10000"));
@@ -262,10 +253,6 @@ pub struct ScriptEntry {
     /// Shows its hint line (and logs it) when it fires.
     #[serde(default)]
     pub hint: bool,
-    /// 提示许诺的结果：提示出现的那一刻照它说的去打，应当打出这些（[`Promise`]）。游戏里不读，
-    /// 标准走法重放时核对（`eval tutorial --check`）。
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub promise: Vec<Promise>,
     /// 目标（`mech::script::goal`）：这一条还没满足、它的 `after` 已经送过时，它是一个开着的
     /// 目标；开着的目标里表上最靠前的那个是“当前目标”，文字是 `map.<地图>.goal.<条目>`
     /// （`locales/<lang>/content.json`，目标不进事件日志）。没有这一块的条目不当目标。
@@ -286,70 +273,6 @@ pub struct Goal {
     pub tile: Option<Cell>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stall_secs: Option<i64>,
-}
-
-/// 一句提示（编排条目）或一个场景许诺的结果：出击打 `fight`，或在当前布防下试看 `surge`。
-/// 出击用第一支有人的小队，满血，可先换装、沿指定路线走。这一仗应当打赢（`won`）、我方至少
-/// 打出 `reactions` 次反应、至少 `kinds` 种、`reaction` 里的每一种至少一次、战报诊断是
-/// `diagnosis` 那一类。游戏规则不读它；
-/// 测试照着走一遍核对（`mech::promise`），许诺落空就失败。
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Promise {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub fight: Option<super::scene::TileRef>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub surge: Option<super::scene::TileRef>,
-    /// 出击时先经过的锚点，最后一个锚点是 `fight`。
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub via: Vec<super::scene::TileRef>,
-    /// 指定锚点要触发的路过反应（反应表 id）。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub pass: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub equip: Option<PromiseEquip>,
-    /// 先让一座随队的建筑顶替小队里这一职阶的人（建筑得已经能随队）。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub stand_in: Option<PromiseStandIn>,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub won: bool,
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
-    pub reactions: u32,
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
-    pub kinds: u32,
-    /// 反应表的 id。
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub reaction: Vec<String>,
-    /// `reaction` 里的每一种要碰在这个敌人（敌人 id）身上：提示说“核心盾一破就碰出锁定”，
-    /// 碰在别的敌人身上不算。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reaction_on: Option<String>,
-    /// 这一仗的战报诊断应当是这一类（`blocked`、`foe_reaction`、`unused`；提示里说“看诊断：
-    /// 护盾没人处理”时写 `blocked`）。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub diagnosis: Option<String>,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct PromiseEquip {
-    pub class: String,
-    pub item: String,
-    /// 这名队员应先于我方其他人行动。
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub first: bool,
-}
-
-/// 许诺里的“让塔顶替观测手”：`building` 是设施 id，`out` 是被顶替的职阶。
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct PromiseStandIn {
-    pub building: String,
-    pub out: String,
-}
-
-fn is_zero_u32(v: &u32) -> bool {
-    *v == 0
 }
 
 /// What a scripted entry gives (any combination).
@@ -396,10 +319,6 @@ pub struct Gift {
     /// A building (facility id) put in the depot, ready to be placed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub depot: Option<String>,
-    /// A 来潮 on this tile `secs` from now (`mech::script`); one that is not held comes again
-    /// `secs` later, until one is.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tide: Option<GiftTide>,
     /// 从这一刻起这张图的来潮读不读库存（`mech::pressure::reads_stock`，#263）：在地图设定
     /// （`MapDef::threat_reads_stock`）之上改一次，以后解锁远征时家切到“只打产出”就是这样切的。
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -412,14 +331,6 @@ pub struct Gift {
     /// `"reaction:pass_guard"`）：进 `Org::revealed`，以后照真名写。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reveal: Vec<String>,
-}
-
-/// A scripted 来潮: on `tile`, `secs` after the entry fires.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct GiftTide {
-    #[serde(deserialize_with = "super::unlocks::tile_ref")]
-    pub tile: Cell,
-    pub secs: i64,
 }
 
 /// A scripted candidate: a class, hired for nothing when `free`, straight into the first squad
@@ -676,17 +587,6 @@ impl MapDef {
             }
             if g.depot.as_ref().is_some_and(|f| c.facility(f).is_none()) {
                 errs.push(format!("{at}: unknown depot facility"));
-            }
-            if let Some(td) = &g.tide {
-                if self
-                    .tile(td.tile)
-                    .is_none_or(|d| d.terrain != MapTerrain::City)
-                {
-                    errs.push(format!("{at}: tide tile is not a city tile of the map"));
-                }
-                if td.secs < 1 {
-                    errs.push(format!("{at}: a tide needs a delay"));
-                }
             }
             if e.hint {
                 let key = hint_key(&self.id, &e.id);

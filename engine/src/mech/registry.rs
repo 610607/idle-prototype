@@ -6,7 +6,7 @@ use crate::mech::intent::Command;
 use crate::mech::state::GameState;
 use crate::mech::wiring::{ActResult, Beat, CommandFn, Rule, Wake};
 use crate::mech::{
-    armory, doctrine, economy, layout, ledger, medic, roster, script, sim, specials, squads, stash,
+    armory, doctrine, economy, layout, ledger, medic, roster, script, specials, squads, stash,
     tasks, territory, timed, travel, unlocks, zoning,
 };
 use crate::t;
@@ -41,20 +41,18 @@ pub const COMMANDS: &[CommandFn] = &[
 /// 这一刻里做完，它们写进账本的东西到下一刻的阶段 2 才被规章看到；最后按这一刻的局面重记
 /// 产出速率（`RATE`）。
 pub const BEATS: &[Beat] = &[
-    SYNC,                 //    账本结账（订阅到点的时刻也停在这里）
-    medic::STAND_UP,      // 0. 倒下的人到点起身
-    sim::SURGE,           // 1. 来潮（按格子顺序，边境在这一刻固定），然后固定地图编排的来潮
-    economy::SETTLE,      // 2. 整点
-    sim::SELF_SUFFICIENT, //    整点：防线自给计时
-    medic::REST,          //    整点：休养
-    RULES_BEAT,           // 3. 规章（账本阶段 2：交易）
-    PUBLISH,              //    账本阶段 3：发布
-    specials::ARRIVE,     //    特别队员
-    travel::WALK,         //    世界地图上走的小队走进下一格
-    timed::EVERY,         // 4. 每隔多久的句式（时钟事件）
-    unlocks::REFRESH,     //    解锁
-    script::REFRESH,      //    编排
-    RATE,                 //    账本重记速率
+    SYNC,             //    账本结账（订阅到点的时刻也停在这里）
+    medic::STAND_UP,  // 0. 倒下的人到点起身
+    economy::SETTLE,  // 2. 整点
+    medic::REST,      //    整点：休养
+    RULES_BEAT,       // 3. 规章（账本阶段 2：交易）
+    PUBLISH,          //    账本阶段 3：发布
+    specials::ARRIVE, //    特别队员
+    travel::WALK,     //    世界地图上走的小队走进下一格
+    timed::EVERY,     // 4. 每隔多久的句式（时钟事件）
+    unlocks::REFRESH, //    解锁
+    script::REFRESH,  //    编排
+    RATE,             //    账本重记速率
 ];
 
 /// 规章，按这张表的顺序（优先级；同一刻里后面的看得到前面扣过的钱）。读余额的四条向账本

@@ -60,8 +60,8 @@ const GROUPS: &[(&str, &[&str])] = &[
     ("战斗支撑", &["medic", "doctrine", "routine"]),
     // 一场战斗的输入怎么拼、守城。
     ("战场", &["field", "defense"]),
-    // 出征：出击—返回的路线（补路、闭合、互斥、出发和回城）。
-    ("出征", &["routes", "skirmish"]),
+    // 出门：世界地图上走路、进小地图一仗一仗打。
+    ("出征", &["travel", "party", "skirmish"]),
     // 一局的进度：地图上的量（条件式怎么读，R5）、解锁、见习任务、固定地图的编排、特别队员。
     (
         "进度",
@@ -79,23 +79,22 @@ const GROUPS: &[(&str, &[&str])] = &[
         ],
     ),
     // 调试：场景搭局面、调试命令、战斗沙盘（docs/debug.md）。从新局开始搭，要用编排。
-    ("调试", &["scene", "sandbox", "debug", "promise"]),
+    ("调试", &["scene", "sandbox", "debug"]),
 ];
 
 /// 现有的往上引用（文件 → 被引用的文件），只许删不许加。每一条后面写的是这次被引用的东西和
 /// 方案里消掉它的那一步。
 const UPWARD: &[(&str, &str)] = &[];
 
-/// 客户端调了不算违规的地方：`Engine` 的入口本来就是“执行命令”“推进时钟”“取潮汐表”。
+/// 客户端调了不算违规的地方：`Engine` 的入口本来就是“执行命令”“推进时钟”。
 const CLIENT_ENTRY: &[(&str, &str, &str)] = &[
     ("src/client/api.rs", "command", "commands::apply"),
     ("src/client/api.rs", "advance", "sim::advance"),
-    ("src/client/api.rs", "tide", "sim::forecast"),
 ];
 
-/// 不改局面、但等于把规则跑一遍的机制层函数：战斗模拟、拼战斗、往后推演潮汐。预演组
+/// 不改局面、但等于把规则跑一遍的机制层函数：战斗模拟、拼战斗。预演组
 /// （`mech/preview.rs`）和 `field::surge` 是给客户端取结果的入口，不在这里。
-const RUNS: &[&str] = &["battle::simulate", "field::stage", "sim::forecast"];
+const RUNS: &[&str] = &["battle::simulate", "field::stage"];
 
 /// 客户端里直接跑规则的地方（文件、所在函数、调了什么），只许删不许加。后面写的是方案里搬走它
 /// 的那一步。

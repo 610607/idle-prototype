@@ -408,7 +408,7 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 |---|---|---|---|
 | `every_mech_file_is_in_a_group` | 机制层每个文件都在 `GROUPS` 里归了组，`GROUPS` 里没有不存在的文件 | — | — |
 | `mech_groups_only_reach_down` | 只许引用同组或更低组的文件（`crate::mech::x`、分组的 `use`、`crate::{mech::…}` 都算；测试模块、注释、字符串不算） | `UPWARD`（文件 → 被引用的文件） | 21 |
-| `client_runs_no_rules` | 客户端里不直接跑规则：不调会改局面的机制层函数（参数里有 `&mut GameState` 或 `&mut Cycle`，自动从源码认出来，现在 79 个）、不调战斗模拟和预测内核（`battle::simulate`、`field::preview`、`field::stage`、`sim::forecast`）、不复制整份局面（`state.clone()`）。`Engine` 的三个入口（执行命令、推进时钟、取敌袭预报）不算 | `CLIENT_RUNS`（文件、所在函数、调了什么） | 15 |
+| `client_runs_no_rules` | 客户端里不直接跑规则：不调会改局面的机制层函数（参数里有 `&mut GameState` 或 `&mut Cycle`，自动从源码认出来，现在 79 个）、不调战斗模拟和预测内核（`battle::simulate`、`field::preview`、`field::stage`）、不复制整份局面（`state.clone()`）。`Engine` 的两个入口（执行命令、推进时钟）不算（敌袭预报 #453 已删） | `CLIENT_RUNS`（文件、所在函数、调了什么） | 15 |
 | `census`（`#[ignore]`） | 打印上面“现状”里的数 | — | — |
 
 两张清单的规矩一样：**多一条就失败**（提示把计算放到更低的组或机制层，不要加清单）；**少一条也失败**（提示把那一行删掉）。所以清单只会越来越短，每一步的提交里都能看到它缩了几行。

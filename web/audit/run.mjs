@@ -749,9 +749,9 @@ async function walkScene(scene, vp) {
         surge: owned?.i ?? null,
       };
     });
-    for (const kind of ['op', 'squad', 'candidate', 'district', 'tide', 'report']) {
+    for (const kind of ['op', 'squad', 'candidate', 'district', 'report']) {
       const id = sheets[kind];
-      if (kind !== 'tide' && kind !== 'report' && id == null) continue;
+      if (kind !== 'report' && id == null) continue;
       job.label = `sheet:${kind}`;
       const okOpen = await page.evaluate(
         ([kind, s]) => {
@@ -760,8 +760,7 @@ async function walkScene(scene, vp) {
             const load = s.report != null ? () => h.game.report(s.report) : s.surge != null ? () => h.game.previewSurge(s.surge, undefined) : null;
             if (!load || !load()) return false;
             h.open({ kind: 'report', title: 'report', load }, true);
-          } else if (kind === 'tide') h.open({ kind: 'tide' }, true);
-          else h.open({ kind, [kind]: s[kind] }, true);
+          } else h.open({ kind, [kind]: s[kind] }, true);
           return true;
         },
         [kind, sheets],
