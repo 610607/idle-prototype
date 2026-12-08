@@ -67,6 +67,7 @@ fn tiled(base: &SkirmishDef, n: usize) -> SkirmishDef {
         mounts: Vec::new(),
         border: 0,
         edge_ix: Vec::new(),
+        obj_ix: Vec::new(),
         rows,
         groups,
     }

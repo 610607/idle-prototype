@@ -1010,8 +1010,55 @@ pub fn render(recipe: &Value, parts: &Parts, ramps: &Ramps) -> Result<Vec<Option
         Ok(None)
     };
 
-    // 2×2 采样：过半命中才算画上；颜色取多数。
     let (nf, mf) = (n_w as f64, m_h as f64);
+    // shadow: 地面高度（模型的 y）：不画东西本身，只出它落在这块地面上的影子，单色（墨线色）；
+    // 网页把这张半透明地垫在东西下面。东西底下被自己挡住的那块也算影子。
+    if let Some(gy) = num(recipe, "shadow") {
+        let ink_name = recipe.get("ink").and_then(Value::as_str).unwrap_or("ink");
+        let ink = ramps
+            .get(ink_name)
+            .ok_or_else(|| format!("{id}: 色板里没有 {ink_name}"))?
+            .cols[0];
+        let shaded = |cx: f64, cyy: f64| -> bool {
+            let o = to_obj([cx, cyy + oy, 40.0]);
+            if dir[1].abs() < 1e-9 {
+                return false;
+            }
+            let t = (gy - o[1]) / dir[1];
+            if t < 0.0 {
+                return false;
+            }
+            let p = [o[0] + dir[0] * t, gy, o[2] + dir[2] * t];
+            let mut s = 0.3;
+            let mut i = 0;
+            while i < 96 && s < 60.0 {
+                let h = scene.d(p[0] + l[0] * s, p[1] + l[1] * s, p[2] + l[2] * s);
+                if h < 0.02 {
+                    return true;
+                }
+                s += h.max(0.1);
+                i += 1;
+            }
+            false
+        };
+        let mut img = Vec::with_capacity(n_w * m_h);
+        for j in 0..m_h {
+            for i in 0..n_w {
+                let n = [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)]
+                    .iter()
+                    .filter(|(sx, sy)| {
+                        shaded(
+                            (i as f64 + sx - nf / 2.0) / zoom,
+                            (j as f64 + sy - mf / 2.0) / zoom,
+                        )
+                    })
+                    .count();
+                img.push((n >= 2).then_some(ink));
+            }
+        }
+        return Ok(img);
+    }
+    // 2×2 采样：过半命中才算画上；颜色取多数。
     let mut px: Vec<Option<Px>> = Vec::with_capacity(n_w * m_h);
     for j in 0..m_h {
         for i in 0..n_w {
@@ -1272,15 +1319,17 @@ impl Mood {
                 mix(c, to, sh)
             }
             Mood::Dusk => {
-                let sh = [0.5, 0.4, 0.22, 0.1, 0.12][tone];
-                let to = if tone >= 3 {
-                    [255.0, 214.0, 150.0]
-                } else if tone == 2 {
-                    [170.0, 96.0, 64.0]
-                } else {
-                    [70.0, 30.0, 36.0]
-                };
-                mix(c, to, sh)
+                // 傍晚：整体压暗，绿退下去；暗部往梅紫，亮部往橙（小镇傍晚版，#530）
+                let (to, sh, dim) = [
+                    ([40.0, 22.0, 52.0], 0.5, [0.58, 0.52, 0.72]),
+                    ([62.0, 34.0, 74.0], 0.45, [0.6, 0.54, 0.72]),
+                    ([96.0, 66.0, 116.0], 0.38, [0.6, 0.58, 0.76]),
+                    ([170.0, 120.0, 150.0], 0.3, [0.64, 0.62, 0.76]),
+                    ([230.0, 180.0, 160.0], 0.22, [0.7, 0.68, 0.78]),
+                ][tone];
+                let m = mix(c, to, sh);
+                let d = |x: u8, k: f64| (f64::from(x) * k + 0.5).floor() as u8;
+                [d(m[0], dim[0]), d(m[1], dim[1]), d(m[2], dim[2])]
             }
             Mood::Cold => mix(c, [40.0, 48.0, 80.0], [0.25, 0.2, 0.15, 0.1, 0.05][tone]),
             Mood::Toy => {
