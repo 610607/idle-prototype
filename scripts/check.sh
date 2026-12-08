@@ -1,13 +1,11 @@
 #!/bin/bash
-# 开合并请求前的检查。测试和评估工具用 fast 档编译，WebAssembly 用检查用的 wasm-check 档（engine/Cargo.toml）；
+# 开合并请求前的检查。测试用 fast 档编译，WebAssembly 用检查用的 wasm-check 档（engine/Cargo.toml）；
 # 编出来的 WebAssembly（web/src/engine/pkg/、web/src/art/pkg/）不进仓库（#391）：网页的检查前先编快档（wasm 一步）。
 # 每项打印“名字=退出码 (秒)”，最后一行 ALLDONE；有一项不是 0 就以 1 退出。
 #   scripts/check.sh          按改动挑（#214、#230）：和 origin/main 的分叉点比，加上没提交的改动，按 scripts/check_plan.mjs
 #                             里的表只跑相关的几步。引擎测试按模块挑（#310）：先把全部测试和实验程序做一遍类型检查
 #                             （cargo check，#412），再只编、只跑接口测试
-#                             （战斗报告逐字节、分层）和改动模块相关的测试；评估冻结（#390，设计者 2026-12-07）：
-#                             评估工具不跑测试、不跑评估，只在它自己或评估数据改动时和整套里编一遍（evalkit 一步）；
-#                             24 小时参考轨迹每日整套里只出读数；巡检只在网页读的
+#                             （战斗报告逐字节、分层）和改动模块相关的测试；巡检只在网页读的
 #                             东西变了时跑；检查脚本自身、自动检查配置和没登记的路径跑整套
 #   scripts/check.sh all      整套：全部步骤，引擎测试跑固定区的全部（快慢分区 #389，见 check_plan.mjs 的 FIXED_TESTS）
 #   scripts/check.sh engine   只查引擎层：格式、固定区的全部测试、评估工具编一遍（每天在 main 上跑一次兜底：
@@ -26,11 +24,11 @@ tests_sel=all
 built_mark=$(mktemp -u)
 case $mode in
   all)
-    steps="art pkg whitespace docs fmt tests evalkit wasm tsc audit-coverage audit"
+    steps="art pkg whitespace docs fmt tests wasm tsc audit-coverage audit"
     tests_sel=$(node scripts/check_plan.mjs --full 2>/dev/null | sed -n 4p)
     ;;
   engine)
-    steps="art pkg whitespace docs fmt tests evalkit"
+    steps="art pkg whitespace docs fmt tests"
     tests_sel=$(node scripts/check_plan.mjs --full 2>/dev/null | sed -n 4p)
     ;;
   web) steps="art pkg whitespace docs wasm tsc audit-coverage audit" ;;
@@ -84,7 +82,7 @@ if want wasm; then
 fi
 cd engine || exit 1
 want fmt && step fmt cargo fmt --check
-# 引擎的测试一条命令跑（--workspace --exclude evalkit：引擎和美术出图；评估工具冻结，#390）：分开按包跑，
+# 引擎的测试一条命令跑（--workspace：引擎和美术出图）：分开按包跑，
 # 几个包用的依赖选项不一样，引擎每换一步就要重编一遍。按改动挑的（tests_sel 不是 all，#310）：先把全部测试和实验程序
 # 做一遍类型检查（cargo check --all-targets，从零约 20 秒；编不过照样拦，#412），再只编、只跑挑出来的测试文件（test:）、
 # 包（pkg:）和库里改动模块的单元测试（lib:，按测试名前缀过滤）。没挑上的不编：从零全编要三四分钟。
@@ -97,9 +95,9 @@ sel_tests() {
       lib:*) filters+=("${x#lib:}") ;;
     esac
   done
-  cargo check --profile fast --workspace --exclude evalkit --all-targets || return
+  cargo check --profile fast --workspace --all-targets || return
   touch "$built_mark"
-  if [ ${#targs[@]} -gt 0 ]; then cargo test --profile fast --workspace --exclude evalkit "${targs[@]}" || return; fi
+  if [ ${#targs[@]} -gt 0 ]; then cargo test --profile fast --workspace "${targs[@]}" || return; fi
   for x in "${pkgs[@]}"; do cargo test --profile fast -p "$x" || return; done
   if [ ${#filters[@]} -gt 0 ]; then
     cargo test --profile fast -p idle_engine --lib -- "${filters[@]}" || return
@@ -108,13 +106,11 @@ sel_tests() {
 }
 if want tests; then
   if [ "$tests_sel" = all ]; then
-    step tests cargo test --profile fast --workspace --exclude evalkit
+    step tests cargo test --profile fast --workspace
   else
     step tests sel_tests
   fi
 fi
-# 评估工具冻结（#390）：只做类型检查（测试和实验程序），保证引擎改了接口它还编得过。
-want evalkit && step evalkit cargo check --profile fast -p evalkit --all-targets
 cd ../web || exit 1
 if want wasm; then
   wait "$wasm_pid"
@@ -141,7 +137,7 @@ fi
 # 用时封顶：预算是整套参考用时（CHECK_FULL_SECONDS，四核机器上约 450 秒）的一成。每种块有参考用时（spot_ref，#237）：
 # 放不进剩下预算的块不去试，跳到下一块（单场景巡检约 25 秒，一次大多只抽得到一块；随机走查 invariants 约 90 秒，
 # 抽查里不跑）；每块最多给参考用时的两倍（也不超过剩下的），超时的记“没跑完”、不算失败。测试和整套一样带
-# --workspace --exclude evalkit；抽到的测试先编好再计时（编的时间不计入预算，#412），一次最多编 CHECK_SPOT_BUILDS 块
+# --workspace；抽到的测试先编好再计时（编的时间不计入预算，#412），一次最多编 CHECK_SPOT_BUILDS 块
 # （默认 3）；库的单元测试从零编要一分多钟，这一次没编过就不抽。这一次没碰引擎、编出来的又比源码旧时不抽测试
 # （时间会全花在编译上），除非 CHECK_SPOT_BUILD=1（自动检查里设，#310；那里有 target 的缓存，编起来快）。引擎测试按模块挑过的，没挑上的测试文件和库的全部单元测试
 # 也进候选。抽到哪几块由种子定，失败时用打印的 CHECK_SEED=… 重跑同样的抽法。CHECK_SPOT=0 关掉；手选的 all、web、
@@ -154,8 +150,8 @@ if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
   fresh() {
     local bin src
     bin=$(find "$1" -maxdepth 1 -type f -name "$2" -printf '%T@\n' 2>/dev/null | sort -n | tail -1)
-    src=$(find ../engine/src ../engine/tests ../engine/content ../engine/scenes ../engine/evalkit ../engine/Cargo.toml ../engine/Cargo.lock ../locales \
-      -path ../engine/evalkit/target -prune -o -type f -printf '%T@\n' 2>/dev/null | sort -n | tail -1)
+    src=$(find ../engine/src ../engine/tests ../engine/content ../engine/scenes ../engine/Cargo.toml ../engine/Cargo.lock ../locales \
+      -type f -printf '%T@\n' 2>/dev/null | sort -n | tail -1)
     [ -n "$bin" ] && awk -v b="$bin" -v s="${src:-0}" 'BEGIN { exit !(b >= s) }'
   }
   if [ "$tests_sel" != all ] || ! want tests; then
@@ -206,7 +202,7 @@ if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
           spot_builds=$((spot_builds - 1))
           t0=$SECONDS
           case $c in
-            test:*) (cd ../engine && cargo test --profile fast --workspace --exclude evalkit --test "${c#test:}" --no-run) >"$log" 2>&1 ;;
+            test:*) (cd ../engine && cargo test --profile fast --workspace --test "${c#test:}" --no-run) >"$log" 2>&1 ;;
             pkg:*) (cd ../engine && cargo test --profile fast -p "${c#pkg:}" --no-run) >"$log" 2>&1 ;;
             lib) (cd ../engine && cargo test --profile fast -p idle_engine --lib --no-run) >"$log" 2>&1 ;;
           esac
@@ -227,7 +223,7 @@ if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
       [ $left -gt $(( ref * 2 )) ] && left=$(( ref * 2 ))
       t0=$SECONDS
       case $c in
-        test:*) (cd ../engine && timeout "$left" cargo test --profile fast --workspace --exclude evalkit --test "${c#test:}") >"$log" 2>&1 ;;
+        test:*) (cd ../engine && timeout "$left" cargo test --profile fast --workspace --test "${c#test:}") >"$log" 2>&1 ;;
         pkg:*) (cd ../engine && timeout "$left" cargo test --profile fast -p "${c#pkg:}") >"$log" 2>&1 ;;
         lib) (cd ../engine && timeout "$left" cargo test --profile fast -p idle_engine --lib -- $(for x in $fixed_sel; do [[ $x == lib:* ]] && echo "${x#lib:}"; done)) >"$log" 2>&1 ;;
         tsc) timeout "$left" npx tsc --noEmit -p . >"$log" 2>&1 ;;

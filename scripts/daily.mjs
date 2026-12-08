@@ -47,8 +47,8 @@ const STEP = {
     'cd engine && a=(); for t in golden layers smoke minigame bridge_letter events market npc_town rules_parts plots tactics i18n; do ' +
     '[ -f tests/$t.rs ] && a+=(--test $t); done; cargo test --profile fast --workspace --exclude evalkit "${a[@]}" && ' +
     'cargo test --profile fast -p artkit && cargo test --profile fast -p idle_engine --lib -- data::grammar:: kernel:: l10n:: mech::battle:: rules::',
-  // 评估工具冻结（#390）：只编一遍，保证编得过。
-  evalkit: 'cd engine && cargo test --profile fast -p evalkit --no-run',
+  // 旧评估工具 12-08 删了（#453）；二分检出更早的提交时还在，照旧编一遍。
+  evalkit: 'cd engine && if [ -d evalkit ]; then cargo test --profile fast -p evalkit --no-run; fi',
   wasm: 'cd web && npm run -s wasm:check',
   tsc: 'cd web && npx tsc --noEmit -p .',
   'audit-coverage': 'cd web && node audit/coverage_test.mjs',

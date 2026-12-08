@@ -21,12 +21,10 @@ wasm-bindgen = { version = "=0.2.130", optional = true }
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 mimalloc = { version = "0.1", default-features = false }
 
-# `evalkit/` 是评估工具（参考机器人、量的局、评估程序）。评估冻结（#390，设计者 2026-12-07）：它不在默认成员里，
-# 在 engine/ 下直接 `cargo test` 不跑它；要用就带 `-p evalkit`。`scripts/check.sh` 只在它自己改动时和整套里编一遍。
 # `artkit/` 是美术出图（立体像素渲染），和引擎无关，不在默认成员里（在 engine/ 下直接 `cargo test` 不跑它）；
-# `scripts/check.sh` 跑的是 `cargo test --workspace --exclude evalkit`，包括它。
+# `scripts/check.sh` 跑的是 `cargo test --workspace`，包括它。
 [workspace]
-members = [".", "evalkit", "artkit"]
+members = [".", "artkit"]
 default-members = ["."]
 
 [profile.release]
