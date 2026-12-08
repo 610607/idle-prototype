@@ -1,15 +1,14 @@
-// 街区镜头 (docs/design-v2-ui.md §七 5、§八; design-v2-city.md 第 2 层): the map read as districts.
-// Buildings sink into flat seals so the ground and the seams show; each district keeps its paint
-// and gets a line where it meets another; the studs on the seams say which neighbours help or
-// hurt each other. What the lens is about (the district's 专精 and the city reactions in force)
-// is on the bar under the map, as tag and reaction plates that open their cards — the board itself
+// 建筑镜头 (docs/design-v2-ui.md §七 5、§八; design-v2-city.md 第 2 层): the map read as buildings.
+// Buildings sink into flat seals so the ground shows; the studs between neighbours say which help
+// or hurt each other. What the lens is about (the city reactions in force) is on the bar under the
+// map, as tag and reaction plates that open their cards — the board itself
 // carries no words. Switched from the map's key column; planning a route (行军镜头) wins over it.
 import { useSyncExternalStore } from 'react';
 import { t } from '../i18n';
 import { Icon } from '../icons';
-import type { DefendRowView, DistrictView, Glossary, TileView, View } from '../types';
+import type { DefendRowView, Glossary, TileView, View } from '../types';
 import { shows, useCtx } from './common';
-import { DefendGives, districtRef, ReactionChip, RefChip, TagChip, Term, TileLink, useGlossary } from './Term';
+import { DefendGives, ReactionChip, RefChip, Term, useGlossary } from './Term';
 import { Button } from './kit';
 
 // ---- the switch (this visit only: the map opens plain) ----
@@ -30,12 +29,12 @@ export function useDistrictLensOn(): boolean {
   );
 }
 
-/** The lens has something to show: buildings can stand, and a district holds ground of ours. */
+/** The lens has something to show: buildings can stand, and we hold ground. */
 export function lensAvailable(view: View): boolean {
-  return !!view.facilities && shows(view, 'build') && (view.districts ?? []).some((d) => d.owned > 0);
+  return !!view.facilities && shows(view, 'build') && view.tiles.some((x) => x.owned && x.terrain !== 'hq');
 }
 
-/** The district lens is on and nothing else has the map (a building being placed). */
+/** The building lens is on and nothing else has the map (a building being placed). */
 export function useDistrictLens(): boolean {
   const { view, placing } = useCtx();
   return useDistrictLensOn() && !placing && lensAvailable(view);
@@ -43,16 +42,16 @@ export function useDistrictLens(): boolean {
 
 /** The border tiles the building on tile `t` enters for at the next surge there (the engine's
  *  `TileView.holds`, each tile once: a building over the cap, stopped, or next to a tile on alert
- *  is left out). The district lens outlines them on the board while that building is picked. */
+ *  is left out). The lens outlines them on the board while that building is picked. */
 export function heldTiles(t: TileView | undefined): number[] {
   return [...new Set((t?.holds ?? []).map((h) => h.tile))];
 }
 
-/** City reactions in force in a district: each row once, counted by the places it holds (a pair
+/** City reactions in force on these tiles: each row once, counted by the places it holds (a pair
  *  of neighbours counts once, not once per side). */
-export function districtRows(g: Glossary, d: DistrictView): { id: string; term: string; name: string; n: number }[] {
+export function cityRows(g: Glossary, tiles: number[]): { id: string; term: string; name: string; n: number }[] {
   const out = new Map<string, { id: string; term: string; name: string; places: Set<string> }>();
-  for (const tile of d.tiles) {
+  for (const tile of tiles) {
     const info = g.tiles.find((x) => x.tile === tile);
     for (const r of info?.active ?? []) {
       const place = r.tile !== undefined ? `${Math.min(tile, r.tile)}:${Math.max(tile, r.tile)}` : `${tile}`;
@@ -64,27 +63,13 @@ export function districtRows(g: Glossary, d: DistrictView): { id: string; term: 
   return [...out.values()].map((e) => ({ id: e.id, term: e.term, name: e.name, n: e.places.size }));
 }
 
-/** A district's paint as a small square (the same paint as its ground on the map). */
-function Swatch({ d }: { d: DistrictView }) {
-  const { game } = useCtx();
-  const hex = game.content.district_colors[d.color]?.rgb ?? 'var(--hazard)';
-  return <i className="lens-swatch" style={{ background: hex }} aria-hidden />;
-}
-
-/** One district: its 专精 (the category tags its buildings stack up, as plates with the count) and
- *  the city reactions in force there. */
-function DistrictLine({ d }: { d: DistrictView }) {
+/** The city reactions in force on these tiles, as plates. */
+function RowsLine({ tiles }: { tiles: number[] }) {
   const g = useGlossary();
-  const rows = districtRows(g, d);
-  const spec = (d.specialty ?? []).filter((s) => s.count > 0);
+  const rows = cityRows(g, tiles);
   return (
-    <div className="lens-line">
-      <div className="row wrap lens-chips">
-        {spec.length ? spec.map((s) => <TagChip key={s.id} r={s.ref} tag={s.id} n={s.count} />) : <span className="tiny muted">{t('lens.no_spec')}</span>}
-      </div>
-      <div className="row wrap lens-chips">
-        {rows.length ? rows.map((r) => <ReactionChip key={r.id} term={r.term} name={r.name} n={r.n} />) : <span className="tiny muted">{t('lens.no_rx')}</span>}
-      </div>
+    <div className="row wrap lens-chips">
+      {rows.length ? rows.map((r) => <ReactionChip key={r.id} term={r.term} name={r.name} n={r.n} />) : <span className="tiny muted">{t('lens.no_rx')}</span>}
     </div>
   );
 }
@@ -107,20 +92,19 @@ function BuildingLine({ x }: { x: TileView }) {
   );
 }
 
-/** The bar under the map while the lens is on: the district of the tile picked (a tap on the map
- *  picks), or every district of ours to pick from. */
+/** The bar under the map while the lens is on: the building on the tile picked (a tap on the map
+ *  picks) and the reactions there, or those over all our ground. */
 export function LensBar() {
-  const { view, selectedTile, selectTile, open } = useCtx();
+  const { view, selectedTile, selectTile } = useCtx();
   const tile = selectedTile !== null ? view.tiles[selectedTile] : undefined;
-  const d = tile?.district !== undefined ? view.districts.find((x) => x.id === tile.district) : undefined;
-  const ours = view.districts.filter((x) => x.owned > 0);
+  const picked = tile?.owned ? tile : undefined;
+  const ours = view.tiles.filter((x) => x.owned).map((x) => x.i);
   return (
     <div className="plan-bar lens-bar" data-layer="bar" role="region" aria-label={t('lens.region')}>
       <div className="plan-head">
-        {d ? <Swatch d={d} /> : <Icon id="tile-city" />}
-        <b className="grow ellipsis">{d ? d.ref.name : t('lens.title')}</b>
-        {d ? <span className="plan-tag">{t(d.formal ? 'lens.formal' : 'lens.edge')}</span> : null}
-        {d ? (
+        <Icon id="tile-city" />
+        <b className="grow ellipsis">{picked ? picked.ref.name : t('lens.title')}</b>
+        {picked ? (
           <button className="bar-squad" onClick={() => selectTile(null)}>
             {t('lens.all')}
           </button>
@@ -130,31 +114,8 @@ export function LensBar() {
         </Button>
       </div>
       <div className="plan-body">
-        {d ? (
-          <>
-            {tile?.owned ? <BuildingLine x={tile} /> : null}
-            <DistrictLine d={d} />
-            <div className="row" style={{ justifyContent: 'flex-end' }}>
-              <Button small onClick={() => open({ kind: 'district', district: d.id })}>
-                {t('lens.open')}
-              </Button>
-            </div>
-          </>
-        ) : ours.length ? (
-          ours.map((x) => {
-            const first = x.tiles.find((i) => view.tiles[i]?.owned) ?? x.tiles[0];
-            return (
-              <div key={x.id} className="lens-item">
-                <div className="row wrap" style={{ gap: 6 }}>
-                  <RefChip r={districtRef(view, x.id)} />
-                  {first !== undefined ? <TileLink tile={first} /> : null}
-                  {x.formal ? null : <span className="tiny muted">{t('lens.edge')}</span>}
-                </div>
-                <DistrictLine d={x} />
-              </div>
-            );
-          })
-        ) : null}
+        {picked ? <BuildingLine x={picked} /> : null}
+        <RowsLine tiles={picked ? [picked.i] : ours} />
       </div>
     </div>
   );

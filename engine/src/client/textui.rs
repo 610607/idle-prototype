@@ -70,7 +70,6 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::MoveBuilding { .. }
         | Command::AutoLayout { .. }
         | Command::PinBuilding { .. }
-        | Command::SetFormal { .. }
         | Command::Research
         | Command::Reroll
         | Command::PickDoctrine { .. }
@@ -115,10 +114,6 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::MissionShoot { .. } => Reach::Menu,
         Command::SetDial { .. }
         | Command::StoreBuilding { .. }
-        | Command::Zone { .. }
-        // Looks only (the district's colour): a player who cares writes it as JSON; the menu
-        // keeps to what changes the game.
-        | Command::PaintDistrict { .. }
         | Command::Retire { .. }
         | Command::SetGambits { .. }
 
@@ -165,20 +160,8 @@ pub fn samples() -> Vec<Command> {
             tile: 97,
             facility: Some("scrapyard".into()),
         },
-        Command::SetFormal {
-            district: 3,
-            on: true,
-        },
-        Command::Zone {
-            tile: 97,
-            district: 3,
-        },
-        Command::PaintDistrict {
-            district: 3,
-            color: 1,
-        },
         Command::MoveBuilding { from: 97, to: 98 },
-        Command::AutoLayout { district: 3 },
+        Command::AutoLayout,
         Command::PinBuilding { tile: 97, on: true },
         Command::StoreBuilding { tile: 97 },
         Command::UpgradeBuilding { tile: 97 },
@@ -367,15 +350,6 @@ fn build_cost_text(c: &crate::data::Resources) -> String {
         .map(|r| res_item(r, c[r]))
         .collect();
     parts.join(" ")
-}
-
-/// 街区主色的名字（色板里的编号，`content().district_colors`）。
-fn color_name(c: u16) -> String {
-    content()
-        .district_colors
-        .get(c as usize)
-        .map(|x| x.name.clone())
-        .unwrap_or_default()
 }
 
 fn tags(t: &[Tag]) -> String {
@@ -2017,6 +1991,9 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
             owned = v.tiles.iter().filter(|x| x.owned).count()
         ),
     );
+    if v.militia > 0 {
+        line(&mut o, t!("cli.board.militia", n = v.militia));
+    }
     if !v.depot_refs.is_empty() {
         let names: Vec<String> = v
             .depot_refs
@@ -2292,52 +2269,6 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
             );
         }
     }
-    line(&mut o, t!("cli.board.districts"));
-    for d in v.districts.iter().filter(|d| d.owned > 0) {
-        line(
-            &mut o,
-            t!(
-                "cli.board.district_quiet",
-                name = d.r#ref.name,
-                color = color_name(d.color),
-                owned = d.owned,
-                total = d.total,
-                militia = d.militia,
-                side = if d.formal {
-                    String::new()
-                } else {
-                    t!("cli.board.side_street")
-                }
-            ),
-        );
-        // 街区专精: per category, how many count and what the tier reached pays.
-        for sp in &d.specialty {
-            let pays = if sp.tier == 0 {
-                t!("cli.board.specialty_none")
-            } else {
-                t!(
-                    "cli.board.specialty_pays",
-                    tier = sp.tier,
-                    output = sp.output_bp / 100,
-                    militia = sp.militia_pct
-                )
-            };
-            let next = sp
-                .next
-                .map(|n| t!("cli.board.specialty_next", n = n))
-                .unwrap_or_default();
-            line(
-                &mut o,
-                t!(
-                    "cli.board.specialty",
-                    name = sp.r#ref.name,
-                    count = sp.count,
-                    pays = pays,
-                    next = next
-                ),
-            );
-        }
-    }
     let mut built: std::collections::BTreeMap<String, usize> = Default::default();
     for x in v
         .tiles
@@ -2490,15 +2421,6 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
             &mut o,
             t!("cli.board.holds", list = held.join(&t!("cli.sep.item"))),
         );
-    }
-    // The ones held back by the district's specialty, so the way forward is visible.
-    let held = v
-        .tiles
-        .iter()
-        .filter_map(|x| x.upgrade.as_ref()?.needs_tier)
-        .count();
-    if held > 0 {
-        line(&mut o, t!("cli.board.upgrade_held", n = held));
     }
     events(&mut o, &e.state, &v, since);
     if !v.pending.is_empty() {
@@ -2762,23 +2684,6 @@ fn info_text(e: &mut Engine) -> String {
                         .unwrap_or_default(),
             );
         }
-    }
-    line(
-        &mut o,
-        t!(
-            "cli.info.colors",
-            json = serde_json::to_string(&Command::PaintDistrict {
-                district: 0,
-                color: 0
-            })
-            .unwrap()
-        ),
-    );
-    for (k, x) in content().district_colors.iter().enumerate() {
-        line(
-            &mut o,
-            t!("cli.info.color", n = k, name = x.name, rgb = x.rgb),
-        );
     }
     hq(&mut o, &v);
     library(&mut o, &v);
@@ -3163,7 +3068,6 @@ fn term_text(e: &mut Engine, q: &str) -> String {
             if let Some(reason) = x
                 .upgrade
                 .as_ref()
-                .filter(|u| u.needs_tier.is_none())
                 .and_then(|u| u.cost.as_ref())
                 .and_then(|cost| crate::mech::cost::shortfall_reason(&v.resources, cost))
             {
@@ -3488,10 +3392,6 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
     }
     // Builds: one suggested tile per affordable facility, with the client's dry-run deltas.
     for f in v.facilities.iter().filter(|f| f.visible && f.affordable) {
-        let homes = |x: &crate::client::view::TileView| {
-            let d = v.districts.iter().find(|d| Some(d.id) == x.district)?;
-            Some((x.i, d.r#ref.name.clone()))
-        };
         // The plot that used to be this building, then one whose neighbours it links with, then
         // one that was not homes before, then the lowest tile.
         let def = content().facility(&f.id);
@@ -3499,17 +3399,16 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
             .tiles
             .iter()
             .filter(|x| x.owned && x.terrain == "city" && x.usage_id() == "housing")
-            .filter_map(homes)
-            .max_by_key(|(i, _)| {
-                let x = &v.tiles[*i as usize];
+            .max_by_key(|x| {
                 (
                     x.former_id() == Some(f.id.as_str()),
-                    def.map_or(0, |def| link_gain(e, &v, def, *i)),
+                    def.map_or(0, |def| link_gain(e, &v, def, x.i)),
                     x.former_id() != Some(crate::data::unlocks::HOUSING),
-                    std::cmp::Reverse(*i),
+                    std::cmp::Reverse(x.i),
                 )
-            });
-        let Some((tile, district)) = spot else {
+            })
+            .map(|x| x.i);
+        let Some(tile) = spot else {
             continue;
         };
         let cmd = Command::Build {
@@ -3538,7 +3437,6 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                 "cli.menu.build",
                 name = f.r#ref.name,
                 tile = board::label(tile),
-                district = district,
                 jobs = f.jobs,
                 power = f.power,
                 cost = build_cost_text(&f.cost),
@@ -3580,21 +3478,6 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
             ),
             cmd: Command::UpgradeBuilding { tile: x.i },
         });
-    }
-    // 立区: a 边街 of ours can be made a formal district while there is room for one.
-    if v.shows(System::District) {
-        for d in v.districts.iter().filter(|d| d.owned > 0 && !d.formal) {
-            let cmd = Command::SetFormal {
-                district: d.id,
-                on: true,
-            };
-            if e.dry_run(&cmd).ok {
-                m.push(Item {
-                    label: t!("cli.menu.set_formal", district = d.r#ref.name),
-                    cmd,
-                });
-            }
-        }
     }
     // 库房: each kind packed up, back onto the first plot of homes that takes it.
     let mut kinds: Vec<&String> = v.depot_refs.iter().map(|r| &r.id).collect();
@@ -4406,7 +4289,7 @@ fn link_gain(e: &Engine, v: &View, def: &crate::data::FacilityDef, tile: Cell) -
 }
 
 /// 重摆 in the menu: a building that stands off its old plot while that plot of ours is homes goes
-/// back onto it; 自动摆放 for each district where it would change something; a 钉子 for each
+/// back onto it; 自动摆放 when it would change something; a 钉子 for each
 /// building raised above its first level (the ones worth keeping where they are), and off again.
 fn layout_items(e: &mut Engine, v: &View, m: &mut Vec<Item>) {
     let name_of = |id: &str| {
@@ -4442,15 +4325,14 @@ fn layout_items(e: &mut Engine, v: &View, m: &mut Vec<Item>) {
             });
         }
     }
-    for d in v.districts.iter().filter(|d| d.owned > 0) {
-        let cmd = Command::AutoLayout { district: d.id };
-        if !e.allows(&cmd) {
-            continue;
-        }
-        let Some(plan) = crate::mech::layout::auto_preview(&e.state, d.id) else {
-            continue;
-        };
-        if !plan.is_empty() {
+    let cmd = Command::AutoLayout;
+    if let Some(plan) = e
+        .allows(&cmd)
+        .then(|| crate::mech::layout::auto_preview(&e.state))
+        .flatten()
+        .filter(|p| !p.is_empty())
+    {
+        {
             let moves: Vec<String> = plan
                 .iter()
                 .map(|(f, tile)| {
@@ -4464,7 +4346,6 @@ fn layout_items(e: &mut Engine, v: &View, m: &mut Vec<Item>) {
             m.push(Item {
                 label: t!(
                     "cli.menu.auto_layout",
-                    district = d.r#ref.name,
                     moves = moves.join(&t!("cli.sep.comma"))
                 ),
                 cmd,
@@ -4781,8 +4662,6 @@ mod tests {
                     matches!(
                         c,
                         Command::FoundDepartment { .. }
-                            // Looks only (a district's colour).
-                            | Command::PaintDistrict { .. }
                             // Small-map moves: the command that opened the trip (mission, sweep) is gated.
                             | Command::MissionFight
                             | Command::MissionEnter { .. }

@@ -5,7 +5,7 @@
 //
 // It writes deterministic saves with the engine example `web_fixtures`, serves the app with vite,
 // freezes the clock, and in a desktop and a phone viewport opens every tab and every sheet (each
-// tile, operative, candidate, district, squad, battle report, surge preview of each owned tile).
+// tile, operative, candidate, squad, battle report, surge preview of each owned tile).
 // For each
 // screen it records the visible text and the title / aria-label / placeholder / alt attributes.
 // Opening sheets goes through `window.__idle`, which App sets in dev builds only.
@@ -80,7 +80,6 @@ for (const name of ['early', 'mid', 'unclaimed']) {
         tile: v.tiles.map((t) => t.i),
         op: v.operatives.map((o) => o.id),
         candidate: v.candidates.map((c) => c.id),
-        district: v.districts.map((d) => d.id),
         squad: v.squads.map((s) => s.id),
         report: v.events.filter((e) => e.report != null).map((e) => e.report),
         surge: v.tiles.filter((t) => t.owned).map((t) => t.i),

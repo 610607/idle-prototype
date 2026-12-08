@@ -2,18 +2,17 @@
 //! the evaluation kit) and for the mechanics' own readers of relations.
 //!
 //! The state is about to change shape (docs/design-v2-refactor.md, steps B and C): operatives,
-//! squads, tiles and districts become entities in a store, and every relation that is stored twice
-//! today (a squad's members and each operative's assignment; a district's tiles and each tile's
-//! district) is kept once, in a container. Callers ask these queries instead of reading where things
+//! squads and tiles become entities in a store, and every relation that is stored twice
+//! today (a squad's members and each operative's assignment) is kept once, in a container. Callers ask these queries instead of reading where things
 //! are stored, so those steps only change the bodies here. Every iteration keeps today's order.
 //!
 //! Operatives and candidates are entities in the cycle's store since B2 (`Cycle::entities`, in
 //! number order; the roster's hiring order is `Cycle::roster`, a candidate names its entity).
 //!
-//! Plain per-kind fields (`Persona::stats`, `District::trust`, ...) are still
+//! Plain per-kind fields (`Persona::stats`, ...) are still
 //! read through the structs these queries return; the relation fields (`State::garrison`,
 //! `State::equipment`, `Tile::usage`, `Tile::frozen`,
-//! `Tile::district`, `Tile::owned`, `District::tiles`) and the cycle's lists are not
+//! `Tile::owned`) and the cycle's lists are not
 //! (`tests/layers.rs` checks the clients and the evaluation kit).
 
 use crate::data::defs::cat;
@@ -22,7 +21,7 @@ use crate::kernel::entity::{
     self, Container, ContainerId, Entity, EntityId, Place, Shape, Store, HIGH,
 };
 use crate::kernel::geom::{Cell, Grid};
-use crate::mech::state::{Cycle, District, Mark, Operative, Spot, Squad, State, Tile};
+use crate::mech::state::{Cycle, Mark, Operative, Spot, Squad, State, Tile};
 use crate::rules;
 use serde::{Deserialize, Serialize};
 
@@ -90,21 +89,19 @@ pub const DEPOT: ContainerId = ContainerId(4);
 /// ([`entity::band`]; [`HIGH`] starts the last one). Board tiles are numbered
 /// `TILE_BASE + board index`, so number order is board order.
 pub const TILE_BASE: u32 = entity::band(1);
-/// Districts are numbered `DISTRICT_BASE + district index`.
-pub const DISTRICT_BASE: u32 = entity::band(2);
+/// Where the tiles' band ends.
+const TILE_END: u32 = entity::band(2);
 /// Factions are numbered from here (one today: the player's).
 pub const FACTION_BASE: u32 = entity::band(2) + entity::band(1);
 
 pub const FACTION: EntityId = EntityId(FACTION_BASE);
-/// The territory: the faction's districts (each holds its tiles, role `ZONE`). Whether a tile is
-/// ours is a mark on the tile (`Mark::OWNED`), not where it stands.
+/// The territory: once the faction's districts; empty since they are gone (#453), kept so the
+/// container ids stay. Whether a tile is ours is a mark on the tile (`Mark::OWNED`).
 pub const LAND: ContainerId = ContainerId(5);
 /// The faction's squads, in the order they were formed: the chain up from an operative in a
 /// squad goes lineup → squad → here → the faction (`mech::carry`).
 pub const SQUADS: ContainerId = ContainerId(6);
-/// The map: the tiles in no district (headquarters, rifts, barrier…), in board order. The chain
-/// up from a tile is tile → its district → the territory → the faction, or tile → here → the
-/// faction.
+/// The map: every tile, in board order. The chain up from a tile is tile → here → the faction.
 pub const MAP: ContainerId = ContainerId(7);
 /// Positions in a tile's building slots: the building in use, and one kept while the tile is
 /// abandoned.
@@ -126,13 +123,11 @@ pub mod role {
     /// A tile's garrison slot.
     pub const GUARD: u16 = 7;
     pub const DEPOT: u16 = 8;
-    /// A faction's territory (its districts).
+    /// A faction's territory (empty now).
     pub const LAND: u16 = 9;
     /// A faction's squads.
     pub const SQUADS: u16 = 10;
-    /// A district's tiles, in the order they joined.
-    pub const ZONE: u16 = 11;
-    /// The map's tiles in no district.
+    /// The map's tiles.
     pub const MAP: u16 = 12;
     /// 不在家的人和东西：出发去任务的、在信箱里等点收的（`mech::errand`，#257）。
     pub const ASIDE: u16 = MAP + 1;
@@ -334,9 +329,10 @@ fn takes(store: &Store<State>, e: &Entity<State>, c: &Container) -> bool {
         role::LINEUP => marches(),
         // An equipment slot takes what fits that slot on a host of its owner's category.
         role::GEAR => c.owner.is_some_and(|owner| gear_fits(store, e, owner)),
-        // A territory takes districts; a district and the map take ground.
-        role::LAND => e.state.district.is_some(),
-        role::ZONE | role::MAP => e.state.ground.is_some(),
+        // The territory is kept empty (districts are gone, #453) so the container ids stay; the
+        // map takes ground.
+        role::LAND => false,
+        role::MAP => e.state.ground.is_some(),
         // The faction's squads.
         role::SQUADS => e.state.squad.is_some(),
         role::STASH => fitting(cat::EQUIPMENT),
@@ -425,19 +421,19 @@ impl Cycle {
 
     /// How many tiles the board has (0 before a map is chosen).
     pub fn tile_count(&self) -> usize {
-        self.entities.range(TILE_BASE, DISTRICT_BASE).count()
+        self.entities.range(TILE_BASE, TILE_END).count()
     }
 
     /// Every tile with its board index, in board order.
     pub fn tiles(&self) -> impl DoubleEndedIterator<Item = (Cell, &Tile)> + '_ {
         self.entities
-            .range(TILE_BASE, DISTRICT_BASE)
+            .range(TILE_BASE, TILE_END)
             .filter_map(|e| Some(((e.id.0 - TILE_BASE) as Cell, e.state.ground.as_ref()?)))
     }
 
     pub fn tiles_mut(&mut self) -> impl DoubleEndedIterator<Item = (Cell, &mut Tile)> + '_ {
         self.entities
-            .range_mut(TILE_BASE, DISTRICT_BASE)
+            .range_mut(TILE_BASE, TILE_END)
             .filter_map(|e| Some(((e.id.0 - TILE_BASE) as Cell, e.state.ground.as_mut()?)))
     }
 
@@ -445,7 +441,7 @@ impl Cycle {
     pub fn set_tiles(&mut self, tiles: Vec<Tile>, owned: &[Cell]) {
         let old: Vec<EntityId> = self
             .entities
-            .range(TILE_BASE, DISTRICT_BASE)
+            .range(TILE_BASE, TILE_END)
             .map(|e| e.id)
             .collect();
         for id in old {
@@ -839,152 +835,6 @@ impl Cycle {
     /// building; `None` when nothing is kept).
     pub fn frozen(&self, i: Cell) -> Option<Built<'_>> {
         self.in_site(i, KEPT).map(|e| Built::of(self.def_of(e)))
-    }
-
-    /// The district a tile is in: the owner of the district container it stands in.
-    pub fn district_of(&self, i: Cell) -> Option<u16> {
-        let at = self.entities.get(EntityId(TILE_BASE + i as u32))?.at?;
-        let c = self.entities.container(at.container)?;
-        if c.role != role::ZONE {
-            return None;
-        }
-        Some((c.owner?.0 - DISTRICT_BASE) as u16)
-    }
-
-    // ---- districts ----
-
-    /// Every district, in id order.
-    pub fn districts(&self) -> impl DoubleEndedIterator<Item = &District> + '_ {
-        self.entities
-            .range(DISTRICT_BASE, FACTION_BASE)
-            .filter_map(|e| e.state.district.as_deref())
-    }
-
-    pub fn districts_mut(&mut self) -> impl DoubleEndedIterator<Item = &mut District> + '_ {
-        self.entities
-            .range_mut(DISTRICT_BASE, FACTION_BASE)
-            .filter_map(|e| e.state.district.as_deref_mut())
-    }
-
-    pub fn district_count(&self) -> usize {
-        self.entities.range(DISTRICT_BASE, FACTION_BASE).count()
-    }
-
-    #[inline]
-    pub fn district(&self, d: u16) -> &District {
-        self.district_opt(d)
-            .unwrap_or_else(|| panic!("no district {d}"))
-    }
-
-    #[inline]
-    pub fn district_opt(&self, d: u16) -> Option<&District> {
-        self.entities
-            .get(EntityId(DISTRICT_BASE + d as u32))
-            .and_then(|e| e.state.district.as_deref())
-    }
-
-    pub fn district_mut(&mut self, d: u16) -> &mut District {
-        self.district_mut_opt(d)
-            .unwrap_or_else(|| panic!("no district {d}"))
-    }
-
-    pub fn district_mut_opt(&mut self, d: u16) -> Option<&mut District> {
-        self.entities
-            .get_mut(EntityId(DISTRICT_BASE + d as u32))
-            .and_then(|e| e.state.district.as_deref_mut())
-    }
-
-    /// A district's tiles, in the district's order (the order map generation gave them, then the
-    /// order they joined in: `move_tile`, `join_tile`).
-    pub fn district_tiles(&self, d: u16) -> impl Iterator<Item = Cell> + '_ {
-        self.district_opt(d)
-            .into_iter()
-            .flat_map(|x| self.entities.within(x.zone))
-            .map(|(_, e)| (e.0 - TILE_BASE) as Cell)
-    }
-
-    /// 重划: tile `i` leaves its district for district `to`, where it comes last.
-    pub fn move_tile(&mut self, i: Cell, to: u16) {
-        let zone = self.district(to).zone;
-        self.append(zone, EntityId(TILE_BASE + i as u32));
-    }
-
-    /// A tile that opens on a fixed map joins its district, in board order among the district's
-    /// tiles (a later chapter's plot). Nothing changes when it is in it already.
-    pub fn join_tile(&mut self, i: Cell, d: u16) {
-        let mut tiles: Vec<Cell> = self.district_tiles(d).collect();
-        if tiles.contains(&i) {
-            return;
-        }
-        tiles.push(i);
-        tiles.sort_unstable();
-        self.zone(d, &tiles);
-    }
-
-    /// Stand `tiles` in district `d`'s container in that order (out of wherever they were).
-    fn zone(&mut self, d: u16, tiles: &[Cell]) {
-        let zone = self.district(d).zone;
-        for t in tiles {
-            self.entities.take(EntityId(TILE_BASE + *t as u32));
-        }
-        for (k, t) in tiles.iter().enumerate() {
-            let to = Place {
-                container: zone,
-                slot: Some(k as u16),
-            };
-            let placed = self.place(EntityId(TILE_BASE + *t as u32), to);
-            debug_assert!(placed, "a tile goes in a district");
-        }
-    }
-
-    /// Found the districts: one entity each, numbered by district index, in the territory, each
-    /// with its tiles (`zones[k]`, in that order) in its container (replaces earlier ones; their
-    /// tiles go back to the map first).
-    pub fn set_districts(&mut self, districts: Vec<District>, zones: &[Vec<Cell>]) {
-        let old: Vec<EntityId> = self
-            .entities
-            .range(DISTRICT_BASE, FACTION_BASE)
-            .map(|e| e.id)
-            .collect();
-        for (i, _) in self
-            .tiles()
-            .map(|(i, t)| (i, t.terrain))
-            .collect::<Vec<_>>()
-        {
-            if self.district_of(i).is_some() {
-                let to = Place {
-                    container: MAP,
-                    slot: None,
-                };
-                self.entities.place(EntityId(TILE_BASE + i as u32), to);
-            }
-        }
-        for id in old {
-            self.entities.remove(id);
-        }
-        for (i, mut d) in districts.into_iter().enumerate() {
-            let id = EntityId(DISTRICT_BASE + i as u32);
-            d.zone = self.entities.open(Some(id), role::ZONE, Shape::Rows(1));
-            self.entities.insert(Entity::new(
-                id,
-                hooks::KIND_DISTRICT,
-                State {
-                    district: Some(Box::new(d)),
-                    ..Default::default()
-                },
-            ));
-            let placed = self.place(
-                id,
-                Place {
-                    container: LAND,
-                    slot: None,
-                },
-            );
-            debug_assert!(placed, "a district goes in the territory");
-            if let Some(tiles) = zones.get(i) {
-                self.zone(i as u16, tiles);
-            }
-        }
     }
 
     // ---- operatives ----

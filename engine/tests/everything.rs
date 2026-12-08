@@ -80,7 +80,7 @@ fn fight_everything() {
                 // supports.
                 let mut ours = vec![unit(id, support)];
                 if support {
-                    ours.push(defense::militia_unit(4, 0));
+                    ours.push(defense::militia_unit(4));
                 }
                 fought += fight(
                     ours,
@@ -92,7 +92,7 @@ fn fight_everything() {
                 if support {
                     theirs.push(idle_engine::mech::unit::enemy_spec(enemy, 1, 10_000));
                 }
-                fought += fight(vec![defense::militia_unit(4, 0)], theirs, defending);
+                fought += fight(vec![defense::militia_unit(4)], theirs, defending);
             }
         }
         // Against itself.

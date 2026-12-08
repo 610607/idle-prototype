@@ -66,7 +66,7 @@ pub enum EventKind {
     Equipped,
     /// 玩家挪了一座建筑，或从库房摆出一座（重摆）。
     Rearranged,
-    /// 玩家让一个街区自动摆放了一次。
+    /// 玩家自动摆放了一次。
     AutoLaidOut,
     /// 一队人从家出发去做任务（#259，`mech::missions`）。
     Departed,

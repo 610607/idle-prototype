@@ -2,8 +2,8 @@
 //! 命令和规章（自动占格、自动反击）都调这里，规章做的和玩家手动做的一模一样。
 
 use crate::data::board;
+use crate::data::content;
 use crate::data::hooks;
-use crate::data::{balance, content};
 use crate::kernel::geom::Cell;
 use crate::mech::roster::garrison;
 use crate::mech::state::{Dial, EventKind, GameState, Terrain};
@@ -120,7 +120,6 @@ pub fn claim(state: &mut GameState, tile: Cell) -> ActResult {
         t.set_revealed(true);
         t.ever_owned = true;
     }
-    crate::mech::zoning::on_claim(state, tile);
     // A building kept through the abandonment comes back; otherwise city tiles are housing.
     if !state.cycle.reopen(tile) {
         if terrain == Terrain::City {
@@ -158,7 +157,6 @@ pub fn claim(state: &mut GameState, tile: Cell) -> ActResult {
         }
     }
     world::reveal_frontier(&mut state.cycle);
-    check_contiguity(state);
     // A new ring brings its doctrines into the research pool.
     let deepest = crate::mech::pressure::research_level(&state.cycle);
     if deepest > deepest_before {
@@ -179,42 +177,6 @@ pub fn claim(state: &mut GameState, tile: Cell) -> ActResult {
         }
     }
     Ok(())
-}
-
-fn check_contiguity(state: &mut GameState) {
-    let b = balance();
-    for di in 0..state.cycle.district_count() {
-        let d = state.cycle.district(di as u16);
-        if d.contiguous {
-            continue;
-        }
-        // A district whose tiles a fixed map has not laid down yet (`behind`) is not joined up.
-        let joined = {
-            let mut tiles = state.cycle.district_tiles(d.id).peekable();
-            tiles.peek().is_some() && tiles.all(|t| state.cycle.is_owned(t))
-        };
-        if joined {
-            let name = d.mention();
-            let first = !d.ever_contiguous;
-            state.cycle.district_mut(di as u16).contiguous = true;
-            state.cycle.district_mut(di as u16).ever_contiguous = true;
-            if first {
-                state.cycle.stats.contiguous_districts += 1;
-            }
-            let at = state.cycle.district_tiles(di as u16).next();
-            state.event(
-                EventKind::Contiguous,
-                txt!(
-                    "event.contiguous",
-                    district = name,
-                    output = b.contiguity_output_bp / 100
-                ),
-                at,
-                None,
-                None,
-            );
-        }
-    }
 }
 
 pub fn set_dial(state: &mut GameState, tile: Cell, dial: Dial) -> ActResult {

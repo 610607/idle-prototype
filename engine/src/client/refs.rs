@@ -20,7 +20,7 @@ use crate::t;
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Ref {
     pub kind: RefKind,
-    /// 种类里的编号（字符串；队员、街区、格子是数字的十进制写法）。
+    /// 种类里的编号（字符串；队员、小队、格子是数字的十进制写法）。
     pub id: String,
     /// 词条 id（`<种类>.<编号>`）：词条表的键，网页元件的 `data-term`。
     pub term: String,
@@ -31,9 +31,6 @@ pub struct Ref {
     /// 标签：族（牌子的颜色类别）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub family: Option<TagFamily>,
-    /// 街区：色板编号（`content.district_colors`）。
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub color: Option<u16>,
     /// 格子：列、行（地图坐标，0 起）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub xy: Option<(i32, i32)>,
@@ -52,7 +49,6 @@ impl Ref {
             icon,
             open: kind.open(),
             family: None,
-            color: None,
             xy: None,
             at: None,
         }
@@ -80,10 +76,8 @@ pub(crate) fn at_icon(at: Occasion) -> &'static str {
         Occasion::Target => "trait-resonance",
         Occasion::Tile => "tile-city",
         Occasion::Adjacent => "map",
-        Occasion::Stacked => "star",
         Occasion::Pass => "route",
         Occasion::Defend => "surge",
-        Occasion::District => "map",
         Occasion::Met => "tag-job-resident",
         Occasion::Doubt => "tag-temper-stubborn",
     }
@@ -99,7 +93,7 @@ pub fn resolve(state: &GameState, kind: RefKind, id: &str) -> Option<Ref> {
 }
 
 /// 内容里的东西，不看局面（标签、反应写本名）：视图里只拿得到定义的地方用。局面里的东西
-/// （队员、小队、街区……）查不到，名字写编号。
+/// （队员、小队……）查不到，名字写编号。
 pub fn of(kind: RefKind, id: impl std::fmt::Display) -> Ref {
     let id = id.to_string();
     find(None, kind, &id).unwrap_or_else(|| Ref::bare(kind, &id, id.clone(), String::new()))
@@ -171,12 +165,6 @@ fn find(state: Option<&GameState>, kind: RefKind, id: &str) -> Option<Ref> {
         RefKind::Squad => {
             let s = state?.cycle.squad(num()?)?;
             Ref::bare(kind, id, s.name.render(), "squad".to_string())
-        }
-        RefKind::District => {
-            let d = state?.cycle.district_opt(id.parse::<u16>().ok()?)?;
-            let mut r = Ref::bare(kind, id, d.name.render(), String::new());
-            r.color = Some(d.color);
-            r
         }
         RefKind::Tile => {
             let i = id.parse::<Cell>().ok()?;

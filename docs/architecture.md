@@ -20,7 +20,7 @@
 
 网页（`web/`）在引擎外面，只通过客户端层和公开的类型用引擎。美术出图（`engine/artkit/`，见 `art/README.md`）只是放在同一个 Cargo 工作区里，和引擎互不依赖。
 
-**引用契约**（[ref-contract.md](ref-contract.md)）：视图里凡是指向一样东西（标签、建筑、资源、队员、街区、格子……）的地方给同一种引用（种类是数据层的封闭枚举 `data::refs::RefKind`，结构是 `client::refs::Ref`）；引擎写好的句子在 JSON 出口按提及切成分段表（`<字段>_segs`），靠本地化层的 `l10n::with_refs` / `mark`，文字版和存档里的纯文字不变；词条表按“种类 + 编号”查得到每一种东西的卡。
+**引用契约**（[ref-contract.md](ref-contract.md)）：视图里凡是指向一样东西（标签、建筑、资源、队员、格子……）的地方给同一种引用（种类是数据层的封闭枚举 `data::refs::RefKind`，结构是 `client::refs::Ref`）；引擎写好的句子在 JSON 出口按提及切成分段表（`<字段>_segs`），靠本地化层的 `l10n::with_refs` / `mark`，文字版和存档里的纯文字不变；词条表按“种类 + 编号”查得到每一种东西的卡。
 
 **可复用的三块**（引擎层、`data::grammar`、规则层）里不许出现这个游戏的内容 id、资源、属性、标签名和类型，`rules/`、`data/grammar/` 只用 `data::grammar`、不用数据层的其余部分（`tests/layers.rs` 的 `reusable_layers_know_no_game`）。`engine/tests/minigame.rs` 是只用这三块（和本地化层）搭的另一个小游戏（一块菜地：自己的资源、量、事件、动词、“每隔多久”的规则、存档往返），`engine/tests/tactics.rs` 是第二个（#205，最小战棋：五乘五的图、一座桥，用空间模块算可达格和最短路，用移动模块逐格走，对岸弓手警戒桥头、射中够重就定身；没人插手时跳跃和逐步一致），`engine/tests/plots.rs`、`bridge_letter.rs`、`npc_town.rs` 是后来的几个（多格建筑联动、NPC 凭见闻行动、很多街区的 NPC）。`small_games_use_only_the_reusable_layers` 拦着它们引用游戏层和本游戏的内容。另一个游戏怎么复用见 [design-v2-decouple.md](design-v2-decouple.md)“R8 记录”。
 
@@ -44,15 +44,15 @@
 
 ## 三样基本的东西
 
-**实体**（`kernel::entity`）。局面里每个东西都是一张实体表里的一行：编号、定义 id、所在位置、状态。队员、候选人、小队、格子、街区、建筑、装备、条令都是。引擎层不知道它们是什么；状态的类型由游戏层给（`mech::state::State`，按接口分块：队员数据 `persona`、可出战 `fighter`、小队 `squad`、地块 `ground` 等）。
+**实体**（`kernel::entity`）。局面里每个东西都是一张实体表里的一行：编号、定义 id、所在位置、状态。队员、小队、格子、建筑、装备、条令都是。引擎层不知道它们是什么；状态的类型由游戏层给（`mech::state::State`，按接口分块：队员数据 `persona`、可出战 `fighter`、小队 `squad`、地块 `ground` 等）。
 
-**容器**（`kernel::entity` 的 `Container`、`Place`）。实体放在容器里：小队的队列、格子的建筑槽和驻守槽、队员的装备槽、板凳、候选池、仓库、条令栏、阵营的领地。容器有形状（一袋、若干槽、按次序排），每个实体同一时刻只在一个位置。“谁在哪”只存这一份，其余都是查询（`mech::query`）。小队的队列是六个槽，两排三列，游戏层约定槽号 = 列 × 2 + 排（前排 0、后排 1），排、列、相邻、同列都由槽号换算（`mech::query` 的 `LINEUP`、`cell`、`row_column`、`touching` 和 `Cycle::row`、`column`、`adjacent`、`same_column`）。站位由玩家摆（命令 `arrange`，落在有人的格上就是换位，同一列可以前后各站一人）；职业的排（`FighterDef::row`）只是新人入队时的默认摆法：入队（`Cycle::enlist`）和换人（`set_squad`）都不挪已经在队里的人，新人站到默认排上、这一排已有的人后面的第一个空列（`query::default_slot`），没有就这一排第一个空格，再没有就另一排。能出战又能装配的人（定义上有“可出战”和“可装配”两块）可以装到别人身上（命令 `fit`，`Cycle::ride`）：在携带者的装备槽里，所在处是 `Post::Fitted`，不占阵位，板凳、驻守、自动编队的筛选都跳过它；出战时携带者带着它（`unit::fielded` 一层层收进 `UnitSpec::fitted`），出征按人记伤、回城写回它自己；卸下回板凳。战斗单位只有一个造法（`mech::unit`，按接口块分派）：有人物块的走队员那条（九项属性、特质、战术规则，加上槽里的东西），其余的只读定义的可出战块（排、基础数值、默认指令、开场标签），数值按它站的场景过属性流水线；敌人、民兵、总部守卫、守城建筑都走后一条。队列成员、驻守、出征的伤、治疗都按“带出战状态块的实体”算（`Cycle::fighter`、`fighters`、`squad_fighters`），不按花名册。能出战、有装备槽的建筑装上给“可行进”的东西（拖架）也能摆进队列（`arrange` 对不在队里的就是摆进那一格，`set_squad` 也收它；准入只看可出战块和 `cat::MOBILE`，`Cycle::marches`）：它离开格子的那一刻原位就记在它身上（`State::home`），它不在的时候那一格给它留着，盖房、调整布局都不行（`Cycle::held`）；站下来（`Cycle::stand_down`）回原位，弃了地就进库房。装备和装配的携带者是“我们的、有装备槽的实体”，卸下会让携带者待不住它站的地方就整个拒绝（`Refit::Strands`）。格子放在它所在街区的容器里（`role::ZONE`，按加入的先后排，`Cycle::district_tiles`、`district_of` 读它），不在街区里的格子放在地图容器里（`query::MAP`）；街区放在组织名下的领地容器里（`query::LAND`）。所以格子上的链是 建筑或驻守 → 格子 → 街区 → 领地 → 组织（不在街区的：格子 → 地图 → 组织）。“是不是我们的”是格子上的地块标签（`state::Marks`，名字登记在 `hooks::PLOT_MARKS`，按位存），不是它站在哪。小队本身放在组织名下的小队容器里（`query::SQUADS`），所以链是装备 → 队员 → 小队 → 组织。小队在外时，换人和摆位置都记成回来后生效（`Squad::pending`，每人带着格号，`mech::state::Spot`）。
+**容器**（`kernel::entity` 的 `Container`、`Place`）。实体放在容器里：小队的队列、格子的建筑槽和驻守槽、队员的装备槽、板凳、候选池、仓库、条令栏、阵营的领地。容器有形状（一袋、若干槽、按次序排），每个实体同一时刻只在一个位置。“谁在哪”只存这一份，其余都是查询（`mech::query`）。小队的队列是六个槽，两排三列，游戏层约定槽号 = 列 × 2 + 排（前排 0、后排 1），排、列、相邻、同列都由槽号换算（`mech::query` 的 `LINEUP`、`cell`、`row_column`、`touching` 和 `Cycle::row`、`column`、`adjacent`、`same_column`）。站位由玩家摆（命令 `arrange`，落在有人的格上就是换位，同一列可以前后各站一人）；职业的排（`FighterDef::row`）只是新人入队时的默认摆法：入队（`Cycle::enlist`）和换人（`set_squad`）都不挪已经在队里的人，新人站到默认排上、这一排已有的人后面的第一个空列（`query::default_slot`），没有就这一排第一个空格，再没有就另一排。能出战又能装配的人（定义上有“可出战”和“可装配”两块）可以装到别人身上（命令 `fit`，`Cycle::ride`）：在携带者的装备槽里，所在处是 `Post::Fitted`，不占阵位，板凳、驻守、自动编队的筛选都跳过它；出战时携带者带着它（`unit::fielded` 一层层收进 `UnitSpec::fitted`），出征按人记伤、回城写回它自己；卸下回板凳。战斗单位只有一个造法（`mech::unit`，按接口块分派）：有人物块的走队员那条（九项属性、特质、战术规则，加上槽里的东西），其余的只读定义的可出战块（排、基础数值、默认指令、开场标签），数值按它站的场景过属性流水线；敌人、民兵、总部守卫、守城建筑都走后一条。队列成员、驻守、出征的伤、治疗都按“带出战状态块的实体”算（`Cycle::fighter`、`fighters`、`squad_fighters`），不按花名册。能出战、有装备槽的建筑装上给“可行进”的东西（拖架）也能摆进队列（`arrange` 对不在队里的就是摆进那一格，`set_squad` 也收它；准入只看可出战块和 `cat::MOBILE`，`Cycle::marches`）：它离开格子的那一刻原位就记在它身上（`State::home`），它不在的时候那一格给它留着，盖房、调整布局都不行（`Cycle::held`）；站下来（`Cycle::stand_down`）回原位，弃了地就进库房。装备和装配的携带者是“我们的、有装备槽的实体”，卸下会让携带者待不住它站的地方就整个拒绝（`Refit::Strands`）。格子都放在地图容器里（`query::MAP`，按棋盘的先后；街区随 #453 删了，组织名下的领地容器 `query::LAND` 留着但是空的）。所以格子上的链是 建筑或驻守 → 格子 → 地图 → 组织。“是不是我们的”是格子上的地块标签（`state::Marks`，名字登记在 `hooks::PLOT_MARKS`，按位存），不是它站在哪。小队本身放在组织名下的小队容器里（`query::SQUADS`），所以链是装备 → 队员 → 小队 → 组织。小队在外时，换人和摆位置都记成回来后生效（`Squad::pending`，每人带着格号，`mech::state::Spot`）。
 
 一个东西能不能放进某个位置，只有一个判断：`Cycle::fits`。它看容器的用途和这个实体的**定义**带不带对应的接口块（比如队列要“可出战、上场”，建筑槽要“可放置到建筑槽”）。放（`place`）和换位置（`swap`）都走它。所以一个同时声明可出战和可放置的定义，不用改任何规则就能进小队也能进建筑槽（`tests/probe.rs`）。
 
 **标签和反应表**（`tags.json`、`reactions.json`，设计见 [design-v2-one-vocabulary.md](design-v2-one-vocabulary.md)）。全游戏一套标签（`data::Tag` 是 `tags.json` 里的行号），每条带“族”：状态类（会叠层、会被反应用掉，战斗里挂在单位身上，按层数存在 `data::Stacks`）和归属类（出身，不会被用掉：建筑的类别 `FacilityDef::tags`，地块曾经的用途留在地块实体的 `tags` 上）。两个标签碰上会怎样只写在反应表里，每行一个场合：`target` 同一目标身上（战斗，句式，`mech/battle/listen.rs` 在标签落下时执行）、`tile` 同格、`adjacent` 相邻、`stacked` 叠到门槛（后三种是常驻的修正，`mech/reactions.rs` 读）。带 `dormant` 的行默认不开，固定地图在 `maps.json` 的 `reactions` 里点名打开。表里的数可以写成 `{"balance": "<名字>"}`，读表时换成 `balance.json` 里的数。
 
-**句式**（`data::sentence`）。所有效果是同一种句子：**什么时候**（`when`）、**条件**（`if`，通用的条件式，见下）、**对谁**（`who`）、**做什么**（`do`，一串动词，见下）、**代价**（`cost`）。技能是一条句式加卡面信息；特质、装备、条令的 `effects` 是句式列表；反应表（`reactions.json`）每行写明场合（`at`）：战斗里的行（同一目标身上）是一条“这两个标签碰上时”的句式，城市里的行（同格、相邻、叠到门槛）是“碰上了这一边得到什么”或“那一边给这一边几层”，见下面“标签和反应表”；设施和街区政策守城时给的东西写在 `defence` 句式里（进战斗输入的 `scene`，像单位身上的句式一样听事件）；战术规则读进来是“指令”（条件 + 用哪个技能 + 打谁）。内容文件里直接这样写：
+**句式**（`data::sentence`）。所有效果是同一种句子：**什么时候**（`when`）、**条件**（`if`，通用的条件式，见下）、**对谁**（`who`）、**做什么**（`do`，一串动词，见下）、**代价**（`cost`）。技能是一条句式加卡面信息；特质、装备、条令的 `effects` 是句式列表；反应表（`reactions.json`）每行写明场合（`at`）：战斗里的行（同一目标身上）是一条“这两个标签碰上时”的句式，城市里的行（同格、相邻）是“碰上了这一边得到什么”或“那一边给这一边几层”，见下面“标签和反应表”；设施守城时给的东西写在 `defence` 句式里（进战斗输入的 `scene`，像单位身上的句式一样听事件）；战术规则读进来是“指令”（条件 + 用哪个技能 + 打谁）。内容文件里直接这样写：
 
 ```json
 {"when": "tag_consumed", "if": {"event": {"tag": "shock"}}, "who": "event", "do": [{"verb": "convert", "to": "mark", "n": 1}]}
@@ -64,7 +64,7 @@ JSON 里写了没有的时机、条件或动词，或者动词的参数多了、
 
 **读写足迹**（#215 算子化）。句式的每一步、每个条件都按参数登记它读哪些量、写哪些量：格式和合并、比较在数据层的通用部分 `data::grammar::footprint`（`Footprint`、`Touches`、`Overlap`），这个游戏的登记在 `data::footprint`（量是条件式的量，标签层数按标签细分，外加属性 `Stat`、行动次序 `Turn`）。用处是按依赖唤醒（一个量变了只叫醒读它的句式）和判断两条句式的先后会不会影响结果（`clashes`）。登记得对不对由 `mech::battle::audit_footprints` 核对：开着时每一步执行前后比一遍玩法状态，写了没登记的量就报出来；`tests/golden.rs`、`tests/everything.rs` 开着它跑，核对只看不改。加动词时在 `data::footprint` 登记它的足迹。`cargo run --profile fast --example footprints` 列出战斗句式的足迹和每个时机里先后有关的句式对。
 
-**经济数复用**（#215 第 3 步）。`economy::calc` 只读局面里的一小部分：地图、每格的标签、地形、地块、裂隙档位、所在街区和在用的建筑（等级、钉子），每个街区，驻守者的特质和装备。`economy::reads` 把这个读集原样写成字节，和最近两次的读集逐字节相同就直接给出上次的结果（不是摘要，不会撞）。伤势、在路上的小队、资源这些一直在变、经济数又不读的东西不在读集里，复用才有得省（一局评估里约八成的调用是重算上一次）。读集漏没漏由 `economy::verify_memo` 核对：打开后每次复用都重算一遍对照，不同就报错；`eval golden`、`eval tutorial --check` 和 `tests/invariants.rs` 开着它跑。改 `economy::work_out`（或它调用的反应表、建筑升级）让它多读了什么，要同时补进 `reads`。
+**经济数复用**（#215 第 3 步）。`economy::calc` 只读局面里的一小部分：地图、每格的标签、地形、地块、裂隙档位和在用的建筑（等级、钉子），驻守者的特质和装备。`economy::reads` 把这个读集原样写成字节，和最近两次的读集逐字节相同就直接给出上次的结果（不是摘要，不会撞）。伤势、在路上的小队、资源这些一直在变、经济数又不读的东西不在读集里，复用才有得省（一局评估里约八成的调用是重算上一次）。读集漏没漏由 `economy::verify_memo` 核对：打开后每次复用都重算一遍对照，不同就报错；`eval golden`、`eval tutorial --check` 和 `tests/invariants.rs` 开着它跑。改 `economy::work_out`（或它调用的反应表、建筑升级）让它多读了什么，要同时补进 `reads`。
 
 **条件式**（R5；写法在数据层的通用部分 `data::grammar::cond`，这个游戏的量在 `data::condition`）。句式的条件、解锁、部门、固定地图的编排和结局、新手任务、特别队员的出现都写成同一种条件式：`"always"`/`"never"`，组合 `all`/`any`/`not`，读一个量（`{"read": "tiles_owned", "at_least": 4}`，量的清单是 `data::condition::Qty`），某种事件这一轮发生过几次（`{"count": "dispatched", "at_least": 5}`，由事件总线记），眼前这件事（战斗里：`{"event": {"tag": "shock"}}`）。地图上的量在 `mech/measure.rs` 读（经规则层的 `rules::cond`），战斗里的在 `mech/battle/effects.rs` 读；句式的条件读入时翻一次，认得出的写法走战斗里的快速路径（`sentence::Check`）。写法和量的清单见 [unlocks.md](unlocks.md)“条件”和 [design-v2-decouple.md](design-v2-decouple.md)“R5 记录”。
 
@@ -126,7 +126,7 @@ JSON 里写了没有的时机、条件或动词，或者动词的参数多了、
 | `mech/battle/verbs.rs` | 动词在战斗里的执行（`battle.rs` 的子模块）：每个动词一个函数，填在执行表 `RUN` 里（按下标取走 `rules::verb`） |
 | `mech/bus.rs` | 地图上的事件（时钟、队员的经历、玩家做的事）分发给“每隔多久”的句式、经历计数和事件计数 |
 | `mech/battle/listen.rs` | 战斗里的事件分发（`battle.rs` 的子模块）：`Battle` 实现 `rules::bus::Hall`，谁算这一方在场的、反应技能谁出手、反应表、场合的句式 |
-| `mech/reactions.rs` | 反应表在城市里的读法：同格（建筑和地块）、相邻（建筑和邻居）、叠到门槛（街区里一个标签的层数）三种场合的行，算产出、信任、民兵的地方来问 |
+| `mech/reactions.rs` | 反应表在城市里的读法：同格（建筑和地块）、相邻（建筑和邻居）两种场合的行，算产出的地方来问；路过、守城的行 |
 | `mech/timed.rs` | “每隔多久”的句式在地图上做什么（交换位置）；时刻由 `rules::sched` 算 |
 | `mech/measure.rs` | 地图上的量：这个游戏的每个量怎么读（`read`），为 `GameState` 实现 `rules::cond::World` |
 
@@ -163,7 +163,7 @@ JSON 里写了没有的时机、条件或动词，或者动词的参数多了、
 |---|---|---|---|
 | 0 | 局面 | `state` `query` `pace` `report` `intent` `wiring` | 存档里的全部类型、读写入口、这一局的节奏、战报类型、命令 `Command`、登记用的类型（`ActResult`、`Frame`、`Beat`、`Rule`、`CommandFn`） |
 | 1 | 游戏件 | `attrs` `battle` `effects` `operative` `armory` `cost` `pressure` `score` `world` `reactions` `mapgen` `timed` `stash` `bus` `listen` `verbs` | 不认识任何“系统”的规则件：属性、战斗、队员、价格、难度、领地查询、计分、地图生成、每隔多久、装备、事件分发、动词 |
-| 2 | 城市 | `economy` `layout` `zoning` | 经营：产出、建筑摆放和升级、街区 |
+| 2 | 城市 | `economy` `layout` | 经营：产出、民兵、建筑摆放和升级 |
 | 3 | 战斗支撑 | `medic` `doctrine` `routine` | 血量和医疗、条令、本局套路（只读） |
 | 4 | 战场 | `field` `defense` | 一场战斗的输入怎么拼、守城和敌袭 |
 | 5 | 出征 | `party` | 一队人进格子战斗：入场（伤、标签、装备）、打完写回 |

@@ -7,7 +7,6 @@ import { Icon } from '../icons';
 import type { Tag, TileView, View } from '../types';
 import { board, xy } from '../board';
 import { shows, SQUAD_HEX, useCtx } from './common';
-import type { Game } from '../engine/client';
 import { WalkLayer } from './Walk';
 import { fx, FxMapLayer } from './Fx';
 import { BoardFloats } from './Floats';
@@ -38,19 +37,8 @@ const BODY = { half: 15, up: 24, down: 6 };
  *  picks that tile, even under the piece in front of it. */
 const GROUND_CORE = 8;
 
-/** Colour `k` (`#rrggbb`) of the district palette `content.district_colors`, which is never empty
- *  (the engine refuses content without one: `data::district_colors_check`). */
-function paletteHex(game: Game, k: number): string {
-  const colors = game.content.district_colors;
-  return colors[k % colors.length]!.rgb;
-}
-
-/** A district's main colour (`#rrggbb`) from `content.district_colors` (docs/design-v2-ui.md §十二.4). */
-export function districtHex(game: Game, view: View, id: number | undefined): string | undefined {
-  if (id === undefined) return undefined;
-  const d = view.districts.find((x) => x.id === id);
-  return paletteHex(game, d?.color ?? id);
-}
+/** 己方领地的底色（`#rrggbb`）：街区删了以后全领地一色（#453）。 */
+const OWN_HEX = '#4fae6a';
 
 /** Board colours, all CSS variables from style.css. */
 const COL = {
@@ -75,7 +63,7 @@ function tileTitle(tile: TileView): string {
 
 
 /** The slab a tile stands on (docs/design-v2-ui.md §十二.3–4): the unknown sunk and dark, rubble,
- *  our districts lightly tinted in their main colour (deepened in the district lens), enemy ground
+ *  our ground lightly tinted (deepened in the building lens), enemy ground
  *  in dusk violet, neutral ground in olive stone, and old footprints traced on the ground. */
 function slabLook(x: TileView, distHex: string | undefined, dlens: boolean): SlabLook {
   if (hiddenTile(x)) return { base: 'slab-wild', paint: '--map-fog-2', strength: 0.8, dim: 0.5 };
@@ -202,11 +190,8 @@ export function Board() {
         return px + py - (qx + qy) || px - qx;
       });
   }, [tiles, b.x, b.y, b.w, b.h]);
-  const top = pages[pages.length - 1];
-  // 街区镜头: buildings sink into seals, districts show their seams and the studs between neighbours.
+  // 街区镜头: buildings sink into seals and show the studs between neighbours.
   const dlens = useDistrictLens();
-  // The district looked at: its page open, or (in the district lens) the selected tile's.
-  const district = top?.kind === 'district' ? top.district : dlens && selectedTile !== null ? (tiles[selectedTile]?.district ?? null) : null;
   // 街区镜头: the border tiles the picked building holds when a surge hits them (守城时撑).
   const held = useMemo(() => new Set(dlens && selectedTile !== null && tiles[selectedTile]?.owned ? heldTiles(tiles[selectedTile]) : []), [dlens, selectedTile, tiles]);
   // What stands on a tile as drawn: the board draws this and takes taps on this, so a tap never
@@ -506,7 +491,7 @@ export function Board() {
   const standing: React.ReactNode[] = [];
   for (const x of shown) {
     const [cx, cy] = seat(x);
-    const dHex = x.owned ? districtHex(game, view, x.district) : undefined;
+    const dHex = x.owned && x.terrain !== 'hq' ? OWN_HEX : undefined;
     const piece = drawnPiece(x);
     const seal = drawnSeal(x, piece);
     const look = slabLook(x, dHex, dlens);
@@ -531,9 +516,8 @@ export function Board() {
         slabW={s?.w ?? 0}
         slabH={s?.h ?? 0}
         dlens={dlens}
-        edges={x.owned && dHex ? sides((n) => !!n?.owned && n.district === x.district) : x.owned ? sides((n) => !!n?.owned) : null}
+        edges={x.owned ? sides((n) => !!n?.owned) : null}
         edgeHex={x.owned && dHex ? shadeHex(dHex, 0.92) : undefined}
-        picked={district !== null && x.district === district ? sides((n) => n?.district === district) : null}
         held={held.has(x.i)}
         goal={!!view.goal?.stalled && view.goal.tile === x.i}
         claimable={!!x.claimable}
@@ -599,7 +583,7 @@ export function Board() {
             {ground}
 
             {/* 邻格联动: a stud on the seam between two buildings that work on each other (the
-                district lens and placing a building: the plain map stays clear) */}
+                building lens and placing a building: the plain map stays clear) */}
             {(dlens || placing ? view.tiles : []).flatMap((x) =>
               (x.links ?? []).map((l) => {
                 const [ax, ay] = iso(x.i);
@@ -722,13 +706,13 @@ export function Board() {
         </button>
         {lensAvailable(view) && !placing ? <LensKey /> : null}
       </div>
-      <Legend game={game} view={view} lens={dlens} />
+      <Legend view={view} lens={dlens} />
       </MapTools>
     </div>
   );
 }
 
-// The map's keys (zoom, the whole map, the districts' lens, the legend) fold into one key the size
+// The map's keys (zoom, the whole map, the building lens, the legend) fold into one key the size
 // of the top bar's keys; a tap opens them, a press elsewhere folds them (docs/design-v2-ui.md 十四).
 let toolsOpen = false;
 function MapTools({ children }: { children: ReactNode }) {
@@ -758,7 +742,7 @@ function MapTools({ children }: { children: ReactNode }) {
   return slot ? createPortal(body, slot) : body;
 }
 
-/** The key that switches the district lens (街区镜头) on and off. */
+/** The key that switches the building lens (建筑镜头) on and off. */
 function LensKey() {
   const on = useDistrictLensOn();
   return (
@@ -814,7 +798,6 @@ const GroundTile = memo(function GroundTile(p: {
   /** 要描的边（逗号隔开）；街区格用街区色（edgeHex），别的己方格用警戒黄。 */
   edges: string | null;
   edgeHex: string | undefined;
-  picked: string | null;
   held: boolean;
   goal: boolean;
   claimable: boolean;
@@ -830,15 +813,12 @@ const GroundTile = memo(function GroundTile(p: {
     // data-tile / data-seat: where the audit (web/audit/) clicks to check a tap picks this tile.
     <g data-tile={p.i} data-label={p.label} data-seat={`${cx},${cy}`} data-seal={p.seal}>
       {p.slabUrl ? <Px url={p.slabUrl} x={p.slabX} y={p.slabY} w={p.slabW} h={p.slabH} /> : null}
-      {/* district outer perimeter in a richer stroke of its main colour; non-district HQ keeps its brass frontier */}
+      {/* our ground's outer edge in a richer stroke of its colour; HQ keeps its brass frontier */}
       {p.edges !== null
         ? p.edgeHex !== undefined
           ? list(p.edges).map((side) => <Diamond key={'de' + side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color={p.edgeHex!} opacity={p.dlens ? 1 : 0.85} />)
           : list(p.edges).map((side) => <Diamond key={side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color="--hazard" />)
         : null}
-      {/* picked district (in the district lens or when its sheet is open): bone-white outer outline
-          round the whole district, the tiles we do not hold yet included */}
-      {p.picked !== null ? list(p.picked).map((side) => <Diamond key={'ds' + side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color="--ink" />) : null}
       {p.held ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 3, dash: 4 }} color="--seal" /> : null}
       {p.goal ? (
         <g pointerEvents="none" data-goal-tile>
@@ -932,17 +912,12 @@ function SwatchTile({ top, side = 'var(--map-barrier-lo)', children }: { top: st
   );
 }
 
-function Legend({ game, view, lens }: { game: Game; view: View; lens: boolean }) {
+function Legend({ view, lens }: { view: View; lens: boolean }) {
   // Only what this map can show: no garrisons or rifts before their systems open.
   const rifts = view.tiles.some((x) => x.terrain === 'rift' && (x.revealed || x.owned));
-  // Sample colours from the palette: a district of ours (else the first), and for the one across
-  // a seam the palette colour two places on.
-  const ownDist = view.districts.find((d) => d.owned > 0) ?? view.districts[0];
-  const sampleHex = paletteHex(game, ownDist?.color ?? 0);
+  const sampleHex = OWN_HEX;
   const sampleWash = mixHex('--map-ground', sampleHex, lens ? 0.55 : 0.35);
   const sampleEdge = shadeHex(sampleHex, 0.88);
-  const altHex = paletteHex(game, (ownDist?.color ?? 0) + 2);
-  const altWash = mixHex('--map-ground', altHex, 0.55);
   const foeGround = mixHex('--map-ground', '--rift-dk', 0.55);
   const row = (swatch: React.ReactNode, text: React.ReactNode) => (
     <span>
@@ -956,7 +931,7 @@ function Legend({ game, view, lens }: { game: Game; view: View; lens: boolean })
     <details className="legend">
       <summary>{t('board.legend.title')}</summary>
       <div className="board-legend">
-        {/* the district lens first while it is on: what it adds to the map */}
+        {/* the building lens first while it is on: what it adds to the map */}
         {lens && (
           <>
             {row(
@@ -964,13 +939,6 @@ function Legend({ game, view, lens }: { game: Game; view: View; lens: boolean })
                 {sealSample ? <image href={sealSample.url} width={20} height={16} /> : null}
               </Swatch>,
               t('lens.legend.seal'),
-            )}
-            {row(
-              <SwatchTile top={sampleWash}>
-                <path d="M10 2L18 6L10 10Z" fill={altWash} />
-                <path d="M10 2V10" stroke={sampleEdge} strokeWidth="1.5" fill="none" />
-              </SwatchTile>,
-              t('lens.legend.seam'),
             )}
             {(['pin-plus', 'pin-minus'] as const).map((id) => {
               const a = artFor(id);

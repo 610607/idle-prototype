@@ -214,14 +214,12 @@ pub enum Modifier {
     /// 出征时多揭开几格。
     Reveal { n: i32 },
     // 城市里（反应表的同格、相邻、叠到门槛的行）
-    /// 建筑产出的万分比；写了 `res` 的只改这一种资源的产出（本街区的行）。
+    /// 建筑产出的万分比；写了 `res` 的只改这一种资源的产出。
     Output {
         bp: i32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         res: Option<crate::data::Res>,
     },
-    /// 街区民兵强度的万分比。
-    Militia { bp: i32 },
 }
 
 /// 规则开关（`{"verb": "switch", "rule": …}`）：持有者在场就生效，由用到它的规则读。
@@ -243,7 +241,7 @@ pub enum Switch {
     CrossBarrier,
     FogWalk,
     SharedGarrison,
-    /// 驻守时所在街区更信任你。信任删了（#453），这个开关什么也不做；冻结的战斗输入
+    /// 驻守时让当地更信任你。信任删了（#453），这个开关什么也不做；冻结的战斗输入
     /// （`tests/golden/inputs.json`）里还写着它，所以先留着。
     TrustGarrison,
     // 路过（反应表的路过行）

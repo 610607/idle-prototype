@@ -61,7 +61,7 @@ fn game() -> Game {
     let cy = &mut e.state.cycle;
     let hq = idle_engine::data::board::hq();
     let tile = idle_engine::data::board::neighbors(hq)
-        .find(|t| cy.tile(*t).terrain == Terrain::City && cy.district_of(*t).is_some())
+        .find(|t| cy.tile(*t).terrain == Terrain::City)
         .expect("a city tile next to headquarters");
     cy.annex(tile);
     cy.tile_mut(tile).set_cleared(true);
@@ -208,8 +208,7 @@ fn in_the_squad_its_tile_is_without_it_and_kept_for_it() {
         assert!(g.e.command(&cmd).is_err(), "{cmd:?}");
     }
     // 自动摆放 leaves it alone too.
-    let d = g.e.state.cycle.district_of(g.tile).unwrap();
-    let _ = g.e.command(&Command::AutoLayout { district: d });
+    let _ = g.e.command(&Command::AutoLayout);
     assert_eq!(g.e.state.cycle.building(g.tile), Built::Empty);
     assert_eq!(g.e.state.cycle.held(g.tile), Some(EntityId(g.tower)));
 }

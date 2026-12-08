@@ -22,23 +22,12 @@ pub struct FacilityCalc {
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
-pub struct DistrictCalc {
-    pub id: u16,
-    pub owned: usize,
-    /// Posts per profession in the district's buildings (every post is filled).
-    pub workers: BTreeMap<String, i32>,
-    pub militia: i32,
-    /// 街区专精 (`mech::reactions`: the origin tags stacked in the district).
-    #[serde(skip)]
-    pub specialty: Vec<crate::mech::reactions::Line>,
-}
-
-#[derive(Clone, Debug, Default, Serialize)]
 pub struct EconCalc {
     pub power_supply: i32,
     pub power_demand: i32,
     pub power_bp: i32,
-    pub districts: Vec<DistrictCalc>,
+    /// 民兵：全领地守城建筑的岗位数（岗位都满员）。
+    pub militia: i32,
     pub facilities: Vec<FacilityCalc>,
     /// Income per hour x10000, one per resource (`resources.json` order).
     pub income: Vec<i64>,
@@ -111,8 +100,8 @@ pub fn verify_memo() {
 
 /// Everything [`work_out`] reads, written out as bytes into `out`: the map (its reaction rows and
 /// building upgrade table), each tile (marks, terrain, its plot,
-/// rift dial, special, staff, which district it is in, and the building in use with its level and
-/// pin), each district (whether contiguous and formal), and the garrisons' traits and equipment. Content and balance are fixed once loaded.
+/// rift dial, special, and the building in use with its level and
+/// pin), and the garrisons' traits and equipment. Content and balance are fixed once loaded.
 /// What changes all the time and the economy does not read (wounds, squads on the road,
 /// resources) is left out: that is what makes reuse pay. Written by hand,
 /// field by field: building it has to cost far less than working the economy out.
@@ -176,11 +165,6 @@ fn reads(cy: &crate::mech::state::Cycle, out: &mut Vec<u8>) {
             None => n(out, -1),
         }
     }
-    for d in cy.districts() {
-        n(out, d.id as i64);
-        n(out, d.contiguous as i64);
-        n(out, d.formal as i64);
-    }
     for (o, tile) in cy.garrisons() {
         let p = o.persona();
         n(out, o.id.0 as i64);
@@ -206,48 +190,34 @@ pub fn work_out(state: &GameState) -> EconCalc {
     let working = crate::mech::reactions::working(cy);
     let near = |t: Cell| working.get(t as usize).copied().flatten();
 
-    // 1. Buildings per district: every post is filled (人口和岗位随 #453 删了，见 archive/).
+    // 1. Buildings: every post is filled (人口和岗位随 #453 删了，见 archive/).
     let mut fac: Vec<FacilityCalc> = Vec::new();
-    for d in cy.districts() {
-        let mut dc = DistrictCalc {
-            id: d.id,
-            ..Default::default()
+    for t in cy.owned_tiles() {
+        let Built::Facility(id) = built[t as usize] else {
+            continue;
         };
-        for t in cy.district_tiles(d.id) {
-            if !cy.is_owned(t) {
-                continue;
-            }
-            dc.owned += 1;
-            let Built::Facility(id) = built[t as usize] else {
-                continue;
-            };
-            let Some(f) = c.facility(id) else {
-                continue;
-            };
-            // 建筑升级: a defence building has more posts per level.
-            let jobs = if f.kind == FacilityKind::Defense {
-                crate::mech::layout::graded(cy, t, f.jobs)
-            } else {
-                f.jobs
-            };
-            fac.push(FacilityCalc {
-                tile: t,
-                facility: id.to_string(),
-                jobs,
-                workers: jobs,
-                ..Default::default()
-            });
-            if let Some(p) = &f.profession {
-                *dc.workers.entry(p.clone()).or_insert(0) += jobs;
-            }
+        let Some(f) = c.facility(id) else {
+            continue;
+        };
+        // 建筑升级: a defence building has more posts per level.
+        let jobs = if f.kind == FacilityKind::Defense {
+            crate::mech::layout::graded(cy, t, f.jobs)
+        } else {
+            f.jobs
+        };
+        fac.push(FacilityCalc {
+            tile: t,
+            facility: id.to_string(),
+            jobs,
+            workers: jobs,
+            ..Default::default()
+        });
+        if f.profession
+            .as_ref()
+            .is_some_and(|p| c.professions.iter().any(|x| x.defends && x.id == *p))
+        {
+            out.militia += jobs;
         }
-        dc.militia = c
-            .professions
-            .iter()
-            .filter(|p| p.defends)
-            .filter_map(|p| dc.workers.get(&p.id))
-            .sum();
-        out.districts.push(dc);
     }
 
     // 2. Power: HQ plus generators, shared by every facility that needs it.
@@ -270,13 +240,8 @@ pub fn work_out(state: &GameState) -> EconCalc {
 
     // 3. Output.
     let curve = crate::mech::cost::of(cy);
-    let specialty: BTreeMap<u16, Vec<crate::mech::reactions::Line>> = cy
-        .districts()
-        .map(|d| (d.id, crate::mech::reactions::stacks(cy, d.id)))
-        .collect();
     for f in fac.iter_mut() {
         let def = c.facility(&f.facility).unwrap();
-        let d = cy.district(cy.district_of(f.tile).unwrap());
         f.powered = def.power == 0 || out.power_bp >= 10_000;
         for (k, per) in &def.output {
             let mut v: i64 = *per as i64 * f.workers as i64 * 10_000;
@@ -284,10 +249,6 @@ pub fn work_out(state: &GameState) -> EconCalc {
                 v = v * out.power_bp as i64 / 10_000;
             }
             let mut bonus: i64 = 0;
-            if d.contiguous {
-                bonus += b.contiguity_output_bp as i64;
-            }
-            bonus += crate::mech::reactions::output_bp(&specialty[&d.id], def) as i64;
             // 邻格联动: what stands on the four sides.
             bonus += crate::mech::reactions::links_with(cy, f.tile, def, near)
                 .iter()
@@ -297,16 +258,6 @@ pub fn work_out(state: &GameState) -> EconCalc {
             bonus += crate::mech::layout::grade_bp(cy, f.tile);
             // 旧址对口: the plot under it used to be this very kind of building.
             bonus += crate::mech::reactions::plot_bp(cy, f.tile, def) as i64;
-            // 本街区: what is given to the whole district (a market).
-            let res = Res::named(k).into_iter();
-            for s in
-                res.flat_map(|r| crate::mech::reactions::district_output(cy, d.id, &f.facility, r))
-            {
-                bonus += match s.from {
-                    Some(from) if s.by_level => crate::mech::layout::graded(cy, from, s.bp),
-                    _ => s.bp,
-                } as i64;
-            }
             v = v * (10_000 + bonus).max(0) / 10_000;
             // 收入按环成倍涨（#197）：越深的格子上的建筑产出越多。
             let level = crate::mech::pressure::attack_level(cy, f.tile);
@@ -334,9 +285,6 @@ pub fn work_out(state: &GameState) -> EconCalc {
         }
     }
 
-    for dc in out.districts.iter_mut() {
-        dc.specialty = specialty.get(&dc.id).cloned().unwrap_or_default();
-    }
     out.facilities = fac;
     out
 }
@@ -402,14 +350,6 @@ fn hour_step(state: &mut GameState, _calc: &EconCalc) {
                 .n(1),
         );
     }
-}
-
-/// Militia strength of the district a tile belongs to.
-pub fn militia_of(calc: &EconCalc, district: Option<u16>) -> i32 {
-    district
-        .and_then(|d| calc.districts.iter().find(|x| x.id == d))
-        .map(|x| x.militia)
-        .unwrap_or(0)
 }
 
 /// 仓库上限（#197）：见 [`Cycle::storage_cap`](crate::mech::state::Cycle::storage_cap)。

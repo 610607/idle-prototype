@@ -1,6 +1,4 @@
 {
-  "district_traits": ["street_smart", "night_market_voice", "electrician_roots", "archive_habit", "scavenger_eye", "precise", "rift_neighbor"],
-  "district_colors": [{"id": "jade", "rgb": "#4fae6a"}, {"id": "cyan", "rgb": "#2fb8c4"}, {"id": "sky", "rgb": "#3f8ef2"}, {"id": "cobalt", "rgb": "#3a4ccc"}, {"id": "rose", "rgb": "#e47ab0"}, {"id": "crimson", "rgb": "#cc3040"}, {"id": "lime", "rgb": "#b4d03c"}, {"id": "magenta", "rgb": "#c43aa8"}, {"id": "sea", "rgb": "#13806a"}, {"id": "ice", "rgb": "#bfeef8"}],
   "rift_kinds": [
     {"id": "mist", "icon": "rift-mist", "class": "mist_walker", "residents": [8, 14]},
     {"id": "echo", "icon": "rift-echo", "class": "echo_body", "residents": [6, 12]},

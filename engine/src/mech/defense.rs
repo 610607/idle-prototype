@@ -9,7 +9,7 @@ use crate::mech::attrs::Scene;
 #[cfg(test)]
 use crate::mech::battle;
 use crate::mech::battle::report::{BattleInput, BattleKind, UnitSpec};
-use crate::mech::economy::{self, EconCalc};
+use crate::mech::economy::EconCalc;
 use crate::mech::field::{self, Occasion};
 use crate::mech::state::Terrain;
 use crate::mech::state::{Cycle, GameState, Muster};
@@ -47,7 +47,7 @@ pub(crate) fn fixture_unit(cy: &Cycle, i: Cell) -> Option<UnitSpec> {
     entering(&unit, &hurt)
 }
 
-/// The base defenders of a tile: HQ guard at HQ, otherwise the district militia.
+/// The base defenders of a tile: HQ guard at HQ, otherwise the militia.
 pub fn base_defenders(state: &GameState, calc: &EconCalc, tile: Cell) -> Vec<UnitSpec> {
     let t = state.cycle.tile(tile);
     if t.terrain == Terrain::Hq {
@@ -57,23 +57,18 @@ pub fn base_defenders(state: &GameState, calc: &EconCalc, tile: Cell) -> Vec<Uni
             &Scene::bare(),
         )];
     }
-    let district = state.cycle.district_of(tile);
-    // 守备专精: the same militia stands as if there were more of them.
-    let bp = district.map_or(0, |d| {
-        crate::mech::reactions::militia_bp(&crate::mech::reactions::stacks(&state.cycle, d))
-    });
-    militia_units(economy::militia_of(calc, district), bp)
+    militia_units(calc.militia)
 }
 
-/// District militia: one squad unit per `militia_per_unit` workers (at least one, at most three),
+/// Militia: one squad unit per `militia_per_unit` workers (at least one, at most three),
 /// the workers shared out between them.
-pub fn militia_units(m: i32, bonus_bp: i32) -> Vec<UnitSpec> {
+pub fn militia_units(m: i32) -> Vec<UnitSpec> {
     let b = balance();
     let n = (1 + m / b.militia_per_unit.max(1)).min(b.militia_max_units);
     (0..n)
         .map(|k| {
             let share = m / n + if k < m % n { 1 } else { 0 };
-            let mut u = militia_unit(share, bonus_bp);
+            let mut u = militia_unit(share);
             if n > 1 {
                 u.key = format!("militia{}", k + 1);
                 u.name = t!(
@@ -90,9 +85,8 @@ pub fn militia_units(m: i32, bonus_bp: i32) -> Vec<UnitSpec> {
         .collect()
 }
 
-/// One militia unit backed by `m` militia workers, standing `bonus_bp` stronger than their
-/// number (守备专精).
-pub fn militia_unit(m: i32, bonus_bp: i32) -> UnitSpec {
+/// One militia unit backed by `m` militia workers.
+pub fn militia_unit(m: i32) -> UnitSpec {
     let name = if m > 0 {
         t!("unit.militia", n = m)
     } else {
@@ -103,7 +97,6 @@ pub fn militia_unit(m: i32, bonus_bp: i32) -> UnitSpec {
         &name,
         &Scene {
             militia: m,
-            militia_bp: bonus_bp,
             ..Scene::bare()
         },
     )
@@ -167,24 +160,21 @@ pub enum ClaimForecast {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mech::economy;
 
     #[test]
     fn staffed_facilities_stand_with_nearby_defenders() {
         let mut s = crate::mech::sim::new_game(2, 1_000_000_000 - 1_000_000_000 % 3600, "test");
         crate::mech::sim::start_map(&mut s, "world").unwrap();
         s.cycle.unlocks = None;
-        // Two owned city tiles of one district next to each other: a watchtower and a target.
+        // Two city tiles next to each other: a watchtower and a target.
         let cy = &s.cycle;
-        let (a, b) = cy
-            .districts()
-            .flat_map(|d| cy.district_tiles(d.id).map(move |t| (d.id, t)))
-            .filter(|(_, t)| cy.tile(*t).terrain == Terrain::City)
-            .flat_map(|(d, t)| {
+        let (a, b) = (0..cy.tile_count() as Cell)
+            .filter(|t| cy.tile(*t).terrain == Terrain::City)
+            .flat_map(|t| {
                 board::neighbors(t)
                     .filter(move |n| {
-                        cy.district_of(*n) == Some(d)
-                            && cy.tile(*n).terrain == Terrain::City
-                            && !cy.tile(*n).waves.is_empty()
+                        cy.tile(*n).terrain == Terrain::City && !cy.tile(*n).waves.is_empty()
                     })
                     .map(move |n| (t, n))
             })
@@ -258,16 +248,11 @@ mod tests {
         s.cycle.unlocks = None;
         let cy = &s.cycle;
         let city = |t: Cell| cy.tile(t).terrain == Terrain::City;
-        // A city tile the surges can reach, with two city neighbours of the same district.
-        let (b, near) = cy
-            .districts()
-            .flat_map(|d| cy.district_tiles(d.id).map(move |t| (d.id, t)))
-            .filter(|(_, t)| city(*t) && !cy.tile(*t).waves.is_empty())
-            .find_map(|(d, t)| {
-                let n: Vec<Cell> = board::neighbors(t)
-                    .filter(|n| cy.district_of(*n) == Some(d) && city(*n))
-                    .take(2)
-                    .collect();
+        // A city tile the surges can reach, with two city neighbours.
+        let (b, near) = (0..cy.tile_count() as Cell)
+            .filter(|t| city(*t) && !cy.tile(*t).waves.is_empty())
+            .find_map(|t| {
+                let n: Vec<Cell> = board::neighbors(t).filter(|n| city(*n)).take(2).collect();
                 (n.len() == 2).then_some((t, n))
             })
             .unwrap();

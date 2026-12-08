@@ -55,7 +55,6 @@ pub fn breakdown(state: &GameState) -> Vec<Item> {
         .filter(|(i, t)| owned(*i, t))
         .filter(|(_, t)| t.terrain == Terrain::Rift)
         .count() as i64;
-    let contiguous = cy.districts().filter(|d| d.contiguous).count() as i64;
     let items = cy.inventory_len() as i64
         + cy.operatives()
             .filter(|o| cy.equipment(o).is_some())
@@ -82,12 +81,6 @@ pub fn breakdown(state: &GameState) -> Vec<Item> {
     };
     use Group::*;
     vec![
-        item(
-            "contiguous",
-            "results.contiguous",
-            Management,
-            contiguous * w.contiguous,
-        ),
         item(
             "facilities",
             "results.facilities",

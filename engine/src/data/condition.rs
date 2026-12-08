@@ -111,10 +111,6 @@ pub enum Qty {
     Holds,
     /// 小队阵位里站着几个不是人的东西（建筑随队，按接口块算）。
     Marching,
-    /// 有地的正式街区有几个（立区）。
-    Formal,
-    /// 有地的正式街区里，这一类建筑（`id`：设施的 `category`）到了第几档专精（取最高的）。
-    Specialty,
     /// 占着的地上的建筑一共升过几级。
     Levels,
 }
@@ -169,7 +165,7 @@ impl Qty {
             Qty::Owned | Qty::Won => (M, P::Tile, &[]),
             Qty::Plot => (M, P::TileId, &[]),
             Qty::Built | Qty::Reactions => (M, P::OptId, &[]),
-            Qty::OwnedFormer | Qty::Department | Qty::Specialty | Qty::Holds => (M, P::Id, &[]),
+            Qty::OwnedFormer | Qty::Department | Qty::Holds => (M, P::Id, &[]),
             Qty::TilesOwned
             | Qty::ResearchDraws
             | Qty::ReactionKinds
@@ -181,7 +177,6 @@ impl Qty {
             | Qty::Cycles
             | Qty::Active
             | Qty::Marching
-            | Qty::Formal
             | Qty::Levels => (M, P::None, &[]),
         }
     }

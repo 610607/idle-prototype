@@ -7,7 +7,7 @@ use crate::mech::state::GameState;
 use crate::mech::wiring::{ActResult, Beat, CommandFn, Rule, Wake};
 use crate::mech::{
     armory, doctrine, economy, layout, ledger, medic, roster, script, squads, stash, tasks,
-    territory, timed, travel, unlocks, zoning,
+    territory, timed, travel, unlocks,
 };
 use crate::t;
 
@@ -23,7 +23,6 @@ pub const COMMANDS: &[CommandFn] = &[
     tasks::command,                 // 领见习任务
     armory::command,                // 军械升级
     medic::command,                 // 治疗、用药线
-    zoning::command,                // 正式街区、划区
     unlocks::command,               // 成立部门
     crate::mech::errand::command,   // 暂停、恢复、点收信箱
     crate::mech::missions::command, // 任务板：出发、打任务

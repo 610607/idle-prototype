@@ -141,27 +141,9 @@ pub enum Command {
         tile: Cell,
         facility: String,
     },
-    /// 立区 / 撤区 (`mech::zoning`): a district of ours becomes a formal district or a 边街.
-    SetFormal {
-        district: u16,
-        on: bool,
-    },
-    /// 重划: a tile of ours goes over to the district next door, its residents with it.
-    Zone {
-        tile: Cell,
-        district: u16,
-    },
-    /// 街区换主色 (`mech::zoning::repaint`): `color` is an index into the district palette
-    /// (`Content::district_colors`). Looks only; changes no number.
-    PaintDistrict {
-        district: u16,
-        color: u16,
-    },
-    /// 自动摆放 (`mech::layout::auto`): the buildings of a district of ours, the pinned ones
-    /// aside, change places (and come out of the depot) until no swap makes it better.
-    AutoLayout {
-        district: u16,
-    },
+    /// 自动摆放 (`mech::layout::auto`): the buildings on our ground, the pinned ones aside,
+    /// change places (and come out of the depot) until no swap makes it better.
+    AutoLayout,
     /// 钉子: 自动摆放 leaves the building on this tile where it is (or no longer does).
     PinBuilding {
         tile: Cell,
@@ -316,7 +298,6 @@ impl Command {
             // Founding is always possible; each department's own `shown_after` gates it.
             Command::FoundDepartment { .. } => None,
             // Looks only: open from the start.
-            Command::PaintDistrict { .. } => None,
             Command::SetSquad { .. } | Command::Arrange { .. } => Some(System::Squad),
             Command::Garrison { .. } => Some(System::Garrison),
             Command::Claim { .. } => Some(System::Claim),
@@ -331,8 +312,6 @@ impl Command {
             Command::Retire { .. } | Command::Lock { .. } | Command::Seal { .. } => {
                 Some(System::Retire)
             }
-            // A district's standing and borders.
-            Command::SetFormal { .. } | Command::Zone { .. } => Some(System::District),
             // 用药线 belongs with the other medicine controls, not the general rules.
             Command::SetRule { rule, .. } if rule == hooks::RULE_AUTO_MEDICATE => {
                 Some(System::MedLine)

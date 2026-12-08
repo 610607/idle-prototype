@@ -5,7 +5,7 @@
 // them, and the zoom is a whole number of device pixels per map pixel, so every sprite lands on
 // the device grid. Sprites are PNGs in `assets/board/`, named by the icon id the content gives
 // (a facility's `icon`, an enemy's `icon`); squad and enemy pieces are rendered from their recipes
-// (`art/recipes/board-busts.json`, web/src/art/) and join the same table; variants (a district's paint, an old plot's footprint,
+// (`art/recipes/board-busts.json`, web/src/art/) and join the same table; variants (our ground's paint, an old plot's footprint,
 // the overlays) are cut from them once on a canvas and kept as data URLs.
 import { useEffect, useState } from 'react';
 import { xy } from '../board';

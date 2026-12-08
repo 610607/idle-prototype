@@ -10,7 +10,6 @@ import {
   CarryIO,
   DefendGives,
   DefendLine,
-  districtRef,
   opRef,
   PassById,
   ReactionChip,
@@ -50,7 +49,6 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
   const { view } = useCtx();
   const g = useGlossary();
   const t = view.tiles[tile]!;
-  const district = t.district !== undefined ? view.districts.find((d) => d.id === t.district) : undefined;
   const icon = t.terrain === 'hq' ? 'tile-hq' : t.terrain === 'rift' ? 'tile-rift' : t.terrain === 'barrier' ? 'tile-barrier' : t.revealed ? 'tile-city' : 'fog';
   const defense = t.border && shows(view, 'garrison');
   const build = t.owned && t.terrain === 'city' && !!view.facilities;
@@ -65,9 +63,6 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
           <h3 className="ellipsis">
             <TileLink r={t.ref} tile={t.i} /> · {t.special ? SPECIAL_NAMES[t.special] : TERRAIN_NAMES[t.terrain]}
           </h3>
-          <div className="row wrap tiny muted" style={{ gap: 4 }}>
-            {district ? <RefChip r={t.district_ref ?? districtRef(view, district.id)} /> : null}
-          </div>
         </div>
         <Button variant="ghost" small onClick={onClose} aria-label={tr('tile.panel.close')} title={tr('tile.panel.close')}>
           <Icon id="close" size={16} />
@@ -80,7 +75,6 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
         {t.given_marks?.length ? <MarksBlock t={t} /> : null}
         {build ? <BuildBlock t={t} /> : null}
         <UnitBlock tile={t.i} />
-        {t.owned && t.district !== undefined && shows(view, 'district') ? <ZoneBlock t={t} /> : null}
         {defense ? (
           <DefenseBlock t={t} />
         ) : t.border && t.owned ? (
@@ -104,7 +98,6 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
         <details className="tile-more">
           <summary>{tr('tile.overview.title')}</summary>
           <Status t={t} />
-          {district ? <DistrictLink id={district.id} /> : null}
         </details>
       </div>
     </section>
@@ -556,29 +549,6 @@ function MusterLine({ t }: { t: TileView }) {
   );
 }
 
-function ZoneBlock({ t }: { t: TileView }) {
-  const { view, game, run } = useCtx();
-  const { w } = board();
-  const [x, y] = xy(t.i);
-  const next = [x > 0 ? t.i - 1 : -1, x < w - 1 ? t.i + 1 : -1, y > 0 ? t.i - w : -1, t.i + w]
-    .map((i) => view.tiles[i])
-    .filter((n): n is TileView => !!n && n.owned && n.district !== undefined && n.district !== t.district);
-  const options = [...new Set(next.map((n) => n.district!))]
-    .map((id) => view.districts.find((d) => d.id === id))
-    .filter((d): d is NonNullable<typeof d> => !!d && game.dryRun({ cmd: 'zone', tile: t.i, district: d.id }).ok);
-  if (!options.length) return null;
-  return (
-    <div className="row wrap" style={{ gap: 8 }}>
-      <span className="small muted">{tr('tile.zone.label')}</span>
-      {options.map((d) => (
-        <button key={d.id} className="btn small" title={tr('tile.zone.hint')} onClick={() => run({ cmd: 'zone', tile: t.i, district: d.id }, tr('tile.zone.done', { tile: t.ref.name, name: d.ref.name }))}>
-          {tr('tile.zone.to', { name: d.ref.name })}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function BuildBlock({ t }: { t: TileView }) {
   const { view, game, run, setPlacing, toMap, selectTile } = useCtx();
   const g = useGlossary();
@@ -597,7 +567,7 @@ function BuildBlock({ t }: { t: TileView }) {
     }
   };
   const buildShown = usePrimary(pick && dry ? { label: tr('tile.build.confirm'), run: build, disabled: !dry.ok, why: dry.error, shortfall: dry.shortfall } : null, PRIMARY.pick);
-  const up = t.upgrade && t.upgrade.cost && t.upgrade.needs_tier === undefined ? t.upgrade : null;
+  const up = t.upgrade && t.upgrade.cost ? t.upgrade : null;
   const upgrade = () => run({ cmd: 'upgrade_building', tile: t.i }, tr('tile.upgrade.done'));
   const upDry = up && !up.affordable ? game.dryRun({ cmd: 'upgrade_building', tile: t.i }) : null;
   const upShown = usePrimary(up ? { label: tr('tile.upgrade.button', { pct: up.next_pct }), run: upgrade, disabled: !up.affordable, why: upDry?.error, shortfall: upDry?.shortfall } : null, PRIMARY.upgrade);
@@ -618,9 +588,7 @@ function BuildBlock({ t }: { t: TileView }) {
           <Chip>{tr('tile.upgrade.level', { level: t.upgrade.level, max: t.upgrade.max })}</Chip>
           {t.upgrade.pct ? <span className="small good">{tr('tile.upgrade.bonus', { pct: t.upgrade.pct })}</span> : null}
           {t.upgrade.cost ? (
-            t.upgrade.needs_tier !== undefined ? (
-              <span className="small muted">{tr('tile.upgrade.needs', { tier: t.upgrade.needs_tier })}</span>
-            ) : upShown ? (
+            upShown ? (
               <span className="row small" style={{ gap: 6 }} title={tr('tile.upgrade.hint', { pct: t.upgrade.next_pct })}>
                 <Cost cost={t.upgrade.cost} have={view.resources} />
               </span>
@@ -838,26 +806,5 @@ function SweepRow({ t }: { t: TileView }) {
         {ready.length || away.length ? null : <span className="small faint">{tr('tile.sweep.nobody')}</span>}
       </div>
     </div>
-  );
-}
-
-function DistrictLink({ id }: { id: number }) {
-  const { view, open } = useCtx();
-  const d = view.districts.find((x) => x.id === id)!;
-  return (
-    <button
-      className="list-item card flat"
-      onClick={() => open({ kind: 'district', district: id })}
-    >
-      <Icon id="trust" size={20} />
-      <div className="grow">
-        <RefChip r={d.ref ?? districtRef(view, id)} />
-        <div className="small muted">
-          {tr('tile.district.stats', { owned: d.owned, total: d.total })}
-          {d.contiguous ? tr('tile.district.contiguous') : ''}
-        </div>
-      </div>
-      <Icon id="chevron-right" size={16} />
-    </button>
   );
 }

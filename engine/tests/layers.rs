@@ -373,9 +373,8 @@ fn clients_read_state_through_queries() {
     // Types that only exist in the saved state's current shape.
     const TYPES: [&str; 2] = ["TileUse", "Cycle"];
     // The cycle's lists, read as `<cycle>.<list>` rather than through a query call.
-    const LISTS: [&str; 9] = [
+    const LISTS: [&str; 8] = [
         "tiles",
-        "districts",
         "operatives",
         "entities",
         "roster",

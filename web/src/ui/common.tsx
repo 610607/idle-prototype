@@ -17,7 +17,6 @@ export type Sheet =
   | { kind: 'op'; op: number }
   /** 一个角色定义的人物页（敌人、NPC 等，#378）。 */
   | { kind: 'char'; def: string }
-  | { kind: 'district'; district: number }
   /** `diagnosis`: for a stored report, its diagnosis kept with the event (`game.reportDiagnosis`),
    *  shown when the replay itself is gone (after a reload, or dropped for newer ones). */
   /** `at`: open stopped at this log entry (战况条点开的，停在地图正演到的那一条). */
@@ -71,7 +70,7 @@ export interface Ctx {
 }
 
 /** The workspace: the squads on top, then one of the tabs below them. */
-export type WorkTab = 'squads' | 'roster' | 'build' | 'districts' | 'research' | 'hq' | 'out';
+export type WorkTab = 'squads' | 'roster' | 'build' | 'research' | 'hq' | 'out';
 
 export interface ConfirmAsk {
   title: string;
@@ -212,8 +211,6 @@ export function pageLabel(view: View, s: Sheet): string {
       return view.operatives.find((o) => o.id === s.op)?.ref.name ?? t('common.crumb.op');
     case 'char':
       return t('sheets.char.title');
-    case 'district':
-      return view.districts.find((d) => d.id === s.district)?.ref.name ?? t('common.crumb.district');
     case 'report':
       return t('common.crumb.report');
     case 'squad':

@@ -126,15 +126,7 @@ pub fn start_map(state: &mut GameState, map: &str) -> Result<(), String> {
     let m = content().map(map).ok_or_else(|| t!("err.no_map"))?;
     state.cycle.board = m.board();
     let _here = state.here();
-    let mut g = mapgen::fixed(m);
-    // 街区主色: a fixed map has no map seed, so the colours take theirs from the game's stream
-    // without drawing from it (a copy is drawn), so nothing else the seed decides moves.
-    let paint_seed = state.rng.clone().next_u64();
-    mapgen::paint(
-        &mut crate::kernel::rng::Rng::new(paint_seed ^ mapgen::PAINT_SALT),
-        &mut g.districts,
-        &g.zones,
-    );
+    let g = mapgen::fixed(m);
     let cy = &mut state.cycle;
     cy.phase = Phase::Active;
     cy.seed = 0;
@@ -146,8 +138,7 @@ pub fn start_map(state: &mut GameState, map: &str) -> Result<(), String> {
     let cy = &mut state.cycle;
     cy.started_at = state.time;
     cy.set_tiles(g.tiles, &g.owned);
-    cy.set_districts(g.districts, &g.zones);
-    // 开局就占着的城区格（`MapTileDef::owned`，家门口的巷子）：和占下来一样是民居，原住民进街区。
+    // 开局就占着的城区格（`MapTileDef::owned`，家门口的巷子）：和占下来一样是民居。
     for &i in &g.owned {
         if cy.tile(i).terrain != crate::mech::state::Terrain::City {
             continue;

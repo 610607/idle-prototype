@@ -89,9 +89,6 @@ pub enum MapTerrain {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MapTileDef {
     pub terrain: MapTerrain,
-    /// Index into the map's `districts`.
-    #[serde(default)]
-    pub district: Option<u16>,
     /// 难度档: the level its enemies and loot count as (in place of the ring). Default: the
     /// map's `level` (city tiles) or 0.
     #[serde(default)]
@@ -125,14 +122,6 @@ pub struct MapTileDef {
     pub behind: Option<String>,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct MapDistrictDef {
-    /// Index into the `names.district` list.
-    pub name: u16,
-    /// District flavour trait.
-    pub flavor: String,
-}
-
 /// A fixed map: a `size` grid in the middle of the board (everything around it is barrier),
 /// drawn as `rows` of legend letters, with its own starting crew, resources and pace.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -149,7 +138,6 @@ pub struct MapDef {
     pub legend: std::collections::BTreeMap<String, MapTileDef>,
     /// Default 难度档 of city tiles.
     pub level: i32,
-    pub districts: Vec<MapDistrictDef>,
     /// Classes of the starting crew; all of them make up the first squad.
     pub crew: Vec<String>,
     pub resources: super::Resources,
@@ -161,9 +149,6 @@ pub struct MapDef {
     /// Claim and building prices on this map, in place of `balance.json`'s `costs`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub costs: Option<Costs>,
-    /// 正式街区的上限 on this map, in place of `balance.json`'s `zoning`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub zoning: Option<Zoning>,
     /// Rows of the reaction table that are off by default (`dormant`) and on on this map.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reactions: Vec<String>,
@@ -211,10 +196,6 @@ pub struct MapDef {
     pub home: bool,
     #[serde(skip)]
     pub name: String,
-}
-
-fn yes() -> bool {
-    true
 }
 
 /// One scripted step of a fixed map: when `when` holds (and the entry `after` names has fired),
@@ -331,17 +312,6 @@ pub struct Costs {
     pub enclave_gap_bp: i64,
 }
 
-/// 正式街区的上限 (`mech::zoning`): how many, and how many tiles of ours each.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Zoning {
-    pub formal_max: usize,
-    pub size_max: usize,
-    /// True: the first claim into a district makes it formal while there is room. False: no
-    /// district is formal until the player says so (`SetFormal`).
-    #[serde(default = "yes")]
-    pub auto: bool,
-}
-
 /// The text key of a scripted hint (`locales/<lang>/events.json`).
 pub fn hint_key(map: &str, entry: &str) -> String {
     format!("event.hint.{map}.{entry}")
@@ -439,14 +409,6 @@ impl MapDef {
                     errs.push(format!("{ctx} {k}: unknown former use {f}"));
                 }
             }
-            if t.district
-                .is_some_and(|d| d as usize >= self.districts.len())
-            {
-                errs.push(format!("{ctx} {k}: no such district"));
-            }
-            if t.terrain == MapTerrain::City && t.district.is_none() {
-                errs.push(format!("{ctx} {k}: city tiles need a district"));
-            }
             if t.owned && (t.terrain != MapTerrain::City || t.behind.is_some()) {
                 errs.push(format!(
                     "{ctx} {k}: only a city tile shown from the start can be owned"
@@ -459,11 +421,6 @@ impl MapDef {
                 if t.terrain != MapTerrain::City {
                     errs.push(format!("{ctx} {k}: only city tiles can be behind an entry"));
                 }
-            }
-        }
-        for d in &self.districts {
-            if !c.district_traits.contains(&d.flavor) {
-                errs.push(format!("{ctx}: unknown district trait {}", d.flavor));
             }
         }
         for cl in &self.crew {

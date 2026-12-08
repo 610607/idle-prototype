@@ -1,6 +1,6 @@
 # 引用契约
 
-2026-12-02。起因：设计者要求同一个概念（标签、反应、建筑、敌人族、条令、资源、队员、街区、格子……）在网页、文字版、以后的 iOS 版里，出现在任何地方都是同一个元件，点开的行为一致。巡检（`docs/web-audit.md` 第 8 类）数出 1210 处“裸名字”，根因在引擎：视图里指向东西的字段大多只给一个名字字符串，引擎写好的句子里名字只是方括号括起来的字，客户端只能按名字回查，而且只认得标签。
+2026-12-02。起因：设计者要求同一个概念（标签、反应、建筑、敌人族、条令、资源、队员、格子……）在网页、文字版、以后的 iOS 版里，出现在任何地方都是同一个元件，点开的行为一致。巡检（`docs/web-audit.md` 第 8 类）数出 1210 处“裸名字”，根因在引擎：视图里指向东西的字段大多只给一个名字字符串，引擎写好的句子里名字只是方括号括起来的字，客户端只能按名字回查，而且只认得标签。
 
 这份契约是引擎这一侧的：视图里每个指向东西的地方给同一种结构（**引用**），句子里提到东西的地方给一份**分段表**，词条表按“种类 + 编号”查得到每一种东西的卡。网页怎么用是下一批的事；用法只需要一个入口：“引用 → 元件”。
 
@@ -11,19 +11,19 @@
 ```json
 {"kind": "tag", "id": "shock", "term": "tag.shock", "name": "震荡", "icon": "tag-shock", "open": "card", "family": "state"}
 {"kind": "tile", "id": "112", "term": "tile.112", "name": "H8", "open": "fly", "xy": [7, 7]}
-{"kind": "district", "id": "3", "term": "district.3", "name": "南门菜场", "open": "panel", "color": 8}
+{"kind": "squad", "id": "1", "term": "squad.1", "name": "一队", "open": "panel"}
 {"kind": "op", "id": "17", "term": "op.17", "name": "林小满", "icon": "medic", "open": "panel"}
 ```
 
 | 字段 | 意思 |
 |---|---|
 | `kind` | 种类，封闭的枚举（下表），没有兜底 |
-| `id` | 种类里的编号（字符串；队员、小队、街区、格子是数字的十进制写法） |
+| `id` | 种类里的编号（字符串；队员、小队、格子是数字的十进制写法） |
 | `term` | 词条 id，`<kind>.<id>`：词条表的键，也是网页元件的 `data-term` |
 | `name` | 现在显示的名字（没碰出过的反应、反应牌写“？？？”，和词条卡一致） |
 | `icon` | 图标 id（`icons/pixel/<id>.txt`），没有就不写 |
 | `open` | 点了以后做什么：`card` 弹词条卡、`panel` 跳到它自己的面板、`fly` 镜头飞到那一格 |
-| 附加 | 只给该种类要的最少信息：标签 `family`（牌子的颜色类别），街区 `color`（色板编号），格子 `xy`（列、行），反应 `at`（场合） |
+| 附加 | 只给该种类要的最少信息：标签 `family`（牌子的颜色类别），格子 `xy`（列、行），反应 `at`（场合） |
 
 种类表在数据层 `data::refs::RefKind`（加一种东西就在那里加一项，`id()`、`open()` 不写全编译不过）：
 
@@ -56,7 +56,6 @@
 | `family` | 标签的族 | 族 id | 卡片 |
 | `op` | 一名队员 | 实体编号 | 面板（队员详情） |
 | `squad` | 一支小队 | 小队编号 | 面板（小队） |
-| `district` | 一个街区 | 街区编号 | 面板（街区） |
 | `tile` | 一格 | 格子下标 | 镜头飞到格子 |
 
 种类的中文名在 `locales/zh-CN/engine.json` 的 `ref.kind.<种类>`。
@@ -98,7 +97,7 @@
 - `terms`：原来的几种（标签、反应、场合、族、用语、这一局开了的建筑、敌人族），样子不变。
 - `more`：引用契约补上的种类。网页现在按老种类表读 `terms`，迁到引用契约之前先分开放，免得旧代码查出不认识的种类。
   - 内容里的东西各一张说明卡：资源（是什么；从哪来：哪些建筑产出、裂隙、出击打赢；用在哪：招募、研究、治疗、哪些建筑要它、工坊造什么要它，都从内容和数值表读，不认资源 id）、条令、敌人（族、规则、会挂的标签）、装备、特质、技能、职阶（有哪些技能）、职业（练出来是什么职阶）、政策、特别队员、自动化、新手任务、军械、局面修正、部门、解锁、地图、裂隙，以及这一局还没开的建筑。
-  - 局面里的东西各一张指路的卡（名字、图标和引用一样，`open` 是 `panel` 或 `fly`，说明写“点开是队员详情”之类）：每名队员、小队、街区，和棋盘上每一格。
+  - 局面里的东西各一张指路的卡（名字、图标和引用一样，`open` 是 `panel` 或 `fly`，说明写“点开是队员详情”之类）：每名队员、小队，和棋盘上每一格。
 - 每张卡多了 `open`（打开方式），`kind` 是 `RefKind`。
 - 查：`Glossary::lookup(种类, 编号)`、`get("<种类>.<编号>")` 两边都查；`named(名字)` 给出叫这个名字的全部卡（跨种类重名时不止一张）；`find` 是原来的按名字/去前缀的 id 找，有歧义取第一张。
 
@@ -129,12 +128,11 @@
 | `HealthView.carried[]` | `id` `name` `icon` | `ref`（tag） |
 | `RiftView` | `kind` `name` | `ref`（rift） |
 | `TileView` | `i` `label` | `ref`（tile） |
-| `TileView` | `district` | `district_ref` |
 | `TileView` | `usage` | 设施用 `usage_ref`；民居和空地是状态，分别用 `usage_state: "housing"` 和 `usage_state: "none"` |
 | `TileView` | `garrison` | `garrison_ref` |
 | `TileView` | `former` | 设施旧址用 `former_ref`；曾是民居用 `former_housing: true`，不造民居词条 |
 | `TileView.links[]` | `near`；`category`（名字） | `near_ref`；`category_ref` |
-| `TileView.matters[]`（`MatterView`） | `op` `district` `squad` `facility`；`text` | `op_ref` `district_ref` `squad_ref` `facility_ref`；`text_segs` |
+| `TileView.matters[]`（`MatterView`） | `op` `squad` `facility`；`text` | `op_ref` `squad_ref` `facility_ref`；`text_segs` |
 | `DefendRowView` | `id` `term` `name`；`tag` | `ref`；`tag_ref`；`effects_segs` |
 | `MusterView` | `tile` `label`；`facility` `name` `icon` | `tile_ref`；`facility_ref` |
 | `HoldView` | `tile` `label` | `tile_ref` |
@@ -150,7 +148,7 @@
 | `DepartmentView` | `id` `name` | `ref` |
 | `FacilityOption` | `id` `name` `icon`；`category`（名字）；`profession` | `ref`；`category_ref`；`profession_ref` |
 | `TideView` | `tile` `label`；`source` | `tile_ref`；`source_ref` |
-| `PendingView` | `tile` `op` `district`；`text` | `tile_ref` `op_ref` `district_ref`；`text_segs` |
+| `PendingView` | `tile` `op`；`text` | `tile_ref` `op_ref`；`text_segs` |
 | `GameEvent`（`view.events[]`） | `text` | `text_segs` |
 | `OrgView.rules[]` | `id` `name` | `ref` |
 | `OrgView.history[]` | `modifier_name` | `modifier_ref` |
@@ -181,8 +179,8 @@ Rust 视图结构体直接定义输出字段。评估会话协议升到 4，旧�
 
 接了（提到的东西都带引用）：
 
-- 事件（`view.events[].text`）：格子、小队、队员、街区（事件参数里的 `Arg::Ref`），以及存成 `<种类>.<编号>.name` 的内容名字（自动化、职业、条令、反应、装备、任务、解锁、部门、军械、局面修正……）。
-- 待办条（`pending[].text`）和每格的事（`tiles[].matters[].text`）：格子、小队、街区、队员、建筑、装备。
+- 事件（`view.events[].text`）：格子、小队、队员（事件参数里的 `Arg::Ref`），以及存成 `<种类>.<编号>.name` 的内容名字（自动化、职业、条令、反应、装备、任务、解锁、部门、军械、局面修正……）。
+- 待办条（`pending[].text`）和每格的事（`tiles[].matters[].text`）：格子、小队、队员、建筑、装备。
 - 战报日志（`LogEntry.text`）：出手和挨打的单位（队员、敌人、建筑；民兵、守卫没有种类，留纯名字）、标签、反应、技能、来源（特质、装备、条令、建筑、敌人族）。
 - 战报诊断（`Diagnosis.text/body`）：格子、标签、见过的反应。
 - 队员状态（`OpView.status`）、小队在等（`WaitView.text`）、驻守候选的“忙”（`GarrisonOption.busy`）：小队、格子、队员。
@@ -195,7 +193,7 @@ Rust 视图结构体直接定义输出字段。评估会话协议升到 4，旧�
 
 ## 七、客户端怎么接
 
-1. 一个元件：`<RefChip ref={r} />`（名字 + 图标 + 该种类的样式，标签按 `family` 上色、街区按 `color`）。点了按 `open`：`card` → 按 `r.term` 在 `glossary.terms` 和 `glossary.more` 里找卡；`panel` → 跳到 `kind` 对应的面板，编号是 `r.id`；`fly` → 镜头飞到 `r.xy`。
+1. 一个元件：`<RefChip ref={r} />`（名字 + 图标 + 该种类的样式，标签按 `family` 上色）。点了按 `open`：`card` → 按 `r.term` 在 `glossary.terms` 和 `glossary.more` 里找卡；`panel` → 跳到 `kind` 对应的面板，编号是 `r.id`；`fly` → 镜头飞到 `r.xy`。
 2. 一个句子元件：`<Said text={x} segs={x_segs} />`：有 `segs` 就逐段画（有 `ref` 的段画成 `RefChip`，括号可以丢掉），没有就画纯文字。
 3. 字段迁移：凡是现在拿 `name`/`label` 画字的地方，换成拿旁边的 `ref`；名字字段在网页不再读以后删掉（见上表）。
 

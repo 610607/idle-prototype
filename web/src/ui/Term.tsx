@@ -255,17 +255,10 @@ export function squadRef(view: View, id: number | undefined): Ref | undefined {
   return s?.ref;
 }
 
-export function districtRef(view: View, id: number | undefined): Ref | undefined {
-  if (id === undefined) return undefined;
-  const d = view.districts.find((x) => x.id === id);
-  return d?.ref;
-}
-
-export function cardRef(g: Glossary, termId: string, view?: View): Ref | undefined {
+export function cardRef(g: Glossary, termId: string, _view?: View): Ref | undefined {
   const c = findCard(g, termId);
   if (!c) return undefined;
   const id = c.id.slice(c.kind.length + 1);
-  const color = c.kind === 'district' ? view?.districts.find((d) => String(d.id) === id)?.color : undefined;
   return {
     kind: c.kind,
     id,
@@ -274,7 +267,6 @@ export function cardRef(g: Glossary, termId: string, view?: View): Ref | undefin
     icon: c.icon || undefined,
     open: c.open ?? 'card',
     family: c.family,
-    color,
   };
 }
 
@@ -321,7 +313,6 @@ export function useRefAct(r: Ref | undefined | null, forceTerm?: string) {
       const num = Number(r.id);
       if (r.kind === 'op') open({ kind: 'op', op: num });
       else if (r.kind === 'squad') open({ kind: 'squad', squad: num });
-      else if (r.kind === 'district') open({ kind: 'district', district: num });
       return;
     }
     openTerm(term, !inCard);
@@ -354,7 +345,6 @@ function sameRef(a: Ref | null | undefined, b: Ref | null | undefined): boolean 
     a.icon === b.icon &&
     a.open === b.open &&
     a.family === b.family &&
-    a.color === b.color &&
     a.at === b.at &&
     a.xy?.[0] === b.xy?.[0] &&
     a.xy?.[1] === b.xy?.[1]
@@ -485,18 +475,6 @@ export const RefChip = memo(function RefChip({
     return (
       <span className={'chip tile-chip num' + (compact ? ' compact' : '')} title={r.name} {...act}>
         <span className="chip-name">{children ?? r.name}</span>
-      </span>
-    );
-  }
-
-  // 街区：带街区主色方块的街区牌，点开街区面板（优先读实时视图里的色号，改色后各处同步变）
-  if (r.kind === 'district') {
-    const colorIdx = view.districts.find((d) => String(d.id) === r.id)?.color ?? r.color ?? 0;
-    const hex = game.content.district_colors[colorIdx]?.rgb ?? 'var(--hazard)';
-    return (
-      <span className={'chip ref-chip dist-chip' + (compact ? ' compact' : '')} title={r.name} aria-label={compact ? r.name : undefined} {...act}>
-        <i className="chip-swatch" style={{ background: hex }} aria-hidden />
-        {compact ? null : <span className="chip-name">{children ?? r.name}</span>}
       </span>
     );
   }
