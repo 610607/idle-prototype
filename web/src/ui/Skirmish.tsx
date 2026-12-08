@@ -155,7 +155,10 @@ function cellLabel(sk: SkirmishView, c: number): string {
 type LogLine = { key: string; text: string; tone?: 'good' | 'bad'; fight?: number; step?: number; chat?: boolean; minor?: boolean; big?: boolean };
 const logs = new Map<string, LogLine[]>();
 let cacheOwner: unknown = null;
-const LOG_KEEP = 40;
+// 观察模式一步能冒好几件事，记录要留得多些
+const LOG_KEEP = 300;
+/** 镇上的事和最近这么多行里的一句一字不差时不再记。 */
+const CHAT_DEDUP = 30;
 /** 强行动手时最多追几趟。 */
 const CHARGE_TRIES = 4;
 
@@ -313,6 +316,10 @@ const KEY_STEP: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
   a: [-1, 0],
 };
+/** 观察模式一倍速时一步多久（毫秒）。 */
+const OBSERVE_MS = 900;
+/** 观察模式的几档速度。 */
+const OBSERVE_SPEEDS = [1, 2, 4];
 /** 气泡冒出来要多久（和 style.css 的 sk-pop 一致）。 */
 const POP_MS = 240;
 /** 走到开打的那一格后停多久再往下（毫秒），让人看清开打。 */
@@ -507,6 +514,8 @@ export function SkirmishScreen() {
   const [fxDone, setFxDone] = useState(-1);
   // 这一回合的连锁气泡还在一件件冒（第几回合；冒完是 -1）：这时点地图只是让它们一下冒完，不走路。
   const [chainOn, setChainOn] = useState(-1);
+  // 观察模式（#523）：还没进门时在外面看镇上自己过，按速度一步步自动走；`paused` 是停在这一步。
+  const [watch, setWatch] = useState<{ speed: number; paused: boolean } | null>(null);
   // 键盘：方向键或 WASD 走一格，空格待机，回车按主键，Esc 收起（处理函数每次画的时候换成最新的）。
   const onKey = useRef<((e: KeyboardEvent) => void) | null>(null);
   useEffect(() => {
@@ -549,6 +558,9 @@ export function SkirmishScreen() {
       const lines = diffLog(p && p.id === id ? p.sk : null, live, potionName);
       if (lines.length) {
         const l = logOf(id);
+        // 镇上同一句话（打招呼、听曲）反复出现时只记一次
+        const recent = new Set(l.slice(-CHAT_DEDUP).filter((x) => x.chat).map((x) => x.text));
+        lines.splice(0, lines.length, ...lines.filter((x) => !x.chat || !recent.has(x.text)));
         l.push(...lines.map((x, k) => ({ ...x, key: `${live.steps}-${l.length + k}-${x.key}` })));
         // 镇上的事带着自己的回合，按回合排好，最后一行总是最近的事。
         l.sort((a, b) => (a.step ?? 0) - (b.step ?? 0));
@@ -660,6 +672,15 @@ export function SkirmishScreen() {
     const id = window.setTimeout(() => moves.current?.wait(), 300);
     return () => window.clearTimeout(id);
   });
+  // 观察模式：一拍一步（速度越快拍越短）；进了门、开着详情或停下就不走。
+  useEffect(() => {
+    if (!watch || watch.paused || !live || live.at !== null || !on || looking || view.phase !== 'active' || overlay || sheet) return;
+    const id = window.setTimeout(() => run({ cmd: 'mission_observe' }), OBSERVE_MS / watch.speed);
+    return () => window.clearTimeout(id);
+  });
+  useEffect(() => {
+    if (watch && live && live.at !== null) setWatch(null);
+  }, [live?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   // 走的时候画走之前的局面（打完以后、或者这一趟已经结束了，才换）。
   // 会走的敌人：走到第 k 格时各组站在预演记下的格子上。
   const before = walking && !(walking.clash && live) ? walking.sk : live;
@@ -752,6 +773,9 @@ export function SkirmishScreen() {
     setSheet(null);
     if (!entered) {
       const k = sk.entrances.findIndex((e) => e.cell === c);
+      // 观察模式里点镇上的人：选中他，镜头跟着他走
+      const who = groupAt(c);
+      if (k < 0 && who >= 0 && !sk.groups[who]!.foe) return setSel({ kind: 'group', k: who });
       if (k < 0) return;
       if (sel?.kind === 'door' && sel.k === k) return go(c);
       return setSel({ kind: 'door', k });
@@ -852,6 +876,25 @@ export function SkirmishScreen() {
   // 点中地图上的一个人、一格、一个入口：底下是和大地图一样的操作条（左边“+”打开详情面板，中间写是谁、
   // 怎么样，右边是主要的那一下）；详情（原来的卡片）开在面板里。
   // `acts`：主键以外的动作，一排小键写在说明下面；`head`/`headExtra`：详情面板的标题和标题旁的键。
+  // 观察模式的键：先在外面看镇上自己过（看的时候主键是停下/接着看，旁边几档速度）
+  const watchGo =
+    !entered && sk.places?.length ? (
+      <PrimaryKey onClick={() => setWatch(watch ? { ...watch, paused: !watch.paused } : { speed: 1, paused: false })}>
+        {!watch ? t('errands.sk.watch') : watch.paused ? t('errands.sk.watch_go') : t('errands.sk.watch_stop')}
+      </PrimaryKey>
+    ) : undefined;
+  const watchActs = watch ? (
+    <div className="sk-acts">
+      {OBSERVE_SPEEDS.map((v) => (
+        <Button key={v} small variant={watch.speed === v ? 'primary' : undefined} onClick={() => setWatch({ ...watch, speed: v })}>
+          {t('errands.sk.watch_speed', { n: v })}
+        </Button>
+      ))}
+      <Button small onClick={() => setWatch(null)}>
+        {t('errands.sk.watch_end')}
+      </Button>
+    </div>
+  ) : undefined;
   let bar: { title: React.ReactNode; sub?: React.ReactNode; go?: React.ReactNode; tone?: string; head?: React.ReactNode; headExtra?: React.ReactNode; acts?: React.ReactNode; talk?: { who: string; line: string; face: React.ReactNode; res: string[] } } | null = null;
   mainAct.current = null;
   // 别的面板（店）：标题、内容、关掉做什么。
@@ -1138,6 +1181,8 @@ export function SkirmishScreen() {
           </Button>
         ) : undefined,
       };
+      // 还没进门（观察模式里点人）：只看，不能做事
+      if (!entered) bar = { ...bar, go: watchGo, acts: watchActs, sub: undefined };
     } else {
 
     // 走过去的路上先惊动了会走的敌人就会停下：那时不写“打完预计”（打不到它），写会在哪停。
@@ -1255,7 +1300,6 @@ export function SkirmishScreen() {
     const shown = logTab === 'all' ? lines : lines.filter((l) => !!l.chat === (logTab === 'town') && !(logTab === 'squad' && l.minor));
     // 操作条上写最近一件有内容的事（走路、待机不算；镇上的事也算）。
     const last = [...lines].reverse().find((l) => !l.minor);
-    const movers = entered && sk.groups.some((g) => g.alive && g.act);
     const foes = entered && sk.groups.some((g) => g.alive && g.foe);
     bar = {
       title: last ? (
@@ -1266,13 +1310,14 @@ export function SkirmishScreen() {
         t('errands.sk.idle_enter')
       ),
       sub: last ? (entered ? (hintSeen('idle') ? undefined : t('errands.sk.idle')) : t('errands.sk.idle_enter')) : undefined,
-      go: movers ? (
-        <PrimaryKey onClick={wait}>{t('errands.sk.wait')}</PrimaryKey>
-      ) : foes ? (
+      // 待机只放地图右上角那个常驻键：这里再放一个，点了人以后同一个位置变成“说话”，容易点错
+      go: watchGo ?? (foes ? (
         <PrimaryKey onClick={() => setAuto(true)}>{t('errands.map.auto')}</PrimaryKey>
-      ) : undefined,
+      ) : undefined),
       tone: last?.tone === 'bad' ? 'warn' : 'good',
       head: t('errands.sk.log_title'),
+      // 观察模式：几档速度，和“进镇”（回到选入口）
+      acts: watchActs,
     };
     card = (
       <div className="stack" style={{ gap: 8 }}>
@@ -1413,7 +1458,8 @@ export function SkirmishScreen() {
         rooms={roomCells}
         marks={sk.marks}
         selected={walking?.clash ? (walking.path[walking.k] ?? null) : sel?.kind === 'group' ? sk.groups[sel.k]!.cell : sel?.kind === 'door' ? sk.entrances[sel.k]!.cell : null}
-        canTap={(c) => !busy && (!entered ? sk.ground[c] === 'entrance' : true)}
+        canTap={(c) => !busy && (!entered ? sk.ground[c] === 'entrance' || groupAt(c) >= 0 : true)}
+        follow={watch && sel?.kind === 'group' ? (sk.groups[sel.k]?.cell ?? null) : null}
         route={route}
         floats={floats}
         talks={talks}
@@ -1423,7 +1469,7 @@ export function SkirmishScreen() {
       />
       <div className="pills">
         <div className="pill grow stack sk-title" style={{ gap: 0, alignItems: 'flex-start', justifyContent: 'center' }}>
-          <strong className="ellipsis">{on.name}</strong>
+          <strong className="ellipsis">{sk.part ? t('errands.sk.title_part', { name: on.name, part: sk.part }) : on.name}</strong>
           {goalLine ? <span className="small muted">{goalLine}</span> : null}
           {sk.yields ? (
             <span className="small row wrap" style={{ gap: 4, alignItems: 'center' }}>

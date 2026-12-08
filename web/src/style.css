@@ -2331,3 +2331,7 @@ button.sk-member:hover { background: var(--panel-2); }
 @keyframes ob-star { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(0.6); } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-46px) scale(1.1); } }
 @media (prefers-reduced-motion: reduce) { .ob-banner, .ob-banner.bad, .ob-banner.win::after, .ob-stars i { animation: none; } .ob-stars { display: none; } }
 .sk-more-sheet .sk-bar-dup { display: none; }
+/* 打倒的镇民醒过来：棋子从地上立起来（#523） */
+.sk-rise { transform-box: fill-box; transform-origin: 50% 100%; animation: sk-rise 0.9s ease-out both; }
+@keyframes sk-rise { 0% { transform: rotate(-90deg); opacity: 0; } 50% { transform: rotate(-30deg); opacity: 1; } 75% { transform: rotate(6deg); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .sk-rise { animation: none; } }

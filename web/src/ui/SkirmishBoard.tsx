@@ -62,6 +62,7 @@ export function SkirmishBoard({
   talks,
   fx,
   areas,
+  follow,
 }: {
   sk: SkirmishView;
   /** 小队画在哪一格（走路的动画里一格一格变）；没进门时没有。 */
@@ -85,6 +86,8 @@ export function SkirmishBoard({
   fx?: BoardFx[];
   /** 道具管的一片：以 `cell` 为中心 `n` 格以内（`aim` 是正在选的落点，画得实一些；扔在地上的淡一些）。 */
   areas?: { cell: number; n: number; aim: boolean }[];
+  /** 镜头跟着的一格（观察模式里点中的人）：走出看得见的地方就挪过去。 */
+  follow?: number | null;
   /** 小队走路时点地图：跳过动画，直接到位。 */
   onSkip?: () => void;
   /** 缩放键下面的待机键：点一下等一回合，按住连续等（`hold` 开始、`release` 松手）。 */
@@ -96,10 +99,17 @@ export function SkirmishBoard({
   // 刚被打掉的组：在原来那格留一枚倒下、淡出的棋子（局面里它已经没了）。
   const seen = useRef<SkirmishView['groups'] | null>(null);
   const [fallen, setFallen] = useState<{ id: string; cell: number; icon: string; def: string }[]>([]);
+  // 刚醒过来的组（打倒的镇民过一阵会醒，#521）：棋子从地上立起来。
+  const [risen, setRisen] = useState<Set<number>>(new Set());
   useEffect(() => {
     const was = seen.current;
     seen.current = sk.groups;
     if (!was || was.length !== sk.groups.length || reducedMotion()) return;
+    const up = sk.groups.flatMap((g, k) => (g.alive && was[k] && !was[k]!.alive ? [k] : []));
+    if (up.length) {
+      setRisen((r) => new Set([...r, ...up]));
+      window.setTimeout(() => setRisen((r) => new Set([...r].filter((k) => !up.includes(k)))), FALL_MS);
+    }
     const add = sk.groups.flatMap((g, k) => {
       const p = was[k];
       const foe = p?.foes[0];
@@ -167,6 +177,18 @@ export function SkirmishBoard({
     if (p.x >= c.left + edge && p.x <= c.right - edge && p.y >= c.top + edge && p.y <= c.bottom - edge) return;
     el.scrollBy({ left: Math.round(p.x - (c.left + c.right) / 2), top: Math.round(p.y - (c.top + c.bottom) / 2), behavior: reducedMotion() ? 'auto' : 'smooth' });
   }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 观察模式跟着一个人：他走到边上就把镜头挪过去。
+  useEffect(() => {
+    const [el, svg] = [scrollRef.current, svgRef.current];
+    if (!el || !svg || follow == null || want.current >= 0) return;
+    const m = svg.getScreenCTM();
+    if (!m) return;
+    const p = new DOMPoint(...iso(follow)).matrixTransform(m);
+    const c = clearRect(el);
+    const edge = 60;
+    if (p.x >= c.left + edge && p.x <= c.right - edge && p.y >= c.top + edge && p.y <= c.bottom - edge) return;
+    el.scrollBy({ left: Math.round(p.x - (c.left + c.right) / 2), top: Math.round(p.y - (c.top + c.bottom) / 2), behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }, [follow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const z = zoom || 1;
   const [W, H] = [dev(vb.w * z), dev(vb.h * z)];
@@ -306,7 +328,9 @@ export function SkirmishBoard({
               const [cx, cy] = iso(x.cell);
               return (
                 <g key={'p' + k} className="sk-piece" style={{ transform: `translate(${cx}px, ${cy}px)`, transition: glide }}>
-                  <EnemyPiece icon={foe.icon ?? ''} bust={enemyBust(foe.id)} cx={0} cy={0} />
+                  <g className={risen.has(k) ? 'sk-rise' : undefined}>
+                    <EnemyPiece icon={foe.icon ?? ''} bust={enemyBust(foe.id)} cx={0} cy={0} />
+                  </g>
                 </g>
               );
             })}

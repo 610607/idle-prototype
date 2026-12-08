@@ -17,6 +17,13 @@ const BY_ROW: Record<string, { a?: string; b?: string }> = {
   drink: { a: 'drunk', b: 'drunk' },
   cards: { a: 'cards', b: 'cards' },
   sing: { a: 'song', b: 'heart' },
+  // 旁观（#521）：`a` 是看见的人
+  guard_joins: { a: 'alert' },
+  see_attack: { a: 'anger' },
+  see_theft: { a: 'chain', b: 'alert' },
+  see_pickpocket: { a: 'chain', b: 'alert' },
+  see_brawl: { a: 'anger' },
+  see_sing: { a: 'heart' },
 };
 /** 没有对应的行时按事的种类。 */
 const BY_KIND: Record<string, { a?: string; b?: string }> = {
