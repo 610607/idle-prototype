@@ -822,6 +822,9 @@ pub struct MetIf {
     pub has: Vec<Tag>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lacks: Vec<Tag>,
+    /// `who` 知道（看见或听说）另一边做过这几件事里的一件（碰面行的 id，另一边是做事的甲）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub knows: Vec<String>,
 }
 
 fn is_zero_u32(n: &u32) -> bool {
@@ -930,6 +933,22 @@ pub enum MetStep {
 pub enum MetWho {
     A,
     B,
+}
+
+impl MingleDef {
+    /// 这一行什么也不改（打招呼、打牌……）。
+    pub fn idle(&self) -> bool {
+        self.a_gets.is_empty()
+            && self.b_gets.is_empty()
+            && self.a_loses.is_empty()
+            && self.b_loses.is_empty()
+            && !self.a_leaves
+            && !self.b_leaves
+            && self.a_pays == 0
+            && self.b_pays == 0
+            && self.a_hands == 0
+            && self.b_hands == 0
+    }
 }
 
 impl MetRow {

@@ -333,6 +333,7 @@
     {"id":"icon/tag-status-feud","kind":"icon","status":"missing","spec":"16x16","wants":"角色标签“结仇”的小图标","used_in":"角色标签，术语表和小镇","source":"#492 强行动手"},
     {"id":"icon/tag-status-broke","kind":"icon","status":"missing","spec":"16x16","wants":"角色标签“没钱”的小图标","used_in":"角色标签，术语表和小镇","source":"小镇钱和货"},
     {"id":"icon/tag-status-sold-out","kind":"icon","status":"missing","spec":"16x16","wants":"角色标签“卖光”的小图标","used_in":"角色标签，术语表和小镇","source":"小镇钱和货"},
+    {"id":"icon/tag-status-punished","kind":"icon","status":"missing","spec":"16x16","wants":"角色标签“受过罚”的小图标","used_in":"角色标签，术语表和小镇","source":"小镇知道和告发"},
     {"id":"icon/tag-status-wanted","kind":"icon","status":"missing","spec":"16x16","wants":"角色标签“通缉”的小图标","used_in":"角色标签，术语表和小镇","source":"最小环第 4 步（小镇 NPC）"},
     {"id":"icon/tag-temper-gentle","kind":"icon","status":"missing","spec":"16x16","wants":"角色标签“温和”的小图标","used_in":"角色标签，术语表和小镇","source":"最小环第 4 步（小镇 NPC）"},
     {"id":"icon/tag-temper-hothead","kind":"icon","status":"missing","spec":"16x16","wants":"角色标签“暴躁”的小图标","used_in":"角色标签，术语表和小镇","source":"最小环第 4 步（小镇 NPC）"},

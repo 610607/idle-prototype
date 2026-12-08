@@ -1671,14 +1671,7 @@ fn mingle(map: &SkirmishDef, sk: &mut Skirmish) {
                         };
                         let key = (pair.0 as u16, pair.1 as u16);
                         let (ta, tb) = if pair.0 == x { (&tx, &ty) } else { (&ty, &tx) };
-                        if !m.when.iter().all(|c| {
-                            let tags = match c.who {
-                                MetWho::A => ta,
-                                MetWho::B => tb,
-                            };
-                            c.has.iter().all(|t| tags.contains(t))
-                                && !c.lacks.iter().any(|t| tags.contains(t))
-                        }) {
+                        if !m.when.iter().all(|c| met_if(sk, c, pair.0, pair.1, ta, tb)) {
                             return None;
                         }
                         let fresh = if m.cd == 0 {
@@ -1773,6 +1766,42 @@ fn observe(map: &SkirmishDef, sk: &mut Skirmish, k: usize, j: usize) {
     }
 }
 
+/// 碰面行的一条条件（[`crate::data::skirmish::MetIf`]）：甲是 `a`、乙是 `b`，标签是 `ta`、`tb`。
+fn met_if(
+    sk: &Skirmish,
+    c: &crate::data::skirmish::MetIf,
+    a: usize,
+    b: usize,
+    ta: &[Tag],
+    tb: &[Tag],
+) -> bool {
+    let (me, other, tags) = match c.who {
+        MetWho::A => (a, b, ta),
+        MetWho::B => (b, a, tb),
+    };
+    c.has.iter().all(|t| tags.contains(t))
+        && !c.lacks.iter().any(|t| tags.contains(t))
+        && (c.knows.is_empty() || knows_did(sk, me, other, &c.knows))
+}
+
+/// 第 `k` 组知道（看见或听说）第 `j` 组做过 `rows` 里的某件事（碰面行的 id，`j` 是做事的甲）。
+pub fn knows_did(sk: &Skirmish, k: usize, j: usize, rows: &[String]) -> bool {
+    let mingle = &content().town.mingle;
+    sk.crew
+        .cast
+        .lore
+        .of(Row(k as u32))
+        .iter()
+        .filter(|h| h.fact.holds)
+        .filter_map(|h| sk.claims.get(h.fact.what))
+        .any(|st| {
+            st.verb == Pred::Met
+                && st.part(Role::S) == Some(&Term::Noun(j as u32))
+                && matches!(st.part(Role::By), Some(Term::N(r))
+                    if mingle.get(*r as usize).is_some_and(|m| rows.contains(&m.id)))
+        })
+}
+
 /// 第 `k` 组认定第 `j` 组是 `tag`（见闻里“`j` 是 `tag`”成立；对不对不管）。
 fn believes_is(sk: &Skirmish, k: usize, j: usize, tag: Tag) -> bool {
     let st = Statement::new(Pred::Is)
@@ -1857,7 +1886,25 @@ fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize, by
         })
         .map(|&(_, _, i)| i)
         .max();
-    let cause = by.or(cause);
+    // 按“知道”来的：起因是知道的那件事（最近的一件）。
+    let known = m
+        .when
+        .iter()
+        .filter(|w| !w.knows.is_empty())
+        .filter_map(|w| {
+            let doer = match w.who {
+                MetWho::A => b,
+                MetWho::B => a,
+            };
+            sk.chatter.iter().rposition(|c| {
+                matches!(c.what, crate::mech::state::ChatKind::Mingle { rule, a: x, .. }
+                    if x as usize == doer
+                        && content().town.mingle.get(rule as usize).is_some_and(|k| w.knows.contains(&k.id)))
+            })
+        })
+        .max()
+        .map(|i| i as u32);
+    let cause = by.or(cause.max(known));
     let me = sk.chatter.len() as u32;
     let now = sk.steps;
     for (who, gets, lasts) in [(a, &m.a_gets, m.a_for), (b, &m.b_gets, m.b_for)] {
@@ -1947,19 +1994,22 @@ fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize, by
         },
     });
     // 看见的人记下这件事，和它让谁有了、没了哪个标签，谁被押走了（一件事几句话）。
+    // 没有结果的事（打招呼、打牌……）不记：记了会把要紧的见闻挤掉，传出去也只是复读。
     let mut facts: Vec<Fact> = Vec::new();
     let mut say = |sk: &mut Skirmish, s: Statement, holds: bool| {
         let (what, about) = sk.claims.said(&content().claims, s);
         facts.push(Fact { what, about, holds });
     };
-    say(
-        sk,
-        Statement::new(Pred::Met)
-            .with(Role::S, Term::Noun(a as u32))
-            .with(Role::O, Term::Noun(b as u32))
-            .with(Role::By, Term::N(r as i32)),
-        true,
-    );
+    if !m.idle() {
+        say(
+            sk,
+            Statement::new(Pred::Met)
+                .with(Role::S, Term::Noun(a as u32))
+                .with(Role::O, Term::Noun(b as u32))
+                .with(Role::By, Term::N(r as i32)),
+            true,
+        );
+    }
     for (who, gets, loses, leaves) in [
         (a, &m.a_gets, &m.a_loses, m.a_leaves),
         (b, &m.b_gets, &m.b_loses, m.b_leaves),
@@ -2034,14 +2084,7 @@ fn witness(
                 && fits(&tc, m.a)
                 && fits(&td, m.b)
                 && known_tag(sk, c, doer, m.b, &td)
-                && m.when.iter().all(|w| {
-                    let tags = match w.who {
-                        MetWho::A => &tc,
-                        MetWho::B => &td,
-                    };
-                    w.has.iter().all(|t| tags.contains(t))
-                        && !w.lacks.iter().any(|t| tags.contains(t))
-                })
+                && m.when.iter().all(|w| met_if(sk, w, c, doer, &tc, &td))
                 && sk
                     .timers
                     .last
