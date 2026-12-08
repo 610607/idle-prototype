@@ -696,6 +696,7 @@
   "errands.sk.less": "收起",
   "errands.sk.beside": "就在旁边",
   "errands.sk.lore_line": "· {text}",
+  "errands.sk.belief_line": "认定：{text}",
   "errands.sk.go_to": "走过去（{n} 步）",
   "errands.sk.go_talk": "走过去说话（{n} 步）",
   "errands.sk.go_trade": "走过去交易（{n} 步）",

@@ -2134,6 +2134,9 @@ pub struct SkirmishGroupView {
     /// 身上的标签（职业、爱好、性格、阵营、这一趟得到的通缉、气头上）。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<Ref>,
+    /// 他认定的事（谁是什么身份……），每条一句，带着怎么知道的。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub beliefs: Vec<String>,
     /// 他知道的镇上的事（见闻）：每条一句，写着是自己看见的还是从谁那里听说的。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub lore: Vec<String>,
@@ -2273,6 +2276,7 @@ pub fn skirmish_view(
                     .into_iter()
                     .map(|t| refs::tag(state, t))
                     .collect(),
+                beliefs: crate::mech::skirmish::belief_lines(map, sk, k),
                 lore: crate::mech::skirmish::lore_lines(map, sk, k),
                 shop: grp
                     .shop

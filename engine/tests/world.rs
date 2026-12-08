@@ -577,7 +577,7 @@ fn a_believer_sees_the_beggar_but_the_stubborn_one_does_not_change() {
     assert!(thinks(&sk, song, "prince"), "宋婆婆 is stubborn");
     assert!(!thinks(&sk, xu, "prince"));
     // 宋婆婆的见闻里还是“听说何行者是王子”；徐婶的是“看见何行者是乞丐”。
-    let said = |k| idle_engine::mech::skirmish::lore_lines(map, &sk, k);
+    let said = |k| idle_engine::mech::skirmish::belief_lines(map, &sk, k);
     assert!(
         said(song).iter().any(|l| l.contains("王子")),
         "{:?}",
@@ -587,5 +587,23 @@ fn a_believer_sees_the_beggar_but_the_stubborn_one_does_not_change() {
         said(xu).iter().any(|l| l.contains("乞丐")),
         "{:?}",
         said(xu)
+    );
+    // 改了的和没改的都记进镇上的事：徐婶“不再信”，宋婆婆看见了也“还是认定”。
+    let doubts: Vec<(usize, bool)> = sk
+        .chatter
+        .iter()
+        .filter_map(|c| match c.what {
+            idle_engine::mech::state::ChatKind::Doubt { group, kept, .. } => {
+                Some((group as usize, kept))
+            }
+            _ => None,
+        })
+        .collect();
+    assert!(doubts.contains(&(xu, false)), "{doubts:?}");
+    assert!(doubts.contains(&(song, true)), "{doubts:?}");
+    assert_eq!(
+        doubts.iter().filter(|d| **d == (song, true)).count(),
+        1,
+        "{doubts:?}"
     );
 }

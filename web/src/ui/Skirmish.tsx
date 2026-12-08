@@ -683,6 +683,13 @@ export function SkirmishScreen() {
               ))}
             </div>
           ) : null}
+          {g.beliefs?.length ? (
+            <div className="stack small" style={{ gap: 2 }}>
+              {g.beliefs.map((l, i) => (
+                <div key={i}>{t('errands.sk.belief_line', { text: l })}</div>
+              ))}
+            </div>
+          ) : null}
           {g.lore?.length ? (
             <div className="stack small muted" style={{ gap: 2 }}>
               {g.lore.slice(-game.balance.lore_shown).map((l, i) => (
