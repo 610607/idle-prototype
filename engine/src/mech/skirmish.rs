@@ -725,7 +725,7 @@ fn closing(map: &SkirmishDef, sk: &Skirmish, at: Cell, k: usize) -> u8 {
     rounds.min(max as usize) as u8
 }
 
-/// 小队挨着第 `k` 组、他还在、不和小队敌对：能说话、能交易。
+/// 小队离第 `k` 组不超过 `talk_reach` 格、他还在、不和小队敌对：能说话、能交易。
 pub fn beside(map: &SkirmishDef, sk: &Skirmish, k: usize) -> bool {
     let (Some(at), Some(there)) = (sk.at, group_at(map, sk, k)) else {
         return false;
@@ -734,7 +734,7 @@ pub fn beside(map: &SkirmishDef, sk: &Skirmish, k: usize) -> bool {
         && sk.alive(k)
         && !foe(map, sk, k)
         && sk.end.is_none()
-        && map.grid().manhattan(at, there) == 1
+        && (1..=crate::data::balance().talk_reach.max(1)).contains(&map.grid().manhattan(at, there))
 }
 
 /// 和第 `k` 组说话（[`Command::MissionTalk`](crate::mech::intent::Command::MissionTalk)）：

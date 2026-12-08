@@ -37,6 +37,7 @@
   "lore_sight": 3,
   "lore_cap": 48,
   "lore_shown": 3,
+  "talk_reach": 2,
   "lap_preview": 3,
   "lap_med_warn": 6,
   "tile_danger_bp": [10000, 10000],
