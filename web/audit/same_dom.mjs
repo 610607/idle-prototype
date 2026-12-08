@@ -84,7 +84,7 @@ const settle = async (page) => {
 };
 
 const out = {};
-const first = await open(VPS[0][1], '?scene=home_start');
+const first = await open(VPS[0][1], '?scene=world_start');
 let scenes = await first.page.evaluate(async () => (await import('/src/engine/client.ts')).Game.scenes());
 await first.ctx.close();
 const only = flag('--scenes');

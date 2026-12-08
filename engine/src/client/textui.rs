@@ -6277,64 +6277,6 @@ mod tests {
         }
     }
 
-    fn tutorial_game() -> Engine {
-        Engine::new_map(1, T0, DEVICE, "home").unwrap()
-    }
-
-    #[test]
-    fn tutorial_shows_only_what_is_open() {
-        let opts = Options::default();
-        let mut e = tutorial_game();
-        let items = menu(&mut e, &opts);
-        assert!(!items.is_empty());
-        assert!(items.iter().all(|i| e.allows(&i.cmd)));
-        assert!(items.iter().all(|i| matches!(
-            &i.cmd,
-            Command::Claim { .. } | Command::Sortie { repeat: false, .. } | Command::Recall { .. }
-        )));
-        assert!(items
-            .iter()
-            .any(|i| matches!(&i.cmd, Command::Sortie { repeat: false, .. })));
-        let text = board(&mut e, 0, &opts);
-        assert!(text.contains(&t!("cli.board.departments")));
-        let dept = content().departments.get("dispatch_office").unwrap();
-        assert!(text.contains(&dept.name));
-        let hidden = content().departments.get("research_office").unwrap();
-        assert!(
-            !text.contains(&hidden.name),
-            "later departments stay hidden"
-        );
-        assert!(text.contains(&t!("cli.board.next")));
-        let build = &content().unlocks.get("build").unwrap();
-        assert!(text.contains(&build.hint));
-        assert!(!text.contains(&t!("cli.routine.title")));
-        let info = info(&mut e);
-        assert!(!info.contains(&t!("cli.info.facilities")));
-        assert!(!info.contains(r#"{"cmd":"research"}"#));
-        let v: serde_json::Value = serde_json::from_str(&e.view_json()).unwrap();
-        for key in [
-            "research",
-            "armory",
-            "tasks",
-            "facilities",
-            "candidates",
-            "inventory",
-        ] {
-            assert!(v.get(key).is_none(), "{key} is shown while locked");
-        }
-        assert!(v["org"].get("rules").is_none());
-        assert_eq!(v["next"][0]["id"], "build");
-        assert_eq!(
-            (v["next"][0]["have"].as_i64(), v["next"][0]["need"].as_i64()),
-            (Some(0), Some(2))
-        );
-        assert!(v["locked"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|x| x == "research"));
-    }
-
     #[test]
     fn default_games_have_no_unlock_fields() {
         let mut e = new_game(1);

@@ -475,8 +475,25 @@ fn mission(state: &mut GameState, m: &crate::data::scene::MissionSpec) -> Result
                 .ok_or_else(|| t!("err.scene.unknown", field = "scene.mission.people", id = n))
         })
         .collect::<Result<Vec<u32>, String>>()?;
-    missions::start(state, &m.id, &people, &[], m.potions, &m.kit)
-        .map_err(|e| step("scene.mission", &m.id, e))?;
+    if let Some(at) = &m.at {
+        let tile = tile_of("scene.mission.at", at)?;
+        let squad = state
+            .cycle
+            .squads()
+            .next()
+            .map(|s| s.id)
+            .ok_or_else(|| t!("err.scene.unknown", field = "scene.mission.at", id = 0))?;
+        state.cycle.squad_mut(squad).expect("listed").walk = Some(crate::mech::state::Walk {
+            path: vec![tile],
+            at: 0,
+            next: None,
+        });
+        missions::sweep(state, squad, tile, m.potions, &m.kit)
+            .map_err(|e| step("scene.mission.at", board::label(tile), e))?;
+    } else {
+        missions::start(state, &m.id, &people, &[], m.potions, &m.kit)
+            .map_err(|e| step("scene.mission", &m.id, e))?;
+    }
     if let Some(id) = &m.map {
         let def = crate::data::content()
             .skirmish(id)

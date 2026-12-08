@@ -26,7 +26,7 @@ const expect = (name, ok, info = '') => {
   console.log(`${ok ? '通过' : '没报出来'}  ${name}${info ? '　' + info : ''}`);
 };
 
-async function page(scene = 'chapter2_reaction', viewport = { width: 400, height: 800 }) {
+async function page(scene = 'world_start', viewport = { width: 400, height: 800 }) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
   await ctx.route(/^https?:\/\/fonts\.g(oogleapis|static)\.com\//, (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   await ctx.addInitScript(PROBE);
@@ -45,11 +45,17 @@ const scan = async (p, terms = false) => {
   const shot = 'data:image/png;base64,' + (await p.screenshot()).toString('base64');
   return (await p.evaluate((o) => window.__audit.scan(o), { shot, terms })).findings;
 };
+// 总部旁边一格的标签：标签是“列字母 + 行号”，往右 dx 列、往下 dy 行。
+const near = async (p, tile, dx, dy) => {
+  const label = await p.locator(`svg.board [data-tile="${tile}"]`).first().getAttribute('data-label');
+  const [, col, row] = label.match(/^([A-Z]+)(\d+)$/);
+  return String.fromCharCode(col.charCodeAt(0) + dx) + (Number(row) + dy);
+};
 const has = (fs, check, pred) => fs.some((f) => f.check === check && pred(f));
 
 try {
   const { ctx, p, errors } = await page();
-  // 4 棋盘：issue 3 的现成例子（chapter2_reaction 点 I7 选中前排 J8），以及没东西挡的格子点得中
+  // 4 棋盘：每格点得中自己；前排立像的实像素点中前排（issue 3：点后排一格选中了前排那格）
   const board = await p.evaluate(async () => {
     const A = window.__audit;
     const out = {};
@@ -72,10 +78,10 @@ try {
   });
   const right = Object.entries(board).filter(([a, b]) => a === b).length;
   const all = Object.keys(board).length;
-  // issue 3 的 I7 现在点中自己；前排 J8 的立像真画了像素的地方点中 J8（按像素判定，不是一刀切的框）
+  // 前排立像真画了像素的地方点中它自己（按像素判定，不是一刀切的框）
   const front = await p.evaluate(async () => {
     const A = window.__audit;
-    const j8 = A.tiles().find((x) => x.label === 'J8');
+    const j8 = A.tiles().find((x) => document.querySelector(`g[data-piece="${x.i}"] image`));
     const g = document.querySelector(`g[data-piece="${j8.i}"]`);
     const im = [...g.querySelectorAll('image')].pop();
     if (!im) return null;
@@ -92,11 +98,15 @@ try {
     }
     return null;
   });
-  // 坏例子：I7 地面中心上压一块看不见的点击框，点了选中 J8（issue 3 那样）
-  const bad = await p.evaluate(async () => {
+  // 坏例子：一格地面中心上压一块看不见的点击框，点了选中另一格（issue 3 那样）
+  const [badAt, badTo] = await p.evaluate(() => {
+    const free = window.__audit.tiles().filter((x) => x.free);
+    return [free[0].label, free[1].label];
+  });
+  const bad = await p.evaluate(async ([at, to]) => {
     const A = window.__audit;
-    const t = A.tiles().find((x) => x.label === 'I7');
-    const j8 = A.tiles().find((x) => x.label === 'J8');
+    const t = A.tiles().find((x) => x.label === at);
+    const j8 = A.tiles().find((x) => x.label === to);
     const a = document.createElement('div');
     Object.assign(a.style, { position: 'fixed', left: `${t.x - 10}px`, top: `${t.y - 10}px`, width: '20px', height: '20px', zIndex: 999 });
     a.onclick = () => window.__idle.open({ kind: 'tile', tile: j8.i });
@@ -108,14 +118,14 @@ try {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await new Promise((r) => setTimeout(r, 20));
     return got === j8.i;
-  });
-  expect('4 棋盘：隐形点击框让点 I7 选中 J8', bad && board.I7 === 'I7' && right === all && front === true, `没造坏时 ${right}/${all} 格点中自己，前排立像的实像素点中前排：${front}`);
+  }, [badAt, badTo]);
+  expect(`4 棋盘：隐形点击框让点 ${badAt} 选中 ${badTo}`, bad && board[badAt] === badAt && right === all && front === true, `没造坏时 ${right}/${all} 格点中自己，前排立像的实像素点中前排：${front}`);
 
   const clean = await scan(p, true);
 
   // 4(b) 棋盘：任何棋子的底座不越出本格菱形（塞一块越出菱形的底座就报 footprint，平时 0 处）
   await p.evaluate(() => {
-    const tg = document.querySelector('svg.board g[data-tile][data-label="J8"]') || document.querySelector('svg.board g[data-tile]');
+    const tg = document.querySelector('svg.board g[data-tile]');
     const pg = document.querySelector(`svg.board g[data-piece="${tg.dataset.tile}"]`);
     const [cx, cy] = tg.dataset.seat.split(',').map(Number);
     const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
@@ -470,7 +480,7 @@ try {
   expect('11 缩小时头顶“事”图标：点开详情弹层、按 Escape 关、待办条可跳回', matterOk.ok, `${JSON.stringify(matterOk)}`);
   await ctx.close();
 
-  const codex = await page('chapter3_eve');
+  const codex = await page('collapse_eve');
   await codex.p.locator('.nav-key').filter({ has: codex.p.getByText('总部', { exact: true }) }).click();
   await codex.p.getByRole('tab', { name: /^研究/ }).click();
   const pict = codex.p.locator('#codex-panel .rx-icon[src*="react-lock-on"]').first();
@@ -500,7 +510,7 @@ try {
   expect('编队和队员页用原生尺寸胸像', small === 48 && large === 96 && (await foe.getAttribute('width')) === '24');
   await portraits.ctx.close();
 
-  const seals = await page('chapter3_eve');
+  const seals = await page('midgame');
   const lensKey = seals.p.locator('.lens-key');
   await lensKey.click();
   const hq = seals.p.locator('svg.board [data-seal="tok-hq"]');
@@ -537,18 +547,18 @@ try {
   };
   const corner = await clickSealPixel(seals.p, hq, 8.5, 27.5);
   const transparent = await clickSealPixel(seals.p, hq, 5.5, 27.5);
-  const adjacent = await seals.p.locator('svg.board [data-tile][data-label="G10"]').getAttribute('data-tile');
+  const adjacent = await seals.p.locator(`svg.board [data-tile][data-label="${await near(seals.p, hqTile, -1, -1)}"]`).getAttribute('data-tile');
   expect('棋盘判点：总部底座露出菱形的边角归总部，透明像素仍归邻格',
     corner === hqTile && transparent === adjacent, JSON.stringify({ corner, hqTile, transparent, adjacent }));
   await seals.ctx.close();
 
-  const overlap = await page('chapter3_eve');
+  const overlap = await page('midgame');
   await overlap.p.locator('.lens-key').click();
   const coveredHq = overlap.p.locator('svg.board [data-seal="tok-hq"]');
   await coveredHq.waitFor({ state: 'attached' });
   await overlap.p.locator('.map-zoom button').first().click();
   const face = await clickSealPixel(overlap.p, coveredHq, 21.5, 54.5);
-  const foreground = await overlap.p.locator('svg.board [data-tile][data-label="I11"]').getAttribute('data-tile');
+  const foreground = await overlap.p.locator(`svg.board [data-tile][data-label="${await near(overlap.p, await coveredHq.getAttribute('data-tile'), 1, 0)}"]`).getAttribute('data-tile');
   expect('棋盘判点：前景的石地轮廓优先于被遮挡的底座',
     face === foreground, JSON.stringify({ face, foreground }));
   await overlap.ctx.close();

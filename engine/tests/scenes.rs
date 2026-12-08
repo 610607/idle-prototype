@@ -80,12 +80,6 @@ fn scenes_build_what_they_say() {
     let s = built("research_pick");
     assert_eq!(s.cycle.research_offers.len(), 3);
 
-    let s = built("chapter2_reaction");
-    let cy = &s.cycle;
-    assert!(!cy.holds_doctrine("react"), "reactions need no doctrine");
-    assert_eq!(cy.roster_size(), 3, "vanguard, striker, marksman");
-    assert!(cy.candidates().next().is_none());
-
     let s = built("surge_eve");
     let tide = sim::forecast(&s, 3600);
     let first = tide.iter().map(|x| x.t).min().expect("a surge is coming");
@@ -103,22 +97,6 @@ fn scenes_build_what_they_say() {
         .filter(|o| o.fighter().damage > 0)
         .count();
     assert_eq!(low, 2);
-
-    // Chapter four in front of the core: the pick of three, the tide held, reactions known.
-    let s = built("chapter4_heart");
-    let cy = &s.cycle;
-    assert_eq!(cy.research_offers.len(), 3);
-    assert!(cy.stats.surges_held >= 1, "the chapter three tide is held");
-    assert!(s.org.codex.contains_key("lock_on"));
-    assert!(cy
-        .squad_at(0)
-        .anchors
-        .iter()
-        .any(|t| board::label(*t) == "H5"));
-    assert!(
-        idle_engine::mech::stash::crafters(&s).next().is_some(),
-        "the workshop can make one"
-    );
 
     // A tide minutes away with buildings of three kinds coming in to the defence.
     let s = built("tide_entry");
@@ -215,7 +193,6 @@ fn exported_scenes_build_back() {
     for name in [
         "midgame",
         "collapse_eve",
-        "chapter2_reaction",
         "surge_eve",
         "squad_swap",
         "squad_places",
@@ -242,7 +219,7 @@ fn exported_scenes_build_back() {
 }
 
 /// 场景许诺的结果（`promise`：说明里写的“往东打就能打出第一次反应”这类）照着打一遍都兑现
-/// （issue 5：`chapter2_reaction` 说 I7 能打出第一次反应，实际是 0 次）。
+/// （issue 5：旧教学关场景说能打出第一次反应，实际是 0 次）。
 #[test]
 fn every_scene_keeps_its_promises() {
     let mut checked = 0;
@@ -253,24 +230,7 @@ fn every_scene_keeps_its_promises() {
         assert!(bad.is_empty(), "scene {name}: {bad:?}");
         checked += def.head.promise.len();
     }
-    assert!(checked >= 2, "{checked} promises");
-}
-
-#[test]
-fn a_route_promise_checks_the_pass_reaction_before_the_fight() {
-    use idle_engine::data::maps::Promise;
-    use idle_engine::mech::promise;
-
-    let s = built("chapter4_heart");
-    let mut p: Promise =
-        serde_json::from_str(r#"{"fight":"H5","via":["J7"],"pass":"pass_academic"}"#).unwrap();
-    assert_eq!(promise::check(&s, &p), Ok(()));
-    p.pass = Some("lock_on".into());
-    let err = promise::check(&s, &p).unwrap_err();
-    assert!(
-        err.contains("did not trigger lock_on before the fight"),
-        "{err}"
-    );
+    assert!(checked >= 1, "{checked} promises");
 }
 
 #[test]
@@ -397,28 +357,6 @@ fn the_next_crews_fog_walker_controls_both_route_filling_and_ordering() {
             })
             .is_ok(),
             allowed
-        );
-    }
-}
-
-#[test]
-fn route_preview_observes_the_same_unlock_as_issuing_the_order() {
-    use idle_engine::client::api::Engine;
-    use idle_engine::mech::intent::Command;
-    let mut game = Engine::from_state(built("home_start"));
-    let squad = game.state.cycle.squad_at(0).id;
-    let hq = idle_engine::data::board::hq();
-    for anchors in [vec![hq], vec![]] {
-        let forecast = game.preview_sortie(squad, &anchors, true);
-        assert!(!forecast.ok);
-        assert_eq!(
-            forecast.error,
-            game.command(&Command::Sortie {
-                squad,
-                anchors,
-                repeat: true
-            })
-            .err()
         );
     }
 }

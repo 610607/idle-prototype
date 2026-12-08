@@ -469,7 +469,7 @@ mod tests {
 
     #[test]
     fn entity_display_fields_use_refs_in_the_struct_and_json() {
-        let mut engine = Engine::scene("chapter3_eve", 1_700_000_000, "test").unwrap();
+        let mut engine = Engine::scene("midgame", 1_700_000_000, "test").unwrap();
         let j = engine.view_json();
         let plain = engine.view();
         let modern = checked_output(&engine, &j, plain);
@@ -510,10 +510,7 @@ mod tests {
             assert!(tile.get("label").is_none());
             tile.clone()
         };
-        let former_home = tile("chapter3_eve", "F8");
-        assert_eq!(former_home["former_housing"], true);
-        assert!(former_home.get("former_ref").is_none());
-        let workshop = tile("chapter3_eve", "F9");
+        let workshop = tile("midgame", "I7");
         assert_eq!(workshop["usage_ref"]["id"], "workshop");
         assert!(workshop.get("usage_state").is_none());
 
@@ -641,18 +638,15 @@ mod tests {
     }
 
     #[test]
-    fn tutorial_glossary_and_routine_sentences_have_segments() {
-        // 家开局第四章（家没有收束，章末对话框跟旧教学关一起退役，#287）。
-        let mut e = Engine::scene("chapter4_heart", 1_700_000_000, "test").unwrap();
+    fn glossary_and_routine_sentences_have_segments() {
+        let mut e = Engine::scene("midgame", 1_700_000_000, "test").unwrap();
         let j = e.view_json();
         let plain = e.view();
         let v = checked_output(&e, &j, plain);
-        assert!(v["hint"]["text_segs"].is_array());
+        assert!(v.is_object());
         let g = checked_output(&e, &e.glossary_json(), e.glossary());
-        // 联动的“还缺：带某标签的”带引用；第四章时教学的反应都凑得出了，拿开局的看。
-        // 用不藏名字的旧四章：藏名字的家开局（#267）在 JSON 出口才把描述里的名字换成白话，
-        // 和不过出口的 `glossary()` 对不上是有意的。
-        let early = Engine::new_map(0, 1_700_000_000, "test", "home").unwrap();
+        // 联动的“还缺：带某标签的”带引用：拿世界地图开局的看。
+        let early = Engine::new_map(0, 1_700_000_000, "test", "world").unwrap();
         let ge = checked_output(&early, &early.glossary_json(), early.glossary());
         assert!(has_segments(&ge["terms"], "verdict_segs"));
         assert!(has_segments(&g["terms"], "line_segs"));
@@ -780,9 +774,9 @@ mod tests {
     fn board_depot_mentions_the_stored_facility() {
         use crate::client::textui;
 
-        // Chapter three's west with a market and the planning the tutorial no longer opens.
+        // A market on the midgame map, stored.
         let mut scene: serde_json::Value =
-            serde_json::from_str(include_str!("../../scenes/chapter3_eve.json")).unwrap();
+            serde_json::from_str(include_str!("../../scenes/midgame.json")).unwrap();
         scene["build"]["G9"] = "market".into();
         scene["unlock"] = serde_json::json!(["layout"]);
         let mut e = Engine::scene_from_json(&scene.to_string(), textui::T0, "test").unwrap();

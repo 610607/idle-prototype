@@ -15,14 +15,14 @@ const T0: i64 = 1_700_000_000;
 
 /// 地图配置里的上限（不写死）。
 fn cap() -> i64 {
-    let cap = content().map("home").unwrap().offline_cap_secs;
+    let cap = content().map("world").unwrap().offline_cap_secs;
     assert!(cap > 0, "教学图有离线上限");
     cap
 }
 
 /// 教学图开局，小队出击一趟（拉长到横跨补算窗口），先玩 `lead` 秒。
 fn start(lead: i64) -> Engine {
-    let mut e = Engine::new_map(0, T0, "test", "home").unwrap();
+    let mut e = Engine::new_map(0, T0, "test", "world").unwrap();
     let sq = e.state.cycle.squads().next().unwrap().id;
     let hq = e
         .state

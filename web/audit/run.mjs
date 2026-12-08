@@ -65,8 +65,8 @@ const VIEWPORTS = [
 // 快检里桌面宽度只走这几个场景（加上场景以外的几个画面），点格子只在这几个场景里点：两种宽度、各个场景的
 // 点击框和排版毛病大多是同一个，挑教学关地图、随机地图，建筑多的、小队在外的、来潮和战报的各一个。
 // 全检和点名的场景（--scenes）照旧都走。名单里的场景没了，巡检报错退出（改名单，别让它悄悄变短）。
-const QUICK_DESKTOP = ['home_start', 'chapter4_heart', 'collapse_eve', 'tide_entry'];
-const QUICK_BOARD = ['chapter4_heart', 'collapse_eve', 'midgame'];
+const QUICK_DESKTOP = ['world_start', 'rescue_door', 'collapse_eve', 'tide_entry'];
+const QUICK_BOARD = ['world_start', 'collapse_eve', 'midgame'];
 const trimmed = quick && !only;
 // 假的钟：计时器（战报回放、横幅和提示条的计时）只在巡检让它走的时候走，每一步走固定的毫秒数；
 // 场景从同一个 Date.now 开始；走计时器时，页面和游戏读到的时间一起向前。每次跑出来的画面一样。
@@ -857,7 +857,7 @@ async function walkExtra(name, vp) {
 let scenes;
 {
   const job = await newPage(VIEWPORTS[0] ?? ['phone', { width: 400, height: 800 }]);
-  await boot(job, '?scene=home_start');
+  await boot(job, '?scene=world_start');
   scenes = await job.page.evaluate(async () => (await import('/src/engine/client.ts')).Game.scenes());
   await job.ctx.close();
 }
