@@ -1,7 +1,7 @@
 import { createContext, memo, useContext, useMemo, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import type { Game } from '../engine/client';
 import { t, tn, type Key } from '../i18n';
-import { Icon } from '../icons';
+import { hasIcon, Icon } from '../icons';
 import { resIcon, resKeys, resName } from '../resources';
 import type {
   DefendRowView,
@@ -432,7 +432,9 @@ export const RefChip = memo(function RefChip({
     const icon = r.icon || def?.icon || `tag-${r.id}`;
     const label = r.name || def?.name || r.id;
     const countNode = typeof n === 'number' ? (n > 1 ? <span className="num">×{n}</span> : null) : n !== undefined ? <span className="num">{n}</span> : null;
-    if (compact === 'dot') {
+    // 还没画图标的标签：不画问号，完整档用一个色点代替图标，紧凑档直接是色点档。
+    const drawn = hasIcon(icon);
+    if (compact === 'dot' || (compact && !drawn)) {
       return <span className="chip tag dot" style={{ '--tc': tagColor(r.id) } as CSSProperties} title={label} aria-label={label} {...act} />;
     }
     if (compact) {
@@ -447,9 +449,7 @@ export const RefChip = memo(function RefChip({
     }
     return (
       <span className="chip tag" style={{ '--tc': tagFill(r.id) } as CSSProperties} title={label} {...act}>
-        <span className="chip-ico">
-          <Icon id={icon} size={16} />
-        </span>
+        <span className={'chip-ico' + (drawn ? '' : ' chip-ico-dot')}>{drawn ? <Icon id={icon} size={16} /> : <i style={{ background: tagColor(r.id) }} />}</span>
         <span className="chip-name">{children ?? label}</span>
         {countNode}
       </span>

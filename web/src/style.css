@@ -1554,6 +1554,7 @@ button.chip:disabled { opacity: 0.45; border-style: solid; }
 .chip.tag.compact:has(> .num) { padding-right: 4px; }
 .chip.tag.dot { width: 9px; height: 9px; padding: 0; background: var(--tc, var(--tagfill-origin)); border: 1px solid var(--map-bg); box-shadow: 1px 1px 0 var(--map-bg); }
 .chip.tag.compact::after, .chip.tag.dot::after { content: none; }
+.chip-ico-dot > i { display: block; width: 8px; height: 8px; border: 1px solid var(--edge); }
 /* 反应牌: the same plate, dark with gold lettering and a ✦ in front */
 .chip.rx-chip { background: var(--chip-rx); color: var(--gold); padding-left: 0; box-shadow: inset 0 1px 0 var(--stone-shine); }
 .chip.rx-chip::before { content: '\2726'; flex: none; padding-left: 6px; }
@@ -2208,6 +2209,15 @@ button.sk-slot { cursor: pointer; }
 .sk-end-title.good { color: var(--tone-good); }
 .sk-end-title.bad { color: var(--tone-bad); }
 .sk-badge { font: 700 10px var(--font-num); fill: var(--ink); paint-order: stroke; stroke: var(--hard); stroke-width: 2px; pointer-events: none; }
+.sk-name { font: 700 10px var(--font-ui, sans-serif); fill: var(--stone-ink, #efe4cc); text-anchor: middle; paint-order: stroke; stroke: var(--hard); stroke-width: 2.5px; pointer-events: none; }
+.sk-name.on { fill: var(--hazard-lit); }
+.sk-piece { pointer-events: none; }
+/* 从棋子上往上飘的字：得到、失去标签，掉血 */
+.sk-float { font: 900 11px var(--font-ui, sans-serif); fill: var(--stone-ink, #efe4cc); text-anchor: middle; paint-order: stroke; stroke: var(--hard); stroke-width: 3px; pointer-events: none; transform-box: fill-box; animation: sk-float 1.6s ease-out forwards; }
+.sk-float.good { fill: var(--good); }
+.sk-float.bad { fill: var(--bad-ink, #ff8f7f); }
+@keyframes sk-float { 0% { transform: translateY(4px); opacity: 0; } 15% { transform: translateY(0); opacity: 1; } 70% { opacity: 1; } 100% { transform: translateY(-16px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sk-float { animation: none; } }
 
 /* 招募页（#342）：每名候选一行，招募键一直在右边，点这一行原地展开详情 */
 
@@ -2232,6 +2242,20 @@ button.sk-slot { cursor: pointer; }
 .skirmish-screen:has(.sk-sheet) .map-zoom { display: none; }
 /* 详情面板里不再重复操作条上已有的主键和取消。 */
 .sk-sheet .sk-bar-dup { display: none; }
+/* 点中一个人时主键以外的动作：说明下面一排小键；“动手”排最后，红字不填红，点第一下才变红 */
+.sk-actionbar { flex-wrap: wrap; }
+.sk-actionbar .bar-text { flex: 1 1 0; }
+.sk-actionbar > .bar-go { flex: none; }
+.sk-more-sheet { flex: 1 1 auto; min-height: 0; padding: 10px 12px; gap: 8px; overflow-y: auto; }
+.sk-more-sheet .sheet-head { display: flex; align-items: center; gap: 8px; }
+.sk-more-sheet .sheet-head h2 { flex: 1 1 auto; margin: 0; }
+.sk-acts { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; padding-left: 48px; }
+.sk-acts > .btn { flex: 0 0 auto; width: auto; min-height: 36px; }
+.sk-acts .btn.sk-fight:not(.danger) { color: var(--seal); }
+.sk-fold { align-self: flex-start; }
+.sk-pulse { animation: sk-pulse 0.36s ease-out; }
+@keyframes sk-pulse { 0% { transform: scale(1.6); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .sk-pulse { animation: none; } }
 .sk-itemrow { display: flex; gap: 10px; align-items: center; text-align: left; width: 100%; padding: 6px 8px; background: var(--panel-2); border: 1px solid var(--line-2); color: var(--ink); cursor: pointer; }
 .sk-itemrow.on { border-color: var(--hazard); box-shadow: inset 0 0 0 1px var(--hazard); }
 .sk-item-icon { width: 40px; height: 40px; display: grid; place-items: center; background: var(--sunk); border: 1px solid var(--line); flex: none; }
