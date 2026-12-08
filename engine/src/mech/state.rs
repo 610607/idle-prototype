@@ -61,7 +61,8 @@ pub struct Unlocks {
 /// 63: potions carried into a small map (`Skirmish::potions`).
 /// 78: no candidates, talent, instructors or old faces (#453).
 /// 79: no population, staff, natives or job priority; buildings are fully staffed (#453).
-pub const SAVE_VERSION: u32 = 79;
+/// 80: wardenship is gone; a tile cleared for claiming carries the `cleared` plot mark (#453).
+pub const SAVE_VERSION: u32 = 80;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -124,8 +125,6 @@ pub struct Tile {
     #[serde(default, skip_serializing_if = "Marks::is_empty")]
     pub marks: Marks,
     pub terrain: Terrain,
-    /// 镇守度 0..=100.
-    pub warden: i32,
     /// The building slots: position 0 holds the building in use, position 1 a building kept
     /// while the tile is abandoned (it goes back to 0 when the tile is retaken). Opened when the
     /// board is laid (`Cycle::set_tiles`).
@@ -173,6 +172,15 @@ impl Tile {
         !self.marks.has(Mark::FOG)
     }
 
+    /// 打下了：敌人清光，可以占。
+    pub fn cleared(&self) -> bool {
+        self.marks.has(Mark::CLEARED)
+    }
+
+    pub fn set_cleared(&mut self, on: bool) {
+        self.marks.set(Mark::CLEARED, on);
+    }
+
     /// 揭开（去掉迷雾），或者重新盖上（测试、调试场景）。
     pub fn set_revealed(&mut self, on: bool) {
         self.marks.set(Mark::FOG, !on);
@@ -190,7 +198,7 @@ impl Tile {
     pub fn passable(&self) -> bool {
         self.terrain != Terrain::Barrier
     }
-    /// Can this tile become territory once wardenship is full?
+    /// Can this tile become territory once it is cleared?
     pub fn claimable_kind(&self) -> bool {
         match self.terrain {
             Terrain::City | Terrain::Rift => true,
@@ -327,6 +335,8 @@ impl Mark {
     pub const OWNED: Mark = Mark(0);
     /// 迷雾（`hooks::PLOT_FOG`）。
     pub const FOG: Mark = Mark(1);
+    /// 打下（`hooks::PLOT_CLEARED`）。
+    pub const CLEARED: Mark = Mark(2);
 
     pub fn name(self) -> &'static str {
         crate::data::hooks::PLOT_MARKS[self.0 as usize]

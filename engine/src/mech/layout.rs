@@ -429,7 +429,7 @@ mod tests {
                 && s.cycle.tile(i).terrain == Terrain::City
             {
                 s.cycle.annex(i);
-                s.cycle.tile_mut(i).warden = balance().warden_max;
+                s.cycle.tile_mut(i).set_cleared(true);
                 s.cycle.build(i, hooks::HOUSING);
                 mine.push(i);
             }

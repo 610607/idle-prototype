@@ -42,7 +42,7 @@ fn setup() -> (Engine, Cell, Cell, Cell) {
         .expect("three city tiles");
     for i in [a, b, far] {
         cy.annex(i);
-        cy.tile_mut(i).warden = 100;
+        cy.tile_mut(i).set_cleared(true);
         cy.tile_mut(i).set_revealed(true);
     }
     (e, a, b, far)

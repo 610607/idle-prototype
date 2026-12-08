@@ -911,9 +911,8 @@ pub struct FacilityDef {
     pub radius: i32,
     #[serde(default)]
     pub reveal: i32,
-    /// 诊所: a district with one restores more wardenship when a counter-attack wins
-    /// (`warden_counter_restore_clinic`). What passing it on a route does is the reaction table's
-    /// pass row for its origin tag, not this.
+    /// 诊所。What passing it on a route does is the reaction table's pass row for its origin
+    /// tag, not this.
     #[serde(default)]
     pub medical: bool,
     /// Stands with the defenders of surges within `radius` (one per facility kind per battle).
@@ -1271,11 +1270,6 @@ pub struct Balance {
     pub diagnose_unused: i32,
     /// Militia workers per extra militia unit in a surge (max 3 units).
     pub militia_per_unit: i32,
-    pub warden_route_win: i32,
-    pub warden_patrol: i32,
-    pub warden_counter_restore: i32,
-    pub warden_counter_restore_clinic: i32,
-    pub start_warden_by_ring: Vec<i32>,
     /// Enemy waves on a tile by its level (index = level, the last entry holds for deeper ones).
     pub waves_by_level: Vec<i32>,
     /// Enemies per wave by the tile's level (same indexing).
@@ -1446,8 +1440,6 @@ pub struct Balance {
     pub zoning: maps::Zoning,
     /// 建筑升级 (`mech::layout::upgrade`).
     pub building_upgrade: BuildingUpgrade,
-    /// Full warden: a tile can be claimed, counter-attacks restore towards it.
-    pub warden_max: i32,
     /// A supply cache / a clue tile, the first time it is won.
     pub cache: Resources,
     pub clue: Resources,
@@ -1549,8 +1541,6 @@ pub struct OrgPerks {
     pub squads: Vec<u32>,
     pub archive: Vec<u32>,
     pub sealed: Vec<u32>,
-    /// From this level the first ring starts fully held (快反规章).
-    pub rapid_response: u32,
     /// From this level a cycle starts with extra materials, x10000 of the start amount.
     pub start_bonus: u32,
     pub start_bonus_bp: i64,
@@ -3901,9 +3891,6 @@ pub fn validate() -> Vec<String> {
     }
     if c.balance.waves_by_level.is_empty() || c.balance.wave_size_by_level.is_empty() {
         errs.push("balance.waves_by_level and wave_size_by_level need entries".into());
-    }
-    if c.balance.start_warden_by_ring.len() < 8 {
-        errs.push("balance.start_warden_by_ring needs 8 entries".into());
     }
     errs
 }

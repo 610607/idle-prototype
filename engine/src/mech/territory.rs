@@ -106,7 +106,7 @@ pub fn claim(state: &mut GameState, tile: Cell) -> ActResult {
         .tile_opt(tile)
         .ok_or_else(|| t!("err.no_tile"))?;
     if !state.cycle.is_claimable(tile) {
-        return Err(t!("err.warden_not_full"));
+        return Err(t!("err.not_cleared"));
     }
     let terrain = t.terrain;
     let first = !t.ever_owned;
@@ -116,7 +116,7 @@ pub fn claim(state: &mut GameState, tile: Cell) -> ActResult {
     {
         state.cycle.annex(tile);
         let t = state.cycle.tile_mut(i as Cell);
-        t.warden = balance().warden_max;
+        t.set_cleared(true);
         t.set_revealed(true);
         t.ever_owned = true;
     }

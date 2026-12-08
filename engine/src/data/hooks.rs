@@ -25,7 +25,9 @@ pub const PLOT_OWNED: &str = "owned";
 pub const PLOT_FOG: &str = "fog";
 /// 事件留下、存在格子上的地块标签，按存位的顺序（`mech::state::Mark`）。只由内容给出、现算不存
 /// 的地块标签（建筑往几格之内给的）不在这里，在内容数据里声明（`world.json` 的 `plot_marks`）。
-pub const PLOT_MARKS: [&str; 2] = [PLOT_OWNED, PLOT_FOG];
+/// 打下：这一格的敌人清光了，可以占（小地图打赢、地图开局给的、占过的）。
+pub const PLOT_CLEARED: &str = "cleared";
+pub const PLOT_MARKS: [&str; 3] = [PLOT_OWNED, PLOT_FOG, PLOT_CLEARED];
 pub const KIND_SQUAD: &str = "squad";
 pub const KIND_DISTRICT: &str = "district";
 pub const KIND_FACTION: &str = "faction";

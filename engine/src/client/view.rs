@@ -502,7 +502,6 @@ pub struct TileView {
     pub ring: i32,
     pub revealed: bool,
     pub owned: bool,
-    pub warden: i32,
     pub claimable: bool,
     /// 飞地: claimable with no ground of ours next to it. What claiming it costs (the price
     /// with the distance surcharge, `mech::cost::claim_price_at`).
@@ -2764,9 +2763,6 @@ fn perks(level: u32) -> Vec<PerkView> {
                 n = 1 + OrgPerks::count(&p.squads, l)
             ));
         }
-        if p.rapid_response == l {
-            row(t!("view.perk.rapid_response"));
-        }
         if at(&p.sealed) > 0 {
             row(t!("view.perk.sealed", n = at(&p.sealed)));
         }
@@ -2970,7 +2966,6 @@ pub fn build(state: &GameState) -> View {
                 ring: crate::mech::pressure::depth(cy, i),
                 revealed: t.revealed(),
                 owned: cy.is_owned(i),
-                warden: if t.revealed() { t.warden } else { 0 },
                 claimable: cy.is_claimable(i),
                 enclave_price: (cy.is_claimable(i)
                     && crate::mech::cost::enclave_bp(cy, i).is_some())

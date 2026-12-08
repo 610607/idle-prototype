@@ -722,7 +722,7 @@ mod tests {
             .unwrap();
         for i in [a, b] {
             s.cycle.annex(i);
-            s.cycle.tile_mut(i).warden = crate::data::balance().warden_max;
+            s.cycle.tile_mut(i).set_cleared(true);
             s.cycle.set_former(i, None);
         }
         let ReactionRow::Adjacent(rule) = &row(Occasion::Adjacent).row else {
@@ -765,7 +765,7 @@ mod tests {
             .unwrap();
         for i in [a, b] {
             s.cycle.annex(i);
-            s.cycle.tile_mut(i).warden = crate::data::balance().warden_max;
+            s.cycle.tile_mut(i).set_cleared(true);
         }
         s.cycle.build(a, hooks::HOUSING);
         assert!(trust_around(&s.cycle, a).is_empty());
@@ -801,7 +801,7 @@ mod tests {
         assert_eq!(mine.len(), 4);
         for &i in &mine {
             s.cycle.annex(i);
-            s.cycle.tile_mut(i).warden = crate::data::balance().warden_max;
+            s.cycle.tile_mut(i).set_cleared(true);
             s.cycle.set_former(i, None);
             s.cycle.build(i, hooks::HOUSING);
         }

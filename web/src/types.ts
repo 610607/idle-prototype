@@ -340,7 +340,6 @@ export interface TileView {
   ring: number;
   revealed: boolean;
   owned: boolean;
-  warden: number;
   claimable: boolean;
   /** 飞地: claimable with no ground of ours next to it; the price with the distance surcharge. */
   enclave_price?: Resources;
@@ -1183,10 +1182,6 @@ export interface Balance {
   contiguity_trust: number;
   contiguity_output_bp: number;
   former_bonus_bp: number;
-  warden_max: number;
-  warden_route_win: number;
-  warden_counter_restore: number;
-  warden_counter_restore_clinic: number;
   storage_cap: Resources;
   org_perks: { archive: number[] };
   /** Members per squad. */

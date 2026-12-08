@@ -36,7 +36,7 @@ fn setup() -> (GameState, Cell, Cell) {
         .unwrap();
     for t in [a, b] {
         s.cycle.annex(t);
-        s.cycle.tile_mut(t).warden = 100;
+        s.cycle.tile_mut(t).set_cleared(true);
         s.cycle.tile_mut(t).set_revealed(true);
         s.cycle.set_former(t, None);
     }

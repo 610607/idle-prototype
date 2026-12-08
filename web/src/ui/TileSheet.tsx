@@ -67,7 +67,6 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
           </h3>
           <div className="row wrap tiny muted" style={{ gap: 4 }}>
             {district ? <RefChip r={t.district_ref ?? districtRef(view, district.id)} /> : null}
-            {t.revealed && t.terrain !== 'barrier' && t.terrain !== 'hq' ? <span>{tr('tile.panel.warden', { n: t.warden })}</span> : null}
           </div>
         </div>
         <Button variant="ghost" small onClick={onClose} aria-label={tr('tile.panel.close')} title={tr('tile.panel.close')}>
@@ -213,9 +212,6 @@ function Status({ t }: { t: TileView }) {
   if (view.bounds) {
     if (t.terrain !== 'hq' && t.terrain !== 'barrier') items.push([tr('tile.status.level'), tr('tile.status.level_value', { n: t.ring })]);
   } else items.push([tr('tile.status.ring'), tr('tile.status.ring_value', { n: t.ring })]);
-  if (t.revealed && t.terrain !== 'barrier') {
-    items.push([tr('tile.status.warden'), <span>{t.warden} / 100{t.owned ? '' : tr('tile.status.warden_claimable')}</span>, 'word.warden']);
-  }
   if (t.revealed && !t.owned && t.terrain !== 'barrier' && t.terrain !== 'hq' && t.danger_pct !== 100)
     items.push([tr('tile.status.danger'), <span className={t.danger_pct > 100 ? 'bad' : 'good'}>{tr('tile.status.danger_value', { n: t.danger_pct })}</span>]);
   if (t.owned && t.workers) items.push([tr('tile.status.workers'), `${t.workers[0]} / ${t.workers[1]}`]);
@@ -762,7 +758,7 @@ function DialBlock({ t }: { t: TileView }) {
 }
 
 function EnemyBlock({ t }: { t: TileView }) {
-  const { view, game } = useCtx();
+  const { view } = useCtx();
   const g = useGlossary();
   return (
     <Section title={tr('tile.enemy.title')} icon="wave" tone="rift" hint={tr('tile.enemy.waves', { n: t.enemies.length })}>
@@ -797,7 +793,7 @@ function EnemyBlock({ t }: { t: TileView }) {
         ))}
       </div>
       <p className="tiny faint" style={{ margin: '6px 0' }}>
-        {tr('tile.enemy.help_fight', { n: game.balance.warden_route_win, max: game.balance.warden_max })}
+        {tr('tile.enemy.help_fight')}
       </p>
     </Section>
   );

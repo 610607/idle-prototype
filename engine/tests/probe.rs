@@ -34,7 +34,7 @@ fn setup() -> (Engine, [Cell; 2], u32, u32, u32) {
         .collect();
     for i in &city {
         cy.annex(*i);
-        cy.tile_mut(*i).warden = 100;
+        cy.tile_mut(*i).set_cleared(true);
     }
     let squad = cy.squad_ids()[0];
     let members: Vec<u32> = cy.members(squad).collect();

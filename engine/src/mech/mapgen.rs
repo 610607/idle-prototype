@@ -35,7 +35,6 @@ fn blank_tile(terrain: Terrain) -> Tile {
     Tile {
         marks,
         terrain,
-        warden: 0,
         site: ContainerId(u32::MAX),
         guard: ContainerId(u32::MAX),
         ever_owned: false,
@@ -85,7 +84,6 @@ pub fn paint(rng: &mut Rng, districts: &mut [District], zones: &[Vec<Cell>]) {
 /// One tile of a fixed map as its legend entry writes it.
 fn lay(t: &mut Tile, d: &crate::data::maps::MapTileDef, map: &crate::data::maps::MapDef) {
     use crate::data::maps::MapTerrain;
-    let b = balance();
     t.terrain = match d.terrain {
         MapTerrain::Hq => Terrain::Hq,
         MapTerrain::City => Terrain::City,
@@ -95,7 +93,7 @@ fn lay(t: &mut Tile, d: &crate::data::maps::MapTileDef, map: &crate::data::maps:
     t.former = d.former.clone();
     match d.terrain {
         MapTerrain::Hq => {
-            t.warden = b.warden_max;
+            t.set_cleared(true);
             t.set_revealed(true);
             t.level = Some(d.level.unwrap_or(0));
             t.skirmish = d.skirmish.clone();
@@ -104,7 +102,6 @@ fn lay(t: &mut Tile, d: &crate::data::maps::MapTileDef, map: &crate::data::maps:
         MapTerrain::Barrier => t.level = Some(d.level.unwrap_or(0)),
         MapTerrain::City => {
             t.level = Some(d.level.unwrap_or(map.level));
-            t.warden = d.warden.unwrap_or(map.warden);
             t.danger_bp = d.danger_bp.unwrap_or(10_000);
             t.waves = d.waves.clone();
             t.skirmish = d.skirmish.clone();
@@ -160,7 +157,7 @@ pub fn fixed(map: &crate::data::maps::MapDef) -> GeneratedMap {
         }
         if d.owned {
             let t = &mut tiles[i as usize];
-            t.warden = b.warden_max;
+            t.set_cleared(true);
             t.set_revealed(true);
         }
         if d.terrain == MapTerrain::City {

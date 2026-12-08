@@ -32,7 +32,7 @@ fn plots(e: &mut Engine) -> (Cell, Cell) {
     for i in &city {
         cy.annex(*i);
         let t = cy.tile_mut(*i);
-        t.warden = 100;
+        t.set_cleared(true);
     }
     cy.build(city[0], "clinic");
     cy.build(city[1], hooks::HOUSING);

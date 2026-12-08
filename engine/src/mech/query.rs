@@ -10,14 +10,14 @@
 //! Operatives and candidates are entities in the cycle's store since B2 (`Cycle::entities`, in
 //! number order; the roster's hiring order is `Cycle::roster`, a candidate names its entity).
 //!
-//! Plain per-kind fields (`Tile::warden`, `Persona::stats`, `District::trust`, ...) are still
+//! Plain per-kind fields (`Persona::stats`, `District::trust`, ...) are still
 //! read through the structs these queries return; the relation fields (`State::garrison`,
 //! `State::equipment`, `Tile::usage`, `Tile::frozen`,
 //! `Tile::district`, `Tile::owned`, `District::tiles`) and the cycle's lists are not
 //! (`tests/layers.rs` checks the clients and the evaluation kit).
 
 use crate::data::defs::cat;
-use crate::data::{balance, content, hooks, Row, Tag};
+use crate::data::{content, hooks, Row, Tag};
 use crate::kernel::entity::{
     self, Container, ContainerId, Entity, EntityId, Place, Shape, Store, HIGH,
 };
@@ -640,10 +640,10 @@ impl Cycle {
         (t, t.marks.has(Mark::OWNED))
     }
 
-    /// Could be claimed now (wardenship full, not yet owned).
+    /// Could be claimed now (cleared, not yet owned).
     pub fn is_claimable(&self, i: Cell) -> bool {
         let (t, owned) = self.plot(i);
-        !owned && t.claimable_kind() && t.warden >= balance().warden_max
+        !owned && t.claimable_kind() && t.cleared()
     }
 
     /// The building on a tile.

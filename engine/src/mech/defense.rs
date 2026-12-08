@@ -193,7 +193,7 @@ mod tests {
         for t in [a, b] {
             s.cycle.annex(t);
             let tt = s.cycle.tile_mut(t);
-            tt.warden = 100;
+            tt.set_cleared(true);
         }
         s.cycle.build(a, "watchtower");
         let calc = economy::calc(&s);
@@ -273,7 +273,7 @@ mod tests {
             .unwrap();
         for t in [b, near[0], near[1]] {
             s.cycle.annex(t);
-            s.cycle.tile_mut(t).warden = 100;
+            s.cycle.tile_mut(t).set_cleared(true);
             s.cycle.set_former(t, None);
         }
         // The guard row and a guard building with few jobs.

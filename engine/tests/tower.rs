@@ -64,7 +64,7 @@ fn game() -> Game {
         .find(|t| cy.tile(*t).terrain == Terrain::City && cy.district_of(*t).is_some())
         .expect("a city tile next to headquarters");
     cy.annex(tile);
-    cy.tile_mut(tile).warden = 100;
+    cy.tile_mut(tile).set_cleared(true);
     cy.build(tile, &tower());
     cy.stash(&carriage());
     let tower = cy.building_entity(tile).unwrap().id.0;

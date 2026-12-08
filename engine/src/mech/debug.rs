@@ -5,7 +5,6 @@
 //! 它们不是玩家命令（`mech::intent::Command`）：不进命令表、不进命令记录和会话协议，评估机器人
 //! 碰不到；用过一次，局面就标成调试局（`GameState::debug`），评估工具不收这样的局。
 
-use crate::data::balance;
 use crate::data::scene::{OpSpec, Patch, TileRef};
 use crate::mech::battle::report::BattleReport;
 use crate::mech::doctrine;
@@ -39,7 +38,6 @@ pub enum DebugCmd {
     /// 直接占下一格（免费）。
     Claim { tile: TileRef },
     /// 直接定一格的镇守度。
-    Warden { tile: TileRef, value: i32 },
     /// 弹出研究三选一（免费）。
     Research,
     /// 直接打一仗，只出战报，不改局面（战斗沙盘）。
@@ -106,11 +104,6 @@ pub fn debug(state: &mut GameState, cmd: &DebugCmd) -> Result<DebugOut, String> 
         DebugCmd::Claim { tile } => {
             active(state)?;
             scene::claim(state, tile_of("scene.tile", tile)?)?;
-        }
-        DebugCmd::Warden { tile, value } => {
-            active(state)?;
-            let i = tile_of("scene.tile", tile)?;
-            state.cycle.tile_mut(i).warden = (*value).clamp(0, balance().warden_max);
         }
         DebugCmd::Research => {
             active(state)?;

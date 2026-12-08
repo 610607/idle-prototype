@@ -96,9 +96,6 @@ pub struct MapTileDef {
     /// map's `level` (city tiles) or 0.
     #[serde(default)]
     pub level: Option<i32>,
-    /// Starting wardenship; default: the map's `warden`.
-    #[serde(default)]
-    pub warden: Option<i32>,
     /// 巢穴强度 in basis points; default 10000.
     #[serde(default)]
     pub danger_bp: Option<i32>,
@@ -152,8 +149,6 @@ pub struct MapDef {
     pub legend: std::collections::BTreeMap<String, MapTileDef>,
     /// Default 难度档 of city tiles.
     pub level: i32,
-    /// Default starting wardenship of city tiles.
-    pub warden: i32,
     pub districts: Vec<MapDistrictDef>,
     /// Classes of the starting crew; all of them make up the first squad.
     pub crew: Vec<String>,
