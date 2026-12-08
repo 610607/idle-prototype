@@ -34,18 +34,6 @@ pub struct Script {
     /// When that hint fired.
     #[serde(default)]
     pub hint_at: i64,
-    /// 来潮 the script has sent (`Gift::tide`), each until one on its tile is held.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub tides: Vec<PlannedTide>,
-}
-
-/// A scripted 来潮 on its way: it reaches `tile` at `at`; one not held comes again `every`
-/// seconds later.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PlannedTide {
-    pub tile: Cell,
-    pub at: i64,
-    pub every: i64,
 }
 
 /// A game's unlock state (absent when everything is open). The `done` counters live on the cycle
@@ -1346,11 +1334,6 @@ pub struct GameState {
     pub reports: Vec<(u32, BattleReport)>,
     #[serde(skip)]
     pub(crate) command_shortfall: Option<Resources>,
-    /// When set, surges append forecasts here. A copy with this on runs every rule as the real game
-    /// does (events, codex, unlocks, specials, the script), so the tide can be carried on from the
-    /// copy (`sim::extend_run`); only the battle replays are not kept (`restore_report`).
-    #[serde(skip)]
-    pub tide_log: Option<Vec<TideEntry>>,
     /// Measurement hook for the evaluation kit (`engine/evalkit`, docs/balance-eval.md): when
     /// `Some`, every route battle, every real surge and every event-log entry is appended here.
     /// Never saved; `None` costs nothing.
@@ -1431,22 +1414,6 @@ pub struct Muster {
     pub row: &'static crate::data::ReactionDef,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct TideEntry {
-    pub t: i64,
-    pub tile: Cell,
-    pub held: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub lost_wave: Option<u8>,
-    pub total_waves: u8,
-    pub warden_before: i32,
-    pub warden_after: i32,
-    pub source: Cell,
-    pub skipped_alert: bool,
-    #[serde(skip)]
-    pub muster: Vec<Muster>,
-}
-
 impl GameState {
     /// 进到这一局当前这张图里算（`data::board::within`）：推进、命令、画面这些入口先拿一个。
     /// 读写这一局之前立起来的守卫：这一局的棋盘，和这一局还藏着的名字（`l10n::hiding`）。
@@ -1508,7 +1475,7 @@ pub struct Here(
 
 impl GameState {
     /// A copy to try things on (forecasts, previews, dry runs). It starts without the recent battle
-    /// reports, and with the measurement logs (`tide_log`, `trace`) switched on or off as here but
+    /// reports, and with the measurement log (`trace`) switched on or off as here but
     /// empty: rules only ask whether they are on, and nobody reads what a copy appended to them.
     /// Cloning these only to clear or drop them was a large part of every forecast.
     pub fn scratch(&self) -> GameState {
@@ -1525,7 +1492,6 @@ impl GameState {
             debug: self.debug,
             reports: Vec::new(),
             command_shortfall: self.command_shortfall.clone(),
-            tide_log: self.tide_log.as_ref().map(|_| Vec::new()),
             trace: self.trace.as_ref().map(|_| Vec::new()),
             // 试算只看家这张图：另一张图不跟着推进，也不用复制。
             away: None,
@@ -1616,13 +1582,11 @@ impl GameState {
 
     /// Put a report back under the number it had : no new number.
     pub fn restore_report(&mut self, id: u32, report: impl FnOnce() -> BattleReport) {
-        if self.tide_log.is_none() {
-            self.reports.push((id, report()));
-            let keep = crate::data::balance().reports_kept;
-            if self.reports.len() > keep {
-                let drop = self.reports.len() - keep;
-                self.reports.drain(0..drop);
-            }
+        self.reports.push((id, report()));
+        let keep = crate::data::balance().reports_kept;
+        if self.reports.len() > keep {
+            let drop = self.reports.len() - keep;
+            self.reports.drain(0..drop);
         }
     }
 
@@ -1685,18 +1649,6 @@ mod tests {
         let mut fresh = sim::new_game(7, 1_000_000, "test").org;
         fresh.record(one(1), 20);
         assert_eq!(fresh.earlier, None);
-    }
-
-    #[test]
-    fn forecasts_reserve_report_ids_without_building_replays() {
-        let mut s = sim::new_game(7, 1_000_000, "test");
-        s.tide_log = Some(Vec::new());
-        let next = s.next_id;
-        let id = s.store_report(|| panic!("forecast generated a new replay"));
-        assert_eq!(id, next);
-        s.restore_report(id, || panic!("forecast regenerated a replay"));
-        assert_eq!(s.next_id, next + 1);
-        assert!(s.reports.is_empty());
     }
 
     #[test]

@@ -556,17 +556,6 @@ button.chip:disabled { opacity: 0.4; cursor: not-allowed; border-style: dashed; 
 @media (max-width: 1023px) { .route-mode-banner > .grow { flex-basis: calc(100% - 40px); } }
 .route-mode-banner::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--route-color, var(--hazard)); }
 
-/* tide strip under the map: a plate like the others */
-.tide-strip { background: var(--panel); border: 1px solid var(--line); border-top-color: var(--line-2); box-shadow: var(--drop); }
-.tide-strip .head {
-  display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); padding: 4px 6px 4px 5px;
-  background: linear-gradient(var(--panel-2), var(--plate-head)); border-bottom: 1px solid var(--sunk);
-}
-.tide-strip .head .section-badge { --tone: var(--rust); width: 24px; height: 24px; }
-.tide-strip .head h4 { font-size: 15px; color: var(--ink); }
-.tide-strip > svg { display: block; width: calc(100% - 16px); height: 40px; overflow: visible; margin: 6px 8px 4px; }
-.tide-strip .tick { cursor: pointer; }
-.tide-strip text { font-family: var(--font-num); font-size: 11px; fill: var(--ink-3); }
 
 /* ---------------------------------------------------------------- workspace page */
 .page-head {
@@ -799,7 +788,7 @@ details > summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; }
 .now-chip:focus-visible { outline: 2px solid var(--hazard); outline-offset: 1px; }
 .now-chip.claim { border-left-color: var(--good); }
 .now-chip.claim .icon { color: var(--good); }
-.now-chip.alert, .now-chip.defend, .now-chip.alert_more, .now-chip.defend_more { border-left-color: var(--bad); background: var(--bad-bg); }
+.now-chip.alert, .now-chip.alert_more { border-left-color: var(--bad); background: var(--bad-bg); }
 .now-chip.candidate, .now-chip.policy { border-left-color: var(--warn); }
 .now-chip.route { border-left-color: var(--hazard); }
 .now-chip.research { border-left-color: var(--elec); }
@@ -1192,7 +1181,7 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 .todo:disabled { opacity: 0.6; cursor: not-allowed; }
 .todo.go { background: linear-gradient(var(--hazard-hi), var(--hazard)); color: var(--hazard-ink); border-color: var(--hazard-edge); }
 .todo.go .icon { color: inherit; }
-.todo.alert, .todo.defend, .todo.alert_more, .todo.defend_more { border-color: var(--bad); background: var(--bad-bg); }
+.todo.alert, .todo.alert_more { border-color: var(--bad); background: var(--bad-bg); }
 .todo.claim .icon { color: var(--good); }
 .todo-more { flex: none; border: 0; background: none; color: var(--ink-2); font-size: 12.5px; cursor: pointer; padding: 6px 4px; text-decoration: underline; text-underline-offset: 3px; }
 
@@ -1429,7 +1418,7 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 .muster-group { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); align-items: center; gap: 6px; min-width: 0; }
 .muster-head { white-space: nowrap; }
 .muster-items { display: grid; gap: var(--chip-row-line-gap); min-width: 0; }
-.muster-item, .surge-entry { white-space: nowrap; }
+.muster-item { white-space: nowrap; }
 .muster-item .tile-chip, .muster-item > :last-child { flex: none; }
 .muster-item > .ref-chip { min-width: 0; }
 .muster-item .ref-chip > .chip-name { overflow: hidden; text-overflow: ellipsis; }
@@ -1802,7 +1791,7 @@ button.line:hover { background: var(--stone-panel-2); }
 }
 .todo:hover { background: var(--bone-hi); }
 .todo.go { background: var(--seal); color: var(--seal-ink); border-color: var(--edge); box-shadow: inset 0 1px 0 var(--seal-hi), 2px 2px 0 var(--hard); }
-.todo.alert, .todo.defend, .todo.alert_more, .todo.defend_more, .todo.lv-red { background: var(--seal-tint); border-color: var(--edge); box-shadow: inset 4px 0 0 var(--seal), 2px 2px 0 var(--hard); }
+.todo.alert, .todo.alert_more, .todo.lv-red { background: var(--seal-tint); border-color: var(--edge); box-shadow: inset 4px 0 0 var(--seal), 2px 2px 0 var(--hard); }
 .todo.lv-amber { background: var(--paper-amber); box-shadow: inset 4px 0 0 var(--chip-warn), 2px 2px 0 var(--hard); }
 .todo .icon { color: inherit; }
 .todo.offer .offer-desc { color: var(--ink-2); }

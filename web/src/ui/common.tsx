@@ -25,8 +25,7 @@ export type Sheet =
   | { kind: 'report'; title: string; load: () => import('../types').BattleReport | null; diagnosis?: () => import('../types').Diagnosis | null; at?: number }
   | { kind: 'squad'; squad: number }
   /** 选人: every operative as a card, to put into a squad; `replace` swaps out that member. */
-  | { kind: 'pick'; squad: number; replace?: number }
-  | { kind: 'tide' };
+  | { kind: 'pick'; squad: number; replace?: number };
 
 export interface Ctx {
   game: Game;
@@ -224,8 +223,6 @@ export function pageLabel(view: View, s: Sheet): string {
       return view.squads.find((q) => q.id === s.squad)?.ref.name ?? t('common.crumb.squad');
     case 'pick':
       return t('common.crumb.pick');
-    case 'tide':
-      return t('common.crumb.tide');
   }
 }
 
@@ -265,11 +262,6 @@ function templateRe(key: Key): RegExp {
 const PER_HOUR = templateRe('delta.per_hour');
 /** Dry-run rows about systems a map may not have open: (label pattern, shown while). */
 const DELTA_GATES: [RegExp, (v: View) => boolean][] = [
-  [templateRe('delta.border'), (v) => !!v.threat],
-  [templateRe('delta.tide_lost'), (v) => !!v.threat],
-  [templateRe('delta.lost_tiles'), (v) => !!v.threat],
-  [templateRe('delta.alerts'), (v) => !!v.threat],
-  [templateRe('delta.self_sufficient'), (v) => !!v.threat],
   [templateRe('delta.power'), (v) => !!v.power],
   // A fixed map's districts do not build up talent (home): its row would only mislead.
   [templateRe('delta.talent'), (v) => !v.pace],

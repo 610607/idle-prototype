@@ -4,7 +4,7 @@ import { Icon } from '../icons';
 import { resWith } from '../resources';
 import type { CharSheet, Cond, DistrictView, DryRun, Gambit, GrowingView, OpView, SkillView, Target, TraitView } from '../types';
 import { Bar, Cost, DryRunView, Page, Rarity, Section, shows, softDisabled, SQUAD_HEX, TagIO, useCtx } from './common';
-import { HpBar, OpRow, TideRows } from './Panels';
+import { HpBar, OpRow } from './Panels';
 import { RoutineMarks, useRoutine } from './Routine';
 import { HireButton, squadSize } from './Team';
 import { cardRef, districtRef, opRef, RefChip, resRef, Said, TagChip, Term, TileLink, useGlossary } from './Term';
@@ -1079,27 +1079,6 @@ export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => v
           </Button>
         ) : null}
       </Section>
-    </Page>
-  );
-}
-
-export function TideSheet({ onClose }: { onClose: () => void }) {
-  const { game, view } = useCtx();
-  const b = game.balance;
-  return (
-    <Page title={t('sheets.tide.title', { h: b.tide_horizon / 3600 })} icon="tide" onClose={onClose}>
-      <p className="small muted" style={{ margin: 0 }}>
-        {t('sheets.tide.intro', { h: b.surge_interval / 3600 })}
-      </p>
-      <TideRows rows={view.tide} />
-      {view.modifier_ref ? (
-        <div className="small muted">
-          {tn('sheets.tide.modifier', {
-            name: <RefChip r={view.modifier_ref} />,
-            desc: <Said text={view.modifier_desc} />,
-          })}
-        </div>
-      ) : null}
     </Page>
   );
 }

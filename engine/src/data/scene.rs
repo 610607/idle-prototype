@@ -324,23 +324,6 @@ pub struct Head {
     pub run_hours: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run_secs: Option<i64>,
-    /// 最后再照常玩到这一格下一次来潮前 `secs` 秒（来潮按绝对时间排，所以搭好的局面时间会
-    /// 比 `now` 晚一些，网页用时间偏移对上）。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub surge_soon: Option<SurgeSoon>,
-    /// 这个场景许诺的结果（说明里写的“往东打就能打出第一次反应”这类），测试搭好以后照着打一遍
-    /// 核对（`tests/scenes.rs`、`mech::promise`）。不改局面。
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub promise: Vec<super::maps::Promise>,
-}
-
-/// 玩到某一格来潮之前。
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SurgeSoon {
-    pub tile: TileRef,
-    #[serde(default)]
-    pub secs: i64,
 }
 
 impl Default for TileRef {
@@ -361,8 +344,6 @@ const HEAD_KEYS: &[&str] = &[
     "elapsed_secs",
     "run_hours",
     "run_secs",
-    "surge_soon",
-    "promise",
 ];
 
 impl SceneDef {

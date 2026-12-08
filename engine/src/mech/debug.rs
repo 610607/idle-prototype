@@ -9,11 +9,10 @@ use crate::data::balance;
 use crate::data::scene::{OpSpec, Patch, TileRef};
 use crate::mech::battle::report::BattleReport;
 use crate::mech::doctrine;
-use crate::mech::economy;
 use crate::mech::sandbox::{self, FightSpec};
 use crate::mech::scene::{self, active, free, set_resources, tile_of};
+use crate::mech::sim;
 use crate::mech::state::GameState;
-use crate::mech::{defense, sim};
 use crate::t;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -41,8 +40,6 @@ pub enum DebugCmd {
     Claim { tile: TileRef },
     /// 直接定一格的镇守度。
     Warden { tile: TileRef, value: i32 },
-    /// 这一格现在来一次潮（照常结算：守住、失守、告急）。
-    Surge { tile: TileRef },
     /// 弹出研究三选一（免费）。
     Research,
     /// 直接打一仗，只出战报，不改局面（战斗沙盘）。
@@ -114,15 +111,6 @@ pub fn debug(state: &mut GameState, cmd: &DebugCmd) -> Result<DebugOut, String> 
             active(state)?;
             let i = tile_of("scene.tile", tile)?;
             state.cycle.tile_mut(i).warden = (*value).clamp(0, balance().warden_max);
-        }
-        DebugCmd::Surge { tile } => {
-            active(state)?;
-            let i = tile_of("scene.tile", tile)?;
-            if crate::mech::world::surge_source(&state.cycle, i).is_none() {
-                return Err(t!("err.debug.no_surge"));
-            }
-            let calc = economy::calc(state);
-            defense::resolve_surge(state, &calc, i);
         }
         DebugCmd::Research => {
             active(state)?;

@@ -65,7 +65,6 @@ pub fn fight(state: &GameState, f: &FightSpec) -> Result<BattleReport, String> {
     let ours: Vec<crate::mech::battle::report::UnitSpec> = if !f.crew.is_empty() {
         // Hand-written fighters: made on a copy, nothing kept.
         let mut s = state.scratch();
-        s.tide_log = Some(vec![]);
         let mut out = Vec::new();
         for spec in &f.crew {
             let id = recruit(&mut s, spec)?;

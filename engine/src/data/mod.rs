@@ -1278,8 +1278,6 @@ pub struct Balance {
     pub diagnose_unused: i32,
     /// Militia workers per extra militia unit in a surge (max 3 units).
     pub militia_per_unit: i32,
-    pub surge_interval: i64,
-    pub surge_slots: i64,
     pub warden_route_win: i32,
     pub warden_patrol: i32,
     pub warden_surge_loss: i32,
@@ -1487,8 +1485,6 @@ pub struct Balance {
     /// Organisation experience needed for each level (level 1 at the first entry).
     pub org_levels: Vec<i64>,
     pub org_perks: OrgPerks,
-    /// Surge forecast (tide table, pending warnings, previews), seconds ahead.
-    pub tide_horizon: i64,
     /// 编排的当前目标开着多久还没做到算卡住（秒），条目自己没写 `goal.stall_secs` 时用这个
     /// （`mech::script::goal`）。
     pub goal_stall_secs: i64,
@@ -1619,9 +1615,6 @@ impl Balance {
             output_mult: 1,
             get_up_secs: self.get_up_secs,
             rest_bp: self.rest_bp,
-            surge_interval: self.surge_interval,
-            surge_slots: self.surge_slots,
-            tide_horizon: self.tide_horizon,
         }
     }
 }

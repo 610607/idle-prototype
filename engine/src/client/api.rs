@@ -2,7 +2,7 @@
 //! bindings and (later) UniFFI wrap this one type, so web and iOS can't drift apart.
 
 use crate::client::refs;
-use crate::client::view::{self, TideView};
+use crate::client::view;
 use crate::data::board;
 use crate::data::refs::RefKind;
 use crate::data::{balance, Resources};
@@ -14,23 +14,13 @@ use crate::mech::outlook;
 use crate::mech::preview;
 use crate::mech::query::Post;
 use crate::mech::sim;
-use crate::mech::state::{GameState, Phase, TideEntry};
+use crate::mech::state::GameState;
 use crate::mech::{commands, intent::Command};
 use crate::t;
 use serde::Serialize;
 
-struct TideCache {
-    key: (u64, u32, i64),
-    /// The forecast with the copy that made it: while the game takes no command and only time
-    /// passes, the next one goes on from it (`sim::tide_on`).
-    run: Option<sim::TideRun>,
-}
-
 pub struct Engine {
     pub state: GameState,
-    tide: Option<TideCache>,
-    /// 分几帧算的预报（#354，`tide_work`）：命令之后网页先拿上一张预报画，这份算完再换上。
-    tide_job: Option<sim::TideJob>,
 }
 
 #[derive(Serialize)]
@@ -63,8 +53,6 @@ pub struct DryRun {
     pub shortfall: Option<Resources>,
     pub irreversible: bool,
     pub deltas: Vec<Delta>,
-    pub tide_before: Vec<TideView>,
-    pub tide_after: Vec<TideView>,
 }
 
 #[derive(Serialize)]
@@ -279,8 +267,6 @@ impl Engine {
     ) -> Engine {
         Engine {
             state: sim::new_game_with(seed, now, device, start),
-            tide: None,
-            tide_job: None,
         }
     }
 
@@ -298,11 +284,7 @@ impl Engine {
     }
 
     pub fn from_state(state: GameState) -> Engine {
-        Engine {
-            state,
-            tide: None,
-            tide_job: None,
-        }
+        Engine { state }
     }
 
     pub fn load(json: &str) -> Result<Engine, String> {
@@ -327,7 +309,6 @@ impl Engine {
         let _here = self.state.here();
         let r = commands::apply(&mut self.state, cmd);
         if r.is_ok() {
-            self.tide = None;
             let t = self.state.time;
             if let Some(tr) = self.state.trace.as_mut() {
                 tr.push(crate::mech::state::Trace::Command {
@@ -360,80 +341,9 @@ impl Engine {
         refs::finish(&self.state, &ack)
     }
 
-    fn tide_key(&self) -> (u64, u32, i64) {
-        (
-            self.state.revision,
-            self.state.next_id,
-            self.state.time / 60,
-        )
-    }
-
-    pub fn tide(&mut self) -> &[TideEntry] {
-        let _here = self.state.here();
-        let key = self.tide_key();
-        if self.state.cycle.phase != Phase::Active {
-            self.tide = Some(TideCache { key, run: None });
-        } else if self.tide.as_ref().map(|c| c.key) != Some(key) {
-            let prev = self.tide.take().and_then(|c| c.run);
-            let run = sim::tide_on(&self.state, prev);
-            self.tide = Some(TideCache {
-                key,
-                run: Some(run),
-            });
-        }
-        let c = self.tide.as_ref().unwrap();
-        c.run.as_ref().map_or(&[], |r| &r.entries)
-    }
-
-    /// Whether `tide()` would give the table now without forecasting afresh: it is cached for this
-    /// game as it is, or the cached one goes on from its copy (`sim::tide_goes_on`, cheap).
-    pub fn tide_ready(&self) -> bool {
-        if self.state.cycle.phase != Phase::Active {
-            return true;
-        }
-        let Some(c) = self.tide.as_ref() else {
-            return false;
-        };
-        c.key == self.tide_key()
-            || c.run
-                .as_ref()
-                .is_some_and(|r| sim::tide_goes_on(&self.state, r))
-    }
-
-    /// Play the forecast on by at most `secs` game seconds (#354): a client that cannot wait for a
-    /// whole forecast in one frame calls this from frame to frame until it gives true, then takes
-    /// the view again. The finished table is the one `tide()` makes in one go (`sim::TideJob`); a
-    /// command in between starts it over. When the offline cap would cut the forecast it is made
-    /// in one go here.
-    pub fn tide_work(&mut self, secs: i64) -> bool {
-        let _here = self.state.here();
-        if self.tide_ready() {
-            self.tide_job = None;
-            let _ = self.tide();
-            return true;
-        }
-        if !self.tide_job.as_ref().is_some_and(|j| j.fits(&self.state)) {
-            self.tide_job = sim::TideJob::start(&self.state);
-        }
-        let Some(job) = self.tide_job.as_mut() else {
-            let _ = self.tide();
-            return true;
-        };
-        if !job.step(secs) {
-            return false;
-        }
-        let run = sim::tide_on(&self.state, self.tide_job.take().map(|j| j.finish()));
-        self.tide = Some(TideCache {
-            key: self.tide_key(),
-            run: Some(run),
-        });
-        true
-    }
-
     pub fn view(&mut self) -> view::View {
         let _here = self.state.here();
-        let tide = self.tide().to_vec();
-        view::build(&self.state, &tide)
+        view::build(&self.state)
     }
 
     /// 本局套路（`client::routine`）：不进视图，网页和文字版另取。
@@ -458,33 +368,7 @@ impl Engine {
     /// The view as JSON, with mentions in its sentences cut into segments (`client::refs`).
     pub fn view_json(&mut self) -> String {
         let _here = self.state.here();
-        // The caches are filled outside the marked build, so nothing marked is kept in them.
-        let _ = self.tide();
         let view = crate::l10n::with_refs(|| self.view());
-        refs::finish(&self.state, &view)
-    }
-
-    /// `view_json` without waiting for a new forecast (#354): when the forecast would be made
-    /// afresh (a command since the last one), the view carries the last table there is, played
-    /// up to now, and says so (`View::tide_pending`); the client then plays the new one on with
-    /// `tide_work` and takes the view again. Otherwise it is `view_json`.
-    pub fn view_json_quick(&mut self) -> String {
-        if self.tide_ready() {
-            return self.view_json();
-        }
-        let _here = self.state.here();
-        let now = self.state.time;
-        let stale: Vec<TideEntry> = self
-            .tide
-            .as_ref()
-            .and_then(|c| c.run.as_ref())
-            .map(|r| r.entries.iter().filter(|e| e.t > now).cloned().collect())
-            .unwrap_or_default();
-        let view = crate::l10n::with_refs(|| {
-            let mut v = view::build(&self.state, &stale);
-            v.tide_pending = true;
-            v
-        });
         refs::finish(&self.state, &view)
     }
 
@@ -546,10 +430,6 @@ impl Engine {
             Kind::Resource(r) => r.said(),
             Kind::Income(r) => t!("delta.income", res = r.said()),
             Kind::Power => t!("delta.power"),
-            Kind::Border => t!("delta.border"),
-            Kind::TideLost => t!("delta.tide_lost", h = balance().tide_horizon / 3600),
-            Kind::LostTiles => t!("delta.lost_tiles"),
-            Kind::Alerts => t!("delta.alerts"),
             Kind::TrustTarget(id, name) => {
                 t!(
                     "delta.trust_target",
@@ -559,7 +439,6 @@ impl Engine {
             Kind::Housing => t!("delta.housing"),
             Kind::Unhoused => t!("delta.unhoused"),
             Kind::Talent => t!("delta.talent"),
-            Kind::SelfSufficient => t!("delta.self_sufficient"),
             Kind::Roster => t!("delta.roster"),
             Kind::Population => t!("delta.population"),
             Kind::Candidates => t!("delta.candidates"),
@@ -568,20 +447,8 @@ impl Engine {
             Value::Count(n) => n.to_string(),
             Value::Rate(v) => fmt_rate(*v),
             Value::Power(supply, demand) => format!("{}/{}", supply, demand),
-            Value::Times(n) => t!("delta.times", n = *n),
-            Value::Tiles(v) => {
-                if v.is_empty() {
-                    t!("delta.none")
-                } else {
-                    v.iter()
-                        .map(|t| board::said(*t))
-                        .collect::<Vec<_>>()
-                        .join(" ")
-                }
-            }
             Value::Absent => "—".into(),
             Value::Talent(r) => t!("delta.per_hour", v = format!("{:.1}", *r as f64 / 100.0)),
-            Value::Flag(v) => t!(if *v { "delta.yes" } else { "delta.no" }),
         };
         Delta {
             label,
@@ -597,19 +464,16 @@ impl Engine {
         outlook::accepts(&self.state, cmd)
     }
 
-    /// Apply a command to a copy and say what changes, including the next 12 hours of tides.
+    /// Apply a command to a copy and say what changes,
     pub fn dry_run(&mut self, cmd: &Command) -> DryRun {
         let _here = self.state.here();
-        let before_tide = self.tide().to_vec();
-        match outlook::dry_run(&self.state, &before_tide, cmd) {
+        match outlook::dry_run(&self.state, cmd) {
             Err(e) => DryRun {
                 ok: false,
                 error: Some(e.reason),
                 shortfall: e.shortfall,
                 irreversible: cmd.changes_shape(),
                 deltas: vec![],
-                tide_before: vec![],
-                tide_after: vec![],
             },
             Ok(o) => DryRun {
                 ok: true,
@@ -617,24 +481,12 @@ impl Engine {
                 shortfall: None,
                 irreversible: cmd.changes_shape(),
                 deltas: o.changes.iter().map(Self::delta).collect(),
-                tide_before: view::tide_view(&before_tide),
-                tide_after: view::tide_view(&o.tide_after),
             },
         }
     }
 
-    /// 只数试运行以后来潮失守几次（`outlook::lost_below`），数到 `below` 就停：机器人比候选命令
-    /// 时用，和 `dry_run(cmd)` 的 `ok`、`tide_after` 里数出来的一样。
-    pub fn dry_run_lost(&mut self, cmd: &Command, below: usize) -> Option<usize> {
-        let _here = self.state.here();
-        // As `dry_run` does: the tide in force now is computed (and cached) first.
-        let _ = self.tide();
-        outlook::lost_below(&self.state, cmd, below)
-    }
-
     pub fn dry_run_json(&mut self, json: &str) -> String {
         let _here = self.state.here();
-        let _ = self.tide();
         let r = match serde_json::from_str::<Command>(json) {
             Ok(cmd) => crate::l10n::with_refs(|| self.dry_run(&cmd)),
             Err(e) => DryRun {
@@ -643,8 +495,6 @@ impl Engine {
                 shortfall: None,
                 irreversible: false,
                 deltas: vec![],
-                tide_before: vec![],
-                tide_after: vec![],
             },
         };
         refs::finish(&self.state, &r)

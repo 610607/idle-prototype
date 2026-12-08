@@ -1,58 +1,19 @@
-//! Garrisons and surges. Every border tile takes a surge every 4 hours at a fixed, published time.
-//! Holding keeps wardenship; losing costs 25. At 0 the tile is on alert: it stops producing but
-//! never drops further and is never lost without the player.
+//! 守城的队列：驻守的队员、民兵或总部守卫、范围内的守城建筑（`field::defenders`）。定时来潮已删
+//! （#453）；这里只剩搭一场守城战斗要的东西，驻守预测（`mech::preview`）用。
 
+#[cfg(test)]
 use crate::data::board;
-use crate::data::maps::Pace;
 use crate::data::{balance, content};
 use crate::kernel::geom::Cell;
 use crate::mech::attrs::Scene;
+#[cfg(test)]
 use crate::mech::battle;
 use crate::mech::battle::report::{BattleInput, BattleKind, UnitSpec};
 use crate::mech::economy::{self, EconCalc};
 use crate::mech::field::{self, Occasion};
-use crate::mech::state::{Cycle, EventKind, GameState, Muster, Terrain, TideEntry};
-use crate::{l10n, t, txt};
-
-pub fn slot_of(pace: &Pace, i: Cell) -> i64 {
-    let (x, y) = board::xy(i);
-    ((x * 3 + y * 5) as i64).rem_euclid(pace.surge_slots.max(1))
-}
-
-/// First surge time strictly after `t` for tile `i` (`i64::MAX` on a map without surges).
-pub fn next_surge_after(pace: &Pace, paused_secs: i64, i: Cell, t: i64) -> i64 {
-    if pace.surge_interval <= 0 {
-        return i64::MAX;
-    }
-    let phase = slot_of(pace, i) * pace.surge_interval / pace.surge_slots;
-    let phase = phase + paused_secs;
-    let k = (t - phase).div_euclid(pace.surge_interval) + 1;
-    phase + k * pace.surge_interval
-}
-
-/// The first border surge strictly after `t` (the clock's `next`; the border is the instant's).
-pub fn surge_next(f: &crate::mech::wiring::Frame, t: i64) -> Option<i64> {
-    f.border
-        .iter()
-        .map(|&i| next_surge_after(&f.pace, f.paused_secs, i, t))
-        .min()
-}
-
-/// Whether a border surge comes in exactly at `t`.
-pub fn surge_due(f: &crate::mech::wiring::Frame, t: i64) -> bool {
-    f.border
-        .iter()
-        .any(|i| next_surge_after(&f.pace, f.paused_secs, *i, t - 1) == t)
-}
-
-/// The border surges due at `t`, in tile order (the border is fixed for the instant).
-pub fn surges(state: &mut GameState, calc: &EconCalc, f: &crate::mech::wiring::Frame, t: i64) {
-    for &i in &f.border {
-        if next_surge_after(&f.pace, f.paused_secs, i, t - 1) == t {
-            resolve_surge(state, calc, i);
-        }
-    }
-}
+use crate::mech::state::Terrain;
+use crate::mech::state::{Cycle, GameState, Muster};
+use crate::{l10n, t};
 
 /// A defender straight from its definition (the HQ guard, a militia unit), measured in `scene`
 /// (`unit::of_def`).
@@ -201,214 +162,6 @@ pub enum ClaimForecast {
     Guard(u32),
     /// Nobody at hand holds it: it would drift to alert.
     Falls,
-}
-
-/// Resolve the surge on `tile` at the current time.
-pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: Cell) {
-    let b = balance();
-    let warden_before = state.cycle.tile(tile).warden;
-    if state.cycle.is_alert(tile) {
-        if let Some(log) = state.tide_log.as_mut() {
-            log.push(TideEntry {
-                t: state.time,
-                tile,
-                held: false,
-                lost_wave: None,
-                total_waves: 0,
-                warden_before,
-                warden_after: warden_before,
-                source: tile,
-                skipped_alert: true,
-                muster: vec![],
-            });
-        }
-        return;
-    }
-    let Some(setup) = surge_setup(state, calc, tile, None, BattleKind::Surge) else {
-        return;
-    };
-    let report = battle::simulate(&setup.input);
-    crate::mech::doctrine::note(state, &report);
-    let held = report.won();
-    let trouble = report.trouble();
-    let gain = report.warden_gain;
-    {
-        let t = state.cycle.tile_mut(tile);
-        if held {
-            t.warden = (t.warden + gain).min(b.warden_max);
-        } else {
-            t.warden = (t.warden - b.warden_surge_loss + gain).clamp(0, b.warden_max);
-        }
-    }
-    let warden_after = state.cycle.tile(tile).warden;
-    if let Some(log) = state.tide_log.as_mut() {
-        log.push(TideEntry {
-            t: state.time,
-            tile,
-            held,
-            lost_wave: report.lost_wave,
-            total_waves: report.total_waves,
-            warden_before,
-            warden_after,
-            source: setup.source,
-            skipped_alert: false,
-            muster: setup.muster.clone(),
-        });
-    }
-    state.cycle.tile_mut(tile).last_surge = Some(held);
-    for m in &setup.muster {
-        *state.cycle.rows_hit.entry(m.row.id.clone()).or_insert(0) += 1;
-    }
-    reveal_muster(state, &setup.muster);
-    if let Some(tr) = state.trace.as_mut() {
-        tr.push(crate::mech::state::Trace::Surge {
-            t: state.time,
-            tile,
-            held,
-            muster: muster_buildings(&setup.muster),
-            muster_reactions: muster_reactions(&setup.muster, &report),
-            marks: setup
-                .muster
-                .iter()
-                .filter_map(|m| match &m.row.row {
-                    crate::data::ReactionRow::Defend(p) => p.mark.as_deref(),
-                    _ => None,
-                })
-                .collect(),
-            trouble: trouble.as_ref().map(|t| t.kind()),
-        });
-    }
-
-    // Experience for the operative who stood here, and the wounds they keep.
-    if let Some(id) = setup.defender {
-        crate::mech::operative::apply_battle_counters(
-            state,
-            id,
-            &report,
-            held,
-            crate::data::event::Event::new(crate::data::event::EventKind::SurgeHeld),
-        );
-        crate::mech::medic::after_battle(state, &report);
-    }
-    let district = state.cycle.district_of(tile);
-    if held {
-        state.cycle.stats.surges_held += 1;
-        let residue = if state.cycle.tile(tile).terrain == Terrain::Rift {
-            &b.rift_residue
-        } else {
-            &b.surge_residue
-        };
-        state.gain(residue);
-        // 守城入场的市集一类：守住的话多拿几份。
-        for _ in 0..setup.muster.iter().map(|m| m.spoils()).sum::<i32>() {
-            state.gain(residue);
-        }
-        if let Some(d) = district {
-            let dd = state.cycle.district_mut(d);
-            dd.trust = (dd.trust + 1).min(100);
-        }
-        if report.lost_bp() >= b.diagnose_hard_bp {
-            let mut rec = setup.input.clone();
-            rec.record = true;
-            let rid = state.store_report(|| battle::simulate(&rec));
-            state.event_with_trouble(
-                EventKind::SurgeHeld,
-                txt!("event.surge.held_hard", tile = board::mention(tile)),
-                Some(tile),
-                None,
-                Some(rid),
-                trouble,
-            );
-        }
-    } else {
-        state.cycle.stats.surges_lost += 1;
-        if let Some(d) = district {
-            let dd = state.cycle.district_mut(d);
-            dd.trust = (dd.trust - balance().trust_lost_surge).max(0);
-        }
-        let mut rec = setup.input.clone();
-        rec.record = true;
-        let rid = state.store_report(|| battle::simulate(&rec));
-        let label = board::mention(tile);
-        let lost = report
-            .lost_wave
-            .map(|w| txt!("event.surge.lost_wave", wave = w))
-            .unwrap_or_else(|| txt!("event.surge.lost"));
-        if warden_after == 0 {
-            state.event_with_trouble(
-                EventKind::Alert,
-                txt!("event.surge.alert", tile = label, lost = lost),
-                Some(tile),
-                None,
-                Some(rid),
-                trouble,
-            );
-        } else {
-            state.event_with_trouble(
-                EventKind::SurgeLost,
-                txt!(
-                    "event.surge.lost_warden",
-                    tile = label,
-                    lost = lost,
-                    before = warden_before,
-                    after = warden_after
-                ),
-                Some(tile),
-                None,
-                Some(rid),
-                trouble,
-            );
-        }
-    }
-}
-
-/// 入场的建筑有几座（一座碰上几行也算一座）。
-pub fn muster_buildings(m: &[Muster]) -> u32 {
-    let mut tiles: Vec<Cell> = m.iter().map(|x| x.tile).collect();
-    tiles.sort_unstable();
-    tiles.dedup();
-    tiles.len() as u32
-}
-
-/// 藏名字的开局里（#267），守城入场的建筑碰上的行头一回亲眼看见：亮出来（`Org::revealed`），和战斗
-/// 里的反应头一回打出来一样报一声。不藏名字的图什么也不做。
-fn reveal_muster(state: &mut GameState, muster: &[Muster]) {
-    let hidden = crate::mech::state::hidden_names(state);
-    for m in muster {
-        let id = &m.row.id;
-        if !hidden.contains(&format!("reaction:{id}")) {
-            continue;
-        }
-        if state.org.revealed.insert(id.clone()) {
-            state.event(
-                EventKind::Info,
-                txt!("event.codex_lit", name = l10n::name("reaction", id)),
-                None,
-                None,
-                None,
-            );
-        }
-    }
-}
-
-/// 一场来潮里，读入场给的标签的反应打出了几次（反应表战斗里的基本行，两个标签里有一个是入场
-/// 时给的）。
-pub fn muster_reactions(m: &[Muster], report: &crate::mech::battle::report::BattleReport) -> u32 {
-    let given: Vec<crate::data::Tag> = m.iter().filter_map(|x| x.gift()).map(|g| g.tag).collect();
-    if given.is_empty() {
-        return 0;
-    }
-    report
-        .reactions
-        .iter()
-        .filter(|(id, _)| {
-            content()
-                .reaction(id)
-                .and_then(|r| r.pair())
-                .is_some_and(|(a, b)| given.contains(&a) || given.contains(&b))
-        })
-        .map(|(_, n)| *n)
-        .sum()
 }
 
 #[cfg(test)]
@@ -562,7 +315,9 @@ mod tests {
         assert_eq!(ours.len(), cap.min(3));
         assert_eq!(ours[0], b, "the tile the surge hits comes first");
         let setup = surge_setup(&s, &calc, b, None, BattleKind::Surge).unwrap();
-        assert_eq!(muster_buildings(&setup.muster), cap.min(3) as u32);
+        let mut fac: Vec<Cell> = setup.muster.iter().map(|x| x.tile).collect();
+        fac.dedup();
+        assert_eq!(fac.len(), cap.min(3));
         let mut input = setup.input.clone();
         input.record = true;
         let r = battle::simulate(&input);

@@ -4,7 +4,7 @@ import { useLayer } from './layers';
 import { useToolsSlot } from './slot';
 import { t } from '../i18n';
 import { Icon } from '../icons';
-import type { SurgeDirection, Tag, TileView, View } from '../types';
+import type { Tag, TileView, View } from '../types';
 import { board, xy } from '../board';
 import { shows, SQUAD_HEX, useCtx } from './common';
 import type { Game } from '../engine/client';
@@ -177,29 +177,8 @@ function seat(x: TileView): [number, number] {
 /** Grid point (fractional column and row) on the map. */
 const gridPt = (gx: number, gy: number): [number, number] => [(gx - gy) * SX, (gx + gy) * SY];
 
-/** A dotted line on the ground through map points: a dark square with a coloured core every
- *  `gap` map pixels, all on whole pixels. */
-function Dots({ pts, color, gap = 5, size = 2, dy = 0 }: { pts: [number, number][]; color: string; gap?: number; size?: number; dy?: number }) {
-  const out: React.ReactNode[] = [];
-  for (let k = 1; k < pts.length; k++) {
-    const [[ax, ay], [bx, by]] = [pts[k - 1]!, pts[k]!];
-    const n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / gap));
-    for (let j = k === 1 ? 0 : 1; j <= n; j++) {
-      const [x, y] = [Math.round(ax + ((bx - ax) * j) / n), Math.round(ay + ((by - ay) * j) / n) + dy];
-      out.push(
-        <g key={`${k}:${j}`}>
-          <rect x={x - size / 2 - 1} y={y - size / 2 - 1} width={size + 2} height={size + 2} fill={COL.sunk} />
-          <rect x={x - size / 2} y={y - size / 2} width={size} height={size} fill={color} />
-        </g>,
-      );
-    }
-  }
-  return <g pointerEvents="none">{out}</g>;
-}
-
-
 export function Board() {
-  const { view, now, pages, placing, setPlacing, run, focusTile, flySeq, flyToTile, matterTile, setMatterTile, selectedTile, selectTile, game } = useCtx();
+  const { view, pages, placing, setPlacing, run, focusTile, flySeq, flyToTile, matterTile, setMatterTile, selectedTile, selectTile, game } = useCtx();
   // 棋子图有的是现算的，晚一点才到：图齐了要让记住的格子重画一遍
   const artReady = useArt();
   const glossary = useGlossary();
@@ -230,7 +209,6 @@ export function Board() {
   const district = top?.kind === 'district' ? top.district : dlens && selectedTile !== null ? (tiles[selectedTile]?.district ?? null) : null;
   // 街区镜头: the border tiles the picked building holds when a surge hits them (守城时撑).
   const held = useMemo(() => new Set(dlens && selectedTile !== null && tiles[selectedTile]?.owned ? heldTiles(tiles[selectedTile]) : []), [dlens, selectedTile, tiles]);
-  const defending = !placing && selectedTile !== null ? tiles[selectedTile] : undefined;
   // What stands on a tile as drawn: the board draws this and takes taps on this, so a tap never
   // lands on something that is not there.
   const drawnPiece = (x: TileView): Piece => tilePiece(x);
@@ -251,13 +229,6 @@ export function Board() {
     fx.setTilePoint(tilePoint);
     return () => fx.setTilePoint(() => null);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // First predicted outcome per border tile from the 12h tide table.
-  const nextTide = useMemo(() => {
-    const m = new Map<number, { held: boolean; t: number }>();
-    for (const e of view.tide) if (!m.has(e.tile) && !e.skipped) m.set(e.tile, { held: e.held, t: e.t });
-    return m;
-  }, [view.tide]);
 
   const onTile = (tile: TileView) => {
     if (placing?.startsWith('@')) {
@@ -574,8 +545,6 @@ export function Board() {
         claimFlash={flashes.get(x.i) === 'claim'}
       />,
     );
-    const tide = nextTide.get(x.i);
-    const soon = x.next_surge !== undefined && x.next_surge - now < 1800;
     const ghost = piece?.kind === 'enemy' && x.claimable;
     const veil = veiled.has(x.i);
     standing.push(
@@ -598,7 +567,6 @@ export function Board() {
         wardenUp={flashes.get(x.i) === 'warden'}
         level={x.upgrade && x.upgrade.max > 1 && !x.alert ? x.upgrade.level : null}
         levels={x.upgrade?.max ?? 0}
-        pennant={tide && !x.alert && (!tide.held || soon) ? (tide.held ? COL.ink3 : COL.bad) : null}
         kept={x.kept_for !== undefined}
         garrison={x.garrison !== undefined}
         alert={!!x.alert}
@@ -649,7 +617,6 @@ export function Board() {
             )}
 
             {standing}
-            {defending?.surge_direction ? <SurgeMarks tile={defending} direction={defending.surge_direction} /> : null}
 
             {/* the tile looked at, over whatever stands on it: its ground ring again, and a
                 seal-red marker over its head */}
@@ -821,47 +788,6 @@ function artPin(up: boolean) {
   return artFor(up ? 'pin-plus' : 'pin-minus');
 }
 
-const ENTRY_EDGE = {
-  north: [SX, -SY],
-  east: [SX, SY],
-  south: [-SX, SY],
-  west: [-SX, -SY],
-} as const;
-
-function SurgeMarks({ tile, direction }: { tile: TileView; direction: SurgeDirection }) {
-  const [cx, cy] = iso(tile.i);
-  const support = new Set(tile.muster?.map((m) => m.tile));
-  const arrow = direction === 'here' ? undefined : ENTRY_EDGE[direction];
-  return (
-    <g pointerEvents="none" aria-hidden="true">
-      {Array.from(support, (i) => {
-        const [x, y] = iso(i);
-        const dx = x - cx;
-        const dy = y - cy;
-        return (
-          <g key={i} data-surge-support={i}>
-            {i === tile.i ? (
-              <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2, dash: 4 }} color="--ink" />
-            ) : (
-              <Dots pts={[[cx + dx * 0.25, cy + dy * 0.25], [x - dx * 0.25, y - dy * 0.25]]} color={COL.ink} />
-            )}
-          </g>
-        );
-      })}
-      <g data-surge-entry={direction} stroke={COL.sunk} strokeWidth={1.5} fill={COL.bad}>
-        {arrow ? (
-          <path
-            transform={`translate(${cx + arrow[0] / 2} ${cy + arrow[1] / 2}) rotate(${Math.atan2(-arrow[1], -arrow[0]) * 180 / Math.PI})`}
-            d="M-9 -3H0V-6L8 0L0 6V3H-9Z"
-          />
-        ) : (
-          <path d={`M${cx} ${cy - 6}l7 6-7 6-7-6Z`} />
-        )}
-      </g>
-    </g>
-  );
-}
-
 /** The marker over the tile looked at: a seal-red stair triangle pointing down at (cx, cy), with
  *  a dark rim so it reads over any ground. */
 function SelCaret({ cx, cy }: { cx: number; cy: number }) {
@@ -878,7 +804,6 @@ function SelCaret({ cx, cy }: { cx: number; cy: number }) {
   );
 }
 
-/** A small pixel pennant (a stair triangle) hanging from (cx, cy). */
 /** 一格的地面：底板和地面上的描边、标记。只看这些参数（在棋盘的循环里算好），参数不变不重画。 */
 const GroundTile = memo(function GroundTile(p: {
   i: number;
@@ -972,7 +897,6 @@ const StandingTile = memo(function StandingTile(p: {
   level: number | null;
   levels: number;
   /** 下一次来潮的小旗颜色（不插旗就是 null）。 */
-  pennant: string | null;
   kept: boolean;
   garrison: boolean;
   alert: boolean;
@@ -1007,8 +931,6 @@ const StandingTile = memo(function StandingTile(p: {
             <rect key={'lv' + k} x={cx - 19 + k * 4} y={cy - 1} width={3} height={3} fill={k < p.level! ? COL.good : COL.sunk} stroke={COL.sunk} strokeWidth={0.75} />
           ))
         : null}
-      {/* next surge: a pennant on the back corner, red when it is predicted lost */}
-      {p.pennant !== null ? <Pennant cx={cx} cy={cy - SY + 4} color={p.pennant} /> : null}
       {/* 原位留着: its building marches with a squad, the plot kept for it (a dashed footprint) */}
       {p.kept ? <rect className="kept-plot" x={cx - 8} y={cy - 9} width={16} height={9} fill="none" stroke={COL.hazard} strokeWidth={1.5} strokeDasharray="3 2" /> : null}
       {p.garrison ? (
@@ -1027,17 +949,6 @@ const StandingTile = memo(function StandingTile(p: {
     </g>
   );
 });
-
-function Pennant({ cx, cy, color }: { cx: number; cy: number; color: string }) {
-  return (
-    <g>
-      <rect x={cx - 1} y={cy - 9} width={1} height={9} fill={COL.ink} />
-      {[5, 4, 2, 1].map((w, k) => (
-        <rect key={k} x={cx} y={cy - 9 + k} width={w} height={1} fill={color} />
-      ))}
-    </g>
-  );
-}
 
 function Swatch({ children }: { children: React.ReactNode }) {
   return (

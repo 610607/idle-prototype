@@ -1150,23 +1150,11 @@ fn word_term(state: &GameState, id: &str, icon: &str) -> Term {
             },
             vec!["word.warden", "word.surge"],
         ),
-        "surge" => {
-            let p = cy.pace();
-            let mut lines = vec![];
-            if p.surge_interval > 0 {
-                lines.push(t!(
-                    "glossary.word.surge.every",
-                    h = p.surge_interval / 3600,
-                    m = p.surge_interval % 3600 / 60
-                ));
-            }
-            lines.push(t!("glossary.word.surge.loss", n = b.warden_surge_loss));
-            (
-                t!("glossary.word.surge.text"),
-                lines,
-                vec!["word.warden", "word.threat", "word.alert"],
-            )
-        }
+        "surge" => (
+            t!("glossary.word.surge.text"),
+            vec![t!("glossary.word.surge.loss", n = b.warden_surge_loss)],
+            vec!["word.warden", "word.threat", "word.alert"],
+        ),
         "warden" => (
             t!(
                 "glossary.word.warden.text",
