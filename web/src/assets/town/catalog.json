@@ -566,6 +566,14 @@
   "shelf": {
    "n": "mount-shelf-n",
    "w": "mount-shelf-w"
+  },
+  "sign": {
+   "n": "mount-sign-n",
+   "w": "mount-sign-w"
+  },
+  "awning": {
+   "n": "mount-awning-n",
+   "w": "mount-awning-w"
   }
  },
  "objects": {
@@ -2008,6 +2016,504 @@
     }
    },
    "hug": false
+  },
+  "flowerpot": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-flowerpot",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ],
+     "size_cells": [
+      1,
+      1
+     ],
+     "origin": [
+      0,
+      0
+     ]
+    }
+   },
+   "hug": false
+  },
+  "bucket": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-bucket",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ],
+     "size_cells": [
+      1,
+      1
+     ],
+     "origin": [
+      0,
+      0
+     ]
+    }
+   },
+   "hug": false
+  },
+  "broom": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-broom",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ],
+     "size_cells": [
+      1,
+      1
+     ],
+     "origin": [
+      0,
+      0
+     ]
+    }
+   },
+   "hug": false
+  },
+  "sacks": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-sacks",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ],
+     "size_cells": [
+      1,
+      1
+     ],
+     "origin": [
+      0,
+      0
+     ]
+    }
+   },
+   "hug": false
+  },
+  "basket": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-basket",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ],
+     "size_cells": [
+      1,
+      1
+     ],
+     "origin": [
+      0,
+      0
+     ]
+    }
+   },
+   "hug": false
+  },
+  "candlestand": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-candlestand",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ],
+     "size_cells": [
+      1,
+      1
+     ],
+     "origin": [
+      0,
+      0
+     ]
+    }
+   },
+   "hug": false,
+   "light": "s"
+  },
+  "fireplace": {
+   "cells": 1,
+   "faces": {
+    "n": {
+     "img": "prop-fireplace-n",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ],
+     "size_cells": [
+      1,
+      1
+     ],
+     "origin": [
+      0,
+      0
+     ]
+    },
+    "w": {
+     "img": "prop-fireplace-w",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ],
+     "size_cells": [
+      1,
+      1
+     ],
+     "origin": [
+      0,
+      0
+     ]
+    },
+    "s": {
+     "img": "prop-fireplace-s",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ],
+     "size_cells": [
+      1,
+      1
+     ],
+     "origin": [
+      0,
+      0
+     ]
+    },
+    "e": {
+     "img": "prop-fireplace-e",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ],
+     "size_cells": [
+      1,
+      1
+     ],
+     "origin": [
+      0,
+      0
+     ]
+    }
+   },
+   "hug": true,
+   "light": "s"
+  },
+  "plant": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-plant",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ],
+     "size_cells": [
+      1,
+      1
+     ],
+     "origin": [
+      0,
+      0
+     ]
+    }
+   },
+   "hug": false
+  },
+  "cat": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-cat",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ],
+     "size_cells": [
+      1,
+      1
+     ],
+     "origin": [
+      0,
+      0
+     ]
+    }
+   },
+   "hug": false
+  },
+  "chicken": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-chicken",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ],
+     "size_cells": [
+      1,
+      1
+     ],
+     "origin": [
+      0,
+      0
+     ]
+    }
+   },
+   "hug": false
+  },
+  "clothesline": {
+   "cells": 2,
+   "faces": {
+    "x": {
+     "img": "prop-clothesline",
+     "size": [
+      138,
+      100
+     ],
+     "anchor": [
+      69,
+      71
+     ],
+     "size_cells": [
+      2,
+      1
+     ],
+     "origin": [
+      0.5,
+      0
+     ]
+    },
+    "y": {
+     "img": "prop-clothesline-y",
+     "size": [
+      138,
+      100
+     ],
+     "anchor": [
+      69,
+      71
+     ],
+     "size_cells": [
+      1,
+      2
+     ],
+     "origin": [
+      0,
+      0.5
+     ]
+    }
+   },
+   "hug": false
+  },
+  "bunting": {
+   "cells": 2,
+   "faces": {
+    "x": {
+     "img": "prop-bunting",
+     "size": [
+      138,
+      116
+     ],
+     "anchor": [
+      69,
+      87
+     ],
+     "size_cells": [
+      2,
+      1
+     ],
+     "origin": [
+      0.5,
+      0
+     ]
+    },
+    "y": {
+     "img": "prop-bunting-y",
+     "size": [
+      138,
+      116
+     ],
+     "anchor": [
+      69,
+      87
+     ],
+     "size_cells": [
+      1,
+      2
+     ],
+     "origin": [
+      0,
+      0.5
+     ]
+    }
+   },
+   "hug": false,
+   "layer": "top"
+  },
+  "tree-2": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-tree-2",
+     "size": [
+      74,
+      110
+     ],
+     "anchor": [
+      37,
+      81
+     ],
+     "size_cells": [
+      1,
+      1
+     ],
+     "origin": [
+      0,
+      0
+     ]
+    }
+   },
+   "hug": false
+  },
+  "tree-3": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-tree-3",
+     "size": [
+      74,
+      110
+     ],
+     "anchor": [
+      37,
+      81
+     ],
+     "size_cells": [
+      1,
+      1
+     ],
+     "origin": [
+      0,
+      0
+     ]
+    }
+   },
+   "hug": false
+  },
+  "tree-bloom": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-tree-bloom",
+     "size": [
+      74,
+      110
+     ],
+     "anchor": [
+      37,
+      81
+     ],
+     "size_cells": [
+      1,
+      1
+     ],
+     "origin": [
+      0,
+      0
+     ]
+    }
+   },
+   "hug": false
+  },
+  "pine-2": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-pine-2",
+     "size": [
+      74,
+      110
+     ],
+     "anchor": [
+      37,
+      81
+     ],
+     "size_cells": [
+      1,
+      1
+     ],
+     "origin": [
+      0,
+      0
+     ]
+    }
+   },
+   "hug": false
   }
  },
  "emotes": {
@@ -2230,9 +2736,175 @@
   },
   "note": "傍晚和夜里贴：地面之上、物件之下，加亮叠（lighter）一层，透明度 0.4 左右；pool 按物件的 light 档（s/m/l）贴在它的格心，window/door 贴在亮窗、开着的门那条边所在的格"
  },
+ "deco": {
+  "grass": {
+   "variants": [
+    "deco-grass",
+    "deco-grass-2"
+   ]
+  },
+  "flower-yellow": {
+   "variants": [
+    "deco-flower-yellow",
+    "deco-flower-yellow-2"
+   ]
+  },
+  "flower-pink": {
+   "variants": [
+    "deco-flower-pink",
+    "deco-flower-pink-2"
+   ]
+  },
+  "flower-white": {
+   "variants": [
+    "deco-flower-white",
+    "deco-flower-white-2"
+   ]
+  },
+  "pebbles": {
+   "variants": [
+    "deco-pebbles",
+    "deco-pebbles-2"
+   ]
+  },
+  "leaves": {
+   "variants": [
+    "deco-leaves",
+    "deco-leaves-2"
+   ]
+  },
+  "mushroom": {
+   "variants": [
+    "deco-mushroom",
+    "deco-mushroom-2"
+   ]
+  },
+  "straw": {
+   "variants": [
+    "deco-straw",
+    "deco-straw-2"
+   ]
+  },
+  "moss": {
+   "variants": [
+    "deco-moss",
+    "deco-moss-2"
+   ]
+  },
+  "puddle": {
+   "variants": [
+    "deco-puddle",
+    "deco-puddle-2"
+   ]
+  },
+  "ruts": {
+   "variants": [
+    "deco-ruts",
+    "deco-ruts-2"
+   ]
+  },
+  "tracks": {
+   "variants": [
+    "deco-tracks",
+    "deco-tracks-2"
+   ]
+  }
+ },
+ "overlays": {
+  "rug-wine": {
+   "nine": {
+    "nw": "rug-wine-nw",
+    "n": "rug-wine-n",
+    "ne": "rug-wine-ne",
+    "w": "rug-wine-w",
+    "c": "rug-wine-c",
+    "e": "rug-wine-e",
+    "sw": "rug-wine-sw",
+    "s": "rug-wine-s",
+    "se": "rug-wine-se"
+   }
+  },
+  "mat-door": {
+   "one": "mat-door"
+  },
+  "note": "rug-* 按九宫格拼（nine：nw/n/ne/w/c/e/sw/s/se，一格一张，矩形一格宽时只用边那几张也行）；mat-* 单张。地面和毛边之后、散布之前，只是画面"
+ },
+ "scatter": {
+  "floor-grass": {
+   "per_cell": 0.8,
+   "pick": [
+    "grass",
+    "grass",
+    "flower-yellow",
+    "flower-pink",
+    "flower-white",
+    "pebbles",
+    "leaves",
+    "mushroom"
+   ]
+  },
+  "floor-dirt": {
+   "per_cell": 0.3,
+   "pick": [
+    "straw",
+    "pebbles",
+    "tracks",
+    "leaves"
+   ]
+  },
+  "floor-path": {
+   "per_cell": 0.25,
+   "pick": [
+    "ruts",
+    "straw",
+    "pebbles",
+    "tracks"
+   ]
+  },
+  "floor-cobble": {
+   "per_cell": 0.1,
+   "pick": [
+    "moss",
+    "pebbles",
+    "puddle"
+   ]
+  },
+  "floor-flag": {
+   "per_cell": 0.1,
+   "pick": [
+    "moss",
+    "pebbles"
+   ]
+  },
+  "note": "每格按 (seed, x, y) 散列：先定撒不撒、撒几件（不超过 2），再从 pick 里挑一种、挑款、给 1/8 格的偏移；有物件、毛边外角、地点门口、clear 里的格子不撒"
+ },
  "dusk": {
   "dir": "town-dusk",
   "ids": [
+   "deco-flower-pink",
+   "deco-flower-pink-2",
+   "deco-flower-white",
+   "deco-flower-white-2",
+   "deco-flower-yellow",
+   "deco-flower-yellow-2",
+   "deco-grass",
+   "deco-grass-2",
+   "deco-leaves",
+   "deco-leaves-2",
+   "deco-moss",
+   "deco-moss-2",
+   "deco-mushroom",
+   "deco-mushroom-2",
+   "deco-pebbles",
+   "deco-pebbles-2",
+   "deco-puddle",
+   "deco-puddle-2",
+   "deco-ruts",
+   "deco-ruts-2",
+   "deco-straw",
+   "deco-straw-2",
+   "deco-tracks",
+   "deco-tracks-2",
    "door-brick-n",
    "door-brick-n-low",
    "door-brick-w",
@@ -2314,10 +2986,15 @@
    "jaildoor-n-low",
    "jaildoor-w",
    "jaildoor-w-low",
+   "mat-door",
+   "mount-awning-n",
+   "mount-awning-w",
    "mount-notice-n",
    "mount-notice-w",
    "mount-shelf-n",
    "mount-shelf-w",
+   "mount-sign-n",
+   "mount-sign-w",
    "mount-torch-n",
    "mount-torch-w",
    "prop-altar-e",
@@ -2326,18 +3003,28 @@
    "prop-altar-w",
    "prop-anvil",
    "prop-barrel",
+   "prop-basket",
    "prop-bed",
    "prop-bed-y",
    "prop-bench",
    "prop-bench-y",
    "prop-board",
    "prop-board-y",
+   "prop-broom",
+   "prop-bucket",
+   "prop-bunting",
+   "prop-bunting-y",
    "prop-bush",
+   "prop-candlestand",
    "prop-cart",
+   "prop-cat",
    "prop-chest-e",
    "prop-chest-n",
    "prop-chest-s",
    "prop-chest-w",
+   "prop-chicken",
+   "prop-clothesline",
+   "prop-clothesline-y",
    "prop-counter",
    "prop-counter-long",
    "prop-counter-long-y",
@@ -2345,7 +3032,12 @@
    "prop-crate",
    "prop-fence",
    "prop-fence-y",
+   "prop-fireplace-e",
+   "prop-fireplace-n",
+   "prop-fireplace-s",
+   "prop-fireplace-w",
    "prop-flowerbed",
+   "prop-flowerpot",
    "prop-forge-e",
    "prop-forge-n",
    "prop-forge-s",
@@ -2362,8 +3054,11 @@
    "prop-pew",
    "prop-pew-y",
    "prop-pine",
+   "prop-pine-2",
+   "prop-plant",
    "prop-puddle",
    "prop-rocks",
+   "prop-sacks",
    "prop-shelf-e",
    "prop-shelf-n",
    "prop-shelf-s",
@@ -2376,7 +3071,19 @@
    "prop-table-long",
    "prop-table-long-y",
    "prop-tree",
+   "prop-tree-2",
+   "prop-tree-3",
+   "prop-tree-bloom",
    "prop-well",
+   "rug-wine-c",
+   "rug-wine-e",
+   "rug-wine-n",
+   "rug-wine-ne",
+   "rug-wine-nw",
+   "rug-wine-s",
+   "rug-wine-se",
+   "rug-wine-sw",
+   "rug-wine-w",
    "wall-brick-n",
    "wall-brick-n-in",
    "wall-brick-n-low",
@@ -2473,18 +3180,28 @@
    "prop-altar-w",
    "prop-anvil",
    "prop-barrel",
+   "prop-basket",
    "prop-bed",
    "prop-bed-y",
    "prop-bench",
    "prop-bench-y",
    "prop-board",
    "prop-board-y",
+   "prop-broom",
+   "prop-bucket",
+   "prop-bunting",
+   "prop-bunting-y",
    "prop-bush",
+   "prop-candlestand",
    "prop-cart",
+   "prop-cat",
    "prop-chest-e",
    "prop-chest-n",
    "prop-chest-s",
    "prop-chest-w",
+   "prop-chicken",
+   "prop-clothesline",
+   "prop-clothesline-y",
    "prop-counter",
    "prop-counter-long",
    "prop-counter-long-y",
@@ -2492,7 +3209,12 @@
    "prop-crate",
    "prop-fence",
    "prop-fence-y",
+   "prop-fireplace-e",
+   "prop-fireplace-n",
+   "prop-fireplace-s",
+   "prop-fireplace-w",
    "prop-flowerbed",
+   "prop-flowerpot",
    "prop-forge-e",
    "prop-forge-n",
    "prop-forge-s",
@@ -2509,7 +3231,10 @@
    "prop-pew",
    "prop-pew-y",
    "prop-pine",
+   "prop-pine-2",
+   "prop-plant",
    "prop-rocks",
+   "prop-sacks",
    "prop-shelf-e",
    "prop-shelf-n",
    "prop-shelf-s",
@@ -2522,6 +3247,9 @@
    "prop-table-long",
    "prop-table-long-y",
    "prop-tree",
+   "prop-tree-2",
+   "prop-tree-3",
+   "prop-tree-bloom",
    "prop-well"
   ],
   "alpha": 0.35,
