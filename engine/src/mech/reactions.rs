@@ -11,10 +11,8 @@
 //! 警戒中的地块上的建筑不算数。
 
 use crate::data::defs::{EntityDef, Gift, Space, Toward};
-use crate::data::sentence::{Modifier, Outcome, Switch};
-use crate::data::{
-    content, CatMeet, FacilityDef, Meet, Occasion, ReactionDef, ReactionRow, Tag, Touch,
-};
+use crate::data::sentence::{Modifier, Outcome};
+use crate::data::{content, FacilityDef, Meet, Occasion, ReactionDef, ReactionRow, Tag, Touch};
 use crate::kernel::geom::Cell;
 use crate::mech::state::Cycle;
 use crate::rules::lots::{self, Lot};
@@ -24,7 +22,6 @@ use crate::rules::react::{self, Count, Scene};
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Gain {
     output_bp: i32,
-    trust: i32,
     militia_bp: i32,
 }
 
@@ -33,7 +30,6 @@ fn gain(then: &[Outcome]) -> Gain {
     for o in then {
         match o {
             Outcome::Modify(Modifier::Output { bp, res: None }) => g.output_bp += bp,
-            Outcome::Modify(Modifier::Trust { n }) => g.trust += n,
             Outcome::Modify(Modifier::Militia { bp }) => g.militia_bp += bp,
             _ => {}
         }
@@ -211,60 +207,6 @@ pub fn links(cy: &Cycle, tile: Cell, def: &FacilityDef) -> Vec<Link> {
     links_with(cy, tile, def, |n| working_on(cy, n))
 }
 
-/// 一份从邻格得到的信任（[`trust_around`]）。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Near {
-    /// 给它的那一格。
-    pub from: Cell,
-    pub trust: i32,
-    /// 按那一格的建筑的等级放大（`layout::graded`，由算信任的一方做）。
-    pub by_level: bool,
-}
-
-/// 相邻、读类别标签的行（[`Meet::Cat`]，例：住宅读四边给来的标签）：`tile` 上正在用的东西
-/// （自己的、没告急的）从四边得到的信任，按行、再按四边的先后。每一行、四边每一个给它这个标签
-/// 的都算一份。
-pub fn trust_around(cy: &Cycle, tile: Cell) -> Vec<Near> {
-    trust_around_with(cy, tile, |n| working_on(cy, n))
-}
-
-/// [`trust_around`] with `near` saying which building works on each tile (callers that ask about
-/// many tiles look them up once: [`working`]).
-pub fn trust_around_with<'a, F>(cy: &Cycle, tile: Cell, near: F) -> Vec<Near>
-where
-    F: Fn(Cell) -> Option<&'a EntityDef>,
-{
-    let Some(me) = near(tile) else {
-        return Vec::new();
-    };
-    // 相邻、读类别的行：这一边是定义上带类别 `cat` 的东西，那一边是四边给了 `tag` 的，每份各算。
-    let s = react::scene(
-        || {
-            rows(cy, Occasion::Adjacent).filter_map(|r| match &r.row {
-                ReactionRow::Adjacent(t) => match &t.meet {
-                    Meet::Cat(m) => Some((t, m)),
-                    _ => None,
-                },
-                _ => None,
-            })
-        },
-        |(_, m): (&Touch, &CatMeet), _| me.tags.iter().any(|c| *c == m.cat),
-        next_to,
-        |(_, m): (&Touch, &CatMeet), _, from| {
-            near(from)
-                .is_some_and(|d| around(d).any(|x| x == m.tag))
-                .then_some(())
-        },
-    );
-    react::read(&s, tile, Count::Every)
-        .map(|h| Near {
-            from: h.other,
-            trust: gain(&h.row.0.then).trust,
-            by_level: h.row.0.by_level,
-        })
-        .collect()
-}
-
 /// 一座建筑升级会不会改它给别处的东西：它给邻格、给本街区的有 `by_level` 的行读。
 pub fn levelled(d: &EntityDef) -> bool {
     let c = content();
@@ -299,18 +241,14 @@ pub fn gives_district(d: &EntityDef, name: &str) -> bool {
     to_district(d).any(|x| x == name)
 }
 
-/// 街区里给全街区的每一份：给的那一格（建筑在哪；街区自己的政策是 `None`）和名字。先是建筑，
-/// 按街区格子的先后，自己的、没告急的格子上正在用的才给；再是街区的政策。
+/// 街区里给全街区的每一份：给的那一格和名字，按街区格子的先后，自己的、没告急的格子上正在用的
+/// 才给。
 fn district_gifts(cy: &Cycle, district: u16) -> Vec<(Option<Cell>, &'static str)> {
     let mut out = Vec::new();
     for t in cy.district_tiles(district) {
         if let Some(d) = working_on(cy, t) {
             out.extend(to_district(d).map(|n| (Some(t), n)));
         }
-    }
-    let policy = cy.district(district).policy.as_deref();
-    if let Some(d) = policy.and_then(|p| content().def(p)) {
-        out.extend(to_district(d).map(|n| (None, n)));
     }
     out
 }
@@ -366,23 +304,6 @@ pub fn district_output(
     out
 }
 
-/// 本街区：`district` 开着这个规则开关（`switch`）。
-pub fn district_switch(cy: &Cycle, district: u16, rule: Switch) -> bool {
-    district_gifts(cy, district)
-        .into_iter()
-        .any(|(_, name)| reading(cy, name).any(|p| p.then.contains(&Outcome::Switch(rule))))
-}
-
-/// 一样东西（政策）给到街区以后会开这个规则开关：它给本街区的名字有行写了这个开关。
-pub fn opens(d: &EntityDef, rule: Switch) -> bool {
-    content().rows(Occasion::District).any(|r| match &r.row {
-        ReactionRow::District(p) => {
-            p.then.contains(&Outcome::Switch(rule)) && to_district(d).any(|x| x == p.tag)
-        }
-        _ => false,
-    })
-}
-
 /// 本街区：`district` 里眼下有东西给、因而生效的行（词条的“生效几处”）。
 pub fn district_rows(cy: &Cycle, district: u16) -> Vec<&'static ReactionDef> {
     let names: Vec<&str> = district_gifts(cy, district)
@@ -407,7 +328,6 @@ pub struct Line {
     /// The count the next tier asks for, if there is one.
     pub next: Option<i32>,
     pub output_bp: i32,
-    pub trust: i32,
     pub militia_bp: i32,
 }
 
@@ -444,7 +364,6 @@ pub fn stacks(cy: &Cycle, district: u16) -> Vec<Line> {
                 tier: 0,
                 next: None,
                 output_bp: 0,
-                trust: 0,
                 militia_bp: 0,
             };
             for r in tiers {
@@ -458,8 +377,7 @@ pub fn stacks(cy: &Cycle, district: u16) -> Vec<Line> {
                 // Only the highest tier reached pays.
                 let g = gain(&p.then);
                 line.tier += 1;
-                (line.output_bp, line.trust, line.militia_bp) =
-                    (g.output_bp, g.trust, g.militia_bp);
+                (line.output_bp, line.militia_bp) = (g.output_bp, g.militia_bp);
             }
             Some(line)
         })
@@ -478,11 +396,6 @@ pub fn output_bp(lines: &[Line], def: &FacilityDef) -> i32 {
 /// How much stronger a district's militia stands for its stacks (basis points).
 pub fn militia_bp(lines: &[Line]) -> i32 {
     lines.iter().map(|l| l.militia_bp).sum()
-}
-
-/// Trust a district's stacks add up to.
-pub fn trust(lines: &[Line]) -> i32 {
-    lines.iter().map(|l| l.trust).sum()
 }
 
 /// 一行城市里的反应和一格有关时，是和谁一起碰出来的。
@@ -749,41 +662,6 @@ mod tests {
         assert_eq!((got[0].near, got[0].tag, got[0].output_bp), (b, theirs, bp));
     }
 
-    #[test]
-    fn homes_read_the_tags_given_next_door_for_trust() {
-        let mut s = crate::mech::sim::new_game(3, 1_000_000, "test");
-        crate::mech::sim::start_map(&mut s, "world").unwrap();
-        s.cycle.unlocks = None;
-        let city = |s: &GameState, i: Cell| {
-            s.cycle
-                .tile_opt(i)
-                .is_some_and(|t| t.terrain == Terrain::City)
-        };
-        let (a, b) = (0..s.cycle.tile_count() as Cell)
-            .filter(|i| city(&s, *i))
-            .find_map(|i| board::neighbors(i).find(|n| city(&s, *n)).map(|n| (i, n)))
-            .unwrap();
-        for i in [a, b] {
-            s.cycle.annex(i);
-            s.cycle.tile_mut(i).set_cleared(true);
-        }
-        s.cycle.build(a, hooks::HOUSING);
-        assert!(trust_around(&s.cycle, a).is_empty());
-        // A service building next door gives its trust, scaled by its level.
-        s.cycle.build(b, "market");
-        let near = |trust, by_level| Near {
-            from: b,
-            trust,
-            by_level,
-        };
-        assert_eq!(trust_around(&s.cycle, a), vec![near(3, true)]);
-        // A production building takes some away, whatever its level.
-        s.cycle.build(b, "workshop");
-        assert_eq!(trust_around(&s.cycle, a), vec![near(-3, false)]);
-        // Only homes read it.
-        assert!(trust_around(&s.cycle, b).is_empty());
-    }
-
     /// A started game with four owned city plots in one district.
     fn started() -> (GameState, u16, Vec<Cell>) {
         let mut s = crate::mech::sim::new_game(3, 1_000_000, "test");
@@ -827,44 +705,6 @@ mod tests {
         // Only scrap.
         let parts = crate::data::Res::get("parts");
         assert!(district_output(&s.cycle, home, "workshop", parts).is_empty());
-    }
-
-    #[test]
-    fn a_policy_gives_its_district_a_name_the_district_rows_read() {
-        let (mut s, home, _) = started();
-        let scrap = crate::data::Res::get("scrap");
-        let parts = crate::data::Res::get("parts");
-        let set = |s: &mut GameState, p: &str| s.cycle.district_mut(home).policy = Some(p.into());
-        let plain = |bp| Share {
-            from: None,
-            bp,
-            by_level: false,
-        };
-        set(&mut s, "market_day");
-        assert_eq!(
-            district_output(&s.cycle, home, "scrapyard", scrap),
-            vec![plain(2000)]
-        );
-        assert!(district_output(&s.cycle, home, "workshop", parts).is_empty());
-        // Only the building the row names.
-        set(&mut s, "night_watch_society");
-        assert_eq!(
-            district_output(&s.cycle, home, "workshop", parts),
-            vec![plain(-5000)]
-        );
-        assert!(district_output(&s.cycle, home, "scrapyard", scrap).is_empty());
-        assert!(!district_switch(&s.cycle, home, Switch::Cohabit));
-        set(&mut s, "cohabitation");
-        assert!(district_switch(&s.cycle, home, Switch::Cohabit));
-        assert!(opens(
-            content().def("cohabitation").unwrap(),
-            Switch::Cohabit
-        ));
-        assert!(!opens(
-            content().def("market_day").unwrap(),
-            Switch::Cohabit
-        ));
-        assert_eq!(district_rows(&s.cycle, home).len(), 1);
     }
 
     #[test]

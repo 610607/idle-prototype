@@ -409,8 +409,7 @@ pub fn links(state: &GameState, k: &Known, r: &ReactionDef) -> Links {
         ReactionRow::Stacked(p) => vec![tag_side(state, k, p.tag)],
         ReactionRow::Met(m) => pair(m.meet[0], m.meet[1]),
         ReactionRow::Doubt(d) => vec![tag_side(state, k, d.who)],
-        // 本街区：给全街区这个名字的。和某个标签同名的，就是带这个标签的建筑；否则是给它的政策
-        // （哪个街区定了它，它就在）。
+        // 本街区：给全街区这个名字的，就是带这个同名标签的建筑。
         ReactionRow::District(p) => match Tag::named(&p.tag) {
             Some(t) => vec![tag_side(state, k, t)],
             None => vec![LinkSide {
@@ -419,29 +418,7 @@ pub fn links(state: &GameState, k: &Known, r: &ReactionDef) -> Links {
                     "glossary.link.side_district",
                     name = crate::client::glossary::given_name(&p.tag)
                 ),
-                who: content()
-                    .policies
-                    .iter()
-                    .filter(|x| {
-                        content()
-                            .def(&x.id)
-                            .is_some_and(|d| crate::mech::reactions::gives_district(d, &p.tag))
-                    })
-                    .map(|x| {
-                        let name = RefKind::Policy.mark(&x.id, &x.name);
-                        Carrier {
-                            kind: "district",
-                            name: name.clone(),
-                            term: None,
-                            detail: String::new(),
-                            line: name,
-                            now: state
-                                .cycle
-                                .districts()
-                                .any(|d| d.policy.as_deref() == Some(x.id.as_str())),
-                        }
-                    })
-                    .collect(),
+                who: vec![],
             }],
         },
         // 路过：只看有没有带这个标签的建筑（路过的小队谁都行）。

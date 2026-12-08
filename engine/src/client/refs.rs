@@ -207,10 +207,6 @@ fn find(state: Option<&GameState>, kind: RefKind, id: &str) -> Option<Ref> {
             let x = c.profession(id)?;
             Ref::bare(kind, id, x.name.clone(), x.icon.clone())
         }
-        RefKind::Policy => {
-            let x = c.policy(id)?;
-            Ref::bare(kind, id, x.name.clone(), "policy".to_string())
-        }
         RefKind::Special => {
             let x = c.special(id)?;
             let icon = c

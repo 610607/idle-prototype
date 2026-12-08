@@ -19,7 +19,6 @@ pub enum System {
     Claim,
     Build,
     Garrison,
-    Policy,
     Rules,
     Gambits,
     Equipment,
@@ -46,8 +45,7 @@ pub enum System {
     Layout,
     /// 工坊造装备、拆装备（`Command::Craft`、`Command::Dismantle`）。
     Craft,
-    /// 街区的地位和边界：立区、撤区、划格（`Command::SetFormal`、`Command::Zone`）。政策另算
-    /// （`Policy`），教学关只开这一块。
+    /// 街区的地位和边界：立区、撤区、划格（`Command::SetFormal`、`Command::Zone`）。
     District,
     /// 暂停这张图（`Command::Pause`、`Command::Resume`，#257）。
     Pause,
@@ -58,13 +56,12 @@ pub enum System {
 }
 
 impl System {
-    pub const ALL: [System; 26] = [
+    pub const ALL: [System; 25] = [
         System::Dispatch,
         System::Squad,
         System::Claim,
         System::Build,
         System::Garrison,
-        System::Policy,
         System::Rules,
         System::Gambits,
         System::Equipment,

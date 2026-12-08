@@ -9,8 +9,7 @@
 
 use crate::data::{balance, hooks};
 use crate::kernel::geom::Cell;
-use crate::mech::state::{District, GameState, Terrain};
-use crate::mech::world;
+use crate::mech::state::{GameState, Terrain};
 use serde::Serialize;
 
 /// 成果分三组，收束时分别显示。
@@ -40,14 +39,6 @@ pub fn breakdown(state: &GameState) -> Vec<Item> {
     let cy = &state.cycle;
     let b = balance();
     let w = &b.score;
-    let owned_d: Vec<&District> = cy
-        .districts()
-        .filter(|d| world::district_owned(cy, d.id) > 0)
-        .collect();
-    let trust: i64 = owned_d
-        .iter()
-        .map(|d| d.trust as i64 / b.score_trust_div as i64)
-        .sum();
     // 告急的格子停产，也不算“手里有的”：丢了地，分数和威胁一起掉（docs/design-v2-outline.md
     // “威胁”），放手不管时守不住的格子掉进告急，威胁随之回落，其余的格子就守得住了。
     let owned = |i: Cell, t: &crate::mech::state::Tile| cy.is_owned(i) && t.terrain != Terrain::Hq;
@@ -91,7 +82,6 @@ pub fn breakdown(state: &GameState) -> Vec<Item> {
     };
     use Group::*;
     vec![
-        item("trust", "results.trust", Management, trust),
         item(
             "contiguous",
             "results.contiguous",

@@ -237,9 +237,6 @@ pub struct Patch {
     /// 打了钉子的建筑所在的格子。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pins: Vec<TileRef>,
-    /// 街区政策：街区编号 → 政策 id（不看信任）。
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub policies: BTreeMap<u16, String>,
     /// 队员名单：写了就整张换掉开局的队员（场景用）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crew: Option<Vec<OpSpec>>,

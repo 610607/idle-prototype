@@ -17,7 +17,7 @@ export type ResRole = 'currency' | 'research' | 'healing' | 'rift' | 'potion';
 export type RefKind =
   | 'tag' | 'reaction' | 'facility' | 'kin' | 'enemy' | 'doctrine' | 'res'
   | 'op' | 'squad' | 'district' | 'tile'
-  | 'equip' | 'trait' | 'skill' | 'class' | 'profession' | 'policy' | 'special' | 'rule' | 'task'
+  | 'equip' | 'trait' | 'skill' | 'class' | 'profession' | 'special' | 'rule' | 'task'
   | 'armory' | 'modifier' | 'department' | 'unlock' | 'map' | 'mission' | 'rift'
   | 'word' | 'at' | 'family';
 
@@ -376,37 +376,20 @@ export interface TileView {
   upgrade?: { level: number; max: number; cost?: Resources; affordable: boolean; needs_tier?: number; pct: number; next_pct: number };
 }
 
-export interface PolicyOption {
-  /** 引用：政策。 */
-  ref: Ref;
-  id: string;
-  desc: string;
-  available: boolean;
-  reason?: string;
-}
-
 export interface DistrictView {
-  /** 引用：这个街区；定下的政策。 */
+  /** 引用：这个街区。 */
   ref: Ref;
-  policy_ref?: Ref;
   id: number;
   tiles: number[];
   owned: number;
   total: number;
   contiguous: boolean;
-  /** 正式街区; false: 边街 (no policy). */
+  /** 正式街区; false: 边街 (no specialty). */
   formal: boolean;
   /** 主色：`content.district_colors` 里的编号（docs/design-v2-ui.md 第十二节第 4 条）；改色是 `paint_district`。 */
   color: number;
-  specialty?: { id: string; ref: Ref;  count: number; tier: number; next: number | null; output_bp: number; trust: number; militia_pct: number }[];
-  trust: number;
-  trust_target: number;
-  trust_factors: [string, number][];
+  specialty?: { id: string; ref: Ref;  count: number; tier: number; next: number | null; output_bp: number; militia_pct: number }[];
   militia: number;
-  policy: string | null;
-  policy_unlocked: boolean;
-  /** Absent while the policy system is locked (`locked`). */
-  policy_options?: PolicyOption[];
   flavor: TraitView;
 }
 
@@ -512,7 +495,7 @@ export interface PendingView {
   op_ref?: Ref;
   district_ref?: Ref;
   text_segs?: Seg[];
-  kind: 'map' | 'claim' | 'policy' | 'research' | 'equip';
+  kind: 'map' | 'claim' | 'research' | 'equip';
   text: string;
   tile?: number;
   op?: number;
@@ -527,7 +510,7 @@ export interface MatterView {
   squad_ref?: Ref;
   facility_ref?: Ref;
   text_segs?: Seg[];
-  kind: 'claim' | 'policy' | 'research' | 'equip' | 'idle';
+  kind: 'claim' | 'research' | 'equip';
   /** 短名（紧凑档卡片的标题）。 */
   name: string;
   level: 'urgent' | 'warn' | 'chance';
@@ -696,7 +679,7 @@ export interface GoalWhy {
 
 /** Command groups / view blocks the unlock registry gates (`data::unlocks::System`). */
 export type UnlockSystem =
-  | 'dispatch' | 'squad' | 'claim' | 'build' | 'garrison' | 'policy'
+  | 'dispatch' | 'squad' | 'claim' | 'build' | 'garrison'
   | 'rules' | 'gambits' | 'equipment' | 'research' | 'tasks' | 'armory' | 'dial' | 'retire'
   | 'medicine' | 'med_line' | 'score' | 'power' | 'org_level' | 'codex' | 'layout' | 'craft' | 'district'
   | 'pause' | 'mailbox' | 'missions';
@@ -1178,8 +1161,6 @@ export interface Balance {
   bag_slots: number;
   /** 镇上一个人列出他最近知道的几件事（见闻）。 */
   lore_shown: number;
-  trust_policy: number;
-  contiguity_trust: number;
   contiguity_output_bp: number;
   former_bonus_bp: number;
   storage_cap: Resources;
@@ -1195,7 +1176,6 @@ export interface ContentView {
   stats: [string, string][];
   skills: SkillView[];
   classes: [string, string, string][];
-  policies: { id: string; name: string; desc: string }[];
   rift_kinds: { id: string; name: string; icon: string; resident: string }[];
   /** 街区色板：街区的 `color` 是这里的编号；`rgb` 是 `#rrggbb`。 */
   district_colors: { id: string; name: string; rgb: string }[];
@@ -1224,7 +1204,6 @@ export type Command =
   | { cmd: 'place_building'; tile: number; facility: string }
   | { cmd: 'set_dial'; tile: number; dial: Dial }
   | { cmd: 'retire'; op: number }
-  | { cmd: 'set_policy'; district: number; policy: string | null }
   | { cmd: 'set_rule'; rule: string; on: boolean }
   | { cmd: 'set_gambits'; op: number; gambits: Gambit[] }
   | { cmd: 'equip'; op: number; item: string | null }

@@ -2,13 +2,13 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
 import { resWith } from '../resources';
-import type { CharSheet, Cond, DistrictView, DryRun, Gambit, GrowingView, OpView, SkillView, Target, TraitView } from '../types';
-import { Bar, DryRunView, Page, Rarity, Section, shows, softDisabled, SQUAD_HEX, TagIO, useCtx } from './common';
+import type { CharSheet, Cond, DistrictView, Gambit, GrowingView, OpView, SkillView, Target, TraitView } from '../types';
+import { Bar, Page, Rarity, Section, shows, SQUAD_HEX, TagIO, useCtx } from './common';
 import { HpBar, OpRow } from './Panels';
 import { squadSize } from './Team';
-import { cardRef, districtRef, opRef, RefChip, resRef, Said, TagChip, Term, TileLink, useGlossary } from './Term';
+import { cardRef, districtRef, opRef, RefChip, resRef, Said, TagChip, TileLink, useGlossary } from './Term';
 import { Portrait } from './Portrait';
-import { Button, Card, Chip, Empty, Tabs } from './kit';
+import { Button, Chip, Empty, Tabs } from './kit';
 
 function CondNode({ c }: { c: Cond }): ReactNode {
   switch (c.t) {
@@ -662,7 +662,6 @@ export function DistrictSheet({ district, onClose }: { district: number; onClose
       aside={
         <>
           <DistrictPaint d={d} />
-          {d.policy_options ? <DistrictPolicy d={d} /> : null}
           <Section title={t('sheets.district.tiles')} icon="map" hint={`${d.owned}/${d.total}`}>
             <div className="row wrap" style={{ gap: 4 }}>
               {d.tiles.map((i) => (
@@ -677,7 +676,7 @@ export function DistrictSheet({ district, onClose }: { district: number; onClose
         {t('sheets.district.summary', {
           owned: d.owned,
           total: d.total,
-          contiguous: d.contiguous ? t('sheets.district.contiguous', { output: b.contiguity_output_bp / 100, trust: b.contiguity_trust }) : '',
+          contiguous: d.contiguous ? t('sheets.district.contiguous', { output: b.contiguity_output_bp / 100 }) : '',
         })}
       </div>
       <div className="trait">
@@ -690,17 +689,6 @@ export function DistrictSheet({ district, onClose }: { district: number; onClose
         </div>
       </div>
 
-      <Section title={<Term id="word.trust">{t('sheets.district.trust', { n: d.trust })}</Term>} icon="trust" tone="good" hint={t('sheets.district.trust_hint', { n: d.trust_target })}>
-        <Bar value={d.trust} max={100} tone={d.trust >= 60 ? 'good' : d.trust < 35 ? 'bad' : undefined} />
-        <div className="stack" style={{ gap: 2, marginTop: 6 }}>
-          {d.trust_factors.map(([k, v]) => (
-            <div key={k} className="row small">
-              <span className="grow">{k}</span>
-              <span className={'num ' + (v > 0 ? 'good' : v < 0 ? 'bad' : '')}>{v > 0 ? `+${v}` : v}</span>
-            </div>
-          ))}
-        </div>
-      </Section>
 
     </Page>
   );
@@ -732,46 +720,6 @@ function DistrictPaint({ d }: { d: DistrictView }) {
           );
         })}
       </div>
-    </Section>
-  );
-}
-
-function DistrictPolicy({ d }: { d: DistrictView }) {
-  const { game, view, run } = useCtx();
-  const g = useGlossary();
-  const [dry, setDry] = useState<{ id: string | null; r: DryRun } | null>(null);
-  return (
-    <Section title={t('sheets.policy.title')} icon="policy" tone="hazard" hint={d.policy_unlocked ? (d.policy ? t('sheets.policy.set') : t('sheets.policy.open')) : (d.policy_options?.find((p) => p.reason)?.reason ?? t('sheets.policy.locked', { n: game.balance.trust_policy }))}>
-      <div className="stack" style={{ gap: 6 }}>
-        {(d.policy_options ?? []).map((p) => (
-          <button
-            key={p.id}
-            {...softDisabled(!p.available && d.policy !== p.id, () =>
-              setDry({ id: d.policy === p.id ? null : p.id, r: game.dryRun({ cmd: 'set_policy', district: d.id, policy: d.policy === p.id ? null : p.id }) }),
-            )}
-            className={'list-item' + (d.policy === p.id ? ' selected' : '')}
-          >
-            <div className="grow">
-              <div className="row wrap" style={{ gap: 6 }}>
-                <RefChip r={p.ref ?? cardRef(g, `policy.${p.id}`, view)} />
-                {d.policy === p.id ? <Chip tone="good">{t('sheets.policy.active')}</Chip> : null}
-              </div>
-              <div className="small muted">
-                <Said text={p.desc} />
-              </div>
-              {!p.available && p.reason ? <div className="tiny faint">{p.reason}</div> : null}
-            </div>
-          </button>
-        ))}
-      </div>
-      {dry ? (
-        <Card flat style={{ marginTop: 6 }}>
-          <DryRunView dry={dry.r} />
-          <Button variant="primary" small style={{ marginTop: 6 }} disabled={!dry.r.ok} onClick={() => run({ cmd: 'set_policy', district: d.id, policy: dry.id }, t('sheets.policy.saved')) && setDry(null)}>
-            {dry.id ? t('sheets.policy.adopt') : t('sheets.policy.cancel')}
-          </Button>
-        </Card>
-      ) : null}
     </Section>
   );
 }

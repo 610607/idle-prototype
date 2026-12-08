@@ -111,15 +111,7 @@ pub fn read(state: &GameState, r: &Reading) -> Option<i32> {
         Qty::ReactionKinds => n(cy.reactions.len()),
         Qty::TilesClaimed => Some(st.tiles_claimed),
         Qty::MaxRing => Some(st.max_ring),
-        Qty::MaxTrust => Some(
-            cy.districts()
-                .filter(|d| crate::mech::world::district_owned(cy, d.id) > 0)
-                .map(|d| d.trust)
-                .max()
-                .unwrap_or(0),
-        ),
         Qty::Garrisons => n(cy.garrisons().count()),
-        Qty::Policies => n(cy.districts().filter(|d| d.policy.is_some()).count()),
         Qty::Codex => n(state.org.codex.len()),
         Qty::Archived => n(state.org.archive.len()),
         Qty::Cycles => Some(state.org.cycles as i32),
@@ -130,12 +122,6 @@ pub fn read(state: &GameState, r: &Reading) -> Option<i32> {
                 .flat_map(|d| crate::mech::reactions::stacks(cy, d))
                 .filter(|l| l.tag.id() == id)
                 .map(|l| l.tier as i32)
-                .max()
-                .unwrap_or(0),
-        ),
-        Qty::FormalTrust => Some(
-            formal(state)
-                .map(|d| cy.district(d).trust)
                 .max()
                 .unwrap_or(0),
         ),

@@ -11,7 +11,7 @@
 use crate::data::board;
 use crate::data::defs::{Gift, Space, Toward};
 use crate::data::sentence::Outcome;
-use crate::data::sentence::{self, Modifier, Sentence};
+use crate::data::sentence::Sentence;
 use crate::data::{balance, content, FacilityDef, ReactionRow, Tag};
 use crate::kernel::geom::Cell;
 use crate::mech::battle;
@@ -87,13 +87,6 @@ pub fn foes(state: &GameState, occasion: &Occasion) -> Option<(Vec<Lineup>, Opti
                     mult = mult * b.rift_surge_bp[r.dial.idx()] as i64 / 10_000;
                 }
             }
-            if let Some(p) = policy_of(state, tile) {
-                let bp = sentence::modified(&p.defence, |m| match m {
-                    Modifier::Surge { bp } => *bp,
-                    _ => 0,
-                });
-                mult = mult * (10_000 + bp) as i64 / 10_000;
-            }
             // 守城入场的行改来潮的强弱（`modify surge`；例：被打的那一格带着点亮）。
             let bp: i32 = muster(state, calc, tile)
                 .iter()
@@ -113,14 +106,6 @@ pub fn foes(state: &GameState, occasion: &Occasion) -> Option<(Vec<Lineup>, Opti
         // 家外面的敌人由打的那一方给（任务的定义）。
         Occasion::Away => None,
     }
-}
-
-fn policy_of(state: &GameState, tile: Cell) -> Option<&'static crate::data::PolicyDef> {
-    let cy = &state.cycle;
-    cy.district_of(tile)
-        .map(|d| cy.district(d))
-        .and_then(|d| d.policy.as_deref())
-        .and_then(|p| content().policy(p))
 }
 
 /// 自己领地上没告急、有人上工的设施，按格子顺序；只看守 `tile` 时够得着的格子（任何设施的
@@ -325,9 +310,6 @@ pub fn stage(
                 if i == tile {
                     scene.extend(site(&f.id, &f.defence, false));
                 }
-            }
-            if let Some(p) = policy_of(state, tile) {
-                scene.extend(site(&p.id, &p.defence, true));
             }
             // 守城入场：建筑带着归属类标签，开场给一边挂状态标签，每打完一波替守军做一件事。
             for m in muster(state, calc, tile) {

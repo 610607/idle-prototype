@@ -853,7 +853,7 @@ function DistrictLink({ id }: { id: number }) {
       <div className="grow">
         <RefChip r={d.ref ?? districtRef(view, id)} />
         <div className="small muted">
-          {tr('tile.district.stats', { owned: d.owned, total: d.total, trust: d.trust, target: d.trust_target })}
+          {tr('tile.district.stats', { owned: d.owned, total: d.total })}
           {d.contiguous ? tr('tile.district.contiguous') : ''}
         </div>
       </div>

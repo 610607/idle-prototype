@@ -47,7 +47,6 @@
       "facilities": ["workshop", "generator", "market", "training_ground"],
       "when": "never"
     },
-    { "id": "policy", "gates": ["policy"], "when": "never" },
     { "id": "district", "gates": ["district"], "when": "never" },
     { "id": "lamp", "gates": [], "facilities": ["streetlamp"], "when": "never" },
     {

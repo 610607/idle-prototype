@@ -384,8 +384,7 @@ function usePendingAct(): (p: PendingView) => void {
   const { view, open, run, setFocusTile, goTab, flyToTile } = useCtx();
   return (p: PendingView) => {
     if (p.tile !== undefined) setFocusTile(p.tile);
-    if (p.kind === 'policy' && p.district !== undefined) open({ kind: 'district', district: p.district }, true);
-    else if (p.kind === 'research') goTab('research');
+    if (p.kind === 'research') goTab('research');
     else if (p.kind === 'equip' && p.op !== undefined) {
       // The staged game's nudge: one tap puts the stash's first item on the operative it names.
       const it = view.inventory?.[0];
@@ -440,12 +439,10 @@ function useTodos(): Todo[] {
 }
 
 /** Where a blocker ranks (docs/design-v2-ui.md §3.2): the
- *  decisions that block nothing but still need a thought (a policy, land to claim). Gains are not
+ *  decisions that block nothing but still need a thought (land to claim). Gains are not
  *  here: they wait under the idle pill. */
 function blockRank(p: PendingView): number | null {
   switch (p.kind) {
-    case 'policy':
-      return 3;
     case 'claim':
       return 4;
     case 'map':
@@ -1235,7 +1232,7 @@ function MatterPopover({
   onLocateTodo: (key: string) => void;
   onOpenTilePanel: (tileIdx: number) => void;
 }) {
-  const { view, open, flyToTile, setMatterTile } = useCtx();
+  const { view, flyToTile, setMatterTile } = useCtx();
   const popRef = useRef<HTMLDivElement>(null);
   useLayer(
     true,
@@ -1248,10 +1245,6 @@ function MatterPopover({
   if (!tTile || !matters.length) return null;
   const onAct = (m: MatterView) => {
     setMatterTile(null);
-    if (m.kind === 'policy' && m.district !== undefined) {
-      open({ kind: 'district', district: m.district }, true);
-      return;
-    }
     if (m.kind === 'claim') {
       flyToTile(tTile.i);
       return;

@@ -4,14 +4,13 @@ import { Icon } from '../icons';
 import type { ArmoryView, OpView, PendingView } from '../types';
 import { resWith } from '../resources';
 import { Bar, Cost, fmtAgo, fmtIn, Rarity, Section, shows, softDisabled, TagIO, useCtx } from './common';
-import { cardRef, districtRef, opRef, RefChip, resRef, Said, TagChip, Term, useGlossary } from './Term';
+import { cardRef, districtRef, opRef, RefChip, resRef, Said, TagChip, useGlossary } from './Term';
 import { HomeErrands } from './Errands';
 import { Button, Chip, Empty, ListButton } from './kit';
 
 export const PENDING_ICON: Record<string, string> = {
   map: 'map',
   claim: 'check',
-  policy: 'policy',
   research: 'trait-book',
   equip: 'equip',
 };
@@ -51,16 +50,15 @@ export function Apprentice({ undone }: { undone?: boolean }) {
   );
 }
 
-export const NOW_ORDER: PendingView['kind'][] = ['claim', 'policy', 'research', 'equip', 'map'];
+export const NOW_ORDER: PendingView['kind'][] = ['claim', 'research', 'equip', 'map'];
 const NOW_PER_KIND = 2;
 
 export function NowRow() {
-  const { view, run, open, flyToTile, goTab } = useCtx();
+  const { view, run, flyToTile, goTab } = useCtx();
   const g = useGlossary();
   const [all, setAll] = useState(false);
   const act = (p: PendingView) => {
-    if (p.kind === 'policy' && p.district !== undefined) open({ kind: 'district', district: p.district }, true);
-    else if (p.kind === 'research') goTab('research');
+    if (p.kind === 'research') goTab('research');
     else if (p.tile !== undefined) flyToTile(p.tile);
   };
   const chips: ReactNode[] = [];
@@ -394,7 +392,6 @@ export function DistrictsPanel() {
               <span className="grow">
                 <RefChip r={d.ref ?? districtRef(view, d.id)} />
               </span>
-              {d.policy ? <RefChip r={d.policy_ref ?? cardRef(g, `policy.${d.policy}`, view)} /> : d.policy_unlocked ? <Chip tone="warn">{t('panels.districts.policy_open')}</Chip> : null}
                 {d.owned > 0 && shows(view, 'district') ? (
                   <span
                     role="button"
@@ -447,14 +444,8 @@ export function DistrictsPanel() {
               </div>
               {d.owned ? (
                 <div className="row small">
-                  <Term id="word.trust">
-                    <span className="faint">{t('panels.districts.trust')}</span>
-                  </Term>
-                  <div className="grow">
-                    <Bar value={d.trust} max={100} tone={d.trust >= 60 ? 'good' : d.trust < 35 ? 'bad' : undefined} />
-                  </div>
-                  <span className="num">{d.trust}</span>
-                  <span className={'tiny ' + (d.trust_target > d.trust ? 'good' : d.trust_target < d.trust ? 'bad' : 'faint')}>→{d.trust_target}</span>
+                  <span className="faint">{t('panels.districts.militia')}</span>
+                  <span className="num">{d.militia}</span>
                 </div>
               ) : (
                 <div className="tiny faint">{t('panels.districts.no_land')}</div>

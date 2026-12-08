@@ -18,7 +18,6 @@ pub const COMMANDS: &[CommandFn] = &[
     roster::command,                // 驻守、招募、辞退、定制、退役、战术、锁定
     squads::command,                // 编队、摆位置、装配
     layout::command,                // 建造、挪、收起、升级、摆放、自动布局、固定
-    economy::command,               // 政策、岗位优先
     stash::command,                 // 穿戴、封存
     doctrine::command,              // 研究、换一批、选学说、存档学说
     tasks::command,                 // 领见习任务

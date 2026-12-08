@@ -795,17 +795,6 @@ pub struct EnemyBrief {
     pub rules: Vec<String>,
 }
 
-#[derive(Serialize)]
-pub struct PolicyOption {
-    pub id: String,
-    /// 引用：政策。
-    pub r#ref: Ref,
-    pub desc: String,
-    pub available: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub reason: Option<String>,
-}
-
 /// 街区专精 of one category in a district (`mech::reactions`).
 #[derive(Serialize)]
 pub struct SpecialtyView {
@@ -818,7 +807,6 @@ pub struct SpecialtyView {
     /// The count the next tier asks for.
     pub next: Option<i32>,
     pub output_bp: i32,
-    pub trust: i32,
     /// How much stronger the district's militia stands, in percent.
     pub militia_pct: i32,
 }
@@ -832,23 +820,13 @@ pub struct DistrictView {
     pub owned: usize,
     pub total: usize,
     pub contiguous: bool,
-    /// 正式街区; false: 边街 (no policy, no talent, `mech::zoning`).
+    /// 正式街区; false: 边街 (no specialty, `mech::zoning`).
     pub formal: bool,
     /// 主色：街区色板（内容数据的 `district_colors`）里的编号；改色是 `paint_district`。
     pub color: u16,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub specialty: Vec<SpecialtyView>,
-    pub trust: i32,
-    pub trust_target: i32,
-    pub trust_factors: Vec<(String, i32)>,
     pub militia: i32,
-    pub policy: Option<String>,
-    /// 引用：定下的政策。
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub policy_ref: Option<Ref>,
-    pub policy_unlocked: bool,
-    #[serde(skip_serializing_if = "Gated::closed")]
-    pub policy_options: Gated<Vec<PolicyOption>>,
     pub flavor: TraitView,
 }
 
@@ -1633,7 +1611,6 @@ fn cond_text(c: &crate::data::condition::Condition) -> String {
                     t!("unlock.cond.done.reaction_kind", n = n)
                 }
                 (Qty::Formal, None, Cmp::AtLeast) => t!("unlock.cond.done.formal", n = n),
-                (Qty::Policies, None, Cmp::AtLeast) => t!("unlock.cond.done.policy", n = n),
                 (Qty::Levels, None, Cmp::AtLeast) => t!("unlock.cond.done.upgrade", n = n),
                 (Qty::Garrisons, None, Cmp::AtLeast) => t!("unlock.cond.done.garrison", n = n),
                 (Qty::Specialty, None, Cmp::AtLeast) => t!(
@@ -1641,7 +1618,6 @@ fn cond_text(c: &crate::data::condition::Condition) -> String {
                     name = crate::l10n::name("tag", id).render(),
                     tier = n
                 ),
-                (Qty::FormalTrust, None, Cmp::AtLeast) => t!("unlock.cond.trust", n = n),
                 _ => t!("unlock.cond.other"),
             }
         }
@@ -3049,27 +3025,9 @@ pub fn build(state: &GameState) -> View {
                 .find(|x| x.id == d.id)
                 .cloned()
                 .unwrap_or_default();
-            let policy_unlocked = economy::policy_open(state, d.id);
-            let policy_options = Gated::new(open(System::Policy), || {
-                c.policies
-                    .iter()
-                    .filter(|p| economy::policy_offered(state, &p.id))
-                    .map(|p| {
-                        let r = crate::mech::economy::policy_check(state, d.id, Some(&p.id));
-                        PolicyOption {
-                            id: p.id.clone(),
-                            r#ref: refs::of(RefKind::Policy, &p.id),
-                            desc: p.desc.clone(),
-                            available: r.is_ok(),
-                            reason: r.err(),
-                        }
-                    })
-                    .collect()
-            });
             DistrictView {
                 id: d.id,
                 r#ref: refs::get(state, RefKind::District, d.id),
-                policy_ref: d.policy.as_deref().map(|p| refs::of(RefKind::Policy, p)),
                 tiles: cy.district_tiles(d.id).collect(),
                 owned: dc.owned,
                 total: cy.district_tiles(d.id).count(),
@@ -3086,28 +3044,10 @@ pub fn build(state: &GameState) -> View {
                         tier: l.tier,
                         next: l.next,
                         output_bp: l.output_bp,
-                        trust: l.trust,
                         militia_pct: l.militia_bp / 100,
                     })
                     .collect(),
-                trust: d.trust,
-                trust_target: dc.trust_target,
-                trust_factors: dc
-                    .trust_factors
-                    .iter()
-                    .map(|f| {
-                        let name = t!(f.key);
-                        let name = match f.mentions {
-                            Some((kind, id)) => kind.mark(id, &name),
-                            None => name,
-                        };
-                        (name, f.trust)
-                    })
-                    .collect(),
                 militia: dc.militia,
-                policy: d.policy.clone(),
-                policy_unlocked,
-                policy_options,
                 flavor: trait_view(&d.flavor, false),
             }
         })
@@ -3203,22 +3143,6 @@ pub fn build(state: &GameState) -> View {
                 ),
             )
         });
-    }
-    for d in cy.districts() {
-        if d.policy.is_none() && economy::policy_open(state, d.id) {
-            matters.push(Matter {
-                // The district's first tile of ours: the matter floats over our own ground.
-                tile: cy
-                    .district_tiles(d.id)
-                    .find(|t| cy.is_owned(*t))
-                    .or_else(|| cy.district_tiles(d.id).next()),
-                district: Some(d.id),
-                ..Matter::new(
-                    Mk::Policy,
-                    t!("view.pending.policy", district = d.said(), trust = d.trust),
-                )
-            });
-        }
     }
     if !cy.research_offers.is_empty() {
         matters.push(Matter::new(Mk::Research, t!("view.pending.research_pick")));
@@ -3401,7 +3325,6 @@ pub struct ContentView {
     pub stats: Vec<(&'static str, String)>,
     pub skills: Vec<SkillView>,
     pub classes: Vec<(String, String, String)>,
-    pub policies: Vec<crate::data::PolicyDef>,
     pub rift_kinds: Vec<crate::data::RiftKindDef>,
     /// 街区色板：每色的 id、名字、色值（`#rrggbb`），街区的 `color` 是这里的编号。
     pub district_colors: Vec<crate::data::DistrictColorDef>,
@@ -3429,7 +3352,6 @@ pub fn content_view() -> ContentView {
             .values()
             .map(|cl| (cl.id.clone(), cl.name.clone(), cl.icon.clone()))
             .collect(),
-        policies: c.policies.clone(),
         rift_kinds: c.rift_kinds.clone(),
         district_colors: c.district_colors.clone(),
         kits: c.kits.clone(),

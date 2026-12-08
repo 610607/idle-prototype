@@ -207,8 +207,7 @@ fn check_contiguity(state: &mut GameState) {
                 txt!(
                     "event.contiguous",
                     district = name,
-                    output = b.contiguity_output_bp / 100,
-                    trust = b.contiguity_trust
+                    output = b.contiguity_output_bp / 100
                 ),
                 at,
                 None,

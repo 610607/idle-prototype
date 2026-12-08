@@ -1,31 +1,14 @@
-//! Management: what the buildings put out (every post filled), power, district trust. Resources
-//! accrue continuously in the ledger at the hourly rate this module computes (`mech::ledger`,
-//! #273 第 2.4 节); trust and rifts step once per hour of the pace (`Pace::hour_secs`).
+//! Management: what the buildings put out (every post filled) and power. Resources accrue
+//! continuously in the ledger at the hourly rate this module computes (`mech::ledger`,
+//! #273 第 2.4 节); rifts step once per hour of the pace (`Pace::hour_secs`).
 
 use crate::data::board;
-use crate::data::refs::RefKind;
-use crate::data::sentence::Switch;
 use crate::data::{balance, content, FacilityKind, Res, ResRole};
 use crate::kernel::geom::Cell;
-use crate::mech::operative;
 use crate::mech::query::Built;
-use crate::mech::state::{Dial, GameState, SpecialKind, Terrain};
-use crate::mech::wiring::ActResult;
-use crate::t;
+use crate::mech::state::{Dial, GameState, Terrain};
 use serde::Serialize;
 use std::collections::BTreeMap;
-
-/// 这个系统的玩家命令（登记在 `registry::COMMANDS`）：不是它的命令就返回 None，不碰局面。
-pub fn command(
-    state: &mut crate::mech::state::GameState,
-    cmd: &crate::mech::intent::Command,
-) -> Option<crate::mech::wiring::ActResult> {
-    use crate::mech::intent::Command;
-    Some(match cmd {
-        Command::SetPolicy { district, policy } => set_policy(state, *district, policy.as_deref()),
-        _ => return None,
-    })
-}
 
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct FacilityCalc {
@@ -45,34 +28,9 @@ pub struct DistrictCalc {
     /// Posts per profession in the district's buildings (every post is filled).
     pub workers: BTreeMap<String, i32>,
     pub militia: i32,
-    pub trust_target: i32,
-    /// What makes up the trust target, line by line; the view renders the text.
-    pub trust_factors: Vec<TrustFactor>,
     /// 街区专精 (`mech::reactions`: the origin tags stacked in the district).
     #[serde(skip)]
     pub specialty: Vec<crate::mech::reactions::Line>,
-}
-
-/// One line of a district's trust target (`DistrictCalc::trust_factors`).
-#[derive(Clone, Copy, Debug, Serialize)]
-pub struct TrustFactor {
-    /// Catalog key of its label.
-    pub key: &'static str,
-    pub trust: i32,
-    /// What the label names when it is a thing of its own (告急 is the glossary's word `alert`):
-    /// the view marks the label as a mention of it (docs/ref-contract.md).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub mentions: Option<(RefKind, &'static str)>,
-}
-
-impl TrustFactor {
-    fn new(key: &'static str, trust: i32) -> Self {
-        TrustFactor {
-            key,
-            trust,
-            mentions: None,
-        }
-    }
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -154,8 +112,7 @@ pub fn verify_memo() {
 /// Everything [`work_out`] reads, written out as bytes into `out`: the map (its reaction rows and
 /// building upgrade table), each tile (marks, terrain, its plot,
 /// rift dial, special, staff, which district it is in, and the building in use with its level and
-/// pin), each district (residents, trust, priority, policy, instructors, whether contiguous and
-/// formal), and the garrisons' traits and equipment. Content and balance are fixed once loaded.
+/// pin), each district (whether contiguous and formal), and the garrisons' traits and equipment. Content and balance are fixed once loaded.
 /// What changes all the time and the economy does not read (wounds, squads on the road,
 /// resources) is left out: that is what makes reuse pay. Written by hand,
 /// field by field: building it has to cost far less than working the economy out.
@@ -221,8 +178,6 @@ fn reads(cy: &crate::mech::state::Cycle, out: &mut Vec<u8>) {
     }
     for d in cy.districts() {
         n(out, d.id as i64);
-        n(out, d.trust as i64);
-        os(out, d.policy.as_deref());
         n(out, d.contiguous as i64);
         n(out, d.formal as i64);
     }
@@ -342,7 +297,7 @@ pub fn work_out(state: &GameState) -> EconCalc {
             bonus += crate::mech::layout::grade_bp(cy, f.tile);
             // 旧址对口: the plot under it used to be this very kind of building.
             bonus += crate::mech::reactions::plot_bp(cy, f.tile, def) as i64;
-            // 本街区: what is given to the whole district (a market, the district's policy).
+            // 本街区: what is given to the whole district (a market).
             let res = Res::named(k).into_iter();
             for s in
                 res.flat_map(|r| crate::mech::reactions::district_output(cy, d.id, &f.facility, r))
@@ -379,95 +334,8 @@ pub fn work_out(state: &GameState) -> EconCalc {
         }
     }
 
-    // 4. Trust targets.
     for dc in out.districts.iter_mut() {
-        let d = cy.district(dc.id);
-        if dc.owned == 0 {
-            dc.trust_target = d.trust;
-            continue;
-        }
-        let cohabit = crate::mech::reactions::district_switch(cy, d.id, Switch::Cohabit);
-        let mut factors = vec![TrustFactor::new("trust.base", b.trust_base)];
-        let mut service = 0;
-        let mut rift_adj = 0;
-        let mut landmark = false;
-        for t in cy.district_tiles(d.id) {
-            if !cy.is_owned(t) {
-                continue;
-            }
-            for n in board::neighbors(t) {
-                let nt = cy.tile(n);
-                if cy.is_owned(n) && nt.special == Some(SpecialKind::Landmark) {
-                    landmark = true;
-                }
-            }
-            // 邻格给来的：反应表里读类别标签的相邻行（住宅读四边给来的标签）。
-            for n in crate::mech::reactions::trust_around_with(cy, t, near) {
-                service += if n.by_level {
-                    crate::mech::layout::graded(cy, n.from, n.trust)
-                } else {
-                    n.trust
-                };
-            }
-            if built[t as usize] != Built::Housing {
-                continue;
-            }
-            for n in board::neighbors(t) {
-                let (nt, held) = cy.plot(n);
-                if !held || !nt.cleared() {
-                    continue;
-                }
-                if nt.terrain == Terrain::Rift {
-                    rift_adj += if cohabit {
-                        b.trust_rift_cohabit
-                    } else {
-                        b.trust_rift_adjacent
-                    };
-                }
-            }
-        }
-        if service != 0 {
-            factors.push(TrustFactor::new(
-                "trust.service",
-                service.clamp(-b.trust_service_cap, b.trust_service_cap),
-            ));
-        }
-        if rift_adj != 0 {
-            factors.push(TrustFactor::new(
-                "trust.rift",
-                rift_adj.clamp(b.trust_rift_range[0], b.trust_rift_range[1]),
-            ));
-        }
-        if landmark {
-            factors.push(TrustFactor::new("trust.landmark", b.trust_landmark));
-        }
-        if d.contiguous {
-            factors.push(TrustFactor::new("trust.contiguous", b.contiguity_trust));
-        }
-        let needs_power = cy.district_tiles(d.id).any(|t| {
-            cy.is_owned(t)
-                && cy
-                    .facility_on(t)
-                    .and_then(|f| c.facility(f))
-                    .is_some_and(|f| f.power > 0)
-        });
-        if out.power_bp < 10_000 && needs_power {
-            factors.push(TrustFactor::new("trust.blackout", b.trust_blackout));
-        }
-        let talker = cy.garrisons().any(|(o, tile)| {
-            cy.district_of(tile) == Some(d.id)
-                && operative::has_map_effect(o, cy.equipment(o), |m| *m == Switch::TrustGarrison)
-        });
-        if talker {
-            factors.push(TrustFactor::new("trust.garrison", b.trust_garrison));
-        }
-        dc.specialty = specialty.get(&d.id).cloned().unwrap_or_default();
-        let special = crate::mech::reactions::trust(&dc.specialty);
-        if special > 0 {
-            factors.push(TrustFactor::new("trust.specialty", special));
-        }
-        dc.trust_target = factors.iter().map(|f| f.trust).sum::<i32>().clamp(0, 100);
-        dc.trust_factors = factors;
+        dc.specialty = specialty.get(&dc.id).cloned().unwrap_or_default();
     }
     out.facilities = fac;
     out
@@ -496,70 +364,15 @@ pub const SETTLE: crate::mech::wiring::Beat = crate::mech::wiring::Beat {
     },
 };
 
-/// 整点：信任、裂隙、驻守经验走一步（资源产出由账本按速率连续累积，
+/// 整点：裂隙、驻守经验走一步（资源产出由账本按速率连续累积，
 /// `mech::ledger`，不在这里付）。
 pub fn settle(state: &mut GameState) {
     let calc = calc(state);
     hour_step(state, &calc);
 }
 
-/// Whether this cycle's map lets a district choose the policy (a fixed map may name a few,
-/// `MapDef::policies`; otherwise every policy is offered).
-pub fn policy_offered(state: &GameState, policy: &str) -> bool {
-    state
-        .cycle
-        .map
-        .as_deref()
-        .and_then(|m| content().map(m))
-        .is_none_or(|m| m.policies.is_empty() || m.policies.iter().any(|p| p == policy))
-}
-
-/// The trust a formal district needs before it may choose a policy: the fixed map's own, or
-/// `balance.json`'s `trust_policy`.
-pub fn trust_policy(state: &GameState) -> i32 {
-    state
-        .cycle
-        .map
-        .as_deref()
-        .and_then(|m| content().map(m))
-        .and_then(|m| m.trust_policy)
-        .unwrap_or(balance().trust_policy)
-}
-
-/// Is a district's policy slot open: a formal district of ours with the trust for it (a 边街 or a
-/// district not yet entered never has it open).
-pub fn policy_open(state: &GameState, district: u16) -> bool {
-    let cy = &state.cycle;
-    let d = cy.district(district);
-    d.trust >= trust_policy(state)
-        && d.formal
-        && crate::mech::world::district_owned(cy, district) > 0
-}
-
-/// The hour's step: trust, rifts, garrison experience.
-fn hour_step(state: &mut GameState, calc: &EconCalc) {
-    let c = content();
-    let b = balance();
-
-    // Trust drifts toward its target.
-    for dc in &calc.districts {
-        if dc.owned == 0 {
-            continue;
-        }
-        let d = state.cycle.district_mut(dc.id);
-        let diff = dc.trust_target - d.trust;
-        let step = if diff.abs() > b.trust_drift_fast_over {
-            b.trust_drift_fast_step
-        } else {
-            1
-        };
-        d.trust += diff.signum() * step.min(diff.abs());
-        let trust = d.trust;
-        if trust > state.cycle.stats.best_trust {
-            state.cycle.stats.best_trust = trust;
-        }
-    }
-
+/// The hour's step: rifts, garrison experience.
+fn hour_step(state: &mut GameState, _calc: &EconCalc) {
     // Rifts: dial decides crystals and residents.
     for i in 0..board::tiles() {
         let owned = state.cycle.is_owned(i as Cell);
@@ -589,7 +402,6 @@ fn hour_step(state: &mut GameState, calc: &EconCalc) {
                 .n(1),
         );
     }
-    let _ = c;
 }
 
 /// Militia strength of the district a tile belongs to.
@@ -598,47 +410,6 @@ pub fn militia_of(calc: &EconCalc, district: Option<u16>) -> i32 {
         .and_then(|d| calc.districts.iter().find(|x| x.id == d))
         .map(|x| x.militia)
         .unwrap_or(0)
-}
-
-/// Read-only check shared by the command and the view's policy list.
-pub fn policy_check(state: &GameState, district: u16, policy: Option<&str>) -> ActResult {
-    let c = content();
-    let d = state
-        .cycle
-        .district_opt(district)
-        .ok_or_else(|| t!("err.no_district"))?;
-    if let Some(p) = policy {
-        if !d.formal {
-            return Err(t!("err.zoning_informal"));
-        }
-        if d.trust < trust_policy(state) {
-            return Err(t!("err.policy_trust", n = trust_policy(state)));
-        }
-        c.policy(p).ok_or_else(|| t!("err.no_policy"))?;
-        if !policy_offered(state, p) {
-            return Err(t!("err.policy_not_here"));
-        }
-        if c.def(p)
-            .is_some_and(|d| crate::mech::reactions::opens(d, Switch::Cohabit))
-        {
-            let near_rift = state.cycle.district_tiles(d.id).any(|t| {
-                board::neighbors(t).any(|n| {
-                    let nt = state.cycle.tile(n);
-                    state.cycle.is_owned(n) && nt.terrain == Terrain::Rift
-                })
-            });
-            if !near_rift {
-                return Err(t!("err.policy_needs_rift"));
-            }
-        }
-    }
-    Ok(())
-}
-
-pub fn set_policy(state: &mut GameState, district: u16, policy: Option<&str>) -> ActResult {
-    policy_check(state, district, policy)?;
-    state.cycle.district_mut(district).policy = policy.map(|s| s.to_string());
-    Ok(())
 }
 
 /// 仓库上限（#197）：见 [`Cycle::storage_cap`](crate::mech::state::Cycle::storage_cap)。

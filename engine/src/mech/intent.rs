@@ -47,10 +47,6 @@ pub enum Command {
     Retire {
         op: u32,
     },
-    SetPolicy {
-        district: u16,
-        policy: Option<String>,
-    },
     SetRule {
         rule: String,
         on: bool,
@@ -335,9 +331,8 @@ impl Command {
             Command::Retire { .. } | Command::Lock { .. } | Command::Seal { .. } => {
                 Some(System::Retire)
             }
-            // A district's standing and borders; its policy is a block of its own.
+            // A district's standing and borders.
             Command::SetFormal { .. } | Command::Zone { .. } => Some(System::District),
-            Command::SetPolicy { .. } => Some(System::Policy),
             // 用药线 belongs with the other medicine controls, not the general rules.
             Command::SetRule { rule, .. } if rule == hooks::RULE_AUTO_MEDICATE => {
                 Some(System::MedLine)

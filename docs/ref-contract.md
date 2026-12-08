@@ -41,7 +41,6 @@
 | `skill` | 技能 | 技能 id | 卡片 |
 | `class` | 职阶 | 职阶 id | 卡片 |
 | `profession` | 居民的职业 | 职业 id | 卡片 |
-| `policy` | 街区政策 | 政策 id | 卡片 |
 | `special` | 特别队员 | 特别队员 id | 卡片 |
 | `rule` | 自动化 | 自动化 id | 卡片 |
 | `task` | 新手任务 | 任务 id | 卡片 |
@@ -142,7 +141,6 @@
 | `EnemyBrief` | `id` `name` `icon`；`kin` `kin_name` | `ref`；`kin_ref` |
 | `PolicyOption` | `id` `name` | `ref` |
 | `DistrictView` | `id` `name` | `ref`（带 `color`） |
-| `DistrictView` | `policy` | `policy_ref` |
 | `DistrictView.specialty[]` | `id` `name` | `ref`（tag） |
 | `TripView` | `drops`（装备 id） | `drops_refs` |
 | `TripView.results[]`、`stopped` | `tile` `label` | `tile_ref` |

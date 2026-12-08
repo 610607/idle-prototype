@@ -163,7 +163,7 @@ JSON 里写了没有的时机、条件或动词，或者动词的参数多了、
 |---|---|---|---|
 | 0 | 局面 | `state` `query` `pace` `report` `intent` `wiring` | 存档里的全部类型、读写入口、这一局的节奏、战报类型、命令 `Command`、登记用的类型（`ActResult`、`Frame`、`Beat`、`Rule`、`CommandFn`） |
 | 1 | 游戏件 | `attrs` `battle` `effects` `operative` `armory` `cost` `pressure` `score` `world` `reactions` `mapgen` `timed` `stash` `bus` `listen` `verbs` | 不认识任何“系统”的规则件：属性、战斗、队员、价格、难度、领地查询、计分、地图生成、每隔多久、装备、事件分发、动词 |
-| 2 | 城市 | `economy` `layout` `zoning` | 经营：居民、岗位、产出、政策、建筑摆放和升级、街区 |
+| 2 | 城市 | `economy` `layout` `zoning` | 经营：产出、建筑摆放和升级、街区 |
 | 3 | 战斗支撑 | `medic` `doctrine` `routine` | 血量和医疗、条令、本局套路（只读） |
 | 4 | 战场 | `field` `defense` | 一场战斗的输入怎么拼、守城和敌袭 |
 | 5 | 出征 | `party` | 一队人进格子战斗：入场（伤、标签、装备）、打完写回 |

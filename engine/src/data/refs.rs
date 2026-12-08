@@ -41,8 +41,6 @@ pub enum RefKind {
     Class,
     /// 居民的职业。
     Profession,
-    /// 街区政策。
-    Policy,
     /// 特别队员。
     Special,
     /// 规章（自动规则）。
@@ -84,7 +82,7 @@ pub enum Open {
 }
 
 impl RefKind {
-    pub const ALL: [RefKind; 30] = [
+    pub const ALL: [RefKind; 29] = [
         RefKind::Tag,
         RefKind::Reaction,
         RefKind::Facility,
@@ -101,7 +99,6 @@ impl RefKind {
         RefKind::Skill,
         RefKind::Class,
         RefKind::Profession,
-        RefKind::Policy,
         RefKind::Special,
         RefKind::Rule,
         RefKind::Task,
@@ -135,7 +132,6 @@ impl RefKind {
             RefKind::Skill => "skill",
             RefKind::Class => "class",
             RefKind::Profession => "profession",
-            RefKind::Policy => "policy",
             RefKind::Special => "special",
             RefKind::Rule => "rule",
             RefKind::Task => "task",
@@ -172,7 +168,6 @@ impl RefKind {
             | RefKind::Skill
             | RefKind::Class
             | RefKind::Profession
-            | RefKind::Policy
             | RefKind::Special
             | RefKind::Rule
             | RefKind::Task

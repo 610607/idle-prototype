@@ -220,8 +220,6 @@ pub enum Modifier {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         res: Option<crate::data::Res>,
     },
-    /// 街区的信任。
-    Trust { n: i32 },
     /// 街区民兵强度的万分比。
     Militia { bp: i32 },
 }
@@ -245,11 +243,9 @@ pub enum Switch {
     CrossBarrier,
     FogWalk,
     SharedGarrison,
-    /// 驻守时，所在街区更信任你。
+    /// 驻守时所在街区更信任你。信任删了（#453），这个开关什么也不做；冻结的战斗输入
+    /// （`tests/golden/inputs.json`）里还写着它，所以先留着。
     TrustGarrison,
-    // 街区（反应表本街区的行）
-    /// 共居：街区里挨着裂隙的民居不再降低信任，反而加（数在经济里，和裂隙邻接一起）。
-    Cohabit,
     // 路过（反应表的路过行）
     /// 中途入库：这一趟到这里为止拿到的战利品先存进仓库，后面输了也不折。
     Bank,
