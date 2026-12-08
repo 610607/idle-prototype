@@ -1299,6 +1299,35 @@ fn sought(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<Vec<Cell>> {
     })
 }
 
+/// 这张图现在是一天里的哪一段，翻好的名字（`daypart.<id>.name`）。图上没有地点的不算日夜。
+pub fn day_part(map: &SkirmishDef, sk: &Skirmish) -> Option<String> {
+    if map.places.is_empty() {
+        return None;
+    }
+    let p = content().town.part(sk.steps)?;
+    Some(t!(&format!("daypart.{}.name", p.id)))
+}
+
+/// 第 `k` 组照日程这一段该去的地点里能站的格子（`town.json` 的 `routines`，按先后取第一行
+/// 对得上的）；回家只回自己家（`home`）。没有日夜、没有对得上的行、地图上没这种地点是 `None`。
+fn routine(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<Vec<Cell>> {
+    let town = &content().town;
+    let part = town.part(sk.steps)?;
+    let tags = tags_of(map, sk, k);
+    let grid = map.grid();
+    let home = map.groups[k].home.and_then(|[x, y]| grid.idx(x, y));
+    let row = town.routines.iter().find(|r| {
+        r.part.as_ref().is_none_or(|p| *p == part.id)
+            && tags.iter().any(|t| *t == r.who || t.under(r.who))
+    })?;
+    let go = row.go?;
+    let cells = match home.map(|h| map.place_cells(go, Some(h))) {
+        Some(c) if !c.is_empty() => c,
+        _ => map.place_cells(go, None),
+    };
+    (!cells.is_empty()).then_some(cells)
+}
+
 /// 小队看得到的第 `j` 组的标签：看不出来的那些（`hidden`）要小队听说过才有。
 pub fn shown_tags(map: &SkirmishDef, sk: &Skirmish, j: usize) -> Vec<Tag> {
     let all = tags_of(map, sk, j);
@@ -1853,6 +1882,7 @@ impl Ctx<'_> {
             Motive::Heard => sk.heard(k).map(|x| vec![x]),
             Motive::Curious => curious_or_follow(self.map, sk, k),
             Motive::Seek => sought(self.map, sk, k),
+            Motive::Routine => routine(self.map, sk, k),
             Motive::Habit => Some(Vec::new()),
         }
     }
@@ -2049,6 +2079,24 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit_all: &[bool], k: usize, pa
                 first_step(map, sk, lit, k, |c| {
                     goals.iter().any(|&p| g.manhattan(c, p) == 1)
                 })
+            }
+        }
+        // 日程：没到就往那块地点走，到了在里面走动（同闲逛的挑法，不出这块）。
+        Some((Motive::Routine, goals)) => {
+            if goals.contains(&here) {
+                let open: Vec<Cell> = g
+                    .neighbors(here)
+                    .filter(|&c| {
+                        goals.contains(&c)
+                            && !barred(sk, c)
+                            && sk.at != Some(c)
+                            && !(0..n).any(|j| j != k && sk.alive(j) && sk.pos(j) == c)
+                    })
+                    .collect();
+                let pick = (sk.steps as usize).wrapping_add(k * k) % (open.len() + 1);
+                open.get(pick).copied()
+            } else {
+                first_step(map, sk, lit, k, |c| goals.contains(&c))
             }
         }
         Some((Motive::Habit, _)) => {

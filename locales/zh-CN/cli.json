@@ -427,6 +427,8 @@
   "cli.board.sweep": "能进去清剿：{name}（{tile}，{level} 级，小地图上 {n} 组敌人，全部打掉这一格就能占）",
   "cli.board.mission_line": "「{name}」第 {level} 档，至多带 {party} 人 {items} 件装备，大约走 {steps} 步；敌人 {foes}；打赢带回 {reward}",
   "cli.board.skirmish": "小地图（第 {steps} 回合；# 墙，E 入口，@ 你们，数字是剩余的敌人队伍，其他符号是地形，见图例）：",
+  "cli.board.daypart": "现在是{part}。地点：{places}",
+  "cli.board.spot": "{name} {from}–{to}",
   "cli.board.skirmish_group": "  第 {n} 队在 {at}：{foes}，警戒 {alert} 格",
   "cli.board.skirmish_calm": "{line}，{act}",
   "cli.board.skirmish_roused": "{line}，{act}，已发现你们、正在追击",
