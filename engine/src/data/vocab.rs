@@ -11,7 +11,7 @@ use super::Tag;
 use serde::Deserializer;
 
 /// 这个游戏。
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Game;
 
 impl Vocab for Game {
@@ -87,3 +87,36 @@ impl Vocab for Game {
         e.tag
     }
 }
+
+/// 见闻里一句话的谓语（陈述的语法登记在 `claims.json`）。
+#[derive(
+    Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Pred {
+    /// 主语身上有宾语这个标签。
+    Has,
+    /// 主语离开了这张图（被押走）。
+    Left,
+}
+
+/// 陈述里的角色：主语 `s`、宾语 `o`。
+#[derive(
+    Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Role {
+    S,
+    O,
+}
+
+impl super::grammar::claim::Words for Game {
+    /// 小地图上的组（行号）。
+    type Thing = u32;
+    type Verb = Pred;
+    type Role = Role;
+    type Label = Tag;
+}
+
+/// 这个游戏的一句陈述。
+pub type Statement = super::grammar::claim::Statement<Game>;

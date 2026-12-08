@@ -399,17 +399,31 @@ fn guards_hear_of_a_theft_and_go_after_the_thief() {
     }
     let (before, guard, thief) = caught.expect("the thief is caught in the end");
     // 抓人以前，这个卫兵已经知道（看见或听说）小偷偷了东西：通缉是看不出来的。
-    let theft = before
-        .chatter
-        .iter()
-        .position(
-            |c| matches!(c.what, ChatKind::Mingle { rule, a, .. } if rule == steal && a == thief),
-        )
-        .expect("the thief stole first") as u16;
+    let stole = &c.town.mingle[steal as usize];
+    assert!(before.chatter.iter().any(
+        |c| matches!(c.what, ChatKind::Mingle { rule, a, .. } if rule == steal && a == thief)
+    ));
     let lore = &before.crew.cast.lore;
+    let knew = stole.a_gets.iter().any(|&t| {
+        let said = idle_engine::data::vocab::Statement::new(idle_engine::data::vocab::Pred::Has)
+            .with(
+                idle_engine::data::vocab::Role::S,
+                idle_engine::data::grammar::claim::Term::Noun(thief as u32),
+            )
+            .with(
+                idle_engine::data::vocab::Role::O,
+                idle_engine::data::grammar::claim::Term::Sign(t),
+            );
+        before.claims.find(&said).is_some_and(|what| {
+            lore.knows(
+                idle_engine::kernel::cols::Row(guard as u32),
+                idle_engine::rules::lore::Said { what, holds: true },
+            )
+            .is_some()
+        })
+    });
     assert!(
-        lore.knows(idle_engine::kernel::cols::Row(guard as u32), theft)
-            .is_some(),
+        knew,
         "{} caught {} without knowing",
         idle_engine::mech::skirmish::group_name(map, guard as usize),
         idle_engine::mech::skirmish::group_name(map, thief as usize)

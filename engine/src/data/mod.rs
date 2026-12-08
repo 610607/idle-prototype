@@ -2451,6 +2451,8 @@ pub struct Content {
     pub stronghold: skirmish::StrongholdFile,
     /// 小地图上各组每回合挑事做的优先表（`motives.json`）。
     pub motives: Vec<skirmish::Motive>,
+    /// 见闻里的陈述收哪些角色（`claims.json`）。
+    pub claims: grammar::claim::Grammar<vocab::Game>,
     /// The defenders that are not operatives (`characters.json`, with `backing`): the HQ guard and the militia.
     pub defenders: BTreeMap<String, defs::DefenderDef>,
     /// NPC（`characters.json` 里不招募、不刷出、不守城的，#378）：被救的人质等。
@@ -2659,7 +2661,14 @@ const FILES: &[(&str, &str)] = &[
         include_str!("../../content/stronghold.json"),
     ),
     ("motives.json", include_str!("../../content/motives.json")),
+    ("claims.json", include_str!("../../content/claims.json")),
 ];
+
+/// `claims.json`：陈述的语法。
+#[derive(Deserialize)]
+struct ClaimsFile {
+    grammar: grammar::claim::Grammar<vocab::Game>,
+}
 
 fn parse<T: for<'de> Deserialize<'de>>(name: &str) -> T {
     let text = FILES
@@ -2821,6 +2830,7 @@ fn load() -> Content {
         .collect();
     let stronghold: skirmish::StrongholdFile = parse("stronghold.json");
     let motives: skirmish::MotiveFile = parse("motives.json");
+    let claims: ClaimsFile = parse("claims.json");
     let mut missions: Vec<missions::MissionDef> = parse("missions.json");
     // 任务的敌人只写在它的小地图里（#288）：几波就是小地图里的组，按写的先后。
     for m in &mut missions {
@@ -2944,6 +2954,7 @@ fn load() -> Content {
         town,
         stronghold,
         motives: motives.order,
+        claims: claims.grammar,
         defenders: defenders.into_iter().map(|d| (d.id.clone(), d)).collect(),
         npcs: npcs.into_iter().map(|d| (d.id.clone(), d)).collect(),
         timed: table

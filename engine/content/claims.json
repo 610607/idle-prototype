@@ -1,0 +1,9 @@
+{
+  "grammar": {
+    "has": [
+      { "role": "s", "fill": "noun", "needed": true },
+      { "role": "o", "fill": "sign", "needed": true }
+    ],
+    "left": [{ "role": "s", "fill": "noun", "needed": true }]
+  }
+}
