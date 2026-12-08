@@ -1164,7 +1164,17 @@ export interface SkirmishView {
   /** 现在是一天里的哪一段（白天、傍晚、夜里，已经翻好）；没有日夜的地图不写。 */
   part?: string;
   /** 地图上的地点（酒馆、集市、住处……）：长方形 `[x, y]`，两个角都算。 */
-  places?: { tag: Ref; at: [number, number]; to: [number, number]; wall?: string; floor?: string }[];
+  places?: { tag: Ref; at: [number, number]; to: [number, number] }[];
+  /** 分层地图（docs/map-layers.md）：每格地板 id，按行；没有地板层时没有。 */
+  floor?: string[];
+  /** 格子边上的墙、窗、门：at 那格的北边 n 或西边 w；门能过，牢门挡路不挡视线，其余都挡。 */
+  edges?: { at: [number, number]; side: 'n' | 'w'; style: string; kind: 'wall' | 'win' | 'flower' | 'door' | 'jail' }[];
+  /** 格子里的物件（props.json）：朝向、格内偏移（1/8 格）。 */
+  objects?: { id: string; name: string; at: [number, number]; face?: string; off?: [number, number] }[];
+  /** 挂在墙上的东西。 */
+  mounts?: { id: string; at: [number, number]; side: 'n' | 'w' }[];
+  /** 地图外画几圈只看不进的景。 */
+  border?: number;
   at: number | null;
   steps: number;
   entrances: { cell: number; label: string }[];

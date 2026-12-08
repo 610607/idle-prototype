@@ -12,6 +12,7 @@ use crate::data::{Resources, Tag};
 use crate::kernel::geom::Cell;
 use crate::kernel::geom::Grid;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// 一种地形（`terrains.json` 的一行，第三轮方案“地形标签和开场标签”）：地图里写一个字，走得进；
 /// 在这一格或挨着它的格子上开打时，双方开场挂 `both`，站在它上面的一方再挂 `own`。
@@ -231,6 +232,100 @@ pub struct SkirmishDef {
     /// 地图上的地点（酒馆、集市、家……）：一块长方形带一个地点标签，日程按它把人往那里赶。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub places: Vec<PlaceDef>,
+    /// 分层的地图（`docs/map-layers.md`）：每格的地板（只给画图）。不写就没有。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub floor: Option<FloorLayer>,
+    /// 格子边上的墙、窗、门（记在某格的北边或西边）：走路和视线按两格之间这条边判断。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub edges: Vec<EdgeDef>,
+    /// 格子里的物件（家具、摆设，`props.json`）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub objects: Vec<ObjectDef>,
+    /// 挂在墙上的东西（只给画图）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mounts: Vec<MountDef>,
+    /// 地图外画几圈只看不进的景。
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub border: u32,
+    /// 边的查表（载入时由 `edges` 填，[`index_edges`](Self::index_edges)）：`(w+1)×(h+1)` 格，
+    /// 每格（北边，西边）。
+    #[serde(skip)]
+    pub edge_ix: Vec<(Option<EdgeKind>, Option<EdgeKind>)>,
+}
+
+/// 每格一个地板 id：`rows` 里一个字一格，`legend` 说字是哪种地板。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FloorLayer {
+    pub legend: BTreeMap<char, String>,
+    pub rows: Vec<String>,
+}
+
+/// 格子的哪条边：北边（-y）或西边（-x）。
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Side {
+    N,
+    W,
+}
+
+/// 边上是什么：墙、亮窗、带花箱的窗、门（能过）、牢门（关着，挡路不挡视线）。
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EdgeKind {
+    Wall,
+    Win,
+    Flower,
+    Door,
+    Jail,
+}
+
+impl EdgeKind {
+    /// 人能不能从这条边过去。
+    pub fn passes(self) -> bool {
+        self == EdgeKind::Door
+    }
+    /// 挡不挡视线。
+    pub fn hides(self) -> bool {
+        self != EdgeKind::Jail
+    }
+}
+
+/// 一条边：`at` 那格的 `side` 边（地图最右一列的东墙、最下一行的南墙记在外面那一格上）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EdgeDef {
+    pub at: [i32; 2],
+    pub side: Side,
+    /// 样式（美术 `wall-<样式>-*`）。
+    pub style: String,
+    pub kind: EdgeKind,
+}
+
+/// 格子里的一件东西：`props.json` 的 id、朝向（分朝向的东西）、格内偏移（1/8 格）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ObjectDef {
+    pub id: String,
+    pub at: [i32; 2],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub face: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub off: Option<[i32; 2]>,
+}
+
+/// 挂在 `at` 那格 `side` 边的墙上的东西（美术 `mount-<id>-*`）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MountDef {
+    pub id: String,
+    pub at: [i32; 2],
+    pub side: Side,
+}
+
+/// 一种物件（`props.json` 的一行）：地图字（文字版画它）、挡不挡路。名字在 `prop.<id>.name`。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PropDef {
+    pub id: String,
+    pub glyph: char,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub solid: bool,
 }
 
 /// 地图上的一块地点：从 `at` 到 `to`（含两头）的长方形，带一个地点族的标签。
@@ -239,11 +334,6 @@ pub struct PlaceDef {
     pub tag: Tag,
     pub at: [i32; 2],
     pub to: [i32; 2],
-    /// 画法：墙的样式和地板（美术 `wall-<样式>-*`、`floor-<地板>`），只给网页画图用。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub wall: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub floor: Option<String>,
 }
 
 impl PlaceDef {
@@ -314,6 +404,103 @@ impl SkirmishDef {
             .all()
             .filter(|&i| self.ground(i) == Ground::Entrance)
             .collect()
+    }
+
+    /// 按 `edges` 填边的查表（载入时调一次）。
+    pub fn index_edges(&mut self) {
+        let g = self.grid();
+        let (w, h) = (g.w + 1, g.h + 1);
+        self.edge_ix = vec![(None, None); (w * h) as usize];
+        for e in &self.edges {
+            let [x, y] = e.at;
+            if (0..w).contains(&x) && (0..h).contains(&y) {
+                let slot = &mut self.edge_ix[(y * w + x) as usize];
+                match e.side {
+                    Side::N => slot.0 = Some(e.kind),
+                    Side::W => slot.1 = Some(e.kind),
+                }
+            }
+        }
+    }
+
+    /// 相邻（直的）两格之间那条边上是什么；不相邻或没东西是 `None`。
+    pub fn edge(&self, a: Cell, b: Cell) -> Option<EdgeKind> {
+        if self.edge_ix.is_empty() {
+            return None;
+        }
+        let g = self.grid();
+        let ((ax, ay), (bx, by)) = (g.xy(a), g.xy(b));
+        let w = g.w + 1;
+        let at = |x: i32, y: i32| self.edge_ix.get((y * w + x) as usize).copied();
+        match (bx - ax, by - ay) {
+            (1, 0) => at(bx, by)?.1,
+            (-1, 0) => at(ax, ay)?.1,
+            (0, 1) => at(bx, by)?.0,
+            (0, -1) => at(ax, ay)?.0,
+            _ => None,
+        }
+    }
+
+    /// 第 (x, y) 格的（北边，西边）；x、y 可以到 w、h（最右、最下外面那一格），出界是空的。
+    pub fn edge_at(&self, x: i32, y: i32) -> (Option<EdgeKind>, Option<EdgeKind>) {
+        let g = self.grid();
+        let w = g.w + 1;
+        if x < 0 || y < 0 || x >= w || y > g.h {
+            return (None, None);
+        }
+        self.edge_ix
+            .get((y * w + x) as usize)
+            .copied()
+            .unwrap_or((None, None))
+    }
+
+    /// 人能不能从 `a` 走到相邻的 `b`（只看两格之间的边）。
+    pub fn passable(&self, a: Cell, b: Cell) -> bool {
+        self.edge(a, b).is_none_or(|k| k.passes())
+    }
+
+    /// `a`、`b` 之间那条边挡不挡视线。
+    pub fn hides(&self, a: Cell, b: Cell) -> bool {
+        self.edge(a, b).is_some_and(|k| k.hides())
+    }
+
+    /// 每格属于哪间房：从地图边上的格子出发、不穿过边上任何东西（门也算隔开）走得到的是屋外（0），
+    /// 其余连成一片的一间房记 1、2……（按房里最小的格子编号排）。
+    pub fn rooms(&self) -> Vec<u32> {
+        let g = self.grid();
+        let mut room = vec![u32::MAX; g.tiles() as usize];
+        let fill = |start: Cell, id: u32, room: &mut Vec<u32>| {
+            let mut stack = vec![start];
+            room[start as usize] = id;
+            while let Some(c) = stack.pop() {
+                for n in g.neighbors(c) {
+                    if room[n as usize] == u32::MAX && self.edge(c, n).is_none() {
+                        room[n as usize] = id;
+                        stack.push(n);
+                    }
+                }
+            }
+        };
+        for c in g.all() {
+            let (x, y) = g.xy(c);
+            if (x == 0 || y == 0 || x == g.w - 1 || y == g.h - 1) && room[c as usize] == u32::MAX {
+                fill(c, 0, &mut room);
+            }
+        }
+        let mut next = 1;
+        for c in g.all() {
+            if room[c as usize] == u32::MAX {
+                fill(c, next, &mut room);
+                next += 1;
+            }
+        }
+        room
+    }
+
+    /// 第 `c` 格的物件。
+    pub fn object(&self, c: Cell) -> Option<&ObjectDef> {
+        let (x, y) = self.grid().xy(c);
+        self.objects.iter().find(|o| o.at == [x, y])
     }
 
     /// 带 `tag` 的地点里能站人的格子（不是墙），按地点的先后、再按格子编号。`within` 给了一格时

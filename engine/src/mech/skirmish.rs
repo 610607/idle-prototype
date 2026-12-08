@@ -695,10 +695,32 @@ pub fn group_reach(state: &GameState, map: &SkirmishDef, sk: &Skirmish, k: usize
     }
 }
 
-/// 从 `a` 到 `b` 的直线上（不算两头）没有墙和路障挡着（`rules::space::sight`，两头换过来一样）。
+/// 从 `a` 到 `b` 的直线上（不算两头）没有墙和路障挡着，经过的格子边上也没有墙、窗、门
+/// （`rules::space::sight`，两头换过来一样）。
 pub fn clear_line(map: &SkirmishDef, sk: &Skirmish, a: Cell, b: Cell) -> bool {
-    let walls = sight::Walls(|c: Cell| map.ground(c) == Ground::Wall || barred(sk, c));
-    sight::clear(map.grid(), a, b, &walls)
+    struct Sight<'a> {
+        map: &'a SkirmishDef,
+        sk: &'a Skirmish,
+    }
+    impl sight::Opaque for Sight<'_> {
+        fn blocks(&self, c: Cell) -> bool {
+            self.map.ground(c) == Ground::Wall || barred(self.sk, c)
+        }
+        fn between(&self, a: Cell, b: Cell) -> bool {
+            self.map.hides(a, b)
+        }
+    }
+    sight::clear(map.grid(), a, b, &Sight { map, sk })
+}
+
+/// 两格挨着：上下左右相邻，中间那条边过得去（隔着墙不算挨着）。
+pub fn touch(map: &SkirmishDef, a: Cell, b: Cell) -> bool {
+    map.grid().manhattan(a, b) == 1 && map.passable(a, b)
+}
+
+/// 同一格或者挨着（[`touch`]）。
+fn near1(map: &SkirmishDef, a: Cell, b: Cell) -> bool {
+    a == b || touch(map, a, b)
 }
 
 /// 射得到小队站的 `cell` 的敌对组（有远程、在射程里、中间没墙挡），按（距离、写的先后）。
@@ -750,13 +772,12 @@ fn closing(map: &SkirmishDef, sk: &Skirmish, at: Cell, k: usize) -> u8 {
     // 隔着墙走过来要几步（`rules::space::breadth`；小队站的格子走不进）。
     let floor = Floor::new(g, Steps::Four, |c| {
         (map.ground(c) != Ground::Wall && !barred(sk, c) && c != at).then_some(1)
-    });
-    let steps = if g.manhattan(from, at) <= 1 {
+    })
+    .with_edges(|a, b| map.passable(a, b));
+    let steps = if near1(map, from, at) {
         Some(0)
     } else {
-        let (tree, hit) = space::breadth(&floor, from as usize, |v, _| {
-            g.manhattan(v as Cell, at) <= 1
-        });
+        let (tree, hit) = space::breadth(&floor, from as usize, |v, _| near1(map, v as Cell, at));
         hit.and_then(|v| tree.depth(v)).map(|d| d as usize)
     };
     let Some(d) = steps else { return max };
@@ -1070,7 +1091,7 @@ fn engaged_by(
                 continue;
             }
             if let (Some(ca), Some(cb)) = (ca, at(b)) {
-                if g.manhattan(ca, cb) == 1 {
+                if touch(map, ca, cb) {
                     near.push((g.manhattan(cell, cb), b as u16));
                 }
             }
@@ -1085,7 +1106,7 @@ fn engaged_by(
 fn floorplan<'a>(
     map: &'a SkirmishDef,
     sk: &'a Skirmish,
-) -> Floor<impl Fn(Cell) -> Option<u32> + 'a> {
+) -> Floor<impl Fn(Cell) -> Option<u32> + 'a, impl Fn(Cell, Cell) -> bool + 'a> {
     Floor::new(map.grid(), Steps::Four, move |v| {
         if map.ground(v) == Ground::Wall || barred(sk, v) {
             return None;
@@ -1093,6 +1114,7 @@ fn floorplan<'a>(
         let stood = (0..map.groups.len()).any(|k| sk.alive(k) && group_at(map, sk, k) == Some(v));
         (!stood).then_some(1)
     })
+    .with_edges(move |a, b| map.passable(a, b))
 }
 
 /// 逐步走：走进一格，挨着敌人就打一仗并停下。
@@ -1246,13 +1268,12 @@ fn groups_act(
             fresh |= act_once(map, sk, &lit, k, party);
         }
     }
-    let g = map.grid();
     for a in 0..n {
         for b in a + 1..n {
             if sk.alive(a)
                 && sk.alive(b)
                 && crate::mech::sides::feud(sk.faction(a), sk.faction(b))
-                && g.manhattan(sk.pos(a), sk.pos(b)) == 1
+                && touch(map, sk.pos(a), sk.pos(b))
             {
                 brawl(state, map, sk, a, b);
             }
@@ -1527,7 +1548,6 @@ fn mingle(map: &SkirmishDef, sk: &mut Skirmish) {
     }
     tick_timers(map, sk);
     let n = map.groups.len();
-    let g = map.grid();
     // 只看至少一边变了的那几对：两边都没变的，结果和上次看它时一样（没碰上新的，也没有新事可说）。
     // 这一轮里变了的记进下一轮，也让这一轮后面的对子看它。
     let hot: Option<Vec<u32>> = sk
@@ -1547,7 +1567,7 @@ fn mingle(map: &SkirmishDef, sk: &mut Skirmish) {
             if !(now(sk, x) || now(sk, y))
                 || !sk.alive(x)
                 || !sk.alive(y)
-                || g.manhattan(sk.pos(x), sk.pos(y)) != 1
+                || !touch(map, sk.pos(x), sk.pos(y))
                 || crate::mech::sides::between(sk.faction(x), sk.faction(y)) == Stance::Hostile
             {
                 continue;
@@ -2141,11 +2161,11 @@ fn act_once(
         // 怕光的站在亮处：先往最近的暗格退一格。
         Some((Motive::Lightfear, _)) => first_step(map, sk, lit, k, |c| !lit(c)),
         Some((Motive::Decoy, decoys)) => {
-            if decoys.iter().any(|&c| g.manhattan(here, c) <= 1) {
+            if decoys.iter().any(|&c| near1(map, here, c)) {
                 None
             } else {
                 first_step(map, sk, lit, k, |c| {
-                    decoys.iter().any(|&p| g.manhattan(c, p) <= 1)
+                    decoys.iter().any(|&p| near1(map, c, p))
                 })
             }
         }
@@ -2156,35 +2176,31 @@ fn act_once(
         },
         Some((Motive::Chase, _)) => match party {
             Some(party) if d > 1 => {
-                step_toward(map, sk, lit, k, |c| g.manhattan(c, party) == 1, Some(party))
+                step_toward(map, sk, lit, k, |c| touch(map, c, party), Some(party))
             }
             _ => None,
         },
         Some((Motive::Heard, at)) => {
             let x = at[0];
-            if g.manhattan(here, x) <= 1 {
+            if near1(map, here, x) {
                 sk.crew.heard.set(Row(k as u32), None);
                 None
             } else {
-                first_step(map, sk, lit, k, |c| g.manhattan(c, x) <= 1)
+                first_step(map, sk, lit, k, |c| near1(map, c, x))
             }
         }
         Some((Motive::Curious, goals)) => {
-            if goals.iter().any(|&c| g.manhattan(here, c) <= 1) {
+            if goals.iter().any(|&c| near1(map, here, c)) {
                 None
             } else {
-                first_step(map, sk, lit, k, |c| {
-                    goals.iter().any(|&p| g.manhattan(c, p) <= 1)
-                })
+                first_step(map, sk, lit, k, |c| goals.iter().any(|&p| near1(map, c, p)))
             }
         }
         Some((Motive::Seek, goals)) => {
-            if goals.iter().any(|&c| g.manhattan(here, c) == 1) {
+            if goals.iter().any(|&c| touch(map, here, c)) {
                 None
             } else {
-                first_step(map, sk, lit, k, |c| {
-                    goals.iter().any(|&p| g.manhattan(c, p) == 1)
-                })
+                first_step(map, sk, lit, k, |c| goals.iter().any(|&p| touch(map, c, p)))
             }
         }
         // 日程：没到就往那块地点走，到了在里面走动（同闲逛的挑法，不出这块）。
@@ -2194,6 +2210,7 @@ fn act_once(
                     .neighbors(here)
                     .filter(|&c| {
                         goals.contains(&c)
+                            && map.passable(here, c)
                             && !barred(sk, c)
                             && sk.at != Some(c)
                             && !(0..n).any(|j| j != k && sk.alive(j) && sk.pos(j) == c)
@@ -2212,6 +2229,7 @@ fn act_once(
                         .neighbors(here)
                         .filter(|&c| {
                             map.ground(c) != Ground::Wall
+                                && map.passable(here, c)
                                 && !barred(sk, c)
                                 && sk.at != Some(c)
                                 && !(0..n).any(|j| j != k && sk.alive(j) && sk.pos(j) == c)
@@ -2230,12 +2248,10 @@ fn act_once(
                         })
                         .map(|j| sk.pos(j))
                         .collect();
-                    if prey.iter().any(|&c| g.manhattan(here, c) == 1) {
+                    if prey.iter().any(|&c| touch(map, here, c)) {
                         None
                     } else {
-                        first_step(map, sk, lit, k, |c| {
-                            prey.iter().any(|&p| g.manhattan(c, p) == 1)
-                        })
+                        first_step(map, sk, lit, k, |c| prey.iter().any(|&p| touch(map, c, p)))
                     }
                 }
                 Act::Lightseek => {
@@ -2255,12 +2271,10 @@ fn act_once(
                         })
                         .map(|j| sk.pos(j))
                         .collect();
-                    if kin.is_empty() || kin.iter().any(|&c| g.manhattan(here, c) == 1) {
+                    if kin.is_empty() || kin.iter().any(|&c| touch(map, here, c)) {
                         None
                     } else {
-                        first_step(map, sk, lit, k, |c| {
-                            kin.iter().any(|&p| g.manhattan(c, p) == 1)
-                        })
+                        first_step(map, sk, lit, k, |c| kin.iter().any(|&p| touch(map, c, p)))
                     }
                 }
                 Act::Patrol => {
@@ -2324,7 +2338,8 @@ fn noise(map: &SkirmishDef, sk: &mut Skirmish, at: Cell, except: &[u16]) {
     let far = map.groups.iter().map(|grp| grp.alert).max().unwrap_or(0) + reach;
     let air = Floor::new(g, Steps::Four, |c| {
         (map.ground(c) != Ground::Wall && !barred(sk, c)).then_some(1)
-    });
+    })
+    .with_edges(|a, b| map.passable(a, b));
     let mut heard_at = vec![None; g.tiles()];
     for (c, d) in space::reach(&air, &[at as usize], far.max(0) as u32) {
         heard_at[c] = Some(d as i32);
@@ -2450,7 +2465,8 @@ fn step_toward(
             || (0..map.groups.len()).any(|j| j != k && sk.alive(j) && sk.pos(j) == c)
             || (fear && lit(c))
     };
-    let floor = Floor::new(g, Steps::Four, |c| (!blocked(c)).then_some(1));
+    let floor = Floor::new(g, Steps::Four, |c| (!blocked(c)).then_some(1))
+        .with_edges(|a, b| map.passable(a, b));
     // 走不到时退而求其次的那一格：（离 `toward` 多远，第几层，格子编号）最小的。
     let mut best: Option<(i32, u32, Cell)> = toward.map(|t| (g.manhattan(from, t), 0, from));
     let (tree, hit) = space::breadth(&floor, from as usize, |v, depth| {
@@ -2890,7 +2906,7 @@ pub fn approach(map: &SkirmishDef, sk: &Skirmish, group: usize) -> Option<(Cell,
     }
     let c = group_at(map, sk, group)?;
     let mut best: Option<(usize, Cell)> = None;
-    for n in map.grid().neighbors(c) {
+    for n in map.grid().neighbors(c).filter(|&n| map.passable(n, c)) {
         let Ok(path) = path_to(map, sk, n) else {
             continue;
         };
