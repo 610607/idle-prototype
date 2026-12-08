@@ -182,9 +182,6 @@ pub struct MedLineSpec {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Patch {
-    /// 组织经验（跨轮的，决定组织等级）。场景里在开局之前生效，所以开局的小队数、开局加成照算。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub org_exp: Option<i64>,
     /// 已经收束过几轮。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cycles: Option<u32>,

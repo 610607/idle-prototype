@@ -56,11 +56,9 @@
     },
     { "id": "dial", "gates": ["dial"], "when": "never" },
     { "id": "arsenal", "gates": ["armory"], "when": "never" },
-    { "id": "tasks", "gates": ["tasks"], "when": "never" },
     { "id": "retire", "gates": ["retire"], "when": "never" },
     { "id": "layout", "gates": ["layout"], "when": "never" },
-    { "id": "craft", "gates": ["craft"], "when": "never" },
-    { "id": "collapse", "gates": ["score", "org_level"], "when": "never" }
+    { "id": "craft", "gates": ["craft"], "when": "never" }
   ],
   "ungated_facilities": [],
   "profiles": {

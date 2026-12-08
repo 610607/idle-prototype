@@ -221,7 +221,6 @@ fn main() {
                     .unwrap_or_else(|err| fail(t!("cli.run.bad_map", map = m, err = err))),
                 None => textui::new_game(seed),
             };
-            textui::claim_tasks(&mut e);
             save(&e, &path);
             let since = e.state.time - 1;
             show(&mut e, since, &opts);
@@ -333,11 +332,6 @@ fn main() {
             } else {
                 (total / 3600, total % 3600)
             };
-            let claimed = textui::claim_tasks(&mut e);
-            if !claimed.is_empty() {
-                let tasks = claimed.join(&t!("cli.sep.list"));
-                println!("{}", t!("cli.run.tasks_claimed", tasks = tasks));
-            }
             save(&e, &path);
             let sum = textui::summary(&mut e);
             log(

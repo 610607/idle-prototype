@@ -1379,15 +1379,6 @@ fn more_terms(state: &GameState) -> Vec<Term> {
             x.desc.clone(),
         ));
     }
-    for x in &c.tasks {
-        v.push(plain_term(
-            RefKind::Task,
-            &x.id,
-            x.name.clone(),
-            String::new(),
-            x.desc.clone(),
-        ));
-    }
     for x in &c.armory {
         v.push(plain_term(
             RefKind::Armory,

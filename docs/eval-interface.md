@@ -85,7 +85,7 @@ visits.jsonl 的一行：
   "actions": [{"id": "a1b2c3", "cmd": {"cmd": "sortie", "squad": 4, "anchors": [97], "repeat": true}, "ok": true, "err": null}],
   "feel": {"label": "delight", "text": "废材终于有了产出"},
   "scores": null,
-  "summary": {"owned": 3, "ring": 1, "score": 12}
+  "summary": {"owned": 3, "ring": 1}
 }
 ```
 

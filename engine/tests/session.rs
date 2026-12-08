@@ -185,10 +185,7 @@ fn mock_player_plays_a_week_and_the_journal_replays() {
         .flat_map(|v| v["actions"].as_array().unwrap().iter())
         .filter(|a| a["ok"] == true)
         .count();
-    assert!(
-        journal.len() >= picks,
-        "picks and claimed tasks are all journaled"
-    );
+    assert!(journal.len() >= picks, "picks are all journaled");
     let mut e = session::replay(m.seed, &journal, fin.t).unwrap();
     let save = e.save();
     assert_eq!(session::save_digest(&save), fin.save_sha);
@@ -198,7 +195,7 @@ fn mock_player_plays_a_week_and_the_journal_replays() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// A session starts exactly where `textui::new_game` (plus claimed tasks) does, and its journal
+/// A session starts exactly where `textui::new_game` does, and its journal
 /// starts with the setup commands, so a replay needs nothing but the seed.
 #[test]
 fn session_start_matches_new_game() {
@@ -212,9 +209,8 @@ fn session_start_matches_new_game() {
     // 世界地图开局自动化还没解锁，开局设置不下命令。
     assert!(journal
         .iter()
-        .all(|x| x.t == 0 && matches!(x.cmd, Command::SetRule { .. } | Command::ClaimTask { .. })));
-    let mut plain = textui::new_game(3);
-    textui::claim_tasks(&mut plain);
+        .all(|x| x.t == 0 && matches!(x.cmd, Command::SetRule { .. })));
+    let plain = textui::new_game(3);
     assert_eq!(
         session::replay(3, &journal, 0).unwrap().save(),
         plain.save()

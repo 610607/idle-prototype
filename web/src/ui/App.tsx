@@ -26,7 +26,7 @@ type Lower = Exclude<WorkTab, 'squads' | 'roster'>;
 /** One operative is already on the squad card; the roster joins the squads' sheet with a second. */
 const rosterShown = (v: View) => v.operatives.length > 1 || !!v.inventory;
 // 界面结构 N1（设计者 12-06，#335）：底栏 地图·队伍·营造·研究·出门。总部拆开：部门（id 仍是 'hq'：
-// 部门、接下来能解锁、组织等级、规章）并进营造；研究单独一个键；出门是任务板。
+// 部门、接下来能解锁、规章）并进营造；研究单独一个键；出门是任务板。
 const outShown = (v: View) => v.phase === 'active' && !!v.missions && shows(v, 'missions');
 const LOWER: { id: Lower; name: string; icon: string; shown: (v: View) => boolean }[] = [
   { id: 'build', name: t('app.tab.build'), icon: 'housing', shown: (v) => !!v.facilities },
@@ -366,8 +366,8 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
       return r.affordable && r.left ? <Badge tone="ink">!</Badge> : null;
     }
     if (x === 'hq' && view.phase === 'active') {
-      // A department to found, a task to hand in, or a breakthrough the player can pay for.
-      if (view.departments.some((d) => d.can_found) || view.tasks?.open.some((k) => k.done) || view.armory?.some((a) => a.next === 'breakthrough' && a.affordable))
+      // A department to found, or a breakthrough the player can pay for.
+      if (view.departments.some((d) => d.can_found) || view.armory?.some((a) => a.next === 'breakthrough' && a.affordable))
         return <Badge tone="hazard">!</Badge>;
     }
     return null;

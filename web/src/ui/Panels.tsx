@@ -3,7 +3,7 @@ import { t, tn } from '../i18n';
 import { Icon } from '../icons';
 import type { ArmoryView, OpView, PendingView } from '../types';
 import { resWith } from '../resources';
-import { Bar, Cost, fmtAgo, fmtIn, Rarity, Section, shows, softDisabled, TagIO, useCtx } from './common';
+import { Bar, Cost, fmtAgo, fmtIn, Rarity, Section, softDisabled, TagIO, useCtx } from './common';
 import { cardRef, opRef, RefChip, resRef, Said, useGlossary } from './Term';
 import { HomeErrands } from './Errands';
 import { Button, Chip, Empty, ListButton } from './kit';
@@ -14,41 +14,6 @@ export const PENDING_ICON: Record<string, string> = {
   research: 'trait-book',
   equip: 'equip',
 };
-
-/** 见习任务。`undone`：只列还没做完的（挂机下拉里，做完能领的已经在上面一条条列着）。 */
-export function Apprentice({ undone }: { undone?: boolean }) {
-  const { view, run } = useCtx();
-  const g = useGlossary();
-  const tasks = view.tasks;
-  const list = tasks?.open.filter((x) => !undone || !x.done) ?? [];
-  if (!tasks || !list.length) return null;
-  return (
-    <Section title={t('panels.tasks.title')} icon="check" tone="hazard" hint={`${tasks.claimed}/${tasks.total}`}>
-      <div className="stack" style={{ gap: 6 }}>
-        {list.map((x) => (
-          <div key={x.id} className={'task-item' + (x.done ? ' done' : '')}>
-            <div className="row wrap" style={{ gap: 6 }}>
-              <Chip>{x.group}</Chip>
-              <RefChip r={x.ref ?? cardRef(g, `task.${x.id}`, view)} />
-              <span className="grow" />
-              <Cost cost={x.reward} />
-              {x.done ? (
-                <Button variant="primary" small onClick={() => run({ cmd: 'claim_task', task: x.id }, t('panels.tasks.claimed', { name: x.ref.name }))}>
-                  {t('panels.tasks.claim')}
-                </Button>
-              ) : null}
-            </div>
-            {!x.done ? (
-              <div className="small muted">
-                <Said text={x.desc} segs={x.desc_segs} />
-              </div>
-            ) : null}
-          </div>
-        ))}
-      </div>
-    </Section>
-  );
-}
 
 export const NOW_ORDER: PendingView['kind'][] = ['claim', 'research', 'equip', 'map'];
 const NOW_PER_KIND = 2;
@@ -91,13 +56,6 @@ export function NowRow() {
         <Icon id="org" size={16} />
         <span className="ellipsis">{tn('now.found', { name: <RefChip r={d.ref ?? cardRef(g, `department.${d.id}`, view)} /> })}</span>
         <Cost cost={d.cost} have={view.resources} />
-      </button>,
-    );
-  for (const x of view.tasks?.open.filter((x) => x.done) ?? [])
-    chips.push(
-      <button key={'t' + x.id} className="now-chip act go" onClick={() => run({ cmd: 'claim_task', task: x.id }, t('panels.tasks.claimed', { name: x.ref.name }))}>
-        <Icon id="check" size={16} />
-        <span className="ellipsis">{tn('now.task', { name: <RefChip r={x.ref ?? cardRef(g, `task.${x.id}`, view)} /> })}</span>
       </button>,
     );
   // 家的出门（#259、#260）：在做的任务、信箱里等领取的。
@@ -382,7 +340,7 @@ export function HQPanel() {
   const g = useGlossary();
   const org = view.org;
   // 营造·部门：部门、接下来能解锁、组织、规章（界面结构 N1，#335；原来的总部页）。特殊人物在队伍·招募，
-  // 封存和军械在队伍·装备，见习任务在挂机下拉，本轮信息、记录、存档在 ⋯ 菜单，任务板在出门。
+  // 封存和军械在队伍·装备，本轮信息、记录、存档在 ⋯ 菜单，任务板在出门。
   return (
     <>
       {view.phase === 'active' ? (
@@ -390,19 +348,6 @@ export function HQPanel() {
       ) : null}
       <div className="split">
         <div className="col">
-          {shows(view, 'org_level') ? (
-            <Section title={t('panels.org.title', { level: org.level })} icon="org" tone="hazard" hint={org.next ? `${org.exp}/${org.next}` : `${org.exp}`}>
-              {org.next ? <Bar value={org.exp} max={org.next} /> : null}
-              <div className="stack" style={{ gap: 2, marginTop: 8 }}>
-                {(org.perks ?? []).map((p) => (
-                  <div key={p.level + p.text} className={'small ' + (p.unlocked ? '' : 'faint')}>
-                    {p.unlocked ? '✓' : '·'} Lv.{p.level} <Said text={p.text} />
-                  </div>
-                ))}
-              </div>
-            </Section>
-          ) : null}
-
           {org.rules ? (
             <Section title={t('panels.rules.title')} icon="rules" hint={t('panels.rules.hint')}>
               <div className="stack" style={{ gap: 6 }}>
@@ -443,38 +388,6 @@ export function SealedSection() {
               <Button variant="ghost" small onClick={() => run({ cmd: 'seal', item: it.id, on: false })}>
                 {t('panels.sealed.unseal')}
               </Button>
-            </div>
-          ))}
-        </Section>
-      ) : null}
-    </>
-  );
-}
-
-/** 往轮记录（⋯ 菜单）。 */
-export function HistorySection() {
-  const { view } = useCtx();
-  const g = useGlossary();
-  const org = view.org;
-  return (
-    <>
-      {org.history.length ? (
-        <Section title={t('panels.history.title')} icon="report">
-          {org.earlier ? (
-            <div className="row small">
-              <span className="grow">{t('panels.history.earlier', { n: org.earlier.cycles, best: org.earlier.best_exp })}</span>
-              <span className="num">+{org.earlier.exp}</span>
-            </div>
-          ) : null}
-          {org.history.map((h) => (
-            <div key={h.number} className="row small">
-              <span className="grow">
-                {tn('panels.history.cycle', {
-                  n: h.number,
-                  modifier: <RefChip r={h.modifier_ref ?? cardRef(g, `modifier.${h.modifier}`, view)} />,
-                })}
-              </span>
-              <span className="num">+{h.exp}</span>
             </div>
           ))}
         </Section>

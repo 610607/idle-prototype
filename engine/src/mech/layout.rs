@@ -1,7 +1,6 @@
 //! 重摆（阶段 5a，docs/design-v2-city.md“建筑是物品”）：建筑造一次就一直拥有。两格之间对调
 //! （`MoveBuilding`）、收进库房（`StoreBuilding`）、从库房摆回地上（`PlaceBuilding`），都不
-//! 花钱。告急的格子上的建筑不能挪、不能收。收在库房里的建筑不产出，只按 `score.stored_bp`
-//! 的比例计分（`mech::score`）。
+//! 花钱。告急的格子上的建筑不能挪、不能收。收在库房里的建筑不产出。
 
 use crate::data::board;
 use crate::data::{content, hooks, Resources};
@@ -378,7 +377,6 @@ pub fn build(state: &mut GameState, tile: Cell, facility: Option<&str>) -> ActRe
 mod tests {
     use super::*;
     use crate::data::balance;
-    use crate::mech::score;
     use crate::mech::sim;
     use crate::mech::{commands::apply, intent::Command};
 
@@ -403,14 +401,6 @@ mod tests {
         }
         s.cycle.build(mine[0], "scrapyard");
         (s, mine[0], mine[1])
-    }
-
-    fn facilities(s: &GameState) -> i64 {
-        score::breakdown(s)
-            .into_iter()
-            .find(|i| i.id == "facilities")
-            .unwrap()
-            .value
     }
 
     #[test]
@@ -455,18 +445,12 @@ mod tests {
     }
 
     #[test]
-    fn a_stored_building_scores_a_fifth_and_comes_back_for_free() {
+    fn a_stored_building_comes_back_for_free() {
         let (mut s, a, b) = started();
-        let w = &balance().score;
-        let before = facilities(&s);
         let had = s.cycle.resources.clone();
         apply(&mut s, &Command::StoreBuilding { tile: a }).unwrap();
         assert!(s.cycle.is_housing(a));
         assert_eq!(s.cycle.depot().count(), 1);
-        assert_eq!(
-            before - facilities(&s),
-            w.facility - w.facility * w.stored_bp / 10_000
-        );
         let back = Command::PlaceBuilding {
             tile: b,
             facility: "scrapyard".into(),
@@ -474,7 +458,6 @@ mod tests {
         apply(&mut s, &back).unwrap();
         assert_eq!(s.cycle.facility_on(b), Some("scrapyard"));
         assert_eq!(s.cycle.depot().count(), 0);
-        assert_eq!(facilities(&s), before);
         assert_eq!(s.cycle.resources, had, "rearranging is free");
         // Nothing of that kind left in the depot.
         let again = Command::PlaceBuilding {

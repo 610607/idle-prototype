@@ -66,7 +66,7 @@ JSON 里写了没有的时机、条件或动词，或者动词的参数多了、
 
 **经济数复用**（#215 第 3 步）。`economy::calc` 只读局面里的一小部分：地图、每格的标签、地形、地块、裂隙档位和在用的建筑（等级、钉子），驻守者的特质和装备。`economy::reads` 把这个读集原样写成字节，和最近两次的读集逐字节相同就直接给出上次的结果（不是摘要，不会撞）。伤势、在路上的小队、资源这些一直在变、经济数又不读的东西不在读集里，复用才有得省（一局评估里约八成的调用是重算上一次）。读集漏没漏由 `economy::verify_memo` 核对：打开后每次复用都重算一遍对照，不同就报错；`eval golden`、`eval tutorial --check` 和 `tests/invariants.rs` 开着它跑。改 `economy::work_out`（或它调用的反应表、建筑升级）让它多读了什么，要同时补进 `reads`。
 
-**条件式**（R5；写法在数据层的通用部分 `data::grammar::cond`，这个游戏的量在 `data::condition`）。句式的条件、解锁、部门、固定地图的编排和结局、新手任务、特别队员的出现都写成同一种条件式：`"always"`/`"never"`，组合 `all`/`any`/`not`，读一个量（`{"read": "tiles_owned", "at_least": 4}`，量的清单是 `data::condition::Qty`），某种事件这一轮发生过几次（`{"count": "dispatched", "at_least": 5}`，由事件总线记），眼前这件事（战斗里：`{"event": {"tag": "shock"}}`）。地图上的量在 `mech/measure.rs` 读（经规则层的 `rules::cond`），战斗里的在 `mech/battle/effects.rs` 读；句式的条件读入时翻一次，认得出的写法走战斗里的快速路径（`sentence::Check`）。写法和量的清单见 [unlocks.md](unlocks.md)“条件”和 [design-v2-decouple.md](design-v2-decouple.md)“R5 记录”。
+**条件式**（R5；写法在数据层的通用部分 `data::grammar::cond`，这个游戏的量在 `data::condition`）。句式的条件、解锁、部门、固定地图的编排和结局、特别队员的出现都写成同一种条件式：`"always"`/`"never"`，组合 `all`/`any`/`not`，读一个量（`{"read": "tiles_owned", "at_least": 4}`，量的清单是 `data::condition::Qty`），某种事件这一轮发生过几次（`{"count": "dispatched", "at_least": 5}`，由事件总线记），眼前这件事（战斗里：`{"event": {"tag": "shock"}}`）。地图上的量在 `mech/measure.rs` 读（经规则层的 `rules::cond`），战斗里的在 `mech/battle/effects.rs` 读；句式的条件读入时翻一次，认得出的写法走战斗里的快速路径（`sentence::Check`）。写法和量的清单见 [unlocks.md](unlocks.md)“条件”和 [design-v2-decouple.md](design-v2-decouple.md)“R5 记录”。
 
 ## 各层的边界
 
@@ -162,12 +162,12 @@ JSON 里写了没有的时机、条件或动词，或者动词的参数多了、
 | # | 组 | 文件 | 放什么 |
 |---|---|---|---|
 | 0 | 局面 | `state` `query` `pace` `report` `intent` `wiring` | 存档里的全部类型、读写入口、这一局的节奏、战报类型、命令 `Command`、登记用的类型（`ActResult`、`Frame`、`Beat`、`Rule`、`CommandFn`） |
-| 1 | 游戏件 | `attrs` `battle` `effects` `operative` `armory` `cost` `pressure` `score` `world` `reactions` `mapgen` `timed` `stash` `bus` `listen` `verbs` | 不认识任何“系统”的规则件：属性、战斗、队员、价格、难度、领地查询、计分、地图生成、每隔多久、装备、事件分发、动词 |
+| 1 | 游戏件 | `attrs` `battle` `effects` `operative` `armory` `cost` `pressure` `world` `reactions` `mapgen` `timed` `stash` `bus` `listen` `verbs` | 不认识任何“系统”的规则件：属性、战斗、队员、价格、难度、领地查询、地图生成、每隔多久、装备、事件分发、动词 |
 | 2 | 城市 | `economy` `layout` | 经营：产出、民兵、建筑摆放和升级 |
 | 3 | 战斗支撑 | `medic` `doctrine` `routine` | 血量和医疗、条令、本局套路（只读） |
 | 4 | 战场 | `field` `defense` | 一场战斗的输入怎么拼、守城和敌袭 |
 | 5 | 出征 | `party` | 一队人进格子战斗：入场（伤、标签、装备）、打完写回 |
-| 6 | 进度 | `measure` `unlocks` `tasks` `script` `specials` | 地图上的量、解锁、新手任务、固定地图的编排、特别队员 |
+| 6 | 进度 | `measure` `unlocks` `script` `specials` | 地图上的量、解锁、固定地图的编排、特别队员 |
 | 7 | 操作 | `territory` `roster` `squads` | 跨系统的玩家操作：领地、人员、小队 |
 | 8 | 预测 | `preview` `impact` | 在局面副本上试一遍：占格以后、守军候选、研究候选的影响 |
 | 9 | 编排 | `sim` `commands` `registry` `outlook` | 开局和换轮、时钟、命令分发、登记表、试运行 |

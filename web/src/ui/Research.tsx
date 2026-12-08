@@ -228,7 +228,7 @@ function Held() {
 }
 
 export function Archive() {
-  const { game, view, run } = useCtx();
+  const { view, run } = useCtx();
   const g = useGlossary();
   const r = view.research;
   if (!r) return null;
@@ -236,11 +236,7 @@ export function Archive() {
   return (
     <Section title={t('research.archive.title')} icon="seal" tone="rift" hint={t('research.archive.hint', { n: r.archive.length, slots: r.archive_slots, have: r.library.length, total: r.total })}>
       {r.library.length === 0 ? (
-        <Empty>
-          {t('research.archive.empty', {
-            levels: game.balance.org_perks.archive.map((n) => t('research.archive.level', { n })).join(t('research.archive.level_sep')),
-          })}
-        </Empty>
+        <Empty>{t('research.archive.empty')}</Empty>
       ) : (
         <div className="small muted" style={{ marginBottom: 6 }}>
           {t('research.archive.note')}

@@ -115,12 +115,7 @@ pub fn facility_open(state: &GameState, id: &str) -> bool {
 /// Phase and unlock gates shared by command execution and sortie previews.
 pub(super) fn available(state: &GameState, cmd: &Command) -> Result<(), String> {
     let active = state.cycle.phase == Phase::Active;
-    if !active
-        && !matches!(
-            cmd,
-            Command::SetRule { .. } | Command::Archive { .. } | Command::ClaimTask { .. }
-        )
-    {
+    if !active && !matches!(cmd, Command::SetRule { .. } | Command::Archive { .. }) {
         return Err(t!("err.choose_map_first"));
     }
     check(state, cmd)

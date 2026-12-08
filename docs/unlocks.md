@@ -30,7 +30,7 @@
 
 ### 条件（条件式）
 
-R5 起开放条件是通用的条件式（`data::condition`，见 [design-v2-decouple.md](design-v2-decouple.md)“R5 记录”）：部门、固定地图的编排和结局、新手任务、特别队员的出现都用同一种写法。条件式是一个词（`"always"`、`"never"`）、一个组合（`{"all": […]}`、`{"any": […]}`、`{"not": …}`），或者底下的一项：
+R5 起开放条件是通用的条件式（`data::condition`，见 [design-v2-decouple.md](design-v2-decouple.md)“R5 记录”）：部门、固定地图的编排和结局、特别队员的出现都用同一种写法。条件式是一个词（`"always"`、`"never"`）、一个组合（`{"all": […]}`、`{"any": […]}`、`{"not": …}`），或者底下的一项：
 
 - **读一个量**：`{"read": "<量>", 参数…, "at_least": n}`，比法是 `at_least`、`at_most`、`below`、`above` 里的一个。量的清单是 `data::condition::Qty`，地图上怎么读在 `mech/measure.rs`。
 - **某种事件这一轮发生过几次**：`{"count": "<事件>", "at_least": n}`。事件是 `data::event::EventKind` 里地图上的那几种；有条件数它的事件，事件总线（`mech/bus.rs`）把次数记在 `Cycle::done`，每一轮清零，有没有解锁状态都记（部门的条件要读）。
@@ -93,16 +93,14 @@ R5 起开放条件是通用的条件式（`data::condition`，见 [design-v2-dec
 | `garrison` | 驻扎 | 哨所、路障、瞭望塔、路灯、接地网 | never |
 | `dial` | 异界调节 | | never |
 | `arsenal` | 军械 | | never |
-| `tasks` | 新手任务 | | never |
 | `retire` | 退役、锁定、封存 | | never |
 | `layout` | 调整布局（`layout`：`move_building`、`store_building`、`place_building`、`auto_layout`、`pin_building`） | | never（规划部门授予；第三章加。以前挪、收、摆回跟着 `build`） |
-| `collapse` | 局面块“本轮成果”（`score`）、“组织等级”（`org_level`：局面数据的 `org.perks`，文字版的“组织：Lv.”一行）；结束本轮的命令随随机地图删了（#453） | | never |
 
 成立部门（`found_department`）不归任何命令组，永远能用；成立部门由每个部门自己的 `shown_after` 管。
 
 ### 只是局面块的命令组
 
-S7 起 `System` 里有四项不管任何命令，只管局面数据里的一块：`threat`（威胁读数、敌袭预报）、`score`（本轮成果）、`power`（电力）、`org_level`（组织等级和各级加成）。第二章加了第五项 `codex`（反应图鉴）：研究块（`research`）在 `research` 或 `codex` 开着时都写进局面数据；只开了 `codex` 时文字版只打印已有条令和图鉴，网页的研究页只画图鉴，研究的命令照样被拒。没开时这几块整个不写进局面数据（`Gated`），文字版不打印那几行，网页不画；“领地”一行在没有威胁块时只写有几格。仓库上限没有自己的解锁：有解锁状态的局里，库存到一半才显示上限那一行。
+S7 起 `System` 里有几项不管任何命令，只管局面数据里的一块：现在剩 `power`（电力）。本轮成果（`score`）和组织等级（`org_level`）随 #453 删了（新手任务 `tasks` 也是）。第二章加了一项 `codex`（反应图鉴）：研究块（`research`）在 `research` 或 `codex` 开着时都写进局面数据；只开了 `codex` 时文字版只打印已有条令和图鉴，网页的研究页只画图鉴，研究的命令照样被拒。没开时这几块整个不写进局面数据（`Gated`），文字版不打印那几行，网页不画；“领地”一行在没有威胁块时只写有几格。仓库上限没有自己的解锁：有解锁状态的局里，库存到一半才显示上限那一行。
 
 ## 编排好的赠送和提示（固定地图，S7）
 
@@ -255,9 +253,9 @@ S7 起 `System` 里有四项不管任何命令，只管局面数据里的一块�
 - **开局**：`sim::new_game_with(seed, now, device, &Start)`、`Engine::new_with(…)`；`Start::default()` 是 `default` 档案，`Start::tutorial()` 是教学关的档案。固定地图开局时用地图的 `unlocks` 档案（见上）。新开一轮（结束本轮以后）是全部开放，S7 再定。
 - **命令**：`Command::system()` 是一个没有兜底分支的 `match`，新命令不归类编译不过。`commands::apply` 先查 `mech::unlocks::check`（命令组，加上 `build` 的建筑、`set_rule` 的自动化），没开就拒绝，错误文字是 `err.locked`，写着差哪个解锁。
 - **检查时机**：命令被接受以后（`after_command`：先把玩家做的事作为事件发给事件总线、由它记数——这一步每局都做——再查条件），时间线每个时刻处理完以后（`sim::process_instant` 的最后），按登记表的顺序查一遍，一遍就够（`after` 只指向前面的）。新开的解锁写事件 `event.unlocked`（`EventKind::Unlock`，在 `engine/eval/payoff_classes.json` 归为 `unlock`）。全部开放时这些函数直接返回，不花时间。
-- **局面数据**：没开的系统的块不出现（`view::Gated`：开着时序列化和原来的值一模一样，关着时整个键不写；Rust 这边读到的是空值）。现在施加的块：`research`、`armory`、`tasks`、`facilities`、`candidates`、`inventory`、`sealed`、`org.rules`、`med_line`、街区的 `policy_options` 和 `customize`，队员血量里的治疗预览 `health.heal`（血量本身不挂解锁，一直显示），S7 起还有 `threat`、`tide`、`results`、`power`、`org.perks`；待你决定里属于没开系统的条目也去掉。另有两个新字段，全部开放时都不写：`locked`（还锁着的命令组）和 `next`（最近的一两个没开、`after` 已满足、不是 `never` 的解锁，带条件的说法、进度、目标和一句说明）。
+- **局面数据**：没开的系统的块不出现（`view::Gated`：开着时序列化和原来的值一模一样，关着时整个键不写；Rust 这边读到的是空值）。现在施加的块：`research`、`armory`、`facilities`、`candidates`、`inventory`、`sealed`、`org.rules`、`med_line`、街区的 `policy_options` 和 `customize`，队员血量里的治疗预览 `health.heal`（血量本身不挂解锁，一直显示），S7 起还有 `power`；待你决定里属于没开系统的条目也去掉。另有两个新字段，全部开放时都不写：`locked`（还锁着的命令组）和 `next`（最近的一两个没开、`after` 已满足、不是 `never` 的解锁，带条件的说法、进度、目标和一句说明）。
 - **文字版**：菜单只列开着的命令（`Engine::allows`），锁着的块不打印，命令参考只列开着的命令，局面最后打印“接下来能解锁”。
-- **网页**：锁着的块不画（研究页签、候选人、仓库、封存、自动化、军械、新手任务、建造），“接下来能解锁”固定在地图下面、待你决定上面。按钮层面的细节（驻扎、反击等按钮）留给 S9。
+- **网页**：锁着的块不画（研究页签、候选人、仓库、封存、自动化、军械、建造），“接下来能解锁”固定在地图下面、待你决定上面。按钮层面的细节（驻扎、反击等按钮）留给 S9。
 
 ## 新东西怎么登记
 

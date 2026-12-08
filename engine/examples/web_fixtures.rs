@@ -20,7 +20,6 @@ fn main() {
     for _ in 0..20 {
         let now = e.state.time;
         e.advance(now + 2 * 3600);
-        textui::claim_tasks(&mut e);
     }
     write("mid", &e);
     let mut idle = Engine::load(&e.save()).unwrap();

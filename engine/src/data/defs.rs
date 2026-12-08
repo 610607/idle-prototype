@@ -7,7 +7,7 @@
 //! 能出战的有 `fighter`，能放进格子槽的有 `placeable`，能装到别人身上的有 `fitting`……
 //! 代码问“有没有这个块”或“带不带这个类别标签”，不问“是哪一种”。
 //!
-//! 还没有读者的块（`mover`、`passable`、`scoring`）先是空的结构，不往里放没用到的东西。
+//! 还没有读者的块（`mover`、`passable`）先是空的结构，不往里放没用到的东西。
 
 use super::{BaseStats, DoctrineDef, EquipDef, FacilityDef, Gambit, Resources, Row, Stat, Tag};
 use crate::kernel::entity::DefId;
@@ -222,10 +222,6 @@ pub struct Mover {}
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Passable {}
 
-/// 计分。还没有读者（分数的权重在 `balance.score`）。
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct Scoring {}
-
 /// 一种东西的定义。
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct EntityDef {
@@ -246,7 +242,6 @@ pub struct EntityDef {
     pub fitting: Option<Fitting>,
     pub converter: Option<Converter>,
     pub slots: Vec<SlotDef>,
-    pub scoring: Option<Scoring>,
     /// 这个东西带的效果（句式）。
     pub effects: Vec<super::sentence::Sentence>,
     /// 给出（[`Give`]）：它让别的东西也带上什么、往哪传。没写的都不传。
@@ -443,7 +438,6 @@ impl EntityDef {
             fitting: None,
             converter: None,
             slots: vec![],
-            scoring: None,
             effects: vec![],
             gives: vec![],
         }
@@ -477,7 +471,6 @@ impl EntityDef {
         self.passable = self.passable.take().or(other.passable);
         self.fitting = self.fitting.take().or(other.fitting);
         self.converter = self.converter.take().or(other.converter);
-        self.scoring = self.scoring.take().or(other.scoring);
         self.effects.extend(other.effects);
     }
 

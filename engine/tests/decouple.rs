@@ -43,7 +43,6 @@ const GROUPS: &[(&str, &[&str])] = &[
             "armory",
             "cost",
             "pressure",
-            "score",
             "world",
             "reactions",
             "mapgen",
@@ -62,8 +61,8 @@ const GROUPS: &[(&str, &[&str])] = &[
     ("战场", &["field", "defense"]),
     // 出门：世界地图上走路、进小地图一仗一仗打。
     ("出征", &["travel", "party", "skirmish"]),
-    // 一局的进度：地图上的量（条件式怎么读，R5）、解锁、见习任务、固定地图的编排、特别队员。
-    ("进度", &["measure", "unlocks", "tasks", "script"]),
+    // 一局的进度：地图上的量（条件式怎么读，R5）、解锁、固定地图的编排、特别队员。
+    ("进度", &["measure", "unlocks", "script"]),
     // 玩家操作（第 8 步按系统拆开）：领地、人员、小队。
     ("操作", &["territory", "roster", "squads"]),
     // 在局面副本上试一遍：试走路线、整圈连算、占格以后、守军候选、推进令、研究候选的影响。

@@ -208,10 +208,6 @@ fn find(state: Option<&GameState>, kind: RefKind, id: &str) -> Option<Ref> {
             let x = c.rule(id)?;
             Ref::bare(kind, id, x.name.clone(), x.icon.clone())
         }
-        RefKind::Task => {
-            let x = c.tasks.iter().find(|x| x.id == id)?;
-            Ref::bare(kind, id, x.name.clone(), String::new())
-        }
         RefKind::Armory => {
             let x = c.armory_track(id)?;
             Ref::bare(kind, id, x.name.clone(), x.icon.clone())
