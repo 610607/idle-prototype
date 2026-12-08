@@ -213,6 +213,10 @@ pub enum Command {
     MissionTalk {
         group: u16,
     },
+    /// 小地图里对第 `group` 组强行动手（他本来不和小队敌对）：他挂上“结仇”，变成敌对，再走过去打；不花步数。
+    MissionProvoke {
+        group: u16,
+    },
     /// 小地图里在挨着的第 `group` 组的店里买（`buy`）或卖一件 `item`（`town.json` 的店）。
     MissionTrade {
         group: u16,
@@ -275,6 +279,7 @@ impl Command {
             | Command::MissionUse { .. }
             | Command::MissionWait
             | Command::MissionTalk { .. }
+            | Command::MissionProvoke { .. }
             | Command::MissionTrade { .. }
             | Command::MissionBuild { .. }
             | Command::MissionShoot { .. } => None,

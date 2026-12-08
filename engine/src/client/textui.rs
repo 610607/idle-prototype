@@ -106,6 +106,8 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::MissionWait
         // 镇上的人：挨着时说话一项，开店的每样货买、卖各一项。
         | Command::MissionTalk { .. }
+        // 镇上不敌对的人：每组一项“动手”。
+        | Command::MissionProvoke { .. }
         | Command::MissionTrade { .. }
         // 据点：每种外壳一项（付得起时），盖在第一处放得下的地方。
         | Command::MissionBuild { .. }
@@ -246,6 +248,7 @@ pub fn samples() -> Vec<Command> {
         Command::MissionHeal { op: None },
         Command::MissionWait,
         Command::MissionTalk { group: 0 },
+        Command::MissionProvoke { group: 0 },
         Command::MissionTrade {
             group: 0,
             item: "potion".into(),
@@ -3852,6 +3855,10 @@ fn people_items(state: &GameState, m: &mut Vec<Item>, sk: &crate::mech::skirmish
             label: t!("cli.menu.mission_talk", who = who),
             cmd: Command::MissionTalk { group: k as u16 },
         });
+        m.push(Item {
+            label: t!("cli.menu.mission_provoke", who = who),
+            cmd: Command::MissionProvoke { group: k as u16 },
+        });
         let Some(shop) = map.groups[k]
             .shop
             .as_deref()
@@ -4473,6 +4480,7 @@ mod tests {
                             | Command::MissionHeal { .. }
                             | Command::MissionWait
                             | Command::MissionTalk { .. }
+                            | Command::MissionProvoke { .. }
                             | Command::MissionTrade { .. }
                             | Command::MissionBuild { .. }
                             | Command::MissionShoot { .. }

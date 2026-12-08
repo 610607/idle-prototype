@@ -614,6 +614,27 @@ pub fn contact(map: &SkirmishDef, sk: &Skirmish, cell: Cell) -> Vec<u16> {
 /// 第 `k` 组和小队敌对（按两边的阵营标签和关系表，`mech::sides`）。
 pub fn foe(map: &SkirmishDef, sk: &Skirmish, k: usize) -> bool {
     crate::mech::sides::between(sk.side, faction_of(map, sk, k)) == Stance::Hostile
+        || (k < sk.crew.len()
+            && sk
+                .crew
+                .status
+                .get(Row(k as u32))
+                .iter()
+                .any(|t| t.id() == hooks::TAG_FEUD))
+}
+
+/// 对第 `k` 组强行动手（[`Command::MissionProvoke`](crate::mech::intent::Command::MissionProvoke)）：
+/// 他挂上“结仇”，从此和小队敌对，可以走过去打。不花步数。
+pub fn provoke(map: &SkirmishDef, sk: &mut Skirmish, k: usize) -> Result<(), Refused> {
+    if k >= map.groups.len() || k >= sk.crew.len() || !sk.alive(k) || sk.end.is_some() {
+        return Err(Refused::NoWay);
+    }
+    if foe(map, sk, k) {
+        return Ok(());
+    }
+    let feud = Tag::named(hooks::TAG_FEUD).ok_or(Refused::NoWay)?;
+    sk.crew.status.get_mut(Row(k as u32)).push(feud);
+    Ok(())
 }
 
 /// 这些技能里有没有远程的。
@@ -818,6 +839,7 @@ pub fn acts(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Vec<&'static str> {
         out.push("trade");
     }
     out.push("talk");
+    out.push("fight");
     out
 }
 

@@ -148,9 +148,12 @@ function cellLabel(sk: SkirmishView, c: number): string {
 
 // 小地图的消息记录：每一趟一份，按局面前后的变化写（走到哪、打了谁、谁掉了多少血、谁喝了血瓶）。
 // 只是把引擎给的局面翻成一行一行的话，不存档；刷新页面后从空的开始。
-type LogLine = { key: string; text: string; tone?: 'good' | 'bad'; fight?: number };
+type LogLine = { key: string; text: string; tone?: 'good' | 'bad'; fight?: number; step?: number };
 const logs = new Map<string, LogLine[]>();
 const LOG_KEEP = 40;
+/** 强行动手时最多追几趟。 */
+const CHARGE_TRIES = 4;
+
 function logOf(id: string): LogLine[] {
   let l = logs.get(id);
   if (!l) logs.set(id, (l = []));
@@ -228,12 +231,12 @@ function diffLog(prev: SkirmishView | null, next: SkirmishView, potion: string):
   // 镇上的事：新添的每一件写一行。
   if (prev)
     (next.chatter ?? []).slice(prev.chatter?.length ?? 0).forEach((c, k) => {
-      out.push({ key: 'c' + k, text: t('errands.sk.log.chat', { step: c.step, text: c.text }) });
+      out.push({ key: 'c' + k, text: t('errands.sk.log.chat', { step: c.step, text: c.text }), step: c.step });
     });
   // 敌人互打：新添的每一仗写一行（谁和谁、谁赢了）。
   if (prev)
     (next.brawls ?? []).slice(prev.brawls?.length ?? 0).forEach((b, k) => {
-      out.push({ key: 'b' + k, text: t('errands.sk.log.brawl', { step: b.step, a: b.a + 1, b: b.b + 1, w: b.winner + 1, at: b.label }) });
+      out.push({ key: 'b' + k, text: t('errands.sk.log.brawl', { step: b.step, a: b.a + 1, b: b.b + 1, w: b.winner + 1, at: b.label }), step: b.step });
     });
   if (prev) {
     const hurt: string[] = [];
@@ -246,11 +249,11 @@ function diffLog(prev: SkirmishView | null, next: SkirmishView, potion: string):
     }
     if (hurt.length) out.push({ key: 'x', text: hurt.join(t('errands.sk.log.sep')) });
   }
-  return out;
+  return out.map((l) => ({ ...l, step: l.step ?? (l.fight !== undefined ? l.fight : step) }));
 }
 
 /** 这一趟结束时的样子（任务没了以后还要给玩家看一眼结果）。 */
-type Ended = { name: string; sweep: boolean; outcome: 'won' | 'lost' | 'left'; log: LogLine[] };
+type Ended = { name: string; sweep: boolean; outcome: 'won' | 'lost' | 'left'; log: LogLine[]; hurt: boolean };
 let ended: Ended | null = null;
 
 /** 走路的动画：从哪一张局面开始画（走之前的），走过的格子，现在到第几格，在第几格停下开打。 */
@@ -284,6 +287,9 @@ export function SkirmishScreen() {
   const [then, setThen] = useState<{ k: number; a: 'talk' | 'trade'; steps: number } | null>(null);
   // 刚说过话的那个人：卡片上写他答的那句（局面里镇上的事的第 `from` 件）。
   const [heard, setHeard] = useState<{ k: number; from: number } | null>(null);
+  // 强行动手：挂上结仇以后，等局面刷新了再走过去打（要用刷新后的局面算路和战报）。
+  const [charge, setCharge] = useState<{ k: number; at: number; n: number } | null>(null);
+  const moves = useRef<{ go: (c: number) => boolean; wait: () => void } | null>(null);
   const [item, setItem] = useState<number | null>(null);
   // 选了一件投掷道具：在地图上点目标格（投掷距离内的格子描边）。
   const [aim, setAim] = useState<string | null>(null);
@@ -306,6 +312,8 @@ export function SkirmishScreen() {
       if (lines.length) {
         const l = logOf(id);
         l.push(...lines.map((x, k) => ({ ...x, key: `${live.steps}-${l.length + k}-${x.key}` })));
+        // 镇上的事带着自己的回合，按回合排好，最后一行总是最近的事。
+        l.sort((a, b) => (a.step ?? 0) - (b.step ?? 0));
         l.splice(0, Math.max(0, l.length - LOG_KEEP));
       }
       if (!p || p.id !== id) ended = null;
@@ -319,7 +327,7 @@ export function SkirmishScreen() {
       const log = logOf(p.id).slice();
       if (outcome !== 'left')
         log.push({ key: 'end', text: t(outcome === 'won' ? 'errands.sk.log.last_won' : 'errands.sk.log.last_lost'), tone: outcome === 'won' ? 'good' : 'bad' });
-      ended = { name: on?.name ?? lastName.current, sweep: lastSweep.current !== undefined, outcome, log };
+      ended = { name: on?.name ?? lastName.current, sweep: lastSweep.current !== undefined, outcome, log, hurt: s.party.some((m) => m.down || m.hp < m.max) };
       setAuto(false);
       logs.delete(p.id);
       prev.current = null;
@@ -364,6 +372,20 @@ export function SkirmishScreen() {
     const from = live.chatter?.length ?? 0;
     if (run({ cmd: 'mission_talk', group: k })) setHeard({ k, from });
   }, [then, walking, live]);
+  // 他会跑、会追：走一趟没碰上就再走一趟（最多几趟），挨着了等一回合让他撞上来；打过了就停。
+  useEffect(() => {
+    if (!charge || walking || !live || !moves.current) return;
+    const g = live.groups[charge.k];
+    if (charge.at < 0 ? g?.acts?.includes('fight') : live.steps <= charge.at) return; // 局面还没刷新
+    const fought = charge.at >= 0 && live.last_fight && live.last_fight.step > charge.at;
+    if (!g?.alive || !g.foe || live.at === null || fought || charge.n >= CHARGE_TRIES) return void setCharge(null);
+    setSel({ kind: 'group', k: charge.k });
+    const near = Math.abs((live.at % live.w) - (g.cell % live.w)) + Math.abs(Math.floor(live.at / live.w) - Math.floor(g.cell / live.w)) <= 1;
+    setCharge({ ...charge, at: live.steps, n: charge.n + 1 });
+    if (!near && g.approach && g.approach.steps > 0) {
+      if (!moves.current.go(g.approach.cell)) setCharge(null);
+    } else moves.current.wait();
+  }, [charge, walking, live]);
   // 自动打完：和玩家自己点一样一步一步来，先给伤重的人喝血瓶，再走向最近的一组，走完一趟再走下一趟。
   useEffect(() => {
     if (!auto || walking || !live || !on || looking || view.phase !== 'active') return;
@@ -486,6 +508,7 @@ export function SkirmishScreen() {
       if (!auto) setOverlay({ kind: 'fight', report, title });
     }
   };
+  moves.current = { go, wait };
   const leave = () => {
     setSheet(null);
     run({ cmd: 'mission_leave' });
@@ -501,7 +524,7 @@ export function SkirmishScreen() {
   let card: React.ReactNode;
   // 点中地图上的一个人、一格、一个入口：底下是和大地图一样的操作条（左边“+”打开详情面板，中间写是谁、
   // 怎么样，右边是主要的那一下）；详情（原来的卡片）开在面板里。
-  let bar: { title: React.ReactNode; sub?: React.ReactNode; go?: React.ReactNode; tone?: string } | null = null;
+  let bar: { title: React.ReactNode; sub?: React.ReactNode; go?: React.ReactNode; tone?: string; head?: React.ReactNode } | null = null;
   // 别的面板（店）：标题、内容、关掉做什么。
   let panel: { title: React.ReactNode; body: React.ReactNode; onClose: () => void } | null = null;
   if (auto) {
@@ -665,9 +688,14 @@ export function SkirmishScreen() {
     const g = sk.groups[sel.k]!;
     const k = sel.k;
     // 对这个人能做的事：挨着就直接做，不挨着先走过去（攻击是走过去开打）。
-    const act = (a: 'shoot' | 'trade' | 'attack' | 'talk') => {
+    const act = (a: 'shoot' | 'trade' | 'attack' | 'talk' | 'fight') => {
       setMore(false);
       if (a === 'shoot') return void run({ cmd: 'mission_shoot', group: k });
+      // 强行动手：他挂上“结仇”变成敌对，再走过去打（挨着就原地等一回合，碰上就打）。
+      if (a === 'fight') {
+        if (run({ cmd: 'mission_provoke', group: k }, t('errands.sk.provoked', { who: g.name }))) setCharge({ k, at: -1, n: 0 });
+        return;
+      }
       if (a === 'attack' || !g.beside) {
         if (g.approach && go(g.approach.cell) && a !== 'attack') setThen({ k, a, steps: sk.steps });
         return;
@@ -677,10 +705,10 @@ export function SkirmishScreen() {
         if (run({ cmd: 'mission_talk', group: k })) setHeard({ k, from });
       } else setSheet('shop');
     };
-    const actName = (a: 'shoot' | 'trade' | 'attack' | 'talk') => (a === 'shoot' ? t('errands.sk.shoot') : a === 'attack' ? t('errands.sk.toward', { n: g.approach?.steps ?? 0 }) : !g.beside && g.approach ? t(`errands.sk.go_${a}`, { n: g.approach.steps }) : t(`errands.sk.act_do_${a}`));
+    const actName = (a: 'shoot' | 'trade' | 'attack' | 'talk' | 'fight') => (a === 'fight' ? t('errands.sk.act_fight') : a === 'shoot' ? t('errands.sk.shoot') : a === 'attack' ? t('errands.sk.toward', { n: g.approach?.steps ?? 0 }) : !g.beside && g.approach ? t(`errands.sk.go_${a}`, { n: g.approach.steps }) : t(`errands.sk.act_do_${a}`));
     const acts = g.acts ?? [];
     const main = acts[0];
-    const canAct = (a: 'shoot' | 'trade' | 'attack' | 'talk') => g.beside || !!g.approach || a === 'trade';
+    const canAct = (a: 'shoot' | 'trade' | 'attack' | 'talk' | 'fight') => g.beside || !!g.approach || a === 'trade' || a === 'fight';
     if (!g.foe) {
       card = (
         <div className="stack" style={{ gap: 8 }}>
@@ -693,6 +721,20 @@ export function SkirmishScreen() {
               </button>
             ) : null}
           </div>
+          {more ? (
+            <div className="stack sk-more" style={{ gap: 6 }}>
+              {acts.map((a) => (
+                <button key={a} className={'btn' + (a === 'fight' ? ' danger' : '')} disabled={!canAct(a)} onClick={() => act(a)}>
+                  {actName(a)}
+                </button>
+              ))}
+              {g.approach && !g.beside ? (
+                <Button onClick={() => go(g.approach!.cell)}>
+                  {t('errands.sk.go_to', { n: g.approach.steps })}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
           {g.tags?.length ? (
             <div className="row wrap" style={{ gap: 4 }}>
               {g.tags.map((r, i) => (
@@ -722,20 +764,6 @@ export function SkirmishScreen() {
             </div>
           ) : null}
           {terrainLine(sk, g.cell)}
-          {more ? (
-            <div className="stack sk-more" style={{ gap: 6 }}>
-              {acts.slice(1).map((a) => (
-                <button key={a} className="btn" disabled={!canAct(a)} onClick={() => act(a)}>
-                  {actName(a)}
-                </button>
-              ))}
-              {g.approach && !g.beside ? (
-                <Button onClick={() => go(g.approach!.cell)}>
-                  {t('errands.sk.go_to', { n: g.approach.steps })}
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
           <div className="sk-btns sk-bar-dup">
             {main ? (
               <Button variant="danger" disabled={!canAct(main)} onClick={() => act(main)}>
@@ -911,7 +939,22 @@ export function SkirmishScreen() {
       tone: route && route.stop !== undefined ? 'warn' : 'good',
     };
   } else {
-    const shown = lines.slice(-3);
+    // 消息记录：操作条上写最近一条，“+”打开整页记录（能回看每一仗）。
+    const shown = lines;
+    const last = lines[lines.length - 1];
+    const movers = entered && sk.groups.some((g) => g.alive && g.act);
+    const foes = entered && sk.groups.some((g) => g.alive && g.foe);
+    bar = {
+      title: last ? <span className={last.tone ?? ''}>{last.text}</span> : entered ? t('errands.sk.idle') : t('errands.sk.idle_enter'),
+      sub: last ? (entered ? t('errands.sk.idle') : t('errands.sk.idle_enter')) : undefined,
+      go: movers ? (
+        <PrimaryKey onClick={wait}>{t('errands.sk.wait')}</PrimaryKey>
+      ) : foes ? (
+        <PrimaryKey onClick={() => setAuto(true)}>{t('errands.map.auto')}</PrimaryKey>
+      ) : undefined,
+      tone: last?.tone === 'bad' ? 'warn' : 'good',
+      head: t('errands.sk.log_title'),
+    };
     card = (
       <div className="stack" style={{ gap: 8 }}>
         {shown.length ? (
@@ -933,7 +976,7 @@ export function SkirmishScreen() {
         ) : null}
         <span className="small">{entered ? t('errands.sk.idle') : t('errands.sk.idle_enter')}</span>
         {entered ? (
-          <div className="row wrap" style={{ gap: 8 }}>
+          <div className="row wrap sk-bar-dup" style={{ gap: 8 }}>
             {sk.groups.some((g) => g.alive && g.act) ? (
               <Button small onClick={wait}>
                 {t('errands.sk.wait')}
@@ -985,7 +1028,7 @@ export function SkirmishScreen() {
           ) : bar && more ? (
             <>
               <div className="sheet-head">
-                <h2 className="ellipsis">{bar.title}</h2>
+                <h2 className="ellipsis">{bar.head ?? bar.title}</h2>
                 <Button variant="ghost" small onClick={() => setMore(false)} aria-label={t('shell.sheet.close')} title={t('shell.sheet.close')}>
                   <Icon id="close" size={16} />
                 </Button>
@@ -1133,7 +1176,7 @@ function FightPage({ o, onClose }: { o: { report: BattleReport; title: string };
 /** “走完、打完以后”算一次就记下来（打一仗要算整场战斗，卡片每次重画不必再算）。 */
 const forecasts = new Map<string, SkirmishView | null>();
 function forecast(game: { walkAfter(cell: number): SkirmishView | null }, id: string, sk: SkirmishView, cell: number): SkirmishView | null {
-  const key = `${id}|${sk.steps}|${sk.at}|${sk.potions}|${sk.party.map((p) => p.hp).join(',')}|${cell}`;
+  const key = `${id}|${sk.steps}|${sk.at}|${sk.potions}|${sk.party.map((p) => p.hp).join(',')}|${sk.groups.map((g) => (g.acts ?? []).join('+')).join(',')}|${cell}`;
   if (!forecasts.has(key)) {
     if (forecasts.size > 64) forecasts.clear();
     forecasts.set(key, game.walkAfter(cell));
@@ -1328,7 +1371,7 @@ function EndCard({ e, onClose }: { e: Ended; onClose: () => void }) {
             ))}
           </div>
         ) : null}
-        <span className="small">{t(e.sweep ? 'errands.sk.end_squad' : 'errands.sk.end_mail')}</span>
+        <span className="small">{t(e.sweep ? (e.hurt ? 'errands.sk.end_squad' : 'errands.sk.end_squad_ok') : 'errands.sk.end_mail')}</span>
         <Button variant="primary" onClick={onClose}>
           {t('errands.sk.end_ok')}
         </Button>
