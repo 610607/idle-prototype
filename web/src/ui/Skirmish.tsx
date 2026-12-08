@@ -155,7 +155,10 @@ function cellLabel(sk: SkirmishView, c: number): string {
 type LogLine = { key: string; text: string; tone?: 'good' | 'bad'; fight?: number; step?: number; chat?: boolean; minor?: boolean; big?: boolean };
 const logs = new Map<string, LogLine[]>();
 let cacheOwner: unknown = null;
-const LOG_KEEP = 40;
+// 观察模式一步能冒好几件事，记录要留得多些
+const LOG_KEEP = 300;
+/** 镇上的事和最近这么多行里的一句一字不差时不再记。 */
+const CHAT_DEDUP = 30;
 /** 强行动手时最多追几趟。 */
 const CHARGE_TRIES = 4;
 
@@ -555,6 +558,9 @@ export function SkirmishScreen() {
       const lines = diffLog(p && p.id === id ? p.sk : null, live, potionName);
       if (lines.length) {
         const l = logOf(id);
+        // 镇上同一句话（打招呼、听曲）反复出现时只记一次
+        const recent = new Set(l.slice(-CHAT_DEDUP).filter((x) => x.chat).map((x) => x.text));
+        lines.splice(0, lines.length, ...lines.filter((x) => !x.chat || !recent.has(x.text)));
         l.push(...lines.map((x, k) => ({ ...x, key: `${live.steps}-${l.length + k}-${x.key}` })));
         // 镇上的事带着自己的回合，按回合排好，最后一行总是最近的事。
         l.sort((a, b) => (a.step ?? 0) - (b.step ?? 0));
