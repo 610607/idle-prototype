@@ -238,7 +238,6 @@ pub fn sweep(
     sk.set_alive_all(&alive);
     if let Some(f) = state.cycle.asleep.get(tile).map(|n| &n.summary) {
         sk.marks = f.marks.clone();
-        sk.lights = f.lights.clone();
         sk.shells = f.shells.clone();
     }
     sk.potions = potions;
@@ -367,7 +366,9 @@ pub fn use_item(
         return Err(t!("err.kit_unknown"));
     };
     match (&def.effect, cell) {
-        (crate::data::skirmish::KitUse::Heal { hp }, _) => heal_with(state, Some(item), *hp, op),
+        (Some(crate::data::skirmish::KitUse::Heal { hp }), _) => {
+            heal_with(state, Some(item), *hp, op)
+        }
         (_, Some(c)) => on_map(state, |st, sk| {
             skirmish::use_kit(st, sk, item, c, None).map(|_| ())
         }),
@@ -827,8 +828,8 @@ fn swept(state: &mut GameState, won: bool) -> ActResult {
     let again = matches!(sk.site, Site::Tile(t) if state.cycle.tile(t).revisit);
     if let (true, Site::Tile(tile)) = (again, sk.site) {
         let at = state.time - state.cycle.paused_secs;
-        // 营地道具（据点的家具）、它们的光、盖好的外壳留在图上；据点按摆法数出每小时入账。
-        let camp = |item: &str| content().kit(item).is_some_and(|k| k.effect.camp());
+        // 营地道具（据点的家具）、盖好的外壳留在图上；据点按摆法数出每小时入账。
+        let camp = |item: &str| content().kit(item).is_some_and(|k| k.camp);
         let map = content().skirmish(&sk.map);
         let yields = map
             .filter(|m| m.build)
@@ -838,7 +839,6 @@ fn swept(state: &mut GameState, won: bool) -> ActResult {
         let nap = crate::mech::state::Frozen {
             alive: sk.alive_all(),
             marks: sk.marks.iter().filter(|m| camp(&m.item)).cloned().collect(),
-            lights: sk.lights.iter().filter(|l| l.until == 0).cloned().collect(),
             shells: sk.shells.clone(),
             yields,
         };

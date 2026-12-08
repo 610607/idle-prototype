@@ -20,15 +20,16 @@ pub struct TerrainDef {
     pub id: String,
     /// 地图里代表它的字（不能是 `.`、`#`、`E`）。
     pub glyph: char,
+    /// 这一格带的标签（地面族：积水、毒雾、废墟、路灯；带数的是标签自己读的参数，例如路灯照几格）。
+    /// 道具放出来的地面标签（毒瓶的毒雾）落到哪格，那格就按带这个标签的地形算。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<(Tag, i32)>,
     /// 在这一格（或挨着它）开打时双方每人开场挂的标签。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub both: Vec<(Tag, i32)>,
     /// 站在这一格上的一方每人开场挂的标签（掩体）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub own: Vec<(Tag, i32)>,
-    /// 照亮离它不超过几格的格子（路灯；0 是不亮）。亮不挂标签，只管趋光、怕光的组怎么走。
-    #[serde(default, skip_serializing_if = "is_zero")]
-    pub light: i32,
 }
 
 /// 小地图里用的一种道具（`kits.json` 的一行，第三轮方案“多种道具”）：家里花 `cost` 做一件，存成
@@ -41,50 +42,47 @@ pub struct KitDef {
     /// 对格子用的道具能扔多远（离小队几格以内）。
     #[serde(default)]
     pub reach: i32,
-    #[serde(rename = "use")]
-    pub effect: KitUse,
+    /// 对格子用的道具放下以后留几回合（0 是一直在，例如雷、营地建筑）。
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub turns: u32,
+    /// 营地建筑：放下以后一直在，占住那一格（放的时候那一格要空着）。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub camp: bool,
+    /// 放下的东西带的标签（发光、挡路、毒雾……，带数的是标签自己读的参数）：格子的标签从它来。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub puts: Vec<(Tag, i32)>,
+    /// 还没改成标签的用法（对人用的回血、闪光晃人、诱饵、雷、瞭望台、帐篷；#483 第 4c、4d 步
+    /// 改成反应行）。不写是只放下 `puts`。
+    #[serde(rename = "use", default, skip_serializing_if = "Option::is_none")]
+    pub effect: Option<KitUse>,
 }
 
-/// 道具做什么。
+impl KitDef {
+    /// 对格子用（不是对人）。
+    pub fn on_cell(&self) -> bool {
+        !matches!(self.effect, Some(KitUse::Heal { .. }))
+    }
+}
+
+/// 道具做什么（还没改成标签的部分）。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
 pub enum KitUse {
     /// 给一个还站着的人回 `hp` 生命（回满为止，不花步数）。
     Heal { hp: i32 },
-    /// 闪光：这一格 `reach` 格以内亮 `turns` 回合，在里面的组停一回合。
-    Flash { reach: i32, turns: u32 },
-    /// 诱饵：`turns` 回合里带“追猎”的组朝它走，不追小队。
-    Decoy { turns: u32 },
+    /// 闪光：这一格 `reach` 格以内的组停一回合（亮是 `puts` 的发光）。
+    Flash { reach: i32 },
+    /// 诱饵：放着的回合里带“追猎”的组朝它走，不追小队。
+    Decoy {},
     /// 雷：在它旁边开打时，那一方每人开场挂 `tags`（炸一次就没了）。
     Mine { tags: Vec<(Tag, i32)> },
-    /// 这一格和旁边四格变成 `terrain` 地形 `turns` 回合（毒瓶：毒雾）。
-    Fog { terrain: String, turns: u32 },
-    /// 营地建筑：路障。这一格谁也走不过去（敌人和小队都绕开）。
-    Wall {},
-    /// 营地建筑：篝火。一直照亮 `reach` 格以内。
-    Fire { reach: i32 },
     /// 营地建筑：瞭望台。敌人站在离它 `reach` 格以内开打时，敌方每人开场挂 `tags`。
     Watch { reach: i32, tags: Vec<(Tag, i32)> },
     /// 营地建筑：医疗帐篷。小队挨着它待机一回合，还站着的人各回 `hp` 生命。
     Tent { hp: i32 },
 }
 
-impl KitUse {
-    /// 对格子用（不是对人）。
-    pub fn on_cell(&self) -> bool {
-        !matches!(self, KitUse::Heal { .. })
-    }
-
-    /// 营地建筑：放下以后一直在，占住那一格（放的时候那一格要空着）。
-    pub fn camp(&self) -> bool {
-        matches!(
-            self,
-            KitUse::Wall {} | KitUse::Fire { .. } | KitUse::Watch { .. } | KitUse::Tent { .. }
-        )
-    }
-}
-
-fn is_zero(n: &i32) -> bool {
+fn is_zero_u32(n: &u32) -> bool {
     *n == 0
 }
 

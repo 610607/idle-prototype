@@ -1,6 +1,6 @@
 [
-  { "id": "water", "glyph": "~", "both": [["shock", 1]] },
-  { "id": "poison", "glyph": "%", "both": [["erosion", 2]] },
-  { "id": "ruins", "glyph": "^", "own": [["fortify", 1]] },
-  { "id": "lamp", "glyph": "*", "light": 2 }
+  { "id": "water", "glyph": "~", "tags": [["wet", 1]], "both": [["shock", 1]] },
+  { "id": "poison", "glyph": "%", "tags": [["toxic", 1]], "both": [["erosion", 2]] },
+  { "id": "ruins", "glyph": "^", "tags": [["rubble", 1]], "own": [["fortify", 1]] },
+  { "id": "lamp", "glyph": "*", "tags": [["lamppost", 2]] }
 ]

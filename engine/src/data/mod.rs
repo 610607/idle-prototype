@@ -1999,6 +1999,25 @@ pub struct TagDef {
     /// 性格标签带的参战条件（#378：性格只改参战条件）。角色自己没写 `join` 时用它。
     #[serde(default, skip_serializing)]
     pub join: Option<grammar::sides::Join>,
+    /// 地上的东西带着它时，往周围的格子给标签（#483）：路灯、篝火给“亮”，毒瓶给“毒雾”。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aura: Option<Aura>,
+    /// 地上的东西带着它时，那一格谁也走不过去，也挡光（路障）。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub solid: bool,
+}
+
+/// 往周围格子给的标签（[`TagDef::aura`]）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Aura {
+    /// 给的标签。
+    pub give: Tag,
+    /// 给到离它几格以内；不写是按带的数（路灯 2 照两格）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reach: Option<i32>,
+    /// 墙和挡路的东西挡住（光）。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sight: bool,
 }
 
 /// 角色标签的类（[`TagDef::of`]）。
@@ -2963,7 +2982,7 @@ pub fn validate() -> Vec<String> {
         if !c.stronghold.shells.iter().any(|s| s.id == y.shell) {
             errs.push(format!("stronghold.json yield: no shell {}", y.shell));
         }
-        if c.kit(&y.item).is_none_or(|k| !k.effect.camp()) {
+        if c.kit(&y.item).is_none_or(|k| !k.camp) {
             errs.push(format!(
                 "stronghold.json yield: {} is not a camp item",
                 y.item
@@ -2979,12 +2998,7 @@ pub fn validate() -> Vec<String> {
         if Res::named(&k.id).is_none() {
             errs.push(format!("kits.json {}: no resource {}", k.id, k.id));
         }
-        if let skirmish::KitUse::Fog { terrain, .. } = &k.effect {
-            if !c.terrains.iter().any(|t| &t.id == terrain) {
-                errs.push(format!("kits.json {}: no terrain {terrain}", k.id));
-            }
-        }
-        if k.effect.on_cell() && k.reach <= 0 {
+        if k.on_cell() && k.reach <= 0 {
             errs.push(format!("kits.json {}: a cell item needs a reach", k.id));
         }
     }
