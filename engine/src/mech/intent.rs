@@ -284,6 +284,12 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         kit: Vec<(String, u32)>,
     },
+    /// 小队 `squad` 在世界地图上走到 `tile`（按最短路一格一格走，天险走不进，`mech::travel`，#447）。
+    /// 走到一半再下一次，从走进的那一格重新找路。
+    Travel {
+        squad: u32,
+        tile: Cell,
+    },
     /// 用家里的医疗资源做 `n` 瓶血瓶（每瓶 `balance.json` 的 `potion_medicine`，#288）。
     Brew {
         n: u32,
@@ -373,7 +379,8 @@ impl Command {
             // 清剿（#288）也是派一支小队出门，跟着它。
             Command::Sortie { repeat: false, .. }
             | Command::Recall { .. }
-            | Command::Sweep { .. } => Some(System::Dispatch),
+            | Command::Sweep { .. }
+            | Command::Travel { .. } => Some(System::Dispatch),
             Command::Sortie { repeat: true, .. } => Some(System::Routes),
             // Founding is always possible; each department's own `shown_after` gates it.
             Command::FoundDepartment { .. } => None,

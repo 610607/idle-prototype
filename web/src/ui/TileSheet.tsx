@@ -937,7 +937,10 @@ function SweepRow({ t }: { t: TileView }) {
   const { view, run } = useCtx();
   const sw = view.missions?.sweeps?.find((x) => x.tile === t.i);
   const busy = !!view.missions?.on;
-  const ready = view.squads.filter((s) => s.members.length && !s.running);
+  const idle = view.squads.filter((s) => s.members.length && !s.running);
+  // 世界地图（#447）：站在这一格上的小队才能进去，别的先走过来。
+  const ready = idle.filter((s) => !s.walk && s.at === t.i);
+  const away = idle.filter((s) => s.walk || s.at !== t.i);
   const first = sw ? ready[0] : undefined;
   const [potions, setPotions] = usePotions();
   const [kit, setKit] = useKit(potions);
@@ -946,7 +949,7 @@ function SweepRow({ t }: { t: TileView }) {
   if (!sw) return null;
   return (
     <div className="stack" style={{ gap: 6, marginBottom: 8 }}>
-      <span className="small">{sw.revisit ? tr('tile.place.hint', { place: sw.name, n: sw.groups }) : tr('tile.sweep.hint', { n: sw.groups })}</span>
+      <span className="small">{tr(sw.revisit ? 'tile.place.hint' : 'tile.sweep.hint', { place: sw.name, level: sw.level, n: sw.groups })}</span>
       {sw.yields ? (
         <span className="small row wrap" style={{ gap: 4, alignItems: 'center' }}>
           {tr('tile.place.yields')} <Cost cost={sw.yields} />
@@ -960,7 +963,12 @@ function SweepRow({ t }: { t: TileView }) {
             <Icon id="route" size={14} /> {go(s.ref.name)}
           </button>
         ))}
-        {ready.length ? null : <span className="small faint">{tr('tile.sweep.nobody')}</span>}
+        {away.map((s) => (
+          <Button key={'w' + s.id} onClick={() => run({ cmd: 'travel', squad: s.id, tile: t.i })}>
+            {tr('tile.travel.go', { name: s.ref.name })}
+          </Button>
+        ))}
+        {ready.length || away.length ? null : <span className="small faint">{tr('tile.sweep.nobody')}</span>}
       </div>
     </div>
   );

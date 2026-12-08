@@ -218,6 +218,10 @@ pub fn sweep(
     if (potions as i64) > crate::mech::ledger::read(&state.cycle, potion()) {
         return Err(t!("err.potion_short"));
     }
+    if crate::mech::travel::walking(state, squad) || crate::mech::travel::here(state, squad) != tile
+    {
+        return Err(t!("err.sweep_not_here"));
+    }
     let kit = pack(state, potions, kit)?;
     errand::enter_squad(state, squad)?;
     crate::mech::ledger::debit(state, potion(), potions as i64);
@@ -240,6 +244,8 @@ pub fn sweep(
     sk.potions = potions;
     sk.kit = kit;
     state.cycle.errand.as_mut().expect("just entered").skirmish = Some(sk);
+    // 到过的地点周围亮开（世界地图的迷雾，#447）。
+    crate::mech::world::reveal(&mut state.cycle, tile, crate::data::balance().place_reveal);
     Ok(())
 }
 

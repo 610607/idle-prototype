@@ -7,7 +7,7 @@ use crate::mech::state::GameState;
 use crate::mech::wiring::{ActResult, Beat, CommandFn, Rule, Wake};
 use crate::mech::{
     armory, doctrine, economy, layout, ledger, medic, roster, routes, script, sim, specials,
-    squads, stash, tasks, territory, timed, unlocks, zoning,
+    squads, stash, tasks, territory, timed, travel, unlocks, zoning,
 };
 use crate::t;
 
@@ -29,6 +29,7 @@ pub const COMMANDS: &[CommandFn] = &[
     unlocks::command,               // 成立部门
     crate::mech::errand::command,   // 暂停、恢复、点收信箱
     crate::mech::missions::command, // 任务板：出发、打任务
+    crate::mech::travel::command,   // 世界地图上走
     command,                        // 规章开关
 ];
 
@@ -52,6 +53,7 @@ pub const BEATS: &[Beat] = &[
     PUBLISH,              //    账本阶段 3：发布
     specials::ARRIVE,     //    特别队员
     routes::DEPART,       //    空闲的小队出发（按小队顺序）
+    travel::WALK,         //    世界地图上走的小队走进下一格
     timed::EVERY,         // 5. 每隔多久的句式（时钟事件）
     unlocks::REFRESH,     //    解锁
     script::REFRESH,      //    编排

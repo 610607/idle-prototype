@@ -106,6 +106,8 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::MissionLeave
         // 家地图上有小地图的野格：每格给一项，派头一支在家待命的小队。
         | Command::Sweep { .. }
+        // 世界地图上走：小队不在一个地点上时，每个地点给一项“走过去”（随便哪一格只走 --json）。
+        | Command::Travel { .. }
         // 做血瓶（药品够时）、小地图里喝血瓶（带了、有人受伤时）。
         | Command::Brew { .. }
         | Command::MissionHeal { .. }
@@ -315,6 +317,7 @@ pub fn samples() -> Vec<Command> {
             potions: 2,
             kit: vec![],
         },
+        Command::Travel { squad: 1, tile: 3 },
         Command::Brew { n: 1 },
         Command::MissionHeal { op: None },
         Command::MissionWait,
@@ -1355,7 +1358,8 @@ fn op_short(o: &OpView) -> String {
 // ---------------------------------------------------------------------------
 // Map, board, details
 
-/// Rows top to bottom; # owned, ! alert, * claimable, o unowned with enemies, . revealed empty,
+/// Rows top to bottom; # owned, ! alert, * claimable, @ a place to go in, o unowned with enemies,
+/// . revealed empty,
 /// ? unknown, X barrier, H headquarters.
 fn map(v: &View) -> String {
     // A fixed map draws only its own rectangle (board labels stay as they are).
@@ -1375,6 +1379,8 @@ fn map(v: &View) -> String {
                 'H'
             } else if tv.terrain == "barrier" {
                 'X'
+            } else if v.squads.iter().any(|s| s.at == tv.i) {
+                'Q'
             } else if tv.alert {
                 '!'
             } else if tv.owned {
@@ -1383,6 +1389,8 @@ fn map(v: &View) -> String {
                 '*'
             } else if !tv.revealed {
                 '?'
+            } else if v.missions.sweeps.iter().any(|s| s.tile == tv.i) {
+                '@'
             } else if !tv.enemies.is_empty() {
                 'o'
             } else {
@@ -2035,10 +2043,17 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
                 "cli.board.place",
                 name = x.name,
                 tile = x.label,
+                level = x.level,
                 n = x.groups
             )
         } else {
-            t!("cli.board.sweep", tile = x.label, n = x.groups)
+            t!(
+                "cli.board.sweep",
+                name = x.name,
+                tile = x.label,
+                level = x.level,
+                n = x.groups
+            )
         };
         let text = if x.yields.is_zero() {
             text
@@ -2480,6 +2495,15 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
             t!("cli.board.deploying", mins = d / 60)
         } else if s.running.is_some() {
             t!("cli.board.on_road")
+        } else if let Some(w) = &s.walk {
+            let to = *w.path.last().expect("a walk has a path");
+            t!(
+                "cli.board.walking",
+                tile = board::said(to),
+                n = w.path.len() - 1
+            )
+        } else if v.tiles.iter().any(|t| t.terrain == "hq" && t.i != s.at) {
+            t!("cli.board.stands", tile = board::said(s.at))
         } else if let Some(w) = &s.wait {
             t!("cli.board.waiting", why = w.text)
         } else if !s.members.is_empty()
@@ -5006,8 +5030,9 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         if s.members.is_empty() {
             continue;
         }
-        // 出击: one group, each item says whether it goes once or keeps going round.
-        if v.shows(System::Dispatch) {
+        // 出击: one group, each item says whether it goes once or keeps going round. 出击从总部
+        // 出发：在世界地图上走开的小队（`mech::travel`）没有这一组。
+        if v.shows(System::Dispatch) && crate::mech::travel::at_home(&e.state, s.id) {
             if s.running.is_none() && !s.once {
                 for (anchors, label) in once_options(e, s.id) {
                     m.push(Item {
@@ -5206,7 +5231,32 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                     .any(|o| !o.fighter().down)
         });
         if let Some(sq) = ready {
+            let here = crate::mech::travel::here(&e.state, sq.id);
+            let walking = crate::mech::travel::walking(&e.state, sq.id);
             for x in &v.missions.sweeps {
+                // 小队不在这一格：先走过去（`mech::travel`）。
+                if walking || here != x.tile {
+                    let Some(way) = crate::mech::travel::path(&e.state, here, x.tile) else {
+                        continue;
+                    };
+                    if here == x.tile {
+                        continue;
+                    }
+                    m.push(Item {
+                        label: t!(
+                            "cli.menu.travel",
+                            squad = sq.id,
+                            name = x.name,
+                            tile = x.label,
+                            n = way.len() - 1
+                        ),
+                        cmd: Command::Travel {
+                            squad: sq.id,
+                            tile: x.tile,
+                        },
+                    });
+                    continue;
+                }
                 m.push(Item {
                     label: if x.revisit {
                         t!(

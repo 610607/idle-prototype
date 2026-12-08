@@ -71,7 +71,7 @@ pub struct Unlocks {
 /// 61: the old tutorial retired (#287): no map ending, no records, hint keys moved to `home`.
 /// 62: a squad can sweep a home tile's small map (`Errand::squad`, `Tile::skirmish`, #288).
 /// 63: potions carried into a small map (`Skirmish::potions`).
-pub const SAVE_VERSION: u32 = 70;
+pub const SAVE_VERSION: u32 = 71;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -753,6 +753,26 @@ pub struct Squad {
     /// this squad is back (`routes::take_refits`), after the trip's wounds are written back.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub refits: Vec<HeldRefit>,
+    /// 世界地图上走的路（`mech::travel`，#447）：没有时站在总部格。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub walk: Option<Walk>,
+}
+
+/// 小队在世界地图上的一段路（`mech::travel`）：`path[0]` 是出发的格，`path[at]` 是现在站的格，
+/// `next` 是走进下一格的时刻（走完了是 `None`，站在最后一格）。
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Walk {
+    pub path: Vec<crate::kernel::geom::Cell>,
+    pub at: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next: Option<i64>,
+}
+
+impl Walk {
+    /// 现在站的格。
+    pub fn here(&self) -> crate::kernel::geom::Cell {
+        self.path[self.at]
+    }
 }
 
 /// One change to what `host` carries held for when the squad it waits on is back
@@ -809,6 +829,7 @@ impl Squad {
             deploy: false,
             pending: None,
             refits: vec![],
+            walk: None,
         }
     }
 }

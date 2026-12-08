@@ -1145,6 +1145,11 @@ pub struct SquadView {
     /// 环线 put away while the ground it comes back to is in alert (`Squad::parked`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub parked: Vec<Cell>,
+    /// 世界地图上站的格（`mech::travel`，#447）：没走过是总部格。
+    pub at: Cell,
+    /// 在世界地图上走：还要走的路（第一格是现在站的）、走进下一格的时刻、每格几秒。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub walk: Option<WalkView>,
     /// 每小时净产出 of the standing route, from its laps run ahead (`api::laps_ahead`): loot less
     /// the medicine the 用药线 spends on the squad, per hour of real time x100 (scrap, parts,
     /// intel, crystal, medicine), waits for the downed counted in. Absent without a standing route.
@@ -2266,6 +2271,14 @@ pub struct MissionOnView {
     pub sweep: Option<Cell>,
 }
 
+/// 小队在世界地图上走的路（`SquadView::walk`）：网页按 `next` 和 `step_secs` 在两格之间挪棋子。
+#[derive(Clone, Debug, Serialize)]
+pub struct WalkView {
+    pub path: Vec<Cell>,
+    pub next: i64,
+    pub step_secs: i64,
+}
+
 /// 家地图上能进去清剿的一格（写了小地图、看得见、还没占，`Command::Sweep`）。
 #[derive(Clone, Debug, Serialize)]
 pub struct SweepView {
@@ -2277,6 +2290,8 @@ pub struct SweepView {
     pub name: String,
     /// 能反复进的地点（据点、小镇、地下城）：打赢了这一格也不变成能占的地。
     pub revisit: bool,
+    /// 这一格的等级（世界地图上离据点越远越高，#447）。
+    pub level: i32,
     /// 据点：上次离开时按屋里的家具数出来的每小时入账。
     #[serde(skip_serializing_if = "Resources::is_zero")]
     pub yields: Resources,
@@ -2902,6 +2917,7 @@ fn missions_view(state: &GameState, board: bool, dispatch: bool) -> MissionsView
                         .and_then(|x| crate::data::content().skirmish(x))
                         .map_or_else(String::new, |m| m.name.clone()),
                     revisit: t.revisit,
+                    level: t.level.unwrap_or(0),
                     yields: crate::mech::missions::place_yield(state, tile),
                 }
             })
@@ -3852,6 +3868,14 @@ pub fn build(
             },
             wait: s.wait.as_ref().map(|w| wait_view(state, w)),
             parked: s.parked.clone(),
+            at: crate::mech::travel::here(state, s.id),
+            walk: s.walk.as_ref().and_then(|w| {
+                Some(WalkView {
+                    path: w.path[w.at..].to_vec(),
+                    next: w.next?,
+                    step_secs: crate::data::balance().world_step_secs.max(1),
+                })
+            }),
             net_per_hour: laps.get(&s.id).map(|l| l.per_hour.clone()),
             med_laps_left: laps.get(&s.id).and_then(|l| l.med_laps_left),
             pending: s.pending.as_ref().map(|p| p.iter().map(|x| x.op).collect()),

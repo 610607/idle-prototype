@@ -10,6 +10,7 @@ import { shows, SQUAD_HEX, useCtx } from './common';
 import { loopRoute, planFocus, planLocks } from './Plan';
 import type { Game } from '../engine/client';
 import { FightLayer, fightTiles } from './Fight';
+import { WalkLayer } from './Walk';
 import { fx, FxMapLayer } from './Fx';
 import { BoardFloats } from './Floats';
 import { RefChip, squadRef, TagChip, Term, useGlossary } from './Term';
@@ -774,6 +775,7 @@ export function Board() {
                 looked at: a fight's words must not hide under it) */}
             <MaskDefs />
             <FightLayer game={game} view={view} />
+            <WalkLayer game={game} view={view} />
           </svg>
           {/* clear lettering over the pixels: the plan's numbered stops, the enemies' tag plates,
               and zoomed-out tiles' most urgent matter icon (docs/design-v2-ui.md §十二.6) */}
@@ -805,6 +807,19 @@ export function Board() {
                     >
                       <Icon id={first.icon} size={16} />
                     </button>
+                  );
+                })
+              : null}
+            {/* 世界地图上的地点（#447）：名字和等级写在格子下面，一眼分得清小镇、地下城和野外 */}
+            {!plan && !placing
+              ? (view.missions?.sweeps ?? []).map((sw) => {
+                  const x = tiles[sw.tile];
+                  if (!x) return null;
+                  const [cx, cy] = seat(x);
+                  return (
+                    <span key={'n' + sw.tile} className="place-name" data-audit-skip style={screen(cx, cy + 14)}>
+                      {x.terrain === 'hq' ? sw.name : t('board.place_name', { name: sw.name, level: sw.level })}
+                    </span>
                   );
                 })
               : null}

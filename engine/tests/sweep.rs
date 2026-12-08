@@ -32,6 +32,12 @@ fn game(seed: u64) -> (Engine, Cell, u32) {
     // 最弱的一档（家地图换了以后格子的档不一样，测试不跟着它走）。
     t.level = Some(1);
     t.danger_bp = 5000;
+    // 小队站在这一格上（世界地图上走过去了，`mech::travel`）。
+    e.state.cycle.squad_mut(squad).unwrap().walk = Some(idle_engine::mech::state::Walk {
+        path: vec![tile],
+        at: 0,
+        next: None,
+    });
     // 打得过三组弱敌：小队的人满血、强壮一些。
     for op in e
         .state
