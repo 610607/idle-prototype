@@ -46,6 +46,8 @@
   { "id": "blocking", "parent": "fam_prop", "family": "origin", "icon": "tag-prop-blocking", "solid": true },
   { "id": "explosive", "parent": "fam_prop", "family": "origin", "icon": "tag-prop-explosive" },
   { "id": "sentry", "parent": "fam_prop", "family": "origin", "icon": "tag-prop-sentry" },
+  { "id": "dazzle", "parent": "fam_prop", "family": "origin", "icon": "tag-prop-dazzle" },
+  { "id": "first_aid", "parent": "fam_prop", "family": "origin", "icon": "tag-prop-first-aid" },
   { "id": "fam_state", "family": "group" },
   { "id": "fam_reaction", "family": "group" },
   { "id": "fam_facility", "family": "group" },

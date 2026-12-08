@@ -170,7 +170,7 @@ fn hits_of(state: &GameState, r: &ReactionDef) -> u32 {
         Occasion::Pass | Occasion::Defend => cy.rows_hit.get(&r.id).copied().unwrap_or(0),
         Occasion::Tile | Occasion::Adjacent => city_hits(state).get(&r.id).copied().unwrap_or(0),
         // 小地图上的事记在小地图的聊天里，不计数。
-        Occasion::Met | Occasion::Doubt | Occasion::Ground => 0,
+        Occasion::Met | Occasion::Doubt | Occasion::Ground | Occasion::Put | Occasion::Rest => 0,
     }
 }
 
@@ -277,6 +277,8 @@ pub(crate) fn at_id(at: Occasion) -> &'static str {
         Occasion::Met => "met",
         Occasion::Doubt => "doubt",
         Occasion::Ground => "ground",
+        Occasion::Put => "put",
+        Occasion::Rest => "rest",
     }
 }
 
@@ -703,6 +705,35 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
                 does,
             )
         }
+        ReactionRow::Put(p) => {
+            let near = if p.near > 0 {
+                t!("glossary.when.ground_near", n = p.near)
+            } else {
+                t!("glossary.when.ground_on")
+            };
+            let does = match p.does {
+                crate::data::skirmish::PutDo::Daze => t!("glossary.do.put_daze"),
+            };
+            (
+                "put",
+                vec![p.on],
+                t!("glossary.when.put", tag = p.on.said(), near = near),
+                vec![does],
+            )
+        }
+        ReactionRow::Rest(w) => {
+            let near = if w.near > 0 {
+                t!("glossary.when.ground_near", n = w.near)
+            } else {
+                t!("glossary.when.ground_on")
+            };
+            (
+                "rest",
+                vec![w.on],
+                t!("glossary.when.rest", tag = w.on.said(), near = near),
+                vec![t!("glossary.do.rest_mend", n = w.mend)],
+            )
+        }
         ReactionRow::Doubt(d) => (
             "doubt",
             vec![d.who],
@@ -888,6 +919,8 @@ pub(crate) fn mentions(r: &ReactionDef, tag: Tag) -> bool {
         }
         ReactionRow::Doubt(d) => d.who == tag,
         ReactionRow::Ground(g) => g.on == tag || g.give.iter().any(|(t, _)| *t == tag),
+        ReactionRow::Put(p) => p.on == tag,
+        ReactionRow::Rest(w) => w.on == tag,
     }
 }
 

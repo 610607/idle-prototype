@@ -948,7 +948,6 @@
   "errands.kit.mark": "{item}（触发前一直有效）",
   "errands.kit.mark_until": "{item}（持续到第 {n} 回合）",
   "errands.kit.use.heal": "为一名队员回复 {hp} 生命。不消耗回合。",
-  "errands.kit.use.flash": "投向 {reach} 格内：照亮周围 {r} 格 {turns} 回合，范围内敌人致盲一回合。消耗一回合。",
   "errands.kit.use.puts": "放在 {reach} 格内：{tags}，一直在。消耗一回合。",
   "errands.kit.use.puts_turns": "投向 {reach} 格内：{tags}，持续 {turns} 回合。消耗一回合。",
   "errands.kit.put_n": "{name} {n}",
@@ -960,7 +959,6 @@
   "common.res.campfire": "篝火",
   "common.res.lookout": "瞭望台",
   "common.res.tent": "医疗帐篷",
-  "errands.kit.use.tent": "放在 {reach} 格内：在旁边待机一回合，队员各回复 {hp} 生命。消耗一回合。",
   "errands.sk.mod_coward": "胆小：发现你们后逃走，被堵住时才战斗。",
   "errands.sk.mod_curious": "好奇：会去查看附近的道具和建筑。",
   "errands.sk.mod_follower": "跟随：跟着最近的同伴移动。"

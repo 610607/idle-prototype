@@ -65,12 +65,8 @@ impl KitDef {
 pub enum KitUse {
     /// 给一个还站着的人回 `hp` 生命（回满为止，不花步数）。
     Heal { hp: i32 },
-    /// 闪光：这一格 `reach` 格以内的组停一回合（亮是 `puts` 的发光）。
-    Flash { reach: i32 },
     /// 诱饵：放着的回合里带“追猎”的组朝它走，不追小队。
     Decoy {},
-    /// 营地建筑：医疗帐篷。小队挨着它待机一回合，还站着的人各回 `hp` 生命。
-    Tent { hp: i32 },
 }
 
 fn is_zero_u32(n: &u32) -> bool {
@@ -513,6 +509,34 @@ pub struct GroundRow {
     pub give: Vec<(Tag, i32)>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub spend: bool,
+}
+
+/// “放下”这一行（#483）：放下一件带 `on` 的东西时，那一格 `near` 格以内的敌人组怎么样。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PutRow {
+    pub on: Tag,
+    #[serde(default, skip_serializing_if = "is_zero_i32")]
+    pub near: i32,
+    #[serde(rename = "do")]
+    pub does: PutDo,
+}
+
+/// [`PutRow`] 做的事。
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PutDo {
+    /// 晃一回合：这一回合不动（闪光）。
+    Daze,
+}
+
+/// “待机”这一行（#483）：小队待机一回合时，离它 `near` 格以内有带 `on` 的东西（格子或放下的），
+/// 还站着的人各回 `mend` 生命；几行都够得着取最多的一行。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RestRow {
+    pub on: Tag,
+    #[serde(default, skip_serializing_if = "is_zero_i32")]
+    pub near: i32,
+    pub mend: i32,
 }
 
 /// [`GroundRow`] 给谁。

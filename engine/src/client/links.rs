@@ -409,6 +409,8 @@ pub fn links(state: &GameState, k: &Known, r: &ReactionDef) -> Links {
         ReactionRow::Met(m) => pair(m.meet[0], m.meet[1]),
         ReactionRow::Doubt(d) => vec![tag_side(state, k, d.who)],
         ReactionRow::Ground(g) => vec![tag_side(state, k, g.on)],
+        ReactionRow::Put(p) => vec![tag_side(state, k, p.on)],
+        ReactionRow::Rest(w) => vec![tag_side(state, k, w.on)],
         // 路过：只看有没有带这个标签的建筑（路过的小队谁都行）。
         ReactionRow::Pass(p) => vec![tag_side(state, k, p.tag)],
         // 守城：只看有没有带这个标签的建筑（被打的是哪一格都行）；读地块标签的，看有没有给它

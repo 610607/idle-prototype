@@ -2452,14 +2452,22 @@ fn wait_with(
         return Err(Refused::NotEntered);
     };
     sk.steps += 1;
-    // 挨着医疗帐篷待机：还站着的人各回几点生命。
+    // 待机行（`at: rest`）：附近有带某标签的东西，还站着的人各回几点生命，取最多的一行。
     let g = map.grid();
-    let mend: i32 = g
-        .neighbors(at)
-        .chain(std::iter::once(at))
-        .filter_map(|c| match camp_at(sk, c).and_then(|k| k.effect.as_ref()) {
-            Some(KitUse::Tent { hp }) => Some(*hp),
-            _ => None,
+    let mend: i32 = things(map, sk)
+        .flat_map(|(c, tags)| tags.iter().map(move |&(t, _)| (c, t)))
+        .flat_map(|(c, t)| {
+            content()
+                .reactions
+                .iter()
+                .filter_map(move |r| match &r.row {
+                    crate::data::ReactionRow::Rest(w)
+                        if w.on == t && g.manhattan(c, at) <= w.near =>
+                    {
+                        Some(w.mend)
+                    }
+                    _ => None,
+                })
         })
         .max()
         .unwrap_or(0);
@@ -2543,11 +2551,25 @@ pub fn use_kit_on(
         cell,
         until,
     });
-    // 闪光：在光里的组晃一回合（这一回合不动）。
-    if let Some(KitUse::Flash { reach }) = &def.effect {
-        for k in 0..n {
-            if sk.alive(k) && group_at(map, sk, k).is_some_and(|c| g.manhattan(c, cell) <= *reach) {
-                sk.crew.stun.set(Row(k as u32), Some(sk.steps));
+    // 放下行（`at: put`）：放下的东西带的标签，附近的组晃一回合（这一回合不动）。
+    for &(t, _) in &def.puts {
+        for r in &content().reactions {
+            let crate::data::ReactionRow::Put(p) = &r.row else {
+                continue;
+            };
+            if p.on != t {
+                continue;
+            }
+            match p.does {
+                crate::data::skirmish::PutDo::Daze => {
+                    for k in 0..n {
+                        if sk.alive(k)
+                            && group_at(map, sk, k).is_some_and(|c| g.manhattan(c, cell) <= p.near)
+                        {
+                            sk.crew.stun.set(Row(k as u32), Some(sk.steps));
+                        }
+                    }
+                }
             }
         }
     }

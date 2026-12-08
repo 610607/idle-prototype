@@ -3726,7 +3726,7 @@ fn kit_items(m: &mut Vec<Item>, e: &Engine, sk: &crate::mech::skirmish::Skirmish
                     }
                 }
             }
-            Some(KitUse::Flash { .. }) | None if !def.camp => {
+            None if !def.camp => {
                 for k in 0..map.groups.len() {
                     if let Some(c) = crate::mech::skirmish::group_at(map, sk, k)
                         .filter(|&c| sk.alive(k) && g.manhattan(at, c) <= def.reach)
