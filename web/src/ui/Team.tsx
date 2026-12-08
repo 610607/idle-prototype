@@ -2,10 +2,10 @@ import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
-import type { OpView, RoutineSource, SquadView, Tag, View } from '../types';
+import type { OpView, RoutineSource, SquadView, Tag } from '../types';
 import { resIndex, resWith } from '../resources';
 import { Bar, Cost, Page, Section, shows, softDisabled, SQUAD_HEX, TagChip, TagIO, useCtx } from './common';
-import { ArmoryPanel, HealButton, HpBar, SealedSection } from './Panels';
+import { HealButton, HpBar, SealedSection } from './Panels';
 import { cardRef, opRef, ReactionChip, RefChip, resRef, Said, squadRef, Term, useGlossary } from './Term';
 import { Portrait } from './Portrait';
 import { Badge, Button, Chip, Empty, ListRow, Segmented, Tabs } from './kit';
@@ -659,7 +659,7 @@ export function TeamPage({ roster, under }: { roster: boolean; under?: ReactNode
   const tabs: { id: TeamTab; name: string; icon: string; badge?: number }[] = [
     { id: 'squads', name: t('team.tab.squads'), icon: 'squad' },
     ...(roster ? [{ id: 'all' as const, name: t('team.tab.all'), icon: 'roster', badge: hurt || undefined }] : []),
-    ...(view.inventory || view.crafts?.recipes.length || view.sealed || hasArmory(view) ? [{ id: 'gear' as const, name: t('team.tab.gear'), icon: 'equip' }] : []),
+    ...(view.inventory || view.crafts?.recipes.length || view.sealed ? [{ id: 'gear' as const, name: t('team.tab.gear'), icon: 'equip' }] : []),
   ];
   const cur = tabs.some((x) => x.id === tab) ? tab : 'squads';
   const go = (x: TeamTab) => {
@@ -776,9 +776,7 @@ export function AllPanel() {
   );
 }
 
-const hasArmory = (view: View) => view.phase === 'active' && !!view.armory?.length;
-
-/** 装备: the storeroom and the workshop, the sealed items and the armory. */
+/** 装备: the storeroom and the workshop, the sealed items. */
 export function GearPanel() {
   const { view, run } = useCtx();
   const g = useGlossary();
@@ -846,7 +844,6 @@ export function GearPanel() {
           </Section>
         ) : null}
         {view.sealed ? <SealedSection /> : null}
-        {hasArmory(view) ? <ArmoryPanel /> : null}
     </>
   );
 }

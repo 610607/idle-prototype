@@ -31,7 +31,7 @@ pub fn command(
     })
 }
 
-/// An operative's max HP in a route fight: derived stats, then doctrines and the armory (the
+/// An operative's max HP in a route fight: derived stats, then doctrines (the
 /// same steps `party::join` takes). Missing HP and every heal are measured against it.
 pub fn max_hp(state: &GameState, op: &Operative) -> i32 {
     let mut input = BattleInput {
@@ -49,7 +49,6 @@ pub fn max_hp(state: &GameState, op: &Operative) -> i32 {
         &mut input,
         crate::mech::query::SQUADS,
     );
-    crate::mech::armory::apply(&state.cycle.armory, &mut input);
     input.allies[0].max_hp.max(1)
 }
 

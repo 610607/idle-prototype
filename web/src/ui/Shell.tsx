@@ -80,21 +80,6 @@ export function Pills() {
         </Gauge>
       ),
     })),
-    ...(view.power
-      ? [
-          {
-            key: 'power',
-            node: (
-              <span className={'res-item ' + (view.power[0] < view.power[1] ? 'bad' : '')} title={t('app.res.power')}>
-                <Icon id="power" />
-                <span className="num">
-                  {view.power[0]}/{view.power[1]}
-                </span>
-              </span>
-            ),
-          },
-        ]
-      : []),
   ];
   return (
     <div ref={bar} className="pills" data-layer="bar" data-lane="lr">
@@ -220,16 +205,6 @@ function ResPill({ items, stocks, land }: { items: { key: string; node: ReactNod
                 <span className="num res-rate">{view.income[i] ? fmtIncome(view, view.income[i]!) : ''}</span>
               </div>
             ))}
-            {view.power ? (
-              <div className={'res-row' + (view.power[0] < view.power[1] ? ' bad' : '')}>
-                <Icon id="power" size={16} />
-                <span className="grow">{t('app.res.power')}</span>
-                <span className="num">
-                  {view.power[0]}/{view.power[1]}
-                </span>
-                <span className="res-rate" />
-              </div>
-            ) : null}
           </div>
         </>
       ) : null}

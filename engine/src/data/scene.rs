@@ -256,9 +256,6 @@ pub struct Patch {
     /// 最后出发做一个任务（在资源、威胁之后）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mission: Option<MissionSpec>,
-    /// 军械等级：军械 id → 等级。
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub armory: BTreeMap<String, i32>,
     /// 资源，名字 → 数量（定成这个数，不受仓库上限）。
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub resources: BTreeMap<String, i64>,

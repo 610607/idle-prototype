@@ -82,11 +82,6 @@ pub fn foes(state: &GameState, occasion: &Occasion) -> Option<(Vec<Lineup>, Opti
             // 敌人的种类看来潮从哪一格来；强弱按第一级。
             let (r, level_mult) = (1, 10_000i64);
             let mut mult: i64 = level_mult * b.surge_strength_bp as i64 / 10_000;
-            if let Some(r) = &src.rift {
-                if cy.is_owned(source) {
-                    mult = mult * b.rift_surge_bp[r.dial.idx()] as i64 / 10_000;
-                }
-            }
             // 守城入场的行改来潮的强弱（`modify surge`；例：被打的那一格带着点亮）。
             let bp: i32 = muster(state, calc, tile)
                 .iter()
@@ -364,7 +359,6 @@ pub fn stage(
     };
     crate::mech::attrs::hand_down(&cy.entities, &mut input, home);
     crate::mech::attrs::hand_to_foes(&cy.entities, &mut input, home);
-    crate::mech::armory::apply(&cy.armory, &mut input);
     input
 }
 

@@ -3,8 +3,8 @@ import { t as tr, tn } from '../i18n';
 import { Icon } from '../icons';
 import { board, xy } from '../board';
 import { resWith } from '../resources';
-import type { Command, DefendRowView, Dial, DryRun, GarrisonOption, MusterView, TileView, View } from '../types';
-import { Cost, DIAL_NAMES, DryRunView, Section, shows, softDisabled, TagIO, useCtx } from './common';
+import type { Command, DefendRowView, GarrisonOption, MusterView, TileView, View } from '../types';
+import { Cost, DryRunView, Section, shows, softDisabled, TagIO, useCtx } from './common';
 import {
   cardRef,
   CarryIO,
@@ -52,7 +52,6 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
   const icon = t.terrain === 'hq' ? 'tile-hq' : t.terrain === 'rift' ? 'tile-rift' : t.terrain === 'barrier' ? 'tile-barrier' : t.revealed ? 'tile-city' : 'fog';
   const defense = t.border && shows(view, 'garrison');
   const build = t.owned && t.terrain === 'city' && !!view.facilities;
-  const dial = t.owned && t.terrain === 'rift' && !!t.rift && shows(view, 'dial');
   const claim = t.claimable && shows(view, 'claim');
   const enemies = !t.owned && t.revealed && t.enemies.length > 0;
   return (
@@ -82,7 +81,6 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
             <MusterLine t={t} />
           </Section>
         ) : null}
-        {dial ? <DialBlock t={t} /> : null}
         {t.matters?.length ? <MattersBlock t={t} /> : null}
         <TileTagsBlock t={t} />
         {!t.revealed && t.terrain !== 'barrier' ? (
@@ -211,17 +209,6 @@ function Status({ t }: { t: TileView }) {
   if (t.frozen) {
     const fr = cardRef(g, `facility.${t.frozen}`, view);
     items.push([tr('tile.status.frozen'), fr ? <RefChip r={fr} /> : <Said text={t.frozen} />]);
-  }
-  if (t.rift) {
-    const rr = t.rift.ref ?? cardRef(g, `rift.${t.rift.kind}`, view);
-    items.push([
-      tr('tile.status.rift'),
-      tn('tile.status.rift_value', {
-        name: rr ? <RefChip r={rr} /> : t.rift.ref.name,
-        resident: <Said text={t.rift.resident} />,
-        n: t.rift.residents,
-      }),
-    ]);
   }
   // 站在这一格上的小队（世界地图，#447）。
   const here = view.squads.filter((q) => q.at === t.i && q.members.length).map((q) => q.id);
@@ -633,7 +620,6 @@ function BuildBlock({ t }: { t: TileView }) {
                 <div className="row wrap chip-row">
                   <RefChip r={f.ref ?? cardRef(g, `facility.${f.id}`, view)} />
                   {f.jobs ? <span className="faint tiny">{tr('tile.build.jobs', { n: f.jobs })}</span> : null}
-                  {f.power ? <span className="faint tiny">{tr('tile.build.power', { n: f.power })}</span> : null}
                 </div>
                 <div className="muted build-option-desc">
                   <Said text={f.desc} segs={f.desc_segs} />
@@ -691,39 +677,6 @@ function BuildBlock({ t }: { t: TileView }) {
   );
 }
 
-function DialBlock({ t }: { t: TileView }) {
-  const { game, run } = useCtx();
-  const r = t.rift!;
-  const dials: Dial[] = ['mine', 'balance', 'seal'];
-  const [dry, setDry] = useState<{ d: Dial; r: DryRun } | null>(null);
-  return (
-    <Section title={tr('tile.dial.title')} icon={`dial-${r.dial}`} tone="elec">
-      <p className="small muted" style={{ margin: '0 0 8px' }}>
-        {tn('tile.dial.help', { crystal: <RefChip r={resRef('crystal')} /> })}
-      </p>
-      <div className="seg">
-        {dials.map((d) => (
-          <button key={d} aria-pressed={r.dial === d} onClick={() => (r.dial === d ? null : setDry({ d, r: game.dryRun({ cmd: 'set_dial', tile: t.i, dial: d }) }))}>
-            {DIAL_NAMES[d]}
-          </button>
-        ))}
-      </div>
-      {dry ? (
-        <Card flat style={{ marginTop: 8 }}>
-          <DryRunView dry={dry.r} />
-          <div className="row" style={{ marginTop: 8 }}>
-            <button
-              className="btn primary"
-              onClick={() => run({ cmd: 'set_dial', tile: t.i, dial: dry.d }, tr('tile.dial.done', { dial: DIAL_NAMES[dry.d] })) && setDry(null)}
-            >
-              {tr('tile.dial.set', { dial: DIAL_NAMES[dry.d] })}
-            </button>
-          </div>
-        </Card>
-      ) : null}
-    </Section>
-  );
-}
 
 function EnemyBlock({ t }: { t: TileView }) {
   const { view } = useCtx();

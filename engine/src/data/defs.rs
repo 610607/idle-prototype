@@ -97,8 +97,6 @@ pub struct Fitting {}
 pub struct Converter {
     pub profession: Option<String>,
     pub jobs: i32,
-    pub power: i32,
-    pub supply: i32,
     pub cost: Resources,
     pub output: BTreeMap<String, i32>,
 }
@@ -621,8 +619,6 @@ pub fn of_facility(f: &FacilityDef, reactive: &dyn Fn(&str) -> bool) -> EntityDe
     d.converter = Some(Converter {
         profession: f.profession.clone(),
         jobs: f.jobs,
-        power: f.power,
-        supply: f.supply,
         cost: f.cost.clone(),
         output: f.output.clone(),
     });

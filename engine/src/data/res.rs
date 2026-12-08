@@ -20,7 +20,7 @@ pub enum ResRole {
     Research,
     /// What healing operatives costs (`mech::medic`); what laps of a route burn.
     Healing,
-    /// What an owned rift puts out every hour (`balance.json` `rift_yield`).
+    /// 裂隙的资源（晶体）。
     Rift,
     /// 血瓶：家里用医疗资源做（`Command::Brew`），作为道具带进小地图，两仗之间喝一瓶回固定的血
     /// （`balance.json` 的 `potion_*`，#288）。

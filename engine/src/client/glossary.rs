@@ -1379,15 +1379,6 @@ fn more_terms(state: &GameState) -> Vec<Term> {
             x.desc.clone(),
         ));
     }
-    for x in &c.armory {
-        v.push(plain_term(
-            RefKind::Armory,
-            &x.id,
-            x.name.clone(),
-            x.icon.clone(),
-            x.desc.clone(),
-        ));
-    }
     for x in &c.modifiers {
         v.push(plain_term(
             RefKind::Modifier,

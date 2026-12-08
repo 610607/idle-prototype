@@ -40,7 +40,6 @@ const GROUPS: &[(&str, &[&str])] = &[
             "unit",
             // 角色的敌友：读阵营标签和关系表（#378）。
             "sides",
-            "armory",
             "cost",
             "pressure",
             "world",

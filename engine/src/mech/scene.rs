@@ -348,12 +348,6 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
         crate::mech::squads::arrange(state, squad, b, m.slot)
             .map_err(|e| step("scene.march", &m.tile, e))?;
     }
-    for (a, lv) in &p.armory {
-        if content().armory_track(a).is_none() {
-            return Err(t!("err.scene.unknown", field = "scene.armory", id = a));
-        }
-        state.cycle.armory.entry(a.clone()).or_default().level = (*lv).max(0);
-    }
     for (id, n) in &p.codex {
         if content().reaction(id).is_none() {
             return Err(t!("err.scene.unknown", field = "scene.codex", id = id));
@@ -768,12 +762,6 @@ pub fn export(state: &GameState) -> SceneDef {
     p.crew = Some(crew);
     p.doctrines = cy.doctrines().map(str::to_string).collect();
     p.items = cy.inventory().map(str::to_string).collect();
-    p.armory = cy
-        .armory
-        .iter()
-        .filter(|(_, t)| t.level > 0)
-        .map(|(k, t)| (k.clone(), t.level))
-        .collect();
     p.resources = match serde_json::to_value(crate::mech::ledger::balance(cy)).unwrap() {
         serde_json::Value::Object(m) => m
             .into_iter()

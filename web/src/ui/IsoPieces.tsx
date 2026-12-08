@@ -122,7 +122,7 @@ export function tilePiece(x: TileView): Piece {
     case 'hq':
       return { kind: 'building', icon: 'tile-hq' };
     case 'rift':
-      return { kind: 'mark', icon: x.rift ? `rift-${x.rift.kind}` : 'tile-rift' };
+      return { kind: 'mark', icon: 'tile-rift' };
     case 'special':
       return { kind: 'mark', icon: x.special ? `sp-${x.special}` : 'unknown' };
     case 'city':
