@@ -28,7 +28,11 @@
   "parts": [{ "id": "day", "from": 0 }, { "id": "evening", "from": 48 }, { "id": "night", "from": 76 }],
   "routines": [
     { "who": "watchman" },
+    { "who": "barkeep", "go": "tavern" },
+    { "who": "priest", "go": "shrine" },
+    { "part": "day", "who": "smith", "go": "smithy" },
     { "part": "day", "who": "merchant", "go": "market" },
+    { "part": "day", "who": "farmer", "go": "market" },
     { "part": "day", "who": "thief", "go": "market" },
     { "part": "day", "who": "traveler", "go": "market" },
     { "part": "day", "who": "cards", "go": "market" },

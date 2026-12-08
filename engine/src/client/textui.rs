@@ -12,7 +12,7 @@ use crate::data::board::{self};
 use crate::data::refs::RefKind;
 use crate::data::unlocks::System;
 use crate::data::{content, Act, Cond, Gambit, Res, ResRole, Stat, Tag, Target};
-use crate::kernel::geom::Cell;
+use crate::kernel::geom::{Cell, Grid};
 use crate::mech::battle::report::Outcome;
 use crate::mech::intent::Command;
 use crate::mech::state::{GameState, MapMode, Phase};
@@ -1373,8 +1373,8 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
                 t!(
                     "cli.board.spot",
                     name = t!(&format!("tag.{}.name", p.tag.id())),
-                    from = format!("{}{}", (b'A' + p.at[0] as u8) as char, p.at[1] + 1),
-                    to = format!("{}{}", (b'A' + p.to[0] as u8) as char, p.to[1] + 1)
+                    from = format!("{}{}", Grid::col(p.at[0]), p.at[1] + 1),
+                    to = format!("{}{}", Grid::col(p.to[0]), p.to[1] + 1)
                 )
             })
             .collect();
@@ -1387,7 +1387,7 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
             ),
         );
     }
-    let cols: String = (0..g.w).map(|x| (b'A' + x as u8) as char).collect();
+    let cols: String = (0..g.w).map(Grid::col).collect();
     line(o, format!("    {cols}"));
     for y in 0..g.h {
         let mut row = format!("{:>3} ", y + 1);
@@ -1442,15 +1442,26 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
         if light > 0 {
             parts.push(t!("cli.board.terrain_light", n = light));
         }
-        line(
-            o,
-            t!(
-                "cli.board.terrain_line",
-                glyph = t.glyph.to_string(),
-                name = name,
-                what = parts.join("；")
-            ),
-        );
+        if parts.is_empty() {
+            line(
+                o,
+                t!(
+                    "cli.board.terrain_plain",
+                    glyph = t.glyph.to_string(),
+                    name = name
+                ),
+            );
+        } else {
+            line(
+                o,
+                t!(
+                    "cli.board.terrain_line",
+                    glyph = t.glyph.to_string(),
+                    name = name,
+                    what = parts.join("；")
+                ),
+            );
+        }
     }
     // 亮着的格子（路灯、点起来的光）：趋光、怕光的组看它走。
     let lit = crate::mech::skirmish::light_mask(map, sk);
