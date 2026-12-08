@@ -10,8 +10,8 @@
 
 ```json
 {
-  "id": "hire",
-  "gates": ["hire", "squad"],
+  "id": "squad",
+  "gates": ["squad"],
   "facilities": [],
   "rules": [],
   "when": { "read": "owned_former", "id": "housing", "at_least": 1 },
@@ -45,7 +45,7 @@ R5 起开放条件是通用的条件式（`data::condition`，见 [design-v2-dec
 | `{"read": "tiles_owned", "at_least": 3}` | 自己的格子不少于 n（总部不算） | 有几格/n |
 | `{"read": "built", "id": "clinic", "at_least": 1}` | 自己的地上这种建筑不少于 n 座（`housing` 是住房；不写 `id` 是任何设施） | 有几座/n |
 | `{"read": "owned_former", "id": "housing", "at_least": 1}` | 自己的格子里“曾经的用途”（`Tile::former`，固定地图才有）是它的不少于 n 格（设施 id，或 `housing` 民居） | 有几格/n |
-| `{"count": "claimed", "at_least": 5}` | 这一轮玩家亲手做这件事不少于 n 次：`claimed`、`built`、`hired`、`healed`（自动治疗治的不算）、`equipped`（亲手装上装备）。自动化代做的都不算 | 几次/n |
+| `{"count": "claimed", "at_least": 5}` | 这一轮玩家亲手做这件事不少于 n 次：`claimed`、`built`、`healed`（自动治疗治的不算）、`equipped`（亲手装上装备）。自动化代做的都不算 | 几次/n |
 | `{"read": "research_draws", "at_least": 1}` 等 | 这一轮已有的统计：`research_draws`（抽过几次研究）、`surges_held`、`route_wins`、`reactions`（战斗里触发反应的总次数）、`reaction_kinds`（触发过几种反应） | 几次/n |
 | `{"read": "won", "tile": 112, "at_least": 1}` | 在这一格打赢过一场路线战斗（只在有解锁状态的局里记） | 0/1 |
 | `{"read": "department", "id": "…", "at_least": 1}` | 这个部门成立了（见下面“部门”） | 0/1 |
@@ -82,7 +82,7 @@ R5 起开放条件是通用的条件式（`data::condition`，见 [design-v2-dec
 | `dispatch` | 单次出击（`sortie`，`repeat: false`：沿补好的路打过去、回来就结束，循环路线留着）和召回（`recall`）；一场仗都没有的一趟报 `err.sortie_no_fight` | | 开局就开 |
 | `claim` | 占领 | | 开局就开 |
 | `build` | 建造 | 废材站、诊所、住房 | 占下 2 格（试玩反馈以后从 3 格降下来；只有教学关用到这个条件） |
-| `hire` | 招募和辞退、编队（`set_squad`） | | 占下 7 格，在 `build` 之后；教学关档案里是占下 4 格（和编排里送巷战突击手的条件一样；S8 从 7 格降到 6 格，试玩反馈以后降到 4 格） |
+| `squad` | 编队（`set_squad`） | | 占下 7 格，在 `build` 之后（招募和辞退随候选人删了，#453） |
 | `healing` | 治疗（`heal`，命令组 `medicine`）；队员卡上的治疗预览 | | 建 1 座诊所；教学关档案里是“占下曾是诊所的地”（那块地占下就送一座诊所） |
 | `med_line` | 自动治疗（`set_med_line`，命令组 `med_line`；`set_rule auto_medicate` 也归这组） | 自动化“自动治疗” | 建 1 座诊所，在 `healing` 之后（医务部门也授予它）；教学关档案里是“亲手治疗 3 次” |
 | `rules` | 自动化 | 三条自动化 | never |
@@ -93,7 +93,6 @@ R5 起开放条件是通用的条件式（`data::condition`，见 [design-v2-dec
 | `industry` | 局面块“电力”（`power`） | 工坊、发电站、市场、训练场 | never |
 | `policy` | 政策（`set_policy`） | | never |
 | `district` | 街区的设立街区、撤区（`set_formal`）和划格（`zone`）；网页的街区页（2026-12-04 从 `policy` 拆出来：教学关第三章教设立街区、不教政策） | | never（第三章由编排 `workshop` 授予） |
-| `customize` | 定制招募 | | never |
 | `priority` | 岗位顺序 | | never |
 | `garrison` | 驻扎 | 哨所、路障、瞭望塔、路灯、接地网 | never |
 | `dial` | 异界调节 | | never |
@@ -136,7 +135,7 @@ S7 起 `System` 里有四项不管任何命令，只管局面数据里的一块�
 - **状态**：`Cycle::script`（`mech::script::Script`）：触发过的条目 id（按触发顺序）、现在显示的提示是哪一条、什么时候出的。随机地图没有这块，不写进存档。`SAVE_VERSION` 10。
 - **检查时机**：开局（`sim::start_map` 的最后，所以 `"always"` 的条目在第 0 秒就出）、每条命令被接受以后（`commands::apply`，在解锁检查之后）、时间线每个时刻处理完以后（`sim::process_instant` 的最后）。一次检查里一条触发以后从头再查，直到没有新的；每触发一条也重查一遍解锁（送的诊所会开放治疗）。预报（`tide_log`）里不触发。
 - **提示**：触发时写一条事件（`EventKind::Hint`，key 是上面那个，爽点表里归为 `hint`：送东西的那几条算小爽点，其余是涓流），并成为“现在的提示”。局面数据的 `hint`（`view::HintView`：文字和时刻）是最新的一条，一直显示到下一条出来；文字版在局面最上面打印“[提示] …”，网页在地图上面一行。提示不挡任何操作。
-- **地图上的其他开关**（`MapDef`）：`talent: false` 街区不攒人才（候选人只来自编排）；`pass_claimable: true` 路线穿过“可占领但还没占”的格子不再打，一场仗都没有的单次出击被拒绝（`err.sortie_no_fight`）；`offline_cap_secs` 一次追赶最多算多少秒，再长的部分精确到秒当作暂停（`mech::sim::advance`：世界时间照走，暂停的秒数累计在 `Cycle::paused_secs`；路上的小队、倒下的读条、编排的敌袭这些截止时间都顺延同样的秒数，整点、结算、敌袭、“每隔多久”这些周期步骤按扣掉暂停秒数的时钟定相位，所以暂停的零头不是整小时也不错位）；`med_reserve` 开局把自动治疗的药品保底设成这个数；`carry_tags: "<条目 id>"` 这条编排触发以后，标签表里 `"lasts": "always"`（一直带着，原来的 `lingers`）的标签（现在只有侵蚀）跨路线战斗保留：一仗打完，队员身上还有的或这一仗挨上的（取多的，不超过上限）记在队员身上（`Fighter::tags`、`Hurt::tags`），下一仗开局就挂着；路线经过自己的医疗建筑（反应表的路过行 `pass_medical`）、治疗（亲手或自动治疗）、倒下都会清掉（`mech::routes::plan_trip`、`mech::medic`）。这个开关只管“一直带着”的标签；路过建筑给的固守、过载（`"lasts": "trip"`）在哪张地图上都带到这一趟回家为止。局面数据里队员血量带 `carried`，文字版写在血量后面，网页写在小队面板的队员行下面；有人带着标签时，文字版的路线菜单先试一条从医疗建筑出发、走自己的地到目标的路线，标出“路过诊所”。随机地图不写这个开关，行为和局面都不变；节奏里的 `rest_bp`：在家（或路线这一趟没打仗）的队员每过节奏上的一小时回这么多血（万分比），兜底用。
+- **地图上的其他开关**（`MapDef`）：`pass_claimable: true` 路线穿过“可占领但还没占”的格子不再打，一场仗都没有的单次出击被拒绝（`err.sortie_no_fight`）；`offline_cap_secs` 一次追赶最多算多少秒，再长的部分精确到秒当作暂停（`mech::sim::advance`：世界时间照走，暂停的秒数累计在 `Cycle::paused_secs`；路上的小队、倒下的读条、编排的敌袭这些截止时间都顺延同样的秒数，整点、结算、敌袭、“每隔多久”这些周期步骤按扣掉暂停秒数的时钟定相位，所以暂停的零头不是整小时也不错位）；`med_reserve` 开局把自动治疗的药品保底设成这个数；`carry_tags: "<条目 id>"` 这条编排触发以后，标签表里 `"lasts": "always"`（一直带着，原来的 `lingers`）的标签（现在只有侵蚀）跨路线战斗保留：一仗打完，队员身上还有的或这一仗挨上的（取多的，不超过上限）记在队员身上（`Fighter::tags`、`Hurt::tags`），下一仗开局就挂着；路线经过自己的医疗建筑（反应表的路过行 `pass_medical`）、治疗（亲手或自动治疗）、倒下都会清掉（`mech::routes::plan_trip`、`mech::medic`）。这个开关只管“一直带着”的标签；路过建筑给的固守、过载（`"lasts": "trip"`）在哪张地图上都带到这一趟回家为止。局面数据里队员血量带 `carried`，文字版写在血量后面，网页写在小队面板的队员行下面；有人带着标签时，文字版的路线菜单先试一条从医疗建筑出发、走自己的地到目标的路线，标出“路过诊所”。随机地图不写这个开关，行为和局面都不变；节奏里的 `rest_bp`：在家（或路线这一趟没打仗）的队员每过节奏上的一小时回这么多血（万分比），兜底用。
 - **第三章加的地图开关**（都只在写了的地图上生效，随机地图照旧读 `balance.json`）：`zoning.auto: false`（第一次占进一个街区不再自动设立街区，玩家亲手设立街区；地图上的街区开局都是边街）；`reactions`（反应表里默认不开、在这张地图上打开的行；教学关打开 `works_by_works`，“工坊类挨着工坊类 +15%”）；`building_upgrade`（这张地图的升级价和加成）；`policies`（街区只能从这几条政策里选，局面数据的政策列表也只列这几条）；`trust_policy`（定政策要的信任，换掉 `balance.json` 的）。
 - **加一种送的东西**：`Gift` 加字段，`MapDef::check` 里查引用，`mech::script::fire` 里送。
 

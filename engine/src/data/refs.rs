@@ -25,8 +25,6 @@ pub enum RefKind {
     Res,
     /// 一名队员，编号是队员的实体编号。
     Op,
-    /// 一名候选人，编号是候选人编号。
-    Candidate,
     /// 一支小队。
     Squad,
     /// 一个街区，编号是街区编号。
@@ -86,7 +84,7 @@ pub enum Open {
 }
 
 impl RefKind {
-    pub const ALL: [RefKind; 31] = [
+    pub const ALL: [RefKind; 30] = [
         RefKind::Tag,
         RefKind::Reaction,
         RefKind::Facility,
@@ -95,7 +93,6 @@ impl RefKind {
         RefKind::Doctrine,
         RefKind::Res,
         RefKind::Op,
-        RefKind::Candidate,
         RefKind::Squad,
         RefKind::District,
         RefKind::Tile,
@@ -130,7 +127,6 @@ impl RefKind {
             RefKind::Doctrine => "doctrine",
             RefKind::Res => "res",
             RefKind::Op => "op",
-            RefKind::Candidate => "candidate",
             RefKind::Squad => "squad",
             RefKind::District => "district",
             RefKind::Tile => "tile",
@@ -162,7 +158,7 @@ impl RefKind {
 
     pub fn open(self) -> Open {
         match self {
-            RefKind::Op | RefKind::Candidate | RefKind::Squad | RefKind::District => Open::Panel,
+            RefKind::Op | RefKind::Squad | RefKind::District => Open::Panel,
             RefKind::Tile => Open::Fly,
             RefKind::Tag
             | RefKind::Reaction

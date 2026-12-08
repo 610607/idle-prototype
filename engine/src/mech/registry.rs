@@ -6,8 +6,8 @@ use crate::mech::intent::Command;
 use crate::mech::state::GameState;
 use crate::mech::wiring::{ActResult, Beat, CommandFn, Rule, Wake};
 use crate::mech::{
-    armory, doctrine, economy, layout, ledger, medic, roster, script, specials, squads, stash,
-    tasks, territory, timed, travel, unlocks, zoning,
+    armory, doctrine, economy, layout, ledger, medic, roster, script, squads, stash, tasks,
+    territory, timed, travel, unlocks, zoning,
 };
 use crate::t;
 
@@ -47,7 +47,6 @@ pub const BEATS: &[Beat] = &[
     medic::REST,      //    整点：休养
     RULES_BEAT,       // 3. 规章（账本阶段 2：交易）
     PUBLISH,          //    账本阶段 3：发布
-    specials::ARRIVE, //    特别队员
     travel::WALK,     //    世界地图上走的小队走进下一格
     timed::EVERY,     // 4. 每隔多久的句式（时钟事件）
     unlocks::REFRESH, //    解锁
@@ -75,12 +74,6 @@ pub const RULES: &[Rule] = &[
         wake: territory::auto_claim_wake,
         schedule: territory::auto_claim_schedule,
         run: territory::auto_claim,
-    },
-    Rule {
-        id: hooks::RULE_AUTO_RECRUIT,
-        wake: roster::auto_recruit_wake,
-        schedule: roster::auto_recruit_wake,
-        run: roster::auto_recruit,
     },
 ];
 

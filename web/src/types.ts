@@ -16,7 +16,7 @@ export type ResRole = 'currency' | 'research' | 'healing' | 'rift' | 'potion';
 /** 能被引用的东西的种类（engine `data::refs::RefKind`，封闭的）。 */
 export type RefKind =
   | 'tag' | 'reaction' | 'facility' | 'kin' | 'enemy' | 'doctrine' | 'res'
-  | 'op' | 'candidate' | 'squad' | 'district' | 'tile'
+  | 'op' | 'squad' | 'district' | 'tile'
   | 'equip' | 'trait' | 'skill' | 'class' | 'profession' | 'policy' | 'special' | 'rule' | 'task'
   | 'armory' | 'modifier' | 'department' | 'unlock' | 'map' | 'mission' | 'rift'
   | 'word' | 'at' | 'family';
@@ -256,18 +256,6 @@ export interface MedLineView {
   rest_bp: number;
 }
 
-export interface CandidateView {
-  /** 引用：这名候选人。 */
-  ref?: Ref;
-  id: number;
-  source: string;
-  arrived: number;
-  op: OpView;
-  cost: number;
-  /** 旧人重逢: someone left behind in an earlier cycle. */
-  familiar?: boolean;
-}
-
 export interface RiftView {
   /** 引用：裂隙的种类。 */
   ref: Ref;
@@ -277,7 +265,6 @@ export interface RiftView {
   resident_segs?: Seg[];
   dial: Dial;
   residents: number;
-  talent_pct: number;
 }
 
 export interface EnemyBrief {
@@ -391,18 +378,6 @@ export interface TileView {
   upgrade?: { level: number; max: number; cost?: Resources; affordable: boolean; needs_tier?: number; pct: number; next_pct: number };
 }
 
-export interface TalentView {
-  /** 引用：职业。 */
-  ref: Ref;
-  prof: string;
-  workers: number;
-  jobs: number;
-  pct: number;
-  rate: number;
-  eta_hours: number | null;
-  instructors: number;
-}
-
 export interface PolicyOption {
   /** 引用：政策。 */
   ref: Ref;
@@ -421,7 +396,7 @@ export interface DistrictView {
   owned: number;
   total: number;
   contiguous: boolean;
-  /** 正式街区; false: 边街 (no policy, no talent). */
+  /** 正式街区; false: 边街 (no policy). */
   formal: boolean;
   /** 主色：`content.district_colors` 里的编号（docs/design-v2-ui.md 第十二节第 4 条）；改色是 `paint_district`。 */
   color: number;
@@ -435,8 +410,6 @@ export interface DistrictView {
   employed: number;
   militia: number;
   volunteers: number;
-  talent: TalentView[];
-  training_bp: number;
   policy: string | null;
   policy_unlocked: boolean;
   /** Absent while the policy system is locked (`locked`). */
@@ -445,40 +418,6 @@ export interface DistrictView {
   flavor: TraitView;
   /** Residents gained per hour x100 (0 when housing is full). */
   growth_x100: number;
-  /** Absent while custom recruiting is locked. */
-  customize?: CustomizeView;
-}
-
-/** 定制招募 for one district: what can be ordered here and what it costs (in residents). */
-export interface CustomizeView {
-  unlocked: boolean;
-  hint: string;
-  hint_segs?: Seg[];
-  base: number;
-  class_cost: number;
-  lock_cost: number;
-  rarity_cost: [number, number, number, number];
-  options: CustomizeOption[];
-}
-
-export interface CustomizeOption {
-  /** 引用：职业。 */
-  prof_ref: Ref;
-  prof: string;
-  workers: number;
-  ok: boolean;
-  reason: string | null;
-  classes: CustomizeClass[];
-}
-
-export interface CustomizeClass {
-  /** 引用：职阶。 */
-  ref: Ref;
-  id: string;
-  mixed: boolean;
-  ok: boolean;
-  reason: string | null;
-  traits: TraitView[];
 }
 
 export interface SquadView {
@@ -578,30 +517,27 @@ export interface HoldView {
 }
 
 export interface PendingView {
-  /** 引用：格子、队员、候选人、街区（有哪个给哪个）。`text` 的分段。 */
+  /** 引用：格子、队员、街区（有哪个给哪个）。`text` 的分段。 */
   tile_ref?: Ref;
   op_ref?: Ref;
-  candidate_ref?: Ref;
   district_ref?: Ref;
   text_segs?: Seg[];
-  kind: 'map' | 'claim' | 'candidate' | 'policy' | 'research' | 'equip';
+  kind: 'map' | 'claim' | 'policy' | 'research' | 'equip';
   text: string;
   tile?: number;
   op?: number;
-  candidate?: number;
   district?: number;
 }
 
 /** 一格上的一件事（docs/design-v2-ui.md 第十二节第 6 条，引擎 `client/matters.rs`）：和待办条同一份来源。 */
 export interface MatterView {
-  /** 引用：队员、候选人、街区、小队、建筑（有哪个给哪个）。`text` 的分段。 */
+  /** 引用：队员、街区、小队、建筑（有哪个给哪个）。`text` 的分段。 */
   op_ref?: Ref;
-  candidate_ref?: Ref;
   district_ref?: Ref;
   squad_ref?: Ref;
   facility_ref?: Ref;
   text_segs?: Seg[];
-  kind: 'claim' | 'candidate' | 'policy' | 'research' | 'equip' | 'idle';
+  kind: 'claim' | 'policy' | 'research' | 'equip' | 'idle';
   /** 短名（紧凑档卡片的标题）。 */
   name: string;
   level: 'urgent' | 'warn' | 'chance';
@@ -610,7 +546,6 @@ export interface MatterView {
   /** 详情的一句话（和待办条上的同一句）。 */
   text: string;
   op?: number;
-  candidate?: number;
   district?: number;
   squad?: number;
   /** 停工的那座建筑（设施 id）。 */
@@ -633,22 +568,6 @@ export interface GameEvent {
   report?: number;
 }
 
-export interface SpecialView {
-  /** 引用：特别队员。 */
-  ref: Ref;
-  rule_segs?: Seg[];
-  hint_segs?: Seg[];
-  id: string;
-  side: string;
-  rule: string;
-  hint: string;
-  have: number;
-  need: number;
-  met: boolean;
-  recruited: boolean;
-  icon: string;
-}
-
 export interface OrgView {
   level: number;
   exp: number;
@@ -656,7 +575,6 @@ export interface OrgView {
   cycles: number;
   /** Absent while the rules system is locked. */
   rules?: { id: string; ref: Ref; desc_segs?: Seg[];  desc: string; on: boolean }[];
-  specials: SpecialView[];
   /** Absent while the organisation level is locked (`org_level`). */
   perks?: { level: number; text: string; unlocked: boolean }[];
   history: {
@@ -723,8 +641,6 @@ export interface View {
   /** 不是人、能出战的我们的东西（能随队的建筑）：小队里的，和格子上有装备槽的。 */
   units?: UnitView[];
   /** Blocks marked optional are absent while their system is locked (see `locked`). */
-  candidates?: CandidateView[];
-  queue: number;
   roster_cap: number;
   inventory?: ItemView[];
   sealed?: ItemView[];
@@ -736,7 +652,6 @@ export interface View {
   org: OrgView;
   /** 本轮成果; absent while `score` is locked. */
   results?: CycleResults;
-  hire_cost: number;
   research?: ResearchView;
   armory?: ArmoryView[];
   tasks?: TasksView;
@@ -791,7 +706,7 @@ export interface GoalWhy {
 
 /** Command groups / view blocks the unlock registry gates (`data::unlocks::System`). */
 export type UnlockSystem =
-  | 'dispatch' | 'squad' | 'claim' | 'build' | 'hire' | 'customize' | 'garrison' | 'policy' | 'priority'
+  | 'dispatch' | 'squad' | 'claim' | 'build' | 'garrison' | 'policy' | 'priority'
   | 'rules' | 'gambits' | 'equipment' | 'research' | 'tasks' | 'armory' | 'dial' | 'retire'
   | 'medicine' | 'med_line' | 'score' | 'power' | 'org_level' | 'codex' | 'layout' | 'craft' | 'district'
   | 'pause' | 'mailbox' | 'missions';
@@ -883,9 +798,9 @@ export interface RoutineSource {
   id: string;
   name: string;
   icon: string;
-  /** The operative or candidate carrying it. */
+  /** The operative carrying it. */
   who: string | null;
-  at: 'squad' | 'roster' | 'stash' | 'held' | 'offer' | 'candidate' | 'foe';
+  at: 'squad' | 'roster' | 'stash' | 'held' | 'offer' | 'foe';
   /** Turns into the tag only once the foe carries this one. */
   need: TagChip | null;
   /** Taken first, then passed on to the foe. */
@@ -931,7 +846,6 @@ export interface RoutineView {
   formed: RoutineEntry[];
   rest: RoutineEntry[];
   offers: { id: string; marks: RoutineMark[] }[];
-  candidates: { id: number; marks: RoutineMark[] }[];
 }
 
 /** 研究三选一的一张牌对一支小队的影响 (engine `client/impact.rs`). */
@@ -1324,9 +1238,6 @@ export type Command =
   | { cmd: 'upgrade_building'; tile: number }
   | { cmd: 'place_building'; tile: number; facility: string }
   | { cmd: 'set_dial'; tile: number; dial: Dial }
-  | { cmd: 'hire'; candidate: number }
-  | { cmd: 'dismiss'; candidate: number }
-  | { cmd: 'customize'; district: number; profession: string; class: string | null; lock: string | null; rarity: number | null }
   | { cmd: 'retire'; op: number }
   | { cmd: 'set_policy'; district: number; policy: string | null }
   | { cmd: 'set_priority'; district: number; priority: string[] }

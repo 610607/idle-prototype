@@ -38,9 +38,7 @@ function sourceRef(g: Glossary, view: View, src: RoutineSource): Ref | undefined
 function whoRef(view: View, who: string | null): Ref | undefined {
   if (!who) return undefined;
   const o = view.operatives.find((x) => x.ref.name === who);
-  if (o) return opRef(view, o.id);
-  const c = view.candidates?.find((x) => x.op.ref.name === who);
-  return c?.ref;
+  return o ? opRef(view, o.id) : undefined;
 }
 
 function SourceList({ sources }: { sources: RoutineSource[] }) {

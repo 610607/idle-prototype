@@ -59,7 +59,8 @@ pub struct Unlocks {
 /// 61: the old tutorial retired (#287): no map ending, no records, hint keys moved to `home`.
 /// 62: a squad can sweep a home tile's small map (`Errand::squad`, `Tile::skirmish`, #288).
 /// 63: potions carried into a small map (`Skirmish::potions`).
-pub const SAVE_VERSION: u32 = 74;
+/// 75: no candidates, talent, instructors or old faces (#453).
+pub const SAVE_VERSION: u32 = 75;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -114,7 +115,6 @@ pub struct RiftState {
     pub kind: String,
     pub dial: Dial,
     pub residents: i32,
-    pub talent: i32,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -218,11 +218,6 @@ pub struct District {
     /// Growth progress toward the next resident, x10000.
     #[serde(default)]
     pub growth: i32,
-    /// Talent points x100 per profession.
-    #[serde(default)]
-    pub talent: BTreeMap<String, i32>,
-    #[serde(default)]
-    pub instructors: BTreeMap<String, i32>,
     /// Profession fill order for jobs.
     pub priority: Vec<String>,
     #[serde(default)]
@@ -266,10 +261,6 @@ pub struct Persona {
     pub rarity: u8,
     /// Where they came from, e.g. "钟表匠巷 · 工程师".
     pub origin: Text,
-    #[serde(default)]
-    pub origin_district: Option<u16>,
-    #[serde(default)]
-    pub origin_prof: Option<String>,
     /// One per attribute (`stats.json` order).
     pub stats: Vec<i32>,
     pub traits: Vec<String>,
@@ -497,25 +488,6 @@ impl Entity<State> {
     }
 }
 
-/// A recruit waiting in the pool. `id` is the offer number commands use; the recruit itself is an
-/// entity in the cycle's store (`entity`, its future operative id), not on the roster yet.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct Candidate {
-    pub id: u32,
-    pub entity: EntityId,
-    pub source: Text,
-    pub arrived: i64,
-    /// Hired for nothing (a scripted walk-in, `mech::script`).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub free: bool,
-    /// Joins the first squad with room when hired.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub joins: bool,
-    /// 旧人重逢: someone left behind in an earlier cycle, back on the street (`Org::old_faces`).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub familiar: bool,
-}
-
 /// A special operative kept across cycles (`Org::specials`): its number, definition and persona.
 /// It enters the cycle's store when a cycle starts (`sim::choose_map`).
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -542,7 +514,6 @@ impl SealedSpecial {
         p.traits.retain(|t| keep.contains(t));
         p.exp_traits.retain(|t| keep.contains(t));
         p.counters.clear();
-        p.origin_district = None;
         p.locked = false;
         s
     }
@@ -626,12 +597,10 @@ impl Squad {
 pub enum EventKind {
     Claimable,
     Claimed,
-    Candidate,
     Trait,
     Trip,
     Contiguous,
     Core,
-    Special,
     Rule,
     Drop,
     Info,
@@ -663,13 +632,8 @@ pub struct CycleStats {
     pub rifts_suppressed: i32,
     pub core_sealed: bool,
     pub tiles_claimed: i32,
-    pub candidates: i32,
     pub best_trust: i32,
     pub contiguous_districts: i32,
-    #[serde(default)]
-    pub hired: i32,
-    #[serde(default)]
-    pub customized: i32,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -701,14 +665,12 @@ pub struct Cycle {
     )]
     pub asleep: crate::rules::dormant::Dormant<Cell, Frozen>,
     /// Every entity of this cycle: board tiles (numbered `TILE_BASE + index`), districts
-    /// (`DISTRICT_BASE + index`), operatives on the roster and candidates (their own numbers),
+    /// (`DISTRICT_BASE + index`), operatives on the roster (their own numbers),
     /// squads, items and doctrines (high range).
     pub entities: Store<State>,
     /// The roster in hiring order (specials kept from earlier cycles come after the crew, with
     /// their old numbers, so this is not number order).
     pub roster: Vec<EntityId>,
-    /// Pool first, then the queue beyond `pool_cap` (never dropped).
-    pub candidates: Vec<Candidate>,
     pub resources: Resources,
     /// 账本的余数（`mech::ledger`）：没凑够一整个的产出，单位是 1/10000 个 × 秒，每种资源一个
     /// （`resources.json` 的顺序）。
@@ -1167,8 +1129,6 @@ pub struct Org {
     pub rules: BTreeMap<String, bool>,
     /// Special operatives recruited (kept across cycles).
     pub specials: Vec<SealedSpecial>,
-    /// Specials whose condition was ever met.
-    pub met_specials: Vec<String>,
     /// Equipment kept in sealed storage.
     pub sealed: Vec<String>,
     /// 最近几轮的总结（`balance.json` 的 `history_kept`），更早的并进 [`Org::earlier`]。
@@ -1205,26 +1165,6 @@ pub struct Org {
     /// The operative carried out of the last cycle; every cycle starts with them in the squad.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub carried: Option<SealedSpecial>,
-    /// 旧人重逢池: ordinary operatives left behind at the last collapses, newest last, at most
-    /// `balance.old_faces_kept`. One may turn up again as a city candidate (`economy`).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub old_faces: Vec<OldFace>,
-}
-
-/// `Org::old_faces`: what is remembered of someone left behind: name, class, rarity and one
-/// trait to know them by (one grown from experience if they had any, `grown`).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct OldFace {
-    pub name: Text,
-    pub def: DefId,
-    pub rarity: u8,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub mark: Option<String>,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub grown: bool,
-    /// The cycle number it was noted in: only cycles after that can bring them back.
-    #[serde(default)]
-    pub cycle: u32,
 }
 
 impl Org {
@@ -1235,34 +1175,6 @@ impl Org {
             .iter()
             .filter(|x| self.exp >= **x)
             .count() as u32
-    }
-
-    /// Note `faces` (newest last), keeping at most
-    /// `balance.old_faces_kept` of the newest.
-    pub fn remember_faces(&mut self, faces: impl IntoIterator<Item = OldFace>) {
-        self.old_faces.extend(faces);
-        let cap = crate::data::balance().old_faces_kept;
-        if self.old_faces.len() > cap {
-            self.old_faces.drain(..self.old_faces.len() - cap);
-        }
-    }
-}
-
-impl OldFace {
-    pub fn of(op: &Operative, cycle: u32) -> Self {
-        let p = op.persona();
-        let (mark, grown) = match (p.exp_traits.first(), p.traits.first()) {
-            (Some(t), _) => (Some(t.clone()), true),
-            (None, t) => (t.cloned(), false),
-        };
-        OldFace {
-            name: p.name.clone(),
-            def: op.def.clone(),
-            rarity: p.rarity,
-            mark,
-            grown,
-            cycle,
-        }
     }
 }
 

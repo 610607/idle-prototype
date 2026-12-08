@@ -22,7 +22,7 @@ use crate::kernel::entity::{
     self, Container, ContainerId, Entity, EntityId, Place, Shape, Store, HIGH,
 };
 use crate::kernel::geom::{Cell, Grid};
-use crate::mech::state::{Candidate, Cycle, District, Mark, Operative, Spot, Squad, State, Tile};
+use crate::mech::state::{Cycle, District, Mark, Operative, Spot, Squad, State, Tile};
 use crate::rules;
 use serde::{Deserialize, Serialize};
 
@@ -72,7 +72,7 @@ impl<'a> Built<'a> {
 
 /// The bench: operatives on the roster who are in no squad and on no garrison.
 pub const BENCH: ContainerId = ContainerId(0);
-/// The candidate pool: people who have turned up and are not hired yet.
+/// The door: a person taken in (`Cycle::admit`) waits here until put on the roster.
 pub const POOL: ContainerId = ContainerId(1);
 /// The stash: items nobody carries, in the order they came in (an item taken off someone goes
 /// to the end).
@@ -232,7 +232,7 @@ fn row_index(row: Row) -> i32 {
     }
 }
 
-/// A cycle's entity store as it starts: empty, with the bench and the candidate pool open.
+/// A cycle's entity store as it starts: empty, with the bench and the door open.
 pub fn fresh_store() -> Store<State> {
     let mut s = Store::default();
     assert_eq!(s.open(None, role::BENCH, Shape::Bag), BENCH);
@@ -328,7 +328,7 @@ fn takes(store: &Store<State>, e: &Entity<State>, c: &Container) -> bool {
     };
     let marches = || marches(store, e);
     match c.role {
-        // The bench and the candidate pool take people.
+        // The bench and the door take people.
         role::BENCH | role::POOL => e.state.persona.is_some(),
         // A squad's lineup takes what can fight and march.
         role::LINEUP => marches(),
@@ -1630,7 +1630,7 @@ impl Cycle {
         }
     }
 
-    /// Take in a candidate's entity: it waits in the pool until hired or turned away.
+    /// Take in a person's entity: it waits at the door ([`POOL`]) until put on the roster.
     pub fn admit(&mut self, mut op: Operative) {
         op.at = Some(Place {
             container: POOL,
@@ -1863,33 +1863,7 @@ impl Cycle {
         })
     }
 
-    // ---- candidates, stash, doctrines ----
-
-    /// Candidates: the pool first, then the queue beyond the pool cap, in arrival order.
-    pub fn candidates(&self) -> impl Iterator<Item = &Candidate> + '_ {
-        self.candidates.iter()
-    }
-
-    /// The recruit a candidate offers.
-    pub fn candidate_op(&self, c: &Candidate) -> &Operative {
-        self.entities
-            .get(c.entity)
-            .unwrap_or_else(|| panic!("candidate {} has no entity", c.id))
-    }
-
-    /// Candidates with their recruits, in `candidates` order.
-    pub fn candidate_ops(&self) -> impl Iterator<Item = (&Candidate, &Operative)> + '_ {
-        self.candidates.iter().map(|c| (c, self.candidate_op(c)))
-    }
-
-    /// The candidate with offer number `id`.
-    pub fn candidate(&self, id: u32) -> Option<&Candidate> {
-        self.candidates.iter().find(|c| c.id == id)
-    }
-
-    pub fn candidate_count(&self) -> usize {
-        self.candidates.len()
-    }
+    // ---- stash, doctrines ----
 
     /// The definition id of an entity of this cycle (empty for a number that names nothing).
     pub fn def_of(&self, id: EntityId) -> &str {

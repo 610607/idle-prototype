@@ -47,7 +47,6 @@
     "policies": ["night_watch_society", "market_day"],
     "trust_policy": 50,
     "resources": { "scrap": 30, "parts": 2, "intel": 0, "crystal": 0, "medicine": 40, "potion": 3 },
-    "talent": true,
     "pass_claimable": false,
     "steady_crew": true,
     "offline_cap_secs": 28800,

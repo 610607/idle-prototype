@@ -11,7 +11,6 @@ import { Button, Chip, Empty, ListButton } from './kit';
 export const PENDING_ICON: Record<string, string> = {
   map: 'map',
   claim: 'check',
-  candidate: 'candidate',
   policy: 'policy',
   research: 'trait-book',
   equip: 'equip',
@@ -52,7 +51,7 @@ export function Apprentice({ undone }: { undone?: boolean }) {
   );
 }
 
-export const NOW_ORDER: PendingView['kind'][] = ['claim', 'candidate', 'policy', 'research', 'equip', 'map'];
+export const NOW_ORDER: PendingView['kind'][] = ['claim', 'policy', 'research', 'equip', 'map'];
 const NOW_PER_KIND = 2;
 
 export function NowRow() {
@@ -60,8 +59,7 @@ export function NowRow() {
   const g = useGlossary();
   const [all, setAll] = useState(false);
   const act = (p: PendingView) => {
-    if (p.kind === 'candidate' && p.candidate !== undefined) open({ kind: 'candidate', candidate: p.candidate }, true);
-    else if (p.kind === 'policy' && p.district !== undefined) open({ kind: 'district', district: p.district }, true);
+    if (p.kind === 'policy' && p.district !== undefined) open({ kind: 'district', district: p.district }, true);
     else if (p.kind === 'research') goTab('research');
     else if (p.tile !== undefined) flyToTile(p.tile);
   };
@@ -104,14 +102,6 @@ export function NowRow() {
         <span className="ellipsis">{tn('now.task', { name: <RefChip r={x.ref ?? cardRef(g, `task.${x.id}`, view)} /> })}</span>
       </button>,
     );
-  for (const c of view.candidates ?? [])
-    if (!view.pending.some((p) => p.candidate === c.id))
-      chips.push(
-        <button key={'c' + c.id} className="now-chip candidate" onClick={() => open({ kind: 'candidate', candidate: c.id }, true)}>
-          <Icon id={c.op.ref.icon ?? ''} size={16} />
-          <span className="ellipsis">{tn('now.candidate', { name: c.ref ? <RefChip r={c.ref} /> : c.op.ref.name })}</span>
-        </button>,
-      );
   // 家的出门（#259、#260）：在做的任务、信箱里等领取的。
   if (view.missions?.on)
     chips.push(
@@ -252,12 +242,10 @@ export function NextUnlocks() {
 const EVENT_ICON: Record<string, string> = {
   claimable: 'check',
   claimed: 'garrison',
-  candidate: 'candidate',
   trait: 'trait',
   trip: 'route',
   contiguous: 'trust',
   core: 'sp-core',
-  special: 'star',
   rule: 'rules',
   drop: 'equip',
   info: 'event',
@@ -359,12 +347,10 @@ export function HealButton({ o }: { o: OpView }) {
   );
 }
 
-export function OpRow({ o, term, onClick, right }: { o: OpView; term?: string; onClick?: () => void; right?: React.ReactNode }) {
+export function OpRow({ o, onClick, right }: { o: OpView; onClick?: () => void; right?: React.ReactNode }) {
   const { view } = useCtx();
   const g = useGlossary();
-  const r = term
-    ? { kind: 'candidate' as const, id: term.slice('candidate.'.length), term, name: o.ref.name, icon: o.ref.icon, open: 'panel' as const }
-    : (o.ref ?? opRef(view, o.id));
+  const r = o.ref ?? opRef(view, o.id);
   return (
     <ListButton onClick={onClick}>
       <div className={'op-avatar' + (o.side === 'otherworld' ? ' otherworld' : '')}>
@@ -537,44 +523,6 @@ export function HQPanel() {
           ) : null}
         </div>
       </div>
-    </>
-  );
-}
-
-/** 特殊人物（队伍·招募）。 */
-export function SpecialsSection() {
-  const { view } = useCtx();
-  const g = useGlossary();
-  const org = view.org;
-  return (
-    <>
-      {view.pace && view.phase === 'active' ? null : (
-        <Section title={t('panels.specials.title')} icon="star" tone="hazard" hint={t('panels.specials.hint')}>
-          <div className="stack" style={{ gap: 8 }}>
-            {org.specials.map((s) => (
-              <div key={s.id} className="card flat">
-                <div className="row wrap" style={{ gap: 6 }}>
-                  <RefChip r={s.ref ?? cardRef(g, `special.${s.id}`, view)} />
-                  <span className="faint tiny">{s.side}</span>
-                  <span className="grow" />
-                  {s.recruited ? <Chip tone="good">{t('panels.specials.recruited')}</Chip> : s.met ? <Chip tone="warn">{t('panels.specials.met')}</Chip> : null}
-                </div>
-                <div className="small">
-                  <Said text={s.rule} segs={s.rule_segs} />
-                </div>
-                <div className="small muted">
-                  {tn('panels.specials.condition', {
-                    hint: <Said text={s.hint} segs={s.hint_segs} />,
-                    have: Math.min(s.have, s.need),
-                    need: s.need,
-                  })}
-                </div>
-                {!s.met ? <Bar value={s.have} max={s.need} /> : null}
-              </div>
-            ))}
-          </div>
-        </Section>
-      )}
     </>
   );
 }

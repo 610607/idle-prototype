@@ -191,8 +191,6 @@ pub fn fixed(map: &crate::data::maps::MapDef) -> GeneratedMap {
                 trust: b.trust_start,
                 population: 0,
                 growth: 0,
-                talent: Default::default(),
-                instructors: Default::default(),
                 priority: professions.clone(),
                 policy: None,
                 flavor: d.flavor.clone(),

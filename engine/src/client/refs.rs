@@ -167,17 +167,6 @@ fn find(state: Option<&GameState>, kind: RefKind, id: &str) -> Option<Ref> {
                 .unwrap_or_default();
             Ref::bare(kind, id, op.persona().name.render(), icon)
         }
-        RefKind::Candidate => {
-            let cy = &state?.cycle;
-            let cand = cy.candidate(num()?)?;
-            let op = cy.candidate_op(cand);
-            let icon = c
-                .classes
-                .get(op.class())
-                .map(|x| x.icon.clone())
-                .unwrap_or_default();
-            Ref::bare(kind, id, op.persona().name.render(), icon)
-        }
         RefKind::Squad => {
             let s = state?.cycle.squad(num()?)?;
             Ref::bare(kind, id, s.name.render(), "squad".to_string())

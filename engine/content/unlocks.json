@@ -13,8 +13,8 @@
       "when": { "read": "tiles_owned", "at_least": 2 }
     },
     {
-      "id": "hire",
-      "gates": ["hire", "squad"],
+      "id": "squad",
+      "gates": ["squad"],
       "when": { "read": "tiles_owned", "at_least": 7 },
       "after": "build"
     },
@@ -33,7 +33,7 @@
     {
       "id": "rules",
       "gates": ["rules"],
-      "rules": ["auto_claim", "auto_recruit"],
+      "rules": ["auto_claim"],
       "when": "never"
     },
     { "id": "research", "gates": ["research"], "facilities": ["archive"], "when": "never" },
@@ -49,7 +49,6 @@
     },
     { "id": "policy", "gates": ["policy"], "when": "never" },
     { "id": "district", "gates": ["district"], "when": "never" },
-    { "id": "customize", "gates": ["customize"], "when": "never" },
     { "id": "priority", "gates": ["priority"], "when": "never" },
     { "id": "lamp", "gates": [], "facilities": ["streetlamp"], "when": "never" },
     {
@@ -70,7 +69,7 @@
   "profiles": {
     "default": { "all": true },
     "world": {
-      "open": ["dispatch", "hire", "pause", "mailbox", "healing", "craft"]
+      "open": ["dispatch", "squad", "pause", "mailbox", "healing", "craft"]
     }
   }
 }

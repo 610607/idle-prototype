@@ -37,8 +37,6 @@ pub enum Spot {
     Held,
     /// 研究三选一的牌。
     Offer,
-    /// 候选人。
-    Candidate { candidate: u32 },
     /// 敌人自带。
     Foe,
 }
@@ -146,8 +144,6 @@ pub struct Routines {
     pub half: Vec<Routine>,
     /// 研究三选一的牌各自的标记（学说 id）。
     pub offers: Vec<(String, Vec<Mark>)>,
-    /// 候选人各自的标记（候选编号）。
-    pub candidates: Vec<(u32, Vec<Mark>)>,
 }
 
 // ---------------------------------------------------------------------------
@@ -585,9 +581,6 @@ fn spare(state: &GameState) -> Vec<Thing<'static>> {
         }
     }
     out.extend(offers(state));
-    for (cand, op) in cy.candidate_ops() {
-        out.extend(carried(op, None, Spot::Candidate { candidate: cand.id }));
-    }
     out
 }
 
@@ -769,13 +762,6 @@ pub fn routines(state: &GameState) -> Routines {
     out.offers = offers(state)
         .iter()
         .map(|th| (th.from.id.clone(), mark_for(std::slice::from_ref(th))))
-        .collect();
-    out.candidates = cy
-        .candidate_ops()
-        .map(|(cand, op)| {
-            let things = carried(op, None, Spot::Candidate { candidate: cand.id });
-            (cand.id, mark_for(&things))
-        })
         .collect();
     out
 }

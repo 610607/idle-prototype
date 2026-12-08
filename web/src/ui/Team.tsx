@@ -4,10 +4,8 @@ import { t, tn } from '../i18n';
 import { Icon } from '../icons';
 import type { OpView, RoutineSource, SquadView, Tag, View } from '../types';
 import { resIndex, resWith } from '../resources';
-import { Bar, Cost, DryRunView, Page, Rarity, Section, shows, softDisabled, SQUAD_HEX, TagChip, TagIO, useCtx } from './common';
-import { ArmoryPanel, HealButton, HpBar, SealedSection, SpecialsSection } from './Panels';
-import { OpDetail } from './Sheets';
-import { RoutineMarks, useRoutine } from './Routine';
+import { Bar, Cost, Page, Section, shows, softDisabled, SQUAD_HEX, TagChip, TagIO, useCtx } from './common';
+import { ArmoryPanel, HealButton, HpBar, SealedSection } from './Panels';
 import { cardRef, opRef, ReactionChip, RefChip, resRef, Said, squadRef, Term, useGlossary } from './Term';
 import { Portrait } from './Portrait';
 import { Badge, Button, Chip, Empty, ListRow, Segmented, Tabs } from './kit';
@@ -621,12 +619,9 @@ export function PickSheet({ squad, replace, onClose }: { squad: number; replace?
   );
 }
 
-/** The team page's tabs (B1, docs/design-v2-ui.md): the squads, everyone, recruiting, gear. */
-export type TeamTab = 'squads' | 'all' | 'recruit' | 'gear';
+/** The team page's tabs (B1, docs/design-v2-ui.md): the squads, everyone, gear. */
+export type TeamTab = 'squads' | 'all' | 'gear';
 let shownTeamTab: TeamTab = 'squads';
-/** Candidates waiting the last time the team page opened: new ones open it on 招募 (the key's
- *  badge counts them). */
-let candidatesSeen = 0;
 
 /** Who 一键治疗 heals, in the engine's order (`medic::heal_all_order`): hurt and at home, the
  *  downed first, then the most hurt. */
@@ -659,17 +654,11 @@ export function HealAllButton({ ops, squad, min = 2 }: { ops: OpView[]; squad?: 
 
 export function TeamPage({ roster, under }: { roster: boolean; under?: ReactNode }) {
   const { view } = useCtx();
-  const [tab, setTab] = useState<TeamTab>(() => {
-    const n = view.candidates?.length ?? 0;
-    if (n > candidatesSeen) shownTeamTab = 'recruit';
-    candidatesSeen = n;
-    return shownTeamTab;
-  });
+  const [tab, setTab] = useState<TeamTab>(() => shownTeamTab);
   const hurt = healOrder(view.operatives).length;
   const tabs: { id: TeamTab; name: string; icon: string; badge?: number }[] = [
     { id: 'squads', name: t('team.tab.squads'), icon: 'squad' },
     ...(roster ? [{ id: 'all' as const, name: t('team.tab.all'), icon: 'roster', badge: hurt || undefined }] : []),
-    ...(view.candidates || hasSpecials(view) ? [{ id: 'recruit' as const, name: t('team.tab.recruit'), icon: 'candidate', badge: view.candidates?.length || undefined }] : []),
     ...(view.inventory || view.crafts?.recipes.length || view.sealed || hasArmory(view) ? [{ id: 'gear' as const, name: t('team.tab.gear'), icon: 'equip' }] : []),
   ];
   const cur = tabs.some((x) => x.id === tab) ? tab : 'squads';
@@ -694,8 +683,6 @@ export function TeamPage({ roster, under }: { roster: boolean; under?: ReactNode
         </>
       ) : cur === 'all' ? (
         <AllPanel />
-      ) : cur === 'recruit' ? (
-        <RecruitPanel />
       ) : (
         <GearPanel />
       )}
@@ -743,7 +730,7 @@ export function AllPanel() {
     garrison: view.operatives.filter((o) => o.assignment.t === 'garrison').length,
   };
   return (
-    <Section title={t('team.tab.all')} icon="roster" hint={shows(view, 'hire') ? `${view.operatives.length}/${view.roster_cap}` : undefined}>
+    <Section title={t('team.tab.all')} icon="roster" hint={shows(view, 'squad') ? `${view.operatives.length}/${view.roster_cap}` : undefined}>
       <div className="row wrap all-head" style={{ gap: 8 }}>
         <Segmented
           label={t('team.all.filter')}
@@ -789,100 +776,6 @@ export function AllPanel() {
   );
 }
 
-/** 招募: the candidates, the queue, the custom-made ones. 每名候选一行，招募键一直在行右边，
- *  点这一行在原地展开详情（不用进详情页拉到底再招）。 */
-export function RecruitPanel() {
-  const { view } = useCtx();
-  return (
-    <>
-        {view.candidates ? (
-          <Section title={t('panels.candidates.title')} icon="candidate" tone="good" hint={view.queue ? t('panels.candidates.queue', { n: view.queue }) : t('panels.candidates.count', { n: view.candidates.length })}>
-            {view.candidates.length === 0 ? (
-              <Empty>{t('panels.candidates.empty')}</Empty>
-            ) : (
-              <div className="list">
-                {view.candidates.map((c) => (
-                  <CandidateRow key={c.id} c={c} />
-                ))}
-              </div>
-            )}
-            {view.districts.some((d) => d.customize?.unlocked) ? (
-              <div className="tiny faint" style={{ marginTop: 6 }}>
-                {t('panels.candidates.custom_open')}
-              </div>
-            ) : null}
-          </Section>
-        ) : null}
-        {hasSpecials(view) ? <SpecialsSection /> : null}
-    </>
-  );
-}
-
-type Candidate = NonNullable<View['candidates']>[number];
-
-/** 招募键：候选行和候选页的页头共用。 */
-export function HireButton({ c, onHired, small }: { c: Candidate; onHired?: () => void; small?: boolean }) {
-  const { view, run, game } = useCtx();
-  const dry = useMemo(() => game.dryRun({ cmd: 'hire', candidate: c.id }), [view, game, c.id]);
-  return (
-    <button
-      className={'btn primary' + (small ? ' small' : '')}
-      {...softDisabled(!dry?.ok, () => {
-        if (run({ cmd: 'hire', candidate: c.id }, t('sheets.candidate.hired', { name: c.op.ref.name }))) onHired?.();
-      })}
-    >
-      {c.cost ? tn('sheets.candidate.hire_cost', { cost: <Cost cost={{ [resWith('currency')]: c.cost }} have={view.resources} /> }) : t('sheets.candidate.hire_free')}
-    </button>
-  );
-}
-
-function CandidateRow({ c }: { c: Candidate }) {
-  const { view, run, game } = useCtx();
-  const g = useGlossary();
-  const routine = useRoutine();
-  const [open, setOpen] = useState(false);
-  const dry = useMemo(() => (open ? game.dryRun({ cmd: 'hire', candidate: c.id }) : null), [open, view, game, c.id]);
-  const o = c.op;
-  return (
-    <div className={'cand-row' + (open ? ' open' : '')}>
-      <ListRow>
-        <button className="cand-toggle grow" aria-expanded={open} onClick={() => setOpen((x) => !x)}>
-          <span className={'op-avatar' + (o.side === 'otherworld' ? ' otherworld' : '')}>
-            <Icon id={o.ref.icon ?? ''} size={32} />
-          </span>
-          <span className="grow stack" style={{ gap: 2, minWidth: 0 }}>
-            <span className="row wrap" style={{ gap: 6 }}>
-              <b>{o.ref.name}</b>
-              <Rarity r={o.rarity} name={o.rarity_name} />
-              <RefChip r={o.class_ref ?? cardRef(g, `class.${o.class}`, view)} />
-            </span>
-            <span className="tiny faint">
-              {c.familiar ? <Chip tiny tone="warn">{t('panels.candidates.familiar')}</Chip> : null} <Said text={c.source} />
-              <RoutineMarks marks={routine?.candidates.find((x) => x.id === c.id)?.marks} />
-            </span>
-          </span>
-          <Icon id="chevron-right" className="cand-caret" />
-        </button>
-        <HireButton c={c} small />
-      </ListRow>
-      {open ? (
-        <div className="cand-body stack">
-          <OpDetail o={o} />
-          <DryRunView dry={dry} />
-          <div className="row wrap">
-            <HireButton c={c} />
-            <Button variant="ghost" onClick={() => run({ cmd: 'dismiss', candidate: c.id }, t('sheets.candidate.dismissed'))}>
-              {t('sheets.candidate.dismiss')}
-            </Button>
-          </div>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-// 特殊人物在正式局一直有这一块（教学关里不显示），封存和军械有了才有（docs/design-v2-ui.md 十四）
-const hasSpecials = (view: View) => !(view.pace && view.phase === 'active') && view.org.specials.length > 0;
 const hasArmory = (view: View) => view.phase === 'active' && !!view.armory?.length;
 
 /** 装备: the storeroom and the workshop, the sealed items and the armory. */

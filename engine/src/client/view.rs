@@ -484,20 +484,6 @@ pub struct MedLineView {
 }
 
 #[derive(Serialize)]
-pub struct CandidateView {
-    pub id: u32,
-    /// 引用：这名候选人。
-    pub r#ref: Ref,
-    pub source: String,
-    pub arrived: i64,
-    pub op: OpView,
-    pub cost: i64,
-    /// 旧人重逢: someone left behind in an earlier cycle (`Org::old_faces`).
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub familiar: bool,
-}
-
-#[derive(Serialize)]
 pub struct RiftView {
     pub kind: String,
     /// 引用：裂隙的种类。
@@ -505,7 +491,6 @@ pub struct RiftView {
     pub resident: String,
     pub dial: Dial,
     pub residents: i32,
-    pub talent_pct: i32,
 }
 
 #[derive(Serialize)]
@@ -813,19 +798,6 @@ pub struct EnemyBrief {
 }
 
 #[derive(Serialize)]
-pub struct TalentView {
-    pub prof: String,
-    /// 引用：职业。
-    pub r#ref: Ref,
-    pub workers: i32,
-    pub jobs: i32,
-    pub pct: i32,
-    pub rate: i32,
-    pub eta_hours: Option<i32>,
-    pub instructors: i32,
-}
-
-#[derive(Serialize)]
 pub struct PolicyOption {
     pub id: String,
     /// 引用：政策。
@@ -877,8 +849,6 @@ pub struct DistrictView {
     pub employed: i32,
     pub militia: i32,
     pub volunteers: i32,
-    pub talent: Vec<TalentView>,
-    pub training_bp: i32,
     pub policy: Option<String>,
     /// 引用：定下的政策。
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -890,113 +860,6 @@ pub struct DistrictView {
     pub flavor: TraitView,
     /// Residents gained per hour x100 right now (0 when housing is full).
     pub growth_x100: i32,
-    #[serde(skip_serializing_if = "Gated::closed")]
-    pub customize: Gated<CustomizeView>,
-}
-
-/// 定制招募 for one district (docs/ideas.md): what can be ordered here and what it costs.
-#[derive(Serialize, Default)]
-pub struct CustomizeView {
-    pub unlocked: bool,
-    /// Why it is not open yet; empty once open.
-    pub hint: String,
-    /// Residents: base order, mixed class, locked trait, rarity floor (N/R/SR/SSR).
-    pub base: i32,
-    pub class_cost: i32,
-    pub lock_cost: i32,
-    pub rarity_cost: [i32; 4],
-    /// Professions working here (any number), and whether each can train someone.
-    pub options: Vec<CustomizeOption>,
-}
-
-#[derive(Serialize)]
-pub struct CustomizeOption {
-    pub prof: String,
-    /// 引用：职业。
-    pub prof_ref: Ref,
-    pub workers: i32,
-    pub ok: bool,
-    pub reason: Option<String>,
-    pub classes: Vec<CustomizeClass>,
-}
-
-#[derive(Serialize)]
-pub struct CustomizeClass {
-    pub id: String,
-    /// 引用：职阶。
-    pub r#ref: Ref,
-    pub mixed: bool,
-    pub ok: bool,
-    pub reason: Option<String>,
-    /// Traits that can be locked (empty for classes with fixed traits).
-    pub traits: Vec<TraitView>,
-}
-
-fn customize_view(state: &GameState, dc: &economy::DistrictCalc) -> CustomizeView {
-    let c = content();
-    let b = balance();
-    let unlocked = crate::mech::roster::customize_unlocked(state);
-    let workers = |p: &str| dc.workers.get(p).copied().unwrap_or(0);
-    let class_entry = |id: &str, mixed: bool, reason: Option<String>| {
-        let cl = &c.classes[id];
-        CustomizeClass {
-            id: id.into(),
-            r#ref: refs::of(RefKind::Class, id),
-            mixed,
-            ok: reason.is_none(),
-            reason,
-            traits: if cl.fixed_traits.is_empty() {
-                cl.trait_pool.iter().map(|t| trait_view(t, false)).collect()
-            } else {
-                vec![]
-            },
-        }
-    };
-    let options = c
-        .professions
-        .iter()
-        .filter(|p| workers(&p.id) > 0)
-        .map(|p| {
-            let mut classes = vec![class_entry(&p.class, false, None)];
-            for m in c.mixed.iter().filter(|m| m.a == p.id || m.b == p.id) {
-                let other = if m.a == p.id { &m.b } else { &m.a };
-                let reason = (!economy::customize_enough(dc, other)).then(|| {
-                    let on = c
-                        .profession(other)
-                        .map(|x| x.name.clone())
-                        .unwrap_or_default();
-                    t!(
-                        "view.customize.need_partner",
-                        prof = on,
-                        n = b.customize_base
-                    )
-                });
-                classes.push(class_entry(&m.class, true, reason));
-            }
-            let ok = economy::customize_enough(dc, &p.id);
-            CustomizeOption {
-                prof: p.id.clone(),
-                prof_ref: refs::of(RefKind::Profession, &p.id),
-                workers: workers(&p.id),
-                ok,
-                reason: (!ok).then(|| t!("view.customize.need_workers", n = b.customize_base)),
-                classes,
-            }
-        })
-        .collect();
-    CustomizeView {
-        unlocked,
-        hint: if unlocked {
-            String::new()
-        } else {
-            t!("view.customize.locked")
-        },
-        base: b.customize_base,
-        class_cost: b.customize_class,
-        lock_cost: b.customize_lock,
-        rarity_cost: b.customize_rarity,
-        options,
-    }
 }
 
 #[derive(Serialize)]
@@ -1125,30 +988,10 @@ pub struct PendingView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub op_ref: Option<Ref>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub candidate: Option<u32>,
-    /// 引用：候选人。
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub candidate_ref: Option<Ref>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub district: Option<u16>,
     /// 引用：街区。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub district_ref: Option<Ref>,
-}
-
-#[derive(Serialize)]
-pub struct SpecialView {
-    pub id: String,
-    /// 引用：特别队员。
-    pub r#ref: Ref,
-    pub side: String,
-    pub rule: String,
-    pub hint: String,
-    pub have: i32,
-    pub need: i32,
-    pub met: bool,
-    pub recruited: bool,
-    pub icon: String,
 }
 
 #[derive(Serialize)]
@@ -1185,7 +1028,6 @@ pub struct OrgView {
     pub cycles: u32,
     #[serde(skip_serializing_if = "Gated::closed")]
     pub rules: Gated<Vec<RuleView>>,
-    pub specials: Vec<SpecialView>,
     #[serde(skip_serializing_if = "Gated::closed")]
     pub perks: Gated<Vec<PerkView>>,
     pub history: Vec<HistoryView>,
@@ -1533,9 +1375,6 @@ pub struct View {
     /// `members`、`cells` 里不在 `operatives` 的编号在这里查。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub units: Vec<UnitView>,
-    #[serde(skip_serializing_if = "Gated::closed")]
-    pub candidates: Gated<Vec<CandidateView>>,
-    pub queue: usize,
     pub roster_cap: usize,
     #[serde(skip_serializing_if = "Gated::closed")]
     pub inventory: Gated<Vec<ItemView>>,
@@ -1557,7 +1396,6 @@ pub struct View {
     /// 本轮成果; absent while locked.
     #[serde(skip_serializing_if = "Gated::closed")]
     pub results: Gated<CycleResults>,
-    pub hire_cost: i64,
     #[serde(skip_serializing_if = "Gated::closed")]
     pub research: Gated<ResearchView>,
     #[serde(skip_serializing_if = "Gated::closed")]
@@ -1759,7 +1597,6 @@ fn cond_text(c: &crate::data::condition::Condition) -> String {
             let key = match x.event {
                 EventKind::Claimed => "unlock.cond.done.claim",
                 EventKind::Built => "unlock.cond.done.build",
-                EventKind::Hired => "unlock.cond.done.hire",
                 EventKind::Healed => "unlock.cond.done.heal",
                 EventKind::Equipped => "unlock.cond.done.equip",
                 EventKind::Rearranged => "unlock.cond.done.move",
@@ -1809,7 +1646,6 @@ fn cond_text(c: &crate::data::condition::Condition) -> String {
                 (Qty::Policies, None, Cmp::AtLeast) => t!("unlock.cond.done.policy", n = n),
                 (Qty::Levels, None, Cmp::AtLeast) => t!("unlock.cond.done.upgrade", n = n),
                 (Qty::Garrisons, None, Cmp::AtLeast) => t!("unlock.cond.done.garrison", n = n),
-                (Qty::Hired, None, Cmp::AtLeast) => t!("unlock.cond.done.hire", n = n),
                 (Qty::Specialty, None, Cmp::AtLeast) => t!(
                     "unlock.cond.specialty",
                     name = crate::l10n::name("tag", id).render(),
@@ -2936,9 +2772,6 @@ fn perks(level: u32) -> Vec<PerkView> {
         if p.rapid_response == l {
             row(t!("view.perk.rapid_response"));
         }
-        if at(&p.pool) > 0 {
-            row(t!("view.perk.pool", n = at(&p.pool)));
-        }
         if at(&p.sealed) > 0 {
             row(t!("view.perk.sealed", n = at(&p.sealed)));
         }
@@ -2987,37 +2820,6 @@ pub fn build(state: &GameState) -> View {
                 })
                 .collect()
         }),
-        specials: c
-            .specials
-            .iter()
-            .map(|s| {
-                let (have, need) = if cy.phase == Phase::Active {
-                    crate::mech::specials::progress(state, &s.id)
-                } else {
-                    (0, s.when.need())
-                };
-                SpecialView {
-                    id: s.id.clone(),
-                    r#ref: refs::of(RefKind::Special, &s.id),
-                    side: s.side.clone(),
-                    rule: s.rule.clone(),
-                    hint: s.hint.clone(),
-                    have,
-                    need,
-                    met: state.org.met_specials.contains(&s.id),
-                    recruited: state
-                        .org
-                        .specials
-                        .iter()
-                        .any(|o| o.persona.special.as_deref() == Some(&s.id)),
-                    icon: c
-                        .classes
-                        .get(&s.class)
-                        .map(|x| x.icon.clone())
-                        .unwrap_or_default(),
-                }
-            })
-            .collect(),
         perks: Gated::new(open(System::OrgLevel), || perks(level)),
         history: state
             .org
@@ -3080,8 +2882,6 @@ pub fn build(state: &GameState) -> View {
             operatives: vec![],
             away: vec![],
             units: vec![],
-            candidates: Gated::new(open(System::Hire), Vec::new),
-            queue: 0,
             roster_cap: b.roster_cap,
             inventory: Gated::new(open(System::Equipment), Vec::new),
             sealed: Gated::new(open(System::Retire), || {
@@ -3095,17 +2895,14 @@ pub fn build(state: &GameState) -> View {
                 text: t!("view.pending.choose_map"),
                 tile: None,
                 op: None,
-                candidate: None,
                 district: None,
                 tile_ref: None,
                 op_ref: None,
-                candidate_ref: None,
                 district_ref: None,
             }],
             events,
             org,
             results: Gated::new(open(System::Score), || sim::cycle_results(state)),
-            hire_cost: b.hire_cost,
             research: Gated::new(open(System::Research) || open(System::Codex), || {
                 research_view(state)
             }),
@@ -3142,7 +2939,6 @@ pub fn build(state: &GameState) -> View {
                         .unwrap_or_default(),
                     dial: r.dial,
                     residents: r.residents,
-                    talent_pct: economy::rift_talent_pct(r.talent),
                 }
             });
 
@@ -3264,25 +3060,6 @@ pub fn build(state: &GameState) -> View {
                 .find(|x| x.id == d.id)
                 .cloned()
                 .unwrap_or_default();
-            let talent = c
-                .professions
-                .iter()
-                .map(|p| {
-                    let have = d.talent.get(&p.id).copied().unwrap_or(0);
-                    let rate = dc.talent_rate.get(&p.id).copied().unwrap_or(0);
-                    let (pct, eta_hours) = economy::talent_progress(have, rate);
-                    TalentView {
-                        prof: p.id.clone(),
-                        r#ref: refs::of(RefKind::Profession, &p.id),
-                        workers: dc.workers.get(&p.id).copied().unwrap_or(0),
-                        jobs: dc.jobs.get(&p.id).copied().unwrap_or(0),
-                        pct,
-                        rate,
-                        eta_hours,
-                        instructors: d.instructors.get(&p.id).copied().unwrap_or(0),
-                    }
-                })
-                .collect();
             let policy_unlocked = economy::policy_open(state, d.id);
             let policy_options = Gated::new(open(System::Policy), || {
                 c.policies
@@ -3344,15 +3121,12 @@ pub fn build(state: &GameState) -> View {
                 employed: dc.employed,
                 militia: dc.militia,
                 volunteers: dc.volunteers,
-                talent,
-                training_bp: dc.training_bp,
                 policy: d.policy.clone(),
                 policy_unlocked,
                 policy_options,
                 priority: d.priority.clone(),
                 flavor: trait_view(&d.flavor, false),
                 growth_x100: dc.growth_rate / 100,
-                customize: Gated::new(open(System::Customize), || customize_view(state, &dc)),
             }
         })
         .collect();
@@ -3380,25 +3154,6 @@ pub fn build(state: &GameState) -> View {
         .collect();
 
     let operatives: Vec<OpView> = cy.operatives().map(|o| op_view(state, o)).collect();
-    let cap = crate::mech::roster::pool_cap(state);
-    let candidates = Gated::new(open(System::Hire), || {
-        cy.candidate_ops()
-            .take(cap)
-            .map(|(cd, op)| CandidateView {
-                id: cd.id,
-                r#ref: refs::get(state, RefKind::Candidate, cd.id),
-                source: cd.source.render(),
-                arrived: cd.arrived,
-                op: OpView {
-                    r#ref: refs::get(state, RefKind::Candidate, cd.id),
-                    ..op_view(state, op)
-                },
-                cost: crate::mech::roster::hire_cost(cd, op.persona().special.is_some()),
-                familiar: cd.familiar,
-            })
-            .collect()
-    });
-
     let facilities = Gated::new(open(System::Build), || {
         c.facilities
             .iter()
@@ -3463,20 +3218,6 @@ pub fn build(state: &GameState) -> View {
                     before = before,
                     after = after,
                     hold = ""
-                ),
-            )
-        });
-    }
-    for (cd, op) in cy.candidate_ops().take(cap) {
-        matters.push(Matter {
-            candidate: Some(cd.id),
-            ..Matter::new(
-                Mk::Candidate,
-                t!(
-                    "view.pending.candidate",
-                    rarity = RARITY_NAMES[op.persona().rarity.min(3) as usize],
-                    name = RefKind::Candidate.mark(cd.id, &op.persona().name.render()),
-                    source = cd.source
                 ),
             )
         });
@@ -3577,11 +3318,9 @@ pub fn build(state: &GameState) -> View {
                 text: m.text.clone(),
                 tile: m.tile,
                 op: m.op,
-                candidate: m.candidate,
                 district: m.district,
                 tile_ref: m.tile.map(|t| refs::of(RefKind::Tile, t)),
                 op_ref: m.op.map(|o| refs::get(state, RefKind::Op, o)),
-                candidate_ref: m.candidate.map(|o| refs::get(state, RefKind::Candidate, o)),
                 district_ref: m.district.map(|d| refs::get(state, RefKind::District, d)),
             }
         })
@@ -3638,8 +3377,6 @@ pub fn build(state: &GameState) -> View {
             })
             .unwrap_or_default(),
         units: units_view(state),
-        candidates,
-        queue: cy.candidate_count().saturating_sub(cap),
         roster_cap: b.roster_cap,
         inventory: Gated::new(open(System::Equipment), || {
             cy.inventory().map(item_view).collect()
@@ -3653,7 +3390,6 @@ pub fn build(state: &GameState) -> View {
         events,
         org,
         results: Gated::new(open(System::Score), || sim::cycle_results(state)),
-        hire_cost: b.hire_cost,
         research: Gated::new(open(System::Research) || open(System::Codex), || {
             research_view(state)
         }),

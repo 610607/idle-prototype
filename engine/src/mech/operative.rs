@@ -15,20 +15,6 @@ use crate::txt;
 
 pub const RARITY_NAMES: [&str; 4] = ["N", "R", "SR", "SSR"];
 
-pub struct Origin<'a> {
-    pub label: crate::l10n::Text,
-    pub district: Option<u16>,
-    pub profession: Option<&'a str>,
-    pub flavor_trait: Option<&'a str>,
-    pub policy_trait: Option<&'a str>,
-    /// Extra weight toward higher rarity (trust, training).
-    pub rarity_bonus_bp: i32,
-    /// Customised recruits: rarity is at least this.
-    pub min_rarity: u8,
-    /// Customised recruits: this trait takes the first slot.
-    pub lock_trait: Option<&'a str>,
-}
-
 /// What `MapDef::steady_crew` makes of a freshly rolled operative: rarity 1 (the most a starting
 /// or scripted recruit gets anyway), every attribute at the middle of the recruit roll plus the
 /// class's bias and the rarity's lift, and the first traits of the class's pool, as many as that
@@ -82,34 +68,18 @@ pub fn tactic_slots(op: &Operative) -> usize {
 /// A member of the starting crew of `class`: someone from headquarters, at most rare (the way a
 /// new game, a fixed map and the tests make the crew).
 pub fn starter(rng: &mut Rng, id: u32, class: &str) -> Operative {
-    let origin = Origin {
-        label: txt!("origin.hq"),
-        district: None,
-        profession: None,
-        flavor_trait: None,
-        policy_trait: None,
-        rarity_bonus_bp: 0,
-        min_rarity: 0,
-        lock_trait: None,
-    };
-    let mut op = generate(rng, id, class, &origin);
+    let mut op = generate(rng, id, class, txt!("origin.hq"));
     op.persona_mut().rarity = op.persona().rarity.min(1);
     op
 }
 
-pub fn generate(rng: &mut Rng, id: u32, class_id: &str, origin: &Origin) -> Operative {
+/// A new operative of `class_id`, `origin` saying where they came from.
+pub fn generate(rng: &mut Rng, id: u32, class_id: &str, origin: crate::l10n::Text) -> Operative {
     let c = content();
     let class = &c.classes[class_id];
-    let bonus = origin.rarity_bonus_bp.max(0);
     let rarity = rng
-        .pick_weighted(&{
-            let b = crate::data::balance();
-            std::array::from_fn::<i32, 4, _>(|i| {
-                b.rarity_weights[i] + bonus / b.rarity_bonus_div[i]
-            })
-        })
+        .pick_weighted(&crate::data::balance().rarity_weights)
         .unwrap_or(0) as u8;
-    let rarity = rarity.max(origin.min_rarity.min(3));
     let rs = crate::data::balance().recruit_stats;
     let mut stats = vec![0i32; Stat::count()];
     for s in Stat::all() {
@@ -120,19 +90,6 @@ pub fn generate(rng: &mut Rng, id: u32, class_id: &str, origin: &Origin) -> Oper
     let mut traits: Vec<String> = class.fixed_traits.clone();
     if traits.is_empty() {
         let slots = trait_slots(rarity);
-        if let Some(t) = origin.lock_trait {
-            traits.push(t.to_string());
-        }
-        if let Some(p) = origin.policy_trait {
-            if traits.len() < slots && !traits.iter().any(|t| t == p) {
-                traits.push(p.to_string());
-            }
-        }
-        if let Some(f) = origin.flavor_trait {
-            if traits.len() < slots && !traits.iter().any(|t| t == f) {
-                traits.push(f.to_string());
-            }
-        }
         let mut pool = class.trait_pool.clone();
         rng.shuffle(&mut pool);
         for t in pool {
@@ -160,9 +117,7 @@ pub fn generate(rng: &mut Rng, id: u32, class_id: &str, origin: &Origin) -> Oper
         } else {
             rarity
         },
-        origin: origin.label.clone(),
-        origin_district: origin.district,
-        origin_prof: origin.profession.map(|s| s.to_string()),
+        origin,
         stats,
         traits,
         exp_traits: vec![],
@@ -185,39 +140,6 @@ pub fn generate(rng: &mut Rng, id: u32, class_id: &str, origin: &Origin) -> Oper
             ..Default::default()
         },
     )
-}
-
-/// 旧人重逢: a freshly generated recruit (made with `min_rarity` and, for a rolled mark,
-/// `lock_trait` set from `face`) becomes the old face: their name and rarity, their mark kept;
-/// the rest stays as rolled.
-pub fn reunite(op: &mut Operative, face: &crate::mech::state::OldFace) {
-    let c = content();
-    let fixed = c
-        .classes
-        .get(&op.def)
-        .is_some_and(|k| !k.fixed_traits.is_empty());
-    let p = op.persona_mut();
-    // `min_rarity` may have rolled higher: back to theirs, with the rarity's stat lift.
-    let rs = crate::data::balance().recruit_stats;
-    let lift = (p.rarity as i32 - face.rarity as i32).max(0) * rs.per_rarity;
-    for s in p.stats.iter_mut() {
-        *s = (*s - lift).clamp(rs.min, rs.max);
-    }
-    p.rarity = face.rarity;
-    if !fixed {
-        p.traits.truncate(trait_slots(face.rarity));
-    }
-    p.name = face.name.clone();
-    if let Some(m) = face.mark.as_ref().filter(|m| c.traits.contains_key(*m)) {
-        if face.grown {
-            p.exp_traits.push(m.clone());
-        } else if !p.traits.contains(m) {
-            p.traits.insert(0, m.clone());
-            if !fixed {
-                p.traits.truncate(trait_slots(face.rarity));
-            }
-        }
-    }
 }
 
 /// All effects that apply to this operative carrying `item` (traits, grown traits, equipment),
@@ -436,23 +358,10 @@ pub fn apply_battle_counters(
 mod tests {
     use super::*;
 
-    fn origin() -> Origin<'static> {
-        Origin {
-            label: crate::txt!("origin.hq"),
-            district: None,
-            profession: Some("militia"),
-            flavor_trait: Some("street_smart"),
-            policy_trait: None,
-            rarity_bonus_bp: 0,
-            min_rarity: 0,
-            lock_trait: None,
-        }
-    }
-
     #[test]
     fn generation_is_deterministic() {
-        let a = generate(&mut Rng::new(3), 1, "vanguard", &origin());
-        let b = generate(&mut Rng::new(3), 1, "vanguard", &origin());
+        let a = generate(&mut Rng::new(3), 1, "vanguard", txt!("origin.hq"));
+        let b = generate(&mut Rng::new(3), 1, "vanguard", txt!("origin.hq"));
         assert_eq!(
             serde_json::to_string(&a).unwrap(),
             serde_json::to_string(&b).unwrap()
@@ -460,17 +369,16 @@ mod tests {
     }
 
     #[test]
-    fn traits_fit_slots_and_flavor_comes_first() {
+    fn traits_fit_slots() {
         for seed in 0..30 {
-            let op = generate(&mut Rng::new(seed), 1, "marksman", &origin());
+            let op = generate(&mut Rng::new(seed), 1, "marksman", txt!("origin.hq"));
             assert!(op.persona().traits.len() <= trait_slots(op.persona().rarity));
-            assert_eq!(op.persona().traits[0], "street_smart");
         }
     }
 
     #[test]
     fn experience_grows_traits() {
-        let mut op = generate(&mut Rng::new(1), 1, "vanguard", &origin());
+        let mut op = generate(&mut Rng::new(1), 1, "vanguard", txt!("origin.hq"));
         let need = content()
             .exp_traits
             .iter()
@@ -487,7 +395,7 @@ mod tests {
 
     #[test]
     fn specials_keep_fixed_traits() {
-        let op = generate(&mut Rng::new(1), 7, "old_postman", &origin());
+        let op = generate(&mut Rng::new(1), 7, "old_postman", txt!("origin.hq"));
         assert!(op.persona().traits.contains(&"barrier_runner".to_string()));
         assert_eq!(op.persona().rarity, 3);
         assert!(has_map_effect(&op, None, |e| *e == Switch::CrossBarrier));

@@ -320,7 +320,6 @@ export function useRefAct(r: Ref | undefined | null, forceTerm?: string) {
       if (inCard) closeTerms();
       const num = Number(r.id);
       if (r.kind === 'op') open({ kind: 'op', op: num });
-      else if (r.kind === 'candidate') open({ kind: 'candidate', candidate: num });
       else if (r.kind === 'squad') open({ kind: 'squad', squad: num });
       else if (r.kind === 'district') open({ kind: 'district', district: num });
       return;

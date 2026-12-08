@@ -60,8 +60,6 @@ pub enum EventKind {
     Claimed,
     /// 玩家建了一座建筑（住房也算）。
     Built,
-    /// 玩家招了一个人。
-    Hired,
     /// 玩家亲手治疗了一次（用药线的不算）。
     Healed,
     /// 玩家给人穿上了一件装备。
@@ -80,7 +78,7 @@ pub enum EventKind {
 
 impl EventKind {
     /// 全部种类，按上面的顺序。
-    pub const ALL: [EventKind; 27] = [
+    pub const ALL: [EventKind; 26] = [
         EventKind::Enter,
         EventKind::RoundStart,
         EventKind::AllyTargeted,
@@ -100,7 +98,6 @@ impl EventKind {
         EventKind::RiftGarrisonHour,
         EventKind::Claimed,
         EventKind::Built,
-        EventKind::Hired,
         EventKind::Healed,
         EventKind::Equipped,
         EventKind::Rearranged,

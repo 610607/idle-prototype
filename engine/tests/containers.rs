@@ -167,7 +167,7 @@ fn gear_is_allocated_on_first_equip_and_failed_swaps_leave_the_store_intact() {
 }
 
 #[test]
-fn candidate_turnover_without_equipment_keeps_the_saved_container_table() {
+fn a_recruit_retired_without_equipment_keeps_the_saved_container_table() {
     use idle_engine::client::api::Engine;
     use idle_engine::data::scene::{OpSpec, Patch};
     use idle_engine::mech::{intent::Command, scene};
@@ -176,27 +176,18 @@ fn candidate_turnover_without_equipment_keeps_the_saved_container_table() {
     let containers =
         |e: &Engine| serde_json::to_value(&e.state.cycle.entities).unwrap()["containers"].clone();
     let before = containers(&game);
-    let offer = Patch {
-        candidates: vec![OpSpec {
+    let join = Patch {
+        recruits: vec![OpSpec {
             class: Some("medic".into()),
             ..Default::default()
         }],
         ..Default::default()
     };
-    for hire in [false, true] {
-        scene::apply(&mut game.state, &offer).unwrap();
-        let (candidate, op) = game.state.cycle.candidate_ops().last().unwrap();
-        let (candidate, id) = (candidate.id, op.id.0);
-        assert!(op.state.gear.is_none());
-        if hire {
-            game.command(&Command::Hire { candidate }).unwrap();
-            assert!(game.state.op(id).unwrap().state.gear.is_none());
-            game.command(&Command::Retire { op: id }).unwrap();
-        } else {
-            game.command(&Command::Dismiss { candidate }).unwrap();
-        }
-        assert_eq!(containers(&game), before);
-    }
+    scene::apply(&mut game.state, &join).unwrap();
+    let id = *game.state.cycle.roster.last().unwrap();
+    assert!(game.state.op(id.0).unwrap().state.gear.is_none());
+    game.command(&Command::Retire { op: id.0 }).unwrap();
+    assert_eq!(containers(&game), before);
 }
 
 /// A squad's lineup is six places, two rows by three columns (`slot = column × 2 + row`).

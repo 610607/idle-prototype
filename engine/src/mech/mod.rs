@@ -40,7 +40,6 @@ pub mod script;
 pub mod sides;
 pub mod sim;
 pub mod skirmish;
-pub mod specials;
 pub mod squads;
 pub mod stash;
 pub mod state;

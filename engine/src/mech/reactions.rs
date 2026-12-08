@@ -366,21 +366,6 @@ pub fn district_output(
     out
 }
 
-/// 本街区：`district` 的人才积累修正（万分比）。
-pub fn district_talent_bp(cy: &Cycle, district: u16) -> i32 {
-    let mut n = 0;
-    for (_, name) in district_gifts(cy, district) {
-        for p in reading(cy, name) {
-            for o in &p.then {
-                if let Outcome::Modify(Modifier::Talent { bp }) = o {
-                    n += bp;
-                }
-            }
-        }
-    }
-    n
-}
-
 /// 本街区：`district` 开着这个规则开关（`switch`）。
 pub fn district_switch(cy: &Cycle, district: u16, rule: Switch) -> bool {
     district_gifts(cy, district)
@@ -868,11 +853,8 @@ mod tests {
             vec![plain(-5000)]
         );
         assert!(district_output(&s.cycle, home, "scrapyard", scrap).is_empty());
-        set(&mut s, "apprenticeship");
-        assert_eq!(district_talent_bp(&s.cycle, home), -2500);
         assert!(!district_switch(&s.cycle, home, Switch::Cohabit));
         set(&mut s, "cohabitation");
-        assert_eq!(district_talent_bp(&s.cycle, home), 0);
         assert!(district_switch(&s.cycle, home, Switch::Cohabit));
         assert!(opens(
             content().def("cohabitation").unwrap(),

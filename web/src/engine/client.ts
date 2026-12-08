@@ -316,7 +316,7 @@ export class Game {
     return w.character ? (JSON.parse(w.character(def)) as CharSheet | null) : null;
   }
 
-  /** 本局套路: the reactions this cycle can set off, what is half there, marks for offers and candidates. */
+  /** 本局套路: the reactions this cycle can set off, what is half there, marks for offers. */
   routine(): RoutineView {
     return JSON.parse(this.engine.routine()) as RoutineView;
   }

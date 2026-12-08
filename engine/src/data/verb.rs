@@ -224,8 +224,6 @@ pub enum Modifier {
     Trust { n: i32 },
     /// 街区民兵强度的万分比。
     Militia { bp: i32 },
-    /// 街区人才积累的万分比（本街区的行）。
-    Talent { bp: i32 },
 }
 
 /// 规则开关（`{"verb": "switch", "rule": …}`）：持有者在场就生效，由用到它的规则读。

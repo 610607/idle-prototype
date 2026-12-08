@@ -70,7 +70,6 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::MoveBuilding { .. }
         | Command::AutoLayout { .. }
         | Command::PinBuilding { .. }
-        | Command::Hire { .. }
         | Command::SetPolicy { .. }
         | Command::SetFormal { .. }
         | Command::Research
@@ -116,13 +115,11 @@ pub fn reach(cmd: &Command) -> Reach {
         // 射程里的敌对组：每组一项。
         | Command::MissionShoot { .. } => Reach::Menu,
         Command::SetDial { .. }
-        | Command::Dismiss { .. }
         | Command::StoreBuilding { .. }
         | Command::Zone { .. }
         // Looks only (the district's colour): a player who cares writes it as JSON; the menu
         // keeps to what changes the game.
         | Command::PaintDistrict { .. }
-        | Command::Customize { .. }
         | Command::Retire { .. }
         | Command::SetPriority { .. }
         | Command::SetGambits { .. }
@@ -194,15 +191,6 @@ pub fn samples() -> Vec<Command> {
         Command::SetDial {
             tile: 97,
             dial: Dial::Balance,
-        },
-        Command::Hire { candidate: 5 },
-        Command::Dismiss { candidate: 5 },
-        Command::Customize {
-            district: 3,
-            profession: "militia".into(),
-            class: None,
-            lock: None,
-            rarity: None,
         },
         Command::Retire { op: 2 },
         Command::SetPolicy {
@@ -512,7 +500,7 @@ pub fn new_map_game(seed: u64, map: &str) -> Result<Engine, String> {
 pub fn setup(e: &mut Engine) {
     let _here = e.state.here();
     // 自动化还没解锁的地图（世界地图开局）上不开。
-    for r in ["auto_claim", "auto_recruit"] {
+    for r in ["auto_claim"] {
         let _ = e.command(&Command::SetRule {
             rule: r.into(),
             on: true,
@@ -1006,15 +994,7 @@ fn hp_text(o: &OpView) -> String {
 }
 
 /// Everything the web's operative page shows, one fact per line. `own` adds what only the
-/// player's operatives have (equipment, 战术); candidates show the rest, as on the web.
-/// 旧人重逢: the light touch on a candidate someone left behind before (empty otherwise).
-fn familiar(c: &crate::client::view::CandidateView) -> String {
-    if c.familiar {
-        t!("cli.op.familiar")
-    } else {
-        String::new()
-    }
-}
+/// player's operatives have (equipment, 战术).
 
 fn op_line(o: &OpView, own: bool) -> String {
     let d = &o.derived;
@@ -1339,28 +1319,6 @@ fn hq(o: &mut String, v: &View) {
                 name = r.r#ref.name,
                 id = r.id,
                 desc = r.desc
-            ),
-        );
-    }
-    line(o, t!("cli.specials.title"));
-    for x in &g.specials {
-        line(
-            o,
-            t!(
-                "cli.specials.one",
-                name = x.r#ref.name,
-                side = x.side,
-                state = if x.recruited {
-                    t!("cli.specials.recruited")
-                } else if x.met {
-                    t!("cli.specials.met")
-                } else {
-                    String::new()
-                },
-                rule = x.rule,
-                hint = x.hint,
-                have = x.have.min(x.need),
-                need = x.need
             ),
         );
     }
@@ -2205,7 +2163,7 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
     departments(&mut o, &v);
     line(
         &mut o,
-        if v.shows(System::Hire) {
+        if v.shows(System::Squad) {
             t!(
                 "cli.board.roster",
                 n = v.operatives.len(),
@@ -2796,18 +2754,7 @@ fn routine_lines(o: &mut String, r: &crate::client::routine::RoutineView) {
     }
 }
 
-/// 研究的牌、候选人身上的套路标记（“补全：短路”“加强：锁定”），接在菜单那一行后面。
-fn marks_suffix(marks: Option<&Vec<crate::client::routine::MarkView>>) -> String {
-    match marks {
-        Some(m) if !m.is_empty() => {
-            let l: Vec<String> = m.iter().map(|x| x.label.clone()).collect();
-            t!("cli.menu.marks", marks = list(&l))
-        }
-        _ => String::new(),
-    }
-}
-
-/// Full skill and trait text (with equipment), candidates, the stash, facilities, policies, the
+/// Full skill and trait text (with equipment), the stash, facilities, policies, the
 /// 总部 page (organisation, rules, special operatives, sealed items, past cycles), the 知识库
 /// and the command reference.
 pub fn info(e: &mut Engine) -> String {
@@ -2824,12 +2771,6 @@ fn info_text(e: &mut Engine) -> String {
     line(&mut o, t!("cli.info.ops"));
     for op in &v.operatives {
         line(&mut o, op_line(op, true));
-    }
-    if !v.candidates.is_empty() {
-        line(&mut o, t!("cli.info.candidates"));
-        for c in &v.candidates {
-            line(&mut o, op_line(&c.op, false) + &familiar(c));
-        }
     }
     if v.shows(System::Equipment) {
         line(&mut o, t!("cli.info.stash", n = v.inventory.len()));
@@ -3440,7 +3381,6 @@ fn ref_query(q: &str) -> Option<(crate::data::refs::RefKind, String)> {
 pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
     let _here = e.state.here();
     let v = e.view();
-    let routine = e.routine();
     let supplied = crate::mech::routine::supplied(&e.state);
     let carries = e.glossary().carries;
     let mut m: Vec<Item> = vec![];
@@ -3615,34 +3555,6 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                 },
             });
         }
-    }
-    // Hires the player can pay for.
-    let currency = Res::with(ResRole::Currency);
-    for c in v
-        .candidates
-        .iter()
-        .filter(|c| v.resources[currency] >= c.cost)
-    {
-        let o = &c.op;
-        let traits: Vec<String> = o.traits.iter().map(|x| x.r#ref.name.clone()).collect();
-        m.push(Item {
-            label: t!(
-                "cli.menu.hire",
-                name = o.r#ref.name,
-                rarity = o.rarity_name,
-                class = o.class_ref.name,
-                traits = list(&traits),
-                cost = c.cost,
-                familiar = familiar(c)
-            ) + &marks_suffix(
-                routine
-                    .candidates
-                    .iter()
-                    .find(|x| x.id == c.id)
-                    .map(|x| &x.marks),
-            ),
-            cmd: Command::Hire { candidate: c.id },
-        });
     }
     // Builds: one suggested tile per affordable facility, with the client's dry-run deltas.
     for f in v.facilities.iter().filter(|f| f.visible && f.affordable) {

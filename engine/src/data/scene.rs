@@ -252,14 +252,7 @@ pub struct Patch {
     /// 小队：第几支走什么路线（不够的小队会补上）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub squads: Vec<SquadSpec>,
-    /// 候选池里再来几个人（只看职业和稀有度）。
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub candidates: Vec<OpSpec>,
-    /// 把候选池里的人全部招进来（免费）。
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub hire_all: bool,
-    /// 驻守：格子 → 职业，名单上这个职业的第一个人（先找板凳上的）去驻守这一格；在
-    /// `hire_all` 之后，所以编排送来的人也能派。
+    /// 驻守：格子 → 职业，名单上这个职业的第一个人（先找板凳上的）去驻守这一格；
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub guards: BTreeMap<String, String>,
     /// 手里的学说（`doctrines.json`），加在已有的后面。
@@ -370,10 +363,6 @@ impl SceneDef {
 /// （`tests/scenes.rs` 会查两边对得上）。
 const FILES: &[(&str, &str)] = &[
     ("field_door", include_str!("../../scenes/field_door.json")),
-    (
-        "home_recruit",
-        include_str!("../../scenes/home_recruit.json"),
-    ),
     (
         "low_medicine",
         include_str!("../../scenes/low_medicine.json"),

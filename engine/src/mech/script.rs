@@ -11,7 +11,6 @@
 use crate::data::maps::{hint_key, MapDef, ScriptEntry};
 use crate::data::{condition::Condition, content};
 use crate::kernel::geom::Cell;
-use crate::mech::operative::{self, Origin};
 use crate::mech::state::{EventKind, GameState, Script};
 use crate::txt;
 
@@ -97,30 +96,6 @@ fn fire(state: &mut GameState, map: &MapDef, e: &ScriptEntry) {
         if let Some(d) = g.tile.and_then(|t| state.cycle.district_of(t)) {
             let dd = state.cycle.district_mut(d);
             dd.trust = (dd.trust + g.trust).clamp(0, 100);
-        }
-    }
-    if let Some(c) = &g.candidate {
-        let id = state.alloc_id();
-        let origin = Origin {
-            label: txt!("origin.walk_in"),
-            district: None,
-            profession: None,
-            flavor_trait: None,
-            policy_trait: None,
-            rarity_bonus_bp: 0,
-            min_rarity: 0,
-            lock_trait: None,
-        };
-        let mut op = operative::generate(&mut state.rng, id, &c.class, &origin);
-        // Like the starting crew: no rare walk-ins, so the map plays the same on every seed.
-        op.persona_mut().rarity = op.persona().rarity.min(1);
-        if map.steady_crew {
-            operative::steady(&mut op);
-        }
-        let cid = crate::mech::economy::push_candidate(state, op, origin.label);
-        if let Some(cd) = state.cycle.candidates.iter_mut().find(|x| x.id == cid) {
-            cd.free = c.free;
-            cd.joins = c.joins;
         }
     }
     for u in &g.unlock {

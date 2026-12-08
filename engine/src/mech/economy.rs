@@ -9,11 +9,11 @@ use crate::data::refs::RefKind;
 use crate::data::sentence::Switch;
 use crate::data::{balance, content, FacilityKind, Res, ResRole};
 use crate::kernel::geom::Cell;
-use crate::mech::operative::{self, Origin};
+use crate::mech::operative;
 use crate::mech::query::Built;
-use crate::mech::state::{Candidate, Dial, EventKind, GameState, SpecialKind, Terrain};
+use crate::mech::state::{Dial, GameState, SpecialKind, Terrain};
 use crate::mech::wiring::ActResult;
-use crate::{l10n, t, txt};
+use crate::t;
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -60,11 +60,8 @@ pub struct DistrictCalc {
     /// 街区专精 (`mech::reactions`: the origin tags stacked in the district).
     #[serde(skip)]
     pub specialty: Vec<crate::mech::reactions::Line>,
-    /// Talent gained per hour x100, per profession.
-    pub talent_rate: BTreeMap<String, i32>,
     /// Residents gained per hour x10000 (0 when housing is full).
     pub growth_rate: i32,
-    pub training_bp: i32,
 }
 
 /// One line of a district's trust target (`DistrictCalc::trust_factors`).
@@ -242,11 +239,6 @@ fn reads(cy: &crate::mech::state::Cycle, out: &mut Vec<u8>) {
         n(out, d.population as i64);
         all(out, &d.priority);
         os(out, d.policy.as_deref());
-        n(out, d.instructors.len() as i64);
-        for (k, v) in &d.instructors {
-            s(out, k);
-            n(out, *v as i64);
-        }
         n(out, d.contiguous as i64);
         n(out, d.formal as i64);
     }
@@ -271,7 +263,6 @@ pub fn work_out(state: &GameState) -> EconCalc {
     };
     // What stands on each tile, looked up once: the loops below ask many times per tile.
     let built: Vec<Built<'_>> = cy.tiles().map(|(i, _)| cy.building(i)).collect();
-    let facility_on = |t: Cell| built[t as usize].facility();
     // Which building works on each tile, for the reaction rows read many times per tile below.
     let working = crate::mech::reactions::working(cy);
     let near = |t: Cell| working.get(t as usize).copied().flatten();
@@ -433,7 +424,7 @@ pub fn work_out(state: &GameState) -> EconCalc {
         }
     }
 
-    // 4. Trust targets and talent rates.
+    // 4. Trust targets and growth.
     for dc in out.districts.iter_mut() {
         let d = cy.district(dc.id);
         if dc.owned == 0 {
@@ -528,39 +519,10 @@ pub fn work_out(state: &GameState) -> EconCalc {
         }
         dc.trust_target = factors.iter().map(|f| f.trust).sum::<i32>().clamp(0, 100);
         dc.trust_factors = factors;
-
-        // Talent: workers x trust x (training + instructors + policy).
-        let training: i32 = cy
-            .district_tiles(d.id)
-            .filter_map(|t| {
-                let (tt, held) = cy.plot(t);
-                if !held || tt.warden <= 0 {
-                    return None;
-                }
-                let f = c.facility(facility_on(t)?)?;
-                let staffed = fac
-                    .iter()
-                    .any(|x| x.tile == t && (x.workers > 0 || x.jobs == 0));
-                (f.talent_bp > 0 && staffed)
-                    .then(|| crate::mech::layout::graded(cy, t, f.talent_bp))
-            })
-            .sum();
-        dc.training_bp = training;
-        let talent_bp = crate::mech::reactions::district_talent_bp(cy, d.id);
         let trust_bp = b.trust_growth_base_bp + d.trust * b.trust_growth_per_bp;
         if d.population < dc.housing {
             let homes = (dc.housing / b.housing_capacity.max(1)) as i64;
             dc.growth_rate = (homes * b.growth_bp as i64 * trust_bp as i64 / 10_000) as i32;
-        }
-        for (p, w) in &dc.workers {
-            if *w <= 0 {
-                continue;
-            }
-            let inst = d.instructors.get(p).copied().unwrap_or(0);
-            let mods = 10_000 + training + inst * b.instructor_talent_bp + talent_bp;
-            let rate =
-                (*w as i64 * 100 * trust_bp as i64 / 10_000 * mods.max(0) as i64 / 10_000) as i32;
-            dc.talent_rate.insert(p.clone(), rate);
         }
     }
     out.facilities = fac;
@@ -590,42 +552,11 @@ pub const SETTLE: crate::mech::wiring::Beat = crate::mech::wiring::Beat {
     },
 };
 
-/// 整点：信任、人才、增长、迁移、裂隙、驻守经验走一步（资源产出由账本按速率连续累积，
+/// 整点：信任、增长、迁移、裂隙、驻守经验走一步（资源产出由账本按速率连续累积，
 /// `mech::ledger`，不在这里付）。
 pub fn settle(state: &mut GameState) {
     let calc = calc(state);
     hour_step(state, &calc);
-}
-
-/// Talent (x100) a district's profession needs for one candidate.
-pub fn talent_threshold() -> i32 {
-    balance().talent_per_candidate * 100
-}
-
-/// Otherworld talent (x100) a rift needs for one candidate.
-pub fn rift_talent_threshold() -> i32 {
-    balance().otherworld_talent_per_candidate * 100
-}
-
-/// 人才进度: how far `have` talent (x100) is toward the next candidate, in percent, and the hours
-/// left at `rate` (x100 per hour; none when it does not grow).
-pub fn talent_progress(have: i32, rate: i32) -> (i32, Option<i32>) {
-    let threshold = talent_threshold();
-    (
-        have * 100 / threshold.max(1),
-        (rate > 0).then(|| (threshold - have + rate - 1) / rate),
-    )
-}
-
-/// A rift's otherworld talent toward its next candidate, in percent.
-pub fn rift_talent_pct(talent: i32) -> i32 {
-    talent * 100 / rift_talent_threshold().max(1)
-}
-
-/// 定制: are there enough workers of `profession` in the district to raise one (the profession
-/// itself, and for a mixed class the other profession too)?
-pub fn customize_enough(dc: &DistrictCalc, profession: &str) -> bool {
-    dc.workers.get(profession).copied().unwrap_or(0) >= balance().customize_base
 }
 
 /// Whether this cycle's map lets a district choose the policy (a fixed map may name a few,
@@ -661,7 +592,7 @@ pub fn policy_open(state: &GameState, district: u16) -> bool {
         && crate::mech::world::district_owned(cy, district) > 0
 }
 
-/// The hour's step: trust, talent and candidates, growth, migration, rifts, garrison experience.
+/// The hour's step: trust, growth, migration, rifts, garrison experience.
 fn hour_step(state: &mut GameState, calc: &EconCalc) {
     let c = content();
     let b = balance();
@@ -682,43 +613,6 @@ fn hour_step(state: &mut GameState, calc: &EconCalc) {
         let trust = d.trust;
         if trust > state.cycle.stats.best_trust {
             state.cycle.stats.best_trust = trust;
-        }
-    }
-
-    // Talent and candidates (a fixed map may have none: its candidates are scripted).
-    let threshold = talent_threshold();
-    let talent = state
-        .cycle
-        .map
-        .as_deref()
-        .and_then(|m| c.map(m))
-        .is_none_or(|m| m.talent);
-    // 边街 raise nobody (`mech::zoning`).
-    let formal: Vec<bool> = calc
-        .districts
-        .iter()
-        .map(|dc| state.cycle.district(dc.id).formal)
-        .collect();
-    for (_, dc) in calc
-        .districts
-        .iter()
-        .enumerate()
-        .filter(|(k, _)| talent && formal[*k])
-    {
-        for (p, rate) in &dc.talent_rate {
-            let did = dc.id as usize;
-            let v = state
-                .cycle
-                .district_mut(did as u16)
-                .talent
-                .entry(p.clone())
-                .or_insert(0);
-            *v += rate;
-            if *v >= threshold {
-                *v -= threshold;
-                let class = mixed_or_plain(state, dc, p);
-                spawn_city_candidate(state, did as u16, p, &class);
-            }
         }
     }
 
@@ -766,8 +660,7 @@ fn hour_step(state: &mut GameState, calc: &EconCalc) {
         state.cycle.district_mut(to as u16).population += 1;
     }
 
-    // Rifts: dial decides crystals, residents and otherworld talent.
-    let ow_threshold = rift_talent_threshold();
+    // Rifts: dial decides crystals and residents.
     for i in 0..board::tiles() {
         let owned = state.cycle.is_owned(i as Cell);
         let Some(r) = state.cycle.tile_mut(i as Cell).rift.as_mut() else {
@@ -776,15 +669,8 @@ fn hour_step(state: &mut GameState, calc: &EconCalc) {
         if !owned {
             continue;
         }
-        match r.dial {
-            Dial::Mine => r.residents = (r.residents - 1).max(0),
-            Dial::Balance => r.talent += r.residents * 100,
-            Dial::Seal => {}
-        }
-        if r.talent >= ow_threshold {
-            r.talent -= ow_threshold;
-            let kind = r.kind.clone();
-            spawn_rift_candidate(state, i as Cell, &kind);
+        if r.dial == Dial::Mine {
+            r.residents = (r.residents - 1).max(0);
         }
     }
 
@@ -804,172 +690,6 @@ fn hour_step(state: &mut GameState, calc: &EconCalc) {
         );
     }
     let _ = c;
-}
-
-fn mixed_or_plain(state: &mut GameState, dc: &DistrictCalc, p: &str) -> String {
-    let c = content();
-    let plain = c
-        .profession(p)
-        .map(|x| x.class.clone())
-        .unwrap_or_else(|| crate::data::start::start().fallback_class.clone());
-    for m in &c.mixed {
-        let other = if m.a == p {
-            &m.b
-        } else if m.b == p {
-            &m.a
-        } else {
-            continue;
-        };
-        if dc.workers.get(other).copied().unwrap_or(0) >= balance().mixed_workers_min
-            && state.rng.chance_bp(balance().mixed_chance_bp)
-        {
-            return m.class.clone();
-        }
-    }
-    plain
-}
-
-pub fn spawn_city_candidate(state: &mut GameState, district: u16, prof: &str, class: &str) {
-    spawn_city_candidate_with(state, district, prof, class, None, 0, false);
-}
-
-/// A city candidate, optionally customised: `lock` takes the first trait slot, rarity is at
-/// least `min_rarity`, and `custom` marks the source as raised on purpose.
-pub fn spawn_city_candidate_with(
-    state: &mut GameState,
-    district: u16,
-    prof: &str,
-    class: &str,
-    lock: Option<&str>,
-    min_rarity: u8,
-    custom: bool,
-) {
-    let c = content();
-    let d = state.cycle.district(district).clone();
-    let policy_trait = d
-        .policy
-        .as_deref()
-        .and_then(|p| c.policy(p))
-        .and_then(|p| p.recruit_trait.clone());
-    let id = state.alloc_id();
-    let key = if custom {
-        "origin.city_custom"
-    } else {
-        "origin.city"
-    };
-    // 旧人重逢: a street candidate (not one raised on purpose) may be someone left behind.
-    let face = if custom { None } else { old_face(state) };
-    let rolled_mark = face
-        .as_ref()
-        .filter(|f| !f.grown)
-        .and_then(|f| f.mark.clone());
-    let origin = Origin {
-        label: txt!(
-            key,
-            district = d.mention(),
-            profession = l10n::name("profession", prof)
-        ),
-        district: Some(district),
-        profession: Some(prof),
-        flavor_trait: Some(&d.flavor),
-        policy_trait: policy_trait.as_deref(),
-        rarity_bonus_bp: (d.trust - balance().recruit_trust_from).max(0)
-            * balance().recruit_trust_rarity_bp,
-        min_rarity: face.as_ref().map_or(min_rarity, |f| f.rarity),
-        lock_trait: rolled_mark.as_deref().or(lock),
-    };
-    let class = face.as_ref().map_or(class, |f| f.def.as_str());
-    let mut op = operative::generate(&mut state.rng, id, class, &origin);
-    if let Some(f) = &face {
-        operative::reunite(&mut op, f);
-    }
-    let label = if face.is_some() {
-        txt!("origin.old_face")
-    } else {
-        origin.label.clone()
-    };
-    let cid = push_candidate(state, op, label);
-    if face.is_some() {
-        if let Some(c) = state.cycle.candidates.iter_mut().find(|c| c.id == cid) {
-            c.familiar = true;
-        }
-    }
-}
-
-/// 旧人重逢池: with `balance.old_face_bp`, someone from `Org::old_faces` (taken off the list).
-/// No roll while the list is empty, so a first cycle rolls as it always did.
-fn old_face(state: &mut GameState) -> Option<crate::mech::state::OldFace> {
-    // Only those noted in an earlier cycle: nobody dismissed today is back today.
-    let now = state.cycle.number;
-    let ready: Vec<usize> = (0..state.org.old_faces.len())
-        .filter(|i| state.org.old_faces[*i].cycle < now)
-        .collect();
-    if ready.is_empty() || !state.rng.chance_bp(balance().old_face_bp) {
-        return None;
-    }
-    let i = ready[state.rng.below(ready.len() as u32) as usize];
-    let f = state.org.old_faces.remove(i);
-    content().classes.contains_key(&f.def).then_some(f)
-}
-
-pub fn spawn_rift_candidate(state: &mut GameState, tile: Cell, kind: &str) {
-    let c = content();
-    let Some(k) = c.rift_kind(kind) else { return };
-    let id = state.alloc_id();
-    let origin = Origin {
-        label: txt!(
-            "origin.rift",
-            rift = l10n::name("rift", kind),
-            tile = board::mention(tile),
-            resident = l10n::Text::new(&format!("rift.{kind}.resident"))
-        ),
-        district: None,
-        profession: None,
-        flavor_trait: None,
-        policy_trait: None,
-        rarity_bonus_bp: balance().rift_recruit_rarity_bp,
-        min_rarity: 0,
-        lock_trait: None,
-    };
-    let op = operative::generate(&mut state.rng, id, &k.class, &origin);
-    push_candidate(state, op, origin.label.clone());
-}
-
-pub fn push_candidate(
-    state: &mut GameState,
-    op: crate::mech::state::Operative,
-    source: l10n::Text,
-) -> u32 {
-    let cid = state.alloc_id();
-    let name = op.persona().name.clone();
-    let class = l10n::name("class", op.class());
-    let rarity = operative::RARITY_NAMES[op.persona().rarity as usize];
-    let entity = op.id;
-    state.cycle.admit(op);
-    state.cycle.candidates.push(Candidate {
-        id: cid,
-        entity,
-        source: source.clone(),
-        arrived: state.time,
-        free: false,
-        joins: false,
-        familiar: false,
-    });
-    state.cycle.stats.candidates += 1;
-    state.event(
-        EventKind::Candidate,
-        txt!(
-            "event.candidate",
-            rarity = rarity,
-            name = name,
-            class = class,
-            source = source.clone()
-        ),
-        None,
-        None,
-        None,
-    );
-    cid
 }
 
 /// Militia strength of the district a tile belongs to.

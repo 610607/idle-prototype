@@ -3,10 +3,9 @@ import { t, tn } from '../i18n';
 import { Icon } from '../icons';
 import { resWith } from '../resources';
 import type { CharSheet, Cond, DistrictView, DryRun, Gambit, GrowingView, OpView, SkillView, Target, TraitView } from '../types';
-import { Bar, Cost, DryRunView, Page, Rarity, Section, shows, softDisabled, SQUAD_HEX, TagIO, useCtx } from './common';
+import { Bar, DryRunView, Page, Rarity, Section, shows, softDisabled, SQUAD_HEX, TagIO, useCtx } from './common';
 import { HpBar, OpRow } from './Panels';
-import { RoutineMarks, useRoutine } from './Routine';
-import { HireButton, squadSize } from './Team';
+import { squadSize } from './Team';
 import { cardRef, districtRef, opRef, RefChip, resRef, Said, TagChip, Term, TileLink, useGlossary } from './Term';
 import { Portrait } from './Portrait';
 import { Button, Card, Chip, Empty, Tabs } from './kit';
@@ -643,54 +642,6 @@ function OpDanger({ o, onClose }: { o: OpView; onClose: () => void }) {
   );
 }
 
-export function CandidateSheet({ candidate, onClose }: { candidate: number; onClose: () => void }) {
-  const { view, run, game } = useCtx();
-  const g = useGlossary();
-  const c = view.candidates?.find((x) => x.id === candidate);
-  const routine = useRoutine();
-  const dry = useMemo(() => (c ? game.dryRun({ cmd: 'hire', candidate }) : null), [c, game, candidate]);
-  if (!c)
-    return (
-      <Page title={t('sheets.candidate.title')} onClose={onClose}>
-        <p className="muted">{t('sheets.candidate.missing')}</p>
-      </Page>
-    );
-  const curKey = resWith('currency');
-  return (
-    <Page
-      selfTerm={c.ref?.term ?? `candidate.${c.id}`}
-      title={
-        <span className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          {c.op.ref.name} <Rarity r={c.op.rarity} name={c.op.rarity_name} />
-          <RefChip r={c.op.class_ref ?? cardRef(g, `class.${c.op.class}`, view)} />
-          {c.familiar ? <Chip tiny tone="warn">{t('panels.candidates.familiar')}</Chip> : null}
-          <RoutineMarks marks={routine?.candidates.find((x) => x.id === candidate)?.marks} />
-        </span>
-      }
-      icon={c.op.ref.icon}
-      onClose={onClose}
-      extra={<HireButton c={c} small onHired={onClose} />}
-      aside={
-        <Card striped>
-          <Section title={t('sheets.candidate.hire_title')} icon="hire" tone="good" hint={<Said text={c.source} />}>
-            <DryRunView dry={dry} />
-            <div className="row wrap" style={{ marginTop: 10 }}>
-              <Button variant="primary" {...softDisabled(!dry?.ok, () => { if (run({ cmd: 'hire', candidate }, t('sheets.candidate.hired', { name: c.op.ref.name }))) onClose(); })}>
-                {c.cost ? tn('sheets.candidate.hire_cost', { cost: <Cost cost={{ [curKey]: c.cost }} have={view.resources} /> }) : t('sheets.candidate.hire_free')}
-              </Button>
-              <Button variant="ghost" onClick={() => run({ cmd: 'dismiss', candidate }, t('sheets.candidate.dismissed')) && onClose()}>
-                {t('sheets.candidate.dismiss')}
-              </Button>
-            </div>
-          </Section>
-        </Card>
-      }
-    >
-      <OpDetail o={c.op} />
-    </Page>
-  );
-}
-
 export function DistrictSheet({ district, onClose }: { district: number; onClose: () => void }) {
   const { game, view } = useCtx();
   const g = useGlossary();
@@ -713,7 +664,6 @@ export function DistrictSheet({ district, onClose }: { district: number; onClose
           <DistrictPaint d={d} />
           {shows(view, 'priority') ? <DistrictPriority d={d} /> : null}
           {d.policy_options ? <DistrictPolicy d={d} /> : null}
-          {d.customize ? <DistrictCustomize d={d} /> : null}
           <Section title={t('sheets.district.tiles')} icon="map" hint={`${d.owned}/${d.total}`}>
             <div className="row wrap" style={{ gap: 4 }}>
               {d.tiles.map((i) => (
@@ -757,28 +707,6 @@ export function DistrictSheet({ district, onClose }: { district: number; onClose
         </div>
       </Section>
 
-      {view.pace && d.talent.every((tl) => !tl.rate && !tl.pct) ? null : (
-        <Section title={t('sheets.district.talent')} icon="talent" hint={d.training_bp ? t('sheets.district.training', { pct: d.training_bp / 100 }) : undefined}>
-          <div className="stack" style={{ gap: 6 }}>
-            {d.talent.map((tl) => (
-              <div key={tl.prof}>
-                <div className="row wrap small" style={{ gap: 6 }}>
-                  <RefChip r={tl.ref ?? cardRef(g, `profession.${tl.prof}`, view)} />
-                  <span className="faint tiny">
-                    {t('sheets.district.jobs', { workers: tl.workers, jobs: tl.jobs })}
-                    {tl.instructors ? t('sheets.district.instructors', { n: tl.instructors }) : ''}
-                  </span>
-                  <span className="grow" />
-                  <span className="num tiny">
-                    {tl.pct}%{tl.eta_hours !== null ? t('sheets.district.eta', { h: tl.eta_hours }) : ''}
-                  </span>
-                </div>
-                <Bar value={tl.pct} max={100} tone="warn" />
-              </div>
-            ))}
-          </div>
-        </Section>
-      )}
     </Page>
   );
 }
@@ -822,7 +750,7 @@ function DistrictPriority({ d }: { d: DistrictView }) {
     <Section title={t('sheets.priority.title')} icon="priority" hint={t('sheets.priority.hint')}>
       <div className="stack" style={{ gap: 3 }}>
         {prio.map((p, k) => {
-          const pr = d.talent.find((tl) => tl.prof === p)?.ref ?? cardRef(g, `profession.${p}`, view);
+          const pr = cardRef(g, `profession.${p}`, view);
           return (
             <div key={p} className="row small">
               <span className="num faint">{k + 1}</span>
@@ -887,146 +815,6 @@ function DistrictPolicy({ d }: { d: DistrictView }) {
           </Button>
         </Card>
       ) : null}
-    </Section>
-  );
-}
-
-const RARITY_FLOORS: [number | null, string][] = [
-  [null, t('sheets.customize.no_floor')],
-  [1, 'R'],
-  [2, 'SR'],
-  [3, 'SSR'],
-];
-
-function DistrictCustomize({ d }: { d: DistrictView }) {
-  const { game, run, view } = useCtx();
-  const g = useGlossary();
-  const cz = d.customize!;
-  const [prof, setProf] = useState<string | null>(null);
-  const [cls, setCls] = useState<string | null>(null);
-  const [lock, setLock] = useState<string | null>(null);
-  const [rarity, setRarity] = useState<number | null>(null);
-  const opt = cz.options.find((o) => o.prof === prof) ?? cz.options.find((o) => o.ok) ?? null;
-  const klass = opt?.classes.find((c) => c.id === cls && c.ok) ?? opt?.classes[0] ?? null;
-  const cost = cz.base + (klass?.mixed ? cz.class_cost : 0) + (lock ? cz.lock_cost : 0) + (rarity !== null ? cz.rarity_cost[rarity]! : 0);
-  const cmd =
-    opt && klass
-      ? ({ cmd: 'customize', district: d.id, profession: opt.prof, class: klass.mixed ? klass.id : null, lock, rarity } as const)
-      : null;
-  const key = JSON.stringify(cmd);
-  const dry = useMemo(
-    () => (cmd && cz.unlocked && opt?.ok ? game.dryRun(cmd) : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [key, cz.unlocked, opt?.ok, game, view.revision, view.time],
-  );
-  const hint = cz.unlocked ? t('sheets.customize.hint', { n: d.population }) : t('sheets.customize.closed');
-  return (
-    <Section title={t('sheets.customize.title')} icon="candidate" hint={hint}>
-      {!cz.unlocked ? (
-        <div className="small muted">{tn('sheets.customize.locked_hint', { hint: <Said text={cz.hint} segs={cz.hint_segs} /> })}</div>
-      ) : cz.options.length === 0 ? (
-        <div className="small muted">{t('sheets.customize.no_workers')}</div>
-      ) : (
-        <div className="stack" style={{ gap: 8 }}>
-          <div className="stack" style={{ gap: 4 }}>
-            {cz.options.map((o) => (
-              <button
-                key={o.prof}
-                {...softDisabled(!o.ok, () => {
-                  setProf(o.prof);
-                  setCls(null);
-                  setLock(null);
-                })}
-                className={'list-item' + (opt?.prof === o.prof ? ' selected' : '')}
-              >
-                <div className="grow">
-                  <div className="row wrap" style={{ gap: 6 }}>
-                    <RefChip r={o.prof_ref ?? cardRef(g, `profession.${o.prof}`, view)} />
-                    <span className="small muted">{t('sheets.customize.workers', { n: o.workers })}</span>
-                  </div>
-                  <div className="tiny faint">{o.reason ?? t('sheets.customize.yields', { classes: o.classes.map((c) => c.ref.name).join(' / ') })}</div>
-                </div>
-              </button>
-            ))}
-          </div>
-          {opt && opt.ok && opt.classes.length > 1 ? (
-            <div className="stack" style={{ gap: 4 }}>
-              <div className="seg">
-                {opt.classes.map((c) => (
-                  <button
-                    key={c.id}
-                    disabled={!c.ok}
-                    aria-pressed={klass?.id === c.id}
-                    onClick={() => {
-                      setCls(c.id);
-                      setLock(null);
-                    }}
-                  >
-                    {c.ref.name}
-                    {c.mixed ? ` +${cz.class_cost}` : ''}
-                  </button>
-                ))}
-              </div>
-              {opt.classes
-                .filter((c) => !c.ok && c.reason)
-                .map((c) => (
-                  <div key={c.id} className="tiny faint">
-                    {tn('sheets.customize.class_reason', { name: <RefChip r={c.ref ?? cardRef(g, `class.${c.id}`, view)} />, reason: c.reason ?? '' })}
-                  </div>
-                ))}
-            </div>
-          ) : null}
-          {opt && opt.ok && klass && klass.traits.length ? (
-            <div className="stack" style={{ gap: 4 }}>
-              <div className="small">
-                {tn('sheets.customize.lock', { cost: <span className="faint">{t('sheets.customize.lock_cost', { n: cz.lock_cost })}</span> })}
-              </div>
-              <button className={'list-item' + (lock === null ? ' selected' : '')} onClick={() => setLock(null)}>
-                <div className="grow small">{t('sheets.customize.any_trait')}</div>
-              </button>
-              {klass.traits.map((tr) => (
-                <button key={tr.id} className={'list-item' + (lock === tr.id ? ' selected' : '')} onClick={() => setLock(tr.id)}>
-                  <div className="grow">
-                    <RefChip r={tr.ref ?? cardRef(g, `trait.${tr.id}`, view)} />
-                    <div className="tiny muted">
-                      <Said text={tr.desc} segs={tr.desc_segs} />
-                    </div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          ) : null}
-          {opt && opt.ok ? (
-            <div className="stack" style={{ gap: 4 }}>
-              <div className="small">{t('sheets.customize.floor')}</div>
-              <div className="seg">
-                {RARITY_FLOORS.map(([r, name]) => (
-                  <button key={name} aria-pressed={rarity === r} onClick={() => setRarity(r)}>
-                    {name}
-                    {r !== null && cz.rarity_cost[r] ? ` +${cz.rarity_cost[r]}` : ''}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : null}
-          {opt && opt.ok ? (
-            <Card flat>
-              <div className="small">{tn('sheets.customize.total', { cost: <b>{cost}</b>, have: d.population })}</div>
-              <div style={{ marginTop: 6 }}>
-                <DryRunView dry={dry} />
-              </div>
-              <button
-                className="btn small primary"
-                style={{ marginTop: 6 }}
-                disabled={!dry?.ok}
-                onClick={() => cmd && run(cmd, t('sheets.customize.ordered'))}
-              >
-                {t('sheets.customize.order')}
-              </button>
-            </Card>
-          ) : null}
-        </div>
-      )}
     </Section>
   );
 }

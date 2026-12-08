@@ -911,8 +911,6 @@ pub struct FacilityDef {
     pub radius: i32,
     #[serde(default)]
     pub reveal: i32,
-    #[serde(default)]
-    pub talent_bp: i32,
     /// 诊所: a district with one restores more wardenship when a counter-attack wins
     /// (`warden_counter_restore_clinic`). What passing it on a route does is the reaction table's
     /// pass row for its origin tag, not this.
@@ -1081,8 +1079,6 @@ pub struct PolicyDef {
     /// What it does for the district's defences: tags for the defenders, surge strength.
     #[serde(default)]
     pub defence: Vec<Sentence>,
-    #[serde(default)]
-    pub recruit_trait: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -1280,7 +1276,6 @@ pub struct Balance {
     pub militia_per_unit: i32,
     pub warden_route_win: i32,
     pub warden_patrol: i32,
-    pub warden_surge_loss: i32,
     pub warden_counter_restore: i32,
     pub warden_counter_restore_clinic: i32,
     pub start_warden_by_ring: Vec<i32>,
@@ -1377,9 +1372,6 @@ pub struct Balance {
     /// ends included), so a ring has soft and hard nests.
     #[serde(default = "default_tile_danger_bp")]
     pub tile_danger_bp: [i32; 2],
-    pub talent_per_candidate: i32,
-    pub otherworld_talent_per_candidate: i32,
-    pub pool_cap: usize,
     pub roster_cap: usize,
     pub housing_capacity: i32,
     /// Residents born or drawn in per housing tile per hour, x10000, at trust 50 (scaled like
@@ -1396,8 +1388,6 @@ pub struct Balance {
     pub trust_start: i32,
     pub trust_policy: i32,
     pub hq_power: i32,
-    /// A hire's price in the currency (`ResRole::Currency`).
-    pub hire_cost: i64,
     pub start_resources: Resources,
     /// What an owned rift puts out each hour by dial, in the rift resource (`ResRole::Rift`).
     pub rift_yield: [i64; 3],
@@ -1408,8 +1398,6 @@ pub struct Balance {
     pub equip_drop_bp: i32,
     /// What a duplicate item turns into.
     pub salvage: Resources,
-    /// Left behind by a surge held off an ordinary tile.
-    pub surge_residue: Resources,
     pub contiguity_trust: i32,
     pub contiguity_output_bp: i32,
     pub militia_base_hp: i32,
@@ -1434,16 +1422,12 @@ pub struct Balance {
     /// Experience: a unit that ends a fight standing below this share of its max HP, in percent,
     /// survived on low HP (`counters.json` `survived_low_hp`).
     pub low_hp_survival_pct: i32,
-    /// 旧人重逢池: how many operatives left behind are remembered across cycles (newest kept).
-    pub old_faces_kept: usize,
     /// 事件日志最多留几条（最新的留下，#246）。
     pub events_kept: usize,
     /// 往轮的总结留最近几轮的明细，更早的并成一行总计（`Org::earlier`，#246）。
     pub history_kept: usize,
     /// 完整战报最多留几份（不进存档，能从局面重算，#246）。
     pub reports_kept: usize,
-    /// 旧人重逢池: chance (basis points) that a city candidate is someone remembered instead.
-    pub old_face_bp: i32,
     /// Research: intel for the n-th draw of a cycle = base + step x n.
     #[serde(default = "default_research_base")]
     pub research_base: i64,
@@ -1463,13 +1447,6 @@ pub struct Balance {
     /// Cycle score weights for the other lines (成果, docs/prototype-v2.md).
     #[serde(default)]
     pub score: ScoreDef,
-    /// Customised recruits (docs/ideas.md): residents drawn from the district. The profession
-    /// needs at least `customize_base` workers there; choosing the mixed class, locking a trait
-    /// and a rarity floor (indexed N/R/SR/SSR) each cost more.
-    pub customize_base: i32,
-    pub customize_class: i32,
-    pub customize_lock: i32,
-    pub customize_rarity: [i32; 4],
     /// Organisation experience needed for each level (level 1 at the first entry).
     pub org_levels: Vec<i64>,
     pub org_perks: OrgPerks,
@@ -1489,8 +1466,6 @@ pub struct Balance {
     pub building_upgrade: BuildingUpgrade,
     /// Full warden: a tile can be claimed, counter-attacks restore towards it.
     pub warden_max: i32,
-    /// Talent gain per retired instructor of that profession in the district, x10000.
-    pub instructor_talent_bp: i32,
     /// A supply cache / a clue tile, the first time it is won.
     pub cache: Resources,
     pub clue: Resources,
@@ -1527,8 +1502,6 @@ pub struct Balance {
     /// 无处可住：每这么多人扣一点，至少扣一点，最多扣 `trust_unhoused_cap`。
     pub trust_unhoused_per: i32,
     pub trust_unhoused_cap: i32,
-    /// 每一格告急加这么多（负数是扣）。
-    pub trust_per_alert: i32,
     /// 街区里有要电的设施而供电不足：加这么多（负数是扣）。
     pub trust_blackout: i32,
     /// 有带“驻守涨信任”的队员驻守在街区里：加这么多。
@@ -1543,21 +1516,9 @@ pub struct Balance {
     pub migrate_trust_gap: i32,
     /// 把民居改成防御设施时，街区信任当场扣这么多。
     pub trust_lost_military_build: i32,
-    /// 来潮失守时，街区信任扣这么多。
-    pub trust_lost_surge: i32,
-    // ---- 招人、队员（`mech::economy`、`mech::operative`） ----
-    /// 街区招人：信任高出这个数的部分，每点给稀有度加成这么多（万分比）。
-    pub recruit_trust_from: i32,
-    pub recruit_trust_rarity_bp: i32,
-    /// 裂隙居民入伍的稀有度加成（万分比）。
-    pub rift_recruit_rarity_bp: i32,
-    /// 混合职业：另一行业的工人至少这么多时，按这个几率（万分比）出混合职业。
-    pub mixed_workers_min: i32,
-    pub mixed_chance_bp: i32,
-    /// 新队员的稀有度权重（普通、稀有、史诗、传说），和稀有度加成按 `rarity_bonus_div` 分到各档：
-    /// 权重 + 加成 / 除数（除数 -1 就是减去全部加成）。
+    // ---- 队员（`mech::operative`） ----
+    /// 新队员的稀有度权重（普通、稀有、史诗、传说）。
     pub rarity_weights: [i32; 4],
-    pub rarity_bonus_div: [i32; 4],
     /// 战术槽：基础几个，研究类属性超出 `tactic_stat_from` 的部分每 `tactic_stat_per` 点多一个。
     pub tactic_slot_base: i32,
     pub tactic_stat_from: i32,
@@ -1613,7 +1574,6 @@ impl Balance {
 pub struct OrgPerks {
     pub squads: Vec<u32>,
     pub archive: Vec<u32>,
-    pub pool: Vec<u32>,
     pub sealed: Vec<u32>,
     /// From this level the first ring starts fully held (快反规章).
     pub rapid_response: u32,
@@ -1905,7 +1865,7 @@ pub struct DistrictRow {
     pub on: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub by_level: bool,
-    /// 常驻的修正：建筑的 `output`（可只改一种资源 `res`），街区的 `talent`；或者街区的规则
+    /// 常驻的修正：建筑的 `output`（可只改一种资源 `res`）；或者街区的规则
     /// 开关（`switch cohabit`）。
     #[serde(rename = "do", with = "verb::steps")]
     pub then: Vec<sentence::Outcome>,
@@ -2237,12 +2197,11 @@ impl ReactionDef {
                     p.then.iter().any(|o| {
                         !matches!(
                             o,
-                            sentence::Outcome::Modify(
-                                Modifier::Output { .. } | Modifier::Talent { .. }
-                            ) | sentence::Outcome::Switch(sentence::Switch::Cohabit)
+                            sentence::Outcome::Modify(Modifier::Output { .. })
+                                | sentence::Outcome::Switch(sentence::Switch::Cohabit)
                         )
                     }),
-                    "a district row gives `modify output` or `talent`, or `switch cohabit`",
+                    "a district row gives `modify output` or `switch cohabit`",
                 );
             }
             ReactionRow::Stacked(p) => {
@@ -3919,11 +3878,6 @@ pub fn validate() -> Vec<String> {
     for s in &c.specials {
         if !c.classes.contains_key(&s.class) {
             errs.push(format!("special {}: unknown class {}", s.id, s.class));
-        }
-    }
-    for p in &c.policies {
-        if let Some(t) = &p.recruit_trait {
-            trait_ok(t, &p.id, &mut errs);
         }
     }
     // Rifts are never generated on ring 1 (see mapgen), so their enemy table starts at ring 2.

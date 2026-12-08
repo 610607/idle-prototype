@@ -32,7 +32,6 @@ fn empty_cycle(number: u32) -> Cycle {
         asleep: Default::default(),
         entities: crate::mech::query::fresh_store(),
         roster: vec![],
-        candidates: vec![],
         resources: Default::default(),
         carry: crate::data::Res::zeros(),
         ledger_at: 0,
@@ -74,10 +73,8 @@ pub fn new_game(seed: u64, now: i64, device: &str) -> GameState {
             cycles: 0,
             carry: None,
             carried: None,
-            old_faces: vec![],
             rules,
             specials: vec![],
-            met_specials: vec![],
             sealed: vec![],
             history: vec![],
             earlier: None,
@@ -251,17 +248,7 @@ fn sealed_people(state: &mut GameState) {
         .collect();
     for d in people {
         let id = state.alloc_id();
-        let origin = crate::mech::operative::Origin {
-            label: txt!("origin.sealed"),
-            district: None,
-            profession: None,
-            flavor_trait: None,
-            policy_trait: None,
-            rarity_bonus_bp: 0,
-            min_rarity: 0,
-            lock_trait: None,
-        };
-        let op = crate::mech::operative::generate(&mut state.rng, id, &d, &origin);
+        let op = crate::mech::operative::generate(&mut state.rng, id, &d, txt!("origin.sealed"));
         let eid = op.id;
         state.cycle.admit(op);
         state.cycle.roster.push(eid);
@@ -412,49 +399,6 @@ mod tests {
     }
 
     #[test]
-    fn customised_recruit_costs_district_residents() {
-        let mut s = started(7);
-        let city: Vec<Cell> = s
-            .cycle
-            .district_tiles(0)
-            .filter(|t| s.cycle.tile(*t).terrain == Terrain::City)
-            .collect();
-        for t in &city {
-            s.cycle.annex(*t);
-            let tt = s.cycle.tile_mut(*t);
-            tt.warden = 100;
-            s.cycle.build(*t, crate::data::hooks::HOUSING);
-        }
-        s.cycle.build(city[0], "outpost");
-        s.cycle.district_mut(0 as u16).population = 30;
-        let lock = content().classes["vanguard"].trait_pool[0].clone();
-        assert!(crate::mech::roster::customize(&mut s, 0, "militia", None, None, None).is_err());
-        s.cycle.stats.contiguous_districts = 1;
-        crate::mech::roster::customize(&mut s, 0, "militia", None, Some(&lock), Some(3)).unwrap();
-        let cost = crate::mech::roster::customize_cost(false, true, Some(3));
-        assert_eq!(s.cycle.district(0 as u16).population, 30 - cost);
-        let cand = s.cycle.candidate_op(s.cycle.candidates.last().unwrap());
-        assert_eq!(cand.class(), "vanguard");
-        assert_eq!(cand.persona().rarity, 3);
-        assert_eq!(cand.persona().traits[0], lock);
-        // The mixed class needs engineers at work too; a big order needs enough residents.
-        assert!(crate::mech::roster::customize(
-            &mut s,
-            0,
-            "militia",
-            Some("combat_sapper"),
-            None,
-            None
-        )
-        .is_err());
-        s.cycle.district_mut(0 as u16).population = cost - 1;
-        assert!(
-            crate::mech::roster::customize(&mut s, 0, "militia", None, Some(&lock), Some(3))
-                .is_err()
-        );
-    }
-
-    #[test]
     fn housing_fills_by_growth_and_the_homeless_leave() {
         let mut s = started(9);
         let city: Vec<Cell> = s
@@ -477,59 +421,5 @@ mod tests {
         s.cycle.district_mut(0 as u16).population = homes + 20;
         economy::hourly(&mut s);
         assert!(s.cycle.district(0 as u16).population < homes + 20);
-    }
-
-    /// 旧人重逢: someone remembered turns up as a city candidate now and then, with their name,
-    /// class, rarity and mark, and is taken off the list; hiring stays the player's call.
-    #[test]
-    fn an_old_face_turns_up_among_the_candidates() {
-        let mut s = started(3);
-        let mark = content().classes["vanguard"].trait_pool[0].clone();
-        let face = OldFace {
-            name: crate::txt!("name.person", family = "x", given = "y"),
-            def: "marksman".into(),
-            rarity: 1,
-            mark: Some(mark.clone()),
-            grown: false,
-            cycle: 0,
-        };
-        assert!(s.cycle.number > 0);
-        s.org.old_faces = vec![face.clone()];
-        let mut found = None;
-        for _ in 0..2000 {
-            crate::mech::economy::spawn_city_candidate(&mut s, 0, "militia", "vanguard");
-            let c = s.cycle.candidates.last().unwrap();
-            if c.familiar {
-                found = Some(c.id);
-                break;
-            }
-        }
-        let cid = found.expect("an old face turns up");
-        assert!(s.org.old_faces.is_empty());
-        let c = s.cycle.candidate(cid).unwrap();
-        assert_eq!(c.source, crate::txt!("origin.old_face"));
-        let p = s.cycle.candidate_op(c).persona();
-        assert_eq!(p.name, face.name);
-        assert_eq!(s.cycle.candidate_op(c).class(), "marksman");
-        assert_eq!(p.rarity, 1);
-        assert!(p.traits.contains(&mark));
-        assert!(p.traits.len() <= operative::trait_slots(1));
-        // Nobody left to remember: no more familiar faces.
-        let before = s.cycle.candidates.len();
-        for _ in 0..50 {
-            crate::mech::economy::spawn_city_candidate(&mut s, 0, "militia", "vanguard");
-        }
-        assert!(s.cycle.candidates[before..].iter().all(|c| !c.familiar));
-        // A grown mark comes back as a grown trait.
-        s.org.old_faces = vec![OldFace {
-            grown: true,
-            ..face.clone()
-        }];
-        while !s.org.old_faces.is_empty() {
-            crate::mech::economy::spawn_city_candidate(&mut s, 0, "militia", "vanguard");
-        }
-        let c = s.cycle.candidates.last().unwrap();
-        assert!(c.familiar);
-        assert!(s.cycle.candidate_op(c).persona().exp_traits.contains(&mark));
     }
 }

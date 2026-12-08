@@ -735,7 +735,7 @@ async function walkScene(scene, vp) {
     }
     await home(job);
 
-    // 详情页：第一个队员、小队、候选人、街区，来潮表，一份战报
+    // 详情页：第一个队员、小队、街区，来潮表，一份战报
     const sheets = await page.evaluate(() => {
       const v = window.__idle.view();
       const owned = v.tiles.find((x) => x.owned && x.terrain !== 'hq');
@@ -743,13 +743,12 @@ async function walkScene(scene, vp) {
       return {
         op: v.operatives[0]?.id,
         squad: v.squads[0]?.id,
-        candidate: v.candidates?.[0]?.id,
         district: v.districts.find((d) => d.owned)?.id,
         report: rep ?? null,
         surge: owned?.i ?? null,
       };
     });
-    for (const kind of ['op', 'squad', 'candidate', 'district', 'report']) {
+    for (const kind of ['op', 'squad', 'district', 'report']) {
       const id = sheets[kind];
       if (kind !== 'report' && id == null) continue;
       job.label = `sheet:${kind}`;

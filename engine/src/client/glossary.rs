@@ -462,9 +462,6 @@ fn step_of(o: &Outcome, owner: Option<Tag>) -> String {
         Outcome::Modify(Modifier::Militia { bp }) => {
             t!("glossary.do.militia", pct = signed_pct(*bp as i64))
         }
-        Outcome::Modify(Modifier::Talent { bp }) => {
-            t!("glossary.do.talent", pct = signed_pct(*bp as i64))
-        }
         Outcome::Switch(crate::data::sentence::Switch::Cohabit) => t!("glossary.do.cohabit"),
         o => t!("glossary.do.other", verb = o.spec().name),
     }
@@ -1568,10 +1565,6 @@ fn more_terms(state: &GameState) -> Vec<Term> {
                 .map(|o| (RefKind::Op, o.id.0.to_string())),
         );
     }
-    ids.extend(
-        cy.candidates()
-            .map(|x| (RefKind::Candidate, x.id.to_string())),
-    );
     ids.extend(cy.squads().map(|x| (RefKind::Squad, x.id.to_string())));
     ids.extend(
         cy.districts()

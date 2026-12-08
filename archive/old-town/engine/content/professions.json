@@ -1,0 +1,14 @@
+{
+  "professions": [
+    { "id": "militia", "icon": "prof-militia", "class": "vanguard", "defends": true },
+    { "id": "watchman", "icon": "prof-watchman", "class": "marksman" },
+    { "id": "medic", "icon": "prof-medic", "class": "medic" },
+    { "id": "worker", "icon": "prof-worker", "class": "striker" },
+    { "id": "clerk", "icon": "prof-clerk", "class": "occultist" },
+    { "id": "engineer", "icon": "prof-engineer", "class": "technician" }
+  ],
+  "mixed": [
+    { "a": "engineer", "b": "militia", "class": "combat_sapper" },
+    { "a": "worker", "b": "watchman", "class": "lantern_moth" }
+  ]
+}
