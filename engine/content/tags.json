@@ -36,6 +36,14 @@
   { "id": "angry", "parent": "fam_standing", "family": "origin", "icon": "tag-status-angry" },
   { "id": "prince", "parent": "fam_identity", "family": "origin", "icon": "tag-identity-prince" },
   { "id": "beggar", "parent": "fam_identity", "family": "origin", "icon": "tag-identity-beggar" },
+  { "id": "wet", "parent": "fam_ground", "family": "origin", "icon": "tag-ground-wet" },
+  { "id": "toxic", "parent": "fam_ground", "family": "origin", "icon": "tag-ground-toxic" },
+  { "id": "rubble", "parent": "fam_ground", "family": "origin", "icon": "tag-ground-rubble" },
+  { "id": "lamppost", "parent": "fam_ground", "family": "origin", "icon": "fac-streetlamp", "aura": { "give": "lit", "sight": true } },
+  { "id": "lit", "parent": "fam_light", "family": "origin", "icon": "tag-light-lit" },
+  { "id": "glow", "parent": "fam_prop", "family": "origin", "icon": "tag-prop-glow", "aura": { "give": "lit", "sight": true } },
+  { "id": "miasma", "parent": "fam_prop", "family": "origin", "icon": "tag-prop-miasma", "aura": { "give": "toxic", "reach": 1 } },
+  { "id": "blocking", "parent": "fam_prop", "family": "origin", "icon": "tag-prop-blocking", "solid": true },
   { "id": "fam_state", "family": "group" },
   { "id": "fam_reaction", "family": "group" },
   { "id": "fam_facility", "family": "group" },
@@ -44,5 +52,8 @@
   { "id": "fam_hobby", "family": "group" },
   { "id": "fam_temper", "family": "group" },
   { "id": "fam_standing", "family": "group" },
-  { "id": "fam_identity", "family": "group" }
+  { "id": "fam_identity", "family": "group" },
+  { "id": "fam_ground", "family": "group" },
+  { "id": "fam_light", "family": "group" },
+  { "id": "fam_prop", "family": "group" }
 ]

@@ -1412,8 +1412,9 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
         if !t.own.is_empty() {
             parts.push(t!("cli.board.terrain_own", tags = tags(&t.own)));
         }
-        if t.light > 0 {
-            parts.push(t!("cli.board.terrain_light", n = t.light));
+        let light = crate::mech::skirmish::light_of(&t.tags);
+        if light > 0 {
+            parts.push(t!("cli.board.terrain_light", n = light));
         }
         line(
             o,
@@ -3696,8 +3697,9 @@ fn kit_items(m: &mut Vec<Item>, e: &Engine, sk: &crate::mech::skirmish::Skirmish
         };
         let name = Res::get(id).name();
         let mut cells: Vec<Cell> = Vec::new();
+        let solid = def.puts.iter().any(|(t, _)| t.def().solid);
         match &def.effect {
-            KitUse::Heal { hp } => {
+            Some(KitUse::Heal { hp }) => {
                 if hurt {
                     m.push(Item {
                         label: t!("cli.menu.mission_use_heal", name = name, n = n, hp = hp),
@@ -3710,7 +3712,14 @@ fn kit_items(m: &mut Vec<Item>, e: &Engine, sk: &crate::mech::skirmish::Skirmish
                 }
                 continue;
             }
-            KitUse::Flash { .. } | KitUse::Fog { .. } => {
+            _ if def.camp && solid => {
+                if let Some((_, goal)) = crate::mech::skirmish::nearest(map, sk) {
+                    if let Ok(p) = crate::mech::skirmish::path_to(map, sk, goal) {
+                        cells.extend(p.first().map(|&c| c as Cell));
+                    }
+                }
+            }
+            Some(KitUse::Flash { .. }) | None if !def.camp => {
                 for k in 0..map.groups.len() {
                     if let Some(c) = crate::mech::skirmish::group_at(map, sk, k)
                         .filter(|&c| sk.alive(k) && g.manhattan(at, c) <= def.reach)
@@ -3719,7 +3728,7 @@ fn kit_items(m: &mut Vec<Item>, e: &Engine, sk: &crate::mech::skirmish::Skirmish
                     }
                 }
             }
-            KitUse::Fire { .. } | KitUse::Watch { .. } | KitUse::Tent { .. } => {
+            _ if def.camp => {
                 // 据点里先挑外壳里的一格（摆进屋里才算家具）。
                 let rooms: Vec<Cell> = sk
                     .shells
@@ -3744,14 +3753,14 @@ fn kit_items(m: &mut Vec<Item>, e: &Engine, sk: &crate::mech::skirmish::Skirmish
                         .copied(),
                 );
             }
-            KitUse::Wall {} | KitUse::Mine { .. } => {
+            Some(KitUse::Mine { .. }) => {
                 if let Some((_, goal)) = crate::mech::skirmish::nearest(map, sk) {
                     if let Ok(p) = crate::mech::skirmish::path_to(map, sk, goal) {
                         cells.extend(p.first().map(|&c| c as Cell));
                     }
                 }
             }
-            KitUse::Decoy { .. } => {
+            Some(KitUse::Decoy { .. }) => {
                 cells.extend(
                     g.all()
                         .filter(|&c| {
@@ -3761,6 +3770,7 @@ fn kit_items(m: &mut Vec<Item>, e: &Engine, sk: &crate::mech::skirmish::Skirmish
                         .max_by_key(|&c| (g.manhattan(at, c), std::cmp::Reverse(c))),
                 );
             }
+            _ => {}
         }
         for c in cells {
             m.push(Item {
@@ -3929,7 +3939,7 @@ fn party_text(o: &mut String, skv: &crate::client::view::SkirmishView) {
             .iter()
             .map(|k| {
                 let name = crate::data::Res::get(&k.id).name();
-                if k.effect.camp() {
+                if k.camp {
                     t!("cli.board.skirmish_kit_camp", name = name, n = k.n)
                 } else if k.on_cell {
                     t!(

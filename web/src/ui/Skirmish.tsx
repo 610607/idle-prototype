@@ -561,7 +561,7 @@ export function SkirmishScreen() {
     card = (
       <div className="stack" style={{ gap: 8 }}>
         <span className="small">{t('errands.kit.aim', { name: resName(aimKit.id), n: aimKit.reach })}</span>
-        <span className="small muted">{kitText(aimKit.use, aimKit.reach)}</span>
+        <span className="small muted">{kitText(aimKit)}</span>
         <div className="sk-btns">
           <Button onClick={() => setAim(null)}>
             {t('errands.sk.cancel')}
@@ -1062,27 +1062,28 @@ function PartySheet({ sk, onClose, onOpen }: { sk: SkirmishView; onClose: () => 
   );
 }
 
-/** 一种道具做什么（`kits.json` 的用法），一句话。 */
-export function kitText(u: SkirmishKit['use'], reach: number): string {
-  switch (u.t) {
+/** 一种道具做什么（`kits.json` 的用法和放下的标签），一句话。 */
+export function kitText(k: SkirmishKit): string {
+  const reach = k.reach;
+  const turns = k.turns ?? 0;
+  const u = k.use;
+  switch (u?.t) {
     case 'heal':
       return t('errands.kit.use.heal', { hp: u.hp });
     case 'flash':
-      return t('errands.kit.use.flash', { reach, r: u.reach, turns: u.turns });
+      return t('errands.kit.use.flash', { reach, r: u.reach, turns });
     case 'decoy':
-      return t('errands.kit.use.decoy', { reach, turns: u.turns });
+      return t('errands.kit.use.decoy', { reach, turns });
     case 'mine':
       return t('errands.kit.use.mine', { reach, n: u.tags.reduce((a, [, n]) => a + n, 0) });
-    case 'fog':
-      return t('errands.kit.use.fog', { reach, turns: u.turns });
-    case 'wall':
-      return t('errands.kit.use.wall', { reach });
-    case 'fire':
-      return t('errands.kit.use.fire', { reach, r: u.reach });
     case 'watch':
       return t('errands.kit.use.watch', { reach, r: u.reach, n: u.tags.reduce((a, [, n]) => a + n, 0) });
     case 'tent':
       return t('errands.kit.use.tent', { reach, hp: u.hp });
+    default: {
+      const tags = (k.puts ?? []).map(([r, n]) => (n > 1 ? t('errands.kit.put_n', { name: r.name, n }) : r.name)).join(t('errands.kit.put_sep'));
+      return turns > 0 ? t('errands.kit.use.puts_turns', { reach, tags, turns }) : t('errands.kit.use.puts', { reach, tags });
+    }
   }
 }
 
@@ -1096,8 +1097,8 @@ function BagSheet({ sk, item, setItem, onClose, onAim }: { sk: SkirmishView; ite
   const items: { id: string; n: number; kit?: SkirmishKit }[] = [...(sk.potions > 0 ? [{ id: potion, n: sk.potions }] : []), ...(sk.kit ?? []).map((k) => ({ id: k.id, n: k.n, kit: k }))];
   const it = item !== null ? items[item] : undefined;
   const slots = game.balance.bag_slots;
-  const hpOf = (x: { kit?: SkirmishKit }) => (x.kit ? (x.kit.use.t === 'heal' ? x.kit.use.hp : 0) : heal);
-  const short = (x: { kit?: SkirmishKit }) => (x.kit ? kitText(x.kit.use, x.kit.reach) : t('errands.sk.potion_short', { hp: heal }));
+  const hpOf = (x: { kit?: SkirmishKit }) => (x.kit ? (x.kit.use?.t === 'heal' ? x.kit.use.hp : 0) : heal);
+  const short = (x: { kit?: SkirmishKit }) => (x.kit ? kitText(x.kit) : t('errands.sk.potion_short', { hp: heal }));
   return (
     <div className="stack" style={{ gap: 6 }}>
       <div className="row" style={{ gap: 8 }}>
@@ -1137,7 +1138,7 @@ function BagSheet({ sk, item, setItem, onClose, onAim }: { sk: SkirmishView; ite
       {!items.length ? <span className="small faint">{t('errands.sk.bag_empty')}</span> : null}
       {it ? (
         <div className="sk-use stack" style={{ gap: 6 }}>
-          <span className="small">{it.kit ? kitText(it.kit.use, it.kit.reach) : tn('errands.sk.potion', { potion: <RefChip r={resRef(it.id)} />, n: it.n, hp: heal })}</span>
+          <span className="small">{it.kit ? kitText(it.kit) : tn('errands.sk.potion', { potion: <RefChip r={resRef(it.id)} />, n: it.n, hp: heal })}</span>
           {!using ? (
             <div className="sk-btns">
               <button

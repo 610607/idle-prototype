@@ -58,7 +58,7 @@ pub struct Unlocks {
 /// 82: no districts; tiles all stand in the map container (#453).
 /// 83: no apprentice tasks, cycle score, cycle history or organisation level (#453).
 /// 84: no armory, rift dial or power (#453).
-pub const SAVE_VERSION: u32 = 84;
+pub const SAVE_VERSION: u32 = 85;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -750,10 +750,6 @@ pub struct Skirmish {
     /// 敌人之间打过的仗，按先后。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub brawls: Vec<Brawl>,
-    /// 这一趟里点起来的光（闪光弹、篝火）：照亮离 `cell` 不超过 `reach` 格的格子，到第 `until`
-    /// 步为止（0 是一直亮）。地形自己的光（路灯）不记在这里。
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub lights: Vec<Light>,
     /// 带进来还没用的道具（`kits.json` 的 id 和件数，血瓶另记在 `potions`）。结束时剩的跟人回去。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub kit: Vec<(String, u32)>,
@@ -936,11 +932,9 @@ pub enum ChatKind {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Frozen {
     pub alive: Vec<bool>,
-    /// 留在图上的营地道具（据点的家具）和它们的光。
+    /// 留在图上的营地道具（据点的家具；光从它们带的标签来）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub marks: Vec<Dropped>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub lights: Vec<Light>,
     /// 盖好的建筑外壳（据点）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub shells: Vec<Shell>,
@@ -962,15 +956,6 @@ pub struct Dropped {
     /// `kits.json` 的 id。
     pub item: String,
     pub cell: Cell,
-    #[serde(default)]
-    pub until: u32,
-}
-
-/// 小地图上一处光（`Skirmish::lights`）。
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Light {
-    pub cell: Cell,
-    pub reach: i32,
     #[serde(default)]
     pub until: u32,
 }

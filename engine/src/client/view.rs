@@ -1651,8 +1651,18 @@ pub struct SkirmishKit {
     pub reach: i32,
     /// 对格子用（投掷），不是对人用。
     pub on_cell: bool,
-    #[serde(rename = "use")]
-    pub effect: crate::data::skirmish::KitUse,
+    /// 营地建筑（放下以后一直在，占住那一格）。
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub camp: bool,
+    /// 放下以后留几回合（0 是一直在）。
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub turns: u32,
+    /// 放下的东西带的标签（发光、挡路、毒雾……）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub puts: Vec<(refs::Ref, i32)>,
+    /// 还没改成标签的用法（回血、闪光晃人、诱饵、雷、瞭望台、帐篷）。
+    #[serde(rename = "use", skip_serializing_if = "Option::is_none")]
+    pub effect: Option<crate::data::skirmish::KitUse>,
 }
 
 /// 扔在地上的一件道具：哪一种、哪一格、到第几回合为止（0 是一直在）。
@@ -1957,7 +1967,7 @@ pub fn skirmish_view(
                 .iter()
                 .map(|&(tag, n)| (refs::tag(state, tag), n))
                 .collect(),
-            light: t.light,
+            light: crate::mech::skirmish::light_of(&t.tags),
         })
         .collect();
     Some(SkirmishView {
@@ -2012,7 +2022,14 @@ pub fn skirmish_view(
                     id: id.clone(),
                     n: *n,
                     reach: k.reach,
-                    on_cell: k.effect.on_cell(),
+                    on_cell: k.on_cell(),
+                    camp: k.camp,
+                    turns: k.turns,
+                    puts: k
+                        .puts
+                        .iter()
+                        .map(|&(t, n)| (refs::tag(state, t), n))
+                        .collect(),
                     effect: k.effect.clone(),
                 })
             })

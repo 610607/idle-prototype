@@ -1069,7 +1069,7 @@ export interface ContentView {
   rift_kinds: { id: string; name: string; icon: string; resident: string }[];
   /** 街区色板：街区的 `color` 是这里的编号；`rgb` 是 `#rrggbb`。 */
   /** 小地图道具（`kits.json`）：在家花 `cost` 做一件；`reach` 是投掷距离。 */
-  kits: { id: string; cost: Record<string, number>; reach: number; use: SkirmishKit['use'] }[];
+  kits: { id: string; cost: Record<string, number>; reach: number }[];
 }
 
 export type Command =
@@ -1239,14 +1239,18 @@ export interface SkirmishKit {
   n: number;
   reach: number;
   on_cell: boolean;
-  use:
+  /** 营地建筑：放下以后一直在，占住那一格。 */
+  camp?: boolean;
+  /** 放下以后留几回合（没有是一直在）。 */
+  turns?: number;
+  /** 放下的东西带的标签（发光、挡路、冒毒……）。 */
+  puts?: [Ref, number][];
+  /** 还没改成标签的用法；没有是只放下 `puts`。 */
+  use?:
     | { t: 'heal'; hp: number }
-    | { t: 'flash'; reach: number; turns: number }
-    | { t: 'decoy'; turns: number }
+    | { t: 'flash'; reach: number }
+    | { t: 'decoy' }
     | { t: 'mine'; tags: [string, number][] }
-    | { t: 'fog'; terrain: string; turns: number }
-    | { t: 'wall' }
-    | { t: 'fire'; reach: number }
     | { t: 'watch'; reach: number; tags: [string, number][] }
     | { t: 'tent'; hp: number };
 }

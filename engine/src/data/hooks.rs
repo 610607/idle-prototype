@@ -37,6 +37,10 @@ pub const RULE_AUTO_MEDICATE: &str = "auto_medicate";
 /// 研究队列: draws the next three as soon as the intel covers it (`mech::registry::RULES`).
 pub const RULE_AUTO_RESEARCH: &str = "auto_research";
 
+/// 亮（#483）：格子上的“亮”标签（路灯、篝火、闪光的光环给）。怕光、趋光的组读它；第 5 步敌人
+/// 走法改成优先表的行以后，行里写标签，这一项就不要了。
+pub const TAG_LIT: &str = "lit";
+
 /// Hooks missing from the content: each one is code that would silently stop working.
 pub fn check(c: &Content) -> Vec<String> {
     let mut errs = Vec::new();
@@ -46,6 +50,7 @@ pub fn check(c: &Content) -> Vec<String> {
         }
     };
     need(c.def(HOUSING).is_some(), "building", HOUSING);
+    need(c.tags.iter().any(|t| t.id.id() == TAG_LIT), "tag", TAG_LIT);
     for id in [RULE_AUTO_CLAIM, RULE_AUTO_MEDICATE, RULE_AUTO_RESEARCH] {
         need(c.rule(id).is_some(), "rule", id);
     }
@@ -64,5 +69,6 @@ pub fn all() -> Vec<&'static str> {
         RULE_AUTO_CLAIM,
         RULE_AUTO_MEDICATE,
         RULE_AUTO_RESEARCH,
+        TAG_LIT,
     ]
 }

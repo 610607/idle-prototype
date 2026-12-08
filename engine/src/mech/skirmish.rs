@@ -22,7 +22,8 @@
 
 use crate::data::grammar::claim::Term;
 use crate::data::grammar::sides::Stance;
-use crate::data::skirmish::{Act, Ground, KitUse, Mod, Motive, SkirmishDef, TerrainDef};
+use crate::data::hooks;
+use crate::data::skirmish::{Act, Ground, KitDef, KitUse, Mod, Motive, SkirmishDef, TerrainDef};
 use crate::data::vocab::{Pred, Role, Statement};
 use crate::data::Tag;
 use crate::data::{balance, content};
@@ -34,7 +35,7 @@ use crate::mech::battle::report::UnitSpec;
 use crate::mech::battle::report::{BattleInput, BattleReport};
 use crate::mech::field::{self, Lineup, Occasion};
 use crate::mech::party::{self, Member};
-pub use crate::mech::state::{Brawl, Crew, Dropped, End, Fight, Folk, Light, Site, Skirmish};
+pub use crate::mech::state::{Brawl, Crew, Dropped, End, Fight, Folk, Site, Skirmish};
 use crate::mech::state::{Fact, GameState, Hurt};
 use crate::rules::actor::{self, Cast, Life};
 use crate::rules::agenda::Commit;
@@ -98,7 +99,6 @@ impl Skirmish {
             end: None,
             potions: 0,
             brawls: Vec::new(),
-            lights: Vec::new(),
             kit: Vec::new(),
             marks: Vec::new(),
             loot: crate::data::Resources::default(),
@@ -284,18 +284,103 @@ pub fn group_faction(map: &SkirmishDef, k: usize) -> Option<Tag> {
     })
 }
 
-/// 第 `c` 格现在是什么地形：扔下的毒瓶还在冒的（这一格和旁边四格）先算，再按地图写的字。
+/// 第 `c` 格现在是什么地形：扔下的东西往这格给的地面标签（毒瓶的毒雾）先算，按带这个标签的
+/// 地形；再按地图写的字。
 pub fn terrain_at(map: &SkirmishDef, sk: &Skirmish, c: Cell) -> Option<&'static TerrainDef> {
     let cn = content();
-    let g = map.grid();
-    for m in sk.marks.iter().filter(|m| active(sk, m.until)) {
-        if let Some(KitUse::Fog { terrain, .. }) = cn.kit(&m.item).map(|k| &k.effect) {
-            if g.manhattan(m.cell, c) <= 1 {
-                return cn.terrains.iter().find(|t| &t.id == terrain);
-            }
+    for t in dropped_gives(map, sk, c) {
+        if let Some(d) = cn
+            .terrains
+            .iter()
+            .find(|d| d.tags.iter().any(|(x, _)| *x == t))
+        {
+            return Some(d);
         }
     }
     cn.terrain(map.glyph(c))
+}
+
+/// 地上的东西和它带的标签（#483）：地图写的地形（按字），再是还在起作用的扔下的道具（`puts`），
+/// 按扔下的先后。
+pub fn things<'a>(
+    map: &'a SkirmishDef,
+    sk: &'a Skirmish,
+) -> impl Iterator<Item = (Cell, &'static [(Tag, i32)])> + 'a {
+    let cn = content();
+    let ground = map.grid().all().filter_map(move |c| {
+        cn.terrain(map.glyph(c))
+            .filter(|t| !t.tags.is_empty())
+            .map(|t| (c, t.tags.as_slice()))
+    });
+    ground.chain(dropped(sk))
+}
+
+/// 还在起作用的扔下的道具和它们带的标签，按扔下的先后。
+fn dropped(sk: &Skirmish) -> impl Iterator<Item = (Cell, &'static [(Tag, i32)])> + '_ {
+    let cn = content();
+    sk.marks
+        .iter()
+        .filter(|m| active(sk, m.until))
+        .filter_map(move |m| cn.kit(&m.item).map(|k| (m.cell, k.puts.as_slice())))
+        .filter(|(_, t)| !t.is_empty())
+}
+
+/// 带着 `t`（`n` 层）的东西在 `from`，它的光环（[`crate::data::Aura`]）给不给得到 `to`。
+fn reaches(map: &SkirmishDef, sk: &Skirmish, t: Tag, n: i32, from: Cell, to: Cell) -> Option<Tag> {
+    let a = t.def().aura.as_ref()?;
+    let r = a.reach.unwrap_or(n);
+    (map.grid().manhattan(from, to) <= r && (!a.sight || clear_line(map, sk, from, to)))
+        .then_some(a.give)
+}
+
+/// 扔下的东西的光环给第 `c` 格的标签，按扔下的先后。
+fn dropped_gives(map: &SkirmishDef, sk: &Skirmish, c: Cell) -> Vec<Tag> {
+    dropped(sk)
+        .flat_map(|(at, tags)| {
+            tags.iter()
+                .filter_map(move |&(t, n)| reaches(map, sk, t, n, at, c))
+        })
+        .collect()
+}
+
+/// 带着 `tags` 的东西照亮几格（光环给“亮”的标签；0 是不亮）。
+pub fn light_of(tags: &[(Tag, i32)]) -> i32 {
+    tags.iter()
+        .filter_map(|&(t, n)| {
+            let a = t.def().aura.as_ref()?;
+            (a.give.id() == hooks::TAG_LIT).then(|| a.reach.unwrap_or(n))
+        })
+        .max()
+        .unwrap_or(0)
+}
+
+/// 每一格带不带 `tag`（按行）：地上的东西自己带着，或者它的光环给得到（#483）。
+pub fn given(map: &SkirmishDef, sk: &Skirmish, tag: Tag) -> Vec<bool> {
+    let g = map.grid();
+    let mut out = vec![false; g.tiles()];
+    let src: Vec<(Cell, Tag, i32)> = things(map, sk)
+        .flat_map(|(c, tags)| tags.iter().map(move |&(t, n)| (c, t, n)))
+        .collect();
+    for (c, t, _) in &src {
+        if *t == tag {
+            out[*c as usize] = true;
+        }
+    }
+    let auras: Vec<&(Cell, Tag, i32)> = src
+        .iter()
+        .filter(|(_, t, _)| t.def().aura.as_ref().is_some_and(|a| a.give == tag))
+        .collect();
+    if auras.is_empty() {
+        return out;
+    }
+    for i in g.all() {
+        if !out[i as usize] {
+            out[i as usize] = auras
+                .iter()
+                .any(|&&(c, t, n)| reaches(map, sk, t, n, c, i).is_some());
+        }
+    }
+    out
 }
 
 /// 第 `k` 组这一回合被闪光弹晃住了，不动。
@@ -314,18 +399,19 @@ pub fn mark_on(sk: &Skirmish, m: &Dropped) -> bool {
 }
 
 /// 这一格上的营地建筑（路障、篝火、瞭望台、医疗帐篷）。
-pub fn camp_at(sk: &Skirmish, c: Cell) -> Option<&'static KitUse> {
+pub fn camp_at(sk: &Skirmish, c: Cell) -> Option<&'static KitDef> {
     let cn = content();
     sk.marks
         .iter()
         .filter(|m| m.cell == c)
-        .filter_map(|m| cn.kit(&m.item).map(|k| &k.effect))
-        .find(|e| e.camp())
+        .filter_map(|m| cn.kit(&m.item))
+        .find(|k| k.camp)
 }
 
-/// 这一格放了路障，谁也走不过去。
+/// 这一格放了挡路的东西（带 `solid` 的标签，路障），谁也走不过去，也挡光。
 pub fn barred(sk: &Skirmish, c: Cell) -> bool {
-    !sk.marks.is_empty() && matches!(camp_at(sk, c), Some(KitUse::Wall {}))
+    !sk.marks.is_empty()
+        && dropped(sk).any(|(at, tags)| at == c && tags.iter().any(|(t, _)| t.def().solid))
 }
 
 /// 到第 `until` 步为止的东西现在还在不在（0 是一直在）。
@@ -373,14 +459,15 @@ fn mines(
     let (mut ally, mut enemy) = (Vec::new(), Vec::new());
     // 瞭望台：敌人在它附近开打，敌方挂上它的标签（一直在）。
     for m in &sk.marks {
-        if let Some(KitUse::Watch { reach, tags }) = cn.kit(&m.item).map(|k| &k.effect) {
+        if let Some(KitUse::Watch { reach, tags }) = cn.kit(&m.item).and_then(|k| k.effect.as_ref())
+        {
             if g.manhattan(m.cell, theirs) <= *reach {
                 enemy.extend(tags.iter().copied());
             }
         }
     }
     sk.marks.retain(|m| {
-        let Some(KitUse::Mine { tags }) = cn.kit(&m.item).map(|k| &k.effect) else {
+        let Some(KitUse::Mine { tags }) = cn.kit(&m.item).and_then(|k| k.effect.as_ref()) else {
             return true;
         };
         let (a, e) = (
@@ -800,7 +887,7 @@ pub fn furnished(map: &SkirmishDef, sk: &Skirmish) -> Vec<Vec<String>> {
             sk.marks
                 .iter()
                 .filter(|m| cells.contains(&m.cell))
-                .filter(|m| content().kit(&m.item).is_some_and(|k| k.effect.camp()))
+                .filter(|m| content().kit(&m.item).is_some_and(|k| k.camp))
                 .map(|m| m.item.clone())
                 .collect()
         })
@@ -1544,31 +1631,13 @@ fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize) {
     }
 }
 
-/// 每一格亮不亮（按行）：地形的光（路灯）或这一趟点起来的光（`sk.lights`，到期的不算）照得到。
-/// 墙和路障挡光：光源和这一格之间的直线被挡住就照不到（`rules::space::sight`）。
+/// 每一格亮不亮（按行）：带“亮”（[`hooks::TAG_LIT`]）的格子，路灯、篝火、闪光的光环给的
+/// （[`given`]；到期的道具不算，墙和路障挡光）。
 pub fn light_mask(map: &SkirmishDef, sk: &Skirmish) -> Vec<bool> {
-    let g = map.grid();
-    let c = content();
-    let mut src: Vec<(Cell, i32)> = g
-        .all()
-        .filter_map(|i| {
-            c.terrain(map.glyph(i))
-                .filter(|t| t.light > 0)
-                .map(|t| (i, t.light))
-        })
-        .collect();
-    src.extend(
-        sk.lights
-            .iter()
-            .filter(|l| l.until == 0 || sk.steps <= l.until)
-            .map(|l| (l.cell, l.reach)),
-    );
-    g.all()
-        .map(|i| {
-            src.iter()
-                .any(|&(c, r)| g.manhattan(c, i) <= r && clear_line(map, sk, c, i))
-        })
-        .collect()
+    match Tag::named(hooks::TAG_LIT) {
+        Some(lit) => given(map, sk, lit),
+        None => vec![false; map.grid().tiles()],
+    }
 }
 
 /// 优先表的一行：多急（表里越靠前越急）和想做的事。
@@ -1727,7 +1796,7 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit_all: &[bool], k: usize, pa
             .filter(|m| {
                 active(sk, m.until)
                     && matches!(
-                        content().kit(&m.item).map(|k| &k.effect),
+                        content().kit(&m.item).and_then(|k| k.effect.as_ref()),
                         Some(KitUse::Decoy { .. })
                     )
             })
@@ -2346,7 +2415,7 @@ fn wait_with(
     let mend: i32 = g
         .neighbors(at)
         .chain(std::iter::once(at))
-        .filter_map(|c| match camp_at(sk, c) {
+        .filter_map(|c| match camp_at(sk, c).and_then(|k| k.effect.as_ref()) {
             Some(KitUse::Tent { hp }) => Some(*hp),
             _ => None,
         })
@@ -2398,7 +2467,7 @@ pub fn use_kit_on(
     }
     let at = sk.at.ok_or(Refused::NotEntered)?;
     let def = content().kit(item).ok_or(Refused::NoItem)?;
-    if !def.effect.on_cell() || !sk.kit.iter().any(|(i, n)| i == item && *n > 0) {
+    if !def.on_cell() || !sk.kit.iter().any(|(i, n)| i == item && *n > 0) {
         return Err(Refused::NoItem);
     }
     let g = map.grid();
@@ -2408,7 +2477,7 @@ pub fn use_kit_on(
     {
         return Err(Refused::OutOfReach);
     }
-    if def.effect.camp()
+    if def.camp
         && (cell == at
             || (0..map.groups.len()).any(|k| sk.alive(k) && group_at(map, sk, k) == Some(cell))
             || camp_at(sk, cell).is_some())
@@ -2421,51 +2490,23 @@ pub fn use_kit_on(
     sk.kit.retain(|(_, n)| *n > 0);
     sk.steps += 1;
     let n = map.groups.len();
-    match &def.effect {
-        KitUse::Heal { .. } => {}
-        KitUse::Flash { reach, turns } => {
-            sk.lights.push(Light {
-                cell,
-                reach: *reach,
-                until: sk.steps + turns,
-            });
-            // 在光里的组晃一回合（这一回合不动）。
-            for k in 0..n {
-                if sk.alive(k)
-                    && group_at(map, sk, k).is_some_and(|c| g.manhattan(c, cell) <= *reach)
-                {
-                    sk.crew.stun.set(Row(k as u32), Some(sk.steps));
-                }
+    // 放下一件带标签的东西（营地建筑一直在，别的到 `turns` 回合为止）。
+    let until = if def.turns == 0 {
+        0
+    } else {
+        sk.steps + def.turns
+    };
+    sk.marks.push(Dropped {
+        item: item.to_string(),
+        cell,
+        until,
+    });
+    // 闪光：在光里的组晃一回合（这一回合不动）。
+    if let Some(KitUse::Flash { reach }) = &def.effect {
+        for k in 0..n {
+            if sk.alive(k) && group_at(map, sk, k).is_some_and(|c| g.manhattan(c, cell) <= *reach) {
+                sk.crew.stun.set(Row(k as u32), Some(sk.steps));
             }
-        }
-        KitUse::Decoy { turns } => sk.marks.push(Dropped {
-            item: item.to_string(),
-            cell,
-            until: sk.steps + turns,
-        }),
-        KitUse::Mine { .. } => sk.marks.push(Dropped {
-            item: item.to_string(),
-            cell,
-            until: 0,
-        }),
-        KitUse::Fog { turns, .. } => sk.marks.push(Dropped {
-            item: item.to_string(),
-            cell,
-            until: sk.steps + turns,
-        }),
-        KitUse::Wall {} | KitUse::Watch { .. } | KitUse::Tent { .. } | KitUse::Fire { .. } => {
-            if let KitUse::Fire { reach } = &def.effect {
-                sk.lights.push(Light {
-                    cell,
-                    reach: *reach,
-                    until: 0,
-                });
-            }
-            sk.marks.push(Dropped {
-                item: item.to_string(),
-                cell,
-                until: 0,
-            });
         }
     }
     let mut w = Walk {
