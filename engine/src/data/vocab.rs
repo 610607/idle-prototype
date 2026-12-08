@@ -98,9 +98,11 @@ pub enum Pred {
     Has,
     /// 主语离开了这张图（被押走）。
     Left,
+    /// 主语和宾语挨着发生了反应表“挨着”的第 `by` 行（打招呼、吵架、偷钱袋……）。
+    Met,
 }
 
-/// 陈述里的角色：主语 `s`、宾语 `o`。
+/// 陈述里的角色：主语 `s`、宾语 `o`、按哪一行 `by`。
 #[derive(
     Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
 )]
@@ -108,6 +110,7 @@ pub enum Pred {
 pub enum Role {
     S,
     O,
+    By,
 }
 
 impl super::grammar::claim::Words for Game {

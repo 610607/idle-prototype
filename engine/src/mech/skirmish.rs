@@ -1103,15 +1103,26 @@ pub fn shown_tags(map: &SkirmishDef, sk: &Skirmish, j: usize) -> Vec<Tag> {
 }
 
 /// 第 `k` 组知道的镇上的事，按知道的先后，每条一句：自己看见的，或者从谁那里听说的。
-/// 见闻里的一条说成一句话：“谁成了什么”“谁不再是什么”“谁被押走了”（`claim.<谓语>`）。
+/// 见闻里的一条说成一句话：发生了什么（那一行的 `mingle.<id>.text`）、“谁成了什么”“谁不再是
+/// 什么”“谁被押走了”（`claim.<谓语>`）。
 pub fn claim_text(map: &SkirmishDef, claims: &crate::mech::state::Claims, f: Fact) -> String {
     let Some(st) = claims.get(f.what) else {
         return String::new();
     };
-    let who = match st.part(Role::S) {
+    let name = |r: Role| match st.part(r) {
         Some(Term::Noun(k)) if (*k as usize) < map.groups.len() => group_name(map, *k as usize),
         _ => String::new(),
     };
+    let who = name(Role::S);
+    if st.verb == Pred::Met {
+        let row = match st.part(Role::By) {
+            Some(Term::N(r)) => content().town.mingle.get(*r as usize),
+            _ => None,
+        };
+        return row
+            .map(|m| t!(&format!("mingle.{}.text", m.id), a = who, b = name(Role::O)))
+            .unwrap_or_default();
+    }
     let what = match st.part(Role::O) {
         Some(Term::Sign(t)) => t.name(),
         _ => String::new(),
@@ -1119,6 +1130,7 @@ pub fn claim_text(map: &SkirmishDef, claims: &crate::mech::state::Claims, f: Fac
     let verb = match st.verb {
         Pred::Has => "has",
         Pred::Left => "left",
+        Pred::Met => unreachable!(),
     };
     let not = if f.holds { "" } else { "_not" };
     t!(&format!("claim.{verb}{not}"), s = who, o = what)
@@ -1318,12 +1330,20 @@ fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize) {
             b: b as u16,
         },
     });
-    // 看见的人记下这件事让谁有了、没了哪个标签，谁被押走了（一件事几句话）。
+    // 看见的人记下这件事，和它让谁有了、没了哪个标签，谁被押走了（一件事几句话）。
     let mut facts: Vec<Fact> = Vec::new();
     let mut say = |sk: &mut Skirmish, s: Statement, holds: bool| {
         let what = sk.claims.id(s);
         facts.push(Fact { what, holds });
     };
+    say(
+        sk,
+        Statement::new(Pred::Met)
+            .with(Role::S, Term::Noun(a as u32))
+            .with(Role::O, Term::Noun(b as u32))
+            .with(Role::By, Term::N(r as i32)),
+        true,
+    );
     for (who, gets, loses, leaves) in [
         (a, &m.a_gets, &m.a_loses, m.a_leaves),
         (b, &m.b_gets, &m.b_loses, m.b_leaves),
@@ -1470,6 +1490,17 @@ impl Life for Mind<'_> {
 
     fn cast_mut(&mut self) -> &mut Cast<Fact, Motive, Cell> {
         &mut self.sk.crew.cast
+    }
+
+    /// 亲眼看见的不信别人说的；听来的换成后听到的。
+    fn revises(
+        &self,
+        _who: Row,
+        old: &crate::rules::lore::Heard<Fact>,
+        new: &crate::rules::lore::Heard<Fact>,
+    ) -> bool {
+        use crate::rules::lore::How;
+        !(old.how == How::Saw && new.how == How::Told)
     }
 
     fn choose(&self, t: i64, who: Row, current: Option<u8>) -> Option<Commit<Motive, Cell>> {
