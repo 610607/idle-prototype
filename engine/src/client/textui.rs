@@ -1636,11 +1636,18 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
                 text = t!("cli.board.skirmish_beside", line = text);
             }
             line(o, text);
+            let beliefs = crate::mech::skirmish::belief_lines(map, sk, k);
+            if !beliefs.is_empty() {
+                line(
+                    o,
+                    t!("cli.board.skirmish_beliefs", lines = beliefs.join("；")),
+                );
+            }
             let mut heard = crate::mech::skirmish::lore_lines(map, sk, k);
             let keep = crate::data::balance().lore_shown as usize;
             heard.drain(..heard.len().saturating_sub(keep));
             if !heard.is_empty() {
-                line(o, t!("cli.board.skirmish_heard", lines = heard.join("；")));
+                line(o, t!("cli.board.skirmish_known", lines = heard.join("；")));
             }
             continue;
         }

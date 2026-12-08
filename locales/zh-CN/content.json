@@ -907,5 +907,7 @@
   "reaction.cards.name": "打牌",
   "reaction.sing.name": "唱歌",
   "reaction.greet.name": "打招呼",
-  "reaction.stubborn.name": "认死理"
+  "reaction.stubborn.name": "认死理",
+  "chat.doubt_changed": "{who}看见{seen}，不再信{held}",
+  "chat.doubt_kept": "{who}看见{seen}，还是认定{held}"
 }

@@ -1433,6 +1433,8 @@ export interface SkirmishView {
     /** 身上的标签：职业、爱好、性格、阵营、这一趟得到的（通缉、气头上）。 */
     tags?: Ref[];
     /** 他知道的镇上的事（见闻），按知道的先后，每条写着是看见的还是听谁说的。 */
+    /** 认定的事（谁是什么身份），每条一句。 */
+    beliefs?: string[];
     lore?: string[];
     /** 开的店：卖什么、收什么、多少钱，`ok` 是现在做得成。 */
     shop?: { sells: SkirmishWare[]; buys: SkirmishWare[] };

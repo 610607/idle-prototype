@@ -1050,6 +1050,14 @@ pub enum ChatKind {
     Trade { group: u16, item: String, buy: bool },
     /// 第 `group` 组把听说的事（`claims` 里的一句和成不成立）告诉了小队。
     Rumor { group: u16, fact: Fact },
+    /// 第 `group` 组亲眼看见 `seen`，和他认定的 `held` 是一件事、说法不同：`kept` 是没改（反应表
+    /// “听到矛盾的说法”那一行说不改），否则改成了看见的。
+    Doubt {
+        group: u16,
+        held: Fact,
+        seen: Fact,
+        kept: bool,
+    },
 }
 
 /// 离开一个能反复进的地点时冻结下来的小地图（`Tile::revisit`，12-07 方向丙）：哪些组还在

@@ -714,6 +714,24 @@ pub fn chat_text(
             let what = claim_text(map, claims, *fact);
             t!("chat.rumor", who = who(*group), what = what)
         }
+        ChatKind::Doubt {
+            group,
+            held,
+            seen,
+            kept,
+        } => {
+            let key = if *kept {
+                "chat.doubt_kept"
+            } else {
+                "chat.doubt_changed"
+            };
+            t!(
+                key,
+                who = who(*group),
+                seen = claim_text(map, claims, *seen),
+                held = claim_text(map, claims, *held)
+            )
+        }
         ChatKind::Trade { group, item, buy } => {
             let item = crate::data::Res::get(item).name();
             if *buy {
@@ -1165,26 +1183,61 @@ pub fn claim_text(map: &SkirmishDef, claims: &crate::mech::state::Claims, f: Fac
 }
 
 pub fn lore_lines(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Vec<String> {
-    sk.crew
-        .cast
-        .lore
-        .of(Row(k as u32))
-        .iter()
-        .map(|h| {
-            let what = claim_text(map, &sk.claims, h.fact);
-            match h.from {
-                Some(Row(f)) if (f as usize) < map.groups.len() => {
-                    t!(
-                        "chat.heard_from",
-                        what = what,
-                        from = group_name(map, f as usize)
-                    )
-                }
-                _ if h.how == crate::rules::lore::How::Told => t!("chat.heard", what = what),
-                _ => t!("chat.heard_saw", what = what),
-            }
-        })
-        .collect()
+    lore_split(map, sk, k).1
+}
+
+/// 第 `k` 组认定的事（见闻里落在语法排斥位上的那些：谁是什么身份……），每条一句，带着怎么
+/// 知道的。别人说起他自己的，不算他认定的，留在 [`lore_lines`] 里。
+pub fn belief_lines(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Vec<String> {
+    lore_split(map, sk, k).0
+}
+
+/// 见闻分两份：认定的事、其余知道的事，各按知道的先后。
+fn lore_split(map: &SkirmishDef, sk: &Skirmish, k: usize) -> (Vec<String>, Vec<String>) {
+    let grammar = &content().claims;
+    let mut beliefs = Vec::new();
+    let mut rest = Vec::new();
+    for h in sk.crew.cast.lore.of(Row(k as u32)) {
+        let st = sk.claims.get(h.fact.what);
+        let nouns: Vec<u32> = st
+            .map(|st| {
+                st.roles
+                    .values()
+                    .filter_map(|t| match t {
+                        Term::Noun(n) => Some(*n),
+                        _ => None,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let exclusive = st.is_some_and(|st| {
+            grammar
+                .verbs
+                .get(&st.verb)
+                .is_some_and(|slots| slots.iter().any(|sl| sl.only))
+        });
+        let about_me = nouns.contains(&(k as u32));
+        let what = claim_text(map, &sk.claims, h.fact);
+        // 说的人就是这件事里的人：不写“听某某说某某……”，只写听说。
+        let from = h
+            .from
+            .filter(|Row(f)| (*f as usize) < map.groups.len() && !nouns.contains(f));
+        let how = match from {
+            Some(Row(f)) => t!(
+                "chat.heard_from",
+                what = what,
+                from = group_name(map, f as usize)
+            ),
+            None if h.how == crate::rules::lore::How::Told => t!("chat.heard", what = what),
+            None => t!("chat.heard_saw", what = what),
+        };
+        if exclusive && !about_me {
+            beliefs.push(how);
+        } else {
+            rest.push(how);
+        }
+    }
+    (beliefs, rest)
 }
 
 /// 第 `k` 组认不认得出第 `j` 组身上的 `tag`（`j` 的标签是 `tags`），按 `rules::reveal` 读：看得出来
@@ -1340,8 +1393,31 @@ fn observe(map: &SkirmishDef, sk: &mut Skirmish, k: usize, j: usize) {
             about,
             holds: true,
         };
-        if actor::see(&mut Mind::idle(sk), at, Row(k as u32), fact) {
+        let held = sk
+            .crew
+            .cast
+            .lore
+            .on(Row(k as u32), about)
+            .map(|h| h.fact)
+            .filter(|f| *f != fact);
+        let changed = actor::see(&mut Mind::idle(sk), at, Row(k as u32), fact);
+        if changed {
             sk.stir(k);
+        }
+        // 看见的和认定的对不上：改了记一条；没改的同一件事只记一次（挨着每回合都会再看见）。
+        if let Some(held) = held {
+            let what = crate::mech::state::ChatKind::Doubt {
+                group: k as u16,
+                held,
+                seen: fact,
+                kept: !changed,
+            };
+            if changed || !sk.chatter.iter().any(|c| c.what == what) {
+                sk.chatter.push(crate::mech::state::Chat {
+                    step: sk.steps,
+                    what,
+                });
+            }
         }
     }
 }
