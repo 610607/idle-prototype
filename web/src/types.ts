@@ -1128,6 +1128,7 @@ export type Command =
   | { cmd: 'make_kit'; item: string; n: number }
   | { cmd: 'mission_use'; item: string; op?: number; cell?: number }
   | { cmd: 'mission_talk'; group: number }
+  | { cmd: 'mission_provoke'; group: number }
   | { cmd: 'mission_trade'; group: number; item: string; buy: boolean }
   | { cmd: 'mission_build'; shell: string; cell: number }
   | { cmd: 'mission_shoot'; group: number };
@@ -1199,7 +1200,7 @@ export interface SkirmishView {
     /** 小队挨着他，能说话、交易。 */
     beside?: boolean;
     /** 能对他做的事，头一个是主要的（交易、攻击或说话）。 */
-    acts?: ('shoot' | 'trade' | 'attack' | 'talk')[];
+    acts?: ('shoot' | 'trade' | 'attack' | 'talk' | 'fight')[];
     /** 远程打几格（没有远程不写）：小队走进这么近、中间没墙挡就开打。 */
     reach?: number;
   }[];

@@ -62,6 +62,10 @@ pub fn command(state: &mut GameState, cmd: &Command) -> Option<ActResult> {
             let map = content().skirmish(&sk.map).ok_or(Refused::NoMap)?;
             skirmish::talk(map, sk, *group as usize)
         }),
+        Command::MissionProvoke { group } => on_map(state, |_, sk| {
+            let map = content().skirmish(&sk.map).ok_or(Refused::NoMap)?;
+            skirmish::provoke(map, sk, *group as usize)
+        }),
         Command::MissionTrade { group, item, buy } => trade(state, *group as usize, item, *buy),
         Command::MissionBuild { shell, cell } => build(state, shell, *cell),
         Command::MissionShoot { group } => on_map(state, |st, sk| {
