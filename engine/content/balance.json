@@ -35,6 +35,7 @@
   "closing_max": 6,
   "chatter_shown": 6,
   "lore_sight": 3,
+  "knocked_back": 80,
   "lore_cap": 48,
   "lore_shown": 3,
   "talk_reach": 2,

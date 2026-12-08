@@ -1246,6 +1246,9 @@ pub struct Balance {
     /// 镇上一件事发生时，离得不超过几格的人看得见（记进见闻，12-07）。
     #[serde(default)]
     pub lore_sight: i32,
+    /// 小队打倒的本不敌对的人（镇上的人）过这么多步醒过来，回自己起先站的地方，不再记仇；0 是不回来。
+    #[serde(default)]
+    pub knocked_back: u32,
     /// 镇上每人最多记几件见闻（满了忘掉最早的）。
     #[serde(default)]
     pub lore_cap: u32,
