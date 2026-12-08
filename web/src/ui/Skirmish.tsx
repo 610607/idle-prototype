@@ -30,7 +30,7 @@ import { tn } from '../i18n';
 import { useState } from 'react';
 import { resIcon, resName, resWith } from '../resources';
 import type { BattleReport, SkirmishKit, SkirmishView, SkirmishWare, View } from '../types';
-import { Badge, Button, Empty, ListButton, ListRow, NavKey, Section } from './kit';
+import { Badge, Button, Empty, ListButton, ListRow, MoreKey, NavKey, PrimaryKey, Section } from './kit';
 import { OpRow } from './Panels';
 
 /** 进小地图带几瓶血瓶：默认 `balance.potion_carry`，家里不够就带全部。 */
@@ -499,6 +499,11 @@ export function SkirmishScreen() {
   const lines = logOf(on.id + (on.sweep ?? ''));
 
   let card: React.ReactNode;
+  // 点中地图上的一个人、一格、一个入口：底下是和大地图一样的操作条（左边“+”打开详情面板，中间写是谁、
+  // 怎么样，右边是主要的那一下）；详情（原来的卡片）开在面板里。
+  let bar: { title: React.ReactNode; sub?: React.ReactNode; go?: React.ReactNode; tone?: string } | null = null;
+  // 别的面板（店）：标题、内容、关掉做什么。
+  let panel: { title: React.ReactNode; body: React.ReactNode; onClose: () => void } | null = null;
   if (auto) {
     card = (
       <div className="stack" style={{ gap: 8 }}>
@@ -609,7 +614,7 @@ export function SkirmishScreen() {
     card = (
       <div className="stack" style={{ gap: 8 }}>
         <span className="small">{t('errands.sk.door', { at: e.label })}</span>
-        <div className="sk-btns">
+        <div className="sk-btns sk-bar-dup">
           <Button variant="primary" onClick={() => go(e.cell)}>
             {t('errands.sk.enter')}
           </Button>
@@ -620,36 +625,42 @@ export function SkirmishScreen() {
         <span className="small faint">{t('errands.sk.again')}</span>
       </div>
     );
+    bar = { title: t('errands.sk.door', { at: e.label }), sub: t('errands.sk.again'), go: <PrimaryKey onClick={() => go(e.cell)}>{t('errands.sk.enter')}</PrimaryKey>, tone: 'good' };
   } else if (sheet === 'shop' && sel?.kind === 'group' && sk.groups[sel.k]?.shop) {
+    // 店：和仓库一样的列表（图标、名字、价钱、买卖键），开在面板里。
     const k = sel.k;
     const g = sk.groups[k]!;
     const ware = (w: SkirmishWare, buy: boolean) => (
-      <div key={(buy ? 'b' : 's') + w.item} className="row small" style={{ gap: 6, alignItems: 'center' }}>
-        <span className="grow">{w.name}</span>
-        <Cost cost={w.price} />
-        <Button small disabled={!w.ok || !g.beside} onClick={() => run({ cmd: 'mission_trade', group: k, item: w.item, buy })}>
+      <ListRow key={(buy ? 'b' : 's') + w.item}>
+        <span className="op-avatar">
+          <Icon id={resIcon(w.item)} size={32} />
+        </span>
+        <div className="grow stack" style={{ gap: 2, alignItems: 'flex-start' }}>
+          <RefChip r={resRef(w.item)} />
+          <Cost cost={w.price} />
+        </div>
+        <Button small variant={buy ? 'primary' : undefined} disabled={!w.ok || !g.beside} onClick={() => run({ cmd: 'mission_trade', group: k, item: w.item, buy })}>
           {t(buy ? 'errands.sk.buy' : 'errands.sk.sell')}
         </Button>
-      </div>
+      </ListRow>
     );
-    card = (
-      <div className="stack" style={{ gap: 8 }}>
-        <strong className="small">{t('errands.sk.shop_of', { who: g.name })}</strong>
-        <span className="small muted">{t('errands.sk.shop_sells')}</span>
-        <div className="stack" style={{ gap: 4 }}>{g.shop!.sells.map((w) => ware(w, true))}</div>
-        {g.shop!.buys.length ? (
-          <>
-            <span className="small muted">{t('errands.sk.shop_buys')}</span>
-            <div className="stack" style={{ gap: 4 }}>{g.shop!.buys.map((w) => ware(w, false))}</div>
-          </>
-        ) : null}
-        <div className="sk-btns">
-          <Button onClick={() => setSheet(null)}>
-            {t('errands.sk.cancel')}
-          </Button>
-        </div>
-      </div>
-    );
+    card = null;
+    panel = {
+      title: t('errands.sk.shop_of', { who: g.name }),
+      onClose: () => setSheet(null),
+      body: (
+        <>
+          <Section title={t('errands.sk.shop_sells')} icon="equip">
+            <div className="list">{g.shop!.sells.map((w) => ware(w, true))}</div>
+          </Section>
+          {g.shop!.buys.length ? (
+            <Section title={t('errands.sk.shop_buys')} icon="equip">
+              <div className="list">{g.shop!.buys.map((w) => ware(w, false))}</div>
+            </Section>
+          ) : null}
+        </>
+      ),
+    };
   } else if (sel?.kind === 'group') {
     const g = sk.groups[sel.k]!;
     const k = sel.k;
@@ -725,7 +736,7 @@ export function SkirmishScreen() {
               ) : null}
             </div>
           ) : null}
-          <div className="sk-btns">
+          <div className="sk-btns sk-bar-dup">
             {main ? (
               <Button variant="danger" disabled={!canAct(main)} onClick={() => act(main)}>
                 {actName(main)}
@@ -744,6 +755,32 @@ export function SkirmishScreen() {
           </div>
         </div>
       );
+      const said = heard?.k === k ? sk.chatter?.[heard.from]?.text : undefined;
+      bar = {
+        title: (
+          <>
+            <strong>{g.name}</strong>
+            {g.beside ? <span className="good"> {t('errands.sk.beside')}</span> : null}
+          </>
+        ),
+        sub: said ? (
+          <span className="good">{said}</span>
+        ) : g.beliefs?.[0] ? (
+          t('errands.sk.belief_line', { text: g.beliefs[0] })
+        ) : g.tags?.length ? (
+          <span className="row wrap" style={{ gap: 3 }}>
+            {g.tags.slice(0, 3).map((r, i) => (
+              <RefChip key={i} r={r} compact />
+            ))}
+          </span>
+        ) : undefined,
+        go: main ? (
+          <PrimaryKey disabled={!canAct(main)} onClick={() => act(main)}>
+            {actName(main)}
+          </PrimaryKey>
+        ) : undefined,
+        tone: 'good',
+      };
     } else {
 
     // 走过去的路上先惊动了会走的敌人就会停下：那时不写“打完预计”（打不到它），写会在哪停。
@@ -792,7 +829,7 @@ export function SkirmishScreen() {
         {g.faction ? <span className="small muted">{tn('errands.sk.faction', { f: <RefChip r={g.faction} /> })}</span> : null}
         {terrainLine(sk, g.cell)}
         <span className="small muted">{t('errands.sk.alert', { n: g.alert })}</span>
-        <div className="sk-btns">
+        <div className="sk-btns sk-bar-dup">
           {g.acts?.[0] === 'shoot' ? (
             <Button variant="danger" onClick={() => run({ cmd: 'mission_shoot', group: sel.k })}>
               {t('errands.sk.shoot')}
@@ -811,6 +848,21 @@ export function SkirmishScreen() {
         </div>
       </div>
     );
+    bar = {
+      title: (
+        <>
+          <strong>{t('errands.map.group', { n: sel.k + 1 })}</strong> <span className="muted">{t('errands.sk.foes_n', { n: g.foes.length })}</span>
+        </>
+      ),
+      sub: g.approach && toward?.roused_at !== undefined ? t('errands.sk.walk_roused', { n: toward.roused_at + 1, at: cellLabel(sk, toward.path[toward.roused_at]!) }) : t(g.roused ? 'errands.sk.roused' : `errands.sk.act_${g.act ?? 'guard'}`, { n: g.alert }),
+      go:
+        g.acts?.[0] === 'shoot' ? (
+          <PrimaryKey onClick={() => run({ cmd: 'mission_shoot', group: sel.k })}>{t('errands.sk.shoot')}</PrimaryKey>
+        ) : g.approach ? (
+          <PrimaryKey onClick={() => go(g.approach!.cell)}>{t('errands.sk.toward', { n: g.approach.steps })}</PrimaryKey>
+        ) : undefined,
+      tone: 'warn',
+    };
     }
   } else if (sel?.kind === 'cell') {
     const to = cellLabel(sk, sel.cell);
@@ -830,7 +882,7 @@ export function SkirmishScreen() {
         {terrainLine(sk, sel.cell)}
         {markLine(sk, sel.cell)}
         {route && route.stop !== undefined ? <Forecast before={sk} after={forecast(game, on.id + (on.sweep ?? ''), live!, sel.cell)} /> : null}
-        <div className="sk-btns">
+        <div className="sk-btns sk-bar-dup">
           {route ? (
             <Button variant="primary" onClick={() => go(sel.cell)}>
               {t('errands.sk.go')}
@@ -843,6 +895,21 @@ export function SkirmishScreen() {
         {route ? <span className="small faint">{t('errands.sk.again')}</span> : null}
       </div>
     );
+    const walkText = route
+      ? route.stop !== undefined
+        ? t('errands.sk.walk_stop', { n: route.stop + 1, at: cellLabel(sk, route.path[route.stop]!), group: stopGroup >= 0 ? t('errands.map.group', { n: stopGroup + 1 }) : t('errands.sk.foe') })
+        : route.roused !== undefined
+          ? t('errands.sk.walk_roused', { n: route.roused + 1, at: cellLabel(sk, route.path[route.roused]!) })
+          : t('errands.sk.walk', { n: route.path.length, at: to })
+      : sk.ground[sel.cell] === 'wall'
+        ? t('errands.sk.wall', { at: to })
+        : t('errands.sk.no_way', { at: to });
+    bar = {
+      title: walkText,
+      sub: terrainLine(sk, sel.cell) ?? markLine(sk, sel.cell) ?? (route ? t('errands.sk.again') : undefined),
+      go: route ? <PrimaryKey onClick={() => go(sel.cell)}>{t('errands.sk.go')}</PrimaryKey> : undefined,
+      tone: route && route.stop !== undefined ? 'warn' : 'good',
+    };
   } else {
     const shown = lines.slice(-3);
     card = (
@@ -894,7 +961,7 @@ export function SkirmishScreen() {
   const bagN = (sk.potions > 0 ? 1 : 0) + (sk.kit ?? []).filter((k) => k.n > 0).length;
   return (
     <div className="skirmish-screen stage" role="dialog" aria-modal="true" aria-label={on.name}>
-      {sheet === 'party' || sheet === 'bag' || (overlay && overlay.kind !== 'fight') ? (
+      {sheet === 'party' || sheet === 'bag' || panel || (bar && more) || (overlay && overlay.kind !== 'fight') ? (
         // 和大地图一样：底栏的键打开一张盖在地图上的面板，底栏还在（人物页也开在这张面板里）。
         <div className="work sk-sheet">
           {overlay && overlay.kind === 'op' ? (
@@ -905,6 +972,26 @@ export function SkirmishScreen() {
             <div className="work-body">
               <CharPage def={overlay.def} onClose={() => setOverlay(null)} />
             </div>
+          ) : panel ? (
+            <>
+              <div className="sheet-head">
+                <h2 className="ellipsis">{panel.title}</h2>
+                <Button variant="ghost" small onClick={panel.onClose} aria-label={t('shell.sheet.close')} title={t('shell.sheet.close')}>
+                  <Icon id="close" size={16} />
+                </Button>
+              </div>
+              <div className="work-body">{panel.body}</div>
+            </>
+          ) : bar && more ? (
+            <>
+              <div className="sheet-head">
+                <h2 className="ellipsis">{bar.title}</h2>
+                <Button variant="ghost" small onClick={() => setMore(false)} aria-label={t('shell.sheet.close')} title={t('shell.sheet.close')}>
+                  <Icon id="close" size={16} />
+                </Button>
+              </div>
+              <div className="work-body">{card}</div>
+            </>
           ) : sheet === 'bag' ? (
             <>
               <div className="sheet-head">
@@ -981,7 +1068,20 @@ export function SkirmishScreen() {
         </button>
       </div>
       <div className="dock">
-        <div className="dock-play sk-dock">{card}</div>
+        {bar ? (
+          <div className={'actionbar sk-actionbar ' + (bar.tone ?? '')}>
+            <MoreKey open={more} label={t('errands.sk.bar_more')} onClick={() => setMore(!more)} />
+            <div className="bar-text">
+              <div className="bar-main">
+                <span className="bar-title">{bar.title}</span>
+              </div>
+              {bar.sub ? <div className="bar-sub">{bar.sub}</div> : null}
+            </div>
+            {bar.go}
+          </div>
+        ) : (
+          <div className="dock-play sk-dock">{card}</div>
+        )}
         <nav className="navkeys" aria-label={t('errands.map.board')} data-lane="c">
           {keys.map((k) => {
             const onKey = k.id === 'map' ? sheet === null : sheet === k.id;
