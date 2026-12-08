@@ -27,6 +27,9 @@ const KINDS = {
   icon3d: { dir: 'web/src/assets/icons', ext: '.png', spec: pngSize },
   // 小镇按格拼的地板、墙、门、家具、表情泡（art/recipes/town.json 出图后拷过来；锚点见 art/README.md）。
   town: { dir: 'web/src/assets/town', ext: '.png', spec: pngSize },
+  // 小镇的傍晚版和地上的影子（#530，art/tools/town_variants.py 生成配方）：同 id、同尺寸、同锚点。
+  'town-dusk': { dir: 'web/src/assets/town-dusk', ext: '.png', spec: pngSize },
+  'town-shadow': { dir: 'web/src/assets/town-shadow', ext: '.png', spec: pngSize },
 };
 const STATUS = ['ready', 'unwired', 'placeholder', 'borrowed', 'missing'];
 const FIELDS = ['id', 'kind', 'status', 'spec', 'file', 'stand_in', 'wants', 'used_in', 'source', 'note'];

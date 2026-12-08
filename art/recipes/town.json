@@ -2969,6 +2969,91 @@
     132
    ],
    "offset": -31.125
+  },
+  {
+   "id": "light-pool-s",
+   "parts": [
+    "fx-light-pool-s"
+   ],
+   "slots": {
+    "1": "glow-amber"
+   },
+   "size": [
+    120,
+    64
+   ],
+   "offset": -3.3906,
+   "outline": "none"
+  },
+  {
+   "id": "light-pool-m",
+   "parts": [
+    "fx-light-pool-m"
+   ],
+   "slots": {
+    "1": "glow-amber"
+   },
+   "size": [
+    172,
+    92
+   ],
+   "offset": -8.8594,
+   "outline": "none"
+  },
+  {
+   "id": "light-pool-l",
+   "parts": [
+    "fx-light-pool-l"
+   ],
+   "slots": {
+    "1": "glow-amber"
+   },
+   "size": [
+    232,
+    122
+   ],
+   "offset": -14.7188,
+   "outline": "none"
+  },
+  {
+   "id": "light-window-n",
+   "parts": [
+    "fx-light-window-n"
+   ],
+   "slots": {
+    "1": "glow-amber"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "light-window-w",
+   "parts": [
+    "fx-light-window-w"
+   ],
+   "slots": {
+    "1": "glow-amber"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "light-door-n",
+   "parts": [
+    "fx-light-door-n"
+   ],
+   "slots": {
+    "1": "glow-amber"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "light-door-w",
+   "parts": [
+    "fx-light-door-w"
+   ],
+   "slots": {
+    "1": "glow-amber"
+   },
+   "outline": "none"
   }
  ]
 }
