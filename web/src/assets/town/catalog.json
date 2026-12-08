@@ -1,0 +1,1319 @@
+{
+ "cell": {
+  "size": [
+   74,
+   84
+  ],
+  "anchor": [
+   37,
+   55
+  ],
+  "note": "边、柱子、挂件都是这个尺寸和锚点"
+ },
+ "ground": {
+  "floor-plank": {
+   "img": "floor-plank",
+   "size": [
+    74,
+    84
+   ],
+   "anchor": [
+    37,
+    55
+   ]
+  },
+  "floor-flag": {
+   "img": "floor-flag",
+   "size": [
+    74,
+    84
+   ],
+   "anchor": [
+    37,
+    55
+   ]
+  },
+  "floor-cobble": {
+   "img": "floor-cobble",
+   "size": [
+    74,
+    84
+   ],
+   "anchor": [
+    37,
+    55
+   ]
+  },
+  "floor-dirt": {
+   "img": "floor-dirt",
+   "size": [
+    74,
+    84
+   ],
+   "anchor": [
+    37,
+    55
+   ]
+  },
+  "floor-carpet": {
+   "img": "floor-carpet",
+   "size": [
+    74,
+    84
+   ],
+   "anchor": [
+    37,
+    55
+   ]
+  },
+  "floor-grass": {
+   "img": "floor-grass",
+   "size": [
+    74,
+    84
+   ],
+   "anchor": [
+    37,
+    55
+   ]
+  },
+  "floor-path": {
+   "img": "floor-path",
+   "size": [
+    74,
+    84
+   ],
+   "anchor": [
+    37,
+    55
+   ]
+  }
+ },
+ "edges": {
+  "timber": {
+   "wall": {
+    "n": {
+     "full": "wall-timber-n",
+     "low": "wall-timber-n-low"
+    },
+    "w": {
+     "full": "wall-timber-w",
+     "low": "wall-timber-w-low"
+    }
+   },
+   "win": {
+    "n": {
+     "full": "wall-timber-n-win",
+     "low": "wall-timber-n-low"
+    },
+    "w": {
+     "full": "wall-timber-w-win",
+     "low": "wall-timber-w-low"
+    }
+   },
+   "door": {
+    "n": {
+     "full": "door-timber-n",
+     "low": "door-timber-n-low"
+    },
+    "w": {
+     "full": "door-timber-w",
+     "low": "door-timber-w-low"
+    }
+   }
+  },
+  "brick": {
+   "wall": {
+    "n": {
+     "full": "wall-brick-n",
+     "low": "wall-brick-n-low"
+    },
+    "w": {
+     "full": "wall-brick-w",
+     "low": "wall-brick-w-low"
+    }
+   },
+   "win": {
+    "n": {
+     "full": "wall-brick-n-win",
+     "low": "wall-brick-n-low"
+    },
+    "w": {
+     "full": "wall-brick-w-win",
+     "low": "wall-brick-w-low"
+    }
+   },
+   "door": {
+    "n": {
+     "full": "door-brick-n",
+     "low": "door-brick-n-low"
+    },
+    "w": {
+     "full": "door-brick-w",
+     "low": "door-brick-w-low"
+    }
+   }
+  },
+  "stone": {
+   "wall": {
+    "n": {
+     "full": "wall-stone-n",
+     "low": "wall-stone-n-low"
+    },
+    "w": {
+     "full": "wall-stone-w",
+     "low": "wall-stone-w-low"
+    }
+   },
+   "win": {
+    "n": {
+     "full": "wall-stone-n-win",
+     "low": "wall-stone-n-low"
+    },
+    "w": {
+     "full": "wall-stone-w-win",
+     "low": "wall-stone-w-low"
+    }
+   },
+   "door": {
+    "n": {
+     "full": "door-stone-n",
+     "low": "door-stone-n-low"
+    },
+    "w": {
+     "full": "door-stone-w",
+     "low": "door-stone-w-low"
+    }
+   },
+   "jail": {
+    "n": {
+     "full": "jaildoor-n",
+     "low": "jaildoor-n-low"
+    },
+    "w": {
+     "full": "jaildoor-w",
+     "low": "jaildoor-w-low"
+    }
+   }
+  },
+  "plank": {
+   "wall": {
+    "n": {
+     "full": "wall-plank-n",
+     "low": "wall-plank-n-low"
+    },
+    "w": {
+     "full": "wall-plank-w",
+     "low": "wall-plank-w-low"
+    }
+   },
+   "win": {
+    "n": {
+     "full": "wall-plank-n-win",
+     "low": "wall-plank-n-low"
+    },
+    "w": {
+     "full": "wall-plank-w-win",
+     "low": "wall-plank-w-low"
+    }
+   },
+   "door": {
+    "n": {
+     "full": "door-plank-n",
+     "low": "door-plank-n-low"
+    },
+    "w": {
+     "full": "door-plank-w",
+     "low": "door-plank-w-low"
+    }
+   }
+  },
+  "timber-cream": {
+   "wall": {
+    "n": {
+     "full": "wall-timber-cream-n",
+     "low": "wall-timber-cream-n-low"
+    },
+    "w": {
+     "full": "wall-timber-cream-w",
+     "low": "wall-timber-cream-w-low"
+    }
+   },
+   "win": {
+    "n": {
+     "full": "wall-timber-cream-n-win",
+     "low": "wall-timber-cream-n-low"
+    },
+    "w": {
+     "full": "wall-timber-cream-w-win",
+     "low": "wall-timber-cream-w-low"
+    }
+   },
+   "flower": {
+    "n": {
+     "full": "wall-timber-cream-n-flower",
+     "low": "wall-timber-cream-n-low"
+    },
+    "w": {
+     "full": "wall-timber-cream-w-flower",
+     "low": "wall-timber-cream-w-low"
+    }
+   },
+   "door": {
+    "n": {
+     "full": "door-timber-cream-n",
+     "low": "door-timber-cream-n-low"
+    },
+    "w": {
+     "full": "door-timber-cream-w",
+     "low": "door-timber-cream-w-low"
+    }
+   }
+  },
+  "timber-rose": {
+   "wall": {
+    "n": {
+     "full": "wall-timber-rose-n",
+     "low": "wall-timber-rose-n-low"
+    },
+    "w": {
+     "full": "wall-timber-rose-w",
+     "low": "wall-timber-rose-w-low"
+    }
+   },
+   "win": {
+    "n": {
+     "full": "wall-timber-rose-n-win",
+     "low": "wall-timber-rose-n-low"
+    },
+    "w": {
+     "full": "wall-timber-rose-w-win",
+     "low": "wall-timber-rose-w-low"
+    }
+   },
+   "flower": {
+    "n": {
+     "full": "wall-timber-rose-n-flower",
+     "low": "wall-timber-rose-n-low"
+    },
+    "w": {
+     "full": "wall-timber-rose-w-flower",
+     "low": "wall-timber-rose-w-low"
+    }
+   },
+   "door": {
+    "n": {
+     "full": "door-timber-rose-n",
+     "low": "door-timber-rose-n-low"
+    },
+    "w": {
+     "full": "door-timber-rose-w",
+     "low": "door-timber-rose-w-low"
+    }
+   }
+  },
+  "timber-sage": {
+   "wall": {
+    "n": {
+     "full": "wall-timber-sage-n",
+     "low": "wall-timber-sage-n-low"
+    },
+    "w": {
+     "full": "wall-timber-sage-w",
+     "low": "wall-timber-sage-w-low"
+    }
+   },
+   "win": {
+    "n": {
+     "full": "wall-timber-sage-n-win",
+     "low": "wall-timber-sage-n-low"
+    },
+    "w": {
+     "full": "wall-timber-sage-w-win",
+     "low": "wall-timber-sage-w-low"
+    }
+   },
+   "flower": {
+    "n": {
+     "full": "wall-timber-sage-n-flower",
+     "low": "wall-timber-sage-n-low"
+    },
+    "w": {
+     "full": "wall-timber-sage-w-flower",
+     "low": "wall-timber-sage-w-low"
+    }
+   },
+   "door": {
+    "n": {
+     "full": "door-timber-sage-n",
+     "low": "door-timber-sage-n-low"
+    },
+    "w": {
+     "full": "door-timber-sage-w",
+     "low": "door-timber-sage-w-low"
+    }
+   }
+  },
+  "timber-mustard": {
+   "wall": {
+    "n": {
+     "full": "wall-timber-mustard-n",
+     "low": "wall-timber-mustard-n-low"
+    },
+    "w": {
+     "full": "wall-timber-mustard-w",
+     "low": "wall-timber-mustard-w-low"
+    }
+   },
+   "win": {
+    "n": {
+     "full": "wall-timber-mustard-n-win",
+     "low": "wall-timber-mustard-n-low"
+    },
+    "w": {
+     "full": "wall-timber-mustard-w-win",
+     "low": "wall-timber-mustard-w-low"
+    }
+   },
+   "flower": {
+    "n": {
+     "full": "wall-timber-mustard-n-flower",
+     "low": "wall-timber-mustard-n-low"
+    },
+    "w": {
+     "full": "wall-timber-mustard-w-flower",
+     "low": "wall-timber-mustard-w-low"
+    }
+   },
+   "door": {
+    "n": {
+     "full": "door-timber-mustard-n",
+     "low": "door-timber-mustard-n-low"
+    },
+    "w": {
+     "full": "door-timber-mustard-w",
+     "low": "door-timber-mustard-w-low"
+    }
+   }
+  }
+ },
+ "posts": {
+  "timber": {
+   "full": "wall-timber-post",
+   "low": "wall-timber-post-low"
+  },
+  "brick": {
+   "full": "wall-brick-post",
+   "low": "wall-brick-post-low"
+  },
+  "stone": {
+   "full": "wall-stone-post",
+   "low": "wall-stone-post-low"
+  },
+  "plank": {
+   "full": "wall-plank-post",
+   "low": "wall-plank-post-low"
+  },
+  "timber-cream": {
+   "full": "wall-timber-cream-post",
+   "low": "wall-timber-cream-post-low"
+  },
+  "timber-rose": {
+   "full": "wall-timber-rose-post",
+   "low": "wall-timber-rose-post-low"
+  },
+  "timber-sage": {
+   "full": "wall-timber-sage-post",
+   "low": "wall-timber-sage-post-low"
+  },
+  "timber-mustard": {
+   "full": "wall-timber-mustard-post",
+   "low": "wall-timber-mustard-post-low"
+  }
+ },
+ "mounts": {
+  "torch": {
+   "n": "mount-torch-n",
+   "w": "mount-torch-w"
+  },
+  "notice": {
+   "n": "mount-notice-n",
+   "w": "mount-notice-w"
+  },
+  "shelf": {
+   "n": "mount-shelf-n",
+   "w": "mount-shelf-w"
+  }
+ },
+ "objects": {
+  "table": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-table",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    }
+   },
+   "hug": false
+  },
+  "stool": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-stool",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    }
+   },
+   "hug": false
+  },
+  "counter": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-counter",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    },
+    "y": {
+     "img": "prop-counter-y",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    }
+   },
+   "hug": false
+  },
+  "keg": {
+   "cells": 1,
+   "faces": {
+    "n": {
+     "img": "prop-keg-n",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    },
+    "w": {
+     "img": "prop-keg-w",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    },
+    "s": {
+     "img": "prop-keg-s",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    },
+    "e": {
+     "img": "prop-keg-e",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    }
+   },
+   "hug": true
+  },
+  "forge": {
+   "cells": 1,
+   "faces": {
+    "n": {
+     "img": "prop-forge-n",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    },
+    "w": {
+     "img": "prop-forge-w",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    },
+    "s": {
+     "img": "prop-forge-s",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    },
+    "e": {
+     "img": "prop-forge-e",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    }
+   },
+   "hug": true
+  },
+  "anvil": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-anvil",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    }
+   },
+   "hug": false
+  },
+  "chest": {
+   "cells": 1,
+   "faces": {
+    "n": {
+     "img": "prop-chest-n",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    },
+    "w": {
+     "img": "prop-chest-w",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    },
+    "s": {
+     "img": "prop-chest-s",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    },
+    "e": {
+     "img": "prop-chest-e",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    }
+   },
+   "hug": true
+  },
+  "altar": {
+   "cells": 1,
+   "faces": {
+    "n": {
+     "img": "prop-altar-n",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    },
+    "w": {
+     "img": "prop-altar-w",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    },
+    "s": {
+     "img": "prop-altar-s",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    },
+    "e": {
+     "img": "prop-altar-e",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    }
+   },
+   "hug": true
+  },
+  "pew": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-pew",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    },
+    "y": {
+     "img": "prop-pew-y",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    }
+   },
+   "hug": false
+  },
+  "shelf": {
+   "cells": 1,
+   "faces": {
+    "n": {
+     "img": "prop-shelf-n",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    },
+    "w": {
+     "img": "prop-shelf-w",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    },
+    "s": {
+     "img": "prop-shelf-s",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    },
+    "e": {
+     "img": "prop-shelf-e",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    }
+   },
+   "hug": true
+  },
+  "well": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-well",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    }
+   },
+   "hug": false
+  },
+  "board": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-board",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    },
+    "y": {
+     "img": "prop-board-y",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    }
+   },
+   "hug": false
+  },
+  "bench": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-bench",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    },
+    "y": {
+     "img": "prop-bench-y",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    }
+   },
+   "hug": false
+  },
+  "lamp": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-lamp",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    }
+   },
+   "hug": false
+  },
+  "tree": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-tree",
+     "size": [
+      74,
+      110
+     ],
+     "anchor": [
+      37,
+      81
+     ]
+    }
+   },
+   "hug": false
+  },
+  "barrel": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-barrel",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    }
+   },
+   "hug": false
+  },
+  "crate": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-crate",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    }
+   },
+   "hug": false
+  },
+  "bed": {
+   "cells": 2,
+   "faces": {
+    "x": {
+     "img": "prop-bed",
+     "size": [
+      138,
+      100
+     ],
+     "anchor": [
+      69,
+      71
+     ]
+    },
+    "y": {
+     "img": "prop-bed-y",
+     "size": [
+      138,
+      100
+     ],
+     "anchor": [
+      69,
+      71
+     ]
+    }
+   },
+   "hug": false
+  },
+  "stall": {
+   "cells": 2,
+   "faces": {
+    "x": {
+     "img": "prop-stall",
+     "size": [
+      138,
+      100
+     ],
+     "anchor": [
+      69,
+      71
+     ]
+    },
+    "y": {
+     "img": "prop-stall-y",
+     "size": [
+      138,
+      100
+     ],
+     "anchor": [
+      69,
+      71
+     ]
+    }
+   },
+   "hug": false
+  },
+  "pine": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-pine",
+     "size": [
+      74,
+      110
+     ],
+     "anchor": [
+      37,
+      81
+     ]
+    }
+   },
+   "hug": false
+  },
+  "bush": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-bush",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    }
+   },
+   "hug": false
+  },
+  "flowerbed": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-flowerbed",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    }
+   },
+   "hug": false
+  },
+  "fence": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-fence",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    },
+    "y": {
+     "img": "prop-fence-y",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    }
+   },
+   "hug": false
+  },
+  "rocks": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-rocks",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    }
+   },
+   "hug": false
+  },
+  "hay": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-hay",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    }
+   },
+   "hug": false
+  },
+  "cart": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-cart",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    }
+   },
+   "hug": false
+  },
+  "logs": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-logs",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    }
+   },
+   "hug": false
+  },
+  "puddle": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-puddle",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    }
+   },
+   "hug": false
+  },
+  "signpost": {
+   "cells": 1,
+   "faces": {
+    "x": {
+     "img": "prop-signpost",
+     "size": [
+      74,
+      84
+     ],
+     "anchor": [
+      37,
+      55
+     ]
+    }
+   },
+   "hug": false
+  }
+ },
+ "emotes": {
+  "anger": {
+   "img": "emote-anger",
+   "size": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    24
+   ]
+  },
+  "drunk": {
+   "img": "emote-drunk",
+   "size": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    24
+   ]
+  },
+  "fight": {
+   "img": "emote-fight",
+   "size": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    24
+   ]
+  },
+  "steal": {
+   "img": "emote-steal",
+   "size": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    24
+   ]
+  },
+  "coin": {
+   "img": "emote-coin",
+   "size": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    24
+   ]
+  },
+  "chain": {
+   "img": "emote-chain",
+   "size": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    24
+   ]
+  },
+  "alert": {
+   "img": "emote-alert",
+   "size": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    24
+   ]
+  },
+  "doubt": {
+   "img": "emote-doubt",
+   "size": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    24
+   ]
+  },
+  "song": {
+   "img": "emote-song",
+   "size": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    24
+   ]
+  },
+  "cards": {
+   "img": "emote-cards",
+   "size": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    24
+   ]
+  },
+  "heart": {
+   "img": "emote-heart",
+   "size": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    24
+   ]
+  },
+  "sleep": {
+   "img": "emote-sleep",
+   "size": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    24
+   ]
+  }
+ }
+}
