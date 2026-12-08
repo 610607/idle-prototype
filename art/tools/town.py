@@ -317,7 +317,7 @@ def door_n(st, jail=False):
         out.append(box([sg * (k + 0.5), MID - 0.6, Z0], [0.7, H / 2 + 0.6, T / 2 + 0.35], '3'))
     out += posts(st, (-C, C))
     out.append(box([0, TOP + 0.3, Z0], [k + 1.2, 0.6, T / 2 + 0.35], '3'))
-    out.append(box([0, G - 0.1, Z0], [k, 0.12, T / 2 + 0.3], 'stone'))
+    out.append(box([0, G - 0.5, Z0], [k, 0.5, T / 2 + 1.4], 'cobble-warm', round=0.25))  # 门槛石：比地面高一截，两边各探出一点
     if jail:
         out += [cyl([u, MID + 0.3, Z0], 0.42, H / 2 - 0.3, 'steel') for u in (-6.0, -3.0, 0, 3.0, 6.0)]
         out += [box([0, y, Z0], [k, 0.4, 0.55], 'steel') for y in (G - 2.5, TOP + 3.0)]
@@ -336,7 +336,7 @@ def door_low_n(st, jail=False):
         out += low(skin(st, c, h))
     out = [s for s in out if s.get('op') != 'isect']
     out = low(out) + lowcap(-C, -k) + lowcap(k, C)
-    out.append(box([0, G - 0.1, Z0], [k, 0.12, T / 2 + 0.3], 'stone'))
+    out.append(box([0, G - 0.5, Z0], [k, 0.5, T / 2 + 1.4], 'cobble-warm', round=0.25))  # 门槛石：比地面高一截，两边各探出一点
     return out
 
 
@@ -397,37 +397,70 @@ for nm in ('torch', 'notice', 'shelfhang'):
 import random as _r
 
 
+def _lobes(rnd, z0, depth, lo, hi):
+    """沿 x 排一串草团：每团伸进来的深浅不一（lo..hi），连起来是起伏的边。"""
+    out, x = [], -C - 1.0
+    while x < C + 1.0:
+        r = rnd.uniform(2.6, 4.6)
+        out.append((x + r * 0.6, rnd.uniform(lo, hi), r))
+        x += r * 1.25
+    return out
+
+
 def _edge_shapes(kind, seed):
+    # 毛边宽约四分之一格（#552）：草团起伏 3–5，朝低格那圈深一级（草的厚度），零星掉几个单点
     rnd = _r.Random(seed)
     out = []
     y = G - 0.34
     if kind == 'grass':
-        out.append(box([0, y, -C + 1.6], [C + 0.6, 0.2, 1.6 + 0.6], '1'))
-        x = -C - 0.5
-        while x < C + 0.5:
-            r = rnd.uniform(2.0, 3.6)
-            out.append(ell([x + r * 0.6, y, -C + 2.6], [r, 0.22, rnd.uniform(2.2, 4.2)], '1'))
-            x += r * 1.3
-        for _ in range(7):
-            xx, zz = rnd.uniform(-C + 1, C - 1), rnd.uniform(-C + 1, -C + 5.5)
-            out.append(cap([xx, G - 0.1, zz], [xx + rnd.uniform(-0.4, 0.4), G - 1.4, zz + 0.2], 0.3, '1'))
-        out += [sph([rnd.uniform(-C + 2, C - 2), G - 0.5, rnd.uniform(-C + 1.5, -C + 4)], 0.45, '2') for _ in range(2)]
-    else:  # cobble：探出去的几块散石
-        for k in range(6):
-            xx = -C + 2.8 + k * 5.6 + rnd.uniform(-1.2, 1.2)
-            zz = -C + rnd.uniform(1.2, 4.6)
-            out.append(ell([xx, G - 0.3, zz], [rnd.uniform(1.4, 2.2), 0.45, rnd.uniform(1.1, 1.8)], '1'))
+        band = 3.0
+        lobes = _lobes(rnd, -C, band, 6.0, 13.0)
+        out.append(box([0, y, -C + band / 2 - 0.3], [C + 0.6, 0.2, band / 2 + 0.3], '1'))
+        out += [ell([x, y, -C + d * 0.45], [r, 0.2, d * 0.55], '1') for x, d, r in lobes]
+        out += [paint(ell([x, y, -C + d * 0.45], [r + 0.6, 0.6, d * 0.55 + 0.9]), ['1'], -1) for x, d, r in lobes]
+        out += [paint(ell([x, y, -C + d * 0.45 - 0.6], [r - 1.2, 0.6, d * 0.55 - 1.4]), ['1'], 0) for x, d, r in lobes]
+        out.append(paint(box([0, y, -C + band / 2 - 0.3], [C + 0.6, 0.6, band / 2 + 0.3]), ['1'], 0))
+        for x, d, r in lobes[::2]:
+            xx = x + rnd.uniform(-r * 0.5, r * 0.5)
+            out.append(cap([xx, G - 0.1, -C + d - 1.0], [xx + 0.3, G - 1.4, -C + d - 0.8], 0.32, '1'))
+        for _ in range(3):
+            out.append(box([rnd.uniform(-C + 2, C - 2), y, -C + rnd.uniform(11.0, 13.0)], [0.5, 0.2, 0.4], '1'))
+        out += [sph([rnd.uniform(-C + 3, C - 3), G - 0.5, rnd.uniform(-C + 2, -C + 5)], 0.45, '2') for _ in range(1)]
+    else:  # cobble：探出去 3–5 块散石，大小不一，石头自己有亮顶暗侧
         out.append(box([0, G - 0.25, -C + 0.9], [C + 0.6, 0.3, 0.9 + 0.6], '1'))
+        n = rnd.randint(4, 6)
+        for k in range(n):
+            xx = -C + (k + 0.5) * (2 * C / n) + rnd.uniform(-1.5, 1.5)
+            zz = -C + rnd.uniform(2.0, 6.5)
+            out.append(ell([xx, G - 0.4, zz], [rnd.uniform(1.6, 2.6), 0.7, rnd.uniform(1.3, 2.0)], '1'))
+        for _ in range(2):
+            out.append(ell([rnd.uniform(-C + 3, C - 3), G - 0.25, -C + rnd.uniform(7.5, 9.5)], [0.8, 0.4, 0.7], '1'))
     return out
 
 
 def _corner_shapes(kind, seed):
+    """外角：只有斜对角高一级时，在这格那个角上长一团圆的。"""
     rnd = _r.Random(seed)
     y = G - 0.34
     if kind == 'grass':
-        return [ell([-C, y, -C], [5.0, 0.22, 5.0], '1'),
-                *[cap([x, G - 0.1, z], [x + 0.2, G - 1.3, z], 0.3, '1') for x, z in ((-C + 2.5, -C + 1.0), (-C + 1.0, -C + 3.0))]]
-    return [ell([-C + 1.4, G - 0.3, -C + 1.4], [2.2, 0.45, 2.0], '1'), ell([-C + 4.2, G - 0.3, -C + 1.0], [1.5, 0.4, 1.2], '1')]
+        return [ell([-C, y, -C], [8.0, 0.2, 8.0], '1'),
+                paint(ell([-C, y, -C], [8.8, 0.6, 8.8]), ['1'], -1),
+                paint(ell([-C, y, -C], [6.4, 0.6, 6.4]), ['1'], 0),
+                cap([-C + 4.0, G - 0.1, -C + 2.0], [-C + 4.2, G - 1.3, -C + 2.0], 0.32, '1')]
+    return [ell([-C + 1.6, G - 0.4, -C + 1.6], [2.4, 0.7, 2.2], '1'), ell([-C + 5.0, G - 0.35, -C + 1.4], [1.6, 0.6, 1.3], '1'),
+            ell([-C + 1.4, G - 0.35, -C + 5.0], [1.3, 0.6, 1.6], '1')]
+
+
+def _inner_shapes(kind):
+    """内角：两条相邻边都高一级时，把两条毛边相接的那个尖角填圆。"""
+    y = G - 0.34
+    if kind == 'grass':
+        r = 9.0
+        return [ell([-C + 4.0, y, -C + 4.0], [r, 0.2, r], '1'),
+                paint(ell([-C + 4.0, y, -C + 4.0], [r + 0.8, 0.6, r + 0.8]), ['1'], -1),
+                paint(ell([-C + 4.0, y, -C + 4.0], [r - 1.6, 0.6, r - 1.6]), ['1'], 0),
+                paint(box([-C + 1.5, y, -C + 1.5], [4.0, 0.6, 4.0]), ['1'], 0)]
+    return [ell([-C + 5.5, G - 0.4, -C + 5.5], [2.2, 0.7, 2.0], '1')]
 
 
 def _turn(shapes, d):
@@ -454,10 +487,24 @@ def _turn_corner(shapes, d):
 
 for kind, note in (('grass', '草地往外长的草边'), ('cobble', '石路探出去的散石')):
     for d in 'nswe':
-        for v, seed in (('', 1), ('-2', 2)):
+        for v, seed in (('', 1), ('-2', 2), ('-3', 3), ('-4', 4)):
             put(f'base-fringe-{kind}-{d}{v}', f'{note}（高一级的邻格在 {d} 边，第 {seed} 款）。1 主料 2 点缀', _turn(_edge_shapes(kind, seed * 10 + 'nswe'.index(d)), d))
     for d in ('nw', 'ne', 'sw', 'se'):
         put(f'base-fringe-{kind}-{d}', f'{note}的外角（只有 {d} 斜对角是高一级时用）。1 主料', _turn_corner(_corner_shapes(kind, 3), d))
+        put(f'base-fringe-{kind}-inner-{d}', f'{note}的内角（{d[0]} 边和 {d[1]} 边都高一级时，叠在两条边上把尖角填圆）。1 主料', _turn_corner(_inner_shapes(kind), d))
+
+
+# ------------------------------------------------------------------ 墙根暗影（#552）
+# 墙两侧地面上各一条窄暗带，单色（墨线色），网页按目录里的 alpha 半透明叠在地面之后、边之前，跟着边画；矮墙档也用它。1 暗
+
+
+def _ao(side):
+    band = [box([0, G - 0.05, -C - 1.4], [C + 0.6, 0.05, 1.4], '1'), box([0, G - 0.05, -C + 3.0 + 1.3], [C + 0.6, 0.05, 1.3], '1')]
+    return band if side == 'n' else swap(band)
+
+
+for side in 'nw':
+    put(f'fx-ao-wall-{side}', f'墙根暗影（{EDGE[side][0]}）：墙外一条、墙里一条窄暗带。1 暗', _ao(side))
 
 
 # ------------------------------------------------------------------ 家具和户外摆设

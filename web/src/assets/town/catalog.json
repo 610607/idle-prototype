@@ -146,19 +146,27 @@
    "sides": {
     "n": [
      "fringe-grass-n",
-     "fringe-grass-n-2"
+     "fringe-grass-n-2",
+     "fringe-grass-n-3",
+     "fringe-grass-n-4"
     ],
     "s": [
      "fringe-grass-s",
-     "fringe-grass-s-2"
+     "fringe-grass-s-2",
+     "fringe-grass-s-3",
+     "fringe-grass-s-4"
     ],
     "w": [
      "fringe-grass-w",
-     "fringe-grass-w-2"
+     "fringe-grass-w-2",
+     "fringe-grass-w-3",
+     "fringe-grass-w-4"
     ],
     "e": [
      "fringe-grass-e",
-     "fringe-grass-e-2"
+     "fringe-grass-e-2",
+     "fringe-grass-e-3",
+     "fringe-grass-e-4"
     ]
    },
    "corners": {
@@ -174,6 +182,20 @@
     "se": [
      "fringe-grass-se"
     ]
+   },
+   "inner": {
+    "nw": [
+     "fringe-grass-inner-nw"
+    ],
+    "ne": [
+     "fringe-grass-inner-ne"
+    ],
+    "sw": [
+     "fringe-grass-inner-sw"
+    ],
+    "se": [
+     "fringe-grass-inner-se"
+    ]
    }
   },
   "cobble": {
@@ -184,19 +206,27 @@
    "sides": {
     "n": [
      "fringe-cobble-n",
-     "fringe-cobble-n-2"
+     "fringe-cobble-n-2",
+     "fringe-cobble-n-3",
+     "fringe-cobble-n-4"
     ],
     "s": [
      "fringe-cobble-s",
-     "fringe-cobble-s-2"
+     "fringe-cobble-s-2",
+     "fringe-cobble-s-3",
+     "fringe-cobble-s-4"
     ],
     "w": [
      "fringe-cobble-w",
-     "fringe-cobble-w-2"
+     "fringe-cobble-w-2",
+     "fringe-cobble-w-3",
+     "fringe-cobble-w-4"
     ],
     "e": [
      "fringe-cobble-e",
-     "fringe-cobble-e-2"
+     "fringe-cobble-e-2",
+     "fringe-cobble-e-3",
+     "fringe-cobble-e-4"
     ]
    },
    "corners": {
@@ -211,6 +241,20 @@
     ],
     "se": [
      "fringe-cobble-se"
+    ]
+   },
+   "inner": {
+    "nw": [
+     "fringe-cobble-inner-nw"
+    ],
+    "ne": [
+     "fringe-cobble-inner-ne"
+    ],
+    "sw": [
+     "fringe-cobble-inner-sw"
+    ],
+    "se": [
+     "fringe-cobble-inner-se"
     ]
    }
   },
@@ -2887,6 +2931,32 @@
   },
   "note": "rug-* 按九宫格拼（nine：nw/n/ne/w/c/e/sw/s/se，一格一张，矩形一格宽时只用边那几张也行）；mat-* 单张。地面和毛边之后、散布之前，只是画面"
  },
+ "ao": {
+  "alpha": 0.3,
+  "n": {
+   "img": "ao-wall-n",
+   "size": [
+    74,
+    84
+   ],
+   "anchor": [
+    37,
+    55
+   ]
+  },
+  "w": {
+   "img": "ao-wall-w",
+   "size": [
+    74,
+    84
+   ],
+   "anchor": [
+    37,
+    55
+   ]
+  },
+  "note": "墙根暗影：每条墙、门、窗边（含矮墙档）在地面、毛边、铺面之后、边之前，按 alpha 半透明贴 ao-wall-<n|w>，锚点同格子"
+ },
  "scatter": {
   "floor-grass": {
    "per_cell": 0.8,
@@ -3036,28 +3106,52 @@
    "fringe-bank-w-2",
    "fringe-cobble-e",
    "fringe-cobble-e-2",
+   "fringe-cobble-e-3",
+   "fringe-cobble-e-4",
+   "fringe-cobble-inner-ne",
+   "fringe-cobble-inner-nw",
+   "fringe-cobble-inner-se",
+   "fringe-cobble-inner-sw",
    "fringe-cobble-n",
    "fringe-cobble-n-2",
+   "fringe-cobble-n-3",
+   "fringe-cobble-n-4",
    "fringe-cobble-ne",
    "fringe-cobble-nw",
    "fringe-cobble-s",
    "fringe-cobble-s-2",
+   "fringe-cobble-s-3",
+   "fringe-cobble-s-4",
    "fringe-cobble-se",
    "fringe-cobble-sw",
    "fringe-cobble-w",
    "fringe-cobble-w-2",
+   "fringe-cobble-w-3",
+   "fringe-cobble-w-4",
    "fringe-grass-e",
    "fringe-grass-e-2",
+   "fringe-grass-e-3",
+   "fringe-grass-e-4",
+   "fringe-grass-inner-ne",
+   "fringe-grass-inner-nw",
+   "fringe-grass-inner-se",
+   "fringe-grass-inner-sw",
    "fringe-grass-n",
    "fringe-grass-n-2",
+   "fringe-grass-n-3",
+   "fringe-grass-n-4",
    "fringe-grass-ne",
    "fringe-grass-nw",
    "fringe-grass-s",
    "fringe-grass-s-2",
+   "fringe-grass-s-3",
+   "fringe-grass-s-4",
    "fringe-grass-se",
    "fringe-grass-sw",
    "fringe-grass-w",
    "fringe-grass-w-2",
+   "fringe-grass-w-3",
+   "fringe-grass-w-4",
    "fx-smoke-1",
    "fx-smoke-2",
    "fx-smoke-3",
@@ -3557,5 +3651,6 @@
    }
   },
   "note": "frames：同一件东西的两帧，按 ms 来回换（kind 定用哪档），每件按 (x, y) 散列错开相位；傍晚版 town-dusk/ 里也有 -f2，影子不动。smoke：贴在物件锚点 + at 偏移（像素）处，烟图的锚点对上去，四帧循环。萤火虫、蝴蝶、人站着起伏是网页画的，不出图"
- }
+ },
+ "fringes_note": "sides 每条边 2–4 款，按 (x, y) 散列挑（不要用 (x*7+y*13)%款数，两款时沿边会规则交替）；inner：这格两条相邻边（如 n 和 w）都叠了同一种毛边时，再叠 inner-<nw> 把相接的尖角填圆；corners 是外角，只在斜对角高、两条边都没叠时用"
 }

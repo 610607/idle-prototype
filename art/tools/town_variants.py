@@ -23,6 +23,6 @@ def write(name, items):
     print(name, len(items), '个配方')
 
 
-write('town-dusk', [copy.deepcopy(r) for r in src['items'] if not r['id'].startswith(('emote-', 'light-'))])
+write('town-dusk', [copy.deepcopy(r) for r in src['items'] if not r['id'].startswith(('emote-', 'light-', 'ao-'))])
 write('town-shadow', [dict(copy.deepcopy(r), shadow=GROUND, light=SUN) for r in src['items'] if r['id'].startswith('prop-')
                       and r['id'] not in ('prop-puddle',) and not r['id'].endswith('-f2')])

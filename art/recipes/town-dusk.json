@@ -4020,6 +4020,282 @@
    "key": 0.55
   },
   {
+   "id": "fringe-grass-n-3",
+   "parts": [
+    "base-fringe-grass-n-3"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none",
+   "key": 0.55
+  },
+  {
+   "id": "fringe-grass-n-4",
+   "parts": [
+    "base-fringe-grass-n-4"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none",
+   "key": 0.55
+  },
+  {
+   "id": "fringe-grass-s-3",
+   "parts": [
+    "base-fringe-grass-s-3"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none",
+   "key": 0.55
+  },
+  {
+   "id": "fringe-grass-s-4",
+   "parts": [
+    "base-fringe-grass-s-4"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none",
+   "key": 0.55
+  },
+  {
+   "id": "fringe-grass-w-3",
+   "parts": [
+    "base-fringe-grass-w-3"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none",
+   "key": 0.55
+  },
+  {
+   "id": "fringe-grass-w-4",
+   "parts": [
+    "base-fringe-grass-w-4"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none",
+   "key": 0.55
+  },
+  {
+   "id": "fringe-grass-e-3",
+   "parts": [
+    "base-fringe-grass-e-3"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none",
+   "key": 0.55
+  },
+  {
+   "id": "fringe-grass-e-4",
+   "parts": [
+    "base-fringe-grass-e-4"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none",
+   "key": 0.55
+  },
+  {
+   "id": "fringe-grass-inner-nw",
+   "parts": [
+    "base-fringe-grass-inner-nw"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none",
+   "key": 0.55
+  },
+  {
+   "id": "fringe-grass-inner-ne",
+   "parts": [
+    "base-fringe-grass-inner-ne"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none",
+   "key": 0.55
+  },
+  {
+   "id": "fringe-grass-inner-sw",
+   "parts": [
+    "base-fringe-grass-inner-sw"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none",
+   "key": 0.55
+  },
+  {
+   "id": "fringe-grass-inner-se",
+   "parts": [
+    "base-fringe-grass-inner-se"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none",
+   "key": 0.55
+  },
+  {
+   "id": "fringe-cobble-n-3",
+   "parts": [
+    "base-fringe-cobble-n-3"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none",
+   "key": 0.55
+  },
+  {
+   "id": "fringe-cobble-n-4",
+   "parts": [
+    "base-fringe-cobble-n-4"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none",
+   "key": 0.55
+  },
+  {
+   "id": "fringe-cobble-s-3",
+   "parts": [
+    "base-fringe-cobble-s-3"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none",
+   "key": 0.55
+  },
+  {
+   "id": "fringe-cobble-s-4",
+   "parts": [
+    "base-fringe-cobble-s-4"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none",
+   "key": 0.55
+  },
+  {
+   "id": "fringe-cobble-w-3",
+   "parts": [
+    "base-fringe-cobble-w-3"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none",
+   "key": 0.55
+  },
+  {
+   "id": "fringe-cobble-w-4",
+   "parts": [
+    "base-fringe-cobble-w-4"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none",
+   "key": 0.55
+  },
+  {
+   "id": "fringe-cobble-e-3",
+   "parts": [
+    "base-fringe-cobble-e-3"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none",
+   "key": 0.55
+  },
+  {
+   "id": "fringe-cobble-e-4",
+   "parts": [
+    "base-fringe-cobble-e-4"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none",
+   "key": 0.55
+  },
+  {
+   "id": "fringe-cobble-inner-nw",
+   "parts": [
+    "base-fringe-cobble-inner-nw"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none",
+   "key": 0.55
+  },
+  {
+   "id": "fringe-cobble-inner-ne",
+   "parts": [
+    "base-fringe-cobble-inner-ne"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none",
+   "key": 0.55
+  },
+  {
+   "id": "fringe-cobble-inner-sw",
+   "parts": [
+    "base-fringe-cobble-inner-sw"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none",
+   "key": 0.55
+  },
+  {
+   "id": "fringe-cobble-inner-se",
+   "parts": [
+    "base-fringe-cobble-inner-se"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none",
+   "key": 0.55
+  },
+  {
    "id": "mount-torch-n-f2",
    "parts": [
     "body-torch-n-f2"
