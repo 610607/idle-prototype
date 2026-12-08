@@ -25,6 +25,8 @@ const KINDS = {
   fx: {},
   // 按界城立体像素翻新过的 16 像素图标（art/recipes/icons.json 出图后拷过来）；网页有同名 PNG 就不画 icons/pixel/ 的旧图。
   icon3d: { dir: 'web/src/assets/icons', ext: '.png', spec: pngSize },
+  // 小镇按格拼的地板、墙、门、家具、表情泡（art/recipes/town.json 出图后拷过来；锚点见 art/README.md）。
+  town: { dir: 'web/src/assets/town', ext: '.png', spec: pngSize },
 };
 const STATUS = ['ready', 'unwired', 'placeholder', 'borrowed', 'missing'];
 const FIELDS = ['id', 'kind', 'status', 'spec', 'file', 'stand_in', 'wants', 'used_in', 'source', 'note'];
