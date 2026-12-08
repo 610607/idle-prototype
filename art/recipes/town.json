@@ -260,6 +260,258 @@
    "edge": "flat"
   },
   {
+   "id": "fringe-grass-n",
+   "parts": [
+    "base-fringe-grass-n"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-grass-n-2",
+   "parts": [
+    "base-fringe-grass-n-2"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-grass-s",
+   "parts": [
+    "base-fringe-grass-s"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-grass-s-2",
+   "parts": [
+    "base-fringe-grass-s-2"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-grass-w",
+   "parts": [
+    "base-fringe-grass-w"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-grass-w-2",
+   "parts": [
+    "base-fringe-grass-w-2"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-grass-e",
+   "parts": [
+    "base-fringe-grass-e"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-grass-e-2",
+   "parts": [
+    "base-fringe-grass-e-2"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-grass-nw",
+   "parts": [
+    "base-fringe-grass-nw"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-grass-ne",
+   "parts": [
+    "base-fringe-grass-ne"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-grass-sw",
+   "parts": [
+    "base-fringe-grass-sw"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-grass-se",
+   "parts": [
+    "base-fringe-grass-se"
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "cloth-white"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-cobble-n",
+   "parts": [
+    "base-fringe-cobble-n"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-cobble-n-2",
+   "parts": [
+    "base-fringe-cobble-n-2"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-cobble-s",
+   "parts": [
+    "base-fringe-cobble-s"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-cobble-s-2",
+   "parts": [
+    "base-fringe-cobble-s-2"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-cobble-w",
+   "parts": [
+    "base-fringe-cobble-w"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-cobble-w-2",
+   "parts": [
+    "base-fringe-cobble-w-2"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-cobble-e",
+   "parts": [
+    "base-fringe-cobble-e"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-cobble-e-2",
+   "parts": [
+    "base-fringe-cobble-e-2"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-cobble-nw",
+   "parts": [
+    "base-fringe-cobble-nw"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-cobble-ne",
+   "parts": [
+    "base-fringe-cobble-ne"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-cobble-sw",
+   "parts": [
+    "base-fringe-cobble-sw"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-cobble-se",
+   "parts": [
+    "base-fringe-cobble-se"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none"
+  },
+  {
    "id": "wall-timber-n",
    "parts": [
     "body-wall-timber-n"
