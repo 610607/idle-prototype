@@ -1606,6 +1606,13 @@ pub struct SkirmishView {
     /// 地图外画几圈只看不进的景。
     #[serde(skip_serializing_if = "is_zero_u32")]
     pub border: u32,
+    /// 铺面、散布小物、手摆的光圈（只画，`docs/map-layers.md`），原样带出。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub overlays: Vec<&'static crate::data::skirmish::OverlayDef>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scatter: Option<&'static crate::data::skirmish::ScatterDef>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub lights: Vec<&'static crate::data::skirmish::LightDef>,
     /// 每格在哪间房（按行）：0 是屋外，1、2……是被边围起来的一间间屋子（门也算隔开）。
     /// 没有边的图是空的。小队站的那间（`room[at]`）前边的墙画矮的。
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -2140,6 +2147,9 @@ pub fn skirmish_view(
             .collect(),
         mounts: map.mounts.iter().collect(),
         border: map.border,
+        overlays: map.overlays.iter().collect(),
+        scatter: map.scatter.as_ref(),
+        lights: map.lights.iter().collect(),
         room: if map.edges.is_empty() {
             Vec::new()
         } else {

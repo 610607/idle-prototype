@@ -247,6 +247,15 @@ pub struct SkirmishDef {
     /// 地图外画几圈只看不进的景。
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub border: u32,
+    /// 铺面（地毯、门垫，只画）：`rect` 的按九宫格拼，`at` 的是单张。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub overlays: Vec<OverlayDef>,
+    /// 散布小物（只画）：自动撒、手摆、不许撒的格子。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scatter: Option<ScatterDef>,
+    /// 手摆的光圈（只画）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lights: Vec<LightDef>,
     /// 边的查表（载入时由 `edges` 填，[`index_edges`](Self::index_edges)）：`(w+1)×(h+1)` 格，
     /// 每格（北边，西边）。
     #[serde(skip)]
@@ -334,6 +343,44 @@ pub struct ObjectDef {
     pub face: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub off: Option<[i32; 2]>,
+}
+
+/// 一块铺面（`docs/map-layers.md`）：`rect` 是 x、y、宽、高，`at` 是单张的那一格。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct OverlayDef {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rect: Option<[i32; 4]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<[i32; 2]>,
+}
+
+/// 散布小物：`auto` 开着时网页按 `seed` 和素材目录的撒法自动撒；`items` 手摆，`clear` 不许撒。
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ScatterDef {
+    #[serde(default)]
+    pub seed: u32,
+    #[serde(default)]
+    pub auto: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub items: Vec<ScatterItem>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub clear: Vec<[i32; 2]>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ScatterItem {
+    pub id: String,
+    pub at: [i32; 2],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub off: Option<[i32; 2]>,
+}
+
+/// 手摆的一个光圈：`size` 是素材目录 `lights` 的档（`s`、`m`……）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LightDef {
+    pub at: [i32; 2],
+    pub size: String,
 }
 
 /// 挂在 `at` 那格 `side` 边的墙上的东西（美术 `mount-<id>-*`）。

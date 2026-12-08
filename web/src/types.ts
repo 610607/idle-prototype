@@ -1177,6 +1177,12 @@ export interface SkirmishView {
   mounts?: { id: string; at: [number, number]; side: 'n' | 'w' }[];
   /** 地图外画几圈只看不进的景。 */
   border?: number;
+  /** 铺面（地毯九宫格 rect=[x,y,宽,高]、门垫 at），只画。 */
+  overlays?: { id: string; rect?: [number, number, number, number]; at?: [number, number] }[];
+  /** 散布小物：auto 时按 seed 和素材目录自动撒；items 手摆，clear 不许撒。 */
+  scatter?: { seed: number; auto: boolean; items?: { id: string; at: [number, number]; off?: [number, number] }[]; clear?: [number, number][] };
+  /** 手摆的光圈。 */
+  lights?: { at: [number, number]; size: string }[];
   /** 每格在哪间房：0 是屋外，1、2……是被边围起来的屋子。 */
   room?: number[];
   at: number | null;
