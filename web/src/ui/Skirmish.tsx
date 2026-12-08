@@ -29,7 +29,7 @@ import { RefChip, resRef } from './Term';
 import { tn } from '../i18n';
 import { useState } from 'react';
 import { resIcon, resName, resWith } from '../resources';
-import type { BattleReport, SkirmishKit, SkirmishView, SkirmishWare, View } from '../types';
+import type { BattleReport, Resources, SkirmishKit, SkirmishView, SkirmishWare, View } from '../types';
 import { Badge, Button, Empty, ListButton, ListRow, MoreKey, NavKey, PrimaryKey, Section } from './kit';
 import { OpRow } from './Panels';
 
@@ -148,8 +148,9 @@ function cellLabel(sk: SkirmishView, c: number): string {
 
 // 小地图的消息记录：每一趟一份，按局面前后的变化写（走到哪、打了谁、谁掉了多少血、谁喝了血瓶）。
 // 只是把引擎给的局面翻成一行一行的话，不存档；刷新页面后从空的开始。
-type LogLine = { key: string; text: string; tone?: 'good' | 'bad'; fight?: number; step?: number };
+type LogLine = { key: string; text: string; tone?: 'good' | 'bad'; fight?: number; step?: number; chat?: boolean };
 const logs = new Map<string, LogLine[]>();
+let cacheOwner: unknown = null;
 const LOG_KEEP = 40;
 /** 强行动手时最多追几趟。 */
 const CHARGE_TRIES = 4;
@@ -231,7 +232,7 @@ function diffLog(prev: SkirmishView | null, next: SkirmishView, potion: string):
   // 镇上的事：新添的每一件写一行。
   if (prev)
     (next.chatter ?? []).slice(prev.chatter?.length ?? 0).forEach((c, k) => {
-      out.push({ key: 'c' + k, text: t('errands.sk.log.chat', { step: c.step, text: c.text }), step: c.step });
+      out.push({ key: 'c' + k, text: t('errands.sk.log.chat', { step: c.step, text: c.text }), step: c.step, chat: true });
     });
   // 敌人互打：新添的每一仗写一行（谁和谁、谁赢了）。
   if (prev)
@@ -247,14 +248,43 @@ function diffLog(prev: SkirmishView | null, next: SkirmishView, potion: string):
       else if (p.hp < q.hp) hurt.push(t('errands.sk.log.hurt', { name: p.name, d: q.hp - p.hp }));
       else if (p.hp > q.hp && next.potions < prev.potions) out.push({ key: 'h' + p.id, text: t('errands.sk.log.drink', { name: p.name, potion, hp: p.hp - q.hp }), tone: 'good' });
     }
-    if (hurt.length) out.push({ key: 'x', text: hurt.join(t('errands.sk.log.sep')) });
+    if (hurt.length) out.push({ key: 'x', text: t('errands.sk.log.hurt_line', { step, who: hurt.join(t('errands.sk.log.sep')) }), tone: 'bad' });
   }
   return out.map((l) => ({ ...l, step: l.step ?? (l.fight !== undefined ? l.fight : step) }));
 }
 
 /** 这一趟结束时的样子（任务没了以后还要给玩家看一眼结果）。 */
-type Ended = { name: string; sweep: boolean; outcome: 'won' | 'lost' | 'left'; log: LogLine[]; hurt: boolean };
+type Ended = { name: string; sweep: boolean; outcome: 'won' | 'lost' | 'left'; log: LogLine[]; hurt: boolean; sum: TripSum };
 let ended: Ended | null = null;
+
+/** 这一趟的账：进来时的样子，店里花的、卖得的家里的钱，买进背包的件数。 */
+type Trip = { start: SkirmishView; spent: Resources; earned: Resources; bought: Record<string, number> };
+const trips = new Map<string, Trip>();
+/** 结算卡上的汇总：带回什么、花了多少、卖得多少、用掉什么、谁伤了。 */
+type TripSum = { loot: Resources; spent: Resources; earned: Resources; used: [string, number][]; won: number; people: { name: string; from: number; to: number; max: number; down: boolean }[] };
+function addRes(into: Resources, r: Resources) {
+  for (const [k, v] of Object.entries(r)) if (v) into[k] = (into[k] ?? 0) + v;
+}
+function tripSum(trip: Trip | undefined, end: SkirmishView, log: LogLine[]): TripSum {
+  const start = trip?.start ?? end;
+  const used: [string, number][] = [];
+  for (const k of start.kit ?? []) {
+    const n = k.n + (trip?.bought[k.id] ?? 0) - (end.kit?.find((x) => x.id === k.id)?.n ?? 0);
+    if (n > 0) used.push([k.id, n]);
+  }
+  for (const k of end.kit ?? []) {
+    if (start.kit?.some((x) => x.id === k.id)) continue;
+    const n = (trip?.bought[k.id] ?? 0) - k.n;
+    if (n > 0) used.push([k.id, n]);
+  }
+  const potions = start.potions - end.potions;
+  if (potions > 0) used.push([resWith('potion'), potions]);
+  const people = end.party.map((p) => {
+    const q = start.party.find((x) => x.id === p.id);
+    return { name: p.name, from: q?.hp ?? p.hp, to: p.hp, max: p.max, down: p.down };
+  });
+  return { loot: end.loot ?? {}, spent: trip?.spent ?? {}, earned: trip?.earned ?? {}, used, won: log.filter((l) => l.fight !== undefined && l.tone === 'good').length, people };
+}
 
 /** 走路的动画：从哪一张局面开始画（走之前的），走过的格子，现在到第几格，在第几格停下开打。 */
 type Walking = { sk: SkirmishView; path: number[]; k: number; fightAt?: number; clash: boolean; report?: BattleReport; title?: string; foes?: number[][] };
@@ -276,6 +306,14 @@ type Sheet = 'party' | 'bag' | 'leave' | 'shop' | 'build' | null;
  *  “地图”那张卡片平时是消息记录。 */
 export function SkirmishScreen() {
   const { view, run, game } = useCtx();
+  // 新开一局（另一个引擎）时扔掉上一局的消息和战报，免得同一回合号回放出上一局的人。
+  if (cacheOwner !== game) {
+    cacheOwner = game;
+    logs.clear();
+    fights.clear();
+    trips.clear();
+    ended = null;
+  }
   const on = view.missions?.on;
   const live = on?.skirmish;
   const looking = useLookingHome();
@@ -283,6 +321,11 @@ export function SkirmishScreen() {
   const [sheet, setSheet] = useState<Sheet>(null);
   // 点中一个人时，“更多”向上展开其余能做的事。
   const [more, setMore] = useState(false);
+  // 消息记录里镇上的事默认收起，只看小队自己的事。
+  const [chatOpen, setChatOpen] = useState(false);
+  // 点过一下“动手”、等再点一下确定的那一组。
+  const [arm, setArm] = useState<number | null>(null);
+  useEffect(() => setArm(null), [sel]);
   // 走过去说话、交易：走到以后接着做（`steps` 是下命令时的步数，局面走过这一步才看）。
   const [then, setThen] = useState<{ k: number; a: 'talk' | 'trade'; steps: number } | null>(null);
   // 刚说过话的那个人：卡片上写他答的那句（局面里镇上的事的第 `from` 件）。
@@ -317,6 +360,7 @@ export function SkirmishScreen() {
         l.splice(0, Math.max(0, l.length - LOG_KEEP));
       }
       if (!p || p.id !== id) ended = null;
+      if (!trips.has(id)) trips.set(id, { start: live, spent: {}, earned: {}, bought: {} });
       prev.current = { id, sk: live };
     } else if (p) {
       const fin = predicted.current && predicted.current.id === p.id ? predicted.current.sk : null;
@@ -327,7 +371,8 @@ export function SkirmishScreen() {
       const log = logOf(p.id).slice();
       if (outcome !== 'left')
         log.push({ key: 'end', text: t(outcome === 'won' ? 'errands.sk.log.last_won' : 'errands.sk.log.last_lost'), tone: outcome === 'won' ? 'good' : 'bad' });
-      ended = { name: on?.name ?? lastName.current, sweep: lastSweep.current !== undefined, outcome, log, hurt: s.party.some((m) => m.down || m.hp < m.max) };
+      ended = { name: on?.name ?? lastName.current, sweep: lastSweep.current !== undefined, outcome, log, hurt: s.party.some((m) => m.down || m.hp < m.max), sum: tripSum(trips.get(p.id), s, log) };
+      trips.delete(p.id);
       setAuto(false);
       logs.delete(p.id);
       prev.current = null;
@@ -662,7 +707,13 @@ export function SkirmishScreen() {
           <RefChip r={resRef(w.item)} />
           <Cost cost={w.price} have={buy ? view.resources : undefined} />
         </div>
-        <Button small variant={buy ? 'primary' : undefined} disabled={!w.ok || !g.beside} onClick={() => run({ cmd: 'mission_trade', group: k, item: w.item, buy }, t(buy ? 'errands.sk.bought' : 'errands.sk.sold', { name: resName(w.item) }))}>
+        <Button small variant={buy ? 'primary' : undefined} disabled={!w.ok || !g.beside} onClick={() => {
+            if (!run({ cmd: 'mission_trade', group: k, item: w.item, buy }, t(buy ? 'errands.sk.bought' : 'errands.sk.sold', { name: resName(w.item) }))) return;
+            const trip = trips.get(on!.id + (on!.sweep ?? ''));
+            if (!trip) return;
+            addRes(buy ? trip.spent : trip.earned, w.price);
+            if (buy) trip.bought[w.item] = (trip.bought[w.item] ?? 0) + 1;
+          }}>
           {t(buy ? 'errands.sk.buy' : 'errands.sk.sell')}
         </Button>
       </ListRow>
@@ -689,6 +740,9 @@ export function SkirmishScreen() {
     const k = sel.k;
     // 对这个人能做的事：挨着就直接做，不挨着先走过去（攻击是走过去开打）。
     const act = (a: 'shoot' | 'trade' | 'attack' | 'talk' | 'fight') => {
+      // 强行动手要点两下：头一下只把键换成“确定”，写明他会变成敌人。
+      if (a === 'fight' && arm !== k) return void setArm(k);
+      setArm(null);
       setMore(false);
       if (a === 'shoot') return void run({ cmd: 'mission_shoot', group: k });
       // 强行动手：他挂上“结仇”变成敌对，再走过去打（挨着就原地等一回合，碰上就打）。
@@ -723,15 +777,25 @@ export function SkirmishScreen() {
           </div>
           {more ? (
             <div className="stack sk-more" style={{ gap: 6 }}>
-              {acts.map((a) => (
-                <button key={a} className={'btn' + (a === 'fight' ? ' danger' : '')} disabled={!canAct(a)} onClick={() => act(a)}>
-                  {actName(a)}
-                </button>
-              ))}
+              {acts
+                .filter((a) => a !== 'fight')
+                .map((a) => (
+                  <button key={a} className="btn" disabled={!canAct(a)} onClick={() => act(a)}>
+                    {actName(a)}
+                  </button>
+                ))}
               {g.approach && !g.beside ? (
                 <Button onClick={() => go(g.approach!.cell)}>
                   {t('errands.sk.go_to', { n: g.approach.steps })}
                 </Button>
+              ) : null}
+              {acts.includes('fight') ? (
+                <>
+                  {arm === k ? <span className="small warn">{t('errands.sk.fight_warn', { who: g.name })}</span> : null}
+                  <button className="btn danger" onClick={() => act('fight')}>
+                    {arm === k ? t('errands.sk.act_fight_sure') : actName('fight')}
+                  </button>
+                </>
               ) : null}
             </div>
           ) : null}
@@ -940,8 +1004,9 @@ export function SkirmishScreen() {
     };
   } else {
     // 消息记录：操作条上写最近一条，“+”打开整页记录（能回看每一仗）。
-    const shown = lines;
-    const last = lines[lines.length - 1];
+    const chats = lines.filter((l) => l.chat).length;
+    const shown = chatOpen ? lines : lines.filter((l) => !l.chat);
+    const last = [...lines].reverse().find((l) => !l.chat) ?? lines[lines.length - 1];
     const movers = entered && sk.groups.some((g) => g.alive && g.act);
     const foes = entered && sk.groups.some((g) => g.alive && g.foe);
     bar = {
@@ -957,12 +1022,17 @@ export function SkirmishScreen() {
     };
     card = (
       <div className="stack" style={{ gap: 8 }}>
+        {chats ? (
+          <Button variant="ghost" small onClick={() => setChatOpen(!chatOpen)}>
+            {chatOpen ? t('errands.sk.chat_hide') : t('errands.sk.chat_show', { n: chats })}
+          </Button>
+        ) : null}
         {shown.length ? (
           <div className="sk-log" aria-live="polite">
             {shown.map((l) => {
               const rep = l.fight !== undefined ? fights.get(`${on.id + (on.sweep ?? '')}|${l.fight}`) : undefined;
               return (
-                <div key={l.key} className={'row ' + (l.tone ?? '')} style={{ gap: 6 }}>
+                <div key={l.key} className={'row ' + (l.tone ?? '') + (l.chat ? ' faint' : '')} style={{ gap: 6 }}>
                   <span className="grow">{l.text}</span>
                   {rep ? (
                     <Button variant="ghost" small onClick={() => setOverlay({ kind: 'fight', report: rep, title: l.text })}>
@@ -1356,15 +1426,53 @@ function BagPage({ sk, item, setItem, onAim }: { sk: SkirmishView; item: number 
   );
 }
 
+/** 结算卡上的汇总：带回、花费、卖得、用掉的东西，打赢几仗，每个人的血。 */
+function TripSummary({ s }: { s: TripSum }) {
+  const has = (r: Resources) => Object.values(r).some((v) => v);
+  const row = (label: string, body: React.ReactNode) => (
+    <div className="row wrap" style={{ gap: 6 }}>
+      <span className="muted">{label}</span>
+      {body}
+    </div>
+  );
+  return (
+    <div className="stack sk-end-sum" style={{ gap: 4 }}>
+      {has(s.loot) ? row(t('errands.sk.sum_loot'), <Cost cost={s.loot} />) : null}
+      {has(s.spent) ? row(t('errands.sk.sum_spent'), <Cost cost={s.spent} />) : null}
+      {has(s.earned) ? row(t('errands.sk.sum_earned'), <Cost cost={s.earned} />) : null}
+      {s.used.length
+        ? row(
+            t('errands.sk.sum_used'),
+            s.used.map(([id, n]) => (
+              <span key={id} className="small">
+                {t('errands.sk.sum_item', { name: resName(id), n })}
+              </span>
+            )),
+          )
+        : null}
+      {s.won ? row(t('errands.sk.sum_fights'), <span className="small">{t('errands.sk.sum_won', { n: s.won })}</span>) : null}
+      {row(
+        t('errands.sk.sum_people'),
+        s.people.map((p) => (
+          <span key={p.name} className={'small ' + (p.down ? 'bad' : p.to < p.from ? 'warn' : '')}>
+            {p.down ? t('errands.sk.sum_down', { name: p.name }) : p.to < p.from ? t('errands.sk.sum_hp', { name: p.name, from: p.from, to: p.to }) : t('errands.sk.sum_ok', { name: p.name })}
+          </span>
+        )),
+      )}
+    </div>
+  );
+}
+
 /** 这一趟结束后的结果卡：做成没有、最后几行记录、人在哪。 */
 function EndCard({ e, onClose }: { e: Ended; onClose: () => void }) {
   return (
     <div className="skirmish-screen stage sk-end" role="dialog" aria-modal="true" aria-label={e.name}>
       <div className="sk-end-card stack" style={{ gap: 10 }}>
         <strong className={'sk-end-title ' + (e.outcome === 'won' ? 'good' : e.outcome === 'lost' ? 'bad' : '')}>{t(e.outcome === 'won' ? 'errands.sk.end_won' : e.outcome === 'lost' ? 'errands.sk.end_lost' : 'errands.sk.end_left', { name: e.name })}</strong>
+        <TripSummary s={e.sum} />
         {e.log.length ? (
           <div className="sk-log">
-            {e.log.slice(-6).map((l) => (
+            {e.log.filter((l) => !l.chat).slice(-4).map((l) => (
               <div key={l.key} className={l.tone ?? ''}>
                 {l.text}
               </div>
