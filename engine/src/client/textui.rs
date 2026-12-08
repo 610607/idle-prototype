@@ -102,8 +102,9 @@ pub fn reach(cmd: &Command) -> Reach {
         // 做道具（资源够时每种一项）、小地图里用道具（对人的给伤最重的，对格子的给几个落点）。
         | Command::MakeKit { .. }
         | Command::MissionUse { .. }
-        // 原地等一回合：图上有会走的敌人时一项。
+        // 原地等一回合：图上有会走的敌人时一项；还没进门、图上有地点（小镇）时“在外面看一回合”一项。
         | Command::MissionWait
+        | Command::MissionObserve
         // 镇上的人：挨着时说话一项，开店的每样货买、卖各一项。
         | Command::MissionTalk { .. }
         // 镇上不敌对的人：每组一项“动手”。
@@ -247,6 +248,7 @@ pub fn samples() -> Vec<Command> {
         Command::Brew { n: 1 },
         Command::MissionHeal { op: None },
         Command::MissionWait,
+        Command::MissionObserve,
         Command::MissionTalk { group: 0 },
         Command::MissionProvoke { group: 0 },
         Command::MissionTrade {
@@ -3945,6 +3947,12 @@ fn wait_item(m: &mut Vec<Item>, sk: &crate::mech::skirmish::Skirmish) {
             cmd: Command::MissionWait,
         });
     }
+    if sk.at.is_none() && sk.end.is_none() && !map.places.is_empty() {
+        m.push(Item {
+            label: t!("cli.menu.mission_observe"),
+            cmd: Command::MissionObserve,
+        });
+    }
 }
 
 /// 小地图里这一趟的人的血和带进来的血瓶。
@@ -4512,6 +4520,7 @@ mod tests {
                             | Command::MissionLeave
                             | Command::MissionHeal { .. }
                             | Command::MissionWait
+                            | Command::MissionObserve
                             | Command::MissionTalk { .. }
                             | Command::MissionProvoke { .. }
                             | Command::MissionTrade { .. }

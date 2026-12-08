@@ -2,6 +2,7 @@
 //! 最长的连锁几环、最后一件在第几步、有事发生的回合占几成（让居民自己互动起来的方案第 1 步）。
 //!
 //! `cargo run --profile fast --example town_probe -- [回合数，默认 200] [入口，默认 0] [--log]`
+//! `--watch` 不进门，在外面看（`MissionObserve`）。
 //! `--log` 逐条打出每件事（第几步、种类、起因、句子）；`--board` 最后打出文字版看到的局面。
 
 use idle_engine::client::api::Engine;
@@ -15,6 +16,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let log = args.iter().any(|a| a == "--log");
     let board = args.iter().any(|a| a == "--board");
+    let watch = args.iter().any(|a| a == "--watch");
     let nums: Vec<usize> = args.iter().filter_map(|a| a.parse().ok()).collect();
     let rounds = nums.first().copied().unwrap_or(200);
     let door = nums.get(1).copied().unwrap_or(0);
@@ -40,15 +42,22 @@ fn main() {
         kit: vec![],
     })
     .expect("sweep");
-    e.command(&Command::MissionEnter { entrance: door })
-        .expect("enter");
+    if !watch {
+        e.command(&Command::MissionEnter { entrance: door })
+            .expect("enter");
+    }
+    let step = if watch {
+        Command::MissionObserve
+    } else {
+        Command::MissionWait
+    };
     let map = content().skirmish("town").expect("town map");
 
     let mut active = 0usize;
     let mut seen = 0usize;
     let mut done = 0usize;
     for _ in 0..rounds {
-        if e.command(&Command::MissionWait).is_err() {
+        if e.command(&step).is_err() {
             break;
         }
         done += 1;
