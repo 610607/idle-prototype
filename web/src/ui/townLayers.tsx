@@ -104,10 +104,14 @@ export function townItems(sk: SkirmishView, low: number): Item[] {
       if (!art(id) && e.kind === 'flower') id = `wall-${st}-${side}-win`;
       parts.push(<Img key={side} id={id} cx={cx} cy={cy} />);
     }
-    // 拐角：碰到这个角的边里有一条就补一根柱子（这一格北、西两边都有墙时已经接上，不补）
+    // 柱子画在这一格西北角那一点：碰到它的四条边（本格 n、w，西邻 n，北邻 w）里有门、牢门就画；
+    // 否则有边、又不是一条直墙从中间穿过（拐角、T 字、尽头）才画（docs/map-layers.md）
     const touch = [edges.get(`${x},${y},n`), edges.get(`${x},${y},w`), edges.get(`${x - 1},${y},n`), edges.get(`${x},${y - 1},w`)];
     const any = touch.find(Boolean);
-    if (any && !(touch[0] && touch[1])) {
+    const has = touch.map(Boolean);
+    const straight = (has[0] && has[2] && !has[1] && !has[3]) || (has[1] && has[3] && !has[0] && !has[2]);
+    const doorish = touch.some((e) => e && (e.kind === 'door' || e.kind === 'jail'));
+    if (any && (doorish || !straight)) {
       const lo = front(x, y, 'n') || front(x, y, 'w') || front(x - 1, y, 'n') || front(x, y - 1, 'w');
       parts.push(<Img key="post" id={`wall-${any.style}-post${lo ? '-low' : ''}`} cx={cx} cy={cy} />);
     }
