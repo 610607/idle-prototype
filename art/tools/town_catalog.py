@@ -76,7 +76,7 @@ for i in ids:
         o['faces'][face] = img(i)
         o['faces'][face].update(FOOT[(tuple(size[i]), face == 'y')])
         o['cells'] = o['faces'][face]['size_cells'][0] * o['faces'][face]['size_cells'][1]
-    elif m := re.fullmatch(r'deco-(.+?)(-2)?', i):
+    elif m := re.fullmatch(r'deco-(.+?)(-[234])?', i):
         cat['deco'].setdefault(m[1], {'variants': []})['variants'].append(i)
     elif m := re.fullmatch(r'(rug-.+)-(nw|ne|sw|se|n|s|w|e|c)', i):
         cat['overlays'].setdefault(m[1], {'nine': {}})['nine'][m[2]] = i
@@ -115,8 +115,8 @@ dusk = json.load(open(os.path.join(ROOT, 'art', 'recipes', 'town-dusk.json')))
 shadow = json.load(open(os.path.join(ROOT, 'art', 'recipes', 'town-shadow.json')))
 cat['dusk'] = {'dir': 'town-dusk', 'ids': sorted(r['id'] for r in dusk['items']),
                'note': '傍晚版：同 id、同尺寸、同锚点；按钟点和白天版叠化切换，光圈里的东西换回白天版'}
-cat['shadows'] = {'dir': 'town-shadow', 'ids': sorted(r['id'] for r in shadow['items']), 'alpha': 0.35,
-                  'note': '物件落在地上的影子：同 id、同尺寸、同锚点，单色；在地面和毛边之后、边和物件之前，按这个透明度贴'}
+cat['shadows'] = {'dir': 'town-shadow', 'ids': sorted(r['id'] for r in shadow['items']), 'alpha': 0.5, 'blend': 'multiply',
+                  'note': '物件落在地上的影子：同 id、同尺寸、同锚点，单色；在地面和毛边之后、边和物件之前，按 blend（正片叠底）和 alpha 贴，效果是地面暗一级。全图只有这一种影子（#554）：人脚下也用同样的颜色画小椭圆，不画黑菱形、不画软边'}
 cat['lights']['note'] = '傍晚和夜里贴：地面之上、物件之下，加亮叠（lighter）一层，透明度 0.4 左右；pool 按物件的 light 档（s/m/l）贴在它的格心，window/door 贴在亮窗、开着的门那条边所在的格'
 # 自己发光的东西带多大的光圈
 for name, size in {'lamp': 'm', 'forge': 's', 'altar': 's', 'fireplace': 's', 'candlestand': 's'}.items():

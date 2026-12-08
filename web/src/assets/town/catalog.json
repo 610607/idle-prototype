@@ -2866,7 +2866,9 @@
   "pebbles": {
    "variants": [
     "deco-pebbles",
-    "deco-pebbles-2"
+    "deco-pebbles-2",
+    "deco-pebbles-3",
+    "deco-pebbles-4"
    ]
   },
   "leaves": {
@@ -3025,6 +3027,8 @@
    "deco-mushroom-2",
    "deco-pebbles",
    "deco-pebbles-2",
+   "deco-pebbles-3",
+   "deco-pebbles-4",
    "deco-puddle",
    "deco-puddle-2",
    "deco-ruts",
@@ -3450,8 +3454,9 @@
    "prop-tree-bloom",
    "prop-well"
   ],
-  "alpha": 0.35,
-  "note": "物件落在地上的影子：同 id、同尺寸、同锚点，单色；在地面和毛边之后、边和物件之前，按这个透明度贴"
+  "alpha": 0.5,
+  "blend": "multiply",
+  "note": "物件落在地上的影子：同 id、同尺寸、同锚点，单色；在地面和毛边之后、边和物件之前，按 blend（正片叠底）和 alpha 贴，效果是地面暗一级。全图只有这一种影子（#554）：人脚下也用同样的颜色画小椭圆，不画黑菱形、不画软边"
  },
  "anim": {
   "frames": {

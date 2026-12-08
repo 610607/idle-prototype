@@ -708,6 +708,11 @@ put('body-fountain', '喷泉（两格见方）：八角石池、一圈池沿、�
     ell([0, -30.5, 0], [1.0, 2.4, 1.0], '2'),
     tor([0, -18.6, 0], 11.0, 0.5, '2'),
     *[ell([x, -5.8, z], [1.6, 0.4, 1.6], 'cloth-white') for x, z in ((10.5, 0), (0, 10.5), (7.4, 7.4))],
+    # 池水定成中间一级（不吃上层水盘的影子，免得池里一团黑），几道亮波纹
+    paint(cyl([0, -5.2, 0], 2 * C - 6.6, 0.6), ['2'], 0, tone=2),
+    paint(cyl([0, -19.5, 0], 9.8, 0.6), ['2'], 0, tone=2),
+    paint(cyl([0, -27.8, 0], 4.8, 0.5), ['2'], 0, tone=3),
+    *[paint(box([x, -5.2, z], [rx, 0.6, 0.45]), ['2'], 0, tone=3) for x, z, rx in ((-16, 6, 3.0), (14, -10, 3.5), (-8, -18, 2.5), (6, 18, 2.8), (19, 9, 2.0))],
 ])
 put('body-oak', '大树（两格见方）：粗树干、露在地上的树根、一大团圆树冠，冠里几团深浅。1 树干 2 叶', [
     cap([0, G, 0], [1.0, -24.0, 0.6], [4.6, 2.8], '1'),
@@ -777,8 +782,8 @@ def _deco(kind, seed):
                 S.append(cap([x + dx, G, z + dz], [x + dx, G - 2.0 - k, z + dz], 0.18, 'meadow'))
                 S.append(sph([x + dx, G - 2.4 - k, z + dz], 0.75, '1'))
     elif kind == 'pebbles':
-        for x, z, k in _spots(seed, 5):
-            S.append(ell([x, G - 0.4, z], [1.0 + k, 0.7, 0.8 + k * 0.6], '1', rot=[0, k * 90, 0]))
+        for x, z, k in _spots(seed, 3 + seed % 3):
+            S.append(ell([x, G - 0.3, z], [0.9 + k * 1.2, 0.5, 0.7 + k * 0.7], '1', rot=[0, k * 90, 0]))
     elif kind == 'leaves':
         for x, z, k in _spots(seed, 7, 12.0):
             S.append(ell([x, G - 0.15, z], [1.3, 0.12, 0.6], '1' if k < 0.6 else '2', rot=[0, k * 180, 0]))
@@ -792,8 +797,9 @@ def _deco(kind, seed):
             S.append(cap([x - 1.6, G - 0.15, z - k], [x + 1.6, G - 0.15, z + k], 0.16, '1'))
     elif kind == 'moss':
         for x, z, k in _spots(seed, 3, 9.0):
-            S.append(ell([x, G - 0.1, z], [2.6 + k * 2, 0.12, 1.4 + k], '1', rot=[0, k * 120, 0]))
-            S.append(paint(ell([x - 0.6, G - 0.2, z], [1.2, 0.2, 0.7]), ['1'], 1))
+            S.append(ell([x, G - 0.1, z], [1.6 + k, 0.12, 0.9 + k * 0.5], '1', rot=[0, k * 120, 0]))
+            S.append(paint(ell([x, G - 0.2, z], [3.0 + k, 0.3, 2.0 + k]), ['1'], -1))
+            S.append(paint(ell([x - 0.5, G - 0.2, z], [0.7, 0.3, 0.4]), ['1'], 0))
     elif kind == 'puddle':
         x, z, k = _spots(seed, 1, 5.0)[0]
         S.append(ell([x, G - 0.1, z], [5.0 + k * 2, 0.15, 3.2], '1', rot=[0, k * 60, 0]))
@@ -816,7 +822,7 @@ DECO = {
     'puddle': ('水洼', 'water', None), 'ruts': ('车辙', 'earth', None), 'tracks': ('鸡爪印', 'earth', None),
 }
 for kind, (nm, _, _) in DECO.items():
-    for v, seed in (('', 1), ('-2', 2)):
+    for v, seed in (('', 1), ('-2', 2)) + ((('-3', 3), ('-4', 4)) if kind == 'pebbles' else ()):
         put(f'base-deco-{kind}{v}', f'散布小物：{nm}（第 {seed} 款，平贴，不挡路）。1 主料 2 副料', _deco(kind, seed * 31 + len(kind)))
 
 # ------------------------------------------------------------------ 生活小物（#531）
@@ -1261,7 +1267,9 @@ for k in range(4):
     puffs = []
     for i in range(3):
         t = (k + i * 4) / 12.0
-        puffs.append(sph([5.0 * t + 0.8 * i, -2.0 - t * 30.0, -2.0 * t], 2.0 + t * 4.0, '1'))
+        cx, cy, cz, r = 5.0 * t + 0.8 * i, -2.0 - t * 30.0, -2.0 * t, 2.0 + t * 4.0
+        puffs += [sph([cx, cy, cz], r, '1'), sph([cx + r * 0.6, cy + r * 0.3, cz], r * 0.7, '1'), sph([cx - r * 0.5, cy + r * 0.4, cz + 0.3], r * 0.6, '1')]
+        puffs.append(paint(box([cx, cy + r * 0.9, cz], [r * 2, r * 0.9, r * 2]), ['1'], -1))
     put(f'fx-smoke-{k + 1}', f'烟（第 {k + 1} 帧）：三团烟往上飘、越往上越大。1 烟', puffs)
 
 with open(os.devnull, 'w'):
