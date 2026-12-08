@@ -2130,6 +2130,8 @@ pub struct Content {
     pub skirmishes: Vec<skirmish::SkirmishDef>,
     /// 小地图的地形（`terrains.json`）。
     pub terrains: Vec<skirmish::TerrainDef>,
+    /// 小地图格子里的物件（家具、摆设，`props.json`）。
+    pub props: Vec<skirmish::PropDef>,
     /// 小地图的道具（`kits.json`）。
     pub kits: Vec<skirmish::KitDef>,
     /// 镇上的规矩（`town.json`）：人和人的互动、店。
@@ -2254,6 +2256,10 @@ impl Content {
     pub fn terrain(&self, glyph: char) -> Option<&skirmish::TerrainDef> {
         self.terrains.iter().find(|t| t.glyph == glyph)
     }
+    /// 小地图的一种物件。
+    pub fn prop(&self, id: &str) -> Option<&skirmish::PropDef> {
+        self.props.iter().find(|p| p.id == id)
+    }
     /// A definition from the one table (`defs`).
     pub fn def(&self, id: &str) -> Option<&defs::EntityDef> {
         self.defs.get(id)
@@ -2321,6 +2327,7 @@ const FILES: &[(&str, &str)] = &[
     ("maps.json", include_str!("../../content/maps.json")),
     ("skirmish.json", include_str!("../../content/skirmish.json")),
     ("terrains.json", include_str!("../../content/terrains.json")),
+    ("props.json", include_str!("../../content/props.json")),
     ("kits.json", include_str!("../../content/kits.json")),
     ("town.json", include_str!("../../content/town.json")),
     (
@@ -2484,6 +2491,7 @@ fn load() -> Content {
     let doctrines: Vec<DoctrineDef> = parse("doctrines.json");
     let skirmishes: Vec<skirmish::SkirmishDef> = parse("skirmish.json");
     let terrains: Vec<skirmish::TerrainDef> = parse("terrains.json");
+    let props: Vec<skirmish::PropDef> = parse("props.json");
     let kits: Vec<skirmish::KitDef> = parse("kits.json");
     let mut town: skirmish::TownFile = parse("town.json");
     // 人和人碰上会怎样写在反应表里（场合“挨着”），小地图按表里的先后读。
@@ -2601,6 +2609,7 @@ fn load() -> Content {
         maps,
         skirmishes,
         terrains,
+        props,
         kits,
         town,
         stronghold,
@@ -2848,6 +2857,7 @@ fn localize(c: &mut Content) {
     }
     for m in &mut c.skirmishes {
         m.name = text("area", &m.id, "name");
+        m.index_edges();
         for g in &mut m.groups {
             if let Some(w) = &g.who {
                 g.name = text("person", w, "name");
@@ -2995,6 +3005,26 @@ pub fn validate() -> Vec<String> {
         || c.town.parts.last().is_some_and(|p| p.from >= c.town.day)
     {
         errs.push("town.json parts: must start in order, inside the day".into());
+    }
+    for s in &c.skirmishes {
+        for o in &s.objects {
+            if c.prop(&o.id).is_none() {
+                errs.push(format!("{}: object {} is not in props.json", s.id, o.id));
+            }
+        }
+        if let Some(f) = &s.floor {
+            if f.rows.len() != s.rows.len()
+                || f.rows
+                    .iter()
+                    .zip(&s.rows)
+                    .any(|(a, b)| a.chars().count() != b.chars().count())
+                || f.rows
+                    .iter()
+                    .any(|r| r.chars().any(|ch| !f.legend.contains_key(&ch)))
+            {
+                errs.push(format!("{}: floor layer does not match the map", s.id));
+            }
+        }
     }
     for s in &c.skirmishes {
         let g = s.grid();

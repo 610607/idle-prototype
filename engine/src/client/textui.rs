@@ -1361,9 +1361,22 @@ fn foes_stats_text(
     )
 }
 
+/// 文字版画格子边的字：墙、窗、花窗、门、牢门（`side` 是竖着的西边）。
+fn edge_glyph(k: crate::data::skirmish::EdgeKind, side: bool) -> char {
+    use crate::data::skirmish::EdgeKind;
+    match (k, side) {
+        (EdgeKind::Wall, false) => '-',
+        (EdgeKind::Wall, true) => '|',
+        (EdgeKind::Win, _) => '~',
+        (EdgeKind::Flower, _) => '"',
+        (EdgeKind::Door, _) => '/',
+        (EdgeKind::Jail, _) => '!',
+    }
+}
+
 /// 任务的小地图（#288）：字符画（`#` 墙，`E` 入口，`@` 小队，数字是还在的敌人组）和还在的组。
 fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::Skirmish) {
-    use crate::data::skirmish::Ground;
+    use crate::data::skirmish::{EdgeKind, Ground};
     let Some(map) = sk.def() else { return };
     let g = map.grid();
     line(o, t!("cli.board.skirmish", steps = sk.steps));
@@ -1389,31 +1402,87 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
             ),
         );
     }
-    let cols: String = (0..g.w).map(Grid::col).collect();
-    line(o, format!("    {cols}"));
-    for y in 0..g.h {
-        let mut row = format!("{:>3} ", y + 1);
-        for x in 0..g.w {
-            let Some(i) = g.idx(x, y) else { continue };
-            let group = (0..map.groups.len())
-                .find(|&k| sk.alive(k) && crate::mech::skirmish::group_at(map, sk, k) == Some(i));
-            row.push(if sk.at == Some(i) {
-                '@'
-            } else if let Some(k) = group {
-                char::from_digit((k as u32 + 1) % 36, 36).unwrap_or('?')
-            } else {
-                match map.ground(i) {
-                    Ground::Wall => '#',
-                    Ground::Entrance => 'E',
-                    // 地形照地图里写的字画（图例在下面）。
-                    Ground::Floor => map.glyph(i),
-                }
-            });
+    let c = crate::data::content();
+    let cell = |i: Cell| {
+        let group = (0..map.groups.len())
+            .find(|&k| sk.alive(k) && crate::mech::skirmish::group_at(map, sk, k) == Some(i));
+        if sk.at == Some(i) {
+            '@'
+        } else if let Some(k) = group {
+            char::from_digit((k as u32 + 1) % 36, 36).unwrap_or('?')
+        } else {
+            match map.ground(i) {
+                Ground::Wall => '#',
+                Ground::Entrance => 'E',
+                // 物件画它的字，地形照地图里写的字画（图例在下面）。
+                Ground::Floor => map
+                    .object(i)
+                    .and_then(|ob| c.prop(&ob.id))
+                    .map_or(map.glyph(i), |p| p.glyph),
+            }
         }
-        line(o, row);
+    };
+    if map.edges.is_empty() {
+        let cols: String = (0..g.w).map(Grid::col).collect();
+        line(o, format!("    {cols}"));
+        for y in 0..g.h {
+            let mut row = format!("{:>3} ", y + 1);
+            for x in 0..g.w {
+                if let Some(i) = g.idx(x, y) {
+                    row.push(cell(i));
+                }
+            }
+            line(o, row);
+        }
+    } else {
+        // 墙在格子边上：每格占两个字（西边 + 格子），每行上面多一行画北边。
+        let cols: String = (0..g.w).flat_map(|x| [' ', Grid::col(x)]).collect();
+        line(o, format!("    {cols}"));
+        for y in 0..=g.h {
+            let mut top = String::from("    ");
+            let mut row = format!("{:>3} ", y + 1);
+            for x in 0..=g.w {
+                let (n, w) = map.edge_at(x, y);
+                let corner = [
+                    map.edge_at(x, y).1,
+                    map.edge_at(x, y - 1).1,
+                    n,
+                    map.edge_at(x - 1, y).0,
+                ]
+                .iter()
+                .any(|e| e.is_some_and(|k| k != EdgeKind::Door));
+                top.push(if corner { '+' } else { ' ' });
+                if x < g.w {
+                    top.push(n.map_or(' ', |k| edge_glyph(k, false)));
+                }
+                if y < g.h {
+                    row.push(w.map_or(' ', |k| edge_glyph(k, true)));
+                    if let Some(i) = g.idx(x, y) {
+                        row.push(cell(i));
+                    }
+                }
+            }
+            line(o, top.trim_end().to_string());
+            if y < g.h {
+                line(o, row.trim_end().to_string());
+            }
+        }
+        line(o, t!("cli.board.edges"));
+    }
+    // 物件图例：图上有的物件，写它的字和名字。
+    let props: Vec<String> = c
+        .props
+        .iter()
+        .filter(|p| map.objects.iter().any(|ob| ob.id == p.id))
+        .map(|p| format!("{} {}", p.glyph, t!(&format!("prop.{}.name", p.id))))
+        .collect();
+    if !props.is_empty() {
+        line(
+            o,
+            t!("cli.board.props", props = props.join(&t!("cli.sep.item"))),
+        );
     }
     // 地形图例：图上有的地形，写它的字和开打时给谁挂什么。
-    let c = crate::data::content();
     for t in &c.terrains {
         if !g.all().any(|i| map.glyph(i) == t.glyph) {
             continue;

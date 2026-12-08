@@ -1590,6 +1590,26 @@ pub struct SkirmishView {
     /// 地图上的地点（酒馆、集市、住处……）：长方形，两个角都算在里面。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub places: Vec<SkirmishPlace>,
+    /// 分层的地图（`docs/map-layers.md`）：每格的地板 id（按行），没有地板层时是空的。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub floor: Vec<&'static str>,
+    /// 格子边上的墙、窗、门：`at` 那格的北边（`n`）或西边（`w`），`kind` 是
+    /// `wall`/`win`/`flower`/`door`/`jail`（门能过；牢门挡路不挡视线；其余都挡）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub edges: Vec<&'static crate::data::skirmish::EdgeDef>,
+    /// 格子里的物件（`props.json`）：id、名字、朝向、格内偏移（1/8 格）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub objects: Vec<SkirmishObject>,
+    /// 挂在墙上的东西（只画）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub mounts: Vec<&'static crate::data::skirmish::MountDef>,
+    /// 地图外画几圈只看不进的景。
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub border: u32,
+    /// 每格在哪间房（按行）：0 是屋外，1、2……是被边围起来的一间间屋子（门也算隔开）。
+    /// 没有边的图是空的。小队站的那间（`room[at]`）前边的墙画矮的。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub room: Vec<u32>,
     /// 入口（按 `MissionEnter` 的编号）。
     pub entrances: Vec<SkirmishCell>,
     pub groups: Vec<SkirmishGroupView>,
@@ -1687,17 +1707,24 @@ pub struct SkirmishMark {
     pub area: i32,
 }
 
+/// 格子里的一件物件（[`SkirmishView::objects`]）。
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishObject {
+    pub id: &'static str,
+    pub name: String,
+    pub at: [i32; 2],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub face: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub off: Option<[i32; 2]>,
+}
+
 /// 地图上的一块地点（[`SkirmishView::places`]）。
 #[derive(Clone, Debug, Serialize)]
 pub struct SkirmishPlace {
     pub tag: refs::Ref,
     pub at: [i32; 2],
     pub to: [i32; 2],
-    /// 墙的样式、地板（美术 `wall-<样式>-*`、`floor-<地板>`）；露天的地点没有墙。
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub wall: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub floor: Option<String>,
 }
 
 /// 一种地形带的标签和它自己的参数。
@@ -2073,10 +2100,34 @@ pub fn skirmish_view(
                 tag: refs::tag(state, p.tag),
                 at: p.at,
                 to: p.to,
-                wall: p.wall.clone(),
-                floor: p.floor.clone(),
             })
             .collect(),
+        floor: map.floor.as_ref().map_or_else(Vec::new, |f| {
+            f.rows
+                .iter()
+                .flat_map(|r| r.chars())
+                .map(|ch| f.legend.get(&ch).map_or("", |s| s.as_str()))
+                .collect()
+        }),
+        edges: map.edges.iter().collect(),
+        objects: map
+            .objects
+            .iter()
+            .map(|o| SkirmishObject {
+                id: o.id.as_str(),
+                name: t!(&format!("prop.{}.name", o.id)),
+                at: o.at,
+                face: o.face.as_deref(),
+                off: o.off,
+            })
+            .collect(),
+        mounts: map.mounts.iter().collect(),
+        border: map.border,
+        room: if map.edges.is_empty() {
+            Vec::new()
+        } else {
+            map.rooms()
+        },
         entrances: map.entrances().into_iter().map(cell).collect(),
         groups,
         party,
