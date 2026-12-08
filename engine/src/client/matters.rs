@@ -37,8 +37,6 @@ pub enum Level {
 pub enum MatterKind {
     /// 镇守度满，可占领或可镇压（`world::claimable_tiles`）。
     Claim,
-    /// 街区信任够了，可以定政策（挂在这个街区自己的第一格上）。
-    Policy,
     /// 研究：挑一条条令，或情报够研究一次。
     Research,
     /// 教学关：仓库里的装备没人带。
@@ -46,17 +44,11 @@ pub enum MatterKind {
 }
 
 impl MatterKind {
-    pub const ALL: [MatterKind; 4] = [
-        MatterKind::Claim,
-        MatterKind::Policy,
-        MatterKind::Research,
-        MatterKind::Equip,
-    ];
+    pub const ALL: [MatterKind; 3] = [MatterKind::Claim, MatterKind::Research, MatterKind::Equip];
 
     pub fn id(self) -> &'static str {
         match self {
             MatterKind::Claim => "claim",
-            MatterKind::Policy => "policy",
             MatterKind::Research => "research",
             MatterKind::Equip => "equip",
         }
@@ -71,7 +63,6 @@ impl MatterKind {
     pub fn icon(self) -> &'static str {
         match self {
             MatterKind::Claim => "check",
-            MatterKind::Policy => "policy",
             MatterKind::Research => "trait-book",
             MatterKind::Equip => "equip",
         }
@@ -79,9 +70,7 @@ impl MatterKind {
 
     pub fn level(self) -> Level {
         match self {
-            MatterKind::Claim | MatterKind::Policy | MatterKind::Research | MatterKind::Equip => {
-                Level::Chance
-            }
+            MatterKind::Claim | MatterKind::Research | MatterKind::Equip => Level::Chance,
         }
     }
 
@@ -89,7 +78,6 @@ impl MatterKind {
     pub fn system(self) -> Option<System> {
         match self {
             MatterKind::Claim => Some(System::Claim),
-            MatterKind::Policy => Some(System::Policy),
             MatterKind::Research => Some(System::Research),
             MatterKind::Equip => Some(System::Equipment),
         }
@@ -282,6 +270,15 @@ mod tests {
         }
         let mut e = Engine::new(11, 1_700_000_000, "test");
         n += bar_and_tiles_agree(&e.view(), "home");
+        // A tile cleared and not yet ours: its claim is a matter on it (every system open).
+        e.state.cycle.unlocks = None;
+        let cy = &mut e.state.cycle;
+        let t = (0..cy.tile_count() as crate::kernel::geom::Cell)
+            .find(|i| !cy.is_owned(*i) && cy.tile(*i).claimable_kind())
+            .unwrap();
+        cy.tile_mut(t).set_cleared(true);
+        cy.tile_mut(t).set_revealed(true);
+        n += bar_and_tiles_agree(&e.view(), "cleared");
         assert!(n > 0, "only {n} matters on tiles");
     }
 }

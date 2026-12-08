@@ -4,6 +4,5 @@
   {"id": "garrison", "when": {"read": "garrisons", "at_least": 1}, "after": "claim", "reward": {"parts": 4}},
   {"id": "build", "when": {"all": [{"read": "active", "at_least": 1}, {"read": "built", "at_least": 1}]}, "after": "claim", "reward": {"scrap": 40}},
   {"id": "reaction", "when": {"read": "codex", "at_least": 1}, "after": "research", "reward": {"intel": 15}},
-  {"id": "policy", "when": {"read": "policies", "at_least": 1}, "after": "build", "reward": {"parts": 6}},
   {"id": "archive", "when": {"read": "archived", "at_least": 1}, "after": "reaction", "reward": {"intel": 10}}
 ]

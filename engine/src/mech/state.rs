@@ -62,7 +62,8 @@ pub struct Unlocks {
 /// 78: no candidates, talent, instructors or old faces (#453).
 /// 79: no population, staff, natives or job priority; buildings are fully staffed (#453).
 /// 80: wardenship is gone; a tile cleared for claiming carries the `cleared` plot mark (#453).
-pub const SAVE_VERSION: u32 = 80;
+/// 81: no district trust or policies (#453).
+pub const SAVE_VERSION: u32 = 81;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -215,9 +216,6 @@ pub struct District {
     /// Its tiles' container (role `ZONE`, `mech::query`): its tiles in the order they joined.
     /// Opened when the districts are founded (`Cycle::set_districts`).
     pub zone: ContainerId,
-    pub trust: i32,
-    #[serde(default)]
-    pub policy: Option<String>,
     /// District flavour trait given to candidates raised here.
     pub flavor: String,
     #[serde(default)]
@@ -225,7 +223,7 @@ pub struct District {
     /// Joined up at some point this cycle (results count a district once).
     #[serde(default)]
     pub ever_contiguous: bool,
-    /// 正式街区 (policies, talent and candidates); false: 边街 (`mech::zoning`).
+    /// 正式街区 (街区专精); false: 边街 (`mech::zoning`).
     #[serde(default = "yes")]
     pub formal: bool,
     /// 主色：街区色板（`Content::district_colors`）里的编号。建立时随机给（`mapgen::paint`），
@@ -630,7 +628,6 @@ pub struct CycleStats {
     pub rifts_suppressed: i32,
     pub core_sealed: bool,
     pub tiles_claimed: i32,
-    pub best_trust: i32,
     pub contiguous_districts: i32,
 }
 

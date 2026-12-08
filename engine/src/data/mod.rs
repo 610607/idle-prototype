@@ -1065,21 +1065,6 @@ pub struct SpecialDef {
     pub hint: String,
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct PolicyDef {
-    pub id: String,
-    /// 给出（`defs::Give`）：读入时抄进定义表。
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub gives: Vec<defs::Give>,
-    #[serde(default)]
-    pub name: String,
-    #[serde(default)]
-    pub desc: String,
-    /// What it does for the district's defences: tags for the defenders, surge strength.
-    #[serde(default)]
-    pub defence: Vec<Sentence>,
-}
-
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct EquipDef {
     pub id: String,
@@ -1218,7 +1203,6 @@ struct WorldFile {
     kins: Vec<KinDef>,
     modifiers: Vec<ModifierDef>,
     specials: Vec<SpecialDef>,
-    policies: Vec<PolicyDef>,
     equipment: Vec<EquipDef>,
     rules: Vec<RuleDef>,
     #[serde(default)]
@@ -1364,8 +1348,6 @@ pub struct Balance {
     #[serde(default = "default_tile_danger_bp")]
     pub tile_danger_bp: [i32; 2],
     pub roster_cap: usize,
-    pub trust_start: i32,
-    pub trust_policy: i32,
     pub hq_power: i32,
     pub start_resources: Resources,
     /// What an owned rift puts out each hour by dial, in the rift resource (`ResRole::Rift`).
@@ -1377,7 +1359,6 @@ pub struct Balance {
     pub equip_drop_bp: i32,
     /// What a duplicate item turns into.
     pub salvage: Resources,
-    pub contiguity_trust: i32,
     pub contiguity_output_bp: i32,
     pub militia_base_hp: i32,
     pub militia_hp_per: i32,
@@ -1461,27 +1442,6 @@ pub struct Balance {
     pub battle_stat_pivot: i32,
     pub battle_stat_step_bp: i64,
     // ---- 信任（`mech::economy`；街区信任的各项来源，玩家在信任明细里看到） ----
-    /// 信任的基础一项。
-    pub trust_base: i32,
-    /// 民居挨着自己的、驻守着的裂隙：每处加这么多（负数是扣）。
-    pub trust_rift_adjacent: i32,
-    /// 同上，街区政策给了“共居”时改成这个数。
-    pub trust_rift_cohabit: i32,
-    /// 裂隙邻接这一项合计后截到这个范围（下限、上限）。
-    pub trust_rift_range: [i32; 2],
-    /// 邻格给来的服务、生产设施这一项合计后截到正负这么多。
-    pub trust_service_cap: i32,
-    /// 街区里有自己的地挨着自己的地标：加这么多（一个街区只算一次）。
-    pub trust_landmark: i32,
-    /// 街区里有要电的设施而供电不足：加这么多（负数是扣）。
-    pub trust_blackout: i32,
-    /// 有带“驻守涨信任”的队员驻守在街区里：加这么多。
-    pub trust_garrison: i32,
-    /// 信任一天天向目标靠：差得比这多时一次走 `trust_drift_fast_step` 点，否则一点。
-    pub trust_drift_fast_over: i32,
-    pub trust_drift_fast_step: i32,
-    /// 把民居改成防御设施时，街区信任当场扣这么多。
-    pub trust_lost_military_build: i32,
     // ---- 队员（`mech::operative`） ----
     /// 新队员的稀有度权重（普通、稀有、史诗、传说）。
     pub rarity_weights: [i32; 4],
@@ -1514,8 +1474,6 @@ pub struct Balance {
     /// 研究一次给几张条令候选，按稀有度（0～3）的权重抽。
     pub research_offers: usize,
     pub research_weights: [i32; 4],
-    /// 计分：街区信任每这么多点算一分。
-    pub score_trust_div: i32,
 }
 
 impl Balance {
@@ -1578,7 +1536,7 @@ fn default_tile_danger_bp() -> [i32; 2] {
     [10_000, 10_000]
 }
 
-/// Points per unit of each cycle stat. Management also counts trust.
+/// Points per unit of each cycle stat.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ScoreDef {
     /// Per owned tile (the HQ does not count).
@@ -2060,16 +2018,14 @@ impl ReactionDef {
                     t.was_this && !tile,
                     "`was_this` is about the plot under a building",
                 );
-                // A building gets output; what reads a category (homes) gets trust.
-                let cat = matches!(t.meet, Meet::Cat(_));
-                bad(cat && tile, "a row reading a category is an adjacent one");
+                // A building gets output (rows reading a category gave homes trust, gone in #453).
                 bad(
-                    !cat && !only(&t.then, |m| matches!(m, Modifier::Output { res: None, .. })),
-                    "a building that meets something gets `modify output`",
+                    matches!(t.meet, Meet::Cat(_)),
+                    "a row reading a category has nothing to give",
                 );
                 bad(
-                    cat && !only(&t.then, |m| matches!(m, Modifier::Trust { .. })),
-                    "a row reading a category gets `modify trust`",
+                    !only(&t.then, |m| matches!(m, Modifier::Output { res: None, .. })),
+                    "a building that meets something gets `modify output`",
                 );
                 bad(
                     t.by_level && tile,
@@ -2166,14 +2122,10 @@ impl ReactionDef {
             ReactionRow::District(p) => {
                 bad(p.then.is_empty(), "a district row does something");
                 bad(
-                    p.then.iter().any(|o| {
-                        !matches!(
-                            o,
-                            sentence::Outcome::Modify(Modifier::Output { .. })
-                                | sentence::Outcome::Switch(sentence::Switch::Cohabit)
-                        )
-                    }),
-                    "a district row gives `modify output` or `switch cohabit`",
+                    p.then
+                        .iter()
+                        .any(|o| !matches!(o, sentence::Outcome::Modify(Modifier::Output { .. }))),
+                    "a district row gives `modify output`",
                 );
             }
             ReactionRow::Stacked(p) => {
@@ -2183,12 +2135,10 @@ impl ReactionDef {
                     !only(&p.then, |m| {
                         matches!(
                             m,
-                            Modifier::Output { res: None, .. }
-                                | Modifier::Trust { .. }
-                                | Modifier::Militia { .. }
+                            Modifier::Output { res: None, .. } | Modifier::Militia { .. }
                         )
                     }),
-                    "a stack gives `modify` output, trust or militia",
+                    "a stack gives `modify` output or militia",
                 );
             }
         }
@@ -2333,7 +2283,6 @@ pub struct Content {
     pub kins: Vec<KinDef>,
     pub modifiers: Vec<ModifierDef>,
     pub specials: Vec<SpecialDef>,
-    pub policies: Vec<PolicyDef>,
     pub equipment: Vec<EquipDef>,
     pub rules: Vec<RuleDef>,
     /// 只由内容给出的地块标签（[`PlotMarkDef`]）。
@@ -2421,9 +2370,6 @@ impl Content {
     /// A plot mark only content gives (`world.json` `plot_marks`), by id.
     pub fn plot_mark(&self, id: &str) -> Option<&PlotMarkDef> {
         self.plot_marks.iter().find(|m| m.id == id)
-    }
-    pub fn policy(&self, id: &str) -> Option<&PolicyDef> {
-        self.policies.iter().find(|p| p.id == id)
     }
     pub fn special(&self, id: &str) -> Option<&SpecialDef> {
         self.specials.iter().find(|s| s.id == id)
@@ -2811,13 +2757,7 @@ fn load() -> Content {
                     .iter()
                     .map(|x| ("equip", defs::of_equip(x, &reactive))),
             )
-            .chain(doctrines.iter().map(|x| ("doctrine", defs::of_doctrine(x))))
-            .chain(
-                world
-                    .policies
-                    .iter()
-                    .map(|x| ("policy", defs::of_policy(x))),
-            ),
+            .chain(doctrines.iter().map(|x| ("doctrine", defs::of_doctrine(x)))),
         &shared,
     );
     if let Some(o) = OVERLAY.get() {
@@ -2848,7 +2788,6 @@ fn load() -> Content {
         kins: world.kins,
         modifiers: world.modifiers,
         specials: world.specials,
-        policies: world.policies,
         equipment: world.equipment,
         rules: world.rules,
         plot_marks: world.plot_marks,
@@ -3075,10 +3014,6 @@ fn localize(c: &mut Content) {
         s.side = text("special", &s.id, "side");
         s.rule = text("special", &s.id, "rule");
         s.hint = text("special", &s.id, "hint");
-    }
-    for p in &mut c.policies {
-        p.name = text("policy", &p.id, "name");
-        p.desc = text("policy", &p.id, "desc");
     }
     for e in &mut c.equipment {
         if probe(&e.id) {
@@ -3617,11 +3552,6 @@ pub fn validate() -> Vec<String> {
                 .iter()
                 .flat_map(|x| x.defence.iter().map(move |e| (&x.id, e))),
         )
-        .chain(
-            c.policies
-                .iter()
-                .flat_map(|x| x.defence.iter().map(move |e| (&x.id, e))),
-        )
         .chain(c.battle_rows().map(|(r, s)| (&r.id, s)));
     for (id, s) in battle {
         // What did not fit is only known when something overflowed.
@@ -3920,7 +3850,6 @@ mod tests {
             .chain(std::iter::once(hooks::HOUSING))
             .chain(c.equipment.iter().map(|x| x.id.as_str()))
             .chain(c.doctrines.iter().map(|x| x.id.as_str()))
-            .chain(c.policies.iter().map(|x| x.id.as_str()))
             .collect();
         assert!(c.def_clashes.is_empty(), "{:?}", c.def_clashes);
         assert_eq!(ids.len(), c.defs.len());

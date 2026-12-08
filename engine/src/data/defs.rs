@@ -9,9 +9,7 @@
 //!
 //! 还没有读者的块（`mover`、`passable`、`scoring`）先是空的结构，不往里放没用到的东西。
 
-use super::{
-    BaseStats, DoctrineDef, EquipDef, FacilityDef, Gambit, PolicyDef, Resources, Row, Stat, Tag,
-};
+use super::{BaseStats, DoctrineDef, EquipDef, FacilityDef, Gambit, Resources, Row, Stat, Tag};
 use crate::kernel::entity::DefId;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -27,7 +25,6 @@ pub mod cat {
     pub const FACILITY: &str = "facility";
     pub const EQUIPMENT: &str = "equipment";
     pub const DOCTRINE: &str = "doctrine";
-    pub const POLICY: &str = "policy";
     pub const HOUSING: &str = "housing";
     /// 建筑槽（可放置的东西放进去的那个槽）。
     pub const BUILDING: &str = "building";
@@ -715,13 +712,6 @@ pub fn of_doctrine(x: &DoctrineDef) -> EntityDef {
         })
         .chain(x.gives.iter().cloned())
         .collect();
-    d
-}
-
-pub fn of_policy(p: &PolicyDef) -> EntityDef {
-    let mut d = EntityDef::new(&p.id, "", tags(&[cat::POLICY]));
-    d.gives = p.gives.clone();
-    d.fitting = Some(Fitting {});
     d
 }
 

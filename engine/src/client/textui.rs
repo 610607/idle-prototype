@@ -70,7 +70,6 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::MoveBuilding { .. }
         | Command::AutoLayout { .. }
         | Command::PinBuilding { .. }
-        | Command::SetPolicy { .. }
         | Command::SetFormal { .. }
         | Command::Research
         | Command::Reroll
@@ -192,10 +191,6 @@ pub fn samples() -> Vec<Command> {
             dial: Dial::Balance,
         },
         Command::Retire { op: 2 },
-        Command::SetPolicy {
-            district: 3,
-            policy: Some("night_watch".into()),
-        },
         Command::SetRule {
             rule: "auto_claim".into(),
             on: true,
@@ -2308,21 +2303,11 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
                 owned = d.owned,
                 total = d.total,
                 militia = d.militia,
-                trust = d.trust,
-                target = d.trust_target,
-                policy = d
-                    .policy
-                    .as_ref()
-                    .map(|p| {
-                        let name = content().policy(p).map_or(p.clone(), |x| x.name.clone());
-                        t!("cli.board.policy", p = name)
-                    })
-                    .unwrap_or_default()
-                    + &if d.formal {
-                        String::new()
-                    } else {
-                        t!("cli.board.side_street")
-                    }
+                side = if d.formal {
+                    String::new()
+                } else {
+                    t!("cli.board.side_street")
+                }
             ),
         );
         // 街区专精: per category, how many count and what the tier reached pays.
@@ -2334,7 +2319,6 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
                     "cli.board.specialty_pays",
                     tier = sp.tier,
                     output = sp.output_bp / 100,
-                    trust = sp.trust,
                     militia = sp.militia_pct
                 )
             };
@@ -2795,27 +2779,6 @@ fn info_text(e: &mut Engine) -> String {
             &mut o,
             t!("cli.info.color", n = k, name = x.name, rgb = x.rgb),
         );
-    }
-    if v.shows(System::Policy) {
-        line(&mut o, t!("cli.info.policies"));
-        for d in v.districts.iter().filter(|d| d.owned > 0) {
-            for p in &d.policy_options {
-                line(
-                    &mut o,
-                    t!(
-                        "cli.info.policy",
-                        district = d.r#ref.name,
-                        name = p.r#ref.name,
-                        desc = p.desc,
-                        reason = p
-                            .reason
-                            .as_ref()
-                            .map(|r| t!("cli.paren", x = r))
-                            .unwrap_or_default()
-                    ),
-                );
-            }
-        }
     }
     hq(&mut o, &v);
     library(&mut o, &v);
@@ -3664,29 +3627,6 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
     }
     if v.shows(System::Layout) {
         layout_items(e, &v, &mut m);
-    }
-    for d in v
-        .districts
-        .iter()
-        .filter(|d| d.policy_unlocked && d.policy_options.is_open())
-    {
-        for p in d.policy_options.iter().filter(|p| p.available) {
-            if d.policy.as_deref() == Some(p.id.as_str()) {
-                continue;
-            }
-            m.push(Item {
-                label: t!(
-                    "cli.menu.policy",
-                    district = d.r#ref.name,
-                    name = p.r#ref.name,
-                    desc = p.desc
-                ),
-                cmd: Command::SetPolicy {
-                    district: d.id,
-                    policy: Some(p.id.clone()),
-                },
-            });
-        }
     }
     // Heals: to full when the stock pays for it, else as far as it goes; the downed first.
     let mut hurt: Vec<&OpView> = v

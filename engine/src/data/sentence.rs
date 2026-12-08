@@ -763,8 +763,7 @@ mod tests {
             .chain(c.battle_rows().map(|(_, s)| s))
             .chain(c.traits.values().flat_map(|t| &t.effects))
             .chain(c.defs.values().flat_map(|d| d.given_passives()))
-            .chain(c.facilities.iter().flat_map(|f| &f.defence))
-            .chain(c.policies.iter().flat_map(|p| &p.defence));
+            .chain(c.facilities.iter().flat_map(|f| &f.defence));
         let mut n = 0;
         for s in all {
             let json = serde_json::to_string(s).unwrap();

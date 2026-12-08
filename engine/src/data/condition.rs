@@ -97,12 +97,8 @@ pub enum Qty {
     TilesClaimed,
     /// 这一轮路线到过的最深的环。
     MaxRing,
-    /// 有地的街区里最高的信任。
-    MaxTrust,
     /// 驻守着几个人。
     Garrisons,
-    /// 定了政策的街区数。
-    Policies,
     /// 组织的反应图鉴里记了几种反应。
     Codex,
     /// 组织的档案里存了几个人。
@@ -119,8 +115,6 @@ pub enum Qty {
     Formal,
     /// 有地的正式街区里，这一类建筑（`id`：设施的 `category`）到了第几档专精（取最高的）。
     Specialty,
-    /// 有地的正式街区里最高的信任（政策槽看它）。
-    FormalTrust,
     /// 占着的地上的建筑一共升过几级。
     Levels,
 }
@@ -181,16 +175,13 @@ impl Qty {
             | Qty::ReactionKinds
             | Qty::TilesClaimed
             | Qty::MaxRing
-            | Qty::MaxTrust
             | Qty::Garrisons
-            | Qty::Policies
             | Qty::Codex
             | Qty::Archived
             | Qty::Cycles
             | Qty::Active
             | Qty::Marching
             | Qty::Formal
-            | Qty::FormalTrust
             | Qty::Levels => (M, P::None, &[]),
         }
     }

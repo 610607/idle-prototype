@@ -14,7 +14,7 @@
   "event.claimed.rift": "{tile} 的裂隙已镇压",
   "event.claimed.special": "占领特殊格 {tile}",
   "event.claimed.city": "占领 {tile}",
-  "event.contiguous": "{district} 连片：产出 +{output}%，信任目标 +{trust}",
+  "event.contiguous": "{district} 连片：产出 +{output}%",
   "event.retired.left": "{name} 离队",
   "event.drop.salvaged": "重复的「{item}」已分解：零件 +{parts}",
   "event.drop.item": "获得「{item}」",

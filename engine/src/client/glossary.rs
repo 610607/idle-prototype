@@ -277,7 +277,7 @@ impl Glossary {
 }
 
 /// 界面上反复出现的用语（界面自己的词，不是内容）：id 和图标。
-const WORDS: [(&str, &str); 2] = [("trust", "trust"), ("med_line", "res-medicine")];
+const WORDS: [(&str, &str); 1] = [("med_line", "res-medicine")];
 
 pub(crate) fn at_id(at: Occasion) -> &'static str {
     match at {
@@ -329,14 +329,6 @@ fn signed_pct(bp: i64) -> String {
         format!("+{}", pct(bp))
     } else {
         format!("-{}", pct(-bp))
-    }
-}
-
-fn signed(n: i64) -> String {
-    if n >= 0 {
-        format!("+{n}")
-    } else {
-        n.to_string()
     }
 }
 
@@ -453,13 +445,9 @@ fn step_of(o: &Outcome, owner: Option<Tag>) -> String {
             ),
             None => t!("glossary.do.output", pct = signed_pct(*bp as i64)),
         },
-        Outcome::Modify(Modifier::Trust { n }) => {
-            t!("glossary.do.trust", n = signed(*n as i64))
-        }
         Outcome::Modify(Modifier::Militia { bp }) => {
             t!("glossary.do.militia", pct = signed_pct(*bp as i64))
         }
-        Outcome::Switch(crate::data::sentence::Switch::Cohabit) => t!("glossary.do.cohabit"),
         o => t!("glossary.do.other", verb = o.spec().name),
     }
 }
@@ -1131,17 +1119,7 @@ fn family_term(f: TagFamily) -> Term {
 
 /// 用语现在的数和说明。
 fn word_term(state: &GameState, id: &str, icon: &str) -> Term {
-    let b = balance();
     let (text, lines, see): (String, Vec<String>, Vec<&str>) = match id {
-        "trust" => (
-            t!(
-                "glossary.word.trust.text",
-                start = b.trust_start,
-                policy = crate::mech::economy::trust_policy(state)
-            ),
-            vec![],
-            vec!["at.stacked"],
-        ),
         "med_line" => {
             let m = &state.org.med_line;
             let mut lines = vec![t!(
@@ -1437,15 +1415,6 @@ fn more_terms(state: &GameState) -> Vec<Term> {
             .into_iter()
             .collect();
         v.push(t);
-    }
-    for x in &c.policies {
-        v.push(plain_term(
-            RefKind::Policy,
-            &x.id,
-            x.name.clone(),
-            "policy".into(),
-            x.desc.clone(),
-        ));
     }
     for x in &c.specials {
         let icon = c

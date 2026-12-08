@@ -1,7 +1,7 @@
 //! 固定地图（`maps.json`）铺成格子和街区；街区主色随机给（`paint`）。随机地图删了（#453）。
 
 use crate::data::board;
-use crate::data::{balance, content};
+use crate::data::content;
 use crate::kernel::entity::ContainerId;
 use crate::kernel::geom::Cell;
 use crate::kernel::rng::Rng;
@@ -139,7 +139,6 @@ pub fn open(
 /// Every tile on it carries its own 难度档 (`Tile::level`); the HQ is owned.
 pub fn fixed(map: &crate::data::maps::MapDef) -> GeneratedMap {
     use crate::data::maps::MapTerrain;
-    let b = balance();
     let mut tiles: Vec<Tile> = (0..board::tiles())
         .map(|_| blank_tile(Terrain::Barrier))
         .collect();
@@ -181,8 +180,6 @@ pub fn fixed(map: &crate::data::maps::MapDef) -> GeneratedMap {
                 id,
                 name: Text::item("names.district", d.name),
                 zone: ContainerId(u32::MAX),
-                trust: b.trust_start,
-                policy: None,
                 flavor: d.flavor.clone(),
                 contiguous: false,
                 ever_contiguous: false,

@@ -86,12 +86,6 @@ fn fire(state: &mut GameState, map: &MapDef, e: &ScriptEntry) {
     if let (Some(t), Some(f)) = (g.tile, &g.facility) {
         state.cycle.build(t, f);
     }
-    if g.trust != 0 {
-        if let Some(d) = g.tile.and_then(|t| state.cycle.district_of(t)) {
-            let dd = state.cycle.district_mut(d);
-            dd.trust = (dd.trust + g.trust).clamp(0, 100);
-        }
-    }
     for u in &g.unlock {
         crate::mech::unlocks::grant(state, u);
     }

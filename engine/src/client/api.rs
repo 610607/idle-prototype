@@ -430,12 +430,6 @@ impl Engine {
             Kind::Resource(r) => r.said(),
             Kind::Income(r) => t!("delta.income", res = r.said()),
             Kind::Power => t!("delta.power"),
-            Kind::TrustTarget(id, name) => {
-                t!(
-                    "delta.trust_target",
-                    district = RefKind::District.mark(id, &name.render())
-                )
-            }
             Kind::Roster => t!("delta.roster"),
         };
         let fmt = |v: &Value| match v {

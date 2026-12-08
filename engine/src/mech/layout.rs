@@ -4,7 +4,7 @@
 //! 的比例计分（`mech::score`）。
 
 use crate::data::board;
-use crate::data::{balance, content, hooks, FacilityKind, Resources};
+use crate::data::{content, hooks, Resources};
 use crate::kernel::geom::Cell;
 use crate::mech::state::{GameState, Terrain};
 use crate::mech::world;
@@ -378,8 +378,6 @@ pub fn build(state: &mut GameState, tile: Cell, facility: Option<&str>) -> ActRe
         return Err(t!("err.build_city_only"));
     }
     held(state, tile)?;
-    let was_housing = state.cycle.is_housing(tile);
-    let district = state.cycle.district_of(tile);
     match facility {
         None => {
             state.cycle.build(tile, hooks::HOUSING);
@@ -392,13 +390,6 @@ pub fn build(state: &mut GameState, tile: Cell, facility: Option<&str>) -> ActRe
             let price = crate::mech::cost::build_price(state, id).unwrap_or_default();
             crate::mech::cost::spend_with_shortfall(state, &price)?;
             state.cycle.build(tile, id);
-            // Turning homes into military posts costs goodwill right away.
-            if was_housing && f.kind == FacilityKind::Defense {
-                if let Some(d) = district {
-                    let dd = state.cycle.district_mut(d);
-                    dd.trust = (dd.trust - balance().trust_lost_military_build).max(0);
-                }
-            }
             if f.reveal > 0 {
                 world::reveal_frontier(&mut state.cycle);
             }

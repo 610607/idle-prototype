@@ -30,7 +30,7 @@ const rosterShown = (v: View) => v.operatives.length > 1 || !!v.inventory;
 const outShown = (v: View) => v.phase === 'active' && !!v.missions && shows(v, 'missions');
 const LOWER: { id: Lower; name: string; icon: string; shown: (v: View) => boolean }[] = [
   { id: 'build', name: t('app.tab.build'), icon: 'housing', shown: (v) => !!v.facilities },
-  { id: 'districts', name: t('app.tab.districts'), icon: 'trust', shown: (v) => v.districts.some((d) => d.owned) && (shows(v, 'policy') || shows(v, 'district') || !v.pace) },
+  { id: 'districts', name: t('app.tab.districts'), icon: 'trust', shown: (v) => v.districts.some((d) => d.owned) && (shows(v, 'district') || !v.pace) },
   { id: 'hq', name: t('app.tab.depts'), icon: 'org', shown: () => true },
   { id: 'research', name: t('app.tab.research'), icon: 'trait-book', shown: (v) => !!v.research },
   { id: 'out', name: t('app.tab.out'), icon: 'route', shown: outShown },
@@ -362,10 +362,6 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
 
   const badge = (x: NavId) => {
     // The map's pending work is the 该做的事 line itself: no badge on top of it.
-    if (x === 'districts') {
-      const n = view.districts.filter((d) => d.policy_unlocked && !d.policy).length;
-      return n ? <Badge tone="ink">{n}</Badge> : null;
-    }
     if (x === 'research') {
       const r = view.research;
       if (!r) return null;

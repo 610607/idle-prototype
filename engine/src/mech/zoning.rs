@@ -85,11 +85,7 @@ pub fn on_claim(state: &mut GameState, tile: Cell) {
 }
 
 fn set(state: &mut GameState, d: u16, formal: bool) {
-    let dd = state.cycle.district_mut(d);
-    dd.formal = formal;
-    if !formal {
-        dd.policy = None;
-    }
+    state.cycle.district_mut(d).formal = formal;
 }
 
 /// `Command::SetFormal`: 立区 / 撤区.

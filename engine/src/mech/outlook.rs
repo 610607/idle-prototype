@@ -2,7 +2,6 @@
 //! 量前后两份读数，逐项判断“变好还是变坏”。客户端只给每一项起名字、排数的格式。
 
 use crate::data::{Res, Resources};
-use crate::l10n::Text;
 use crate::mech::economy;
 use crate::mech::state::{GameState, Phase};
 use crate::mech::{commands, intent::Command};
@@ -16,12 +15,8 @@ pub struct Metrics {
     pub income: Vec<i64>,
     pub power: (i32, i32),
     pub claimable: usize,
-    pub trust_targets: Vec<TrustTarget>,
     pub roster: usize,
 }
-
-#[derive(Serialize, Clone, PartialEq)]
-pub struct TrustTarget(Text, i32, #[serde(skip)] u16);
 
 /// 局面的读数。
 pub fn metrics(state: &GameState) -> Metrics {
@@ -32,12 +27,6 @@ pub fn metrics(state: &GameState) -> Metrics {
         income: calc.income.iter().map(|v| v / 100).collect(),
         power: (calc.power_supply, calc.power_demand),
         claimable: crate::mech::world::claimable_tiles(state).len(),
-        trust_targets: calc
-            .districts
-            .iter()
-            .filter(|d| d.owned > 0)
-            .map(|d| TrustTarget(cy.district(d.id).name.clone(), d.trust_target, d.id))
-            .collect(),
         roster: cy.roster_size(),
     }
 }
@@ -50,8 +39,6 @@ pub enum Kind {
     /// 这种资源的每小时产出。
     Income(Res),
     Power,
-    /// 这个街区的信任目标。
-    TrustTarget(u16, Text),
     Roster,
 }
 
@@ -112,28 +99,6 @@ pub fn changes(a: &Metrics, b: &Metrics) -> Vec<Change> {
             better: (ok_b && !ok_a)
                 || (ok_a == ok_b && (b.power.0 - b.power.1) >= (a.power.0 - a.power.1)),
         });
-    }
-    for TrustTarget(name, ta, id) in &a.trust_targets {
-        if let Some(TrustTarget(_, tb, _)) = b.trust_targets.iter().find(|n| &n.0 == name) {
-            if ta != tb {
-                out.push(Change {
-                    kind: Kind::TrustTarget(*id, name.clone()),
-                    before: Value::Count(*ta as i64),
-                    after: Value::Count(*tb as i64),
-                    better: tb > ta,
-                });
-            }
-        }
-    }
-    for TrustTarget(name, tb, id) in &b.trust_targets {
-        if !a.trust_targets.iter().any(|n| &n.0 == name) {
-            out.push(Change {
-                kind: Kind::TrustTarget(*id, name.clone()),
-                before: Value::Absent,
-                after: Value::Count(*tb as i64),
-                better: true,
-            });
-        }
     }
     if a.roster != b.roster {
         out.push(Change {

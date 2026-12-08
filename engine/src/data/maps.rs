@@ -170,13 +170,6 @@ pub struct MapDef {
     /// 建筑升级 prices and gains on this map, in place of `balance.json`'s `building_upgrade`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub building_upgrade: Option<super::BuildingUpgrade>,
-    /// The policies a district on this map may choose from (empty: all of them).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub policies: Vec<String>,
-    /// The trust a formal district needs for a policy, in place of `balance.json`'s
-    /// `trust_policy`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub trust_policy: Option<i32>,
     /// 编排好的赠送和提示 (`mech::script`): each entry fires once, in this order, when its
     /// condition holds.
     #[serde(default)]
@@ -266,7 +259,7 @@ pub struct Goal {
 pub struct Gift {
     #[serde(default)]
     pub resources: super::Resources,
-    /// The tile `facility` stands on and whose district gets the `trust`.
+    /// The tile `facility` stands on.
     #[serde(
         default,
         deserialize_with = "tile_opt",
@@ -276,9 +269,6 @@ pub struct Gift {
     /// A building put on `tile`, ready (no cost).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub facility: Option<String>,
-    /// Trust the district of `tile` gains at once (it drifts back toward its target as usual).
-    #[serde(default)]
-    pub trust: i32,
     /// Unlock ids opened.
     #[serde(default)]
     pub unlock: Vec<String>,
@@ -514,9 +504,6 @@ impl MapDef {
                     errs.push(format!("{at}: tile {t} is not a city tile of the map"));
                 }
             }
-            if g.trust != 0 && g.tile.is_none() {
-                errs.push(format!("{at}: trust needs a tile (its district)"));
-            }
             for u in &g.unlock {
                 if c.unlocks.get(u).is_none() {
                     errs.push(format!("{at}: unknown unlock {u}"));
@@ -568,11 +555,6 @@ impl MapDef {
         if let Some(id) = &self.carry_tags {
             if !self.script.iter().any(|e| &e.id == id) {
                 errs.push(format!("{ctx}: carry_tags names unknown script entry {id}"));
-            }
-        }
-        for p in &self.policies {
-            if c.policy(p).is_none() {
-                errs.push(format!("{ctx}: unknown policy {p}"));
             }
         }
         for id in &self.reactions {

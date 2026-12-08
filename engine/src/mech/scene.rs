@@ -131,7 +131,6 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
         || !p.formal.is_empty()
         || !p.levels.is_empty()
         || !p.pins.is_empty()
-        || !p.policies.is_empty()
         || p.crew.is_some()
         || !p.recruits.is_empty()
         || !p.squads.is_empty()
@@ -287,12 +286,6 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
                 t!("err.layout_nothing", tile = board::label(i)),
             ));
         }
-    }
-    for (d, pol) in &p.policies {
-        if state.cycle.district_opt(*d).is_none() || content().policy(pol).is_none() {
-            return Err(t!("err.scene.unknown", field = "scene.policies", id = pol));
-        }
-        state.cycle.district_mut(*d).policy = Some(pol.clone());
     }
     // People.
     if let Some(crew) = &p.crew {

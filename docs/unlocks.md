@@ -53,7 +53,6 @@ R5 起开放条件是通用的条件式（`data::condition`，见 [design-v2-dec
 | `{"read": "stopped_at", "tile": "H7", "at_least": 1}` | 某支小队上一趟停在这一格前面（那一仗不是稳赢；跑一趟、循环都算） | 0/1 |
 | `{"count": "rearranged", "at_least": 1}`、`{"count": "auto_laid_out", "at_least": 1}` | 第三章加的两种玩家的事：挪或从库房摆出建筑（`move_building`、`place_building`）、自动摆放（`auto_layout`） | 几次/n |
 | `{"read": "specialty", "id": "medical", "at_least": 1}` | 自己有地的正式街区里，带这个归属类标签的建筑（`facilities.json` 的 `tags`，标签在 `tags.json`）到了第几档专精，取最高的（第三章加） | 最高的档/n |
-| `{"read": "formal_trust", "at_least": 50}` | 自己有地的正式街区里最高的信任（政策槽看它；第三章加） | 信任/n |
 | `{"read": "formal", "at_least": 1}`、`{"read": "levels", "at_least": 1}` | 有地的正式街区几个（设立街区）；占着的地上的建筑一共升过几级（第三章加；定政策、派驻扎用已有的 `policies`、`garrisons`） | 几个/n |
 
 写格子的地方（`tile`，以及编排里的 `tile`）可以写棋盘下标，也可以写格子的标签（`"H7"`：列字母、行号），读进来都是下标。进度：`at_least` 的读数和计数是“有几/要几”，`all` 是“成立了几项/一共几项”，别的是 0/1。
@@ -91,7 +90,6 @@ R5 起开放条件是通用的条件式（`data::condition`，见 [design-v2-dec
 | `codex` | 局面块“反应图鉴”（`codex`：研究块里的图鉴，研究还没开时只给已有条令和图鉴） | | 战斗里起过 1 次反应（第二章的第一次反应） |
 | `gambits` | 战术规则 | | never |
 | `industry` | 局面块“电力”（`power`） | 工坊、发电站、市场、训练场 | never |
-| `policy` | 政策（`set_policy`） | | never |
 | `district` | 街区的设立街区、撤区（`set_formal`）和划格（`zone`）；网页的街区页（2026-12-04 从 `policy` 拆出来：教学关第三章教设立街区、不教政策） | | never（第三章由编排 `workshop` 授予） |
 | `priority` | 岗位顺序 | | never |
 | `garrison` | 驻扎 | 哨所、路障、瞭望塔、路灯、接地网 | never |
