@@ -1176,7 +1176,7 @@ fn heard_of(sk: &Skirmish, k: usize, j: usize, tag: Tag) -> bool {
     })
 }
 
-/// 挨着的两组不敌对的人按 `town.json` 的互动表来一下（一对人挑第一条对得上的、这一趟还没发生过
+/// 挨着的两组不敌对的人按反应表里“挨着”的行来一下（一对人挑第一条对得上的、这一趟还没发生过
 /// 的；一边带 `a`、另一边带 `b`）：得到、去掉标签，被押走的离开这张图；记进 `chatter`。
 fn mingle(map: &SkirmishDef, sk: &mut Skirmish) {
     let rules = &content().town.mingle;
@@ -1210,7 +1210,7 @@ fn mingle(map: &SkirmishDef, sk: &mut Skirmish) {
                 continue;
             }
             let (tx, ty) = (tags_of(map, sk, x), tags_of(map, sk, y));
-            // 这一对人碰上的第一条：行是 `town.json` 的互动表，碰面的那一边只有 `y`；哪边带 `a`
+            // 这一对人碰上的第一条：行是反应表里“挨着”的行，碰面的那一边只有 `y`；哪边带 `a`
             // 由标签定，同一对人同一条只发生一次。
             let hit = {
                 let met = &sk.met;
@@ -1269,10 +1269,17 @@ fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize) {
     }
     sk.crew
         .status
+        .get_mut(Row(a as u32))
+        .retain(|t| !m.a_loses.contains(t));
+    sk.crew
+        .status
         .get_mut(Row(b as u32))
         .retain(|t| !m.b_loses.contains(t));
     sk.stir(a);
     sk.stir(b);
+    if m.a_leaves {
+        sk.kill(a);
+    }
     if m.b_leaves {
         sk.kill(b);
     }

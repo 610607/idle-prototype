@@ -448,10 +448,11 @@ impl Motive {
     ];
 }
 
-/// 镇上的规矩（`town.json`）：人和人碰上会怎样、店里卖什么收什么。
+/// 镇上的规矩（`town.json`）：店里卖什么收什么。人和人碰上会怎样写在反应表里（场合
+/// “挨着”，[`MetRow`]），载入时按表里的先后放进 `mingle`。
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct TownFile {
-    #[serde(default)]
+    #[serde(skip)]
     pub mingle: Vec<MingleDef>,
     /// 看不出来的标签（通缉……）：别人要先听说过（见闻）才按它找人、按它互动。
     #[serde(default)]
@@ -460,9 +461,8 @@ pub struct TownFile {
     pub shops: Vec<ShopDef>,
 }
 
-/// 两个不敌对的人挨上时的一种互动（按写的先后，一对人挑第一条对得上的；同一对、同一条一趟只发生
-/// 一次）：一边带 `a`、另一边带 `b`（标签含定义的、组上的和这一趟得到的）。文字在
-/// `locales` 的 `mingle.<id>.text`（`{a}`、`{b}` 是两个人）。
+/// 两个不敌对的人挨上时的一种互动，小地图读的样子（由反应表的 [`MetRow`] 来）：一边带 `a`、
+/// 另一边带 `b`（标签含定义的、组上的和这一趟得到的）。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MingleDef {
     pub id: String,
@@ -473,12 +473,85 @@ pub struct MingleDef {
     pub a_gets: Vec<Tag>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub b_gets: Vec<Tag>,
-    /// 带 `b` 的那边去掉的标签（这一趟得到的才去得掉）。
+    /// 去掉的标签（这一趟得到的才去得掉）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub a_loses: Vec<Tag>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub b_loses: Vec<Tag>,
-    /// 带 `b` 的那边离开这张图（被押走）。
+    /// 离开这张图（被押走）。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub a_leaves: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub b_leaves: bool,
+}
+
+/// 反应表里场合“挨着”的一行（#456 第 2 步）：两个不敌对的人挨上，一边带 `meet` 的第一个
+/// 标签（甲），另一边带第二个（乙），就照 `do` 做。一对人挑第一条对得上的，同一对、同一条一趟
+/// 只发生一次。文字在 `locales` 的 `mingle.<id>.text`（`{a}`、`{b}` 是甲、乙）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MetRow {
+    pub meet: [Tag; 2],
+    #[serde(rename = "do", default, skip_serializing_if = "Vec::is_empty")]
+    pub then: Vec<MetStep>,
+}
+
+/// “挨着”这一行做的一步。`who` 是甲（`a`）或乙（`b`）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "verb", rename_all = "snake_case")]
+pub enum MetStep {
+    /// 得到这些标签（这一趟里）。
+    Gain { who: MetWho, tags: Vec<Tag> },
+    /// 去掉这些标签（这一趟得到的才去得掉）。
+    Lose { who: MetWho, tags: Vec<Tag> },
+    /// 离开这张图（被押走）。
+    Leave { who: MetWho },
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MetWho {
+    A,
+    B,
+}
+
+impl MetRow {
+    /// 小地图读的样子。
+    pub fn to_mingle(&self, id: &str) -> MingleDef {
+        let mut m = MingleDef {
+            id: id.to_string(),
+            a: self.meet[0],
+            b: self.meet[1],
+            a_gets: vec![],
+            b_gets: vec![],
+            a_loses: vec![],
+            b_loses: vec![],
+            a_leaves: false,
+            b_leaves: false,
+        };
+        for s in &self.then {
+            match s {
+                MetStep::Gain {
+                    who: MetWho::A,
+                    tags,
+                } => m.a_gets.extend(tags),
+                MetStep::Gain {
+                    who: MetWho::B,
+                    tags,
+                } => m.b_gets.extend(tags),
+                MetStep::Lose {
+                    who: MetWho::A,
+                    tags,
+                } => m.a_loses.extend(tags),
+                MetStep::Lose {
+                    who: MetWho::B,
+                    tags,
+                } => m.b_loses.extend(tags),
+                MetStep::Leave { who: MetWho::A } => m.a_leaves = true,
+                MetStep::Leave { who: MetWho::B } => m.b_leaves = true,
+            }
+        }
+        m
+    }
 }
 
 /// 一家店：卖什么（资源 id，一件的价钱）、收什么（一件给多少）。

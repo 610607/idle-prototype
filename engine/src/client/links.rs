@@ -407,6 +407,7 @@ pub fn links(state: &GameState, k: &Known, r: &ReactionDef) -> Links {
             }],
         },
         ReactionRow::Stacked(p) => vec![tag_side(state, k, p.tag)],
+        ReactionRow::Met(m) => pair(m.meet[0], m.meet[1]),
         // 本街区：给全街区这个名字的。和某个标签同名的，就是带这个标签的建筑；否则是给它的政策
         // （哪个街区定了它，它就在）。
         ReactionRow::District(p) => match Tag::named(&p.tag) {
