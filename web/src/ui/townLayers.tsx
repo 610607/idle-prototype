@@ -24,18 +24,61 @@ const OBJECTS = catalog.objects as unknown as Record<string, { cells: number; fa
 export const isoXY = (x: number, y: number): [number, number] => [(x - y) * SX, (x + y) * SY];
 
 /** 一张图放在格心 (cx, cy)：按锚点摆。 */
-function Img({ id, cx, cy, spot = CELL, dim, dusk }: { id: string; cx: number; cy: number; spot?: Spot; dim?: number; dusk?: boolean }) {
+type Anim = { frames: Record<string, string[]>; kind: Record<string, string>; ms: Record<string, number>; smoke?: { frames: string[]; ms: number; at: Record<string, number[]> } & Spot };
+const ANIM = (catalog as unknown as { anim?: Anim }).anim;
+/** 两帧的东西（美术 #532）：第二帧的图和换帧间隔；没有就是 null。 */
+function framesOf(id: string, dusk?: boolean): { f2: string; ms: number } | null {
+  const fr = ANIM?.frames[id];
+  const ms = ANIM?.ms[ANIM.kind[id] ?? ''];
+  const f2 = fr?.[1] && artAt(fr[1], dusk);
+  return f2 && ms ? { f2, ms } : null;
+}
+/** 一张图（两帧的东西叠第二帧、按 CSS 来回换，`phase` 错开相位）。 */
+function Frames({ id, x, y, w, h, dusk, phase, style }: { id: string; x: number; y: number; w: number; h: number; dusk?: boolean; phase: number; style?: React.CSSProperties }) {
   const url = artAt(id, dusk);
   if (!url) return null;
+  const an = framesOf(id, dusk);
+  if (!an) return <image href={url} x={x} y={y} width={w} height={h} style={style} />;
+  const anim = { animationDuration: `${an.ms * 2}ms`, animationDelay: `-${Math.round(phase * an.ms * 2)}ms` };
   return (
-    <image
-      href={url}
+    <>
+      <image className="sk-f1" href={url} x={x} y={y} width={w} height={h} style={{ ...style, ...anim }} />
+      <image className="sk-f2" href={an.f2} x={x} y={y} width={w} height={h} style={{ ...style, ...anim }} />
+    </>
+  );
+}
+
+function Img({ id, cx, cy, spot = CELL, dim, dusk }: { id: string; cx: number; cy: number; spot?: Spot; dim?: number; dusk?: boolean }) {
+  return (
+    <Frames
+      id={id}
       x={Math.round(cx - spot.anchor[0]!)}
       y={Math.round(cy - spot.anchor[1]!)}
-      width={spot.size[0]}
-      height={spot.size[1]}
+      w={spot.size[0]!}
+      h={spot.size[1]!}
+      dusk={dusk}
+      phase={hash01(Math.round(cx), Math.round(cy))}
       style={dim ? { filter: `brightness(${1 - dim})` } : undefined}
     />
+  );
+}
+
+/** 炉子、壁炉冒的烟：贴在物件锚点加偏移处，四帧循环。 */
+function Smoke({ id, cx, cy }: { id: string; cx: number; cy: number }) {
+  const sm = ANIM?.smoke;
+  const at = sm?.at[id];
+  if (!sm || !at) return null;
+  const n = sm.frames.length;
+  const [x, y] = [Math.round(cx + at[0]! - sm.anchor[0]!), Math.round(cy + at[1]! - sm.anchor[1]!)];
+  return (
+    <g className="sk-smoke" pointerEvents="none">
+      {sm.frames.map((f, k) => {
+        const url = art(f);
+        return url ? (
+          <image key={f} href={url} x={x} y={y} width={sm.size[0]} height={sm.size[1]} style={{ animationDuration: `${sm.ms * n}ms`, animationDelay: `-${((n - k) % n) * sm.ms}ms` }} />
+        ) : null;
+      })}
+    </g>
   );
 }
 
@@ -63,7 +106,8 @@ export function fringesAt(ground: (x: number, y: number) => string | undefined, 
     const g = ground(gx, gy);
     const gr = g ? RANK[g]?.rank : undefined;
     if (!g || gr === undefined || gr <= r) return undefined;
-    return Object.keys(FRINGES).find((k) => FRINGES[k]!.from.includes(g));
+    // 水那格只叠水岸，别的格不叠水岸
+    return Object.keys(FRINGES).find((k) => (r === 0) === (k === 'bank') && FRINGES[k]!.from.includes(g));
   };
   const out: string[] = [];
   const sides: Record<string, string | undefined> = { n: kindOf(x, y - 1), s: kindOf(x, y + 1), w: kindOf(x - 1, y), e: kindOf(x + 1, y) };
@@ -175,9 +219,19 @@ export function townItems(sk: SkirmishView, low: number, paint: Paint = DAY): It
   }
   // 物件：at 是占的格里 x、y 最小那格；大件按 slices 切成竖条，每条跟着自己那格排（docs/map-layers.md）
   for (const p of placed(sk)) {
+    if (p.top) continue; // 跨街彩旗：等人画完整层画（townTop）
     const dusk = duskAt(paint, p.x, p.y);
     if (!p.slices) {
-      push(p.x, p.y, 2, `o${p.at[0]},${p.at[1]}`, <Img id={p.img} cx={p.cx} cy={p.cy} spot={p.spot} dusk={dusk} />);
+      push(
+        p.x,
+        p.y,
+        2,
+        `o${p.at[0]},${p.at[1]}`,
+        <>
+          <Img id={p.img} cx={p.cx} cy={p.cy} spot={p.spot} dusk={dusk} />
+          <Smoke id={p.img} cx={p.cx} cy={p.cy} />
+        </>,
+      );
       continue;
     }
     const url = artAt(p.img, dusk);
@@ -192,7 +246,7 @@ export function townItems(sk: SkirmishView, low: number, paint: Paint = DAY): It
         2,
         `o${p.at[0]},${p.at[1]}:${x0}`,
         <svg x={left + x0} y={top} width={x1 - x0} height={h} viewBox={`${x0} 0 ${x1 - x0} ${h}`} overflow="hidden">
-          <image href={url} x={0} y={0} width={w} height={h} />
+          <Frames id={p.img} x={0} y={0} w={w} h={h} dusk={dusk} phase={hash01(p.at[0], p.at[1])} />
         </svg>,
       );
     }
@@ -236,12 +290,12 @@ function objectsOf(sk: SkirmishView): NonNullable<SkirmishView['objects']> {
 }
 
 type Face = { img: string; size_cells?: number[]; origin?: number[]; slices?: [number, number, [number, number]][] } & Spot;
-type Placed = { img: string; cx: number; cy: number; spot: Spot; at: [number, number]; x: number; y: number; light?: string; slices?: Face['slices'] };
+type Placed = { img: string; cx: number; cy: number; spot: Spot; at: [number, number]; x: number; y: number; light?: string; slices?: Face['slices']; top?: boolean };
 /** 镇上摆的物件按画面摆好：按占几格挑摆法，图的锚点对着 at + origin（单位格），按靠前那格排。 */
 function placed(sk: SkirmishView): Placed[] {
   const out: Placed[] = [];
   for (const o of objectsOf(sk)) {
-    const def = OBJECTS[o.id] as unknown as { hug: boolean; light?: string; faces: Record<string, Face> } | undefined;
+    const def = OBJECTS[o.id] as unknown as { hug: boolean; light?: string; layer?: string; faces: Record<string, Face> } | undefined;
     if (!def) continue;
     const size = o.size ?? [1, 1];
     const faces = Object.entries(def.faces);
@@ -260,6 +314,7 @@ function placed(sk: SkirmishView): Placed[] {
       y: o.at[1] + size[1] - 1,
       light: def.light,
       slices: face.slices,
+      top: def.layer === 'top',
     });
   }
   return out;
@@ -285,7 +340,7 @@ const MOUNT_LIGHT = catalog.mounts as unknown as Record<string, { light?: string
 const REACH: Record<string, number> = { s: 0, m: 1, l: 2 };
 
 /** 傍晚和夜里的光：发光的物件、挂件贴光圈，亮窗贴窗光；`lit` 是光圈照到的格（这些格的东西照旧用白天的图）。 */
-export function townLights(sk: SkirmishView): { node: ReactNode; lit: Set<string> } {
+export function townLights(sk: SkirmishView, home?: Set<number>): { node: ReactNode; lit: Set<string> } {
   const lit = new Set<string>();
   const pools: { x: number; y: number; size: string; cx: number; cy: number }[] = [];
   for (const p of placed(sk)) if (p.light) pools.push({ x: p.x, y: p.y, size: p.light, cx: p.cx, cy: p.cy });
@@ -295,6 +350,10 @@ export function townLights(sk: SkirmishView): { node: ReactNode; lit: Set<string
     const [x, y] = m.side === 'n' ? [m.at[0], m.at[1]] : [m.at[0], m.at[1]];
     const [cx, cy] = isoXY(x, y);
     pools.push({ x, y, size, cx, cy });
+  }
+  for (const l of sk.lights ?? []) {
+    const [cx, cy] = isoXY(l.at[0], l.at[1]);
+    pools.push({ x: l.at[0], y: l.at[1], size: l.size, cx, cy });
   }
   for (const p of pools) {
     const r = REACH[p.size] ?? 0;
@@ -309,6 +368,14 @@ export function townLights(sk: SkirmishView): { node: ReactNode; lit: Set<string
   pools.forEach((p, i) => put('p' + i, LIGHTS.pool[p.size], p.cx, p.cy));
   for (const e of sk.edges ?? []) {
     if (e.kind !== 'win' && e.kind !== 'flower') continue;
+    // 窗只在屋里有人时亮：这条边两边哪格是屋里就看哪间
+    if (home) {
+      const [x, y] = e.at;
+      const [ix, iy] = e.side === 'n' ? [x, y - 1] : [x - 1, y];
+      const r = (cx: number, cy: number) => (cx >= 0 && cy >= 0 && cx < sk.w && cy < sk.h ? (sk.room?.[cy * sk.w + cx] ?? 0) : 0);
+      const room = r(x, y) || r(ix, iy);
+      if (!room || !home.has(room)) continue;
+    }
     const [cx, cy] = isoXY(e.at[0], e.at[1]);
     put(`w${e.at[0]},${e.at[1]},${e.side}`, LIGHTS.window[e.side], cx, cy);
   }
@@ -320,4 +387,77 @@ export function townLights(sk: SkirmishView): { node: ReactNode; lit: Set<string
     ),
     lit,
   };
+}
+
+/** 物件那一趟之后整层画的（跨街彩旗，素材目录 `layer: top`）。 */
+export function TownTop({ sk, paint = DAY }: { sk: SkirmishView; paint?: Paint }) {
+  return (
+    <g pointerEvents="none">
+      {placed(sk)
+        .filter((p) => p.top)
+        .map((p) => (
+          <Img key={`${p.at[0]},${p.at[1]}`} id={p.img} cx={p.cx} cy={p.cy} spot={p.spot} dusk={duskAt(paint, p.x, p.y)} />
+        ))}
+    </g>
+  );
+}
+
+type Overlay = { nine?: Record<string, string>; one?: string };
+const OVERLAYS = (catalog as unknown as { overlays?: Record<string, Overlay> }).overlays ?? {};
+const SCATTER = (catalog as unknown as { scatter?: Record<string, { per_cell: number; pick: string[] }> }).scatter ?? {};
+const DECO = (catalog as unknown as { deco?: Record<string, { variants: string[] }> }).deco ?? {};
+
+/**
+ * 铺面和散布小物（美术 #531）：地毯按九宫格拼、门垫单张；屋外地面按 (seed, x, y) 散列撒小物
+ * （有物件、clear 里的格不撒），加手摆的。画在地面和毛边之后、影子和光之前。
+ */
+export function TownGround({ sk, paint = DAY }: { sk: SkirmishView; paint?: Paint }) {
+  const out: ReactNode[] = [];
+  for (const o of sk.overlays ?? []) {
+    const def = OVERLAYS[o.id];
+    if (!def) continue;
+    if (o.at && def.one) {
+      const [cx, cy] = isoXY(o.at[0], o.at[1]);
+      out.push(<Img key={`m${o.at}`} id={def.one} cx={cx} cy={cy} dusk={duskAt(paint, o.at[0], o.at[1])} />);
+    }
+    if (o.rect && def.nine) {
+      const [x0, y0, w, h] = o.rect;
+      for (let y = y0; y < y0 + h; y++)
+        for (let x = x0; x < x0 + w; x++) {
+          const v = y === y0 ? 'n' : y === y0 + h - 1 ? 's' : '';
+          const u = x === x0 ? 'w' : x === x0 + w - 1 ? 'e' : '';
+          const piece = def.nine[v + u] ?? def.nine[v] ?? def.nine[u] ?? def.nine.c;
+          const [cx, cy] = isoXY(x, y);
+          if (piece) out.push(<Img key={`r${x},${y}`} id={piece} cx={cx} cy={cy} dusk={duskAt(paint, x, y)} />);
+        }
+    }
+  }
+  const sc = sk.scatter;
+  if (sc) {
+    const taken = new Set(placed(sk).flatMap((p) => [`${p.at[0]},${p.at[1]}`, `${p.x},${p.y}`]));
+    for (const c of sc.clear ?? []) taken.add(`${c[0]},${c[1]}`);
+    for (const e of sk.entrances) taken.add(`${e.cell % sk.w},${Math.floor(e.cell / sk.w)}`);
+    const put = (key: string, id: string, x: number, y: number, off: number[]) => {
+      const [cx, cy] = isoXY(x, y);
+      out.push(<Img key={key} id={id} cx={cx + ((off[0]! - off[1]!) * SX) / 8} cy={cy + ((off[0]! + off[1]!) * SY) / 8} dusk={duskAt(paint, x, y)} />);
+    };
+    if (sc.auto)
+      for (let y = 0; y < sk.h; y++)
+        for (let x = 0; x < sk.w; x++) {
+          const c = y * sk.w + x;
+          if (sk.room?.[c] || taken.has(`${x},${y}`)) continue;
+          const def = SCATTER[sk.floor?.[c] ?? ''];
+          if (!def || hash01(x * 31 + sc.seed, y * 17 - sc.seed) >= def.per_cell) continue;
+          const n = hash01(x + sc.seed * 3, y * 7) < 0.3 ? 2 : 1;
+          for (let k = 0; k < n; k++) {
+            const h = (i: number) => hash01(x * 13 + k * 101 + i * 7 + sc.seed, y * 29 + i);
+            const kind = def.pick[Math.floor(h(1) * def.pick.length)]!;
+            const vs = DECO[kind]?.variants ?? [];
+            const id = vs[Math.floor(h(2) * vs.length)];
+            if (id) put(`d${x},${y},${k}`, id, x, y, [Math.round(h(3) * 6 - 3), Math.round(h(4) * 6 - 3)]);
+          }
+        }
+    for (const it of sc.items ?? []) put(`i${it.at}`, it.id, it.at[0], it.at[1], it.off ?? [0, 0]);
+  }
+  return <g pointerEvents="none">{out}</g>;
 }
