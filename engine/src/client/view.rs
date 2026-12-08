@@ -1957,13 +1957,13 @@ pub fn skirmish_view(
         .filter(|t| terrain.contains(&t.id.as_str()))
         .map(|t| SkirmishTerrain {
             id: &t.id,
-            both: t
-                .both
+            both: crate::mech::skirmish::terrain_gives(t)
+                .0
                 .iter()
                 .map(|&(tag, n)| (refs::tag(state, tag), n))
                 .collect(),
-            own: t
-                .own
+            own: crate::mech::skirmish::terrain_gives(t)
+                .1
                 .iter()
                 .map(|&(tag, n)| (refs::tag(state, tag), n))
                 .collect(),

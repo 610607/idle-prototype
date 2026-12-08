@@ -419,68 +419,116 @@ fn active(sk: &Skirmish, until: u32) -> bool {
     until == 0 || sk.steps <= until
 }
 
-/// 在 `ours` 这一格和 `theirs` 这一格之间开打时，地形给双方开场挂的标签（`terrains.json`，扔下的
-/// 毒雾也算）：两格上的地形的 `both` 双方都挂（同一种地形只算一次），站在上面的一方再挂它的 `own`。
-pub fn ground_tags(
-    map: &SkirmishDef,
-    sk: &Skirmish,
-    ours: Cell,
-    theirs: Cell,
-) -> (Vec<(Tag, i32)>, Vec<(Tag, i32)>) {
-    let a = terrain_at(map, sk, ours);
-    let b = terrain_at(map, sk, theirs);
-    let b2 = b.filter(|t| a.is_none_or(|a| a.id != t.id));
-    let both: Vec<(Tag, i32)> = a
-        .iter()
-        .chain(b2.iter())
-        .flat_map(|t| t.both.iter().copied())
-        .collect();
-    let mut ally = both.clone();
-    let mut enemy = both;
-    if let Some(t) = a {
-        ally.extend(t.own.iter().copied());
+/// 在这种地形上开打时（反应表“在这格开打”的行）：双方都挂的、站在上面的一方挂的标签。
+pub fn terrain_gives(t: &TerrainDef) -> (Vec<(Tag, i32)>, Vec<(Tag, i32)>) {
+    use crate::data::skirmish::GroundTo;
+    let (mut both, mut own) = (Vec::new(), Vec::new());
+    for r in content().reactions.iter() {
+        if let crate::data::ReactionRow::Ground(g) = &r.row {
+            if t.tags.iter().any(|(x, _)| *x == g.on) {
+                match g.to {
+                    GroundTo::Both => both.extend(g.give.iter().copied()),
+                    GroundTo::Here => own.extend(g.give.iter().copied()),
+                    GroundTo::Foe => {}
+                }
+            }
+        }
     }
-    if let Some(t) = b {
-        enemy.extend(t.own.iter().copied());
-    }
-    (ally, enemy)
+    (both, own)
 }
 
-/// 在 `ours` 和 `theirs` 之间开打时炸响的雷（扔下的雷在这一方站的格子上或挨着它）：每一方挂上
-/// 炸到它的雷的标签，炸了的雷从地上拿掉。
-fn mines(
+/// 在 `ours` 这一格和 `theirs` 这一格之间开打时双方开场挂的标签（反应表“在这格开打”的行，
+/// [`GroundRow`](crate::data::skirmish::GroundRow)）：先是两边站的格子的地面（扔下的毒雾也算），
+/// “双方”的行同一种地形只算一次；再是扔下的道具，先“只看敌方”的行、再“够得着哪方给哪方”的行，
+/// `spend` 的用了就从地上拿掉。
+pub fn ground_tags(
     map: &SkirmishDef,
     sk: &mut Skirmish,
     ours: Cell,
     theirs: Cell,
 ) -> (Vec<(Tag, i32)>, Vec<(Tag, i32)>) {
-    let g = map.grid();
-    let cn = content();
+    use crate::data::skirmish::{GroundRow, GroundTo};
+    let rows: Vec<&GroundRow> = content()
+        .reactions
+        .iter()
+        .filter_map(|r| match &r.row {
+            crate::data::ReactionRow::Ground(g) => Some(g),
+            _ => None,
+        })
+        .collect();
     let (mut ally, mut enemy) = (Vec::new(), Vec::new());
-    // 瞭望台：敌人在它附近开打，敌方挂上它的标签（一直在）。
-    for m in &sk.marks {
-        if let Some(KitUse::Watch { reach, tags }) = cn.kit(&m.item).and_then(|k| k.effect.as_ref())
-        {
-            if g.manhattan(m.cell, theirs) <= *reach {
-                enemy.extend(tags.iter().copied());
+    if rows.is_empty() {
+        return (ally, enemy);
+    }
+    let on = |t: Tag, to: GroundTo| rows.iter().filter(move |g| g.on == t && g.to == to);
+    // 两边站的格子的地面。
+    let a = terrain_at(map, sk, ours);
+    let b = terrain_at(map, sk, theirs);
+    let b2 = b.filter(|t| a.is_none_or(|a| a.id != t.id));
+    for t in a.iter().chain(b2.iter()).flat_map(|t| t.tags.iter()) {
+        for g in on(t.0, GroundTo::Both) {
+            ally.extend(g.give.iter().copied());
+            enemy.extend(g.give.iter().copied());
+        }
+    }
+    for (side, cell) in [(&mut ally, a), (&mut enemy, b)] {
+        for t in cell.iter().flat_map(|t| t.tags.iter()) {
+            for g in on(t.0, GroundTo::Here) {
+                side.extend(g.give.iter().copied());
             }
         }
     }
+    if let Some(t) = b {
+        for t in &t.tags {
+            for g in on(t.0, GroundTo::Foe) {
+                enemy.extend(g.give.iter().copied());
+            }
+        }
+    }
+    // 扔下的道具。
+    let grid = map.grid();
+    let cn = content();
+    let reach = |g: &GroundRow, n: i32| if g.by_count { n } else { g.near };
+    let puts = |m: &Dropped| cn.kit(&m.item).map_or(&[][..], |k| k.puts.as_slice());
+    for m in sk.marks.iter().filter(|m| active(sk, m.until)) {
+        for &(t, n) in puts(m) {
+            for g in on(t, GroundTo::Foe) {
+                if grid.manhattan(m.cell, theirs) <= reach(g, n) {
+                    enemy.extend(g.give.iter().copied());
+                }
+            }
+            for g in on(t, GroundTo::Both) {
+                if grid.manhattan(m.cell, ours) <= reach(g, n)
+                    || grid.manhattan(m.cell, theirs) <= reach(g, n)
+                {
+                    ally.extend(g.give.iter().copied());
+                    enemy.extend(g.give.iter().copied());
+                }
+            }
+        }
+    }
+    let steps = sk.steps;
     sk.marks.retain(|m| {
-        let Some(KitUse::Mine { tags }) = cn.kit(&m.item).and_then(|k| k.effect.as_ref()) else {
+        if !(m.until == 0 || steps <= m.until) {
             return true;
-        };
-        let (a, e) = (
-            g.manhattan(m.cell, ours) <= 1,
-            g.manhattan(m.cell, theirs) <= 1,
-        );
-        if a {
-            ally.extend(tags.iter().copied());
         }
-        if e {
-            enemy.extend(tags.iter().copied());
+        let mut spent = false;
+        for &(t, n) in puts(m) {
+            for g in on(t, GroundTo::Here) {
+                let (x, y) = (
+                    grid.manhattan(m.cell, ours) <= reach(g, n),
+                    grid.manhattan(m.cell, theirs) <= reach(g, n),
+                );
+                if x {
+                    ally.extend(g.give.iter().copied());
+                }
+                if y {
+                    enemy.extend(g.give.iter().copied());
+                }
+                spent |= g.spend && (x || y);
+            }
         }
-        !(a || e)
+        !spent
     });
     (ally, enemy)
 }
@@ -1022,9 +1070,6 @@ impl Walk<'_> {
             .and_then(|&k| group_at(self.map, sk, k as usize))
             .unwrap_or(at);
         let (ally, enemy) = ground_tags(self.map, sk, at, lead);
-        input.ally_tags.extend(ally);
-        input.enemy_tags.extend(enemy);
-        let (ally, enemy) = mines(self.map, sk, at, lead);
         input.ally_tags.extend(ally);
         input.enemy_tags.extend(enemy);
         // 隔着路开打：每一波还差几回合贴身（都挨着时不写，和以前逐字节一样）。
@@ -2046,11 +2091,8 @@ pub fn brawl(state: &GameState, map: &SkirmishDef, sk: &mut Skirmish, a: usize, 
     );
     input.scene.clear();
     input.ally_tags = input.enemy_tags.clone();
-    let (ally, enemy) = ground_tags(map, sk, sk.pos(a), sk.pos(b));
-    input.ally_tags.extend(ally);
-    input.enemy_tags.extend(enemy);
     let (pa, pb) = (sk.pos(a), sk.pos(b));
-    let (ally, enemy) = mines(map, sk, pa, pb);
+    let (ally, enemy) = ground_tags(map, sk, pa, pb);
     input.ally_tags.extend(ally);
     input.enemy_tags.extend(enemy);
     input.record = false;
@@ -2410,14 +2452,22 @@ fn wait_with(
         return Err(Refused::NotEntered);
     };
     sk.steps += 1;
-    // 挨着医疗帐篷待机：还站着的人各回几点生命。
+    // 待机行（`at: rest`）：附近有带某标签的东西，还站着的人各回几点生命，取最多的一行。
     let g = map.grid();
-    let mend: i32 = g
-        .neighbors(at)
-        .chain(std::iter::once(at))
-        .filter_map(|c| match camp_at(sk, c).and_then(|k| k.effect.as_ref()) {
-            Some(KitUse::Tent { hp }) => Some(*hp),
-            _ => None,
+    let mend: i32 = things(map, sk)
+        .flat_map(|(c, tags)| tags.iter().map(move |&(t, _)| (c, t)))
+        .flat_map(|(c, t)| {
+            content()
+                .reactions
+                .iter()
+                .filter_map(move |r| match &r.row {
+                    crate::data::ReactionRow::Rest(w)
+                        if w.on == t && g.manhattan(c, at) <= w.near =>
+                    {
+                        Some(w.mend)
+                    }
+                    _ => None,
+                })
         })
         .max()
         .unwrap_or(0);
@@ -2501,11 +2551,25 @@ pub fn use_kit_on(
         cell,
         until,
     });
-    // 闪光：在光里的组晃一回合（这一回合不动）。
-    if let Some(KitUse::Flash { reach }) = &def.effect {
-        for k in 0..n {
-            if sk.alive(k) && group_at(map, sk, k).is_some_and(|c| g.manhattan(c, cell) <= *reach) {
-                sk.crew.stun.set(Row(k as u32), Some(sk.steps));
+    // 放下行（`at: put`）：放下的东西带的标签，附近的组晃一回合（这一回合不动）。
+    for &(t, _) in &def.puts {
+        for r in &content().reactions {
+            let crate::data::ReactionRow::Put(p) = &r.row else {
+                continue;
+            };
+            if p.on != t {
+                continue;
+            }
+            match p.does {
+                crate::data::skirmish::PutDo::Daze => {
+                    for k in 0..n {
+                        if sk.alive(k)
+                            && group_at(map, sk, k).is_some_and(|c| g.manhattan(c, cell) <= p.near)
+                        {
+                            sk.crew.stun.set(Row(k as u32), Some(sk.steps));
+                        }
+                    }
+                }
             }
         }
     }
