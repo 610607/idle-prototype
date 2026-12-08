@@ -131,12 +131,18 @@ pub struct MarchSpec {
     pub slot: u16,
 }
 
-/// 场景最后出发做的任务（`Patch::mission`，#288）：带名单上第几个人（从 0 数），从第
+/// 场景最后出发做的任务（`Patch::mission`，#288）：`at` 是世界地图上的地点，第一支小队进去；
+/// 不写 `at` 是任务板的任务，带名单上第几个人（从 0 数）。从第
 /// `enter` 个入口进门（不写就不进），再按顺序走向这几组（小地图 `groups` 的编号）。
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MissionSpec {
+    /// 任务板的任务 id（旧做法）；写了 `at` 就不用写。
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub id: String,
+    /// 世界地图上的地点：第一支小队站到这一格，带着血瓶和道具进它的小地图（`missions::sweep`）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<TileRef>,
     #[serde(default)]
     pub people: Vec<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -406,32 +412,14 @@ impl SceneDef {
 /// （`tests/scenes.rs` 会查两边对得上）。
 const FILES: &[(&str, &str)] = &[
     (
-        "chapter2_reaction",
-        include_str!("../../scenes/chapter2_reaction.json"),
-    ),
-    (
-        "chapter3_eve",
-        include_str!("../../scenes/chapter3_eve.json"),
-    ),
-    (
-        "chapter4_heart",
-        include_str!("../../scenes/chapter4_heart.json"),
-    ),
-    (
         "collapse_eve",
         include_str!("../../scenes/collapse_eve.json"),
     ),
     ("field_door", include_str!("../../scenes/field_door.json")),
-    ("home_board", include_str!("../../scenes/home_board.json")),
-    (
-        "home_mission",
-        include_str!("../../scenes/home_mission.json"),
-    ),
     (
         "home_recruit",
         include_str!("../../scenes/home_recruit.json"),
     ),
-    ("home_start", include_str!("../../scenes/home_start.json")),
     (
         "low_medicine",
         include_str!("../../scenes/low_medicine.json"),

@@ -521,7 +521,7 @@ mod tests {
 
     #[test]
     fn session_digest_excludes_forecast_defence_fields() {
-        let mut e = idle_engine::client::api::Engine::scene("chapter3_eve", T0, "test").unwrap();
+        let mut e = idle_engine::client::api::Engine::scene("midgame", T0, "test").unwrap();
         let owned: Vec<_> = e
             .state
             .cycle

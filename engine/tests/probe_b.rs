@@ -228,7 +228,7 @@ fn a_long_absence_equals_second_by_second() {
 fn a_fixed_maps_timed_sentence_keeps_its_phase_through_a_pause() {
     let _ = data::overlay(include_str!("overlay/probe_b.json"));
     let start = first_beat() - 1;
-    let mut initial = Engine::new_map(3, start, "test", "home").unwrap();
+    let mut initial = Engine::new_map(3, start, "test", "world").unwrap();
     let map = content()
         .map(initial.state.cycle.map.as_deref().unwrap())
         .unwrap();

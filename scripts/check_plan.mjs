@@ -13,7 +13,7 @@
 // 输出第三行是引擎测试挑哪几块（见 testPlan），check.sh 按它跑。
 // 规则：下面 RULES 从上往下找第一条匹配的；一条都不匹配的文件按“重大改动”跑整套。拿不准的路径宁可归整套。
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, readFileSync, readdirSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 
 // 整套检查的全部步骤，顺序就是 check.sh 跑的顺序。art、pkg、whitespace 很快，每档都跑。
 const ALL = ['art', 'pkg', 'whitespace', 'docs', 'fmt', 'tests', 'evalkit', 'wasm', 'tsc', 'audit-coverage', 'audit'];
@@ -154,7 +154,8 @@ function testPlan(files) {
         if (fixedFiles.has(name) && (name === leaf || re.test(src))) picked.add(`test:${name}`);
       }
     } else if ((m = f.match(/^engine\/tests\/([^/]+)\.rs$/))) {
-      picked.add(`test:${m[1]}`);
+      // 删掉的测试文件没有可跑的
+      if (existsSync(f)) picked.add(`test:${m[1]}`);
     } else if (/^engine\//.test(f) || /^locales\//.test(f) || /^art\//.test(f)) {
       const rule = OTHER_TESTS.find(([re]) => re.test(f));
       if (!rule) return fixedPlan();

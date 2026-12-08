@@ -21,11 +21,11 @@ mkdirSync(out, { recursive: true });
 /** 截哪些：文件名 → 地址后面的参数。场景是 engine/scenes/ 里的调试场景。 */
 export const SHOTS = [
   ['start', '?nosave'],
-  ['home_start', '?scene=home_start'],
+  ['world_start', '?scene=world_start'],
   ['midgame', '?scene=midgame'],
   ['surge_eve', '?scene=surge_eve'],
   ['research_pick', '?scene=research_pick'],
-  ['chapter4_heart', '?scene=chapter4_heart'],
+  ['rescue_door', '?scene=rescue_door'],
 ];
 const CLOCK = new Date('2026-12-01T12:00:00Z');
 const STILL = '*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }';

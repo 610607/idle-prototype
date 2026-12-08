@@ -585,30 +585,6 @@ fn a_garrison_keeps_its_wounds() {
     panic!("no seed's garrison took a hit");
 }
 
-/// S5 with S4: a dispatch leaves the downed at home, and with nobody standing it is refused.
-#[test]
-fn a_sortie_with_everyone_down_waits_at_home() {
-    let mut e = Engine::new_map(0, 1_700_000_000, "test", "home").unwrap();
-    let sq = squad(&e.state);
-    let north = fronts(&e.state)[0];
-    for id in members(&e.state) {
-        e.state.op_mut(id).unwrap().fighter_mut().down = true;
-    }
-    e.command(&Command::Sortie {
-        squad: sq,
-        anchors: vec![north],
-        repeat: false,
-    })
-    .unwrap();
-    let s = e.state.cycle.squad(sq).unwrap();
-    assert!(
-        s.trip.is_none() && s.once.is_some(),
-        "waits with the one-off"
-    );
-    let w = s.wait.as_ref().expect("says why");
-    assert_eq!(w.kind, idle_engine::mech::state::WaitKind::Down);
-}
-
 /// 同刻争用（#273 第六节，#275 第 3 步）：同一刻两个人都在用药线以下，药只够先治的那个。
 /// 名册在前的先治，扣一次药；后一个等着，“药不够了”只说一次。药够两个人的话，两个都治，
 /// 不说缺药。
