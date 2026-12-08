@@ -31,12 +31,22 @@ pub struct Ref {
     /// 标签：族（牌子的颜色类别）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub family: Option<TagFamily>,
+    /// 标签：属于哪一组（`tags.json` 的 `parent`，如身份、心情、职业），网页按组分栏。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group: Option<TagGroup>,
     /// 格子：列、行（地图坐标，0 起）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub xy: Option<(i32, i32)>,
     /// 反应：场合。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub at: Option<Occasion>,
+}
+
+/// 标签所在的组：id（`fam_identity` 这样）和组名。
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct TagGroup {
+    pub id: String,
+    pub name: String,
 }
 
 impl Ref {
@@ -49,6 +59,7 @@ impl Ref {
             icon,
             open: kind.open(),
             family: None,
+            group: None,
             xy: None,
             at: None,
         }
@@ -114,6 +125,10 @@ fn find(state: Option<&GameState>, kind: RefKind, id: &str) -> Option<Ref> {
             };
             let mut r = Ref::bare(kind, id, name, t.def().icon.clone());
             r.family = Some(t.family());
+            r.group = t.parent().map(|g| TagGroup {
+                id: g.id().to_string(),
+                name: g.name(),
+            });
             r
         }
         RefKind::Reaction => {

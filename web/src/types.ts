@@ -35,6 +35,8 @@ export interface Ref {
   open: RefOpen;
   /** 标签：族（牌子的颜色类别）。 */
   family?: 'state' | 'reaction' | 'origin';
+  /** 标签所在的组（身份、心情、职业……），按组分栏显示。 */
+  group?: { id: string; name: string };
   /** 格子：列、行。 */
   xy?: [number, number];
   /** 反应：场合。 */

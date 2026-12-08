@@ -791,6 +791,8 @@
   "tag.fam_temper.desc": "性子。",
   "tag.fam_standing.name": "处境",
   "tag.fam_standing.desc": "眼下惹上的事。",
+  "tag.fam_mood.name": "心情",
+  "tag.fam_mood.desc": "一时的情绪，过一阵就消。",
   "tag.fam_identity.name": "身份",
   "tag.fam_identity.desc": "一个人是谁。别人可能认错。",
   "tag.fam_ground.name": "地面",
