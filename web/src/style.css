@@ -2253,6 +2253,27 @@ button.sk-slot { cursor: pointer; }
 .sk-acts > .btn { flex: 0 0 auto; width: auto; min-height: 36px; }
 .sk-acts .btn.sk-fight:not(.danger) { color: var(--seal); }
 .sk-fold { align-self: flex-start; }
+.sk-talkfx { opacity: 0; animation: sk-pop 0.24s ease-out forwards; pointer-events: none; }
+.sk-talkline { stroke: var(--hazard-lit); stroke-width: 1.2px; stroke-dasharray: 2 2; }
+.sk-bubble rect, .sk-bubble path { fill: var(--bone, #efe4cc); stroke: var(--hard); stroke-width: 1px; }
+.sk-bubble text { font: 900 11px var(--font-num); fill: var(--hard); text-anchor: middle; }
+@keyframes sk-pop { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .sk-talkfx { animation: none; opacity: 1; } }
+.sk-taggroups { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 8px; align-items: center; }
+.sk-taggroup { display: contents; }
+.sk-taggroup-name { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+/* 说话：操作条换成对话框，头像、名字牌、一句话，右下角小三角，点一下继续 */
+.actionbar.sk-talk { display: flex; align-items: flex-start; gap: 10px; width: 100%; text-align: left; cursor: pointer; font: inherit; color: var(--ink); }
+.sk-talk-face { flex: none; width: 48px; height: 48px; display: grid; place-items: center; background: var(--sunk); border: 2px solid var(--edge); }
+.sk-talk-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sk-talk-who { font-size: 13px; color: var(--ink-2); }
+.sk-talk-line { font-size: 16px; line-height: 1.45; }
+.sk-talk-res { font-size: 13px; color: var(--ink-2); }
+.sk-talk-next { align-self: flex-end; font-size: 11px; color: var(--ink-2); animation: sk-next 0.9s ease-in-out infinite alternate; }
+@keyframes sk-next { from { transform: translateY(0); } to { transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { .sk-talk-next { animation: none; } }
+.sk-step { flex: none; min-width: 2em; color: var(--ink-3); font: 700 11px var(--font-num); text-align: right; }
+.map-zoom .sk-wait { touch-action: none; user-select: none; }
 .sk-pulse { animation: sk-pulse 0.36s ease-out; }
 @keyframes sk-pulse { 0% { transform: scale(1.6); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .sk-pulse { animation: none; } }

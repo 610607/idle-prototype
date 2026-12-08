@@ -1132,7 +1132,9 @@ pub fn render(recipe: &Value, parts: &Parts, ramps: &Ramps) -> Result<Vec<Option
         .get(ink_name)
         .ok_or_else(|| format!("{id}: 色板里没有 {ink_name}"))?
         .cols[0];
+    // 外轮廓：默认墨线；sel 用相邻那块自己色阶的最暗级；none 不描（按格拼的墙，接缝处不出线）。
     let sel = recipe.get("outline").and_then(Value::as_str) == Some("sel");
+    let bare = recipe.get("outline").and_then(Value::as_str) == Some("none");
     let mood = Mood::of(recipe.get("mood").and_then(Value::as_str));
     let mut img = Vec::with_capacity(n_w * m_h);
     for j in 0..m_h as isize {
@@ -1148,7 +1150,7 @@ pub fn render(recipe: &Value, parts: &Parts, ramps: &Ramps) -> Result<Vec<Option
                 continue;
             }
             let nb: Vec<&Px> = NB.iter().filter_map(|&(a, b)| at(i + a, j + b)).collect();
-            if nb.is_empty() {
+            if nb.is_empty() || bare {
                 img.push(None);
             } else {
                 img.push(Some(match nb.iter().find(|q| ramps[q.ramp].glow) {

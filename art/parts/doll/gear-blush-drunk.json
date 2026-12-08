@@ -1,0 +1,38 @@
+{
+ "note": "醉红：两颊和鼻头通红。",
+ "shapes": [
+  {
+   "op": "paint",
+   "on": [
+    "4"
+   ],
+   "ellipsoid": [
+    6.0,
+    1.2,
+    9.6
+   ],
+   "r": [
+    2.4,
+    1.2,
+    3
+   ],
+   "mat": "signal-red",
+   "tone": 3,
+   "mirror": true
+  },
+  {
+   "op": "paint",
+   "on": [
+    "4"
+   ],
+   "sphere": [
+    0,
+    0.6,
+    11.2
+   ],
+   "r": 1.0,
+   "mat": "signal-red",
+   "tone": 3
+  }
+ ]
+}
