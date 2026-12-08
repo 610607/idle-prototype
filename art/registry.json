@@ -371,6 +371,8 @@
     {"id":"icon/tag-prop-glow","kind":"icon","status":"missing","spec":"16x16","wants":"道具性质“发光”的小图标","used_in":"小地图格子和道具的标签、术语表","source":"#483 格子和道具带标签"},
     {"id":"icon/tag-prop-miasma","kind":"icon","status":"missing","spec":"16x16","wants":"道具性质“冒毒”的小图标","used_in":"小地图格子和道具的标签、术语表","source":"#483 格子和道具带标签"},
     {"id":"icon/tag-prop-blocking","kind":"icon","status":"missing","spec":"16x16","wants":"道具性质“挡路”的小图标","used_in":"小地图格子和道具的标签、术语表","source":"#483 格子和道具带标签"},
+    {"id":"icon/tag-prop-explosive","kind":"icon","status":"missing","spec":"16x16","wants":"道具性质“炸药”的小图标","used_in":"小地图道具的标签、术语表","source":"#483 格子和道具带标签"},
+    {"id":"icon/tag-prop-sentry","kind":"icon","status":"missing","spec":"16x16","wants":"道具性质“盯梢”的小图标","used_in":"小地图道具的标签、术语表","source":"#483 格子和道具带标签"},
     {"id":"icon/tag-temper-gentle","kind":"icon","status":"missing","spec":"16x16","wants":"角色标签“温和”的小图标","used_in":"角色标签，术语表和小镇","source":"最小环第 4 步（小镇 NPC）"},
     {"id":"icon/tag-status-wanted","kind":"icon","status":"missing","spec":"16x16","wants":"角色标签“通缉”的小图标","used_in":"角色标签，术语表和小镇","source":"最小环第 4 步（小镇 NPC）"},
     {"id":"icon/tag-status-angry","kind":"icon","status":"missing","spec":"16x16","wants":"角色标签“气头上”的小图标","used_in":"角色标签，术语表和小镇","source":"最小环第 4 步（小镇 NPC）"},

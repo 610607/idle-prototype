@@ -1074,10 +1074,6 @@ export function kitText(k: SkirmishKit): string {
       return t('errands.kit.use.flash', { reach, r: u.reach, turns });
     case 'decoy':
       return t('errands.kit.use.decoy', { reach, turns });
-    case 'mine':
-      return t('errands.kit.use.mine', { reach, n: u.tags.reduce((a, [, n]) => a + n, 0) });
-    case 'watch':
-      return t('errands.kit.use.watch', { reach, r: u.reach, n: u.tags.reduce((a, [, n]) => a + n, 0) });
     case 'tent':
       return t('errands.kit.use.tent', { reach, hp: u.hp });
     default: {

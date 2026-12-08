@@ -677,20 +677,25 @@ fn terrain_puts_start_tags_on_who_stands_there() {
     let g = m.grid();
     let s = game(1);
     let (tile, _) = wild(&s);
-    let sk0 = Skirmish::new(&s, &m, Site::Tile(tile), &[]);
+    let mut sk0 = Skirmish::new(&s, &m, Site::Tile(tile), &[]);
     let at = |x| g.idx(x, 0).unwrap();
+    let (water, ruins, poison) = (
+        skirmish::terrain_gives(&water),
+        skirmish::terrain_gives(&ruins),
+        skirmish::terrain_gives(&poison),
+    );
     // 两格都是积水：只挂一次。
-    let (a, e) = skirmish::ground_tags(&m, &sk0, at(1), at(2));
-    assert_eq!(a, water.both);
-    assert_eq!(e, water.both);
+    let (a, e) = skirmish::ground_tags(&m, &mut sk0, at(1), at(2));
+    assert_eq!(a, water.0);
+    assert_eq!(e, water.0);
     // 我方站废墟、敌人站毒雾：毒雾双方挂，废墟只给我方。
-    let (a, e) = skirmish::ground_tags(&m, &sk0, at(3), at(4));
-    let mut want_a = poison.both.clone();
-    want_a.extend(ruins.own.iter().copied());
+    let (a, e) = skirmish::ground_tags(&m, &mut sk0, at(3), at(4));
+    let mut want_a = poison.0.clone();
+    want_a.extend(ruins.1.iter().copied());
     assert_eq!(a, want_a);
-    assert_eq!(e, poison.both);
+    assert_eq!(e, poison.0);
     // 空地上什么也没有。
-    let (a, e) = skirmish::ground_tags(&m, &sk0, at(5), at(5));
+    let (a, e) = skirmish::ground_tags(&m, &mut sk0, at(5), at(5));
     assert!(a.is_empty() && e.is_empty());
 }
 

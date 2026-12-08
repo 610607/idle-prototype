@@ -1250,8 +1250,6 @@ export interface SkirmishKit {
     | { t: 'heal'; hp: number }
     | { t: 'flash'; reach: number }
     | { t: 'decoy' }
-    | { t: 'mine'; tags: [string, number][] }
-    | { t: 'watch'; reach: number; tags: [string, number][] }
     | { t: 'tent'; hp: number };
 }
 

@@ -2,10 +2,10 @@
   { "id": "bandage", "cost": { "medicine": 4 }, "use": { "t": "heal", "hp": 25 } },
   { "id": "flashbang", "cost": { "parts": 3 }, "reach": 4, "turns": 3, "puts": [["glow", 2]], "use": { "t": "flash", "reach": 2 } },
   { "id": "decoy", "cost": { "scrap": 12 }, "reach": 5, "turns": 3, "use": { "t": "decoy" } },
-  { "id": "mine", "cost": { "parts": 4 }, "reach": 1, "use": { "t": "mine", "tags": [["shock", 2]] } },
+  { "id": "mine", "cost": { "parts": 4 }, "reach": 1, "puts": [["explosive", 1]] },
   { "id": "poison", "cost": { "medicine": 3, "parts": 1 }, "reach": 4, "turns": 3, "puts": [["miasma", 1]] },
   { "id": "barricade", "cost": { "scrap": 10 }, "reach": 1, "camp": true, "puts": [["blocking", 1]] },
   { "id": "campfire", "cost": { "scrap": 6 }, "reach": 1, "camp": true, "puts": [["glow", 2]] },
-  { "id": "lookout", "cost": { "scrap": 12, "parts": 2 }, "reach": 1, "camp": true, "use": { "t": "watch", "reach": 3, "tags": [["mark", 1]] } },
+  { "id": "lookout", "cost": { "scrap": 12, "parts": 2 }, "reach": 1, "camp": true, "puts": [["sentry", 3]] },
   { "id": "tent", "cost": { "scrap": 6, "medicine": 6 }, "reach": 1, "camp": true, "use": { "t": "tent", "hp": 15 } }
 ]

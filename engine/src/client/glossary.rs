@@ -170,7 +170,7 @@ fn hits_of(state: &GameState, r: &ReactionDef) -> u32 {
         Occasion::Pass | Occasion::Defend => cy.rows_hit.get(&r.id).copied().unwrap_or(0),
         Occasion::Tile | Occasion::Adjacent => city_hits(state).get(&r.id).copied().unwrap_or(0),
         // 小地图上的事记在小地图的聊天里，不计数。
-        Occasion::Met | Occasion::Doubt => 0,
+        Occasion::Met | Occasion::Doubt | Occasion::Ground => 0,
     }
 }
 
@@ -276,6 +276,7 @@ pub(crate) fn at_id(at: Occasion) -> &'static str {
         Occasion::Defend => "defend",
         Occasion::Met => "met",
         Occasion::Doubt => "doubt",
+        Occasion::Ground => "ground",
     }
 }
 
@@ -672,6 +673,36 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
                 met_effects(m),
             )
         }
+        ReactionRow::Ground(g) => {
+            let gives = g
+                .give
+                .iter()
+                .map(|&(t, n)| t!("glossary.do.ground_give", tag = t.said(), n = n))
+                .collect::<Vec<_>>()
+                .join("、");
+            let to = match g.to {
+                crate::data::skirmish::GroundTo::Here => "here",
+                crate::data::skirmish::GroundTo::Both => "both",
+                crate::data::skirmish::GroundTo::Foe => "foe",
+            };
+            let near = if g.by_count {
+                t!("glossary.when.ground_count")
+            } else if g.near > 0 {
+                t!("glossary.when.ground_near", n = g.near)
+            } else {
+                t!("glossary.when.ground_on")
+            };
+            let mut does = vec![t!(&format!("glossary.do.ground_{to}"), tags = gives)];
+            if g.spend {
+                does.push(t!("glossary.do.ground_spend"));
+            }
+            (
+                "ground",
+                vec![g.on],
+                t!("glossary.when.ground", tag = g.on.said(), near = near),
+                does,
+            )
+        }
         ReactionRow::Doubt(d) => (
             "doubt",
             vec![d.who],
@@ -856,6 +887,7 @@ pub(crate) fn mentions(r: &ReactionDef, tag: Tag) -> bool {
                 })
         }
         ReactionRow::Doubt(d) => d.who == tag,
+        ReactionRow::Ground(g) => g.on == tag || g.give.iter().any(|(t, _)| *t == tag),
     }
 }
 
