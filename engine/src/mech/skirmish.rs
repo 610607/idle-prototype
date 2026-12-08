@@ -23,7 +23,9 @@
 use crate::data::grammar::claim::Term;
 use crate::data::grammar::sides::Stance;
 use crate::data::hooks;
-use crate::data::skirmish::{Act, Ground, KitDef, KitUse, Mod, Motive, SkirmishDef, TerrainDef};
+use crate::data::skirmish::{
+    Act, Ground, KitDef, KitUse, MetWho, Mod, Motive, SkirmishDef, TerrainDef,
+};
 use crate::data::vocab::{Pred, Role, Statement};
 use crate::data::Tag;
 use crate::data::{balance, content};
@@ -109,6 +111,7 @@ impl Skirmish {
             met: Default::default(),
             chatter: Vec::new(),
             gave: Vec::new(),
+            timers: Default::default(),
             claims: Default::default(),
             shells: Vec::new(),
         };
@@ -1455,6 +1458,7 @@ fn mingle(map: &SkirmishDef, sk: &mut Skirmish) {
     if rules.is_empty() {
         return;
     }
+    tick_timers(map, sk);
     let n = map.groups.len();
     let g = map.grid();
     // 只看至少一边变了的那几对：两边都没变的，结果和上次看它时一样（没碰上新的，也没有新事可说）。
@@ -1500,7 +1504,27 @@ fn mingle(map: &SkirmishDef, sk: &mut Skirmish) {
                             return None;
                         };
                         let key = (pair.0 as u16, pair.1 as u16);
-                        (met.count(key, r as u16, ()) == 0).then_some(pair)
+                        let (ta, tb) = if pair.0 == x { (&tx, &ty) } else { (&ty, &tx) };
+                        if !m.when.iter().all(|c| {
+                            let tags = match c.who {
+                                MetWho::A => ta,
+                                MetWho::B => tb,
+                            };
+                            c.has.iter().all(|t| tags.contains(t))
+                                && !c.lacks.iter().any(|t| tags.contains(t))
+                        }) {
+                            return None;
+                        }
+                        let fresh = if m.cd == 0 {
+                            met.count(key, r as u16, ()) == 0
+                        } else {
+                            sk.timers
+                                .last
+                                .iter()
+                                .find(|l| (l.0, l.1, l.2) == (key.0, key.1, r as u16))
+                                .is_none_or(|l| sk.steps >= l.3 + m.cd)
+                        };
+                        fresh.then_some(pair)
                     },
                 );
                 let first = react::read(&scene, x, react::Count::First)
@@ -1606,6 +1630,39 @@ fn has(who: usize, tag: Tag) -> Statement {
         .with(Role::O, Term::Sign(tag))
 }
 
+/// 到点的事：到期的标签去掉（这一趟得到的）、押走的人到期回到原处（原处有人就等下一步）。
+fn tick_timers(map: &SkirmishDef, sk: &mut Skirmish) {
+    let now = sk.steps;
+    let due: Vec<(u16, Tag)> = sk
+        .timers
+        .until
+        .iter()
+        .filter(|u| u.2 <= now)
+        .map(|u| (u.0, u.1))
+        .collect();
+    sk.timers.until.retain(|u| u.2 > now);
+    for (k, t) in due {
+        sk.crew.status.get_mut(Row(k as u32)).retain(|x| *x != t);
+        sk.gave.retain(|&(g, x, _)| !(g == k && x == t));
+        sk.stir(k as usize);
+    }
+    let n = map.groups.len();
+    let mut keep = Vec::new();
+    for (k, at) in std::mem::take(&mut sk.timers.back) {
+        let Some(home) = map.cell(k as usize) else {
+            continue;
+        };
+        let taken = (0..n).any(|j| sk.alive(j) && sk.pos(j) == home) || sk.at == Some(home);
+        if at > now || taken {
+            keep.push((k, at));
+            continue;
+        }
+        sk.crew.alive.set(Row(k as u32), true);
+        sk.set_pos(k as usize, home);
+    }
+    sk.timers.back = keep;
+}
+
 /// 反应表“挨着”的第 `r` 行在带 `a` 的组和带 `b` 的组之间发生：改标签、押走，记进 `chatter`；
 /// 两个当事人和离得近的人（`lore_sight`，含小队）都看见了，各记下这件事说明的几句话（谁有了、
 /// 没了哪个标签，谁被押走了）。
@@ -1624,10 +1681,27 @@ fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize) {
         .map(|&(_, _, i)| i)
         .max();
     let me = sk.chatter.len() as u32;
-    for (who, gets) in [(a, &m.a_gets), (b, &m.b_gets)] {
+    let now = sk.steps;
+    for (who, gets, lasts) in [(a, &m.a_gets, m.a_for), (b, &m.b_gets, m.b_for)] {
         for &t in gets {
             sk.gave.retain(|&(k, x, _)| !(k as usize == who && x == t));
             sk.gave.push((who as u16, t, me));
+            sk.timers
+                .until
+                .retain(|&(k, x, _)| !(k as usize == who && x == t));
+            if lasts > 0 {
+                sk.timers.until.push((who as u16, t, now + lasts));
+            }
+        }
+    }
+    if m.cd > 0 {
+        let key = (a as u16, b as u16, r as u16);
+        sk.timers.last.retain(|l| (l.0, l.1, l.2) != key);
+        sk.timers.last.push((key.0, key.1, key.2, now));
+    }
+    for (who, leaves, back) in [(a, m.a_leaves, m.a_back), (b, m.b_leaves, m.b_back)] {
+        if leaves && back > 0 {
+            sk.timers.back.push((who as u16, now + back));
         }
     }
     for t in &m.a_gets {
