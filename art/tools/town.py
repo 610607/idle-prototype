@@ -299,11 +299,12 @@ def lining_n():
 
 
 def post_n(st):
-    h = T / 2
+    """柱子：立在格子 -x、-y 那个角上，比墙粗一圈、高 2。每个转折点（拐角、T 字、十字、墙头、门两侧）都立。"""
+    h, c = 2.2, -C + T / 2
     return [
-        box([-C + h, MID, Z0], [h, H / 2, h], '1'),
-        box([-C + h, G - 1.1, Z0], [h + 0.15, 1.1, h + 0.15], '2'),
-        box([-C + h, TOP - 0.3, Z0], [h + 0.25, 0.45, h + 0.25], '3'),
+        box([c, MID - 1.0, c], [h, H / 2 + 1.0, h], '1'),
+        box([c, G - 1.2, c], [h + 0.25, 1.2, h + 0.25], '2'),
+        box([c, TOP - 2.3, c], [h + 0.35, 0.5, h + 0.35], '3'),
     ]
 
 
@@ -362,8 +363,8 @@ for st, note in STYLES.items():
         put(f'body-wall-{st}-{side}-low', f'{note}的{nm}矮墙：只剩墙根，小队进屋后房间前边换成它。1 墙面 2 墙脚 3 木件/压顶', edge(side, low(wall_n(st)) + lowcap(-C, C)))
         put(f'body-door-{st}-{side}', f'{note}的{nm}上开门：两头墙垛、门框、门楣、一扇往 +y/+x 开着的门板。1 墙面 2 墙脚 3 木件', edge(side, door_n(st)))
         put(f'body-door-{st}-{side}-low', f'{note}的{nm}门的矮墙档：两头墙根、门槛。1 墙面 2 墙脚 3 木件', edge(side, door_low_n(st)))
-    put(f'body-wall-{st}-post', f'{note}的拐角柱：格子 -x、-y 那个角，屋外拐角补上。1 墙面 2 墙脚 3 压顶', post_n(st))
-    put(f'body-wall-{st}-post-low', f'{note}的拐角柱矮墙档。1 墙面 2 墙脚 3 压顶', low(post_n(st)) + [box([-C + T / 2, G - LOW - 0.15, Z0], [T / 2 + 0.2, 0.3, T / 2 + 0.2], '3')])
+    put(f'body-wall-{st}-post', f'{note}的柱子：格子 -x、-y 那个角，墙的每个转折点都立一根。1 墙面 2 墙脚 3 压顶', post_n(st))
+    put(f'body-wall-{st}-post-low', f'{note}的拐角柱矮墙档。1 墙面 2 墙脚 3 压顶', low(post_n(st)) + [box([-C + T / 2, G - LOW - 0.15, -C + T / 2], [2.55, 0.3, 2.55], '3')])
 for side, (nm, where) in EDGE.items():
     put(f'gear-flowerbox-{side}', f'{nm}窗下的花箱（只给房子外墙用）', edge(side, flowers_n()))
     put(f'body-jaildoor-{side}', f'牢门（{nm}，{where}）：石墙垛之间一排铁栅、横档、挂锁。1 墙面 2 墙脚 3 木件', edge(side, door_n('stone', True)))
@@ -388,6 +389,76 @@ put('body-shelfhang-n', '挂架：北墙上一块搁板，几只罐子。1 木 2
 for nm in ('torch', 'notice', 'shelfhang'):
     p = parts[f'body-{nm}-n']
     put(f'body-{nm}-w', p['note'].replace('北墙', '西墙'), swap(p['shapes']))
+
+# ------------------------------------------------------------------ 地面毛边（#528）
+# 高一级的地面往低一级的格子里伸一条毛边，画在低一级那格里。后缀是高一级的邻格在哪边：
+# n（-y）、s（+y）、w（-x）、e（+x）各两款，ne/nw/se/sw 四个外角（只有斜对角是高一级时用）。
+# 内角不单画：两条边叠起来就是。室外从低到高：水 < 泥地 < 土路 < 石路、石板 < 草。1 主料 2 点缀
+import random as _r
+
+
+def _edge_shapes(kind, seed):
+    rnd = _r.Random(seed)
+    out = []
+    y = G - 0.34
+    if kind == 'grass':
+        out.append(box([0, y, -C + 1.6], [C + 0.6, 0.2, 1.6 + 0.6], '1'))
+        x = -C - 0.5
+        while x < C + 0.5:
+            r = rnd.uniform(2.0, 3.6)
+            out.append(ell([x + r * 0.6, y, -C + 2.6], [r, 0.22, rnd.uniform(2.2, 4.2)], '1'))
+            x += r * 1.3
+        for _ in range(7):
+            xx, zz = rnd.uniform(-C + 1, C - 1), rnd.uniform(-C + 1, -C + 5.5)
+            out.append(cap([xx, G - 0.1, zz], [xx + rnd.uniform(-0.4, 0.4), G - 1.4, zz + 0.2], 0.3, '1'))
+        out += [sph([rnd.uniform(-C + 2, C - 2), G - 0.5, rnd.uniform(-C + 1.5, -C + 4)], 0.45, '2') for _ in range(2)]
+    else:  # cobble：探出去的几块散石
+        for k in range(6):
+            xx = -C + 2.8 + k * 5.6 + rnd.uniform(-1.2, 1.2)
+            zz = -C + rnd.uniform(1.2, 4.6)
+            out.append(ell([xx, G - 0.3, zz], [rnd.uniform(1.4, 2.2), 0.45, rnd.uniform(1.1, 1.8)], '1'))
+        out.append(box([0, G - 0.25, -C + 0.9], [C + 0.6, 0.3, 0.9 + 0.6], '1'))
+    return out
+
+
+def _corner_shapes(kind, seed):
+    rnd = _r.Random(seed)
+    y = G - 0.34
+    if kind == 'grass':
+        return [ell([-C, y, -C], [5.0, 0.22, 5.0], '1'),
+                *[cap([x, G - 0.1, z], [x + 0.2, G - 1.3, z], 0.3, '1') for x, z in ((-C + 2.5, -C + 1.0), (-C + 1.0, -C + 3.0))]]
+    return [ell([-C + 1.4, G - 0.3, -C + 1.4], [2.2, 0.45, 2.0], '1'), ell([-C + 4.2, G - 0.3, -C + 1.0], [1.5, 0.4, 1.2], '1')]
+
+
+def _turn(shapes, d):
+    """n 方向的一组形体转到 d（n/s/w/e）：s 是前后翻，w 是 x↔z 对换，e 是对换后再翻。"""
+    if d == 'n':
+        return shapes
+    if d == 's':
+        return flip(shapes, 2)
+    if d == 'w':
+        return swap(shapes)
+    return flip(swap(shapes), 0)
+
+
+def _turn_corner(shapes, d):
+    """nw 角的形体转到 d（nw/ne/sw/se）。"""
+    if d == 'nw':
+        return shapes
+    if d == 'ne':
+        return flip(shapes, 0)
+    if d == 'sw':
+        return flip(shapes, 2)
+    return flip(flip(shapes, 0), 2)
+
+
+for kind, note in (('grass', '草地往外长的草边'), ('cobble', '石路探出去的散石')):
+    for d in 'nswe':
+        for v, seed in (('', 1), ('-2', 2)):
+            put(f'base-fringe-{kind}-{d}{v}', f'{note}（高一级的邻格在 {d} 边，第 {seed} 款）。1 主料 2 点缀', _turn(_edge_shapes(kind, seed * 10 + 'nswe'.index(d)), d))
+    for d in ('nw', 'ne', 'sw', 'se'):
+        put(f'base-fringe-{kind}-{d}', f'{note}的外角（只有 {d} 斜对角是高一级时用）。1 主料', _turn_corner(_corner_shapes(kind, 3), d))
+
 
 # ------------------------------------------------------------------ 家具和户外摆设
 # 一件放在一格中央（床、摊位占两格：沿 x 摆，中心在两格交界上）。朝向：长边沿 x；靠墙的东西贴 -z 那边。
