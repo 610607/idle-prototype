@@ -1,6 +1,8 @@
 // 分层地图（docs/map-layers.md，#534）：地板、格子边上的墙和门、物件、挂件、外圈，按格子从后往前排好。
 // 素材在 assets/town（catalog.json 记着尺寸和锚点）；小队站的那间房前边的墙换矮的那张。
 import type { ReactNode } from 'react';
+import { useFigure } from '../art/figures';
+import { recipes } from '../art/data';
 import type { SkirmishView } from '../types';
 import catalog from '../assets/town/catalog.json';
 import { SX, SY } from './iso';
@@ -525,4 +527,21 @@ export function TownGround({ sk, paint = DAY }: { sk: SkirmishView; paint?: Pain
     for (const it of sc.items ?? []) put(`i${it.at}`, it.id, it.at[0], it.at[1], it.off ?? [0, 0]);
   }
   return <g pointerEvents="none">{out}</g>;
+}
+
+/** 镇民小人（`fig-town-*`，30×40，脚踩格心）的配方 id；没有这张配方就是 undefined。 */
+export const townFigure = (who?: string) => {
+  const id = who && `fig-town-${who.replaceAll('_', '-')}`;
+  return id && recipes[id] ? id : undefined;
+};
+/** 镇民小人：脚下一块影子，人站在格心。算好之前先画 `fallback`（棋子图）。 */
+export function TownFigure({ id, fallback }: { id: string; fallback: ReactNode }) {
+  const url = useFigure(id);
+  if (!url) return <>{fallback}</>;
+  return (
+    <>
+      <ellipse className="sk-foot" cx={0} cy={1} rx={8} ry={3.5} />
+      <image href={url} x={-15} y={-37} width={30} height={40} />
+    </>
+  );
 }
