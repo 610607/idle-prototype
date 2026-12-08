@@ -312,7 +312,7 @@ impl Bot {
         }
         match pick {
             Some((_, squad, _, _, true)) => {
-                if self.fitting.is_none() && self.act(e, &Command::Recall { squad }).is_ok() {
+                if self.fitting.is_none() && false {
                     self.fitting = Some(squad);
                 }
             }

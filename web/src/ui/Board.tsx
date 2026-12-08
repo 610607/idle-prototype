@@ -5,9 +5,9 @@ import { useToolsSlot } from './slot';
 import { t } from '../i18n';
 import { Icon } from '../icons';
 import type { SurgeDirection, Tag, TileView, View } from '../types';
-import { adjacent, board, xy } from '../board';
+import { board, xy } from '../board';
 import { shows, SQUAD_HEX, useCtx } from './common';
-import { loopRoute, planFocus, planLocks } from './Plan';
+import { loopRoute } from './Plan';
 import type { Game } from '../engine/client';
 import { FightLayer, fightTiles } from './Fight';
 import { WalkLayer } from './Walk';
@@ -202,14 +202,9 @@ function Dots({ pts, color, gap = 5, size = 2, dy = 0 }: { pts: [number, number]
   return <g pointerEvents="none">{out}</g>;
 }
 
-/** Grid corners of a walk from tile a to tile b along the grid: down the rows, then across. */
-function gridWalk(a: number, b: number): [number, number][] {
-  const [[ax, ay], [bx, by]] = [xy(a), xy(b)];
-  return [gridPt(ax, ay), gridPt(ax, by), gridPt(bx, by)];
-}
 
 export function Board() {
-  const { view, now, pages, plan, setPlan, planPreview, placing, setPlacing, run, focusTile, flySeq, flyToTile, matterTile, setMatterTile, selectedTile, selectTile, game, toast } = useCtx();
+  const { view, now, pages, placing, setPlacing, run, focusTile, flySeq, flyToTile, matterTile, setMatterTile, selectedTile, selectTile, game } = useCtx();
   // 棋子图有的是现算的，晚一点才到：图齐了要让记住的格子重画一遍
   const artReady = useArt();
   const glossary = useGlossary();
@@ -240,7 +235,7 @@ export function Board() {
   const district = top?.kind === 'district' ? top.district : dlens && selectedTile !== null ? (tiles[selectedTile]?.district ?? null) : null;
   // 街区镜头: the border tiles the picked building holds when a surge hits them (守城时撑).
   const held = useMemo(() => new Set(dlens && selectedTile !== null && tiles[selectedTile]?.owned ? heldTiles(tiles[selectedTile]) : []), [dlens, selectedTile, tiles]);
-  const defending = !plan && !placing && selectedTile !== null ? tiles[selectedTile] : undefined;
+  const defending = !placing && selectedTile !== null ? tiles[selectedTile] : undefined;
   const fighting = useMemo(() => fightTiles(view), [view]);
   // What stands on a tile as drawn (an enemy in a fight is drawn by the fight instead): the board draws
   // this and takes taps on this, so a tap never lands on something that is not there.
@@ -287,33 +282,6 @@ export function Board() {
       }
       return;
     }
-    if (plan) {
-      // 出击规划: a tap puts an anchor down; a tap on one takes it off (the others join up again).
-      if (plan.anchors.includes(tile.i)) {
-        setPlan({ ...plan, anchors: plan.anchors.filter((x) => x !== tile.i) });
-        return;
-      }
-      const next = [...plan.anchors, tile.i];
-      const loopOpen = shows(view, 'routes');
-      const fits = (anchors: number[]) => {
-        if (!anchors.length) return { ok: true, locks: [], error: undefined };
-        const a = game.previewSortie(plan.squad, anchors, false);
-        if (a.ok || !loopOpen) return a;
-        const b = game.previewSortie(plan.squad, anchors, true);
-        return b.ok ? b : { ...a, locks: [...a.locks, ...b.locks] };
-      };
-      const after = fits(next);
-      const lock = after.ok ? undefined : after.locks.find((l) => l.tile === tile.i);
-      // A tile another squad holds, or one that breaks a plan that worked: the anchors stay as
-      // they were and a line says why. A plan still being put together takes any tile.
-      if (lock || (!after.ok && fits(plan.anchors).ok)) {
-        toast(lock ? t('plan.locked', { tile: tile.ref.name, name: lock.squad_ref.name }) : (after.error ?? t('app.cannot')));
-        return;
-      }
-      setPlan({ ...plan, anchors: next });
-      fx.emit({ kind: 'press', tile: tile.i });
-      return;
-    }
     // A second click on the selected tile puts its actions away; a new one goes down under the finger.
     if (selectedTile !== tile.i) fx.emit({ kind: 'press', tile: tile.i });
     selectTile(selectedTile === tile.i ? null : tile.i);
@@ -322,7 +290,7 @@ export function Board() {
   const districtGround: { tile: TileView; base: string; cx: number; cy: number }[] = [];
   const bodyAt = (x: TileView, cx: number, cy: number, mx: number, my: number) => {
     const piece = drawnPiece(x);
-    return piece && !veiled.has(x.i) && !((lens || dlens) && piece.kind === 'building')
+    return piece && !veiled.has(x.i) && !(dlens && piece.kind === 'building')
       && pieceHit(pieceSprites(piece.kind, piece.icon, piece.bust), cx, cy, mx, my);
   };
 
@@ -342,7 +310,7 @@ export function Board() {
           break;
         }
       }
-      if (body && (plan || body.i !== selectedTile)) return body;
+      if (body && body.i !== selectedTile) return body;
       for (let k = districtGround.length - 1; k >= 0; k--) {
         const { tile, base, cx, cy } = districtGround[k]!;
         if (slabHit(base, cx, cy, p.x, p.y)) return tile;
@@ -370,35 +338,16 @@ export function Board() {
     }
     const first = hits[0];
     // 点穿: a tap on the upper body of the tile already selected goes through to the ground behind.
-    if (first?.body && !plan && first.x.i === selectedTile) return hits.find((h) => !h.body && h.x.i !== first.x.i)?.x ?? first.x;
+    if (first?.body && first.x.i === selectedTile) return hits.find((h) => !h.body && h.x.i !== first.x.i)?.x ?? first.x;
     return first?.x ?? null;
   };
   const [hover, setHover] = useState<number | null>(null);
 
   const routes = view.squads
     // A one-off (出击一趟) is not drawn as a route: the squad marker shows where it goes; its
-    // standing route, if any, still is. The squad being planned for shows the plan instead.
-    .map((s, si) => ({ s, si, route: plan?.squad === s.id ? [] : loopRoute(s) }))
+    // standing route, if any, still is.
+    .map((s, si) => ({ s, si, route: loopRoute(s) }))
     .filter((r) => r.route.length > 0);
-  const planSi = plan ? view.squads.findIndex((s) => s.id === plan.squad) : -1;
-  const planRoute = planFocus(planPreview)?.route ?? [];
-  // 规划加一站：从上一站到新的这一站，路线按拍亮过去（出击节奏）。
-  const planSeen = useRef<{ anchors: number[]; key: string } | null>(null);
-  const planKey = plan ? `${plan.squad}:${plan.anchors.join(',')}:${planRoute.join(',')}` : '';
-  useEffect(() => {
-    const was = planSeen.current;
-    planSeen.current = plan ? { anchors: plan.anchors, key: planKey } : null;
-    if (!plan || !was || was.key === planKey || plan.anchors.length <= was.anchors.length) return;
-    const added = plan.anchors[plan.anchors.length - 1]!;
-    const end = planRoute.indexOf(added);
-    if (end < 0) return;
-    const prev = plan.anchors.length > 1 ? planRoute.lastIndexOf(plan.anchors[plan.anchors.length - 2]!, end) : -1;
-    const home = prev < 0 ? planHome(view, planRoute) : undefined;
-    const tiles = [...(home !== undefined ? [home] : []), ...planRoute.slice(Math.max(0, prev), end + 1)];
-    const si = view.squads.findIndex((q) => q.id === plan.squad);
-    fx.emit({ kind: 'trail', tiles, color: SQUAD_HEX[Math.max(0, si) % SQUAD_HEX.length] });
-  }, [planKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const onRoute = new Set([...(plan?.anchors ?? []), ...planRoute]);
 
   // The map is the bottom layer: it keeps its scale and pans under the floating controls.
   // It opens centred on the headquarters; when the drawn rectangle grows, what was on screen stays put.
@@ -451,16 +400,7 @@ export function Board() {
 
   // The chosen tile stays in sight: when the bar or the sheet over the bottom of the map (or the
   // pills at the top) would cover it, the map slides just far enough to clear it.
-  // While planning, what is kept in sight is the whole plan: its anchors and the way between them.
-  // A station picked on the route strip is what has to be in sight then.
-  const planStart = plan ? planHome(view, planRoute) : undefined;
-  const keptTiles = plan
-    ? plan.sel !== undefined && onRoute.has(plan.sel)
-      ? [plan.sel]
-      : [...plan.anchors, ...planRoute, ...(planStart !== undefined ? [planStart] : [])]
-    : selectedTile !== null
-      ? [selectedTile]
-      : [];
+  const keptTiles = selectedTile !== null ? [selectedTile] : [];
   const kept = keptTiles.length
     ? keptTiles.map(iso).reduce(([x0, y0, x1, y1], [x, y]) => [Math.min(x0, x - SX), Math.min(y0, y - SY - 28), Math.max(x1, x + SX), Math.max(y1, y + SY + 24)], [Infinity, Infinity, -Infinity, -Infinity])
     : null;
@@ -569,17 +509,14 @@ export function Board() {
   const [W, H] = [dev(vb.w * z), dev(vb.h * z)];
   const screen = (x: number, y: number) => ({ left: dev((x - vb.x) * z), top: dev((y - vb.y) * z) });
 
-  // 行军镜头: while planning, our buildings thin out so the way on the ground shows, and only the
-  // enemies on the way keep their plates; the rest fade.
-  const lens = !!plan;
   const foeTags = (i: number): Tag[] => {
     const info = glossary.tiles.find((x) => x.tile === i);
     return [...new Set((info?.tags ?? []).filter((x) => x.from === 'foe' || x.from === 'weather').map((x) => x.tag))];
   };
-  // What stands in front of the tiles being looked at (the selected one; the plan's) and hides
+  // What stands in front of the tile being looked at (the selected one) and hides
   // them thins out, and lets a tap through to the ground behind it.
   const veiled = useMemo(() => {
-    const targets = new Set(plan ? [...plan.anchors, ...planRoute, ...(plan.sel !== undefined ? [plan.sel] : [])] : selectedTile !== null ? [selectedTile] : []);
+    const targets = new Set(selectedTile !== null ? [selectedTile] : []);
     const out = new Set<number>();
     if (!targets.size) return out;
     const order = new Map(shown.map((x, k) => [x.i, k]));
@@ -598,12 +535,12 @@ export function Board() {
       }
     }
     return out;
-  }, [plan, planRoute.join(','), selectedTile, shown, tiles]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selectedTile, shown, tiles]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const plates = shown.filter((x) => {
     const p = tilePiece(x);
     if (p?.kind !== 'enemy' || fighting.has(x.i) || x.claimable) return false;
-    return lens ? onRoute.has(x.i) : x.i === selectedTile;
+    return x.i === selectedTile;
   });
 
   const ground: React.ReactNode[] = [];
@@ -644,8 +581,7 @@ export function Board() {
         goal={!!view.goal?.stalled && view.goal.tile === x.i}
         claimable={!!x.claimable}
         hover={hover === x.i && !hidden}
-        planLit={!!plan && plan.sel === x.i && onRoute.has(x.i)}
-        ring={plan ? plan.sel === x.i && onRoute.has(x.i) : selectedTile === x.i}
+        ring={selectedTile === x.i}
         fly={focusTile === x.i ? flySeq : null}
         claimFlash={flashes.get(x.i) === 'claim'}
       />,
@@ -653,7 +589,6 @@ export function Board() {
     const tide = nextTide.get(x.i);
     const soon = x.next_surge !== undefined && x.next_surge - now < 1800;
     const ghost = piece?.kind === 'enemy' && x.claimable;
-    const faded = lens && ((piece?.kind === 'building' && x.terrain !== 'hq') || (piece?.kind === 'enemy' && !onRoute.has(x.i)));
     const veil = veiled.has(x.i);
     standing.push(
       <StandingTile
@@ -663,11 +598,11 @@ export function Board() {
         cy={cy}
         veil={veil}
         building={piece?.kind === 'building' && !token ? piece.icon : undefined}
-        buildingOpacity={veil ? 0.28 : faded ? 0.4 : undefined}
+        buildingOpacity={veil ? 0.28 : undefined}
         enemy={piece?.kind === 'enemy' ? piece.icon : undefined}
         bust={piece?.kind === 'enemy' ? piece.bust : undefined}
         artReady={artReady}
-        enemyOpacity={veil ? 0.25 : ghost ? 0.3 : faded ? 0.35 : undefined}
+        enemyOpacity={veil ? 0.25 : ghost ? 0.3 : undefined}
         mark={piece?.kind === 'mark' ? piece.icon : undefined}
         markColor={x.terrain === 'special' ? COL.hazard : COL.rift}
         warden={x.revealed && x.terrain !== 'barrier' && x.terrain !== 'hq' && (x.owned || x.warden > 0) ? x.warden : null}
@@ -683,7 +618,7 @@ export function Board() {
     );
   }
 
-  const activeCoordTile = placing ? null : plan ? (plan.sel !== undefined && onRoute.has(plan.sel) ? plan.sel : null) : selectedTile;
+  const activeCoordTile = placing ? null : selectedTile;
   const hovered = hover !== null ? tiles[hover] : undefined;
   return (
     <div className="board-frame" ref={frameRef}>
@@ -727,15 +662,13 @@ export function Board() {
 
             {/* standing routes, dotted on the ground in their squad's colour */}
             {routes.map(({ s, si, route }) => (
-              <g key={'r' + s.id} opacity={plan ? 0.45 : undefined}>
+              <g key={'r' + s.id}>
                 <Dots pts={route.map(iso).map(([x, y]) => [x, y + (si === 0 ? -2 : 2)] as [number, number])} color={SQUAD_HEX[si % SQUAD_HEX.length]!} />
               </g>
             ))}
 
             {/* 连续出击（#187）：小队在外时排上的下一趟，稀疏的点和虚线框出目标格，小队的颜色 */}
-            {plan
-              ? null
-              : view.squads.map((s, si) => {
+            {view.squads.map((s, si) => {
                   const q = s.running ? (s.queued ?? []) : [];
                   const home = view.tiles.find((x) => x.terrain === 'hq')?.i;
                   if (!q.length || home === undefined) return null;
@@ -749,16 +682,13 @@ export function Board() {
                   );
                 })}
 
-            {/* 出击规划: the way the engine filled in, the tiles other squads hold */}
-            {plan && planSi >= 0 ? <PlanLayer color={SQUAD_HEX[planSi % SQUAD_HEX.length]!} view={view} preview={planPreview} anchors={plan.anchors} /> : null}
-
             {standing}
             {defending?.surge_direction ? <SurgeMarks tile={defending} direction={defending.surge_direction} /> : null}
 
             {/* the tile looked at, over whatever stands on it: its ground ring again, and a
                 seal-red marker over its head */}
             {(() => {
-              const at = plan ? (plan.sel !== undefined && onRoute.has(plan.sel) ? plan.sel : null) : selectedTile;
+              const at = selectedTile;
               const x = at !== null ? tiles[at] : undefined;
               if (!x || placing) return null;
               const [cx, cy] = seat(x);
@@ -777,10 +707,10 @@ export function Board() {
             <FightLayer game={game} view={view} />
             <WalkLayer game={game} view={view} />
           </svg>
-          {/* clear lettering over the pixels: the plan's numbered stops, the enemies' tag plates,
+          {/* clear lettering over the pixels: the enemies' tag plates,
               and zoomed-out tiles' most urgent matter icon (docs/design-v2-ui.md §十二.6) */}
           <div className="board-marks">
-            {z < NAMES_FROM && !plan && !placing && !dlens
+            {z < NAMES_FROM && !placing && !dlens
               ? shown.map((x) => {
                   const matters = x.matters;
                   const first = !hiddenTile(x) && matters?.length ? matters[0] : undefined;
@@ -811,7 +741,7 @@ export function Board() {
                 })
               : null}
             {/* 世界地图上的地点（#447）：名字和等级写在格子下面，一眼分得清小镇、地下城和野外 */}
-            {!plan && !placing
+            {!placing
               ? (view.missions?.sweeps ?? []).map((sw) => {
                   const x = tiles[sw.tile];
                   if (!x) return null;
@@ -835,16 +765,6 @@ export function Board() {
                 </span>
               );
             })}
-            {plan && planSi >= 0
-              ? plan.anchors.map((i, k) => {
-                  const [cx, cy] = iso(i);
-                  return (
-                    <span key={'a' + i} className={'iso-pin num' + (z < 1 ? ' small' : '') + (plan.sel === i ? ' on' : '')} style={{ ...screen(cx - 16, cy + 2), '--pin': SQUAD_HEX[planSi % SQUAD_HEX.length] } as React.CSSProperties}>
-                      {k + 1}
-                    </span>
-                  );
-                })
-              : null}
           </div>
         </div>
       </div>
@@ -853,7 +773,7 @@ export function Board() {
         scrollRef={scrollRef}
         svgRef={svgRef}
         tile={activeCoordTile !== null ? tiles[activeCoordTile] : undefined}
-        watchKey={`${z}:${vb.x}:${vb.y}:${pad?.top}:${pad?.bottom}:${flySeq}:${pages.length}:${plan ? 1 : 0}`}
+        watchKey={`${z}:${vb.x}:${vb.y}:${pad?.top}:${pad?.bottom}:${flySeq}:${pages.length}`}
         onFly={flyToTile}
       />
       {/* reactions rising beside their tiles */}
@@ -875,7 +795,7 @@ export function Board() {
             <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="M1 1h5v2H3v3H1zM8 1h5v5h-2V3H8zM1 8h2v3h3v2H1zM11 8h2v5H8v-2h3z" fill="currentColor" /></svg>
           )}
         </button>
-        {lensAvailable(view) && !plan && !placing ? <LensKey /> : null}
+        {lensAvailable(view) && !placing ? <LensKey /> : null}
       </div>
       <Legend game={game} view={view} lens={dlens} />
       </MapTools>
@@ -1018,7 +938,6 @@ const GroundTile = memo(function GroundTile(p: {
   goal: boolean;
   claimable: boolean;
   hover: boolean;
-  planLit: boolean;
   ring: boolean;
   /** 镜头飞过来的这一格：第几次飞（换一次重播一次脉冲）。 */
   fly: number | null;
@@ -1050,7 +969,6 @@ const GroundTile = memo(function GroundTile(p: {
       {p.claimable ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1.5, dash: 4 }} color="--good" className="pulse" /> : null}
       {p.hover ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1 }} color="--ink" opacity={0.7} /> : null}
       {/* while planning: the station selected on the route strip, lit under the route's ring */}
-      {p.planLit ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--hazard-lit" opacity={0.7} /> : null}
       {p.ring ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--hazard-lit" /> : null}
       {p.fly !== null ? (
         <g key={'fly' + p.fly} pointerEvents="none">
@@ -1157,65 +1075,6 @@ function Pennant({ cx, cy, color }: { cx: number; cy: number; color: string }) {
   );
 }
 
-/** Where a planned way sets out from: a tile of ours beside its first tile (none when that is ours). */
-function planHome(view: View, route: number[]): number | undefined {
-  const first = route[0];
-  return first === undefined || view.tiles[first]!.owned ? undefined : view.tiles.find((x) => x.owned && adjacent(x.i, first))?.i;
-}
-
-/** The plan on the ground: the route the engine filled in (close dots), back to our ground as a
- *  ring when it closes or as sparser dots beside it when it walks back the same way, a stud on
- *  each tile it passes, and the tiles other squads hold darkened with a padlock in their colour.
- *  The numbered stops are lettering over the board (Board's `board-marks`). */
-function PlanLayer({ color, view, preview, anchors }: { color: string; view: View; preview: import('./Plan').PlanView | null; anchors: number[] }) {
-  const focus = planFocus(preview);
-  const route = focus?.route ?? [];
-  const locks = planLocks(preview);
-  const home = planHome(view, route);
-  const way = home !== undefined ? [home, ...route] : route;
-  // Each step along the grid (a walk between two tiles not side by side turns a corner).
-  const go: [number, number][] = [];
-  way.forEach((i, k) => {
-    if (!k) go.push(iso(i));
-    else go.push(...gridWalk(way[k - 1]!, i).slice(1));
-  });
-  const back: [number, number][] = focus?.closed && way.length > 1 ? gridWalk(way[way.length - 1]!, way[0]!) : [...go].reverse();
-  const stops = new Set(anchors);
-  const stopped = focus?.stopped;
-  return (
-    <g pointerEvents="none" className="plan-layer">
-      {[...locks].map(([tile, l]) => {
-        const [cx, cy] = iso(tile);
-        const lc = SQUAD_HEX[Math.max(0, view.squads.findIndex((s) => s.id === l.squad)) % SQUAD_HEX.length];
-        return (
-          <g key={'k' + tile}>
-            <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--map-bg" opacity={0.65} />
-            {/* padlock: shackle over a body, in the holding squad's colour */}
-            <rect x={cx - 7} y={cy - 9} width={14} height={15} fill={COL.sunk} stroke={lc} strokeWidth={1} />
-            <rect x={cx - 3} y={cy - 7} width={6} height={6} fill="none" stroke={lc} strokeWidth={2} />
-            <rect x={cx - 5} y={cy - 2} width={10} height={6} fill={lc} />
-            <rect x={cx - 1} y={cy} width={2} height={2} fill={COL.sunk} />
-          </g>
-        );
-      })}
-      {go.length > 1 ? (
-        <>
-          <g opacity={focus?.closed ? 1 : 0.7}>
-            <Dots pts={back} color={color} gap={focus?.closed ? 5 : 9} dy={focus?.closed ? 0 : 3} />
-          </g>
-          <Dots pts={go} color={color} />
-        </>
-      ) : null}
-      {/* every tile of the way ringed on the ground in the squad's colour (what stands on it may hide its middle) */}
-      {route.map((i) => (
-        <Diamond key={'w' + i} cx={iso(i)[0]} cy={iso(i)[1]} cut={{ kind: 'outline', width: stops.has(i) ? 1.5 : 1, dash: stops.has(i) ? undefined : 4 }} color={cssVarName(color)} />
-      ))}
-      {stopped !== undefined ? <Diamond cx={iso(stopped)[0]} cy={iso(stopped)[1]} cut={{ kind: 'outline', width: 2 }} color="--bad" /> : null}
-    </g>
-  );
-}
-
-/** A tile in the legend: a small diamond on a slab edge, in the board's colours. */
 function Swatch({ children }: { children: React.ReactNode }) {
   return (
     <svg width="20" height="16" viewBox="0 0 20 16" shapeRendering="crispEdges" aria-hidden>

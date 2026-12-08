@@ -20,11 +20,6 @@ fn json<T: serde::Serialize>(x: &T) -> String {
 fn refusals() -> Vec<Command> {
     let mut v = textui::samples();
     v.extend([
-        Command::Sortie {
-            squad: 999,
-            anchors: vec![0],
-            repeat: true,
-        },
         Command::Garrison {
             op: 999,
             tile: Some(0),

@@ -8,7 +8,6 @@
 use idle_engine::client::api::Engine;
 use idle_engine::data::content;
 use idle_engine::kernel::geom::Cell;
-use idle_engine::mech::intent::Command;
 use idle_engine::mech::script::next_tide_after;
 
 const T0: i64 = 1_700_000_000;
@@ -32,12 +31,7 @@ fn start(lead: i64) -> Engine {
         .map(|(i, _)| i)
         .unwrap();
     let north = hq - idle_engine::data::board::w() as Cell;
-    e.command(&Command::Sortie {
-        squad: sq,
-        anchors: vec![north],
-        repeat: false,
-    })
-    .unwrap();
+    idle_engine::mech::squads::sortie(&mut e.state, sq, &vec![north], false).unwrap();
     // 让这一趟横跨整个补算窗口（上限两侧都在路上），它的到期时刻就是要保留剩余时间的待办。
     e.state.squad_mut(sq).unwrap().trip.as_mut().unwrap().end = T0 + lead + cap() + 90;
     // 边境格都算守住过：每个整点都记一次防线自给，整点这个周期事件看得见。

@@ -5,7 +5,6 @@ import type { ArmoryView, OpView, PendingView, TideView } from '../types';
 import { resWith } from '../resources';
 import { Bar, Cost, fastPace, fmtAgo, fmtClock, fmtIn, Rarity, Section, shows, softDisabled, TagIO, useCtx } from './common';
 import { cardRef, districtRef, opRef, RefChip, resRef, Said, TagChip, Term, TileLink, useGlossary } from './Term';
-import { startPlan } from './Plan';
 import { HomeErrands } from './Errands';
 import { Button, Chip, Empty, ListButton } from './kit';
 
@@ -144,7 +143,7 @@ export const NOW_ORDER: PendingView['kind'][] = ['alert', 'defend', 'alert_more'
 const NOW_PER_KIND = 2;
 
 export function NowRow() {
-  const { view, run, open, flyToTile, setPlan, goTab } = useCtx();
+  const { view, run, open, flyToTile, goTab } = useCtx();
   const g = useGlossary();
   const [all, setAll] = useState(false);
   const act = (p: PendingView) => {
@@ -154,7 +153,7 @@ export function NowRow() {
     else if (p.kind === 'alert_more' || p.kind === 'defend_more') open({ kind: 'tide' }, true);
     else if (p.kind === 'route') {
       const s = view.squads.find((sq) => p.text.startsWith(sq.ref.name));
-      if (s) startPlan(setPlan, s);
+      if (s) open({ kind: 'squad', squad: s.id }, true);
       else if (p.tile !== undefined) flyToTile(p.tile);
     } else if (p.tile !== undefined) flyToTile(p.tile);
   };

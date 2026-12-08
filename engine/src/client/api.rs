@@ -1309,12 +1309,7 @@ mod tests {
             assert_eq!(laps.laps[n - 1].hp_pct, laps.laps[n - 2].hp_pct);
         }
         // Taken up for real, the squad's own laps are the same ones.
-        e.command(&Command::Sortie {
-            squad: sq,
-            anchors: route.clone(),
-            repeat: true,
-        })
-        .unwrap();
+        crate::mech::squads::sortie(&mut e.state, sq, &route, true).unwrap();
         let own = preview::laps(&e.state, sq, None).expect("a standing route");
         assert_eq!(own.laps[0].verdict, laps.laps[0].verdict);
         assert_eq!(own.laps[0].hp_pct, laps.laps[0].hp_pct);
@@ -1335,12 +1330,9 @@ mod tests {
                 p.ok && p.verdict == Some(Verdict::Clear) && p.hp_pct < 100
             })
             .expect("a tile the squad wins hurt");
-        e.command(&Command::Sortie {
-            squad: sq,
-            anchors: route,
-            repeat: true,
-        })
-        .unwrap();
+        crate::mech::squads::sortie(&mut e.state, sq, &route, true).unwrap();
+        // Set past `command`: the laps kept for the view are dropped by hand.
+        e.laps = None;
         (e, sq)
     }
 
@@ -1457,13 +1449,7 @@ mod tests {
             .collect();
         let mut set = false;
         for t in targets {
-            if e.command(&Command::Sortie {
-                squad: sq,
-                anchors: vec![t],
-                repeat: true,
-            })
-            .is_ok()
-            {
+            if crate::mech::squads::sortie(&mut e.state, sq, &vec![t], true).is_ok() {
                 set = true;
                 break;
             }

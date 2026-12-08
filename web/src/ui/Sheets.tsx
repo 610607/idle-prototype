@@ -8,7 +8,7 @@ import { HpBar, OpRow, TideRows } from './Panels';
 import { RoutineMarks, useRoutine } from './Routine';
 import { awayWith, HireButton, lineupNote, lineupOf, PendingLine, RefitUndo, refitSaid, squadSize } from './Team';
 import { cardRef, districtRef, opRef, PassedLine, RefChip, resRef, Said, squadRef, TagChip, Term, TileLink, useGlossary } from './Term';
-import { canRecall, loopAnchors, loopRoute, startPlan } from './Plan';
+import { loopAnchors, loopRoute } from './Plan';
 import { Portrait } from './Portrait';
 import { Button, Card, Chip, Empty, Tabs } from './kit';
 
@@ -1092,7 +1092,7 @@ function DistrictCustomize({ d }: { d: DistrictView }) {
 }
 
 export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => void }) {
-  const { view, open, run, setPlan, game } = useCtx();
+  const { view, open, run, game } = useCtx();
   const s = view.squads.find((x) => x.id === squad)!;
   const own = loopAnchors(s);
   const loop = loopRoute(s);
@@ -1162,16 +1162,6 @@ export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => v
                 : t('sheets.squad.no_route')}
           </div>
           <LapsLine laps={laps} view={view} />
-          <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
-            <Button small onClick={() => startPlan(setPlan, s)} disabled={!s.members.length}>
-              {t('panels.squad.plan')}
-            </Button>
-            {canRecall(s) ? (
-              <Button small onClick={() => run({ cmd: 'recall', squad }, t('panels.squad.recalled', { squad: s.ref.name }))}>
-                {t('panels.squad.recall')}
-              </Button>
-            ) : null}
-          </div>
         </Section>
       ) : null}
     </Page>

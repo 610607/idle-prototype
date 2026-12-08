@@ -23,32 +23,14 @@ pub fn command(
             .is_some_and(|e| e.squad == Some(sq))
     };
     match cmd {
-        Command::Sortie { squad, .. }
-        | Command::SetSquad { squad, .. }
-        | Command::Arrange { squad, .. }
-        | Command::Assault { squad }
-            if busy(*squad) =>
-        {
+        Command::SetSquad { squad, .. } | Command::Arrange { squad, .. } if busy(*squad) => {
             return Some(Err(t!("err.sweep_squad_inside")));
-        }
-        // 出击从总部出发：在世界地图上走开的小队（`mech::travel`）先走回来。
-        Command::Sortie { squad, .. } | Command::Assault { squad }
-            if !crate::mech::travel::at_home(state, *squad) =>
-        {
-            return Some(Err(t!("err.sortie_away")));
         }
         _ => {}
     }
     Some(match cmd {
-        Command::Sortie {
-            squad,
-            anchors,
-            repeat,
-        } => sortie(state, *squad, anchors, *repeat),
-        Command::Recall { squad } => recall(state, *squad),
         Command::SetSquad { squad, members } => set_squad(state, *squad, members),
         Command::Arrange { squad, op, slot } => arrange(state, *squad, *op, *slot),
-        Command::Assault { squad } => assault(state, *squad),
         Command::Fit { host, op } => fit(state, *host, *op),
         Command::Equip { op, item } => equip(state, *op, item.as_deref()),
         _ => return None,
@@ -314,52 +296,16 @@ pub fn order(state: &mut GameState, squad: u32, anchors: &[Cell], repeat: bool) 
     Ok(())
 }
 
-/// `Command::Sortie`: `order`, then a squad at home sets out at once (or waits, `routes::waiting`).
+/// 出击：给小队一条路线（`order`），在家就出发。玩家命令删了（#453），旧随机地图的场景、
+/// 测试和评估机器人还用它；单次出击记一次派遣，不空的循环路线记一次定路线（部门条件读）。
 pub fn sortie(state: &mut GameState, squad: u32, anchors: &[Cell], repeat: bool) -> ActResult {
     order(state, squad, anchors, repeat)?;
-    let now = state.time;
-    crate::mech::routes::try_start(state, squad, now);
-    Ok(())
-}
-
-/// `Command::Recall`: the trip under way still comes back; then the squad stays home (its
-/// standing route, a one-off waiting to go and a route put away are all dropped).
-pub fn recall(state: &mut GameState, squad: u32) -> ActResult {
-    let s = state.squad_mut(squad).ok_or_else(|| t!("err.no_squad"))?;
-    if s.route.is_empty() && s.once.is_none() && s.parked.is_empty() {
-        let name = s.said();
-        return Err(t!("err.recall_none", squad = name));
+    use crate::data::event::{Event, EventKind};
+    if !repeat {
+        crate::mech::bus::emit(state, Event::new(EventKind::Dispatched));
+    } else if !anchors.is_empty() {
+        crate::mech::bus::emit(state, Event::new(EventKind::RouteSet));
     }
-    s.route.clear();
-    s.anchors.clear();
-    s.parked.clear();
-    s.once = None;
-    s.force = false;
-    s.wait = None;
-    Ok(())
-}
-
-/// Whether `assault` would take an order for this squad: a route for its next trip and someone to
-/// go on it (the views offer the hard fight only then).
-pub fn assault_ready(state: &GameState, squad: u32) -> bool {
-    state
-        .cycle
-        .squad(squad)
-        .is_some_and(|s| !s.next_route().is_empty())
-        && !crate::mech::routes::next_members(state, squad).is_empty()
-}
-
-/// Order a hard fight: the next trip fights through the wall the squad keeps stopping at. Who
-/// goes is the lineup that will leave next (`routes::next_members`, as in `order`): a squad out
-/// with an empty lineup held for when it is back has nobody to send.
-pub fn assault(state: &mut GameState, squad: u32) -> ActResult {
-    state.cycle.squad(squad).ok_or_else(|| t!("err.no_squad"))?;
-    if !assault_ready(state, squad) {
-        return Err(t!("err.assault_no_route"));
-    }
-    let s = state.squad_mut(squad).unwrap();
-    s.force = true;
-    // Idle squads go now; one already out fights on its next trip.
     let now = state.time;
     crate::mech::routes::try_start(state, squad, now);
     Ok(())

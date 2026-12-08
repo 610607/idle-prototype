@@ -15,7 +15,6 @@ use idle_engine::client::view::View;
 use idle_engine::data::board;
 use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::battle::report::Outcome;
-use idle_engine::mech::intent::Command;
 use idle_engine::mech::routes;
 
 /// The deepest owned ring at which the bot starts looking for an outpost.
@@ -174,12 +173,7 @@ impl Bot {
             if wins(e, squad, &route).is_none() {
                 continue;
             }
-            let cmd = Command::Sortie {
-                squad,
-                anchors: route.clone(),
-                repeat: true,
-            };
-            if self.act(e, &cmd).is_ok() {
+            if idle_engine::mech::squads::sortie(&mut e.state, squad, &route, true).is_ok() {
                 let corridor = route[..route.len() - 1].to_vec();
                 self.outpost = Some(Outpost {
                     squad,
@@ -214,7 +208,6 @@ impl Bot {
             }
             // Given up: call the squad home (the ring put away goes) before routing it anew.
             self.outpost = None;
-            let _ = self.act(e, &Command::Recall { squad });
             return false;
         }
         o.parked = 0;
@@ -272,16 +265,7 @@ impl Bot {
         });
         match route {
             Some(r) if r == sq.route || r == sq.anchors => true,
-            Some(r) => self
-                .act(
-                    e,
-                    &Command::Sortie {
-                        squad,
-                        anchors: r,
-                        repeat: true,
-                    },
-                )
-                .is_ok(),
+            Some(r) => idle_engine::mech::squads::sortie(&mut e.state, squad, &r, true).is_ok(),
             None => {
                 self.outpost = None;
                 false

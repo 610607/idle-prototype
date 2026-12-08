@@ -33,12 +33,7 @@ fn open(seed: u64, board: Board) -> Engine {
     let g = board.grid();
     let to = g.idx(board.hq[0] + 1, board.hq[1]).unwrap();
     let squad = e.state.cycle.squad_ids()[0];
-    e.command(&Command::Sortie {
-        squad,
-        anchors: vec![to],
-        repeat: true,
-    })
-    .unwrap();
+    idle_engine::mech::squads::sortie(&mut e.state, squad, &vec![to], true).unwrap();
     e
 }
 

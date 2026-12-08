@@ -15,20 +15,6 @@ pub enum Command {
     ChooseMap {
         index: usize,
     },
-    /// 出击 (docs/design-v2-routes.md 八): the squad walks the route through `anchors` (the way
-    /// between them filled in, `mech::routes::fill`) out from the territory and back. `repeat`:
-    /// 循环出击, the standing route it keeps walking (taken up when the trip under way is back; no
-    /// anchors clears it); else 出击 1 趟, a one-off that goes next, the standing route staying.
-    Sortie {
-        squad: u32,
-        anchors: Vec<Cell>,
-        #[serde(default)]
-        repeat: bool,
-    },
-    /// 召回: the trip under way still comes back, then the squad stays home with no route.
-    Recall {
-        squad: u32,
-    },
     /// Who is in a squad: whoever stays keeps their place, newcomers take default places.
     SetSquad {
         squad: u32,
@@ -41,11 +27,6 @@ pub enum Command {
         squad: u32,
         op: u32,
         slot: u16,
-    },
-    /// Hard fight: the squad's next trip fights every tile on its route, even ones it would not
-    /// surely win (normally it stops in front of those). A loss sends the whole squad to rest.
-    Assault {
-        squad: u32,
     },
     Garrison {
         op: u32,
@@ -374,19 +355,12 @@ impl Command {
             | Command::MissionShoot { .. } => None,
             // 做血瓶开局就能做（开局送的、自己做的血瓶带进小地图）；别的道具也一样。
             Command::Brew { .. } | Command::MakeKit { .. } => None,
-            // 出击 1 趟 is there from the start; 循环出击 comes with the dispatch office, like the
-            // hard fight (docs/unlocks.md). Calling a squad home is always possible. 进一格的小地图
-            // 清剿（#288）也是派一支小队出门，跟着它。
-            Command::Sortie { repeat: false, .. }
-            | Command::Recall { .. }
-            | Command::Sweep { .. }
-            | Command::Travel { .. } => Some(System::Dispatch),
-            Command::Sortie { repeat: true, .. } => Some(System::Routes),
+            // 进一格的小地图清剿（#288）和在世界地图上走，都是派一支小队出门。
+            Command::Sweep { .. } | Command::Travel { .. } => Some(System::Dispatch),
             // Founding is always possible; each department's own `shown_after` gates it.
             Command::FoundDepartment { .. } => None,
             // Looks only: open from the start.
             Command::PaintDistrict { .. } => None,
-            Command::Assault { .. } => Some(System::Routes),
             Command::SetSquad { .. } | Command::Arrange { .. } => Some(System::Squad),
             Command::Garrison { .. } => Some(System::Garrison),
             Command::Claim { .. } => Some(System::Claim),

@@ -282,19 +282,6 @@ fn main() {
                         note = next;
                         i += 1;
                     }
-                    "--route" => {
-                        let route: Vec<serde_json::Value> = a
-                            .get(i + 2)
-                            .map(|r| r.split(',').map(|x| x.trim().into()).collect())
-                            .unwrap_or_default();
-                        let squad: serde_json::Value =
-                            next.parse::<u32>().map(Into::into).unwrap_or(next.into());
-                        json.push(
-                            serde_json::json!({"cmd": "sortie", "squad": squad, "anchors": route, "repeat": true})
-                                .to_string(),
-                        );
-                        i += 2;
-                    }
                     s => picks.extend(s.split(',').filter_map(|p| p.trim().parse::<usize>().ok())),
                 }
                 i += 1;

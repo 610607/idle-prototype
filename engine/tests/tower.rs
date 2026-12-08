@@ -330,12 +330,7 @@ fn a_trip_with_it_goes_as_previewed() {
         .count() as u32;
     assert_eq!(long, met);
     assert!(met > 0, "a day of surges near it");
-    g.e.command(&Command::Sortie {
-        squad: g.squad,
-        anchors: vec![target],
-        repeat: false,
-    })
-    .unwrap();
+    idle_engine::mech::squads::sortie(&mut g.e.state, g.squad, &vec![target], false).unwrap();
     let trip =
         g.e.state
             .cycle
