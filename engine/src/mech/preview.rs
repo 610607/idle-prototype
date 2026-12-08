@@ -129,15 +129,6 @@ fn first(
         laps: None,
         away: vec![],
     };
-    let cmd = crate::mech::intent::Command::Sortie {
-        squad,
-        anchors: anchors.to_vec(),
-        repeat,
-    };
-    if let Err(error) = crate::mech::unlocks::available(state, &cmd) {
-        out.error = Some(error);
-        return (out, None);
-    }
     let mut copy = state.scratch();
     copy.tide_log = Some(Vec::new());
     copy.trace = None;

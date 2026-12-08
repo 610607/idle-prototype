@@ -467,11 +467,7 @@ fn squads(e: &mut Engine, theta: &Theta) {
         }
         if let Some(r) = route(e, &v, s.id, theta.get(P::route_deep) > 0.0) {
             if r != sq.route && r != sq.anchors {
-                let _ = e.command(&Command::Sortie {
-                    squad: s.id,
-                    anchors: r,
-                    repeat: true,
-                });
+                let _ = idle_engine::mech::squads::sortie(&mut e.state, s.id, &r, true);
             }
         }
     }

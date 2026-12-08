@@ -43,14 +43,7 @@ fn a_squad_walks_tile_by_tile_and_can_go_in_only_where_it_stands() {
     let w = e.state.cycle.squad(squad).unwrap().walk.clone().unwrap();
     let steps = (w.path.len() - 1) as i64;
     assert_eq!(*w.path.last().unwrap(), nest);
-    // 路上不出击、进不去。
-    assert!(e
-        .command(&Command::Sortie {
-            squad,
-            anchors: vec![nest],
-            repeat: false
-        })
-        .is_err());
+    // 路上进不去。
     let step = balance().world_step_secs;
     e.advance(T0 + step * steps - 1);
     assert!(e.command(&sweep).is_err());

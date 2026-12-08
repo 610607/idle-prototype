@@ -3,7 +3,6 @@ import type { Game } from '../engine/client';
 import { t, tn, type Key } from '../i18n';
 import { Icon } from '../icons';
 import { resKeys } from '../resources';
-import type { Plan, PlanView } from './Plan';
 import type { Command, Delta, DryRun, LapsPreview, Resources, Tag, UnlockSystem, View } from '../types';
 import { RefChip, resRef, Said, TileLink } from './Term';
 import { Button } from './kit/Button';
@@ -49,11 +48,6 @@ export interface Ctx {
   /** Run a command; shows the error as a toast. Returns success. */
   run: (cmd: Command, okText?: string) => boolean;
   toast: (text: string, error?: boolean) => void;
-  /** 出击规划: the plan being drawn (taps on the board put anchors down), or null. */
-  plan: Plan | null;
-  setPlan: (p: Plan | null) => void;
-  /** The engine's previews of `plan`. */
-  planPreview: PlanView | null;
   /** A facility picked in the buildings tab, waiting for the player to tap the plot it goes on. */
   placing: string | null;
   setPlacing: (f: string | null) => void;

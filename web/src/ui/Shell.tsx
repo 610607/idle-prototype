@@ -22,7 +22,7 @@ import { TilePanel, TileTagsBrief } from './TileSheet';
 import { cardRef, heldTags, opRef, PassById, RefChip, resRef, Said, shieldLike, squadRef, TagChip, Term, TileLink, useGlossary } from './Term';
 import { clock, liveFight } from './Fight';
 import { reactionRows } from './Floats';
-import { loopRoute, sortieLine, sortieTarget, startPlan } from './Plan';
+import { loopRoute } from './Plan';
 import type { NavItem } from './App';
 import { SkirmishBackLine } from './Skirmish';
 import { MailKey, PauseKey } from './Errands';
@@ -443,7 +443,7 @@ interface Todo {
 
 /** What a tap on one of the engine's pending entries does. */
 function usePendingAct(): (p: PendingView) => void {
-  const { view, open, run, setFocusTile, setPlan, goTab, flyToTile } = useCtx();
+  const { view, open, run, setFocusTile, goTab, flyToTile } = useCtx();
   return (p: PendingView) => {
     if (p.tile !== undefined) setFocusTile(p.tile);
     if (p.kind === 'candidate' && p.candidate !== undefined) open({ kind: 'candidate', candidate: p.candidate }, true);
@@ -457,11 +457,11 @@ function usePendingAct(): (p: PendingView) => void {
     }
     else if (p.kind === 'alert_more' || p.kind === 'defend_more') open({ kind: 'tide' }, true);
     else if (p.kind === 'route') {
-      // The squad named in the line (by its reference, else by the name it starts with) gets a route;
+      // The squad named in the line (by its reference, else by the name it starts with) opens;
       // without one, look at the tile.
       const sqId = p.text_segs?.find((seg) => seg.ref?.kind === 'squad')?.ref?.id;
       const s = (sqId !== undefined ? view.squads.find((x) => String(x.id) === sqId) : undefined) ?? view.squads.find((x) => p.text.startsWith(x.ref.name));
-      if (s) startPlan(setPlan, s);
+      if (s) open({ kind: 'squad', squad: s.id }, true);
       else if (p.tile !== undefined) flyToTile(p.tile);
     } else if (p.tile !== undefined) flyToTile(p.tile);
   };
@@ -548,14 +548,14 @@ function blockRank(p: PendingView): number | null {
 
 /** The blockers of a formal run, most urgent first. */
 function useBlocks(): Todo[] {
-  const { view, setFocusTile, flyToTile, setPlan, open } = useCtx();
+  const { view, setFocusTile, flyToTile, open } = useCtx();
   const act = usePendingAct();
   const out: (Todo & { rank: number; sub: number })[] = [];
   const healRes = resWith('healing');
   const showRoute = (s: SquadView) => {
     const route = loopRoute(s);
     if (route.length) setFocusTile(route[0]!);
-    startPlan(setPlan, s);
+    open({ kind: 'squad', squad: s.id });
   };
   view.pending.forEach((p, k) => {
     const rank = blockRank(p);
@@ -1166,19 +1166,12 @@ function ActionRefusal({ why, shortfall }: { why?: string; shortfall?: Resources
 /** The action bar: the selected tile's one main action with its preview and one button to do it.
  *  The plus opens everything else that tile can do. Nothing selected: it says to pick a tile. */
 function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
-  const { view, game, run, selectedTile, selectTile, setPlan } = useCtx();
+  const { view, game, run, selectedTile, selectTile } = useCtx();
   const g = useGlossary();
   const squads = view.squads.filter((s) => s.members.length);
-  const [pick, setPick] = useState<number | null>(null);
-  const squad = squads.find((s) => s.id === pick) ?? squads.find((s) => !s.running) ?? squads[0];
+  const squad = squads.find((s) => !s.running) ?? squads[0];
   const tile = selectedTile !== null ? view.tiles[selectedTile] : undefined;
-  const target = !!tile && sortieTarget(view, tile.i);
   const sweep = tile ? view.missions?.sweeps?.find((x) => x.tile === tile.i) : undefined;
-  // 出击一趟 to that tile, the way there filled in by the engine: its preview is the bar's line.
-  const preview = useMemo(
-    () => (target && squad && tile ? game.previewSortie(squad.id, [tile.i], false) : null),
-    [game, target, squad?.id, tile?.i, view.revision, view.time], // eslint-disable-line react-hooks/exhaustive-deps
-  );
   // The tile's panel open: its main action takes the red key (primary.ts).
   const primary = usePrimaryShown();
   // Nothing selected, nothing to do here: the bar appears with a tile.
@@ -1233,32 +1226,6 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
         }}>
         {t('shell.bar.sweep_go')}
       </PrimaryKey>
-    );
-  } else if (target && squad && preview) {
-    const line = sortieLine(preview, view);
-    const out = !!squad.running;
-    text = tn('shell.bar.sortie', { squad: <RefChip r={squad.ref ?? squadRef(view, squad.id)} />, tile: tLink });
-    sub = out && preview.ok ? (
-      <span>
-        {line.node}
-        {t('shell.bar.after_trip')}
-      </span>
-    ) : (
-      line.node
-    );
-    tone = line.tone === 'good' && !out ? 'good' : 'warn';
-    button = (
-      <>
-        <PrimaryKey alt onClick={() => startPlan(setPlan, squad, tile.i)}>
-          {t('plan.start')}
-        </PrimaryKey>
-        <PrimaryKey
-          disabled={!preview.ok}
-          onClick={() => run({ cmd: 'sortie', squad: squad.id, anchors: [tile.i], repeat: false }, out ? t('plan.done_queued', { squad: squad.ref.name }) : t('plan.done_once', { squad: squad.ref.name }))}
-        >
-          {t('shell.bar.go')}
-        </PrimaryKey>
-      </>
     );
   } else if (squad && !squad.running && tile.terrain !== 'barrier' && tile.terrain !== 'hq' && !tile.owned && squad.at !== tile.i && game.dryRun({ cmd: 'travel', squad: squad.id, tile: tile.i }).ok) {
     // 世界地图上随便一格（#447）：小队走过去，路上亮开周围。
@@ -1315,15 +1282,6 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
       <div className="bar-text">
         <div className="bar-main">
           <span className="bar-title">{text}</span>
-          {target && squads.length > 1 && squad ? (
-            <button
-              className="bar-squad"
-              onClick={() => setPick(squads[(squads.findIndex((s) => s.id === squad.id) + 1) % squads.length]!.id)}
-              title={t('shell.bar.switch')}
-            >
-              {t('shell.bar.switch')}
-            </button>
-          ) : null}
         </div>
         {sub ? <div className="bar-sub">{sub}</div> : null}
       </div>
@@ -1597,20 +1555,20 @@ export function Dock({
   /** 宽屏：摆在右栏底部，没有导航键（在右栏顶上），也没有那一行（在概况页里）。 */
   wide?: boolean;
 }) {
-  const { selectedTile, selectTile, view, plan, matterTile, setMatterTile } = useCtx();
+  const { selectedTile, selectTile, view, matterTile, setMatterTile } = useCtx();
   const todos = useScreenTodos();
 
   const [more, setMore] = useState(false);
   const wantMore = useRef<number | null>(null);
   useEffect(() => {
-    if (wantMore.current !== null && selectedTile === wantMore.current && !plan) {
+    if (wantMore.current !== null && selectedTile === wantMore.current) {
       wantMore.current = null;
       setMore(true);
       return;
     }
     wantMore.current = null;
     setMore(false);
-  }, [selectedTile, plan]);
+  }, [selectedTile]);
   useEffect(() => {
     if (matterTile !== null) setMore(false);
   }, [matterTile]);
@@ -1618,10 +1576,10 @@ export function Dock({
   const tile = selectedTile !== null && view.tiles[selectedTile] ? selectedTile : null;
   const lens = useDistrictLens();
   const play = useRef<HTMLDivElement>(null);
-  const sheet = more && tile !== null && !plan;
+  const sheet = more && tile !== null;
   // The tile's panel is a popover: a press outside the dock's column puts it away (and goes through).
   useLayer(sheet, 'popover', () => setMore(false), () => [play.current]);
-  const matterOpen = matterTile !== null && !plan && !lens && !sheet && !!view.tiles[matterTile]?.matters?.length;
+  const matterOpen = matterTile !== null && !lens && !sheet && !!view.tiles[matterTile]?.matters?.length;
 
   const showTodo = (key: string) => {
     setMatterTile(null);
@@ -1634,7 +1592,7 @@ export function Dock({
       selectTile(tileIdx);
     }
   };
-  // While planning (or reading the districts), the bar takes the room: the map stays in sight above it.
+  // While reading the districts, the bar takes the room: the map stays in sight above it.
   return (
     <div className="dock" data-layer="bar">
       <div className="dock-play" ref={play} data-lane="lr">
@@ -1649,7 +1607,7 @@ export function Dock({
         ) : null}
         {/* the tile's panel open: it takes the room the lines above the bar had */}
         {/* one line over the keys: a fight going on, else the most urgent to-do; a selected tile's bar takes it */}
-        {plan || lens || sheet || tile !== null || wide ? null : <SquadLines otherwise={<TodoLine todos={todos} />} />}
+        {lens || sheet || tile !== null || wide ? null : <SquadLines otherwise={<TodoLine todos={todos} />} />}
         {routeEditor ?? (
           <ActionBar
             more={more}

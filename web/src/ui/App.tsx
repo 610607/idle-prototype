@@ -8,7 +8,6 @@ import type { Bounds, Command, View } from '../types';
 import { ReportSheet } from './BattleReport';
 import { Board } from './Board';
 import { awaySummary, ConfirmDialog, GameCtx, RefCtx, shows, SQUAD_HEX, useCtx, type Away, type ConfirmAsk, type Ctx, type RefCtxValue, type Sheet, type WorkTab } from './common';
-import { PlanBar, planView, type Plan } from './Plan';
 import { fx, FxLayer, NoticeArea, STREAK_STEPS, streakSeen, streaks } from './Fx';
 import { tierOf } from './payoff';
 import { clearNotices, closePopovers, notify, useLayer } from './layers';
@@ -175,7 +174,6 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   const [pages, setPages] = useState<Sheet[]>([]);
   const [tileSel, setTileSel] = useState<number | null>(null);
   const [ask, setAsk] = useState<ConfirmAsk | null>(null);
-  const [plan, setPlan] = useState<Plan | null>(null);
   // 街区镜头 (Lens.tsx): its bar takes the place of the tile's bar under the map.
   const districtLens = useDistrictLensOn() && lensAvailable(view);
   const [focusTile, setFocusTile] = useState<number | null>(null);
@@ -327,7 +325,6 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     setTileSel(i);
     setMv('map');
     setPages([]);
-    setPlan((p) => (p && p.anchors.includes(i) ? { ...p, sel: i } : p));
     setFocusTile(i);
     setFlySeq((n) => n + 1);
   }, []);
@@ -396,8 +393,8 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     if (tileSel !== null && (view.phase !== 'active' || !view.tiles[tileSel])) setTileSel(null);
   }, [tileSel, view.phase, view.tiles]);
   useEffect(() => {
-    if (matterTile !== null && (view.phase !== 'active' || !!plan || !!placing || districtLens || !view.tiles[matterTile]?.matters?.length)) setMatterTile(null);
-  }, [matterTile, view.phase, view.tiles, plan, placing, districtLens]);
+    if (matterTile !== null && (view.phase !== 'active' || !!placing || districtLens || !view.tiles[matterTile]?.matters?.length)) setMatterTile(null);
+  }, [matterTile, view.phase, view.tiles, placing, districtLens]);
 
   const top = pages[pages.length - 1];
   // What is outlined on the map: the selected tile, or where the open operative stands guard.
@@ -438,15 +435,9 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
       onOk: onRestart,
     });
   }, [onRestart]);
-  // The plan's previews follow the game (health, stock, other squads' routes) as well as the taps.
-  const planPreview = useMemo(() => planView(game, view, plan), [game, view.revision, view.time, plan]); // eslint-disable-line react-hooks/exhaustive-deps
-  // A plan for a squad that is gone (or emptied) is dropped.
-  useEffect(() => {
-    if (plan && !view.squads.some((s) => s.id === plan.squad && s.members.length)) setPlan(null);
-  }, [plan, view.squads]);
   const ctx: Ctx = useMemo(
-    () => ({ game, view, now, open, pages, popTo, selectedTile, selectTile, confirm: setAsk, run, toast, plan, setPlan, planPreview, placing, setPlacing, away, clearAway, focusTile, setFocusTile, flySeq, flyToTile, matterTile, setMatterTile, tabName, goTab, toMap, restart }),
-    [game, view, now, open, pages, popTo, selectedTile, selectTile, run, toast, plan, planPreview, placing, away, clearAway, focusTile, flySeq, flyToTile, matterTile, tabName, goTab, toMap, restart],
+    () => ({ game, view, now, open, pages, popTo, selectedTile, selectTile, confirm: setAsk, run, toast, placing, setPlacing, away, clearAway, focusTile, setFocusTile, flySeq, flyToTile, matterTile, setMatterTile, tabName, goTab, toMap, restart }),
+    [game, view, now, open, pages, popTo, selectedTile, selectTile, run, toast, placing, away, clearAway, focusTile, flySeq, flyToTile, matterTile, tabName, goTab, toMap, restart],
   );
 
   const refCtx: RefCtxValue = useMemo(() => ({ game, view, open, flyToTile }), [game, view, open, flyToTile]);
@@ -454,7 +445,6 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   // The layers this screen holds, on the one stack (layers.ts): Escape closes the last one opened.
   useLayer(tileSel !== null, 'panel', () => setTileSel(null));
   useLayer(!!placing, 'panel', () => setPlacing(null));
-  useLayer(!!plan, 'panel', () => setPlan(null));
   useLayer(pages.length > 0, 'panel', back);
   useLayer(!!ask, 'dialog', () => setAsk(null));
 
@@ -486,7 +476,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   }, [skOn]);
   const inSkirmish = skOn && !looking;
   // Phones show one column at a time: the map while planning, a page when one is open.
-  const mobileView = plan || placing ? 'map' : pages.length ? 'page' : mv;
+  const mobileView = placing ? 'map' : pages.length ? 'page' : mv;
   // A page lights the key it belongs to: someone, a squad, a pick or a candidate → 队伍; a district
   // → its tab; the rest (a report, the surge table) the key it was opened from.
   const pageNav = (s: Sheet | undefined): NavId => {
@@ -520,7 +510,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   ];
   const goNav = (id: NavId) => (id === 'map' || (!pages.length && nav.find((x) => x.id === id)?.tabs.includes(current)) ? toMap() : goTab(id as WorkTab));
   const dock = (
-    <Dock wide={wide} items={nav} current={current} onGo={goNav} badge={(x) => navBadge(nav, x, badge)} routeEditor={plan ? <PlanBar /> : placing ? <PlaceBanner /> : districtLens ? <LensBar /> : null} />
+    <Dock wide={wide} items={nav} current={current} onGo={goNav} badge={(x) => navBadge(nav, x, badge)} routeEditor={placing ? <PlaceBanner /> : districtLens ? <LensBar /> : null} />
   );
   const groupTabs = mv === 'lower' ? lowers.filter((x) => groupOf(lowerTab)?.tabs.includes(x.id)) : [];
   return (

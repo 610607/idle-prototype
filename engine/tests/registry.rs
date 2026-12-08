@@ -5,9 +5,9 @@ use idle_engine::client::textui;
 use idle_engine::data::{board, hooks};
 use idle_engine::kernel::clock::Timeline;
 use idle_engine::kernel::geom::Cell;
+use idle_engine::mech::intent::Command;
 use idle_engine::mech::registry::{BEATS, COMMANDS, RULES};
 use idle_engine::mech::state::GameState;
-use idle_engine::mech::{commands, intent::Command};
 
 const T0: i64 = 1_000_000_000 - 1_000_000_000 % 3600;
 
@@ -117,14 +117,7 @@ fn walk(mut s: GameState, hours: i64) {
         if s.cycle.squads().all(|q| q.trip.is_none()) {
             if let Some(tile) = fronts(&s).first().copied() {
                 let sq = s.cycle.squad_at(0).id;
-                let _ = commands::apply(
-                    &mut s,
-                    &Command::Sortie {
-                        squad: sq,
-                        anchors: vec![tile],
-                        repeat: true,
-                    },
-                );
+                let _ = idle_engine::mech::squads::sortie(&mut s, sq, &[tile], true);
             }
         }
     }
@@ -188,14 +181,7 @@ fn a_rule_that_is_not_awake_does_nothing() {
         if s.cycle.squads().all(|q| q.trip.is_none()) {
             if let Some(tile) = fronts(&s).first().copied() {
                 let sq = s.cycle.squad_at(0).id;
-                let _ = commands::apply(
-                    &mut s,
-                    &Command::Sortie {
-                        squad: sq,
-                        anchors: vec![tile],
-                        repeat: true,
-                    },
-                );
+                let _ = idle_engine::mech::squads::sortie(&mut s, sq, &[tile], true);
             }
         }
     }

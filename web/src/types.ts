@@ -1572,10 +1572,7 @@ export interface ContentView {
 export type Command =
   | { cmd: 'choose_map'; index: number }
   /** 出击: `repeat` false goes once (出击一趟), true keeps going round (循环出击; no anchors clears it). */
-  | { cmd: 'sortie'; squad: number; anchors: number[]; repeat: boolean }
   /** 召回: the trip under way comes back, then the squad stays home with no route. */
-  | { cmd: 'recall'; squad: number }
-  | { cmd: 'assault'; squad: number }
   | { cmd: 'set_squad'; squad: number; members: number[] }
   | { cmd: 'arrange'; squad: number; op: number; slot: number }
   | { cmd: 'fit'; host: number; op: number }

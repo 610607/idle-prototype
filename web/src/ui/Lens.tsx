@@ -35,11 +35,10 @@ export function lensAvailable(view: View): boolean {
   return !!view.facilities && shows(view, 'build') && (view.districts ?? []).some((d) => d.owned > 0);
 }
 
-/** The district lens is on and nothing else has the map (a route being planned, a building being
- *  placed). */
+/** The district lens is on and nothing else has the map (a building being placed). */
 export function useDistrictLens(): boolean {
-  const { view, plan, placing } = useCtx();
-  return useDistrictLensOn() && !plan && !placing && lensAvailable(view);
+  const { view, placing } = useCtx();
+  return useDistrictLensOn() && !placing && lensAvailable(view);
 }
 
 /** The border tiles the building on tile `t` enters for at the next surge there (the engine's

@@ -60,12 +60,7 @@ fn health_carries_from_one_fight_to_the_next() {
     let mut e = started(5);
     let sq = squad(&e.state);
     let tile = fronts(&e.state)[0];
-    e.command(&Command::Sortie {
-        squad: sq,
-        anchors: vec![tile],
-        repeat: true,
-    })
-    .unwrap();
+    idle_engine::mech::squads::sortie(&mut e.state, sq, &vec![tile], true).unwrap();
     let first = e.state.cycle.squad_at(0).trip.clone().unwrap();
     assert_eq!(first.outcome, Outcome::Victory);
     let report = battle::simulate(&first.inputs[0].1);
@@ -105,12 +100,7 @@ fn the_downed_stay_home_until_their_timer_runs_out() {
         f.down = true;
         f.up_at = up;
     }
-    e.command(&Command::Sortie {
-        squad: sq,
-        anchors: vec![tile],
-        repeat: true,
-    })
-    .unwrap();
+    idle_engine::mech::squads::sortie(&mut e.state, sq, &vec![tile], true).unwrap();
     let trip = e.state.cycle.squad_at(0).trip.clone().unwrap();
     assert!(!trip.hp.contains_key(&ms[2]), "the downed stays home");
     assert!(trip.hp.contains_key(&ms[0]) && trip.hp.contains_key(&ms[1]));
@@ -122,12 +112,7 @@ fn the_downed_stay_home_until_their_timer_runs_out() {
         f.down = true;
         f.up_at = up;
     }
-    e.command(&Command::Sortie {
-        squad: sq,
-        anchors: vec![tile],
-        repeat: true,
-    })
-    .unwrap();
+    idle_engine::mech::squads::sortie(&mut e.state, sq, &vec![tile], true).unwrap();
     assert!(e.state.cycle.squad_at(0).trip.is_none());
     e.advance(up - 1);
     assert!(e.state.cycle.squad_at(0).trip.is_none());
@@ -170,12 +155,7 @@ fn a_member_downed_on_the_way_is_carried_and_the_rest_fight_on() {
         let weak = ms[0];
         let max = max_of(&e.state, weak);
         set_damage(&mut e.state, weak, max - 1);
-        e.command(&Command::Sortie {
-            squad: sq,
-            anchors: vec![a, b],
-            repeat: true,
-        })
-        .unwrap();
+        idle_engine::mech::squads::sortie(&mut e.state, sq, &vec![a, b], true).unwrap();
         let trip = e.state.cycle.squad_at(0).trip.clone().unwrap();
         if trip.results.len() < 2 {
             continue;
@@ -239,13 +219,7 @@ fn a_medical_building_on_the_way_heals_the_squad() {
             set_damage(&mut e.state, *id, m / 2);
         }
         e.state.cycle.resources[idle_engine::data::Res::get("medicine")] = 77;
-        if e.command(&Command::Sortie {
-            squad: sq,
-            anchors: vec![a, c, b],
-            repeat: true,
-        })
-        .is_err()
-        {
+        if idle_engine::mech::squads::sortie(&mut e.state, sq, &vec![a, c, b], true).is_err() {
             continue;
         }
         let trip = e.state.cycle.squad_at(0).trip.clone().unwrap();
@@ -457,12 +431,7 @@ fn a_squad_stops_for_hp_and_says_so() {
             .unwrap();
             let m = max_of(&c.state, ms[0]);
             set_damage(&mut c.state, ms[0], m * 9 / 10);
-            c.command(&Command::Sortie {
-                squad: sq,
-                anchors: vec![tile],
-                repeat: true,
-            })
-            .unwrap();
+            idle_engine::mech::squads::sortie(&mut c.state, sq, &vec![tile], true).unwrap();
             let trip = c.state.cycle.squad_at(0).trip.clone().unwrap();
             if trip.stopped_at != Some(tile) {
                 continue;
@@ -515,12 +484,7 @@ fn hands_off_the_medicine_settles_and_the_squad_waits_at_home() {
         .rules
         .insert(hooks::RULE_AUTO_MEDICATE.into(), true);
     e.state.org.med_line.reserve = 20;
-    e.command(&Command::Sortie {
-        squad: sq,
-        anchors: vec![north],
-        repeat: true,
-    })
-    .unwrap();
+    idle_engine::mech::squads::sortie(&mut e.state, sq, &vec![north], true).unwrap();
     let med = |e: &Engine| e.state.cycle.resources[idle_engine::data::Res::get("medicine")];
     let t = e.state.time;
     e.advance(t + 24 * 3600);

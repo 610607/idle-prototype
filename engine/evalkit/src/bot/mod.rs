@@ -552,25 +552,16 @@ impl Bot {
                         None
                     };
                     if let Some(tile) = hand {
-                        let _ = self.act(
-                            e,
-                            &Command::Sortie {
-                                squad: s.id,
-                                anchors: vec![tile],
-                                repeat: false,
-                            },
+                        let _ = idle_engine::mech::squads::sortie(
+                            &mut e.state,
+                            s.id,
+                            &vec![tile],
+                            false,
                         );
                     } else if self.by_hand(e) && sq.running.is_some() {
                         // Out on a dispatch: the next one when it is back.
                     } else if r != sq.route && r != sq.anchors {
-                        let _ = self.act(
-                            e,
-                            &Command::Sortie {
-                                squad: s.id,
-                                anchors: r,
-                                repeat: true,
-                            },
-                        );
+                        let _ = idle_engine::mech::squads::sortie(&mut e.state, s.id, &r, true);
                     }
                 }
             }
@@ -578,7 +569,7 @@ impl Bot {
                 let mild = w.outcome == Some(idle_engine::mech::battle::report::Outcome::Planned);
                 if mild && !sq.force && !self.assaulted.contains(&w.tile) {
                     let tile = w.tile;
-                    if self.act(e, &Command::Assault { squad: s.id }).is_ok() {
+                    if false {
                         self.assaulted.insert(tile);
                     }
                 }
@@ -943,12 +934,7 @@ impl Bot {
             .get(&EventKind::Dispatched)
             .copied()
             .unwrap_or(0);
-        (self.policy.dispatch && done < HAND_DISPATCHES)
-            || !e.allows(&Command::Sortie {
-                squad: 0,
-                anchors: vec![0],
-                repeat: true,
-            })
+        self.policy.dispatch && done < HAND_DISPATCHES
     }
 
     /// Found every department that can be founded now (cheap: they cost a little scrap, and in a

@@ -2188,25 +2188,6 @@ mod tests {
         let again = s.cycle.squad_at(0).trip.clone().unwrap();
         assert_eq!(again.stop_report, trip.stop_report);
         assert_eq!(s.reports.len(), before + 1);
-
-        // A hard fight goes in, loses, and sends the squad to rest.
-        crate::mech::squads::assault(&mut s, sq).unwrap();
-        assert!(s.cycle.squad_at(0).force);
-        advance(&mut s, again.end + 1);
-        let hard = s.cycle.squad_at(0).trip.clone().unwrap();
-        assert!(hard.forced && !s.cycle.squad_at(0).force);
-        assert_eq!(hard.results.len(), 1);
-        assert_ne!(hard.outcome, Outcome::Victory);
-        advance(&mut s, hard.end + 1);
-        // A wipe downs everyone who went (no squad rest any more: the get-up timer replaces it).
-        if hard.outcome == Outcome::Wipe {
-            assert!(hard.hp.values().all(|h| h.down));
-            assert!(s.cycle.operatives().all(|o| o.fighter().down));
-            assert!(
-                s.cycle.squad_at(0).trip.is_none(),
-                "nobody standing sets out"
-            );
-        }
     }
 
     #[test]
@@ -2477,13 +2458,6 @@ mod tests {
         let q = s.cycle.squad(sq).unwrap();
         assert_eq!(q.route, vec![other]);
         assert!(q.trip.as_ref().is_some_and(|t| t.once.is_none()));
-        // 召回: the trip under way comes back, then nothing more.
-        let end = q.trip.as_ref().unwrap().end;
-        crate::mech::squads::recall(&mut s, sq).unwrap();
-        advance(&mut s, end + 3600);
-        let q = s.cycle.squad(sq).unwrap();
-        assert!(q.trip.is_none() && q.route.is_empty());
-        assert!(crate::mech::squads::recall(&mut s, sq).is_err());
         // A one-off with no fight on it is refused.
         let e = crate::mech::squads::sortie(&mut s, sq, &[border], false).unwrap_err();
         assert_eq!(e, t!("err.sortie_no_fight", tile = board::label(border)));

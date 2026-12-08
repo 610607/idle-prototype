@@ -1112,7 +1112,7 @@ mod tests {
         let obs = s.observation(None);
         let segments = obs.text_segs.as_ref().unwrap();
         assert_eq!(obs.menu.len(), items.len());
-        let mut found = [false; 2];
+        let mut found = [false; 1];
         for (item, plain) in obs.menu.iter().zip(&items) {
             assert_eq!(item.label, plain.label);
             let line = t!("cli.session.menu_item", id = item.id, label = item.label);
@@ -1123,16 +1123,13 @@ mod tests {
                 if range.contains(&offset) {
                     match (&item.cmd, seg.r.as_ref().map(|r| r.kind)) {
                         (Command::Build { .. }, Some(RefKind::Res)) => found[0] = true,
-                        (Command::Sortie { .. }, Some(RefKind::Enemy)) => {
-                            found[1] = true;
-                        }
                         _ => {}
                     }
                 }
                 offset += seg.text.len();
             }
         }
-        assert_eq!(found, [true, true]);
+        assert_eq!(found, [true]);
     }
 
     #[test]

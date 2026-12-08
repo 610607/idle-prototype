@@ -89,15 +89,6 @@ fn the_tile_is_offered_and_entering_keeps_the_squad() {
         .as_ref()
         .is_some_and(|sk| sk.party.len() == on.people.len()));
     assert!(
-        e.command(&Command::Sortie {
-            squad,
-            anchors: vec![tile],
-            repeat: false
-        })
-        .is_err(),
-        "在里面的小队不能出击"
-    );
-    assert!(
         e.command(&Command::Sweep {
             squad,
             tile,

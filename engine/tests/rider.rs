@@ -129,12 +129,7 @@ fn it_goes_out_on_the_trip_and_keeps_its_own_wounds() {
     let preview = idle_engine::mech::preview::sortie(&g.e.state, g.squad, &[t], false)
         .trip
         .expect("the order would be taken");
-    g.e.command(&Command::Sortie {
-        squad: g.squad,
-        anchors: vec![t],
-        repeat: false,
-    })
-    .unwrap();
+    idle_engine::mech::squads::sortie(&mut g.e.state, g.squad, &vec![t], false).unwrap();
     let trip =
         g.e.state
             .cycle

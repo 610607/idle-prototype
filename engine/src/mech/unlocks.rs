@@ -191,13 +191,6 @@ pub fn check(state: &GameState, cmd: &Command) -> Result<(), String> {
 /// What the player did with an accepted command, as an event (the conditions' `count`, R5).
 fn played(cmd: &Command) -> Option<Event<u32>> {
     Some(match cmd {
-        // 出击 1 趟 by hand; a standing route set (not cleared).
-        Command::Sortie { repeat: false, .. } => Event::new(Happened::Dispatched),
-        Command::Sortie {
-            repeat: true,
-            anchors,
-            ..
-        } if !anchors.is_empty() => Event::new(Happened::RouteSet),
         Command::Claim { .. } => Event::new(Happened::Claimed),
         Command::Build { .. } => Event::new(Happened::Built),
         Command::Hire { .. } => Event::new(Happened::Hired),
@@ -446,15 +439,6 @@ mod tests {
             .collect()
     }
 
-    /// 出击 1 趟 to one tile.
-    fn one(squad: u32, tile: Cell) -> Command {
-        Command::Sortie {
-            squad,
-            anchors: vec![tile],
-            repeat: false,
-        }
-    }
-
     fn near_hq(s: &GameState) -> Cell {
         board::neighbors(board::hq())
             .find(|i| s.cycle.tile(*i).passable())
@@ -479,7 +463,7 @@ mod tests {
     /// The first squad's next sortie, run to its return.
     fn dispatch_and_return(s: &mut GameState, tile: Cell) {
         let squad = s.cycle.squad_at(0).id;
-        apply(s, &one(squad, tile)).unwrap();
+        crate::mech::squads::sortie(s, squad, &[tile], false).unwrap();
         let end = s.cycle.squad_at(0).trip.as_ref().unwrap().end;
         sim::advance(s, end);
     }

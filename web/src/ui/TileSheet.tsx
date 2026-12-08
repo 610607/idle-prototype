@@ -10,7 +10,6 @@ import {
   CarryIO,
   DefendGives,
   DefendLine,
-  DiagnosisLine,
   districtRef,
   opRef,
   PassById,
@@ -27,7 +26,6 @@ import {
   useGlossary,
 } from './Term';
 import { reactionRows } from './Floats';
-import { sortieLine, sortieTarget, startPlan } from './Plan';
 import { heldTiles } from './Lens';
 import { PRIMARY, usePrimary } from './primary';
 import { KitPicker, PotionPicker, useKit, usePotions } from './Skirmish';
@@ -883,7 +881,6 @@ function EnemyBlock({ t }: { t: TileView }) {
   const { view, game } = useCtx();
   const g = useGlossary();
   const routes = shows(view, 'routes');
-  const target = sortieTarget(view, t.i);
   return (
     <Section title={tr('tile.enemy.title')} icon="wave" tone="rift" hint={tr('tile.enemy.waves', { n: t.enemies.length })}>
       {shows(view, 'dispatch') && t.claimable && view.pace ? (
@@ -892,15 +889,6 @@ function EnemyBlock({ t }: { t: TileView }) {
         </p>
       ) : null}
       <SweepRow t={t} />
-      {target ? (
-        <div className="stack" style={{ gap: 6, marginBottom: 8 }}>
-          {view.squads
-            .filter((s) => s.members.length)
-            .map((s) => (
-              <DispatchRow key={s.id} squad={s.id} tile={t} />
-            ))}
-        </div>
-      ) : null}
       <div className="stack" style={{ gap: 4 }}>
         {t.enemies.map((w, k) => (
           <div key={k} className="row wrap small" style={{ gap: 10 }}>
@@ -970,42 +958,6 @@ function SweepRow({ t }: { t: TileView }) {
         ))}
         {ready.length || away.length ? null : <span className="small faint">{tr('tile.sweep.nobody')}</span>}
       </div>
-    </div>
-  );
-}
-
-function DispatchRow({ squad, tile }: { squad: number; tile: TileView }) {
-  const { view, game, run, setPlan } = useCtx();
-  const s = view.squads.find((x) => x.id === squad)!;
-  const p = useMemo(() => game.previewSortie(squad, [tile.i], false), [game, squad, tile.i, view.revision, view.time]); // eslint-disable-line react-hooks/exhaustive-deps
-  const out = !!s.running;
-  const line = sortieLine(p, view);
-  const good = line.tone === 'good';
-  const shield = p.steps.find((x) => x.tile === tile.i && (x.shield_rounds ?? 0) > 0);
-  const go = () => run({ cmd: 'sortie', squad, anchors: [tile.i], repeat: false }, out ? tr('plan.done_queued', { squad: s.ref.name }) : tr('plan.done_once', { squad: s.ref.name }));
-  const shown = usePrimary({ label: tr('tile.enemy.dispatch', { name: s.ref.name }), run: go, disabled: !p.ok, why: p.ok ? undefined : line.text }, PRIMARY.sortie);
-  return (
-    <div className="dispatch-row">
-      <div className="row wrap" style={{ gap: 6 }}>
-        {shown ? null : (
-          <button className={'btn' + (good && !out ? ' primary' : '')} disabled={!p.ok} onClick={go}>
-            <Icon id="route" size={14} /> {tr('tile.enemy.dispatch', { name: s.ref.name })}
-          </button>
-        )}
-        <Button onClick={() => startPlan(setPlan, s, tile.i)}>
-          {tr('plan.to_here')}
-        </Button>
-      </div>
-      <span className={'small ' + line.tone}>
-        {line.node}
-        {out && p.ok ? tr('shell.bar.after_trip') : null}
-      </span>
-      {shield ? (
-        <span className="small muted">
-          {tn('plan.shield_rounds', { tag: <TagChip tag="shield" />, n: shield.shield_rounds!, of: Math.max(shield.rounds, shield.shield_rounds!) })}
-        </span>
-      ) : null}
-      <DiagnosisLine d={p.diagnosis} />
     </div>
   );
 }

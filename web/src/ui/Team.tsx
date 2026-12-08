@@ -9,7 +9,7 @@ import { ArmoryPanel, HealButton, HpBar, SealedSection, SpecialsSection } from '
 import { OpDetail } from './Sheets';
 import { RoutineMarks, useRoutine } from './Routine';
 import { cardRef, DiagnosisLine, opRef, PassedLine, ReactionChip, RefChip, resRef, Said, squadRef, Term, TileLink, useGlossary } from './Term';
-import { canRecall, loopRoute, startPlan } from './Plan';
+import { loopRoute } from './Plan';
 import { Portrait } from './Portrait';
 import { Badge, Button, Chip, Empty, ListRow, Segmented, Tabs } from './kit';
 
@@ -173,12 +173,10 @@ function squadStatus(view: View, now: number, s: SquadView, members: OpView[]): 
 }
 
 function SquadCard({ s, color }: { s: SquadView; color: string }) {
-  const { game, view, now, open, run, setPlan } = useCtx();
+  const { game, view, now, open } = useCtx();
   const stop = s.last?.stopped ?? null;
   const members = s.members.map((id) => view.operatives.find((o) => o.id === id)).filter(Boolean) as OpView[];
   const trip = s.running;
-  const routes = shows(view, 'routes');
-  const sortie = shows(view, 'dispatch');
   const edit = shows(view, 'squad');
   const size = squadSize(game);
   const loop = loopRoute(s);
@@ -198,16 +196,6 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
           <RefChip r={s.ref ?? squadRef(view, s.id)} />
         </h3>
         <div className="squad-acts">
-          {sortie ? (
-            <Button small onClick={() => startPlan(setPlan, s)} disabled={!members.length}>
-              <Icon id="route" size={16} /> {t('panels.squad.plan')}
-            </Button>
-          ) : null}
-          {sortie && canRecall(s) ? (
-            <Button small onClick={() => run({ cmd: 'recall', squad: s.id }, t('panels.squad.recalled', { squad: s.ref.name }))}>
-              {t('panels.squad.recall')}
-            </Button>
-          ) : null}
           {edit ? (
             <Button small onClick={() => open({ kind: 'pick', squad: s.id })}>
               <Icon id="roster" size={16} /> {t('team.squad.pick')}
@@ -291,11 +279,6 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
           {stop.report !== null ? (
             <Button variant="ghost" small onClick={() => open({ kind: 'report', title: `${s.ref.name} · ${stop.tile_ref.name}`, load: () => game.report(stop.report!), diagnosis: () => game.reportDiagnosis(stop.report!) })}>
               {t('panels.squad.why')}
-            </Button>
-          ) : null}
-          {s.assault && routes ? (
-            <Button small onClick={() => run({ cmd: 'assault', squad: s.id }, t('panels.squad.assault_done', { squad: s.ref.name, tile: stop.tile_ref.name }))}>
-              {t('panels.squad.assault')}
             </Button>
           ) : null}
         </div>

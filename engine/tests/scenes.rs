@@ -247,15 +247,13 @@ fn a_queued_route_uses_the_lineup_that_will_actually_leave() {
         members: vec![],
     })
     .unwrap();
-    let order = Command::Sortie {
-        squad: id,
-        anchors: anchors.clone(),
-        repeat: true,
-    };
     let before = game.save();
     let forecast = game.preview_sortie(id, &anchors, true);
     assert!(!forecast.ok);
-    assert_eq!(forecast.error, game.command(&order).err());
+    assert_eq!(
+        forecast.error,
+        idle_engine::mech::squads::sortie(&mut game.state, id, &anchors, true).err()
+    );
     assert_eq!(game.save(), before);
     game.command(&Command::SetSquad {
         squad: id,
@@ -263,58 +261,11 @@ fn a_queued_route_uses_the_lineup_that_will_actually_leave() {
     })
     .unwrap();
     assert!(game.preview_sortie(id, &anchors, true).ok);
-    game.command(&order).unwrap();
+    idle_engine::mech::squads::sortie(&mut game.state, id, &anchors, true).unwrap();
     assert_eq!(
         serde_json::to_value(game.state.cycle.squad(id).unwrap().trip.as_ref().unwrap()).unwrap(),
         trip
     );
-}
-
-/// 强攻也按下一趟出门的人判断（和出击一样，`routes::next_members`）：在外的小队把回来后的名单
-/// 换成空的，强攻被拒、局面不动；换回有人的名单，强攻就接下。
-#[test]
-fn an_assault_counts_the_lineup_that_will_actually_leave() {
-    use idle_engine::client::api::Engine;
-    use idle_engine::mech::intent::Command;
-    let mut game = Engine::from_state(built("squad_swap"));
-    let sq = game.state.cycle.squad_at(0);
-    let id = sq.id;
-    assert!(sq.trip.is_some() && !sq.next_route().is_empty());
-    let held: Vec<u32> = sq.pending.as_ref().unwrap().iter().map(|x| x.op).collect();
-    game.command(&Command::SetSquad {
-        squad: id,
-        members: vec![],
-    })
-    .unwrap();
-    assert!(
-        game.state.cycle.members(id).next().is_some(),
-        "the squad out still has the people it left with"
-    );
-    // The views do not offer what the command would refuse.
-    let offered = |game: &mut Engine| {
-        game.view()
-            .squads
-            .iter()
-            .find(|s| s.id == id)
-            .unwrap()
-            .assault
-    };
-    assert!(!offered(&mut game));
-    let before = game.save();
-    assert_eq!(
-        game.command(&Command::Assault { squad: id }),
-        Err(idle_engine::t!("err.assault_no_route"))
-    );
-    assert_eq!(game.save(), before);
-    game.command(&Command::SetSquad {
-        squad: id,
-        members: held,
-    })
-    .unwrap();
-    assert!(offered(&mut game));
-    game.command(&Command::Assault { squad: id }).unwrap();
-    assert!(game.state.cycle.squad(id).unwrap().force);
-    assert!(!offered(&mut game), "ordered once, not offered again");
 }
 
 #[test]
@@ -350,12 +301,7 @@ fn the_next_crews_fog_walker_controls_both_route_filling_and_ordering() {
             .unwrap();
         assert_eq!(game.preview_sortie(id, &[tile], true).ok, allowed);
         assert_eq!(
-            game.command(&Command::Sortie {
-                squad: id,
-                anchors: vec![tile],
-                repeat: true
-            })
-            .is_ok(),
+            idle_engine::mech::squads::sortie(&mut game.state, id, &vec![tile], true).is_ok(),
             allowed
         );
     }

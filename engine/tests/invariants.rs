@@ -148,20 +148,6 @@ fn walk(start: &Engine, seed: u64, steps: u64, check: bool) -> (Engine, Vec<Opti
                 let mut copy = Engine::load(&before).unwrap();
                 let ok = copy.command(&cmd).is_ok();
                 assert_eq!(accepted, ok, "accepts 和真下命令不一致：{at} {cmd:?}");
-                // 12. 出击预演说能不能下，和真下这一单一致（#51）
-                if let Command::Sortie {
-                    squad,
-                    anchors,
-                    repeat,
-                } = &cmd
-                {
-                    let p = e.preview_sortie(*squad, anchors, *repeat);
-                    assert_eq!(
-                        p.ok, ok,
-                        "出击预演和真下单不一致：{at} {cmd:?} {:?}",
-                        p.error
-                    );
-                }
             }
             let _ = e.command(&cmd);
             log.push(Some(cmd));

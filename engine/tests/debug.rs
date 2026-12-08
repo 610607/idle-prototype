@@ -61,13 +61,7 @@ fn info_lists_surge_details_even_without_tile_tags() {
     let mut patrol = Engine::from_state(e.state.clone());
     patrol.state.cycle.build(hq, "streetlamp");
     let squad = patrol.state.cycle.squad_at(0).id;
-    patrol
-        .command(&Command::Sortie {
-            squad,
-            anchors: vec![hq],
-            repeat: true,
-        })
-        .unwrap();
+    idle_engine::mech::squads::sortie(&mut patrol.state, squad, &vec![hq], true).unwrap();
     let trip = patrol.state.cycle.squad_at(0).trip.as_ref().unwrap();
     assert!(trip.patrol && trip.walked.contains(&hq));
     let returns_at = trip.end;

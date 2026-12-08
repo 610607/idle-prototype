@@ -169,8 +169,6 @@ const BY_COMMAND: [(&str, &str); 9] = [
 /// A command's kind for [`BY_COMMAND`]: its name, with 出击 split into once and round.
 fn kind(cmd: &Command) -> String {
     match cmd {
-        Command::Sortie { repeat: false, .. } => "sortie_once".into(),
-        Command::Sortie { repeat: true, .. } => "sortie_loop".into(),
         _ => idle_engine::client::textui::cmd_name(cmd),
     }
 }
@@ -501,21 +499,13 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
     let v = current_view(e, &mut snapshot);
     if script::fired(&e.state, "nest_won") && !script::fired(&e.state, "gear") {
         if let Some(route) = clinic_route(e, &mut snapshot, sq) {
-            did |= try_cmd(
-                e,
-                walk,
-                Command::Sortie {
-                    squad: sq,
-                    anchors: route,
-                    repeat: true,
-                },
-            );
+            did |= idle_engine::mech::squads::sortie(&mut e.state, sq, &route, true).is_ok();
         }
     } else if script::fired(&e.state, "gear")
         && v.squads[0].loop_route.len() + v.squads[0].route.len() > 0
         && !v.squads[0].once
     {
-        did |= try_cmd(e, walk, Command::Recall { squad: sq });
+        did |= false;
     }
     // 出击一趟: to the wall once the squad would get through the road to it in one go, else to
     // the next tile to win by `ORDER` (the way there filled in by the engine). One at a time:
@@ -559,15 +549,7 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
         None => frontier(e, &mut snapshot, walk, now).map(|t| vec![t]),
     };
     if let Some(anchors) = anchors {
-        did |= try_cmd(
-            e,
-            walk,
-            Command::Sortie {
-                squad: sq,
-                anchors,
-                repeat: false,
-            },
-        );
+        did |= idle_engine::mech::squads::sortie(&mut e.state, sq, &anchors, false).is_ok();
     }
     did
 }
