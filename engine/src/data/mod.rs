@@ -1252,6 +1252,9 @@ pub struct Balance {
     /// 文字版和网页一个人列出他最近知道的几件事。
     #[serde(default)]
     pub lore_shown: u32,
+    /// 小地图上和镇上的人说话、交易，离他不超过几格（他边走边聊，走过去时他挪一格也够得着，#486）。
+    #[serde(default)]
+    pub talk_reach: i32,
     /// 小地图上远程技能打得到几格（有远程技能的一方，中间没墙挡，12-07）。
     #[serde(default)]
     pub ranged_reach: i32,

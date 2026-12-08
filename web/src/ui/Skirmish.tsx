@@ -280,6 +280,10 @@ export function SkirmishScreen() {
   const [sheet, setSheet] = useState<Sheet>(null);
   // 点中一个人时，“更多”向上展开其余能做的事。
   const [more, setMore] = useState(false);
+  // 走过去说话、交易：走到以后接着做（`steps` 是下命令时的步数，局面走过这一步才看）。
+  const [then, setThen] = useState<{ k: number; a: 'talk' | 'trade'; steps: number } | null>(null);
+  // 刚说过话的那个人：卡片上写他答的那句（局面里镇上的事的第 `from` 件）。
+  const [heard, setHeard] = useState<{ k: number; from: number } | null>(null);
   const [item, setItem] = useState<number | null>(null);
   // 选了一件投掷道具：在地图上点目标格（投掷距离内的格子描边）。
   const [aim, setAim] = useState<string | null>(null);
@@ -349,6 +353,17 @@ export function SkirmishScreen() {
     }, wait);
     return () => window.clearTimeout(id);
   }, [walking]);
+  // 走过去说话、交易：走完了，挨着就接着做；他走开了，卡片留着，写着再走几步。
+  useEffect(() => {
+    if (!then || walking || !live || live.steps <= then.steps) return;
+    const k = then.k;
+    setThen(null);
+    setSel({ kind: 'group', k });
+    if (!live.groups[k]?.beside) return;
+    if (then.a === 'trade') return void setSheet('shop');
+    const from = live.chatter?.length ?? 0;
+    if (run({ cmd: 'mission_talk', group: k })) setHeard({ k, from });
+  }, [then, walking, live]);
   // 自动打完：和玩家自己点一样一步一步来，先给伤重的人喝血瓶，再走向最近的一组，走完一趟再走下一趟。
   useEffect(() => {
     if (!auto || walking || !live || !on || looking || view.phase !== 'active') return;
@@ -394,10 +409,10 @@ export function SkirmishScreen() {
   const stopGroup = route && route.stop !== undefined ? sk.groups.findIndex((g) => g.alive && dist(g.cell, route.path[route.stop!]!) <= Math.max(1, g.alert)) : -1;
 
   /** 下走路的命令，再按预演一格一格画过去（旧的 WebAssembly 没有预演、或者减少动画时直接跳）。 */
-  const go = (cell: number) => {
-    if (busy || !live) return;
+  const go = (cell: number): boolean => {
+    if (busy || !live) return false;
     const entrance = live.at === null ? live.entrances.findIndex((e) => e.cell === cell) : -1;
-    if (live.at === null && entrance < 0) return;
+    if (live.at === null && entrance < 0) return false;
     const p = live.at === null ? null : game.previewWalk(cell);
     setSel(null);
     setSheet(null);
@@ -408,11 +423,12 @@ export function SkirmishScreen() {
     const fight = after?.last_fight && after.last_fight.step !== live.last_fight?.step ? after.last_fight : null;
     const first = fight ? game.walkFights(cell)[0] : undefined;
     const report = first?.log?.length ? first : undefined;
-    if (!run(entrance >= 0 ? { cmd: 'mission_enter', entrance } : { cmd: 'mission_walk', cell })) return;
+    if (!run(entrance >= 0 ? { cmd: 'mission_enter', entrance } : { cmd: 'mission_walk', cell })) return false;
     const title = fight ? t('errands.sk.fight_title', { step: fight.step, at: fight.label }) : undefined;
     if (fight && report) keepFight(id, fight.step, report);
     if (p && p.ok && p.path.length && !reducedMotion()) setWalking({ sk: live, path: p.path, k: 0, fightAt: p.fight_at, clash: false, report, title, foes: p.foes });
     else if (report && title && !auto) setOverlay({ kind: 'fight', report, title });
+    return true;
   };
   const aimKit = aim ? sk.kit?.find((k) => k.id === aim) : undefined;
   const plan = placing ? sk.plans?.find((p) => p.id === placing) : undefined;
@@ -654,11 +670,13 @@ export function SkirmishScreen() {
       setMore(false);
       if (a === 'shoot') return void run({ cmd: 'mission_shoot', group: k });
       if (a === 'attack' || !g.beside) {
-        if (g.approach) go(g.approach.cell);
+        if (g.approach && go(g.approach.cell) && a !== 'attack') setThen({ k, a, steps: sk.steps });
         return;
       }
-      if (a === 'talk') run({ cmd: 'mission_talk', group: k });
-      else setSheet('shop');
+      if (a === 'talk') {
+        const from = sk.chatter?.length ?? 0;
+        if (run({ cmd: 'mission_talk', group: k })) setHeard({ k, from });
+      } else setSheet('shop');
     };
     const actName = (a: 'shoot' | 'trade' | 'attack' | 'talk') => (a === 'shoot' ? t('errands.sk.shoot') : a === 'attack' ? t('errands.sk.toward', { n: g.approach?.steps ?? 0 }) : !g.beside && g.approach ? t(`errands.sk.go_${a}`, { n: g.approach.steps }) : t(`errands.sk.act_do_${a}`));
     const acts = g.acts ?? [];
@@ -683,6 +701,13 @@ export function SkirmishScreen() {
               ))}
             </div>
           ) : null}
+          {heard?.k === k
+            ? (sk.chatter ?? []).slice(heard.from, heard.from + 1).map((c, i) => (
+                <div key={'h' + i} className="small good">
+                  {c.text}
+                </div>
+              ))
+            : null}
           {g.beliefs?.length ? (
             <div className="stack small" style={{ gap: 2 }}>
               {g.beliefs.map((l, i) => (
