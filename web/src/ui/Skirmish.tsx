@@ -4,7 +4,6 @@ import { Icon } from '../icons';
 import { Cost, Page, useCtx } from './common';
 import { BattleReport as BattleReportView } from './BattleReport';
 import { CharPage, OpSheet } from './Sheets';
-import { ClassPortrait } from './Portrait';
 import { SkirmishBoard, STEP_MS } from './SkirmishBoard';
 import { reducedMotion } from './Fx';
 
@@ -31,7 +30,8 @@ import { tn } from '../i18n';
 import { useState } from 'react';
 import { resIcon, resName, resWith } from '../resources';
 import type { BattleReport, SkirmishKit, SkirmishView, SkirmishWare, View } from '../types';
-import { Badge, Button, NavKey } from './kit';
+import { Badge, Button, Empty, ListButton, ListRow, NavKey, Section } from './kit';
+import { OpRow } from './Panels';
 
 /** 进小地图带几瓶血瓶：默认 `balance.potion_carry`，家里不够就带全部。 */
 export function defaultPotions(view: View, carry: number): number {
@@ -492,6 +492,7 @@ export function SkirmishScreen() {
   };
   const nav = (s: Sheet) => {
     setSel(null);
+    setOverlay(null);
     setItem(null);
     setSheet(sheet === s ? null : s);
   };
@@ -586,22 +587,9 @@ export function SkirmishScreen() {
       </div>
     );
   } else if (sheet === 'party') {
-    card = <PartySheet sk={sk} onClose={() => setSheet(null)} onOpen={(op) => setOverlay({ kind: 'op', op })} />;
+    card = null;
   } else if (sheet === 'bag') {
-    card = (
-      <BagSheet
-        sk={sk}
-        item={item}
-        setItem={setItem}
-        onClose={() => setSheet(null)}
-        onAim={(id) => {
-          setSheet(null);
-          setItem(null);
-          setSel(null);
-          setAim(id);
-        }}
-      />
-    );
+    card = null;
   } else if (sheet === 'leave') {
     card = (
       <div className="stack" style={{ gap: 8 }}>
@@ -906,15 +894,57 @@ export function SkirmishScreen() {
   const bagN = (sk.potions > 0 ? 1 : 0) + (sk.kit ?? []).filter((k) => k.n > 0).length;
   return (
     <div className="skirmish-screen stage" role="dialog" aria-modal="true" aria-label={on.name}>
-      {overlay ? (
-        <div className="sk-page">
-          {overlay.kind === 'op' ? (
-            <OpSheet op={overlay.op} hp={sk.party.find((m) => m.id === overlay.op)} onClose={() => setOverlay(null)} />
-          ) : overlay.kind === 'char' ? (
-            <CharPage def={overlay.def} onClose={() => setOverlay(null)} />
+      {sheet === 'party' || sheet === 'bag' || (overlay && overlay.kind !== 'fight') ? (
+        // 和大地图一样：底栏的键打开一张盖在地图上的面板，底栏还在（人物页也开在这张面板里）。
+        <div className="work sk-sheet">
+          {overlay && overlay.kind === 'op' ? (
+            <div className="work-body">
+              <OpSheet op={overlay.op} hp={sk.party.find((m) => m.id === overlay.op)} onClose={() => setOverlay(null)} />
+            </div>
+          ) : overlay && overlay.kind === 'char' ? (
+            <div className="work-body">
+              <CharPage def={overlay.def} onClose={() => setOverlay(null)} />
+            </div>
+          ) : sheet === 'bag' ? (
+            <>
+              <div className="sheet-head">
+                <h2>{t('errands.sk.nav.bag')}</h2>
+                <Button variant="ghost" small onClick={() => setSheet(null)} aria-label={t('shell.sheet.close')} title={t('shell.sheet.close')}>
+                  <Icon id="close" size={16} />
+                </Button>
+              </div>
+              <div className="work-body">
+                <BagPage
+                  sk={sk}
+                  item={item}
+                  setItem={setItem}
+                  onAim={(id) => {
+                    setSheet(null);
+                    setItem(null);
+                    setSel(null);
+                    setAim(id);
+                  }}
+                />
+              </div>
+            </>
           ) : (
-            <FightPage o={overlay} onClose={() => setOverlay(null)} />
+            <>
+              <div className="sheet-head">
+                <h2>{t('errands.sk.nav.party')}</h2>
+                <Button variant="ghost" small onClick={() => setSheet(null)} aria-label={t('shell.sheet.close')} title={t('shell.sheet.close')}>
+                  <Icon id="close" size={16} />
+                </Button>
+              </div>
+              <div className="work-body">
+                <PartyPage sk={sk} onOpen={(op) => setOverlay({ kind: 'op', op })} />
+              </div>
+            </>
           )}
+        </div>
+      ) : null}
+      {overlay && overlay.kind === 'fight' ? (
+        <div className="sk-page">
+          <FightPage o={overlay} onClose={() => setOverlay(null)} />
         </div>
       ) : null}
       <SkirmishBoard
@@ -1042,48 +1072,24 @@ function goalText(view: { missions?: { board: { id: string; rescue: { name: stri
   return who ? t('errands.sk.goal_rescue', { n: sk.groups.length, left, who }) : t('errands.sk.goal', { n: sk.groups.length, left });
 }
 
-/** 一个队员一行：头像、名字、血条；`pick` 时这一行是“给谁用”的一个选项（用不了的灰掉写原因）。 */
-function MemberRow({ p, after, why, onPick, onOpen }: { p: SkirmishView['party'][number]; after?: number; why?: string; onPick?: () => void; onOpen?: () => void }) {
-  const pct = (v: number) => `${p.max ? Math.round((v * 100) / p.max) : 0}%`;
-  const Tag = onOpen ? 'button' : 'div';
+/** 队伍：和大地图“队伍”同一种页面和人物行（头像、名字、职业、施加/遇到的标签、血条），血量用小地图上现在的；
+ *  点一行打开人物页。 */
+function PartyPage({ sk, onOpen }: { sk: SkirmishView; onOpen: (op: number) => void }) {
+  const { view } = useCtx();
+  const ops = sk.party
+    .map((p) => {
+      const o = view.operatives.find((x) => x.id === p.id) ?? view.away?.find((x) => x.id === p.id);
+      return o ? { ...o, health: { ...o.health, hp: p.hp, max: p.max, down: p.down, heal: undefined, up_in: undefined }, status: '', status_segs: undefined } : null;
+    })
+    .filter((o): o is NonNullable<typeof o> => !!o);
   return (
-    <Tag className={'sk-member' + (why ? ' off' : '') + (onOpen ? ' open' : '')} {...(onOpen ? { type: 'button' as const, onClick: onOpen, 'aria-label': t('errands.sk.open_op', { name: p.name }) } : {})}>
-      <ClassPortrait cls={p.class} size={48} out />
-      <div className="stack grow" style={{ gap: 2 }}>
-        <span className="small">{p.name}</span>
-        <span className={'bar sk-hp ' + (p.down ? 'bad' : p.hp * 2 < p.max ? 'warn' : 'good')}>
-          <i style={{ width: pct(p.hp) }} />
-          {after !== undefined ? <u style={{ left: pct(p.hp), width: pct(after - p.hp) }} /> : null}
-        </span>
-        <span className="small faint">
-          {p.down ? t('errands.map.down') : t('errands.map.hp', { hp: p.hp, max: p.max })}
-          {why && !p.down ? <span className="sk-why">{why}</span> : null}
-          {after !== undefined ? <span className="good">{t('errands.sk.after', { hp: after })}</span> : null}
-        </span>
-      </div>
-      {onPick ? (
-        <Button variant="primary" small onClick={onPick}>
-          {t('errands.sk.use_on')}
-        </Button>
-      ) : null}
-      {onOpen ? <Icon id="chevron-right" size={16} /> : null}
-    </Tag>
-  );
-}
-
-function PartySheet({ sk, onClose, onOpen }: { sk: SkirmishView; onClose: () => void; onOpen: (op: number) => void }) {
-  return (
-    <div className="stack" style={{ gap: 6 }}>
-      <div className="row" style={{ gap: 8 }}>
-        <strong className="grow">{t('errands.sk.nav.party')}</strong>
-        <Button small onClick={onClose}>
-          {t('errands.map.close')}
-        </Button>
-      </div>
-      {sk.party.map((p) => (
-        <MemberRow key={p.id} p={p} onOpen={() => onOpen(p.id)} />
-      ))}
-    </div>
+    <Section title={t('errands.sk.nav.party')} icon="squad" hint={t('errands.sk.party_n', { up: sk.party.filter((p) => !p.down).length, n: sk.party.length })}>
+        <div className="list">
+          {ops.map((o) => (
+            <OpRow key={o.id} o={o} onClick={() => onOpen(o.id)} />
+          ))}
+        </div>
+    </Section>
   );
 }
 
@@ -1104,82 +1110,106 @@ export function kitText(k: SkirmishKit): string {
   }
 }
 
-/** 限格背包：一样道具一格写着剩几个；点开一格看它做什么、按“使用”：对人用的再选给谁（用不了的人灰掉写原因），
- *  投掷的回到地图上选目标格（`onAim`）。 */
-function BagSheet({ sk, item, setItem, onClose, onAim }: { sk: SkirmishView; item: number | null; setItem: (k: number | null) => void; onClose: () => void; onAim: (id: string) => void }) {
-  const { run, game } = useCtx();
-  const [using, setUsing] = useState(false);
+/** 背包：和大地图仓库同一种列表（图标、名字、说明、放下的标签），点一行打开这件东西的详情；按“使用”：
+ *  对人用的在队伍的人物行里选给谁（用不了的写原因），投掷的回到地图上选目标格（`onAim`）。 */
+function BagPage({ sk, item, setItem, onAim }: { sk: SkirmishView; item: number | null; setItem: (k: number | null) => void; onAim: (id: string) => void }) {
+  const { run, game, view } = useCtx();
   const potion = resWith('potion');
   const heal = game.balance.potion_heal;
   const items: { id: string; n: number; kit?: SkirmishKit }[] = [...(sk.potions > 0 ? [{ id: potion, n: sk.potions }] : []), ...(sk.kit ?? []).map((k) => ({ id: k.id, n: k.n, kit: k }))];
   const it = item !== null ? items[item] : undefined;
   const slots = game.balance.bag_slots;
   const hpOf = (x: { kit?: SkirmishKit }) => (x.kit ? (x.kit.use?.t === 'heal' ? x.kit.use.hp : 0) : heal);
-  const short = (x: { kit?: SkirmishKit }) => (x.kit ? kitText(x.kit) : t('errands.sk.potion_short', { hp: heal }));
-  return (
-    <div className="stack" style={{ gap: 6 }}>
-      <div className="row" style={{ gap: 8 }}>
-        <strong>{t('errands.sk.nav.bag')}</strong>
-        <span className="small muted grow">{t('errands.sk.bag_cap', { n: items.length, cap: slots })}</span>
-        <Button small onClick={onClose}>
-          {t('errands.map.close')}
-        </Button>
-      </div>
-      <div className="sk-itemlist stack" role="list" aria-label={t('errands.item.bar')} style={{ gap: 4 }}>
-        {items.map((x, k) => (
-          <button
-            key={x.id}
-            type="button"
-            role="listitem"
-            className={'sk-itemrow' + (item === k ? ' on' : '')}
-            aria-expanded={item === k}
-            aria-label={t('errands.item.slot', { name: resName(x.id), n: x.n })}
-            onClick={() => {
-              setUsing(false);
-              setItem(item === k ? null : k);
-            }}
-          >
-            <span className="sk-item-icon">
-              <Icon id={resIcon(x.id)} size={32} />
-            </span>
-            <span className="stack grow" style={{ gap: 2, alignItems: 'flex-start' }}>
-              <span>
-                {resName(x.id)} <span className="muted">×{x.n}</span>
-              </span>
-              <span className="small faint">{short(x)}</span>
-            </span>
-          </button>
+  const desc = (x: { kit?: SkirmishKit }) => (x.kit ? kitText(x.kit) : t('errands.sk.potion_short', { hp: heal }));
+  const tags = (x: { kit?: SkirmishKit }) =>
+    x.kit?.puts?.length ? (
+      <span className="row wrap" style={{ gap: 4 }}>
+        {x.kit.puts.map(([r], i) => (
+          <RefChip key={i} r={r} />
         ))}
-        {slots > items.length ? <span className="small faint sk-free">{t('errands.sk.bag_free', { n: slots - items.length })}</span> : null}
-      </div>
-      {!items.length ? <span className="small faint">{t('errands.sk.bag_empty')}</span> : null}
-      {it ? (
-        <div className="sk-use stack" style={{ gap: 6 }}>
-          <span className="small">{it.kit ? kitText(it.kit) : tn('errands.sk.potion', { potion: <RefChip r={resRef(it.id)} />, n: it.n, hp: heal })}</span>
-          {!using ? (
-            <div className="sk-btns">
-              <button
-                className="btn primary"
-                disabled={!!it.kit?.on_cell && sk.at == null}
-                onClick={() => (it.kit?.on_cell ? onAim(it.id) : setUsing(true))}
-              >
-                {t('errands.sk.use')}
-              </button>
-            </div>
-          ) : (
-            <>
-              <span className="small muted">{t('errands.sk.pick')}</span>
-              {sk.party.map((p) => {
-                const hp = hpOf(it);
+      </span>
+    ) : null;
+  if (it) {
+    const ops = sk.party
+      .map((p) => {
+        const o = view.operatives.find((x) => x.id === p.id) ?? view.away?.find((x) => x.id === p.id);
+        return o ? { p, o: { ...o, health: { ...o.health, hp: p.hp, max: p.max, down: p.down, heal: undefined, up_in: undefined }, status: '', status_segs: undefined } } : null;
+      })
+      .filter((x): x is NonNullable<typeof x> => !!x);
+    const onSelf = !it.kit?.on_cell;
+    return (
+      <Page title={resName(it.id)} noCrumbs onClose={() => setItem(null)}>
+        <ListRow>
+          <span className="op-avatar">
+            <Icon id={resIcon(it.id)} size={32} />
+          </span>
+          <div className="grow stack" style={{ gap: 4 }}>
+            <span className="row wrap" style={{ gap: 6 }}>
+              <RefChip r={resRef(it.id)} /> <span className="muted">×{it.n}</span>
+            </span>
+            {tags(it)}
+            <span className="small">{desc(it)}</span>
+          </div>
+        </ListRow>
+        {onSelf ? (
+          <Section title={t('errands.sk.pick')} icon="squad">
+            <div className="list">
+              {ops.map(({ p, o }) => {
                 const why = p.down ? t('errands.sk.cant_down') : p.hp >= p.max ? t('errands.sk.full') : undefined;
                 const use = () => (it.kit ? run({ cmd: 'mission_use', item: it.id, op: p.id }) : run({ cmd: 'mission_heal', op: p.id }));
-                return <MemberRow key={p.id} p={p} why={why} after={why ? undefined : Math.min(p.max, p.hp + hp)} onPick={why ? undefined : () => use() && it.n <= 1 && setItem(null)} />;
+                return (
+                  <OpRow
+                    key={o.id}
+                    o={o}
+                    right={
+                      why ? (
+                        <span className="small faint">{why}</span>
+                      ) : (
+                        <Button variant="primary" small onClick={() => use() && it.n <= 1 && setItem(null)}>
+                          {t('errands.sk.use_on')} <span className="good">{t('errands.sk.after', { hp: Math.min(p.max, p.hp + hpOf(it)) })}</span>
+                        </Button>
+                      )
+                    }
+                  />
+                );
               })}
-            </>
-          )}
+            </div>
+          </Section>
+        ) : (
+          <div className="sk-btns">
+            <Button variant="primary" disabled={sk.at == null} onClick={() => onAim(it.id)}>
+              {t('errands.sk.use')}
+            </Button>
+          </div>
+        )}
+      </Page>
+    );
+  }
+  return (
+    <Section title={t('errands.sk.nav.bag')} icon="equip" hint={t('errands.sk.bag_cap', { n: items.length, cap: slots })}>
+      {!items.length ? (
+        <Empty>{t('errands.sk.bag_empty')}</Empty>
+      ) : (
+        <div className="list" role="list" aria-label={t('errands.item.bar')}>
+          {items.map((x, k) => (
+            <ListButton key={x.id} role="listitem" aria-label={t('errands.item.slot', { name: resName(x.id), n: x.n })} onClick={() => setItem(k)}>
+              <span className="op-avatar">
+                <Icon id={resIcon(x.id)} size={32} />
+              </span>
+              <div className="grow stack" style={{ gap: 2, alignItems: 'flex-start' }}>
+                <span className="row wrap" style={{ gap: 6 }}>
+                  <RefChip r={resRef(x.id)} /> <span className="muted">×{x.n}</span>
+                </span>
+                {tags(x)}
+                <span className="small muted">{desc(x)}</span>
+              </div>
+              <Icon id="chevron-right" size={16} />
+            </ListButton>
+          ))}
         </div>
-      ) : null}
-    </div>
+      )}
+      {slots > items.length ? <span className="small faint">{t('errands.sk.bag_free', { n: slots - items.length })}</span> : null}
+    </Section>
   );
 }
 
