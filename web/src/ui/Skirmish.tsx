@@ -637,9 +637,9 @@ export function SkirmishScreen() {
         </span>
         <div className="grow stack" style={{ gap: 2, alignItems: 'flex-start' }}>
           <RefChip r={resRef(w.item)} />
-          <Cost cost={w.price} />
+          <Cost cost={w.price} have={buy ? view.resources : undefined} />
         </div>
-        <Button small variant={buy ? 'primary' : undefined} disabled={!w.ok || !g.beside} onClick={() => run({ cmd: 'mission_trade', group: k, item: w.item, buy })}>
+        <Button small variant={buy ? 'primary' : undefined} disabled={!w.ok || !g.beside} onClick={() => run({ cmd: 'mission_trade', group: k, item: w.item, buy }, t(buy ? 'errands.sk.bought' : 'errands.sk.sold', { name: resName(w.item) }))}>
           {t(buy ? 'errands.sk.buy' : 'errands.sk.sell')}
         </Button>
       </ListRow>
@@ -650,7 +650,7 @@ export function SkirmishScreen() {
       onClose: () => setSheet(null),
       body: (
         <>
-          <Section title={t('errands.sk.shop_sells')} icon="equip">
+          <Section title={t('errands.sk.shop_sells')} icon="equip" hint={tn('errands.sk.shop_have', { cost: <Cost cost={Object.fromEntries(Object.keys(Object.assign({}, ...g.shop!.sells.map((w) => w.price))).map((r) => [r, view.resources[r] ?? 0]))} /> })}>
             <div className="list">{g.shop!.sells.map((w) => ware(w, true))}</div>
           </Section>
           {g.shop!.buys.length ? (
@@ -1077,7 +1077,7 @@ export function SkirmishScreen() {
               </div>
               {bar.sub ? <div className="bar-sub">{bar.sub}</div> : null}
             </div>
-            {bar.go}
+            {more ? null : bar.go}
           </div>
         ) : (
           <div className="dock-play sk-dock">{card}</div>
