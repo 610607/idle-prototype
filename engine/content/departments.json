@@ -33,14 +33,6 @@
       "grants": [],
       "shown_after": "rules",
       "wired": false
-    },
-    {
-      "id": "defense_office",
-      "when": { "read": "surges_held", "at_least": 3 },
-      "cost": { "scrap": 40 },
-      "grants": [],
-      "shown_after": "garrison",
-      "wired": false
     }
   ]
 }

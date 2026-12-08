@@ -96,12 +96,10 @@ R5 起开放条件是通用的条件式（`data::condition`，见 [design-v2-dec
 | `customize` | 定制招募 | | never |
 | `priority` | 岗位顺序 | | never |
 | `garrison` | 驻扎 | 哨所、路障、瞭望塔、路灯、接地网 | never |
-| `counter` | 反击、放弃 | | never |
 | `dial` | 异界调节 | | never |
 | `arsenal` | 军械 | | never |
 | `tasks` | 新手任务 | | never |
 | `retire` | 退役、锁定、封存 | | never |
-| `threat` | 局面块“威胁”和敌袭预报（`threat`：局面数据的 `threat`、`tide`）；敌袭预报在 `garrison` 开着时也写（能驻守就要看得到敌袭） | | never（2026-12-04 起教学关不再授予：第三章只开 `garrison`，预报跟着它露出来） |
 | `layout` | 调整布局（`layout`：`move_building`、`store_building`、`place_building`、`auto_layout`、`pin_building`） | | never（规划部门授予；第三章加。以前挪、收、摆回跟着 `build`） |
 | `collapse` | 局面块“本轮成果”（`score`）、“组织等级”（`org_level`：局面数据的 `org.perks`，文字版的“组织：Lv.”一行）；结束本轮的命令随随机地图删了（#453） | | never |
 

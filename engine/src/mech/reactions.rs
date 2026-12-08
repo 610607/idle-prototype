@@ -57,7 +57,7 @@ pub fn rows(cy: &Cycle, at: Occasion) -> impl Iterator<Item = &'static ReactionD
 
 /// The origin tags of the building working on a tile of ours (none on a tile in alert).
 fn tags_on(cy: &Cycle, tile: Cell) -> &'static [Tag] {
-    if cy.tile_opt(tile).is_none() || !cy.is_owned(tile) || cy.is_alert(tile) {
+    if cy.tile_opt(tile).is_none() || !cy.is_owned(tile) {
         return &[];
     }
     cy.building_tags(tile)
@@ -66,7 +66,7 @@ fn tags_on(cy: &Cycle, tile: Cell) -> &'static [Tag] {
 /// The definition of the building working on a tile of ours (none on a tile in alert): what
 /// gives to the tiles around it from there.
 fn working_on(cy: &Cycle, tile: Cell) -> Option<&'static EntityDef> {
-    if cy.tile_opt(tile).is_none() || !cy.is_owned(tile) || cy.is_alert(tile) {
+    if cy.tile_opt(tile).is_none() || !cy.is_owned(tile) {
         return None;
     }
     let b = cy.building_entity(tile)?;
@@ -434,7 +434,7 @@ pub fn stacks(cy: &Cycle, district: u16) -> Vec<Line> {
     }
     let mut counts: std::collections::BTreeMap<Tag, i32> = Default::default();
     for t in cy.district_tiles(district) {
-        if !cy.is_owned(t) || cy.is_alert(t) {
+        if !cy.is_owned(t) {
             continue;
         }
         let Some(def) = cy.facility_on(t).and_then(|f| c.facility(f)) else {
@@ -762,9 +762,6 @@ mod tests {
         let got = links(&s.cycle, a, of);
         assert_eq!(got.len(), 1);
         assert_eq!((got[0].near, got[0].tag, got[0].output_bp), (b, theirs, bp));
-        // A neighbour in alert does nothing.
-        s.cycle.tile_mut(b).warden = 0;
-        assert!(links(&s.cycle, a, of).is_empty());
     }
 
     #[test]
@@ -798,10 +795,8 @@ mod tests {
         // A production building takes some away, whatever its level.
         s.cycle.build(b, "workshop");
         assert_eq!(trust_around(&s.cycle, a), vec![near(-3, false)]);
-        // Only homes read it; a building next door in alert gives nothing.
+        // Only homes read it.
         assert!(trust_around(&s.cycle, b).is_empty());
-        s.cycle.tile_mut(b).warden = 0;
-        assert!(trust_around(&s.cycle, a).is_empty());
     }
 
     /// A started game with four owned city plots in one district.
@@ -844,11 +839,9 @@ mod tests {
             vec![share]
         );
         assert_eq!(district_rows(&s.cycle, home).len(), 1);
-        // Only scrap; a market in alert gives nothing.
+        // Only scrap.
         let parts = crate::data::Res::get("parts");
         assert!(district_output(&s.cycle, home, "workshop", parts).is_empty());
-        s.cycle.tile_mut(mine[0]).warden = 0;
-        assert!(district_output(&s.cycle, home, "scrapyard", scrap).is_empty());
     }
 
     #[test]
@@ -950,9 +943,6 @@ mod tests {
         assert_eq!(l[0].output_bp, pays.output_bp);
         // 边街 do not stack; a tile in alert does not count.
         s.cycle.district_mut(home).formal = false;
-        assert!(stacks(&s.cycle, home).is_empty());
-        s.cycle.district_mut(home).formal = true;
-        s.cycle.tile_mut(mine[0]).warden = 0;
         assert!(stacks(&s.cycle, home).is_empty());
     }
 }

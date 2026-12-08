@@ -54,8 +54,6 @@ pub enum EventKind {
     TagsConsumed,
     /// 一场战斗打完时还站着，但血在残血线以下（数：1）。
     SurvivedLowHp,
-    /// 驻守的格子守住了一次来潮（数：1）。
-    SurgeHeld,
     /// 驻守在裂隙格上过了一小时（数：1）。
     RiftGarrisonHour,
     /// 玩家占了一格。
@@ -82,7 +80,7 @@ pub enum EventKind {
 
 impl EventKind {
     /// 全部种类，按上面的顺序。
-    pub const ALL: [EventKind; 28] = [
+    pub const ALL: [EventKind; 27] = [
         EventKind::Enter,
         EventKind::RoundStart,
         EventKind::AllyTargeted,
@@ -99,7 +97,6 @@ impl EventKind {
         EventKind::TagReceived,
         EventKind::TagsConsumed,
         EventKind::SurvivedLowHp,
-        EventKind::SurgeHeld,
         EventKind::RiftGarrisonHour,
         EventKind::Claimed,
         EventKind::Built,

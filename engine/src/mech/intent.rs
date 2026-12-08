@@ -40,12 +40,6 @@ pub enum Command {
         tile: Cell,
         facility: Option<String>,
     },
-    Counter {
-        tile: Cell,
-    },
-    Abandon {
-        tile: Cell,
-    },
     SetDial {
         tile: Cell,
         dial: Dial,
@@ -316,7 +310,7 @@ fn is_zero(n: &u32) -> bool {
 impl Command {
     /// Commands that change the board's shape are the irreversible ones the design keeps for the player.
     pub fn changes_shape(&self) -> bool {
-        matches!(self, Command::Claim { .. } | Command::Abandon { .. })
+        matches!(self, Command::Claim { .. })
     }
 }
 
@@ -358,7 +352,6 @@ impl Command {
             | Command::PlaceBuilding { .. }
             | Command::AutoLayout { .. }
             | Command::PinBuilding { .. } => Some(System::Layout),
-            Command::Counter { .. } | Command::Abandon { .. } => Some(System::Counter),
             Command::SetDial { .. } => Some(System::Dial),
             Command::Hire { .. } | Command::Dismiss { .. } => Some(System::Hire),
             Command::Customize { .. } => Some(System::Customize),

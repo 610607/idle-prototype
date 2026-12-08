@@ -277,11 +277,8 @@ impl Glossary {
 }
 
 /// 界面上反复出现的用语（界面自己的词，不是内容）：id 和图标。
-const WORDS: [(&str, &str); 6] = [
-    ("alert", "alert"),
-    ("surge", "surge"),
+const WORDS: [(&str, &str); 3] = [
     ("warden", "garrison"),
-    ("threat", "warn"),
     ("trust", "trust"),
     ("med_line", "res-medicine"),
 ];
@@ -1130,31 +1127,7 @@ fn family_term(f: TagFamily) -> Term {
 /// 用语现在的数和说明。
 fn word_term(state: &GameState, id: &str, icon: &str) -> Term {
     let b = balance();
-    let cy = &state.cycle;
-    let active = cy.phase == crate::mech::state::Phase::Active;
     let (text, lines, see): (String, Vec<String>, Vec<&str>) = match id {
-        "alert" => (
-            t!(
-                "glossary.word.alert.text",
-                restore = b.warden_counter_restore,
-                clinic = b.warden_counter_restore_clinic
-            ),
-            // Between cycles there is no map to count on.
-            if active {
-                vec![t!(
-                    "glossary.word.alert.now",
-                    n = crate::mech::world::alert_tiles(state).len()
-                )]
-            } else {
-                vec![]
-            },
-            vec!["word.warden", "word.surge"],
-        ),
-        "surge" => (
-            t!("glossary.word.surge.text"),
-            vec![t!("glossary.word.surge.loss", n = b.warden_surge_loss)],
-            vec!["word.warden", "word.threat", "word.alert"],
-        ),
         "warden" => (
             t!(
                 "glossary.word.warden.text",
@@ -1162,25 +1135,8 @@ fn word_term(state: &GameState, id: &str, icon: &str) -> Term {
                 win = b.warden_route_win
             ),
             vec![],
-            vec!["word.surge", "word.alert"],
+            vec![],
         ),
-        "threat" => {
-            let r = crate::mech::pressure::reading(state);
-            (
-                t!("glossary.word.threat.text"),
-                if active {
-                    vec![t!(
-                        "glossary.word.threat.now",
-                        n = r.value,
-                        level = format!("{:.1}", r.level_bp as f64 / 10_000.0),
-                        next = r.next
-                    )]
-                } else {
-                    vec![]
-                },
-                vec!["word.surge"],
-            )
-        }
         "trust" => (
             t!(
                 "glossary.word.trust.text",

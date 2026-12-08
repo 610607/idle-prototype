@@ -281,9 +281,6 @@ pub struct Patch {
     /// 资源，名字 → 数量（定成这个数，不受仓库上限）。
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub resources: BTreeMap<String, i64>,
-    /// 威胁值：威胁按分数算，这里定的是让威胁正好等于这个数的偏移，之后照常随分数涨落。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub threat: Option<i64>,
     /// 反应图鉴：反应 id → 碰出过几次（组织的图鉴，跨轮；定成这个数，0 是删掉）。名字揭晓、
     /// 预演里的已知反应、图鉴计数都读它。
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]

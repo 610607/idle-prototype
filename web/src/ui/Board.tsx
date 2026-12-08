@@ -67,10 +67,10 @@ const COL = {
   ground: 'var(--map-ground)',
 };
 
-/** Hover text of a tile: its label, then whether it is ours and whether it is on alert. */
+/** Hover text of a tile: its label, then whether it is ours. */
 function tileTitle(tile: TileView): string {
   const former = tile.former_housing ? t('tile.former.housing') : tile.former_ref ? t('tile.former.facility', { name: tile.former_ref.name }) : '';
-  return `${tile.ref.name}${former ? t('board.tile.former', { former }) : ''}${tile.owned ? t('board.tile.owned') : ''}${tile.alert ? t('board.tile.alert') : ''}`;
+  return `${tile.ref.name}${former ? t('board.tile.former', { former }) : ''}${tile.owned ? t('board.tile.owned') : ''}`;
 }
 
 
@@ -530,8 +530,6 @@ export function Board() {
         slabY={s ? cy + s.dy : 0}
         slabW={s?.w ?? 0}
         slabH={s?.h ?? 0}
-        stripe={!!view.threat && x.owned && !!x.border && !x.alert}
-        alert={!!x.alert}
         dlens={dlens}
         edges={x.owned && dHex ? sides((n) => !!n?.owned && n.district === x.district) : x.owned ? sides((n) => !!n?.owned) : null}
         edgeHex={x.owned && dHex ? shadeHex(dHex, 0.92) : undefined}
@@ -565,11 +563,10 @@ export function Board() {
         warden={x.revealed && x.terrain !== 'barrier' && x.terrain !== 'hq' && (x.owned || x.warden > 0) ? x.warden : null}
         owned={x.owned}
         wardenUp={flashes.get(x.i) === 'warden'}
-        level={x.upgrade && x.upgrade.max > 1 && !x.alert ? x.upgrade.level : null}
+        level={x.upgrade && x.upgrade.max > 1 ? x.upgrade.level : null}
         levels={x.upgrade?.max ?? 0}
         kept={x.kept_for !== undefined}
         garrison={x.garrison !== undefined}
-        alert={!!x.alert}
       />,
     );
   }
@@ -816,8 +813,6 @@ const GroundTile = memo(function GroundTile(p: {
   slabY: number;
   slabW: number;
   slabH: number;
-  stripe: boolean;
-  alert: boolean;
   dlens: boolean;
   /** 要描的边（逗号隔开）；街区格用街区色（edgeHex），别的己方格用警戒黄。 */
   edges: string | null;
@@ -838,8 +833,6 @@ const GroundTile = memo(function GroundTile(p: {
     // data-tile / data-seat: where the audit (web/audit/) clicks to check a tap picks this tile.
     <g data-tile={p.i} data-label={p.label} data-seat={`${cx},${cy}`} data-seal={p.seal}>
       {p.slabUrl ? <Px url={p.slabUrl} x={p.slabX} y={p.slabY} w={p.slabW} h={p.slabH} /> : null}
-      {p.stripe ? <Diamond cx={cx} cy={cy} cut={{ kind: 'stripe' }} color="--rust" opacity={p.dlens ? 0.62 : 0.45} /> : null}
-      {p.alert ? <Diamond cx={cx} cy={cy} cut={{ kind: 'hatch' }} color="--bad" opacity={0.55} /> : null}
       {/* district outer perimeter in a richer stroke of its main colour; non-district HQ keeps its brass frontier */}
       {p.edges !== null
         ? p.edgeHex !== undefined
@@ -896,10 +889,8 @@ const StandingTile = memo(function StandingTile(p: {
   /** 建筑等级（不画就是 null），levels 是最高级。 */
   level: number | null;
   levels: number;
-  /** 下一次来潮的小旗颜色（不插旗就是 null）。 */
   kept: boolean;
   garrison: boolean;
-  alert: boolean;
 }) {
   const { cx, cy } = p;
   return (
@@ -939,13 +930,6 @@ const StandingTile = memo(function StandingTile(p: {
           <rect x={cx + 15} y={cy - 11} width={5} height={3} fill={COL.hazard} />
         </g>
       ) : null}
-      {p.alert ? (
-        <g className="pulse">
-          <rect x={cx + 8} y={cy - 26} width={7} height={9} fill={COL.bad} stroke={COL.sunk} strokeWidth={1} />
-          <rect x={cx + 11} y={cy - 24} width={1.5} height={4} fill={COL.ink} />
-          <rect x={cx + 11} y={cy - 19} width={1.5} height={1.5} fill={COL.ink} />
-        </g>
-      ) : null}
     </g>
   );
 });
@@ -970,8 +954,7 @@ function SwatchTile({ top, side = 'var(--map-barrier-lo)', children }: { top: st
 }
 
 function Legend({ game, view, lens }: { game: Game; view: View; lens: boolean }) {
-  // Only what this map can show: no surges, garrisons or rifts before their systems open.
-  const threat = !!view.threat;
+  // Only what this map can show: no garrisons or rifts before their systems open.
   const rifts = view.tiles.some((x) => x.terrain === 'rift' && (x.revealed || x.owned));
   // Sample colours from the palette: a district of ours (else the first), and for the one across
   // a seam the palette colour two places on.
@@ -1039,14 +1022,6 @@ function Legend({ game, view, lens }: { game: Game; view: View; lens: boolean })
           </SwatchTile>,
           t('board.legend.owned'),
         )}
-        {threat &&
-          row(
-            <SwatchTile top={sampleWash}>
-              <path d="M6 4L12 10M9 3L15 9M4 6L8 10" stroke="var(--rust)" strokeWidth="1.5" />
-              <path d={SW_TOP} stroke={sampleEdge} strokeWidth="1.5" fill="none" />
-            </SwatchTile>,
-            t('board.legend.border'),
-          )}
         {row(
           <SwatchTile top="var(--map-barrier)">
             <rect x="7" y="4" width="3" height="2" fill="var(--map-barrier-hi)" />
@@ -1077,25 +1052,6 @@ function Legend({ game, view, lens }: { game: Game; view: View; lens: boolean })
           </Swatch>,
           t('board.legend.claimable'),
         )}
-        {threat &&
-          row(
-            <Swatch>
-              <rect x="6" y="2" width="9" height="12" fill={COL.bad} />
-              <rect x="10" y="4" width="2" height="5" fill={COL.ink} />
-              <rect x="10" y="10" width="2" height="2" fill={COL.ink} />
-            </Swatch>,
-            <Term id="word.alert">{t('board.legend.alert')}</Term>,
-          )}
-        {threat &&
-          row(
-            <Swatch>
-              <rect x="7" y="2" width="1" height="12" fill={COL.ink} />
-              {[7, 5, 3, 1].map((w, k) => (
-                <rect key={k} x="8" y={2 + k} width={w} height="1" fill={COL.bad} />
-              ))}
-            </Swatch>,
-            t('board.legend.lost'),
-          )}
         {shows(view, 'garrison') &&
           row(
             <Swatch>

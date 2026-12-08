@@ -31,8 +31,6 @@ fn refusals() -> Vec<Command> {
             tile: 0,
             facility: None,
         },
-        Command::Counter { tile: 0 },
-        Command::Abandon { tile: 0 },
         Command::Hire { candidate: 999 },
         Command::Retire { op: 999 },
         Command::PickDoctrine {

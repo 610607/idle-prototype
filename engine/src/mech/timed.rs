@@ -16,8 +16,6 @@ use crate::data::content;
 use crate::data::defs::EntityDef;
 use crate::data::sentence::{Check, Outcome, Sentence, Who};
 use crate::kernel::entity::EntityId;
-use crate::kernel::geom::Cell;
-use crate::mech::query::{role, TILE_BASE};
 use crate::mech::state::Cycle;
 
 /// 时钟：每隔多久的句式（`registry::BEATS`）。每一刻都发时钟事件，到点的句式由事件总线挑出来。
@@ -59,7 +57,7 @@ pub fn apply(cy: &mut Cycle, s: &Sentence) {
 }
 
 /// Exchange the places of the first two entities (in id order) that meet the sentence's
-/// conditions, are free to move and fit each other's place. One exchange per firing.
+/// conditions and fit each other's place. One exchange per firing.
 fn swap_first_pair(cy: &mut Cycle, s: &Sentence) {
     let c = content();
     let who: Vec<EntityId> = cy
@@ -68,7 +66,6 @@ fn swap_first_pair(cy: &mut Cycle, s: &Sentence) {
         .filter(|e| e.at.is_some())
         .filter(|e| c.def(&e.def).is_some_and(|d| meets(d, s)))
         .map(|e| e.id)
-        .filter(|id| !busy(cy, *id))
         .collect();
     crate::rules::place::swap_first_pair(&who, |a, b| cy.swap(a, b));
 }
@@ -86,23 +83,4 @@ fn meets(d: &EntityDef, s: &Sentence) -> bool {
         }),
         _ => false,
     })
-}
-
-/// Not to be moved right now: on a tile that is in alert.
-fn busy(cy: &Cycle, id: EntityId) -> bool {
-    let Some(c) = cy
-        .entities
-        .get(id)
-        .and_then(|e| e.at)
-        .and_then(|at| cy.entities.container(at.container))
-    else {
-        return false;
-    };
-    let Some(owner) = c.owner else {
-        return false;
-    };
-    match c.role {
-        role::SITE | role::GUARD => cy.is_alert((owner.0 - TILE_BASE) as Cell),
-        _ => false,
-    }
 }

@@ -354,7 +354,6 @@ export interface TileView {
   revealed: boolean;
   owned: boolean;
   warden: number;
-  alert: boolean;
   claimable: boolean;
   /** 飞地: claimable with no ground of ours next to it; the price with the distance surcharge. */
   enclave_price?: Resources;
@@ -585,14 +584,12 @@ export interface PendingView {
   candidate_ref?: Ref;
   district_ref?: Ref;
   text_segs?: Seg[];
-  kind: 'map' | 'alert' | 'alert_more' | 'claim' | 'candidate' | 'policy' | 'research' | 'equip';
+  kind: 'map' | 'claim' | 'candidate' | 'policy' | 'research' | 'equip';
   text: string;
   tile?: number;
   op?: number;
   candidate?: number;
   district?: number;
-  /** 折叠行（alert_more）：这一种的全部格子，连同另列出来的前几件。 */
-  tiles?: number[];
 }
 
 /** 一格上的一件事（docs/design-v2-ui.md 第十二节第 6 条，引擎 `client/matters.rs`）：和待办条同一份来源。 */
@@ -604,7 +601,7 @@ export interface MatterView {
   squad_ref?: Ref;
   facility_ref?: Ref;
   text_segs?: Seg[];
-  kind: 'alert' | 'claim' | 'candidate' | 'policy' | 'research' | 'equip' | 'idle';
+  kind: 'claim' | 'candidate' | 'policy' | 'research' | 'equip' | 'idle';
   /** 短名（紧凑档卡片的标题）。 */
   name: string;
   level: 'urgent' | 'warn' | 'chance';
@@ -708,8 +705,6 @@ export interface View {
   income: [number, number, number, number, number];
   /** Absent while `power` is locked. */
   power?: [number, number, number];
-  /** Absent while `threat` is locked. */
-  threat?: { value: number; level_bp: number; strength_bp: number; next: number };
   /** 这张图在运行、暂停还是逐步（引擎 `MapMode`）；运行时不写。 */
   mode?: 'running' | 'paused';
   /** 这一局在家（#263）；不是家不写。 */
@@ -797,8 +792,8 @@ export interface GoalWhy {
 /** Command groups / view blocks the unlock registry gates (`data::unlocks::System`). */
 export type UnlockSystem =
   | 'dispatch' | 'squad' | 'claim' | 'build' | 'hire' | 'customize' | 'garrison' | 'policy' | 'priority'
-  | 'rules' | 'gambits' | 'equipment' | 'research' | 'tasks' | 'armory' | 'dial' | 'counter' | 'retire'
-  | 'medicine' | 'med_line' | 'threat' | 'score' | 'power' | 'org_level' | 'codex' | 'layout' | 'craft' | 'district'
+  | 'rules' | 'gambits' | 'equipment' | 'research' | 'tasks' | 'armory' | 'dial' | 'retire'
+  | 'medicine' | 'med_line' | 'score' | 'power' | 'org_level' | 'codex' | 'layout' | 'craft' | 'district'
   | 'pause' | 'mailbox' | 'missions';
 
 export interface NextUnlock {
@@ -1328,8 +1323,6 @@ export type Command =
   | { cmd: 'store_building'; tile: number }
   | { cmd: 'upgrade_building'; tile: number }
   | { cmd: 'place_building'; tile: number; facility: string }
-  | { cmd: 'counter'; tile: number }
-  | { cmd: 'abandon'; tile: number }
   | { cmd: 'set_dial'; tile: number; dial: Dial }
   | { cmd: 'hire'; candidate: number }
   | { cmd: 'dismiss'; candidate: number }

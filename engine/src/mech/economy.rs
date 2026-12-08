@@ -293,9 +293,6 @@ pub fn work_out(state: &GameState) -> EconCalc {
             if here == Built::Housing {
                 dc.shelter += b.housing_capacity;
             }
-            if cy.is_alert(t) {
-                continue;
-            }
             match here {
                 Built::Housing => dc.housing += b.housing_capacity,
                 Built::Facility(id) => {
@@ -424,7 +421,7 @@ pub fn work_out(state: &GameState) -> EconCalc {
         if t.rift.is_none() {
             continue;
         }
-        if let (true, false, Some(r)) = (cy.is_owned(i), cy.is_alert(i), &t.rift) {
+        if let (true, Some(r)) = (cy.is_owned(i), &t.rift) {
             out.rift += b.rift_yield[r.dial.idx()];
         }
     }
@@ -457,9 +454,6 @@ pub fn work_out(state: &GameState) -> EconCalc {
                 if cy.is_owned(n) && nt.special == Some(SpecialKind::Landmark) {
                     landmark = true;
                 }
-            }
-            if cy.is_alert(t) {
-                continue;
             }
             // 邻格给来的：反应表里读类别标签的相邻行（住宅读四边给来的标签）。
             for n in crate::mech::reactions::trust_around_with(cy, t, near) {
@@ -509,13 +503,6 @@ pub fn work_out(state: &GameState) -> EconCalc {
                 "trust.unhoused",
                 -(dc.unhoused / b.trust_unhoused_per).clamp(1, b.trust_unhoused_cap),
             ));
-        }
-        let alerts = cy.district_tiles(d.id).filter(|t| cy.is_alert(*t)).count() as i32;
-        if alerts > 0 {
-            factors.push(TrustFactor {
-                mentions: Some((RefKind::Word, "alert")),
-                ..TrustFactor::new("trust.alerts", b.trust_per_alert * alerts)
-            });
         }
         let needs_power = cy.district_tiles(d.id).any(|t| {
             cy.is_owned(t)
@@ -782,14 +769,11 @@ fn hour_step(state: &mut GameState, calc: &EconCalc) {
     // Rifts: dial decides crystals, residents and otherworld talent.
     let ow_threshold = rift_talent_threshold();
     for i in 0..board::tiles() {
-        let (owned, alert) = (
-            state.cycle.is_owned(i as Cell),
-            state.cycle.is_alert(i as Cell),
-        );
+        let owned = state.cycle.is_owned(i as Cell);
         let Some(r) = state.cycle.tile_mut(i as Cell).rift.as_mut() else {
             continue;
         };
-        if !owned || alert {
+        if !owned {
             continue;
         }
         match r.dial {

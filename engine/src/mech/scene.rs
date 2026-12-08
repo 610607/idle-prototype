@@ -144,7 +144,6 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
         || !p.items.is_empty()
         || !p.march.is_empty()
         || !p.resources.is_empty()
-        || p.threat.is_some()
         || p.research_offer
         || p.reveal_all
         || p.mission.is_some();
@@ -413,9 +412,6 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
     if !p.resources.is_empty() {
         set_resources(state, &p.resources, false)?;
     }
-    if let Some(x) = p.threat {
-        set_threat(state, x);
-    }
     if let Some(m) = &p.mission {
         mission(state, m)?;
     }
@@ -498,12 +494,6 @@ pub(crate) fn set_resources(
         crate::mech::ledger::set(&mut state.cycle, id, n);
     }
     Ok(())
-}
-
-/// 威胁 = 分数 − 偏移（`Cycle::core_cut`）：定偏移，让威胁现在正好是 `x`。
-fn set_threat(state: &mut GameState, x: i64) {
-    let score = crate::mech::score::total(state);
-    state.cycle.core_cut = (score - x.max(0)) as i32;
 }
 
 /// 镇守度打满：能占了，但还没占。
@@ -856,7 +846,6 @@ pub fn export(state: &GameState) -> SceneDef {
             .collect(),
         _ => BTreeMap::new(),
     };
-    p.threat = Some(crate::mech::pressure::threat(state));
     p.research_offer = !cy.research_offers.is_empty();
     p.codex = state.org.codex.clone();
     d

@@ -1,6 +1,5 @@
 [
   { "on": "tags_consumed", "counter": "tags_consumed" },
   { "on": "survived_low_hp", "counter": "low_hp_survivals" },
-  { "on": "surge_held", "counter": "surges_held" },
   { "on": "rift_garrison_hour", "counter": "rift_garrison_hours" }
 ]

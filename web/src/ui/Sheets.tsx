@@ -755,11 +755,6 @@ export function DistrictSheet({ district, onClose }: { district: number; onClose
             </div>
           ))}
         </div>
-        {view.threat ? (
-          <div className="small muted" style={{ marginTop: 4 }}>
-            {t('sheets.district.militia', { militia: d.militia, volunteers: d.volunteers })}
-          </div>
-        ) : null}
       </Section>
 
       {view.pace && d.talent.every((tl) => !tl.rate && !tl.pct) ? null : (

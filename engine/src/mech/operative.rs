@@ -474,15 +474,15 @@ mod tests {
         let need = content()
             .exp_traits
             .iter()
-            .find(|x| x.counter == "surges_held")
+            .find(|x| x.counter == "low_hp_survivals")
             .unwrap()
             .need;
-        assert!(bump(&mut op, "surges_held", need - 1).is_empty());
+        assert!(bump(&mut op, "low_hp_survivals", need - 1).is_empty());
         assert_eq!(
-            bump(&mut op, "surges_held", 1),
-            vec!["night_watch".to_string()]
+            bump(&mut op, "low_hp_survivals", 1),
+            vec!["scarred".to_string()]
         );
-        assert!(bump(&mut op, "surges_held", 1).is_empty());
+        assert!(bump(&mut op, "low_hp_survivals", 1).is_empty());
     }
 
     #[test]

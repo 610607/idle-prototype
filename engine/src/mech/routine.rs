@@ -874,9 +874,7 @@ pub fn supplied(state: &GameState) -> BTreeSet<Tag> {
     }
     for i in cy.owned_tiles() {
         out.extend(cy.plot_tags(i));
-        if !cy.is_alert(i) {
-            out.extend(cy.building_tags(i).iter().copied());
-        }
+        out.extend(cy.building_tags(i).iter().copied());
         // 路过: what a building of ours gives a squad passing it.
         for r in crate::mech::reactions::pass_rows(cy, i) {
             if let crate::data::ReactionRow::Pass(p) = &r.row {

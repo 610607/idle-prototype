@@ -38,9 +38,6 @@ fn plot(state: &GameState, tile: Cell) -> ActResult {
     if !cy.is_owned(tile) || t.terrain != Terrain::City {
         return Err(t!("err.build_city_only"));
     }
-    if cy.is_alert(tile) {
-        return Err(t!("err.layout_alert", tile = board::said(tile)));
-    }
     held(state, tile)
 }
 
@@ -122,10 +119,9 @@ pub fn pin(state: &mut GameState, tile: Cell, on: bool) -> ActResult {
     Ok(())
 }
 
-/// The facility in use on every tile of ours not in alert (自动摆放's picture of the city).
+/// The facility in use on every tile of ours (自动摆放's picture of the city).
 fn standing(cy: &crate::mech::state::Cycle) -> BTreeMap<Cell, &'static str> {
     cy.owned_tiles()
-        .filter(|t| !cy.is_alert(*t))
         .filter_map(|t| {
             let f = cy.facility_on(t)?;
             content().facility(f).map(|d| (t, d.id.as_str()))
@@ -470,10 +466,8 @@ mod tests {
         apply(&mut s, &Command::MoveBuilding { from: a, to: b }).unwrap();
         assert_eq!(s.cycle.facility_on(b), Some("scrapyard"));
         assert!(s.cycle.is_housing(a));
-        // Nothing to move from homes; a tile in alert is frozen.
+        // Nothing to move from homes.
         assert!(apply(&mut s, &Command::MoveBuilding { from: a, to: b }).is_err());
-        s.cycle.tile_mut(a).warden = 0;
-        assert!(apply(&mut s, &Command::MoveBuilding { from: b, to: a }).is_err());
         assert!(apply(&mut s, &Command::StoreBuilding { tile: a }).is_err());
     }
 
@@ -506,18 +500,6 @@ mod tests {
         let one = posts(&s);
         s.cycle.raise_building(b);
         assert_eq!(posts(&s) as i64, one as i64 * (10_000 + bp) / 10_000);
-    }
-
-    #[test]
-    fn a_lost_plot_sends_its_facility_to_the_depot() {
-        let (mut s, a, b) = started();
-        apply(&mut s, &Command::Abandon { tile: a }).unwrap();
-        assert_eq!(s.cycle.depot().count(), 1);
-        assert_eq!(s.cycle.frozen(a), None);
-        // Homes stay with their plot and come back when it is retaken.
-        apply(&mut s, &Command::Abandon { tile: b }).unwrap();
-        assert_eq!(s.cycle.depot().count(), 1);
-        assert!(s.cycle.frozen(b).is_some());
     }
 
     #[test]

@@ -593,7 +593,7 @@ impl Cycle {
                 crate::rules::lots::Metric::Manhattan,
             )
             .unwrap_or(i32::MAX);
-            if d > reach || !self.is_owned(t) || self.is_alert(t) {
+            if d > reach || !self.is_owned(t) {
                 continue;
             }
             let Some(def) = self.building_entity(t).and_then(|b| content().def(&b.def)) else {
@@ -638,13 +638,6 @@ impl Cycle {
     pub fn plot(&self, i: Cell) -> (&Tile, bool) {
         let t = self.tile(i);
         (t, t.marks.has(Mark::OWNED))
-    }
-
-    /// 告急: owned with no wardenship left.
-    #[inline]
-    pub fn is_alert(&self, i: Cell) -> bool {
-        let (t, owned) = self.plot(i);
-        owned && t.warden <= 0
     }
 
     /// Could be claimed now (wardenship full, not yet owned).
