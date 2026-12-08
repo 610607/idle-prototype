@@ -1713,6 +1713,8 @@ pub struct SkirmishObject {
     pub id: &'static str,
     pub name: String,
     pub at: [i32; 2],
+    /// 占几格（横、竖，已按摆法对调）；`at` 是 x、y 最小那格。
+    pub size: [i32; 2],
     #[serde(skip_serializing_if = "Option::is_none")]
     pub face: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2122,6 +2124,16 @@ pub fn skirmish_view(
                 id: o.id.as_str(),
                 name: t!(&format!("prop.{}.name", o.id)),
                 at: o.at,
+                size: {
+                    let sz = crate::data::content()
+                        .prop(&o.id)
+                        .map_or([1, 1], |p| p.size);
+                    if o.face.as_deref() == Some("y") {
+                        [sz[1], sz[0]]
+                    } else {
+                        sz
+                    }
+                },
                 face: o.face.as_deref(),
                 off: o.off,
             })
