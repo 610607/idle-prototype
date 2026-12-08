@@ -282,10 +282,9 @@ pub fn graded(cy: &crate::mech::state::Cycle, tile: Cell, v: i32) -> i32 {
 }
 
 /// Does a level change anything this kind of building does? What a level scales: its output,
-/// the power it supplies, its bonus to the buildings next door, its training bonus, and the posts of a defence building.
+/// its bonus to the buildings next door, its training bonus, and the posts of a defence building.
 pub fn scales(def: &crate::data::FacilityDef) -> bool {
     !def.output.is_empty()
-        || def.supply > 0
         || content()
             .def(&def.id)
             .is_some_and(crate::mech::reactions::levelled)
@@ -416,19 +415,11 @@ mod tests {
 
     #[test]
     fn a_level_also_raises_what_a_building_that_makes_nothing_does() {
-        let (mut s, a, b) = started();
+        let (mut s, _a, b) = started();
         // Homes and buildings a level changes nothing for have none.
         assert_eq!(next_level(&s.cycle, b), Step::None);
-        // A generator supplies more power per level; an outpost has more posts.
-        s.cycle.raze(a);
-        s.cycle.build(a, "generator");
-        assert_ne!(next_level(&s.cycle, a), Step::None);
-        let before = crate::mech::economy::calc(&s).power_supply;
-        s.cycle.raise_building(a);
-        let after = crate::mech::economy::calc(&s).power_supply;
+        // An outpost has more posts per level.
         let bp = balance().building_upgrade.output_bp[0] as i64;
-        assert_eq!(grade_bp(&s.cycle, a), bp);
-        assert!(after > before, "{after} > {before}");
         s.cycle.raze(b);
         s.cycle.build(b, "outpost");
         let posts = |s: &GameState| {

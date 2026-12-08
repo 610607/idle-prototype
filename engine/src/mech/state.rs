@@ -8,16 +8,8 @@ use crate::kernel::rng::Rng;
 use crate::l10n::Text;
 use crate::mech::battle::report::BattleReport;
 use crate::rules::actor::Cast;
-use crate::t;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
-
-/// One track's progress in this cycle.
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Track {
-    pub level: i32,
-    pub breaks: i32,
-}
 
 /// A fixed map's script state.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -65,7 +57,8 @@ pub struct Unlocks {
 /// 81: no district trust or policies (#453).
 /// 82: no districts; tiles all stand in the map container (#453).
 /// 83: no apprentice tasks, cycle score, cycle history or organisation level (#453).
-pub const SAVE_VERSION: u32 = 83;
+/// 84: no armory, rift dial or power (#453).
+pub const SAVE_VERSION: u32 = 84;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -90,38 +83,6 @@ pub enum SpecialKind {
     Core,
 }
 
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Dial {
-    Mine,
-    Balance,
-    Seal,
-}
-
-impl Dial {
-    pub fn idx(self) -> usize {
-        match self {
-            Dial::Mine => 0,
-            Dial::Balance => 1,
-            Dial::Seal => 2,
-        }
-    }
-    pub fn name(self) -> String {
-        t!(match self {
-            Dial::Mine => "dial.mine",
-            Dial::Balance => "dial.balance",
-            Dial::Seal => "dial.seal",
-        })
-    }
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct RiftState {
-    pub kind: String,
-    pub dial: Dial,
-    pub residents: i32,
-}
-
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Tile {
     /// 地块标签（占领……）：是否标签，按位存（[`Marks`]）。
@@ -142,8 +103,6 @@ pub struct Tile {
     /// 10000). Rolled at map generation from `tile_danger_bp`; routes only, not surges.
     #[serde(default)]
     pub danger_bp: i32,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub rift: Option<RiftState>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub special: Option<SpecialKind>,
     #[serde(default)]
@@ -651,9 +610,6 @@ pub struct Cycle {
     /// 路过、守城的行这一局生效了几次（反应表的“给”行，按 id；收束前的整张反应表读它）。
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub rows_hit: BTreeMap<String, u32>,
-    /// 军械 levels this cycle, by track id.
-    #[serde(default)]
-    pub armory: BTreeMap<String, Track>,
     /// 用药线 skipped a heal for lack of medicine since it last healed (said once, `mech::medic`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub med_short: bool,
@@ -1431,7 +1387,7 @@ mod tests {
             env.version = version;
             assert_eq!(
                 decode::<GameState>(&serde_json::to_string(&env).unwrap()).unwrap_err(),
-                t!(
+                crate::t!(
                     "err.save.too_old",
                     version = version,
                     current = SAVE_VERSION

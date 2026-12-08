@@ -6,8 +6,8 @@ use crate::mech::intent::Command;
 use crate::mech::state::GameState;
 use crate::mech::wiring::{ActResult, Beat, CommandFn, Rule, Wake};
 use crate::mech::{
-    armory, doctrine, economy, layout, ledger, medic, roster, script, squads, stash, territory,
-    timed, travel, unlocks,
+    doctrine, economy, layout, ledger, medic, roster, script, squads, stash, territory, timed,
+    travel, unlocks,
 };
 use crate::t;
 
@@ -20,7 +20,6 @@ pub const COMMANDS: &[CommandFn] = &[
     layout::command,                // 建造、挪、收起、升级、摆放、自动布局、固定
     stash::command,                 // 穿戴、封存
     doctrine::command,              // 研究、换一批、选学说、存档学说
-    armory::command,                // 军械升级
     medic::command,                 // 治疗、用药线
     unlocks::command,               // 成立部门
     crate::mech::errand::command,   // 暂停、恢复、点收信箱

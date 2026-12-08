@@ -13,7 +13,6 @@ pub struct Metrics {
     pub resources: Resources,
     /// One per resource (`resources.json` order).
     pub income: Vec<i64>,
-    pub power: (i32, i32),
     pub claimable: usize,
     pub roster: usize,
 }
@@ -25,7 +24,6 @@ pub fn metrics(state: &GameState) -> Metrics {
     Metrics {
         resources: crate::mech::ledger::balance(cy).clone(),
         income: calc.income.iter().map(|v| v / 100).collect(),
-        power: (calc.power_supply, calc.power_demand),
         claimable: crate::mech::world::claimable_tiles(state).len(),
         roster: cy.roster_size(),
     }
@@ -38,7 +36,6 @@ pub enum Kind {
     Resource(Res),
     /// 这种资源的每小时产出。
     Income(Res),
-    Power,
     Roster,
 }
 
@@ -49,8 +46,6 @@ pub enum Value {
     Count(i64),
     /// 每小时的产出，x100。
     Rate(i64),
-    /// 供电和用电。
-    Power(i32, i32),
     /// 之前没有这一项。
     Absent,
 }
@@ -88,17 +83,6 @@ pub fn changes(a: &Metrics, b: &Metrics) -> Vec<Change> {
                 better: b.income[i] > a.income[i],
             });
         }
-    }
-    if a.power != b.power {
-        let ok_a = a.power.0 >= a.power.1;
-        let ok_b = b.power.0 >= b.power.1;
-        out.push(Change {
-            kind: Kind::Power,
-            before: Value::Power(a.power.0, a.power.1),
-            after: Value::Power(b.power.0, b.power.1),
-            better: (ok_b && !ok_a)
-                || (ok_a == ok_b && (b.power.0 - b.power.1) >= (a.power.0 - a.power.1)),
-        });
     }
     if a.roster != b.roster {
         out.push(Change {

@@ -1,12 +1,11 @@
-//! Management: what the buildings put out (every post filled) and power. Resources accrue
+//! Management: what the buildings put out (every post filled). Resources accrue
 //! continuously in the ledger at the hourly rate this module computes (`mech::ledger`,
-//! #273 第 2.4 节); rifts step once per hour of the pace (`Pace::hour_secs`).
+//! #273 第 2.4 节).
 
-use crate::data::board;
-use crate::data::{balance, content, FacilityKind, Res, ResRole};
+use crate::data::{content, FacilityKind, Res};
 use crate::kernel::geom::Cell;
 use crate::mech::query::Built;
-use crate::mech::state::{Dial, GameState, Terrain};
+use crate::mech::state::{GameState, Terrain};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -16,23 +15,17 @@ pub struct FacilityCalc {
     pub facility: String,
     pub jobs: i32,
     pub workers: i32,
-    pub powered: bool,
     /// Output per hour x10000 per resource key.
     pub output: BTreeMap<String, i64>,
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct EconCalc {
-    pub power_supply: i32,
-    pub power_demand: i32,
-    pub power_bp: i32,
     /// 民兵：全领地守城建筑的岗位数（岗位都满员）。
     pub militia: i32,
     pub facilities: Vec<FacilityCalc>,
     /// Income per hour x10000, one per resource (`resources.json` order).
     pub income: Vec<i64>,
-    /// What the owned rifts put out per hour, in the rift resource (`ResRole::Rift`).
-    pub rift: i64,
 }
 
 /// Where an output key (a resource id) goes in `EconCalc::income`.
@@ -99,8 +92,7 @@ pub fn verify_memo() {
 }
 
 /// Everything [`work_out`] reads, written out as bytes into `out`: the map (its reaction rows and
-/// building upgrade table), each tile (marks, terrain, its plot,
-/// rift dial, special, and the building in use with its level and
+/// building upgrade table), each tile (marks, terrain, its plot, special, and the building in use with its level and
 /// pin), and the garrisons' traits and equipment. Content and balance are fixed once loaded.
 /// What changes all the time and the economy does not read (wounds, squads on the road,
 /// resources) is left out: that is what makes reuse pay. Written by hand,
@@ -150,7 +142,6 @@ fn reads(cy: &crate::mech::state::Cycle, out: &mut Vec<u8>) {
         }
         n(out, t.marks.bits() as i64);
         n(out, t.terrain as i64);
-        n(out, t.rift.as_ref().map_or(-1, |r| r.dial as i64));
         n(out, t.special.map_or(-1, |k| k as i64));
         n(out, t.special_done as i64);
         n(out, t.level.map_or(-1, |l| l as i64));
@@ -178,7 +169,6 @@ fn reads(cy: &crate::mech::state::Cycle, out: &mut Vec<u8>) {
 /// The economy worked out from scratch (what [`calc`] gives, without reuse).
 pub fn work_out(state: &GameState) -> EconCalc {
     let c = content();
-    let b = balance();
     let cy = &state.cycle;
     let mut out = EconCalc {
         income: Res::zeros(),
@@ -220,34 +210,12 @@ pub fn work_out(state: &GameState) -> EconCalc {
         }
     }
 
-    // 2. Power: HQ plus generators, shared by every facility that needs it.
-    let mut supply = b.hq_power;
-    let mut demand = 0;
-    for f in &fac {
-        let def = c.facility(&f.facility).unwrap();
-        supply += crate::mech::layout::graded(cy, f.tile, def.supply * f.workers);
-        if def.power > 0 && (f.workers > 0 || def.jobs == 0) {
-            demand += def.power;
-        }
-    }
-    out.power_supply = supply;
-    out.power_demand = demand;
-    out.power_bp = if demand <= supply || demand == 0 {
-        10_000
-    } else {
-        (supply as i64 * 10_000 / demand as i64) as i32
-    };
-
-    // 3. Output.
+    // 2. Output.
     let curve = crate::mech::cost::of(cy);
     for f in fac.iter_mut() {
         let def = c.facility(&f.facility).unwrap();
-        f.powered = def.power == 0 || out.power_bp >= 10_000;
         for (k, per) in &def.output {
             let mut v: i64 = *per as i64 * f.workers as i64 * 10_000;
-            if def.power > 0 {
-                v = v * out.power_bp as i64 / 10_000;
-            }
             let mut bonus: i64 = 0;
             // 邻格联动: what stands on the four sides.
             bonus += crate::mech::reactions::links_with(cy, f.tile, def, near)
@@ -268,16 +236,6 @@ pub fn work_out(state: &GameState) -> EconCalc {
             out.income[key_idx(k)] += v;
         }
     }
-    // Rifts.
-    for (i, t) in cy.tiles() {
-        if t.rift.is_none() {
-            continue;
-        }
-        if let (true, Some(r)) = (cy.is_owned(i), &t.rift) {
-            out.rift += b.rift_yield[r.dial.idx()];
-        }
-    }
-    out.income[Res::with(ResRole::Rift).idx()] += out.rift * 10_000;
     // 据点（方向丙）：上次离开时按外壳里的家具数出来的每小时入账（睡着的小地图的 `Frozen::yields`）。
     for (_, nap) in cy.asleep.iter() {
         for (r, n) in nap.summary.yields.nonzero() {
@@ -319,22 +277,8 @@ pub fn settle(state: &mut GameState) {
     hour_step(state, &calc);
 }
 
-/// The hour's step: rifts, garrison experience.
+/// The hour's step: garrison experience.
 fn hour_step(state: &mut GameState, _calc: &EconCalc) {
-    // Rifts: dial decides crystals and residents.
-    for i in 0..board::tiles() {
-        let owned = state.cycle.is_owned(i as Cell);
-        let Some(r) = state.cycle.tile_mut(i as Cell).rift.as_mut() else {
-            continue;
-        };
-        if !owned {
-            continue;
-        }
-        if r.dial == Dial::Mine {
-            r.residents = (r.residents - 1).max(0);
-        }
-    }
-
     // Garrison experience.
     let rift_garrisons: Vec<u32> = state
         .cycle

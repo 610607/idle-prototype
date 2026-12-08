@@ -6,7 +6,7 @@ use crate::data::content;
 use crate::data::hooks;
 use crate::kernel::geom::Cell;
 use crate::mech::roster::garrison;
-use crate::mech::state::{Dial, EventKind, GameState, Terrain};
+use crate::mech::state::{EventKind, GameState, Terrain};
 use crate::mech::wiring::ActResult;
 use crate::mech::world;
 use crate::{t, txt};
@@ -19,7 +19,6 @@ pub fn command(
     use crate::mech::intent::Command;
     Some(match cmd {
         Command::Claim { tile, garrison } => claim_with(state, *tile, *garrison),
-        Command::SetDial { tile, dial } => set_dial(state, *tile, *dial),
         _ => return None,
     })
 }
@@ -175,19 +174,5 @@ pub fn claim(state: &mut GameState, tile: Cell) -> ActResult {
             );
         }
     }
-    Ok(())
-}
-
-pub fn set_dial(state: &mut GameState, tile: Cell, dial: Dial) -> ActResult {
-    let held = state.cycle.tile_opt(tile).is_some() && state.cycle.is_owned(tile);
-    let t = state
-        .cycle
-        .tile_mut_opt(tile)
-        .ok_or_else(|| t!("err.no_tile"))?;
-    if !held {
-        return Err(t!("err.not_suppressed"));
-    }
-    let r = t.rift.as_mut().ok_or_else(|| t!("err.not_rift"))?;
-    r.dial = dial;
     Ok(())
 }

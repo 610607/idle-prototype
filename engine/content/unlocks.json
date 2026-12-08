@@ -9,7 +9,7 @@
     {
       "id": "build",
       "gates": ["build"],
-      "facilities": ["scrapyard", "clinic", "housing"],
+      "facilities": ["scrapyard", "clinic", "housing", "workshop", "generator", "market", "training_ground", "streetlamp"],
       "when": { "read": "tiles_owned", "at_least": 2 }
     },
     {
@@ -42,20 +42,11 @@
     { "id": "codex", "gates": ["codex"], "when": { "read": "reactions", "at_least": 1 } },
     { "id": "gambits", "gates": ["gambits"], "when": "never" },
     {
-      "id": "industry",
-      "gates": ["power"],
-      "facilities": ["workshop", "generator", "market", "training_ground"],
-      "when": "never"
-    },
-    { "id": "lamp", "gates": [], "facilities": ["streetlamp"], "when": "never" },
-    {
       "id": "garrison",
       "gates": ["garrison"],
       "facilities": ["outpost", "barricade", "watchtower", "grounding_grid"],
       "when": "never"
     },
-    { "id": "dial", "gates": ["dial"], "when": "never" },
-    { "id": "arsenal", "gates": ["armory"], "when": "never" },
     { "id": "retire", "gates": ["retire"], "when": "never" },
     { "id": "layout", "gates": ["layout"], "when": "never" },
     { "id": "craft", "gates": ["craft"], "when": "never" }

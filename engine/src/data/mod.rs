@@ -896,10 +896,6 @@ pub struct FacilityDef {
     pub profession: Option<String>,
     #[serde(default)]
     pub jobs: i32,
-    #[serde(default)]
-    pub power: i32,
-    #[serde(default)]
-    pub supply: i32,
     pub cost: Resources,
     #[serde(default)]
     pub output: BTreeMap<String, i32>,
@@ -1111,46 +1107,6 @@ impl DoctrineDef {
     }
 }
 
-/// Who an armory track strengthens.
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ArmoryTarget {
-    /// Operatives, in route fights, surges and counters.
-    Squad,
-    /// The defenders that are not operatives: the militia and the HQ guard.
-    Militia,
-}
-
-/// 军械：一条用资源逐级升级的全局加成（`content/armory_tracks.json`），一轮之内有效、轮初清零。
-/// Level k (from 0) costs `cost` × (`growth_bp` / 10000)^k of each resource. Every `every`
-/// levels the track stops until a breakthrough (`breakthrough` × the number of breakthroughs so
-/// far plus one), which multiplies the whole track by (1 + `breakthrough_bp` / 10000).
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct ArmoryDef {
-    pub id: String,
-    #[serde(default)]
-    pub name: String,
-    #[serde(default)]
-    pub desc: String,
-    pub icon: String,
-    pub target: ArmoryTarget,
-    pub cost: Resources,
-    pub growth_bp: i32,
-    /// Added per level to the target's max HP and attack (basis points of their base).
-    #[serde(default)]
-    pub hp_bp: i32,
-    #[serde(default)]
-    pub atk_bp: i32,
-    pub every: i32,
-    pub breakthrough: Resources,
-    /// Each breakthrough after the first costs this much more, in basis points of the first.
-    #[serde(default = "default_breakthrough_step_bp")]
-    pub breakthrough_step_bp: i32,
-    pub breakthrough_bp: i32,
-    /// Highest level in one cycle.
-    pub max: i32,
-}
-
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct RuleDef {
     pub id: String,
@@ -1312,11 +1268,7 @@ pub struct Balance {
     #[serde(default = "default_tile_danger_bp")]
     pub tile_danger_bp: [i32; 2],
     pub roster_cap: usize,
-    pub hq_power: i32,
     pub start_resources: Resources,
-    /// What an owned rift puts out each hour by dial, in the rift resource (`ResRole::Rift`).
-    pub rift_yield: [i64; 3],
-    pub rift_surge_bp: [i32; 3],
     /// Loot of a won city / rift tile, times its attack level.
     pub loot_city: Resources,
     pub loot_rift: Resources,
@@ -1461,9 +1413,6 @@ fn default_reroll_step() -> i64 {
 }
 fn default_archive_slots() -> usize {
     1
-}
-fn default_breakthrough_step_bp() -> i32 {
-    10_000
 }
 fn default_tile_danger_bp() -> [i32; 2] {
     [10_000, 10_000]
@@ -2107,7 +2056,6 @@ pub struct Content {
     /// 反应表按场合分好的行号（[`Content::rows`]）。
     pub reaction_index: ReactionIndex,
     pub doctrines: Vec<DoctrineDef>,
-    pub armory: Vec<ArmoryDef>,
     /// 任务板（`missions.json`，#259）。
     pub missions: Vec<missions::MissionDef>,
     /// Fixed maps (`maps.json`).
@@ -2218,9 +2166,6 @@ impl Content {
     pub fn rule(&self, id: &str) -> Option<&RuleDef> {
         self.rules.iter().find(|r| r.id == id)
     }
-    pub fn armory_track(&self, id: &str) -> Option<&ArmoryDef> {
-        self.armory.iter().find(|a| a.id == id)
-    }
     /// A fixed map (`maps.json`).
     pub fn map(&self, id: &str) -> Option<&maps::MapDef> {
         self.maps.iter().find(|m| m.id == id)
@@ -2302,10 +2247,6 @@ const FILES: &[(&str, &str)] = &[
         include_str!("../../content/doctrines.json"),
     ),
     ("missions.json", include_str!("../../content/missions.json")),
-    (
-        "armory_tracks.json",
-        include_str!("../../content/armory_tracks.json"),
-    ),
     ("unlocks.json", include_str!("../../content/unlocks.json")),
     (
         "departments.json",
@@ -2499,10 +2440,6 @@ fn load() -> Content {
             }
         }
     }
-    let mut armory: Vec<ArmoryDef> = parse("armory_tracks.json");
-    if let Some(o) = OVERLAY.get() {
-        armory.extend(o.armory.iter().cloned());
-    }
     let unlocks: unlocks::Registry = parse("unlocks.json");
     let departments: unlocks::Departments = parse("departments.json");
     let mut maps = parse_maps();
@@ -2594,7 +2531,6 @@ fn load() -> Content {
         reaction_index: ReactionIndex::of(&reactions),
         reactions,
         doctrines,
-        armory,
         missions,
         maps,
         skirmishes,
@@ -2752,7 +2688,6 @@ fn localize(c: &mut Content) {
             o.classes.iter().any(|x| x.id == id)
                 || o.facilities.iter().any(|x| x.id == id)
                 || o.equipment.iter().any(|x| x.id == id)
-                || o.armory.iter().any(|x| x.id == id)
         })
     };
     for k in c.classes.values_mut() {
@@ -2831,14 +2766,6 @@ fn localize(c: &mut Content) {
         d.name = text("doctrine", &d.id, "name");
         d.desc = text("doctrine", &d.id, "desc");
     }
-    for a in &mut c.armory {
-        if probe(&a.id) {
-            a.name = a.id.clone();
-            continue;
-        }
-        a.name = text("armory", &a.id, "name");
-        a.desc = text("armory", &a.id, "desc");
-    }
     for u in &mut c.unlocks.unlocks {
         u.name = text("unlock", &u.id, "name");
         u.hint = text("unlock", &u.id, "hint");
@@ -2885,9 +2812,6 @@ struct Overlay {
     /// Extra category tags and effects for a definition (shipped or from this overlay), by id.
     #[serde(default)]
     extras: Vec<OverlayExtra>,
-    /// Extra armory tracks after the shipped ones (an evaluation variant's standing bonus).
-    #[serde(default)]
-    armory: Vec<ArmoryDef>,
 }
 
 #[derive(Deserialize)]

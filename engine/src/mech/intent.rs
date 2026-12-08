@@ -6,7 +6,6 @@ use crate::data::hooks;
 use crate::data::unlocks::System;
 use crate::data::Gambit;
 use crate::kernel::geom::Cell;
-use crate::mech::state::Dial;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -39,10 +38,6 @@ pub enum Command {
     Build {
         tile: Cell,
         facility: Option<String>,
-    },
-    SetDial {
-        tile: Cell,
-        dial: Dial,
     },
     Retire {
         op: u32,
@@ -93,10 +88,6 @@ pub enum Command {
     Archive {
         doctrine: String,
         on: bool,
-    },
-    /// Next step on a 军械 track: a level (scrap), or the breakthrough it waits for.
-    Upgrade {
-        track: String,
     },
     /// Heal an operative with medicine to `hp` (full when absent); with too little medicine it
     /// heals as far as the medicine goes (`mech::medic::heal`).
@@ -304,7 +295,6 @@ impl Command {
             | Command::PlaceBuilding { .. }
             | Command::AutoLayout { .. }
             | Command::PinBuilding { .. } => Some(System::Layout),
-            Command::SetDial { .. } => Some(System::Dial),
             Command::Retire { .. } | Command::Lock { .. } | Command::Seal { .. } => {
                 Some(System::Retire)
             }
@@ -320,7 +310,6 @@ impl Command {
             | Command::Reroll
             | Command::PickDoctrine { .. }
             | Command::Archive { .. } => Some(System::Research),
-            Command::Upgrade { .. } => Some(System::Armory),
             Command::Heal { .. } | Command::HealAll { .. } => Some(System::Medicine),
             Command::SetMedLine { .. } => Some(System::MedLine),
         }

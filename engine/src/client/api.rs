@@ -429,13 +429,11 @@ impl Engine {
         let label = match &c.kind {
             Kind::Resource(r) => r.said(),
             Kind::Income(r) => t!("delta.income", res = r.said()),
-            Kind::Power => t!("delta.power"),
             Kind::Roster => t!("delta.roster"),
         };
         let fmt = |v: &Value| match v {
             Value::Count(n) => n.to_string(),
             Value::Rate(v) => fmt_rate(*v),
-            Value::Power(supply, demand) => format!("{}/{}", supply, demand),
             Value::Absent => "—".into(),
         };
         Delta {

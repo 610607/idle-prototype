@@ -15,7 +15,7 @@ use crate::data::{content, Act, Cond, Gambit, Res, ResRole, Stat, Tag, Target};
 use crate::kernel::geom::Cell;
 use crate::mech::battle::report::Outcome;
 use crate::mech::intent::Command;
-use crate::mech::state::{Dial, GameState, MapMode, Phase};
+use crate::mech::state::{GameState, MapMode, Phase};
 use crate::t;
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -76,7 +76,6 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::Equip { .. }
         | Command::Craft { .. }
         | Command::Dismantle { .. }
-        | Command::Upgrade { .. }
         | Command::Heal { .. }
         | Command::HealAll { .. }
         | Command::SetMedLine { .. }
@@ -112,8 +111,7 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::MissionBuild { .. }
         // 射程里的敌对组：每组一项。
         | Command::MissionShoot { .. } => Reach::Menu,
-        Command::SetDial { .. }
-        | Command::StoreBuilding { .. }
+        Command::StoreBuilding { .. }
         | Command::Retire { .. }
         | Command::SetGambits { .. }
 
@@ -169,10 +167,6 @@ pub fn samples() -> Vec<Command> {
             tile: 97,
             facility: "scrapyard".into(),
         },
-        Command::SetDial {
-            tile: 97,
-            dial: Dial::Balance,
-        },
         Command::Retire { op: 2 },
         Command::SetRule {
             rule: "auto_claim".into(),
@@ -216,9 +210,6 @@ pub fn samples() -> Vec<Command> {
         Command::Archive {
             doctrine: "react".into(),
             on: true,
-        },
-        Command::Upgrade {
-            track: "arms".into(),
         },
         Command::Heal { op: 2, hp: None },
         Command::HealAll { squad: None },
@@ -1886,17 +1877,6 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
             .collect();
         line(&mut o, t!("cli.board.cap", list = list.join(" ")));
     }
-    if v.power.is_open() {
-        line(
-            &mut o,
-            t!(
-                "cli.board.power",
-                supply = v.power.0,
-                demand = v.power.1,
-                eff = v.power.2 / 100
-            ),
-        );
-    }
     line(
         &mut o,
         t!(
@@ -2108,42 +2088,6 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
         }
         line(&mut o, codex_found(&r.found));
         routine_lines(&mut o, &e.routine());
-    }
-    if v.shows(System::Armory) {
-        let pct = |target: crate::data::ArmoryTarget| {
-            let (hp, atk) = crate::mech::armory::total_bp(&e.state.cycle.armory, target);
-            ((hp - 10_000) / 100, (atk - 10_000) / 100)
-        };
-        let (shp, satk) = pct(crate::data::ArmoryTarget::Squad);
-        let (mhp, matk) = pct(crate::data::ArmoryTarget::Militia);
-        line(
-            &mut o,
-            t!(
-                "cli.board.armory",
-                satk = satk,
-                shp = shp,
-                matk = matk,
-                mhp = mhp
-            ),
-        );
-        for a in &v.armory {
-            let next = match a.next.as_str() {
-                "level" => t!("cli.armory.next.level", cost = cost_text(&a.cost)),
-                "breakthrough" => t!("cli.armory.next.breakthrough", cost = cost_text(&a.cost)),
-                _ => t!("cli.armory.next.maxed"),
-            };
-            line(
-                &mut o,
-                t!(
-                    "cli.board.armory_track",
-                    name = a.r#ref.name,
-                    level = a.level,
-                    max = a.max,
-                    breaks = a.breaks,
-                    next = next
-                ),
-            );
-        }
     }
     let mut built: std::collections::BTreeMap<String, usize> = Default::default();
     for x in v
@@ -2550,7 +2494,6 @@ fn info_text(e: &mut Engine) -> String {
                     "cli.info.facility",
                     name = f.r#ref.name,
                     jobs = f.jobs,
-                    power = f.power,
                     cost = build_cost_text(&f.cost),
                     desc = f.desc
                 ) + &carry_read(&carries, &format!("facility.{}", f.id), &supplied)
@@ -3196,29 +3139,6 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
             }
         }
     }
-    // Armory steps the player can pay for.
-    for a in v.armory.iter().filter(|a| a.affordable) {
-        let key = if a.next == "breakthrough" {
-            "cli.menu.breakthrough"
-        } else {
-            "cli.menu.upgrade"
-        };
-        m.push(Item {
-            label: t!(
-                key,
-                name = a.r#ref.name,
-                level = a.level + 1,
-                cost = cost_text(&a.cost),
-                atk = a.atk_pct,
-                hp = a.hp_pct,
-                natk = a.next_atk_pct,
-                nhp = a.next_hp_pct
-            ),
-            cmd: Command::Upgrade {
-                track: a.id.clone(),
-            },
-        });
-    }
     // Claims the auto rule leaves to the player, while the next claim is affordable.
     // When nobody stationed would hold the tile, the claim line names who would: offer that first.
     // No price in the view: claims are free on this map (and the labels say no cost).
@@ -3314,7 +3234,6 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                 name = f.r#ref.name,
                 tile = board::label(tile),
                 jobs = f.jobs,
-                power = f.power,
                 cost = build_cost_text(&f.cost),
                 deltas = none_or(&deltas, &t!("cli.sep.comma")),
                 desc = f

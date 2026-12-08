@@ -484,16 +484,6 @@ pub struct MedLineView {
 }
 
 #[derive(Serialize)]
-pub struct RiftView {
-    pub kind: String,
-    /// 引用：裂隙的种类。
-    pub r#ref: Ref,
-    pub resident: String,
-    pub dial: Dial,
-    pub residents: i32,
-}
-
-#[derive(Serialize)]
 pub struct TileView {
     pub i: Cell,
     /// 引用：这一格。
@@ -520,8 +510,6 @@ pub struct TileView {
     /// 引用：驻守的队员。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub garrison_ref: Option<Ref>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub rift: Option<RiftView>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub special: Option<SpecialKind>,
     pub special_done: bool,
@@ -879,7 +867,6 @@ pub struct FacilityOption {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub profession_ref: Option<Ref>,
     pub jobs: i32,
-    pub power: i32,
     /// What the next one costs (`mech::cost::build_price`: the base cost grows with each one
     /// already standing).
     pub cost: Resources,
@@ -1113,70 +1100,6 @@ pub fn research_view(state: &GameState) -> ResearchView {
     }
 }
 
-/// 军械: one track, its level and what the next press does.
-#[derive(Serialize, Clone, Debug)]
-pub struct ArmoryView {
-    pub id: String,
-    /// 引用：军械。
-    pub r#ref: Ref,
-    pub desc: String,
-    pub target: crate::data::ArmoryTarget,
-    pub level: i32,
-    pub breaks: i32,
-    pub max: i32,
-    /// Levels between breakthroughs.
-    pub every: i32,
-    /// "level", "breakthrough" or "maxed".
-    pub next: String,
-    pub cost: Resources,
-    pub affordable: bool,
-    /// The track's bonus now and after the next step, in percent above the base (HP, attack).
-    pub hp_pct: i64,
-    pub atk_pct: i64,
-    pub next_hp_pct: i64,
-    pub next_atk_pct: i64,
-}
-
-pub fn armory_view(state: &GameState) -> Vec<ArmoryView> {
-    use crate::mech::armory::{mult_bp, next, stepped, track, Next};
-    let cy = &state.cycle;
-    let active = cy.phase == Phase::Active;
-    content()
-        .armory
-        .iter()
-        .map(|d| {
-            let t = track(&cy.armory, &d.id);
-            let (kind, cost) = match next(d, &t) {
-                Next::Level(c) => ("level", c),
-                Next::Breakthrough(c) => ("breakthrough", c),
-                Next::Maxed => ("maxed", Resources::default()),
-            };
-            let (hp, atk) = mult_bp(d, &t);
-            let (nh, na) = mult_bp(d, &stepped(d, &t));
-            ArmoryView {
-                id: d.id.clone(),
-                r#ref: refs::of(RefKind::Armory, &d.id),
-
-                desc: d.desc.clone(),
-                target: d.target,
-                level: t.level,
-                breaks: t.breaks,
-                max: d.max,
-                every: d.every,
-                next: kind.to_string(),
-                affordable: active
-                    && kind != "maxed"
-                    && crate::mech::ledger::balance(cy).covers(&cost),
-                cost,
-                hp_pct: (hp - 10_000) / 100,
-                atk_pct: (atk - 10_000) / 100,
-                next_hp_pct: (nh - 10_000) / 100,
-                next_atk_pct: (na - 10_000) / 100,
-            }
-        })
-        .collect()
-}
-
 #[derive(Serialize)]
 pub struct View {
     /// 调试局（从调试场景搭的，或用过调试命令，`mech::scene`）：客户端显眼地标出来。
@@ -1202,9 +1125,6 @@ pub struct View {
     /// Income per hour x100 per resource (scrap, parts, intel, crystal, medicine).
     /// One per resource (`resources.json` order).
     pub income: Vec<i64>,
-    /// 电力 (supply, demand, efficiency bp); absent while locked.
-    #[serde(skip_serializing_if = "Gated::closed")]
-    pub power: Gated<(i32, i32, i32)>,
     /// 这张图在运行、暂停还是逐步（`mech::errand`）；运行时不写。
     #[serde(skip_serializing_if = "MapMode::is_running")]
     pub mode: MapMode,
@@ -1250,8 +1170,6 @@ pub struct View {
     pub org: OrgView,
     #[serde(skip_serializing_if = "Gated::closed")]
     pub research: Gated<ResearchView>,
-    #[serde(skip_serializing_if = "Gated::closed")]
-    pub armory: Gated<Vec<ArmoryView>>,
     #[serde(skip_serializing_if = "Gated::closed")]
     pub med_line: Gated<MedLineView>,
     /// Systems still locked (`mech::unlocks`); absent when everything is open.
@@ -2654,7 +2572,6 @@ pub fn build(state: &GameState) -> View {
             resources: Resources::default(),
             storage_cap: crate::mech::economy::storage_cap(cy),
             income: Res::zeros(),
-            power: Gated::new(open(System::Power), || (0, 0, 10_000)),
             mode: cy.mode,
             home: cy.is_home(),
             mailbox: mailbox_view(state),
@@ -2687,7 +2604,6 @@ pub fn build(state: &GameState) -> View {
             research: Gated::new(open(System::Research) || open(System::Codex), || {
                 research_view(state)
             }),
-            armory: Gated::new(open(System::Armory), || armory_view(state)),
             med_line: Gated::new(open(System::MedLine), || med_line_view(state)),
             locked: unlocks::locked_systems(state),
             next: next_view(state),
@@ -2709,18 +2625,6 @@ pub fn build(state: &GameState) -> View {
             let t = cy.tile(i);
             let is_border = border.contains(&i);
             let surge_source = is_border.then(|| world::surge_source(cy, i)).flatten();
-            let rift = t.rift.as_ref().filter(|_| t.revealed()).map(|r| {
-                let k = c.rift_kind(&r.kind);
-                RiftView {
-                    kind: r.kind.clone(),
-                    r#ref: refs::of(RefKind::Rift, &r.kind),
-                    resident: k
-                        .map(|k| RefKind::Class.mark(&k.class, &k.resident))
-                        .unwrap_or_default(),
-                    dial: r.dial,
-                    residents: r.residents,
-                }
-            });
 
             let frozen = cy.frozen(i).map(|u| match u {
                 Built::Housing => "housing".to_string(),
@@ -2761,7 +2665,6 @@ pub fn build(state: &GameState) -> View {
                 },
                 frozen,
                 garrison: cy.garrison_on(i),
-                rift,
                 special: if t.revealed() { t.special } else { None },
                 special_done: t.special_done,
                 danger_pct: if t.revealed() { t.danger() / 100 } else { 100 },
@@ -2862,7 +2765,6 @@ pub fn build(state: &GameState) -> View {
                 kind: f.kind,
                 profession: f.profession.clone(),
                 jobs: f.jobs,
-                power: f.power,
                 affordable: crate::mech::ledger::balance(cy).covers(&price),
                 cost: price,
                 built: crate::mech::cost::built(cy, &f.id),
@@ -2993,9 +2895,6 @@ pub fn build(state: &GameState) -> View {
         resources: crate::mech::ledger::balance(cy).clone(),
         storage_cap: crate::mech::economy::storage_cap(cy),
         income,
-        power: Gated::new(open(System::Power), || {
-            (calc.power_supply, calc.power_demand, calc.power_bp)
-        }),
         mode: cy.mode,
         home: cy.is_home(),
         mailbox: mailbox_view(state),
@@ -3034,7 +2933,6 @@ pub fn build(state: &GameState) -> View {
         research: Gated::new(open(System::Research) || open(System::Codex), || {
             research_view(state)
         }),
-        armory: Gated::new(open(System::Armory), || armory_view(state)),
         med_line: Gated::new(open(System::MedLine), || med_line_view(state)),
         locked: unlocks::locked_systems(state),
         next: next_view(state),

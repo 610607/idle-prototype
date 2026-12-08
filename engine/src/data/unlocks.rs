@@ -23,16 +23,12 @@ pub enum System {
     Gambits,
     Equipment,
     Research,
-    Armory,
-    Dial,
     /// Retiring, locking operatives, sealing items.
     Retire,
     /// Healing operatives with medicine.
     Medicine,
     /// 用药线: the automatic heal and its two lines.
     MedLine,
-    /// View block: 电力 (supply and demand).
-    Power,
     /// View block: 反应图鉴 (the reaction codex, part of the 研究 block): open on its own before
     /// research is.
     Codex,
@@ -49,7 +45,7 @@ pub enum System {
 }
 
 impl System {
-    pub const ALL: [System; 21] = [
+    pub const ALL: [System; 18] = [
         System::Dispatch,
         System::Squad,
         System::Claim,
@@ -59,12 +55,9 @@ impl System {
         System::Gambits,
         System::Equipment,
         System::Research,
-        System::Armory,
-        System::Dial,
         System::Retire,
         System::Medicine,
         System::MedLine,
-        System::Power,
         System::Codex,
         System::Layout,
         System::Craft,

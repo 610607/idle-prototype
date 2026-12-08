@@ -186,7 +186,6 @@ export const OUTCOME_NAMES: Record<string, string> = {
   wipe: t('outcome.wipe'),
 };
 
-export const DIAL_NAMES: Record<string, string> = { mine: t('dial.mine'), balance: t('dial.balance'), seal: t('dial.seal') };
 
 /** Squad colours; the values live in style.css (--squad-0, --squad-1). */
 export const SQUAD_HEX = ['var(--squad-0)', 'var(--squad-1)'];
@@ -254,10 +253,6 @@ function templateRe(key: Key): RegExp {
   return new RegExp('^' + parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.*?)') + '$');
 }
 const PER_HOUR = templateRe('delta.per_hour');
-/** Dry-run rows about systems a map may not have open: (label pattern, shown while). */
-const DELTA_GATES: [RegExp, (v: View) => boolean][] = [
-  [templateRe('delta.power'), (v) => !!v.power],
-];
 
 /** A dry-run value as this map counts it: "x/时" (per hour of the pace) becomes per minute on a fast map. */
 function deltaValue(view: View, s: string): string {
@@ -271,8 +266,8 @@ function deltaValue(view: View, s: string): string {
 
 export function DeltaList({ deltas: all }: { deltas: Delta[] }) {
   const { view } = useCtx();
-  // Rows that do not move, and rows about a system that is not open here, say nothing.
-  const deltas = all.filter((d) => d.before !== d.after && DELTA_GATES.every(([re, open]) => !re.test(d.label) || open(view)));
+  // Rows that do not move say nothing.
+  const deltas = all.filter((d) => d.before !== d.after);
   if (!deltas.length) return <div className="delta-empty">{t('common.delta.empty')}</div>;
   return (
     <div className="deltas">

@@ -119,7 +119,7 @@ JSON 里写了没有的时机、条件或动词，或者动词的参数多了、
 | 文件 | 管什么 |
 |---|---|
 | `mech/query.rs` | 局面的读写入口：谁在哪、`fits` / `place` / `swap`（每种容器收什么写在这里，位置空不空走 `rules::place`）、小队和格子的各种查询 |
-| `mech/attrs.rs` | 属性流水线：定义 → 自身状态 → 自身效果 → 装着的东西给的 → 场合 → 从上面给的（条令）→ 军械，按固定顺序算出一个单位的数值；`hand_down` 在拼好的战斗输入上把从上面给的（`mech::carry`）发给我方每个单位：数值进流水线，其余作为句式带来源抄进 `UnitSpec`（战斗不读实体表） |
+| `mech/attrs.rs` | 属性流水线：定义 → 自身状态 → 自身效果 → 装着的东西给的 → 场合 → 从上面给的（条令），按固定顺序算出一个单位的数值；`hand_down` 在拼好的战斗输入上把从上面给的（`mech::carry`）发给我方每个单位：数值进流水线，其余作为句式带来源抄进 `UnitSpec`（战斗不读实体表） |
 | `mech/field.rs` | 战场：把我方队列、对面队列和场合（进攻一格，或守一格）拼成一场战斗的输入；在当前局面上打一场敌袭是 `field::surge`，别的预测在 `mech/preview.rs` |
 | `mech/battle/mod.rs` | 战斗的调度：实现 `rules::turns::Turns`（一波一段：开波、每回合补点数和持续伤害、按指令选技能和目标、日志。槽里带来的单位（`UnitSpec::fitted`）入场时摊进同一张单位表，记着携带者：没有自己的回合（携带者的行动循环之后按槽的顺序各跑一遍，花自己的点数）、不在场上（选不到、不算“全体队员”）、在场能反应，自己归零或携带者倒下就停；单位带着定义的类别标签，条件读得到。对象词和给出的“往哪传”同一套（`Toward`：同层、向上、向下、这一方全体），`Battle::toward` 解释它 |
 | `mech/battle/effects.rs` | 战斗里的规则：命中和伤害的算法、标签的挂和消耗、反应、跳动；在事情发生的地方发事件、建执行的场合 |
@@ -162,7 +162,7 @@ JSON 里写了没有的时机、条件或动词，或者动词的参数多了、
 | # | 组 | 文件 | 放什么 |
 |---|---|---|---|
 | 0 | 局面 | `state` `query` `pace` `report` `intent` `wiring` | 存档里的全部类型、读写入口、这一局的节奏、战报类型、命令 `Command`、登记用的类型（`ActResult`、`Frame`、`Beat`、`Rule`、`CommandFn`） |
-| 1 | 游戏件 | `attrs` `battle` `effects` `operative` `armory` `cost` `pressure` `world` `reactions` `mapgen` `timed` `stash` `bus` `listen` `verbs` | 不认识任何“系统”的规则件：属性、战斗、队员、价格、难度、领地查询、地图生成、每隔多久、装备、事件分发、动词 |
+| 1 | 游戏件 | `attrs` `battle` `effects` `operative` `cost` `pressure` `world` `reactions` `mapgen` `timed` `stash` `bus` `listen` `verbs` | 不认识任何“系统”的规则件：属性、战斗、队员、价格、难度、领地查询、地图生成、每隔多久、装备、事件分发、动词 |
 | 2 | 城市 | `economy` `layout` | 经营：产出、民兵、建筑摆放和升级 |
 | 3 | 战斗支撑 | `medic` `doctrine` `routine` | 血量和医疗、条令、本局套路（只读） |
 | 4 | 战场 | `field` `defense` | 一场战斗的输入怎么拼、守城和敌袭 |

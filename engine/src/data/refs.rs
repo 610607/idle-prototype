@@ -43,8 +43,6 @@ pub enum RefKind {
     Special,
     /// 规章（自动规则）。
     Rule,
-    /// 军械。
-    Armory,
     /// 一轮的局面修正。
     Modifier,
     /// 部门。
@@ -78,7 +76,7 @@ pub enum Open {
 }
 
 impl RefKind {
-    pub const ALL: [RefKind; 27] = [
+    pub const ALL: [RefKind; 26] = [
         RefKind::Tag,
         RefKind::Reaction,
         RefKind::Facility,
@@ -96,7 +94,6 @@ impl RefKind {
         RefKind::Profession,
         RefKind::Special,
         RefKind::Rule,
-        RefKind::Armory,
         RefKind::Modifier,
         RefKind::Department,
         RefKind::Unlock,
@@ -127,7 +124,6 @@ impl RefKind {
             RefKind::Profession => "profession",
             RefKind::Special => "special",
             RefKind::Rule => "rule",
-            RefKind::Armory => "armory",
             RefKind::Modifier => "modifier",
             RefKind::Department => "department",
             RefKind::Unlock => "unlock",
@@ -162,7 +158,6 @@ impl RefKind {
             | RefKind::Profession
             | RefKind::Special
             | RefKind::Rule
-            | RefKind::Armory
             | RefKind::Modifier
             | RefKind::Department
             | RefKind::Mission

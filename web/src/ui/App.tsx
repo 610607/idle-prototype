@@ -366,8 +366,8 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
       return r.affordable && r.left ? <Badge tone="ink">!</Badge> : null;
     }
     if (x === 'hq' && view.phase === 'active') {
-      // A department to found, or a breakthrough the player can pay for.
-      if (view.departments.some((d) => d.can_found) || view.armory?.some((a) => a.next === 'breakthrough' && a.affordable))
+      // A department to found.
+      if (view.departments.some((d) => d.can_found))
         return <Badge tone="hazard">!</Badge>;
     }
     return null;

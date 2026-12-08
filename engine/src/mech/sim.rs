@@ -40,7 +40,6 @@ fn empty_cycle(number: u32) -> Cycle {
         rerolls: 0,
         reactions: Default::default(),
         rows_hit: Default::default(),
-        armory: Default::default(),
         med_short: false,
         unlocks: None,
         map: None,

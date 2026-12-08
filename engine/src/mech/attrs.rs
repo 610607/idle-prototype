@@ -8,22 +8,20 @@
 //! 3. its own effects (traits, then grown traits);
 //! 4. what sits in its slots (equipment);
 //! 5. the scene (ring and danger scaling for enemies, head-count for militia, the HQ guard);
-//! 6. the host container (doctrines);
-//! 7. the faction (军械, by the definition's category tag).
+//! 6. the host container (doctrines).
 //!
 //! `attrs(state, id, scene)` only builds the `Probe` from the entity table. Callers that measure
 //! something that is not in a state (evalkit) build a `Probe` themselves.
 //!
 //! Battles are still assembled in two moves — units first (stages 1 to 5), then the side-wide
-//! bonuses over the whole `BattleInput` ([`hand_down`], `armory::apply`). Those two hand the
-//! very same stage 6 and 7 modifiers to units that are already built, through [`put`].
+//! bonuses over the whole `BattleInput` ([`hand_down`]). That hands the very same stage 6
+//! modifiers to units that are already built, through [`put`].
 
 use crate::data::defs::Gift;
-use crate::data::defs::{cat, Backing, EntityDef};
+use crate::data::defs::{Backing, EntityDef};
 use crate::data::sentence::{Modifier, Outcome, Sentence};
-use crate::data::{balance, content, ArmoryTarget, Stat, StatRole};
+use crate::data::{balance, content, Stat, StatRole};
 use crate::kernel::entity::{ContainerId, Store};
-use crate::mech::armory::{self, Levels};
 use crate::mech::battle::report::{BattleInput, Source, UnitSpec};
 use crate::mech::carry;
 use crate::mech::state::State;
@@ -167,8 +165,6 @@ pub struct Scene<'a> {
     /// What is given from above (stage 6: the faction's doctrines, `mech::carry`). `None`: not
     /// asked for.
     pub given: Option<&'a [&'a Sentence]>,
-    /// The faction's 军械 (stage 7). `None`: not asked for.
-    pub armory: Option<&'a Levels>,
     /// It stands where it only supports (a building in the defended range): it keeps the numbers
     /// it was built with, nothing from the host container or the faction.
     pub support: bool,
@@ -317,20 +313,6 @@ fn hand(store: &Store<State>, u: &mut UnitSpec, got: &[carry::Carried<'static>])
     }
 }
 
-/// Stage 7: 军械. Operatives take the squad tracks; every other definition takes the militia tracks.
-pub fn faction(levels: &Levels, def: &str) -> Vec<Mod> {
-    let squad = content()
-        .def(def)
-        .is_some_and(|d| d.has_tag(cat::OPERATIVE));
-    let target = if squad {
-        ArmoryTarget::Squad
-    } else {
-        ArmoryTarget::Militia
-    };
-    let (hp_bp, atk_bp) = armory::total_bp(levels, target);
-    vec![Mod::Scale { hp_bp, atk_bp }, Mod::Floor]
-}
-
 /// The attributes of what `probe` describes, standing in `scene`.
 pub fn attrs_of(probe: &Probe, scene: &Scene) -> Attrs {
     let d = probe.entity();
@@ -377,10 +359,6 @@ pub fn attrs_of(probe: &Probe, scene: &Scene) -> Attrs {
         // 6. Host container.
         if let Some(given) = scene.given {
             a.all(host(given));
-        }
-        // 7. Faction.
-        if let Some(levels) = scene.armory {
-            a.all(faction(levels, probe.def));
         }
     }
     a
@@ -494,16 +472,6 @@ mod tests {
             .take(2)
             .map(|d| d.id.clone())
             .collect();
-        let mut levels = Levels::default();
-        for d in content().armory.iter() {
-            levels.insert(
-                d.id.clone(),
-                crate::mech::state::Track {
-                    level: 3,
-                    breaks: 0,
-                },
-            );
-        }
         let probe = crate::mech::operative::probe(op, None);
         let given: Vec<&Sentence> = held
             .iter()
@@ -513,14 +481,11 @@ mod tests {
             &probe,
             &Scene {
                 given: Some(&given),
-                armory: Some(&levels),
                 ..Scene::bare()
             },
         );
         let mut u = crate::mech::unit::person(op, None);
         put(&mut u, host(&given));
-        let mods = faction(&levels, &u.def_id);
-        put(&mut u, mods);
         assert_eq!(
             (whole.hp, whole.atk, whole.def, whole.spd, whole.pp),
             (u.max_hp, u.atk, u.def, u.spd, u.pp)

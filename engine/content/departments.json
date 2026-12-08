@@ -23,7 +23,7 @@
       "when": { "count": "built", "at_least": 6 },
       "cost": { "scrap": 40 },
       "grants": ["layout"],
-      "shown_after": "industry",
+      "shown_after": "build",
       "wired": true
     }
   ]

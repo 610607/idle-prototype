@@ -29,7 +29,6 @@ fn blank_tile(terrain: Terrain) -> Tile {
         guard: ContainerId(u32::MAX),
         ever_owned: false,
         danger_bp: 0,
-        rift: None,
         special: None,
         special_done: false,
         waves: vec![],

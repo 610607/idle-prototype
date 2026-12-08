@@ -18,7 +18,7 @@ export type RefKind =
   | 'tag' | 'reaction' | 'facility' | 'kin' | 'enemy' | 'doctrine' | 'res'
   | 'op' | 'squad' | 'tile'
   | 'equip' | 'trait' | 'skill' | 'class' | 'profession' | 'special' | 'rule'
-  | 'armory' | 'modifier' | 'department' | 'unlock' | 'map' | 'mission' | 'rift'
+  | 'modifier' | 'department' | 'unlock' | 'map' | 'mission' | 'rift'
   | 'word' | 'at' | 'family';
 
 /** 点了以后做什么：弹词条卡 / 跳到它自己的面板 / 镜头飞到那一格。 */
@@ -61,7 +61,6 @@ export interface ResourceDef {
 }
 
 export type Outcome = 'victory' | 'planned' | 'emergency' | 'wipe';
-export type Dial = 'mine' | 'balance' | 'seal';
 export type Phase = 'choosing_map' | 'active';
 
 export interface TraitView {
@@ -254,17 +253,6 @@ export interface MedLineView {
   rest_bp: number;
 }
 
-export interface RiftView {
-  /** 引用：裂隙的种类。 */
-  ref: Ref;
-  kind: string;
-  resident: string;
-  /** 住户的分段：提到了它的类别（见 `Seg`）。 */
-  resident_segs?: Seg[];
-  dial: Dial;
-  residents: number;
-}
-
 export interface EnemyBrief {
   /** 引用：这种敌人；它的族。 */
   ref: Ref;
@@ -344,7 +332,6 @@ export interface TileView {
   usage_state?: 'housing' | 'none';
   frozen?: string;
   garrison?: number;
-  rift?: RiftView;
   special?: SpecialKind;
   special_done: boolean;
   /** 巢穴强度 in percent (100 = as the ring says). */
@@ -543,8 +530,6 @@ export interface View {
   /** 仓库上限（按已占最深的环扩容，#197）。 */
   storage_cap: Resources;
   income: [number, number, number, number, number];
-  /** Absent while `power` is locked. */
-  power?: [number, number, number];
   /** 这张图在运行、暂停还是逐步（引擎 `MapMode`）；运行时不写。 */
   mode?: 'running' | 'paused';
   /** 这一局在家（#263）；不是家不写。 */
@@ -574,7 +559,6 @@ export interface View {
   events: GameEvent[];
   org: OrgView;
   research?: ResearchView;
-  armory?: ArmoryView[];
   /** 用药线 (absent while locked). */
   med_line?: MedLineView;
   /** Systems still locked (absent when everything is open: random-map games). */
@@ -627,8 +611,8 @@ export interface GoalWhy {
 /** Command groups / view blocks the unlock registry gates (`data::unlocks::System`). */
 export type UnlockSystem =
   | 'dispatch' | 'squad' | 'claim' | 'build' | 'garrison'
-  | 'rules' | 'gambits' | 'equipment' | 'research' | 'tasks' | 'armory' | 'dial' | 'retire'
-  | 'medicine' | 'med_line' | 'power' | 'codex' | 'layout' | 'craft'
+  | 'rules' | 'gambits' | 'equipment' | 'research' | 'retire'
+  | 'medicine' | 'med_line' | 'codex' | 'layout' | 'craft'
   | 'pause' | 'mailbox' | 'missions';
 
 export interface NextUnlock {
@@ -805,29 +789,6 @@ export interface CodexTally {
   total: number;
   research_found: number;
   research_total: number;
-}
-
-/** 军械: one track, its level and what the next press does. */
-export interface ArmoryView {
-  /** 引用：军械。 */
-  ref: Ref;
-  desc_segs?: Seg[];
-  id: string;
-  desc: string;
-  target: 'squad' | 'militia';
-  level: number;
-  breaks: number;
-  max: number;
-  /** Levels between breakthroughs. */
-  every: number;
-  next: 'level' | 'breakthrough' | 'maxed';
-  cost: Resources;
-  affordable: boolean;
-  /** The track's bonus now and after the next step, in percent above the base. */
-  hp_pct: number;
-  atk_pct: number;
-  next_hp_pct: number;
-  next_atk_pct: number;
 }
 
 // ---- api.rs ----
@@ -1127,7 +1088,6 @@ export type Command =
   | { cmd: 'store_building'; tile: number }
   | { cmd: 'upgrade_building'; tile: number }
   | { cmd: 'place_building'; tile: number; facility: string }
-  | { cmd: 'set_dial'; tile: number; dial: Dial }
   | { cmd: 'retire'; op: number }
   | { cmd: 'set_rule'; rule: string; on: boolean }
   | { cmd: 'set_gambits'; op: number; gambits: Gambit[] }
