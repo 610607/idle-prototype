@@ -52,8 +52,7 @@ R5 起开放条件是通用的条件式（`data::condition`，见 [design-v2-dec
 | `{"read": "hp_pct", "of": "roster", "below": 50}` | 花名册上有人倒下了，或者血量低于生命上限的 pct% | 0/1 |
 | `{"read": "stopped_at", "tile": "H7", "at_least": 1}` | 某支小队上一趟停在这一格前面（那一仗不是稳赢；跑一趟、循环都算） | 0/1 |
 | `{"count": "rearranged", "at_least": 1}`、`{"count": "auto_laid_out", "at_least": 1}` | 第三章加的两种玩家的事：挪或从库房摆出建筑（`move_building`、`place_building`）、自动摆放（`auto_layout`） | 几次/n |
-| `{"read": "specialty", "id": "medical", "at_least": 1}` | 自己有地的正式街区里，带这个归属类标签的建筑（`facilities.json` 的 `tags`，标签在 `tags.json`）到了第几档专精，取最高的（第三章加） | 最高的档/n |
-| `{"read": "formal", "at_least": 1}`、`{"read": "levels", "at_least": 1}` | 有地的正式街区几个（设立街区）；占着的地上的建筑一共升过几级（第三章加；定政策、派驻扎用已有的 `policies`、`garrisons`） | 几个/n |
+| `{"read": "levels", "at_least": 1}` | 占着的地上的建筑一共升过几级（第三章加；派驻扎用已有的 `garrisons`） | 几级/n |
 
 写格子的地方（`tile`，以及编排里的 `tile`）可以写棋盘下标，也可以写格子的标签（`"H7"`：列字母、行号），读进来都是下标。进度：`at_least` 的读数和计数是“有几/要几”，`all` 是“成立了几项/一共几项”，别的是 0/1。
 
@@ -90,7 +89,6 @@ R5 起开放条件是通用的条件式（`data::condition`，见 [design-v2-dec
 | `codex` | 局面块“反应图鉴”（`codex`：研究块里的图鉴，研究还没开时只给已有条令和图鉴） | | 战斗里起过 1 次反应（第二章的第一次反应） |
 | `gambits` | 战术规则 | | never |
 | `industry` | 局面块“电力”（`power`） | 工坊、发电站、市场、训练场 | never |
-| `district` | 街区的设立街区、撤区（`set_formal`）和划格（`zone`）；网页的街区页（2026-12-04 从 `policy` 拆出来：教学关第三章教设立街区、不教政策） | | never（第三章由编排 `workshop` 授予） |
 | `priority` | 岗位顺序 | | never |
 | `garrison` | 驻扎 | 哨所、路障、瞭望塔、路灯、接地网 | never |
 | `dial` | 异界调节 | | never |
@@ -100,7 +98,7 @@ R5 起开放条件是通用的条件式（`data::condition`，见 [design-v2-dec
 | `layout` | 调整布局（`layout`：`move_building`、`store_building`、`place_building`、`auto_layout`、`pin_building`） | | never（规划部门授予；第三章加。以前挪、收、摆回跟着 `build`） |
 | `collapse` | 局面块“本轮成果”（`score`）、“组织等级”（`org_level`：局面数据的 `org.perks`，文字版的“组织：Lv.”一行）；结束本轮的命令随随机地图删了（#453） | | never |
 
-成立部门（`found_department`）和街区换主色（`paint_district`，只是外观）不归任何命令组，永远能用；成立部门由每个部门自己的 `shown_after` 管。
+成立部门（`found_department`）不归任何命令组，永远能用；成立部门由每个部门自己的 `shown_after` 管。
 
 ### 只是局面块的命令组
 
@@ -128,7 +126,7 @@ S7 起 `System` 里有四项不管任何命令，只管局面数据里的一块�
 | `give` | 送什么，可以几样一起（都可省）：`resources`（资源，进仓库，受上限）；`tile` + `facility` + `staff`（在这一格放一座建好的建筑，不花钱，自带 `staff` 名工人：他们先占这座建筑的岗位，不算街区居民、不要住房，存在 `Tile::staff`）；`residents`（`tile` 所在街区加这么多居民）；`candidate`：`{"class": "striker", "free": true, "joins": true}`（一名这个职业的候选人进招募列表，稀有度最高 R；`free` 招募不要钱，`joins` 招下来直接编进第一支有空位的小队）；`unlock`（解锁 id 的列表，直接授予）；`doctrine`（直接持有一条条令，已有就不重复给）；`item`（一件装备进仓库）；第三章加了 `trust`（`tile` 所在街区的信任立刻加这么多，之后照常往目标漂）、`depot`（一座这种建筑进库房，等玩家摆）、`tide`：`{"tile": "E10", "secs": 40}`（`secs` 秒后这一格来一次潮，和定时敌袭一样结算；守不住就再过 `secs` 秒再来，直到守住；不会把格子打到告急，那一格不是自己的就顺延。存在 `Script::tides`，时间线 `sim::process_instant` 第 2 步在定时敌袭之后处理，预报里看得到） |
 | `hint` | `true`：触发时说那句提示 |
 
-- **按章露出的地图**：图例里的格子可以写 `"behind": "<条目 id>"`。这条编排触发以前，这一格是屏障、看不见；触发时按图例铺出来、直接可见，并归进它的街区（`mech::mapgen::open`）。只有城市格能这样写。教学关东边四格挂在 `gate_won` 后面。
+- **按章露出的地图**：图例里的格子可以写 `"behind": "<条目 id>"`。这条编排触发以前，这一格是屏障、看不见；触发时按图例铺出来、直接可见（`mech::mapgen::open`）。只有城市格能这样写。教学关东边四格挂在 `gate_won` 后面。
 - **第一次研究固定给哪三张**：地图可写 `"first_draw": ["plating", "shock_drill", "bounty"]`，这张地图上第一次研究给的就是这几条里还没持有的（`mech::doctrine::draw`），之后照常随机。
 - **状态**：`Cycle::script`（`mech::script::Script`）：触发过的条目 id（按触发顺序）、现在显示的提示是哪一条、什么时候出的。随机地图没有这块，不写进存档。`SAVE_VERSION` 10。
 - **检查时机**：开局（`sim::start_map` 的最后，所以 `"always"` 的条目在第 0 秒就出）、每条命令被接受以后（`commands::apply`，在解锁检查之后）、时间线每个时刻处理完以后（`sim::process_instant` 的最后）。一次检查里一条触发以后从头再查，直到没有新的；每触发一条也重查一遍解锁（送的诊所会开放治疗）。预报（`tide_log`）里不触发。

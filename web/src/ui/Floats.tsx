@@ -5,10 +5,9 @@
 // counts up instead of queueing again. The words never take a tap (the layer ignores the
 // pointer), hide while a route or a building is being planned, and can be switched off in the menu.
 //
-// Fights send their reactions as they play back (`Fight.tsx`); the city's three occasions (同格,
-// 相邻, 叠到门槛) have no event of their own, so the board compares two views: a 邻格联动 that was not
-// there before, a building put on a plot that used to be that building, a district's 专精 reaching
-// a new tier.
+// Fights send their reactions as they play back (`Fight.tsx`); the city's two occasions (同格,
+// 相邻) have no event of their own, so the board compares two views: a 邻格联动 that was not
+// there before, a building put on a plot that used to be that building.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { sameGame, type Game } from '../engine/client';
 import type { Glossary, GlossaryRow, Tag, View } from '../types';
@@ -101,21 +100,6 @@ function cityRises(prev: View, next: View, g: Glossary): Rise[] {
         pairs.add(pair);
         rise(tile.i, row);
       }
-    }
-  }
-  // 叠到门槛: a district's 专精 reaching a tier it did not have.
-  for (const d of next.districts ?? []) {
-    const was = prev.districts?.find((x) => x.id === d.id);
-    for (const sp of d.specialty ?? []) {
-      const tier = was?.specialty?.find((x) => x.id === sp.id)?.tier ?? 0;
-      if (sp.tier <= tier) continue;
-      const card = g.terms.find((x) => x.id === `tag.${sp.id}`);
-      const row = card?.groups?.find((x) => x.at === 'stacked')?.rows[sp.tier - 1];
-      if (!row) continue;
-      // Over the building that did it, else any building of the district carrying the tag.
-      const carrying = d.tiles.filter((i) => writes(next.tiles[i]?.usage_ref?.id).includes(sp.id));
-      const at = carrying.find(changed) ?? carrying[0] ?? d.tiles[0];
-      if (at !== undefined) rise(at, row);
     }
   }
   return out;

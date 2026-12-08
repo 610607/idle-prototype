@@ -4,7 +4,7 @@ import { Icon } from '../icons';
 import type { ArmoryView, OpView, PendingView } from '../types';
 import { resWith } from '../resources';
 import { Bar, Cost, fmtAgo, fmtIn, Rarity, Section, shows, softDisabled, TagIO, useCtx } from './common';
-import { cardRef, districtRef, opRef, RefChip, resRef, Said, TagChip, useGlossary } from './Term';
+import { cardRef, opRef, RefChip, resRef, Said, useGlossary } from './Term';
 import { HomeErrands } from './Errands';
 import { Button, Chip, Empty, ListButton } from './kit';
 
@@ -242,7 +242,6 @@ const EVENT_ICON: Record<string, string> = {
   claimed: 'garrison',
   trait: 'trait',
   trip: 'route',
-  contiguous: 'trust',
   core: 'sp-core',
   rule: 'rules',
   drop: 'equip',
@@ -370,93 +369,6 @@ export function OpRow({ o, onClick, right }: { o: OpView; onClick?: () => void; 
       </div>
       {right}
     </ListButton>
-  );
-}
-
-export function DistrictsPanel() {
-  const { view, open, run } = useCtx();
-  const g = useGlossary();
-  const ds = [...view.districts].sort((a, b) => b.owned - a.owned || a.id - b.id);
-  return (
-    <Section title={t('panels.districts.title')} icon="trust" tone="good" hint={t('panels.districts.hint')}>
-      <div className="district-grid">
-        {ds.map((d) => (
-          <button
-            key={d.id}
-            className="card district-card"
-            onClick={() => open({ kind: 'district', district: d.id })}
-            style={d.owned ? undefined : { opacity: 0.6 }}
-            data-inactive={d.owned ? undefined : true}
-          >
-            <div className="row wrap" style={{ gap: 6 }}>
-              <span className="grow">
-                <RefChip r={d.ref ?? districtRef(view, d.id)} />
-              </span>
-                {d.owned > 0 && shows(view, 'district') ? (
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    className="chip"
-                    title={t(d.formal ? 'panels.districts.formal_hint' : 'panels.districts.side_hint')}
-                    onClick={(ev) => {
-                      ev.stopPropagation();
-                      run({ cmd: 'set_formal', district: d.id, on: !d.formal }, t(d.formal ? 'panels.districts.made_side' : 'panels.districts.made_formal'));
-                    }}
-                  >
-                    {t(d.formal ? 'panels.districts.to_side' : 'panels.districts.to_formal')}
-                  </span>
-                ) : null}
-                {!d.formal ? <Chip>{t('panels.districts.side')}</Chip> : null}
-              </div>
-              {d.owned > 0 && shows(view, 'layout') ? (
-                <div className="row small" style={{ gap: 6, flexWrap: 'wrap' }}>
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    className="chip"
-                    title={t('panels.districts.auto_hint')}
-                    onClick={(ev) => {
-                      ev.stopPropagation();
-                      run({ cmd: 'auto_layout', district: d.id }, t('panels.districts.auto_done'));
-                    }}
-                  >
-                    {t('panels.districts.auto')}
-                  </span>
-                </div>
-              ) : null}
-              {d.specialty?.length ? (
-                <div className="row small" style={{ gap: 6, flexWrap: 'wrap' }}>
-                  {d.specialty.map((sp) => (
-                    <span key={sp.id} className="row" style={{ gap: 3 }} title={t('panels.districts.specialty_hint')}>
-                      <TagChip r={sp.ref} tag={sp.id} />
-                      <span className="tiny muted">
-                        {sp.tier > 0 ? t('panels.districts.specialty_tier', { count: sp.count, tier: sp.tier }) : t('panels.districts.specialty_count', { count: sp.count, next: sp.next ?? sp.count })}
-                      </span>
-                    </span>
-                  ))}
-                </div>
-              ) : null}
-              <div className="row small" style={{ gap: 10 }}>
-                <span>
-                  <span className="faint">{t('panels.districts.tiles')}</span> <span className="num">{d.owned}/{d.total}</span>
-                </span>
-                {d.contiguous ? <Chip tone="good">{t('panels.districts.contiguous')}</Chip> : null}
-              </div>
-              {d.owned ? (
-                <div className="row small">
-                  <span className="faint">{t('panels.districts.militia')}</span>
-                  <span className="num">{d.militia}</span>
-                </div>
-              ) : (
-                <div className="tiny faint">{t('panels.districts.no_land')}</div>
-              )}
-              <div className="row tiny muted">
-                <RefChip r={d.flavor.ref ?? cardRef(g, `trait.${d.flavor.id}`, view)} />
-              </div>
-            </button>
-          ))}
-      </div>
-    </Section>
   );
 }
 

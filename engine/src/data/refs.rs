@@ -27,8 +27,6 @@ pub enum RefKind {
     Op,
     /// 一支小队。
     Squad,
-    /// 一个街区，编号是街区编号。
-    District,
     /// 棋盘上的一格，编号是格子下标。
     Tile,
     /// 一件装备（的种类）。
@@ -75,14 +73,14 @@ pub enum RefKind {
 pub enum Open {
     /// 弹出词条卡。
     Card,
-    /// 跳到它自己的面板（队员详情、小队、街区……）。
+    /// 跳到它自己的面板（队员详情、小队……）。
     Panel,
     /// 镜头飞到棋盘上的那一格。
     Fly,
 }
 
 impl RefKind {
-    pub const ALL: [RefKind; 29] = [
+    pub const ALL: [RefKind; 28] = [
         RefKind::Tag,
         RefKind::Reaction,
         RefKind::Facility,
@@ -92,7 +90,6 @@ impl RefKind {
         RefKind::Res,
         RefKind::Op,
         RefKind::Squad,
-        RefKind::District,
         RefKind::Tile,
         RefKind::Equip,
         RefKind::Trait,
@@ -125,7 +122,6 @@ impl RefKind {
             RefKind::Res => "res",
             RefKind::Op => "op",
             RefKind::Squad => "squad",
-            RefKind::District => "district",
             RefKind::Tile => "tile",
             RefKind::Equip => "equip",
             RefKind::Trait => "trait",
@@ -154,7 +150,7 @@ impl RefKind {
 
     pub fn open(self) -> Open {
         match self {
-            RefKind::Op | RefKind::Squad | RefKind::District => Open::Panel,
+            RefKind::Op | RefKind::Squad => Open::Panel,
             RefKind::Tile => Open::Fly,
             RefKind::Tag
             | RefKind::Reaction

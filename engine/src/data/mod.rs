@@ -883,7 +883,7 @@ pub struct FacilityDef {
     pub name: String,
     pub icon: String,
     pub kind: FacilityKind,
-    /// 归属类标签 (`tags.json`, family `origin`): where this building belongs. 街区专精 counts
+    /// 归属类标签 (`tags.json`, family `origin`): where this building belongs. the city reactions read
     /// them and 邻格联动 reads them. Clients are still sent the first one as `category`, as they
     /// were when a building had one category.
     #[serde(
@@ -963,7 +963,7 @@ pub struct ProfessionDef {
     pub class: String,
     #[serde(default)]
     pub contribution: String,
-    /// Its workers are their district's militia: they stand on its border tiles when the tide
+    /// Its workers are the militia: they stand on its border tiles when the tide
     /// comes.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub defends: bool,
@@ -1005,18 +1005,6 @@ pub struct RiftKindDef {
     pub resident: String,
     pub class: String,
     pub residents: [i32; 2],
-}
-
-/// 街区色板的一色（`world.json` 的 `district_colors`，docs/design-v2-ui.md 第十二节第 4 条）：
-/// 街区建立时从这组色里随机拿一个，玩家可以改（`Command::PaintDistrict`）。街区存的是色板里的
-/// 编号（`District::color`），只是外观，不碰任何数值。
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct DistrictColorDef {
-    pub id: String,
-    #[serde(default)]
-    pub name: String,
-    /// 主色，`#rrggbb`。
-    pub rgb: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -1132,7 +1120,7 @@ impl DoctrineDef {
 pub enum ArmoryTarget {
     /// Operatives, in route fights, surges and counters.
     Squad,
-    /// The defenders that are not operatives: district militia and the HQ guard.
+    /// The defenders that are not operatives: the militia and the HQ guard.
     Militia,
 }
 
@@ -1196,8 +1184,6 @@ pub struct RuleDef {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct WorldFile {
-    district_traits: Vec<String>,
-    district_colors: Vec<DistrictColorDef>,
     rift_kinds: Vec<RiftKindDef>,
     #[serde(default)]
     kins: Vec<KinDef>,
@@ -1222,8 +1208,7 @@ pub struct PlotMarkDef {
 }
 
 /// 建筑升级: what each level above the first costs and how much it adds to the building's
-/// output (basis points, by level reached). A level asks for the same tier of the building's
-/// category in its district.
+/// output (basis points, by level reached).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct BuildingUpgrade {
     pub costs: Vec<Resources>,
@@ -1359,7 +1344,6 @@ pub struct Balance {
     pub equip_drop_bp: i32,
     /// What a duplicate item turns into.
     pub salvage: Resources,
-    pub contiguity_output_bp: i32,
     pub militia_base_hp: i32,
     pub militia_hp_per: i32,
     pub militia_atk_base: i32,
@@ -1417,8 +1401,6 @@ pub struct Balance {
     pub former_bonus_bp: i32,
     /// Share (basis points) of a random map's city tiles that have a former use.
     pub former_share_bp: i32,
-    /// 正式街区的上限 (`mech::zoning`); a fixed map may bring its own.
-    pub zoning: maps::Zoning,
     /// 建筑升级 (`mech::layout::upgrade`).
     pub building_upgrade: BuildingUpgrade,
     /// A supply cache / a clue tile, the first time it is won.
@@ -1441,7 +1423,6 @@ pub struct Balance {
     /// Battles: a skill scaled by a stat gets +step_bp per point above the pivot, x10000.
     pub battle_stat_pivot: i32,
     pub battle_stat_step_bp: i64,
-    // ---- 信任（`mech::economy`；街区信任的各项来源，玩家在信任明细里看到） ----
     // ---- 队员（`mech::operative`） ----
     /// 新队员的稀有度权重（普通、稀有、史诗、传说）。
     pub rarity_weights: [i32; 4],
@@ -1554,8 +1535,6 @@ pub struct ScoreDef {
     /// Per armory level (all tracks), and per breakthrough.
     pub armory_level: i64,
     pub armory_break: i64,
-    /// Per district in the contiguous network.
-    pub contiguous: i64,
     /// Per owned rift.
     pub rift: i64,
     /// For the sealed core.
@@ -1576,7 +1555,6 @@ impl Default for ScoreDef {
             doctrine: 8,
             armory_level: 1,
             armory_break: 10,
-            contiguous: 5,
             rift: 15,
             core: 120,
             // No stock counts unless `balance.json` says how much of each makes a point.
@@ -1587,7 +1565,7 @@ impl Default for ScoreDef {
 
 /// Two different tags meeting on one enemy (prototype, see docs/gameplay-exploration.md).
 /// 反应表的一行（`reactions.json`，docs/design-v2-one-vocabulary.md）。同一张表管战斗里两个
-/// 标签在一个单位身上相遇，也管城市里建筑和地块、建筑和邻居、一个街区里叠起来的归属类标签。
+/// 标签在一个单位身上相遇，也管城市里建筑和地块、建筑和邻居。
 /// 每行写明场合（`at`）；行分两种：“碰”（两个标签相遇，出效果 `do`）和“给”（这个场合下
 /// 那一边把标签给这一边，`give`）。
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -1620,14 +1598,10 @@ pub enum Occasion {
     Tile,
     /// 相邻：一座建筑和四边的建筑。
     Adjacent,
-    /// 叠到门槛：一个街区里同一个标签的层数。
-    Stacked,
     /// 路过：小队走过自己的、没告急的格子，和格子上的建筑碰一次。
     Pass,
     /// 守城：来潮打到一格时，这一格和四边己方格子上正在用的建筑带着类别标签入场。
     Defend,
-    /// 本街区：街区里的建筑，和别处给全街区的东西（往哪传 `{"space": "district"}`）。
-    District,
     /// 挨着（#456 第 2 步）：小地图上两个不敌对的人挨上（以前是 `town.json` 的互动表）。
     Met,
     /// 听到矛盾的说法（#462）：一个人对一件事已经有说法，又看见、听说了不一样的。
@@ -1635,14 +1609,12 @@ pub enum Occasion {
 }
 
 impl Occasion {
-    pub const ALL: [Occasion; 9] = [
+    pub const ALL: [Occasion; 7] = [
         Occasion::Target,
         Occasion::Tile,
         Occasion::Adjacent,
-        Occasion::Stacked,
         Occasion::Pass,
         Occasion::Defend,
-        Occasion::District,
         Occasion::Met,
         Occasion::Doubt,
     ];
@@ -1663,13 +1635,10 @@ pub enum ReactionRow {
     Tile(Touch),
     /// 这一边是建筑，那一边是挨着的建筑。
     Adjacent(Touch),
-    Stacked(Pile),
     /// 这一边是路过的小队，那一边是格子上的建筑。
     Pass(PassRow),
     /// 这一边是守城的一方（守军和来犯的敌人），那一边是入场的建筑。
     Defend(DefendRow),
-    /// 这一边是街区里的建筑，那一边是给全街区的东西。
-    District(DistrictRow),
     /// 这一边和那一边是小地图上挨着的两个人。
     Met(skirmish::MetRow),
     /// 这一边是听到矛盾说法的人。
@@ -1682,10 +1651,8 @@ impl ReactionRow {
             ReactionRow::Target(_) => Occasion::Target,
             ReactionRow::Tile(_) => Occasion::Tile,
             ReactionRow::Adjacent(_) => Occasion::Adjacent,
-            ReactionRow::Stacked(_) => Occasion::Stacked,
             ReactionRow::Pass(_) => Occasion::Pass,
             ReactionRow::Defend(_) => Occasion::Defend,
-            ReactionRow::District(_) => Occasion::District,
             ReactionRow::Met(_) => Occasion::Met,
             ReactionRow::Doubt(_) => Occasion::Doubt,
         }
@@ -1724,17 +1691,6 @@ pub type Meet = grammar::meet::Meet<Tag>;
 /// [`Meet::Cat`] 的两边。
 pub type CatMeet = grammar::meet::CatMeet<Tag>;
 pub use grammar::meet::SameTag;
-
-/// 叠到门槛：一个街区里 `tag` 到了 `reach` 层。同一个标签的几行门槛递增，只算到了的最高
-/// 一档。
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Pile {
-    pub tag: Tag,
-    pub reach: i32,
-    /// 这一档给什么（常驻的修正）：`output` 给街区里带这个标签的建筑，`trust`、`militia` 给街区。
-    #[serde(rename = "do", with = "verb::steps")]
-    pub then: Vec<sentence::Outcome>,
-}
 
 /// 路过：小队走过自己的、没告急的格子上带 `tag` 的建筑。同一种标签一趟（循环是一圈）只碰
 /// 一次，碰等级最高的那座（一样高取路上先到的）。行分两半，至少写一半：
@@ -1778,23 +1734,6 @@ pub enum GiftTo {
     Foe,
 }
 
-/// 本街区：街区里有东西给全街区 `tag`（`Gift::Cat`，往哪传 `{"space": "district"}`）时，
-/// 街区里正在干活的建筑得到什么。给的每一份各算一次；`by_level` 按给的那一座的等级放大。
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct DistrictRow {
-    /// 给全街区的名字（类别标签，也可以和某个标签同名）。
-    pub tag: String,
-    /// 只对这种建筑（定义 id）。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub on: Option<String>,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub by_level: bool,
-    /// 常驻的修正：建筑的 `output`（可只改一种资源 `res`）；或者街区的规则
-    /// 开关（`switch cohabit`）。
-    #[serde(rename = "do", with = "verb::steps")]
-    pub then: Vec<sentence::Outcome>,
-}
-
 /// 守城：来潮打到一格时，入场的建筑（被打的那一格自己的，和四边己方格子上正在用的；停工、
 /// 告急的不算）带着 `tag`。同一种标签每多一座入场的建筑这一行多算一次，最多算
 /// `balance.json` 的 `defend_layers_max` 次（层数上限）。行分两半，至少写一半：
@@ -1803,7 +1742,7 @@ pub struct DistrictRow {
 ///   每一波进场的敌人都给）。是普通的状态标签，留到这一场来潮打完。
 /// - “碰”（`do`）：只认四种步。治疗（`heal`，`of: max_hp`、`to: all_allies`）和用掉标签（`set`
 ///   层数为零）在每打完一波、下一波来之前对每个还站着的守军做；`switch` 的 `spoils` 是守住的话
-///   多拿一份残骸；`modify surge`（万分比）改这一场来潮的强弱（和街区政策的同一种修正，乘在
+///   多拿一份残骸；`modify surge`（万分比）改这一场来潮的强弱（乘在
 ///   来潮的倍数上）。
 ///
 /// 读什么二选一：`tag` 是入场的建筑带的归属类标签（同一种标签每多一座多算一次）；`mark` 是被打
@@ -2119,38 +2058,15 @@ impl ReactionDef {
                     "a defend row does `heal` (max_hp, all_allies), `set` stacks to 0, `switch` spoils or `modify` surge",
                 );
             }
-            ReactionRow::District(p) => {
-                bad(p.then.is_empty(), "a district row does something");
-                bad(
-                    p.then
-                        .iter()
-                        .any(|o| !matches!(o, sentence::Outcome::Modify(Modifier::Output { .. }))),
-                    "a district row gives `modify output`",
-                );
-            }
-            ReactionRow::Stacked(p) => {
-                bad(p.tag.is_state(), "a district stacks origin tags");
-                bad(p.reach < 1, "`reach` is at least one");
-                bad(
-                    !only(&p.then, |m| {
-                        matches!(
-                            m,
-                            Modifier::Output { res: None, .. } | Modifier::Militia { .. }
-                        )
-                    }),
-                    "a stack gives `modify` output or militia",
-                );
-            }
         }
         errs
     }
 }
 
-/// 反应表按场合分好的行号（表里的先后不变）；叠到门槛的行再按标签分组。
+/// 反应表按场合分好的行号（表里的先后不变）。
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ReactionIndex {
     by_occasion: [Vec<u16>; Occasion::ALL.len()],
-    piles: Vec<(Tag, Vec<u16>)>,
 }
 
 impl ReactionIndex {
@@ -2158,12 +2074,6 @@ impl ReactionIndex {
         let mut ix = ReactionIndex::default();
         for (i, r) in rows.iter().enumerate() {
             ix.by_occasion[r.row.occasion().idx()].push(i as u16);
-            if let ReactionRow::Stacked(p) = &r.row {
-                match ix.piles.iter_mut().find(|(t, _)| *t == p.tag) {
-                    Some((_, v)) => v.push(i as u16),
-                    None => ix.piles.push((p.tag, vec![i as u16])),
-                }
-            }
         }
         ix
     }
@@ -2275,9 +2185,6 @@ pub struct Content {
     pub facilities: Vec<FacilityDef>,
     pub professions: Vec<ProfessionDef>,
     pub mixed: Vec<MixedDef>,
-    pub district_traits: Vec<String>,
-    /// 街区色板（`world.json` 的 `district_colors`），街区存的是这里的编号。
-    pub district_colors: Vec<DistrictColorDef>,
     pub rift_kinds: Vec<RiftKindDef>,
     /// 敌人的族（`world.json` 的 `kins`）。
     pub kins: Vec<KinDef>,
@@ -2402,15 +2309,6 @@ impl Content {
     pub fn pairs(&self) -> impl Iterator<Item = (&ReactionDef, Tag, Tag)> + Clone + '_ {
         self.rows(Occasion::Target)
             .filter_map(|r| r.pair().map(|(a, b)| (r, a, b)))
-    }
-    /// 叠到门槛的行，按标签分组（标签按在表里第一次出现的先后，组里按表里的先后）。
-    pub fn piles(
-        &self,
-    ) -> impl Iterator<Item = (Tag, impl Iterator<Item = &ReactionDef> + '_)> + '_ {
-        self.reaction_index
-            .piles
-            .iter()
-            .map(|(t, v)| (*t, v.iter().map(|&i| &self.reactions[i as usize])))
     }
     pub fn rule(&self, id: &str) -> Option<&RuleDef> {
         self.rules.iter().find(|r| r.id == id)
@@ -2782,8 +2680,6 @@ fn load() -> Content {
         facilities,
         professions: prof.professions,
         mixed: prof.mixed,
-        district_traits: world.district_traits,
-        district_colors: world.district_colors,
         rift_kinds: world.rift_kinds,
         kins: world.kins,
         modifiers: world.modifiers,
@@ -2994,9 +2890,6 @@ fn localize(c: &mut Content) {
     for m in &mut c.mixed {
         m.name = text("mixed", &m.class, "name");
     }
-    for x in &mut c.district_colors {
-        x.name = text("district_color", &x.id, "name");
-    }
     for x in &mut c.plot_marks {
         x.name = text("plot", &x.id, "name");
     }
@@ -3029,7 +2922,7 @@ fn localize(c: &mut Content) {
     }
     for r in &mut c.reactions {
         // Every row has a name (the glossary card shows it); the battle rows also have the
-        // codex's effect text and rumour, the city rows are told by the district and the
+        // codex's effect text and rumour, the city rows are told by the
         // building they pay (and the glossary writes their effect from the row itself).
         r.name = text("reaction", &r.id, "name");
         if r.in_battle().is_some() {
@@ -3154,43 +3047,6 @@ pub fn balance() -> &'static Balance {
 }
 
 /// Cross-reference check: every id mentioned anywhere exists. Returns a list of problems.
-/// 街区色板：至少一色，id 不重，色值是 `#rrggbb`，两两分得开（RGB 直线距离不小于
-/// [`DISTRICT_COLOR_GAP`]；和敌方、中立地面色分开靠挑色时对照网页的调色，见 docs/design-v2-ui.md
-/// 第十二节）。
-pub fn district_colors_check(colors: &[DistrictColorDef]) -> Vec<String> {
-    let mut errs = Vec::new();
-    if colors.is_empty() {
-        errs.push("world.json district_colors: empty".into());
-    }
-    let rgb: Vec<Option<[i32; 3]>> = colors.iter().map(|x| parse_rgb(&x.rgb)).collect();
-    for (i, x) in colors.iter().enumerate() {
-        if rgb[i].is_none() {
-            errs.push(format!("district color {}: {} is not #rrggbb", x.id, x.rgb));
-        }
-        for (j, y) in colors.iter().enumerate().skip(i + 1) {
-            if x.id == y.id {
-                errs.push(format!("district color {}: listed twice", x.id));
-            }
-            if let (Some(a), Some(b)) = (rgb[i], rgb[j]) {
-                let d2: i32 = (0..3).map(|k| (a[k] - b[k]).pow(2)).sum();
-                if d2 < DISTRICT_COLOR_GAP * DISTRICT_COLOR_GAP {
-                    errs.push(format!("district colors {} and {}: too close", x.id, y.id));
-                }
-            }
-        }
-    }
-    errs
-}
-
-/// 两种街区色之间最少隔多远（RGB 直线距离，0..255 每通道）。
-pub const DISTRICT_COLOR_GAP: i32 = 60;
-
-fn parse_rgb(s: &str) -> Option<[i32; 3]> {
-    let h = s.strip_prefix('#').filter(|h| h.len() == 6)?;
-    let ch = |k: usize| i32::from_str_radix(h.get(k..k + 2)?, 16).ok();
-    Some([ch(0)?, ch(2)?, ch(4)?])
-}
-
 pub fn validate() -> Vec<String> {
     let c = content();
     let mut errs = hooks::check(c);
@@ -3442,20 +3298,6 @@ pub fn validate() -> Vec<String> {
                     errs.push(format!("{}: gives {name} around, which is not a tag", d.id));
                 }
             }
-            // 本街区: something in the reaction table reads what is given to a district.
-            if let (defs::Gift::Cat(name), defs::Toward::Space(defs::Space::District)) =
-                (&g.give, &g.to)
-            {
-                if !c
-                    .rows(Occasion::District)
-                    .any(|r| matches!(&r.row, ReactionRow::District(p) if &p.tag == name))
-                {
-                    errs.push(format!(
-                        "{}: gives {name} to its district, which no district row reads",
-                        d.id
-                    ));
-                }
-            }
             // 范围光环 gives plot marks: the name is one the content declares (`plot_marks`).
             if let (defs::Gift::Cat(name), defs::Toward::Space(defs::Space::Within(_))) =
                 (&g.give, &g.to)
@@ -3479,26 +3321,6 @@ pub fn validate() -> Vec<String> {
                         r.id
                     ));
                 }
-            }
-        }
-    }
-    // A district row reads what something gives a district.
-    for r in c.rows(Occasion::District) {
-        if let ReactionRow::District(p) = &r.row {
-            let given = c.defs.values().flat_map(|d| &d.gives).any(|g| {
-                matches!(
-                    (&g.give, &g.to),
-                    (defs::Gift::Cat(n), defs::Toward::Space(defs::Space::District)) if *n == p.tag
-                )
-            });
-            if !given {
-                errs.push(format!(
-                    "reaction {}: nothing gives {} to a district",
-                    r.id, p.tag
-                ));
-            }
-            if p.on.as_ref().is_some_and(|f| c.facility(f).is_none()) {
-                errs.push(format!("reaction {}: `on` names no building", r.id));
             }
         }
     }
@@ -3688,20 +3510,6 @@ pub fn validate() -> Vec<String> {
             _ => {}
         }
     }
-    // The tiers of one stacked tag climb.
-    for (tag, rows) in c.piles() {
-        let reach: Vec<i32> = rows
-            .filter_map(|r| match &r.row {
-                ReactionRow::Stacked(p) => Some(p.reach),
-                _ => None,
-            })
-            .collect();
-        if reach.windows(2).any(|w| w[0] >= w[1]) {
-            errs.push(format!(
-                "reactions.json: the stacked rows of {tag:?} do not climb"
-            ));
-        }
-    }
     for e in c.enemies.values() {
         for (t, _) in &e.start_tags {
             if !t.is_state() {
@@ -3785,10 +3593,6 @@ pub fn validate() -> Vec<String> {
     for x in &c.exp_traits {
         trait_ok(&x.trait_id, "exp_traits", &mut errs);
     }
-    for t in &c.district_traits {
-        trait_ok(t, "district_traits", &mut errs);
-    }
-    errs.extend(district_colors_check(&c.district_colors));
     for r in &c.rift_kinds {
         if !c.classes.contains_key(&r.class) {
             errs.push(format!("rift {}: unknown class {}", r.id, r.class));

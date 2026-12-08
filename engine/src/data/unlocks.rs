@@ -45,8 +45,6 @@ pub enum System {
     Layout,
     /// 工坊造装备、拆装备（`Command::Craft`、`Command::Dismantle`）。
     Craft,
-    /// 街区的地位和边界：立区、撤区、划格（`Command::SetFormal`、`Command::Zone`）。
-    District,
     /// 暂停这张图（`Command::Pause`、`Command::Resume`，#257）。
     Pause,
     /// 家的信箱：点收带回来的东西（`Command::ClaimParcel`，#260）。
@@ -56,7 +54,7 @@ pub enum System {
 }
 
 impl System {
-    pub const ALL: [System; 25] = [
+    pub const ALL: [System; 24] = [
         System::Dispatch,
         System::Squad,
         System::Claim,
@@ -78,7 +76,6 @@ impl System {
         System::Codex,
         System::Layout,
         System::Craft,
-        System::District,
         System::Pause,
         System::Mailbox,
         System::Missions,

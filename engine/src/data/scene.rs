@@ -228,10 +228,7 @@ pub struct Patch {
     /// 从库房摆出来：格子 → 设施 id（库房里要有这一种），和玩家摆回走同一个入口。
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub place: BTreeMap<String, String>,
-    /// 立为正式街区的街区编号（和玩家立区走同一个入口）。
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub formal: Vec<u16>,
-    /// 建筑等级：格子 → 等级（2 是升过一次），不花钱，不看专精。
+    /// 建筑等级：格子 → 等级（2 是升过一次），不花钱。
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub levels: BTreeMap<String, i32>,
     /// 打了钉子的建筑所在的格子。

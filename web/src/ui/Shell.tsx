@@ -1212,7 +1212,6 @@ function Peek({ id }: { id: NavId }) {
         ))}
       </div>
     );
-  if (id === 'districts') return <div className="small">{t('shell.peek.districts', { n: view.districts.filter((d) => d.owned).length })}</div>;
   return <div className="small muted">{t('shell.peek.research')}</div>;
 }
 
@@ -1349,7 +1348,7 @@ export function Dock({
       selectTile(tileIdx);
     }
   };
-  // While reading the districts, the bar takes the room: the map stays in sight above it.
+  // While the building lens is on, the bar takes the room: the map stays in sight above it.
   return (
     <div className="dock" data-layer="bar">
       <div className="dock-play" ref={play} data-lane="lr">

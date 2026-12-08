@@ -16,7 +16,7 @@ export type ResRole = 'currency' | 'research' | 'healing' | 'rift' | 'potion';
 /** 能被引用的东西的种类（engine `data::refs::RefKind`，封闭的）。 */
 export type RefKind =
   | 'tag' | 'reaction' | 'facility' | 'kin' | 'enemy' | 'doctrine' | 'res'
-  | 'op' | 'squad' | 'district' | 'tile'
+  | 'op' | 'squad' | 'tile'
   | 'equip' | 'trait' | 'skill' | 'class' | 'profession' | 'special' | 'rule' | 'task'
   | 'armory' | 'modifier' | 'department' | 'unlock' | 'map' | 'mission' | 'rift'
   | 'word' | 'at' | 'family';
@@ -35,12 +35,10 @@ export interface Ref {
   open: RefOpen;
   /** 标签：族（牌子的颜色类别）。 */
   family?: 'state' | 'reaction' | 'origin';
-  /** 街区：色板编号（`ContentView.district_colors`）。 */
-  color?: number;
   /** 格子：列、行。 */
   xy?: [number, number];
   /** 反应：场合。 */
-  at?: 'target' | 'tile' | 'adjacent' | 'stacked' | 'pass' | 'defend' | 'district';
+  at?: Occasion;
 }
 
 /** 句子的一段：纯文字，或提到了一样东西。一个句子字段 `x` 旁边的 `x_segs` 是它的分段表，
@@ -329,9 +327,8 @@ export interface UnitView {
 }
 
 export interface TileView {
-  /** 引用：这一格；所在街区；上面的建筑；驻守的队员；曾经的用途（是建筑时）。 */
+  /** 引用：这一格；上面的建筑；驻守的队员；曾经的用途（是建筑时）。 */
   ref: Ref;
-  district_ref?: Ref;
   usage_ref?: Ref;
   garrison_ref?: Ref;
   former_ref?: Ref;
@@ -344,7 +341,6 @@ export interface TileView {
   /** 飞地: claimable with no ground of ours next to it; the price with the distance surcharge. */
   enclave_price?: Resources;
   border: boolean;
-  district?: number;
   usage_state?: 'housing' | 'none';
   frozen?: string;
   garrison?: number;
@@ -373,24 +369,7 @@ export interface TileView {
   /** 有事要管：这一格眼下要玩家管的事（和待办条同一份来源）；没有时不写。 */
   matters?: MatterView[];
   /** 建筑升级: where the building on this tile of ours stands (absent when it has no levels). */
-  upgrade?: { level: number; max: number; cost?: Resources; affordable: boolean; needs_tier?: number; pct: number; next_pct: number };
-}
-
-export interface DistrictView {
-  /** 引用：这个街区。 */
-  ref: Ref;
-  id: number;
-  tiles: number[];
-  owned: number;
-  total: number;
-  contiguous: boolean;
-  /** 正式街区; false: 边街 (no specialty). */
-  formal: boolean;
-  /** 主色：`content.district_colors` 里的编号（docs/design-v2-ui.md 第十二节第 4 条）；改色是 `paint_district`。 */
-  color: number;
-  specialty?: { id: string; ref: Ref;  count: number; tier: number; next: number | null; output_bp: number; militia_pct: number }[];
-  militia: number;
-  flavor: TraitView;
+  upgrade?: { level: number; max: number; cost?: Resources; affordable: boolean; pct: number; next_pct: number };
 }
 
 export interface SquadView {
@@ -490,23 +469,20 @@ export interface HoldView {
 }
 
 export interface PendingView {
-  /** 引用：格子、队员、街区（有哪个给哪个）。`text` 的分段。 */
+  /** 引用：格子、队员（有哪个给哪个）。`text` 的分段。 */
   tile_ref?: Ref;
   op_ref?: Ref;
-  district_ref?: Ref;
   text_segs?: Seg[];
   kind: 'map' | 'claim' | 'research' | 'equip';
   text: string;
   tile?: number;
   op?: number;
-  district?: number;
 }
 
 /** 一格上的一件事（docs/design-v2-ui.md 第十二节第 6 条，引擎 `client/matters.rs`）：和待办条同一份来源。 */
 export interface MatterView {
-  /** 引用：队员、街区、小队、建筑（有哪个给哪个）。`text` 的分段。 */
+  /** 引用：队员、小队、建筑（有哪个给哪个）。`text` 的分段。 */
   op_ref?: Ref;
-  district_ref?: Ref;
   squad_ref?: Ref;
   facility_ref?: Ref;
   text_segs?: Seg[];
@@ -519,7 +495,6 @@ export interface MatterView {
   /** 详情的一句话（和待办条上的同一句）。 */
   text: string;
   op?: number;
-  district?: number;
   squad?: number;
   /** 停工的那座建筑（设施 id）。 */
   facility?: string;
@@ -606,7 +581,8 @@ export interface View {
   missions?: MissionsView;
   border_count: number;
   tiles: TileView[];
-  districts: DistrictView[];
+  /** 民兵：全领地守城建筑的岗位数。 */
+  militia: number;
   squads: SquadView[];
   operatives: OpView[];
   /** 出门做任务、放在一边的人（不在 `operatives` 里；小地图上的人物页读它）。 */
@@ -681,7 +657,7 @@ export interface GoalWhy {
 export type UnlockSystem =
   | 'dispatch' | 'squad' | 'claim' | 'build' | 'garrison'
   | 'rules' | 'gambits' | 'equipment' | 'research' | 'tasks' | 'armory' | 'dial' | 'retire'
-  | 'medicine' | 'med_line' | 'score' | 'power' | 'org_level' | 'codex' | 'layout' | 'craft' | 'district'
+  | 'medicine' | 'med_line' | 'score' | 'power' | 'org_level' | 'codex' | 'layout' | 'craft'
   | 'pause' | 'mailbox' | 'missions';
 
 export interface NextUnlock {
@@ -1037,7 +1013,7 @@ export interface TagDef {
 }
 
 /** 场合 of a reaction row (engine `data::Occasion`). */
-export type Occasion = 'target' | 'tile' | 'adjacent' | 'stacked' | 'pass' | 'defend' | 'district';
+export type Occasion = 'target' | 'tile' | 'adjacent' | 'pass' | 'defend' | 'met' | 'doubt';
 
 /** One row of the reaction table on a card (engine `client/glossary.rs` `RowView`). */
 export interface GlossaryRow {
@@ -1178,7 +1154,6 @@ export interface ContentView {
   classes: [string, string, string][];
   rift_kinds: { id: string; name: string; icon: string; resident: string }[];
   /** 街区色板：街区的 `color` 是这里的编号；`rgb` 是 `#rrggbb`。 */
-  district_colors: { id: string; name: string; rgb: string }[];
   /** 小地图道具（`kits.json`）：在家花 `cost` 做一件；`reach` 是投掷距离。 */
   kits: { id: string; cost: Record<string, number>; reach: number; use: SkirmishKit['use'] }[];
 }
@@ -1192,12 +1167,9 @@ export type Command =
   | { cmd: 'garrison'; op: number; tile: number | null }
   | { cmd: 'claim'; tile: number; garrison?: number }
   | { cmd: 'build'; tile: number; facility: string | null }
-  | { cmd: 'set_formal'; district: number; on: boolean }
-  | { cmd: 'zone'; tile: number; district: number }
   /** 街区换主色（色板编号），只是外观。 */
-  | { cmd: 'paint_district'; district: number; color: number }
   | { cmd: 'move_building'; from: number; to: number }
-  | { cmd: 'auto_layout'; district: number }
+  | { cmd: 'auto_layout' }
   | { cmd: 'pin_building'; tile: number; on: boolean }
   | { cmd: 'store_building'; tile: number }
   | { cmd: 'upgrade_building'; tile: number }

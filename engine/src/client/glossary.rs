@@ -24,7 +24,7 @@ use crate::mech::state::GameState;
 use crate::t;
 
 /// 一张词条卡。每种能被引用的东西（`data::refs::RefKind`）按“种类 + 编号”都查得到一张
-/// （docs/ref-contract.md）；点开不是卡片的（队员、小队、街区、格子）也有一张，写明打开方式。
+/// （docs/ref-contract.md）；点开不是卡片的（队员、小队、格子）也有一张，写明打开方式。
 #[derive(Serialize, Clone, Debug)]
 pub struct Term {
     /// 词条 id：`<种类>.<编号>`（`RefKind::term`）。
@@ -128,8 +128,7 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
-/// 城市里的行（同格、相邻、叠到门槛、本街区）眼下有几处在生效：相邻的一对算一处，叠到门槛、
-/// 本街区的一个街区算一处。
+/// 城市里的行（同格、相邻）眼下有几处在生效：相邻的一对算一处。
 fn city_hits(state: &GameState) -> BTreeMap<String, u32> {
     let key = (state.revision, state.time);
     if let Some(m) = CITY_HITS.with(|c| {
@@ -143,7 +142,6 @@ fn city_hits(state: &GameState) -> BTreeMap<String, u32> {
     use crate::mech::reactions::With;
     let cy = &state.cycle;
     let mut m: BTreeMap<String, u32> = BTreeMap::new();
-    let mut districts: BTreeSet<(String, u16)> = BTreeSet::new();
     if cy.phase == crate::mech::state::Phase::Active {
         for (i, _) in cy.tiles() {
             let i = i as Cell;
@@ -153,19 +151,11 @@ fn city_hits(state: &GameState) -> BTreeMap<String, u32> {
             for (r, with) in crate::mech::reactions::in_force(cy, i) {
                 let one = match with {
                     With::Near { gets: false, .. } => false,
-                    With::District { district, .. } => districts.insert((r.id.clone(), district)),
                     _ => true,
                 };
                 if one {
                     *m.entry(r.id.clone()).or_insert(0) += 1;
                 }
-            }
-        }
-    }
-    if cy.phase == crate::mech::state::Phase::Active {
-        for d in cy.districts() {
-            for r in crate::mech::reactions::district_rows(cy, d.id) {
-                *m.entry(r.id.clone()).or_insert(0) += 1;
             }
         }
     }
@@ -178,9 +168,7 @@ fn hits_of(state: &GameState, r: &ReactionDef) -> u32 {
     match r.row.occasion() {
         Occasion::Target => cy.reactions.get(&r.id).copied().unwrap_or(0),
         Occasion::Pass | Occasion::Defend => cy.rows_hit.get(&r.id).copied().unwrap_or(0),
-        Occasion::Tile | Occasion::Adjacent | Occasion::Stacked | Occasion::District => {
-            city_hits(state).get(&r.id).copied().unwrap_or(0)
-        }
+        Occasion::Tile | Occasion::Adjacent => city_hits(state).get(&r.id).copied().unwrap_or(0),
         // 小地图上的事记在小地图的聊天里，不计数。
         Occasion::Met | Occasion::Doubt => 0,
     }
@@ -242,7 +230,7 @@ pub struct Glossary {
     /// 揭开了的格子各自带的标签、正在生效的反应、还能参与的反应（地块详情）。
     pub tiles: Vec<crate::client::links::TileInfo>,
     /// 引用契约补上的种类（docs/ref-contract.md）：资源、学说、敌人、装备、特质、技能……，和
-    /// 局面里的东西（队员、候选人、小队、街区、格子）指路的卡。网页按老种类表读 `terms`，迁到
+    /// 局面里的东西（队员、候选人、小队、格子）指路的卡。网页按老种类表读 `terms`，迁到
     /// 引用契约之前先分开放；按 id 查（`get`、`lookup`）两边都查。
     pub more: Vec<Term>,
 }
@@ -284,10 +272,8 @@ pub(crate) fn at_id(at: Occasion) -> &'static str {
         Occasion::Target => "target",
         Occasion::Tile => "tile",
         Occasion::Adjacent => "adjacent",
-        Occasion::Stacked => "stacked",
         Occasion::Pass => "pass",
         Occasion::Defend => "defend",
-        Occasion::District => "district",
         Occasion::Met => "met",
         Occasion::Doubt => "doubt",
     }
@@ -445,9 +431,6 @@ fn step_of(o: &Outcome, owner: Option<Tag>) -> String {
             ),
             None => t!("glossary.do.output", pct = signed_pct(*bp as i64)),
         },
-        Outcome::Modify(Modifier::Militia { bp }) => {
-            t!("glossary.do.militia", pct = signed_pct(*bp as i64))
-        }
         o => t!("glossary.do.other", verb = o.spec().name),
     }
 }
@@ -653,39 +636,6 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
                 )
             }
         }
-        ReactionRow::District(p) => {
-            let when = t!("glossary.when.district", tag = given_name(&p.tag));
-            let when = if p.by_level {
-                when + &t!("glossary.when.by_level")
-            } else {
-                when
-            };
-            (
-                "meet",
-                Tag::named(&p.tag).into_iter().collect(),
-                when,
-                p.then
-                    .iter()
-                    .map(|o| match (o, &p.on) {
-                        (Outcome::Modify(Modifier::Output { bp, res: None }), Some(f)) => t!(
-                            "glossary.do.output_on",
-                            facility = crate::data::content()
-                                .facility(f)
-                                .map(|x| RefKind::Facility.mark(f, &x.name))
-                                .unwrap_or_default(),
-                            pct = signed_pct(*bp as i64)
-                        ),
-                        _ => step_of(o, None),
-                    })
-                    .collect(),
-            )
-        }
-        ReactionRow::Stacked(p) => (
-            "stack",
-            vec![p.tag],
-            t!("glossary.when.stacked", tag = p.tag.said(), n = p.reach),
-            p.then.iter().map(|o| step_of(o, Some(p.tag))).collect(),
-        ),
         ReactionRow::Pass(p) => {
             let mut tags = vec![p.tag];
             tags.extend(p.give.map(|g| g.tag));
@@ -870,14 +820,6 @@ pub fn defend_effects(p: &crate::data::DefendRow) -> Vec<String> {
     v
 }
 
-/// 给全街区的名字怎么念：和某个标签同名就是那个标签，否则是类别标签的名字。
-pub(crate) fn given_name(name: &str) -> String {
-    match Tag::named(name) {
-        Some(t) => t.said(),
-        None => t!(&format!("cat.{name}.name")),
-    }
-}
-
 /// 这一行和这个标签有没有关系：点了它，或者是“两边同一个标签”而它是归属类（城市里的行）。
 pub(crate) fn mentions(r: &ReactionDef, tag: Tag) -> bool {
     match &r.row {
@@ -891,8 +833,6 @@ pub(crate) fn mentions(r: &ReactionDef, tag: Tag) -> bool {
             Meet::Any(SameTag::Same) => !tag.is_state(),
             Meet::Cat(m) => m.tag == tag,
         },
-        ReactionRow::Stacked(p) => p.tag == tag,
-        ReactionRow::District(p) => p.tag == tag.id(),
         ReactionRow::Pass(p) => {
             p.tag == tag
                 || p.give.is_some_and(|g| g.tag == tag)
@@ -1298,7 +1238,7 @@ fn res_term(r: crate::data::Res) -> Term {
 }
 
 /// 视图和句子会引用到的其余种类：内容里的东西给一张说明卡，局面里的东西（队员、候选人、小队、
-/// 街区、格子）给一张指路的卡（`open` 是面板或镜头）。
+/// 格子）给一张指路的卡（`open` 是面板或镜头）。
 fn more_terms(state: &GameState) -> Vec<Term> {
     let c = content();
     let cy = &state.cycle;
@@ -1534,10 +1474,6 @@ fn more_terms(state: &GameState) -> Vec<Term> {
         );
     }
     ids.extend(cy.squads().map(|x| (RefKind::Squad, x.id.to_string())));
-    ids.extend(
-        cy.districts()
-            .map(|x| (RefKind::District, x.id.to_string())),
-    );
     ids.extend((0..crate::data::board::tiles() as Cell).map(|i| (RefKind::Tile, i.to_string())));
     v.extend(ids.into_iter().filter_map(|(k, id)| pointer(k, id)));
     v

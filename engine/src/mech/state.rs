@@ -63,7 +63,8 @@ pub struct Unlocks {
 /// 79: no population, staff, natives or job priority; buildings are fully staffed (#453).
 /// 80: wardenship is gone; a tile cleared for claiming carries the `cleared` plot mark (#453).
 /// 81: no district trust or policies (#453).
-pub const SAVE_VERSION: u32 = 81;
+/// 82: no districts; tiles all stand in the map container (#453).
+pub const SAVE_VERSION: u32 = 82;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -78,7 +79,7 @@ pub enum Terrain {
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SpecialKind {
-    /// Claimable; raises trust of adjacent districts.
+    /// Claimable.
     Landmark,
     /// One-time supplies on the first win.
     Cache,
@@ -207,44 +208,6 @@ impl Tile {
             _ => false,
         }
     }
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct District {
-    pub id: u16,
-    pub name: Text,
-    /// Its tiles' container (role `ZONE`, `mech::query`): its tiles in the order they joined.
-    /// Opened when the districts are founded (`Cycle::set_districts`).
-    pub zone: ContainerId,
-    /// District flavour trait given to candidates raised here.
-    pub flavor: String,
-    #[serde(default)]
-    pub contiguous: bool,
-    /// Joined up at some point this cycle (results count a district once).
-    #[serde(default)]
-    pub ever_contiguous: bool,
-    /// 正式街区 (街区专精); false: 边街 (`mech::zoning`).
-    #[serde(default = "yes")]
-    pub formal: bool,
-    /// 主色：街区色板（`Content::district_colors`）里的编号。建立时随机给（`mapgen::paint`），
-    /// 玩家可以改（`Command::PaintDistrict`）；只是外观。
-    pub color: u16,
-}
-
-impl District {
-    /// Its name as a mention to keep in an event (docs/ref-contract.md).
-    pub fn mention(&self) -> crate::l10n::Arg {
-        crate::data::refs::RefKind::District.kept(self.id, self.name.clone())
-    }
-
-    /// Its name as a mention in a sentence.
-    pub fn said(&self) -> String {
-        crate::data::refs::RefKind::District.mark(self.id, &self.name.render())
-    }
-}
-
-fn yes() -> bool {
-    true
 }
 
 /// 队员数据块：名字、出身、九项属性、特质、经历计数、战术规则、锁定。
@@ -416,9 +379,6 @@ pub struct State {
     /// A squad: its route and trips.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub squad: Option<Box<Squad>>,
-    /// A district: residents, trust, talent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub district: Option<Box<District>>,
     /// An operative's equipment slot: the container the item it carries is in. Allocated on first equip.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gear: Option<ContainerId>,
@@ -595,7 +555,6 @@ pub enum EventKind {
     Claimed,
     Trait,
     Trip,
-    Contiguous,
     Core,
     Rule,
     Drop,
@@ -628,7 +587,6 @@ pub struct CycleStats {
     pub rifts_suppressed: i32,
     pub core_sealed: bool,
     pub tiles_claimed: i32,
-    pub contiguous_districts: i32,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -659,8 +617,7 @@ pub struct Cycle {
         skip_serializing_if = "crate::rules::dormant::Dormant::is_empty"
     )]
     pub asleep: crate::rules::dormant::Dormant<Cell, Frozen>,
-    /// Every entity of this cycle: board tiles (numbered `TILE_BASE + index`), districts
-    /// (`DISTRICT_BASE + index`), operatives on the roster (their own numbers),
+    /// Every entity of this cycle: board tiles (numbered `TILE_BASE + index`), operatives on the roster (their own numbers),
     /// squads, items and doctrines (high range).
     pub entities: Store<State>,
     /// The roster in hiring order (specials kept from earlier cycles come after the crew, with

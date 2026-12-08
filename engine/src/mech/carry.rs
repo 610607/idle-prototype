@@ -44,8 +44,8 @@ pub enum Dir {
     Foes,
 }
 
-/// 实体 `id` 名下有哪些容器（往下走的时候用）：组织的学说栏、领地（街区）、小队和地图（不在街区
-/// 里的格子），街区的格子，小队的队列，格子的建筑槽和驻守槽，队员的装备槽。
+/// 实体 `id` 名下有哪些容器（往下走的时候用）：组织的学说栏、领地（空的）、小队和地图的格子，
+/// 小队的队列，格子的建筑槽和驻守槽，队员的装备槽。
 pub fn held(store: &Store<State>, id: EntityId) -> Vec<ContainerId> {
     let mut v = Vec::new();
     if id == FACTION {
@@ -54,9 +54,6 @@ pub fn held(store: &Store<State>, id: EntityId) -> Vec<ContainerId> {
     let Some(e) = store.get(id) else {
         return v;
     };
-    if let Some(d) = &e.state.district {
-        v.push(d.zone);
-    }
     if let Some(t) = &e.state.ground {
         v.extend([t.site, t.guard]);
     }

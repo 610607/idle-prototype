@@ -189,7 +189,7 @@ fn every_view_field_the_engine_sends_is_declared_on_the_web() {
         walk.value(&v, "View", &name);
     }
     // 走得到才有意义：这几个接口必须真的对上过。
-    for must in ["View", "TileView", "SquadView", "OpView", "DistrictView"] {
+    for must in ["View", "TileView", "SquadView", "OpView"] {
         assert!(
             walk.seen.contains(must),
             "{must} was never reached; the walk lost its way"

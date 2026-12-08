@@ -55,7 +55,7 @@ const GROUPS: &[(&str, &[&str])] = &[
         ],
     ),
     // 城市经营。
-    ("城市", &["economy", "layout", "zoning"]),
+    ("城市", &["economy", "layout"]),
     // 战斗前后由系统交给战斗的东西：血量和医疗、学说，以及按这些推导的本局套路（只读）。
     ("战斗支撑", &["medic", "doctrine", "routine"]),
     // 一场战斗的输入怎么拼、守城。

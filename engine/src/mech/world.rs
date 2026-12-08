@@ -66,23 +66,17 @@ pub fn garrison_on(c: &Cycle, tile: Cell) -> Option<u32> {
     c.garrison_on(tile)
 }
 
-/// The operative defending `tile`: its own garrison, or a shared-garrison operative elsewhere in the district.
+/// The operative defending `tile`: its own garrison, or a shared-garrison operative anywhere in the territory.
 pub fn defender_for(state: &GameState, tile: Cell) -> Option<u32> {
     let c = &state.cycle;
     if let Some(id) = garrison_on(c, tile) {
         return Some(id);
     }
-    let d = c.district_of(tile)?;
     c.garrisons()
-        .find(|&(o, g)| {
-            c.district_of(g) == Some(d)
-                && operative::has_map_effect(o, c.equipment(o), |e| *e == Switch::SharedGarrison)
+        .find(|&(o, _)| {
+            operative::has_map_effect(o, c.equipment(o), |e| *e == Switch::SharedGarrison)
         })
         .map(|(o, _)| o.id.0)
-}
-
-pub fn district_owned(c: &Cycle, d: u16) -> usize {
-    c.district_tiles(d).filter(|t| c.is_owned(*t)).count()
 }
 
 /// Reveal fog around a tile. Returns how many tiles were newly revealed.

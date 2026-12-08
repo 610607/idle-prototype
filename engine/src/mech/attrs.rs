@@ -164,8 +164,6 @@ pub struct Scene<'a> {
     pub ring: Option<(i32, i32)>,
     /// Militia workers behind a militia unit.
     pub militia: i32,
-    /// How much stronger those workers stand than their number (守备专精), in basis points.
-    pub militia_bp: i32,
     /// What is given from above (stage 6: the faction's doctrines, `mech::carry`). `None`: not
     /// asked for.
     pub given: Option<&'a [&'a Sentence]>,
@@ -248,10 +246,9 @@ fn scene_mods(d: &EntityDef, scene: &Scene) -> Vec<Mod> {
     let backing = d.fighter.as_ref().and_then(|f| f.backing);
     if backing == Some(Backing::Workers) {
         let m = scene.militia;
-        let up = |v: i32| (v as i64 * (10_000 + scene.militia_bp as i64) / 10_000) as i32;
         out.push(Mod::Add {
-            hp: up(b.militia_base_hp + b.militia_hp_per * m),
-            atk: up(b.militia_atk_base + b.militia_atk_per_2 * m / 2),
+            hp: b.militia_base_hp + b.militia_hp_per * m,
+            atk: b.militia_atk_base + b.militia_atk_per_2 * m / 2,
             def: m / b.militia_def_div,
             spd: 0,
             pp: 0,

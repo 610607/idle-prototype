@@ -97,7 +97,6 @@ pub struct Matter {
     pub text: String,
     pub tile: Option<Cell>,
     pub op: Option<u32>,
-    pub district: Option<u16>,
     pub squad: Option<u32>,
     /// 停工的那座建筑（设施 id）。
     pub facility: Option<String>,
@@ -110,7 +109,6 @@ impl Matter {
             text,
             tile: None,
             op: None,
-            district: None,
             squad: None,
             facility: None,
         }
@@ -132,16 +130,12 @@ pub struct MatterView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub op: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub district: Option<u16>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub squad: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub facility: Option<String>,
     /// 引用（docs/ref-contract.md）：上面几个编号各自指的东西，有哪个给哪个。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub op_ref: Option<Ref>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub district_ref: Option<Ref>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub squad_ref: Option<Ref>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -170,7 +164,6 @@ impl MatterView {
     pub fn of(state: &GameState, m: &Matter, pending: Option<usize>) -> MatterView {
         MatterView {
             op_ref: m.op.map(|x| refs::get(state, RefKind::Op, x)),
-            district_ref: m.district.map(|x| refs::get(state, RefKind::District, x)),
             squad_ref: m.squad.map(|x| refs::get(state, RefKind::Squad, x)),
             facility_ref: m
                 .facility
@@ -182,7 +175,6 @@ impl MatterView {
             icon: m.kind.icon(),
             text: m.text.clone(),
             op: m.op,
-            district: m.district,
             squad: m.squad,
             facility: m.facility.clone(),
             pending,

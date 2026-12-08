@@ -1,12 +1,12 @@
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
-import { Cost, Section, useCtx } from './common';
+import { Cost, Section, shows, useCtx } from './common';
 import { cardRef, CarryIO, DefendLine, RefChip, Said, tileRef, useGlossary } from './Term';
 import { Button } from './kit';
 
 /** The buildings tab: what can be built (pick one, then tap its plot on the map) and what stands where. */
 export function BuildPanel() {
-  const { view, setPlacing, selectTile, setFocusTile, goMap } = useBuildCtx();
+  const { view, run, setPlacing, selectTile, setFocusTile, goMap } = useBuildCtx();
   const g = useGlossary();
   const options = (view.facilities ?? []).filter((f) => f.visible);
   const hidden = (view.facilities ?? []).length - options.length;
@@ -44,6 +44,22 @@ export function BuildPanel() {
       </Section>
       <Section title={t('build.plots.title')} icon="map" hint={String(plots.length)}>
         <div className="list">
+          {view.militia > 0 || (plots.length > 0 && shows(view, 'layout')) ? (
+            <div className="row small" style={{ gap: 10 }}>
+              {view.militia > 0 ? (
+                <span className="grow">
+                  <span className="faint">{t('build.plots.militia')}</span> <span className="num">{view.militia}</span>
+                </span>
+              ) : (
+                <span className="grow" />
+              )}
+              {plots.length > 0 && shows(view, 'layout') ? (
+                <Button small title={t('build.plots.auto_hint')} onClick={() => run({ cmd: 'auto_layout' }, t('build.plots.auto_done'))}>
+                  {t('build.plots.auto')}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
           {plots.length ? (
             plots.map((x) => {
               const fRef = x.usage_ref;

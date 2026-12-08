@@ -509,11 +509,6 @@ pub struct TileView {
     pub enclave_price: Option<Resources>,
     pub border: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub district: Option<u16>,
-    /// 引用：所在街区。
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub district_ref: Option<Ref>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub usage_state: Option<UsageState>,
     /// 引用：上面的建筑（是建筑时）。
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -748,10 +743,6 @@ fn building_level(state: &GameState, i: Cell) -> Option<BuildingLevelView> {
         level,
         max: up.costs.len() as i32 + 1,
         affordable: matches!(&step, Step::Ready(c) if crate::mech::ledger::balance(cy).covers(c)),
-        needs_tier: match step {
-            Step::NeedsTier(n) => Some(n),
-            _ => None,
-        },
         pct: pct(level),
         next_pct: if cost.is_some() {
             pct(level + 1)
@@ -770,9 +761,6 @@ pub struct BuildingLevelView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cost: Option<Resources>,
     pub affordable: bool,
-    /// The tier of the building's category the district still has to reach first.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub needs_tier: Option<usize>,
     /// Output bonus now and at the next level, in percent.
     pub pct: i32,
     pub next_pct: i32,
@@ -793,41 +781,6 @@ pub struct EnemyBrief {
     /// 自己独有的规则（核心的），一条一句，带现在的数。族的规则在族的词条卡上。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub rules: Vec<String>,
-}
-
-/// 街区专精 of one category in a district (`mech::reactions`).
-#[derive(Serialize)]
-pub struct SpecialtyView {
-    pub id: String,
-    /// 引用：专精的类别标签。
-    pub r#ref: Ref,
-    /// Buildings counted (one on a plot that used to be the same counts twice).
-    pub count: i32,
-    pub tier: usize,
-    /// The count the next tier asks for.
-    pub next: Option<i32>,
-    pub output_bp: i32,
-    /// How much stronger the district's militia stands, in percent.
-    pub militia_pct: i32,
-}
-
-#[derive(Serialize)]
-pub struct DistrictView {
-    pub id: u16,
-    /// 引用：这个街区。
-    pub r#ref: Ref,
-    pub tiles: Vec<Cell>,
-    pub owned: usize,
-    pub total: usize,
-    pub contiguous: bool,
-    /// 正式街区; false: 边街 (no specialty, `mech::zoning`).
-    pub formal: bool,
-    /// 主色：街区色板（内容数据的 `district_colors`）里的编号；改色是 `paint_district`。
-    pub color: u16,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub specialty: Vec<SpecialtyView>,
-    pub militia: i32,
-    pub flavor: TraitView,
 }
 
 #[derive(Serialize)]
@@ -917,7 +870,7 @@ pub struct FacilityOption {
     /// 引用：建筑。
     pub r#ref: Ref,
     pub kind: crate::data::FacilityKind,
-    /// 类别 name (what a district's specialty counts), if it has one.
+    /// 类别 name, if it has one.
     /// 引用：类别标签。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub category_ref: Option<Ref>,
@@ -955,11 +908,6 @@ pub struct PendingView {
     /// 引用：队员。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub op_ref: Option<Ref>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub district: Option<u16>,
-    /// 引用：街区。
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub district_ref: Option<Ref>,
 }
 
 #[derive(Serialize)]
@@ -1333,7 +1281,8 @@ pub struct View {
     pub missions: MissionsView,
     pub border_count: usize,
     pub tiles: Vec<TileView>,
-    pub districts: Vec<DistrictView>,
+    /// 民兵：全领地守城建筑的岗位数（守城时按它出民兵）。
+    pub militia: i32,
     pub squads: Vec<SquadView>,
     pub operatives: Vec<OpView>,
     /// 出门做任务、放在一边的人（不在 `operatives` 里）：小地图上点队员打开人物页时读它。
@@ -1610,14 +1559,8 @@ fn cond_text(c: &crate::data::condition::Condition) -> String {
                 (Qty::ReactionKinds, None, Cmp::AtLeast) => {
                     t!("unlock.cond.done.reaction_kind", n = n)
                 }
-                (Qty::Formal, None, Cmp::AtLeast) => t!("unlock.cond.done.formal", n = n),
                 (Qty::Levels, None, Cmp::AtLeast) => t!("unlock.cond.done.upgrade", n = n),
                 (Qty::Garrisons, None, Cmp::AtLeast) => t!("unlock.cond.done.garrison", n = n),
-                (Qty::Specialty, None, Cmp::AtLeast) => t!(
-                    "unlock.cond.specialty",
-                    name = crate::l10n::name("tag", id).render(),
-                    tier = n
-                ),
                 _ => t!("unlock.cond.other"),
             }
         }
@@ -2844,7 +2787,7 @@ pub fn build(state: &GameState) -> View {
             missions: missions_view(state, open(System::Missions), open(System::Dispatch)),
             border_count: 0,
             tiles: vec![],
-            districts: vec![],
+            militia: 0,
             squads: vec![],
             operatives: vec![],
             away: vec![],
@@ -2862,10 +2805,8 @@ pub fn build(state: &GameState) -> View {
                 text: t!("view.pending.choose_map"),
                 tile: None,
                 op: None,
-                district: None,
                 tile_ref: None,
                 op_ref: None,
-                district_ref: None,
             }],
             events,
             org,
@@ -2922,12 +2863,6 @@ pub fn build(state: &GameState) -> View {
             TileView {
                 i,
                 r#ref: refs::of(RefKind::Tile, i),
-                district_ref: if t.revealed() {
-                    cy.district_of(i)
-                } else {
-                    None
-                }
-                .map(|d| refs::get(state, RefKind::District, d)),
                 usage_ref: cy
                     .facility_on(i)
                     .filter(|f| *f != crate::data::hooks::HOUSING && c.facility(f).is_some())
@@ -2947,11 +2882,6 @@ pub fn build(state: &GameState) -> View {
                     && crate::mech::cost::enclave_bp(cy, i).is_some())
                 .then(|| crate::mech::cost::claim_price_at(state, i)),
                 border: is_border,
-                district: if t.revealed() {
-                    cy.district_of(i)
-                } else {
-                    None
-                },
                 usage_state: match cy.building(i) {
                     Built::Empty => Some(UsageState::None),
                     Built::Housing => Some(UsageState::Housing),
@@ -3015,43 +2945,6 @@ pub fn build(state: &GameState) -> View {
         })
         .collect();
     set_holds(&mut tiles);
-
-    let districts: Vec<DistrictView> = cy
-        .districts()
-        .map(|d| {
-            let dc = calc
-                .districts
-                .iter()
-                .find(|x| x.id == d.id)
-                .cloned()
-                .unwrap_or_default();
-            DistrictView {
-                id: d.id,
-                r#ref: refs::get(state, RefKind::District, d.id),
-                tiles: cy.district_tiles(d.id).collect(),
-                owned: dc.owned,
-                total: cy.district_tiles(d.id).count(),
-                contiguous: d.contiguous,
-                formal: d.formal,
-                color: d.color,
-                specialty: dc
-                    .specialty
-                    .iter()
-                    .map(|l| SpecialtyView {
-                        id: l.tag.id().to_string(),
-                        r#ref: refs::of(RefKind::Tag, l.tag.id()),
-                        count: l.count,
-                        tier: l.tier,
-                        next: l.next,
-                        output_bp: l.output_bp,
-                        militia_pct: l.militia_bp / 100,
-                    })
-                    .collect(),
-                militia: dc.militia,
-                flavor: trait_view(&d.flavor, false),
-            }
-        })
-        .collect();
 
     let squads = cy
         .squads()
@@ -3197,10 +3090,8 @@ pub fn build(state: &GameState) -> View {
                 text: m.text.clone(),
                 tile: m.tile,
                 op: m.op,
-                district: m.district,
                 tile_ref: m.tile.map(|t| refs::of(RefKind::Tile, t)),
                 op_ref: m.op.map(|o| refs::get(state, RefKind::Op, o)),
-                district_ref: m.district.map(|d| refs::get(state, RefKind::District, d)),
             }
         })
         .collect();
@@ -3239,7 +3130,7 @@ pub fn build(state: &GameState) -> View {
         missions: missions_view(state, open(System::Missions), open(System::Dispatch)),
         border_count: border.len(),
         tiles,
-        districts,
+        militia: calc.militia,
         squads,
         operatives,
         away: state
@@ -3326,8 +3217,6 @@ pub struct ContentView {
     pub skills: Vec<SkillView>,
     pub classes: Vec<(String, String, String)>,
     pub rift_kinds: Vec<crate::data::RiftKindDef>,
-    /// 街区色板：每色的 id、名字、色值（`#rrggbb`），街区的 `color` 是这里的编号。
-    pub district_colors: Vec<crate::data::DistrictColorDef>,
     /// 小地图道具（`kits.json`）：在家花什么做一件、投掷距离、怎么用。
     pub kits: Vec<crate::data::skirmish::KitDef>,
 }
@@ -3353,7 +3242,6 @@ pub fn content_view() -> ContentView {
             .map(|cl| (cl.id.clone(), cl.name.clone(), cl.icon.clone()))
             .collect(),
         rift_kinds: c.rift_kinds.clone(),
-        district_colors: c.district_colors.clone(),
         kits: c.kits.clone(),
     }
 }

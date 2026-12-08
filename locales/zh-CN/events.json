@@ -14,7 +14,6 @@
   "event.claimed.rift": "{tile} 的裂隙已镇压",
   "event.claimed.special": "占领特殊格 {tile}",
   "event.claimed.city": "占领 {tile}",
-  "event.contiguous": "{district} 连片：产出 +{output}%",
   "event.retired.left": "{name} 离队",
   "event.drop.salvaged": "重复的「{item}」已分解：零件 +{parts}",
   "event.drop.item": "获得「{item}」",
@@ -35,12 +34,11 @@
   "event.medic.down": "{name}倒下了，回家 {secs} 秒后恢复",
   "event.medic.stood_up": "{name}恢复了：生命 {hp}/{max}",
   "event.task_done": "新手任务完成：{name}",
-  "district.unnamed": "无名街区 {n}",
   "name.person": "{family}{given}",
   "event.department_founded": "成立了{name}",
   "event.mission.left": "{mission}：出发。",
   "event.mission.won": "{mission}：完成。人员和物品在信箱等待领取。",
   "event.mission.lost": "{mission}：失败，队伍撤回，在信箱等待领取。",
-  "event.layout.auto": "{district}自动摆放：挪了 {n} 座建筑",
-  "event.layout.auto_same": "{district}自动摆放：无需调整"
+  "event.layout.auto": "自动摆放：挪了 {n} 座建筑",
+  "event.layout.auto_same": "自动摆放：无需调整"
 }

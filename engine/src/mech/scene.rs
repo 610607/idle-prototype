@@ -128,7 +128,6 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
         || !p.clear.is_empty()
         || !p.build.is_empty()
         || !p.place.is_empty()
-        || !p.formal.is_empty()
         || !p.levels.is_empty()
         || !p.pins.is_empty()
         || p.crew.is_some()
@@ -254,15 +253,6 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
         let i = tile_key("scene.place", k)?;
         crate::mech::layout::place(state, i, f)
             .map_err(|e| step("scene.place", board::label(i), e))?;
-    }
-    for d in &p.formal {
-        if state.cycle.district_opt(*d).is_none() {
-            return Err(t!("err.scene.unknown", field = "scene.formal", id = d));
-        }
-        if !state.cycle.district(*d).formal {
-            crate::mech::zoning::set_formal(state, *d, true)
-                .map_err(|e| step("scene.formal", d, e))?;
-        }
     }
     for (k, lv) in &p.levels {
         let i = tile_key("scene.levels", k)?;

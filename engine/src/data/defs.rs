@@ -28,7 +28,7 @@ pub mod cat {
     pub const HOUSING: &str = "housing";
     /// 建筑槽（可放置的东西放进去的那个槽）。
     pub const BUILDING: &str = "building";
-    /// 不是队员的守军：街区民兵和总部守卫（军械的 `militia` 轨道给的就是它们）。
+    /// 不是队员的守军：民兵和总部守卫（军械的 `militia` 轨道给的就是它们）。
     pub const MILITIA: &str = "militia";
     /// NPC：不招募、不刷出、不守城的人（被救的人质等，#378）。
     pub const NPC: &str = "npc";
@@ -369,9 +369,6 @@ pub enum Space {
     Adjacent,
     Within(u8),
     Passing,
-    /// 本街区（`"district"`）：给的一方所在的街区（建筑：它那一格的街区）。读的是反应表里
-    /// “本街区”场合的行。
-    District,
 }
 
 /// 给对手：对面的队列，再向下几层（1：每个敌人）。

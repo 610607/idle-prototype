@@ -25,7 +25,7 @@ pub fn command(
         Command::StoreBuilding { tile } => store(state, *tile),
         Command::UpgradeBuilding { tile } => upgrade(state, *tile),
         Command::PlaceBuilding { tile, facility } => place(state, *tile, facility),
-        Command::AutoLayout { district } => auto(state, *district),
+        Command::AutoLayout => auto(state),
         Command::PinBuilding { tile, on } => pin(state, *tile, *on),
         _ => return None,
     })
@@ -127,8 +127,7 @@ fn standing(cy: &crate::mech::state::Cycle) -> BTreeMap<Cell, &'static str> {
 }
 
 /// What a building of `def` on `tile` is worth for 自动摆放, in basis points of its output: its
-/// old plot (the reaction table's 同格 rows; the plot also gives it a layer toward the district's
-/// stacks) and its 邻格联动 (the 相邻 rows) with the buildings `at` holds on its four sides.
+/// old plot (the reaction table's 同格 rows) and its 邻格联动 (the 相邻 rows) with the buildings `at` holds on its four sides.
 fn worth(
     cy: &crate::mech::state::Cycle,
     at: &BTreeMap<Cell, &'static str>,
@@ -150,20 +149,15 @@ fn total(cy: &crate::mech::state::Cycle, at: &BTreeMap<Cell, &'static str>) -> i
         .sum()
 }
 
-/// `Command::AutoLayout` (自动摆放): within one district of ours, buildings waiting in the depot
-/// go onto homes, then the buildings
-/// without a 钉子 change places two at a time while a swap makes the district's [`worth`] larger,
+/// `Command::AutoLayout` (自动摆放): on our ground, buildings waiting in the depot go onto homes,
+/// then the buildings without a 钉子 change places two at a time while a swap makes the
+/// [`worth`] larger,
 /// the best swap first. Tiles in alert stay as they are. Nothing to improve is not an error: the
 /// event says so.
-pub fn auto(state: &mut GameState, district: u16) -> ActResult {
+pub fn auto(state: &mut GameState) -> ActResult {
     let cy = &state.cycle;
-    cy.district_opt(district)
-        .ok_or_else(|| t!("err.no_district"))?;
-    if world::district_owned(cy, district) == 0 {
-        return Err(t!("err.zoning_not_ours"));
-    }
     let free: Vec<Cell> = cy
-        .district_tiles(district)
+        .owned_tiles()
         .filter(|t| plot(state, *t).is_ok() && !cy.building_pinned(*t))
         .collect();
     let mut moved = 0;
@@ -220,23 +214,22 @@ pub fn auto(state: &mut GameState, district: u16) -> ActResult {
         moved += 1;
     }
     world::reveal_frontier(&mut state.cycle);
-    let name = state.cycle.district(district).mention();
     let text = if moved > 0 {
-        crate::txt!("event.layout.auto", district = name, n = moved)
+        crate::txt!("event.layout.auto", n = moved)
     } else {
-        crate::txt!("event.layout.auto_same", district = name)
+        crate::txt!("event.layout.auto_same")
     };
     state.event(crate::mech::state::EventKind::Info, text, None, None, None);
     Ok(())
 }
 
-/// What 自动摆放 would do to a district, without doing it: each building that would end up on a
+/// What 自动摆放 would do, without doing it: each building that would end up on a
 /// different tile, as (facility id, tile). Empty when nothing would move; `None` when the command
 /// would be refused.
-pub fn auto_preview(state: &GameState, district: u16) -> Option<Vec<(String, Cell)>> {
+pub fn auto_preview(state: &GameState) -> Option<Vec<(String, Cell)>> {
     let mut copy = state.scratch();
     copy.trace = None;
-    auto(&mut copy, district).ok()?;
+    auto(&mut copy).ok()?;
     let (before, after) = (&state.cycle, &copy.cycle);
     Some(
         after
@@ -255,8 +248,6 @@ pub enum Step {
     /// Nothing to upgrade here: no building, or one that makes nothing.
     None,
     Maxed,
-    /// The district has not reached this tier of the building's category yet.
-    NeedsTier(usize),
     Ready(Resources),
 }
 
@@ -292,8 +283,7 @@ pub fn graded(cy: &crate::mech::state::Cycle, tile: Cell, v: i32) -> i32 {
 }
 
 /// Does a level change anything this kind of building does? What a level scales: its output,
-/// the power it supplies, the trust it gives the homes next to it, its bonus to the district's
-/// output, its training bonus, and the posts of a defence building.
+/// the power it supplies, its bonus to the buildings next door, its training bonus, and the posts of a defence building.
 pub fn scales(def: &crate::data::FacilityDef) -> bool {
     !def.output.is_empty()
         || def.supply > 0
@@ -304,8 +294,7 @@ pub fn scales(def: &crate::data::FacilityDef) -> bool {
 }
 
 /// 建筑升级: the next level of the building on a tile. Only buildings a level changes
-/// something for have levels (`scales`); level n+1 asks for tier n of the building's category
-/// in its district.
+/// something for have levels (`scales`).
 pub fn next_level(cy: &crate::mech::state::Cycle, tile: Cell) -> Step {
     let up = table(cy);
     let Some(def) = cy.facility_on(tile).and_then(|f| content().facility(f)) else {
@@ -318,18 +307,6 @@ pub fn next_level(cy: &crate::mech::state::Cycle, tile: Cell) -> Step {
     let Some(cost) = up.costs.get(level - 1) else {
         return Step::Maxed;
     };
-    let tier = cy
-        .district_of(tile)
-        .map(|d| crate::mech::reactions::stacks(cy, d))
-        .into_iter()
-        .flatten()
-        .filter(|l| def.tags.contains(&l.tag))
-        .map(|l| l.tier)
-        .max()
-        .unwrap_or(0);
-    if tier < level {
-        return Step::NeedsTier(level);
-    }
     Step::Ready(cost.clone())
 }
 
@@ -340,7 +317,6 @@ pub fn upgrade(state: &mut GameState, tile: Cell) -> ActResult {
     let cost = match next_level(&state.cycle, tile) {
         Step::None => return Err(t!("err.upgrade_nothing", tile = label)),
         Step::Maxed => return Err(t!("err.upgrade_maxed", tile = label)),
-        Step::NeedsTier(n) => return Err(t!("err.upgrade_tier", tier = n)),
         Step::Ready(c) => c,
     };
     crate::mech::cost::spend_with_shortfall(state, &cost)?;

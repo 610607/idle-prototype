@@ -2,11 +2,11 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
 import { resWith } from '../resources';
-import type { CharSheet, Cond, DistrictView, Gambit, GrowingView, OpView, SkillView, Target, TraitView } from '../types';
+import type { CharSheet, Cond, Gambit, GrowingView, OpView, SkillView, Target, TraitView } from '../types';
 import { Bar, Page, Rarity, Section, shows, SQUAD_HEX, TagIO, useCtx } from './common';
 import { HpBar, OpRow } from './Panels';
 import { squadSize } from './Team';
-import { cardRef, districtRef, opRef, RefChip, resRef, Said, TagChip, TileLink, useGlossary } from './Term';
+import { cardRef, opRef, RefChip, resRef, Said, TagChip, TileLink, useGlossary } from './Term';
 import { Portrait } from './Portrait';
 import { Button, Chip, Empty, Tabs } from './kit';
 
@@ -77,7 +77,6 @@ export function OpSheet({ op, onClose, hp }: { op: number; onClose: () => void; 
     lastOpTab = x;
     setTab(x);
   };
-  const origDist = view.districts.find((d) => d.ref.name === o.origin);
   return (
     <Page title={o.ref.name} noCrumbs={!home} selfTerm={o.ref?.term ?? `op.${o.id}`} onClose={onClose}>
       <div className={`op-hero rar-${o.rarity}`}>
@@ -96,7 +95,7 @@ export function OpSheet({ op, onClose, hp }: { op: number; onClose: () => void; 
             <RefChip r={o.class_ref ?? cardRef(g, `class.${o.class}`, view)} />
           </div>
           <div className="row wrap small muted" style={{ gap: 4 }}>
-            {origDist ? <RefChip r={districtRef(view, origDist.id)} /> : <span>{o.origin}</span>}
+            <span>{o.origin}</span>
             {home ? (
               <>
                 <span>·</span>
@@ -231,11 +230,10 @@ function HealBlock({ o }: { o: OpView }) {
 export function OpDetail({ o }: { o: OpView }) {
   const { view } = useCtx();
   const g = useGlossary();
-  const origDist = view.districts.find((d) => d.ref.name === o.origin);
   return (
     <>
       <div className="row wrap small muted" style={{ gap: 4 }}>
-        {origDist ? <RefChip r={districtRef(view, origDist.id)} /> : <span>{o.origin}</span>}
+        <span>{o.origin}</span>
         <span>·</span>
         <Said text={o.status} segs={o.status_segs} />
         {o.special ? (
@@ -639,88 +637,6 @@ function OpDanger({ o, onClose }: { o: OpView; onClose: () => void }) {
         )
       ) : null}
     </div>
-  );
-}
-
-export function DistrictSheet({ district, onClose }: { district: number; onClose: () => void }) {
-  const { game, view } = useCtx();
-  const g = useGlossary();
-  const b = game.balance;
-  const d = view.districts.find((x) => x.id === district)!;
-  const hex = game.content.district_colors[d.color]?.rgb ?? 'var(--hazard)';
-  return (
-    <Page
-      title={
-        <span className="row" style={{ gap: 8 }}>
-          <i className="lens-swatch" style={{ background: hex }} aria-hidden />
-          <span>{d.ref.name}</span>
-        </span>
-      }
-      selfTerm={d.ref?.term ?? `district.${d.id}`}
-      icon="trust"
-      onClose={onClose}
-      aside={
-        <>
-          <DistrictPaint d={d} />
-          <Section title={t('sheets.district.tiles')} icon="map" hint={`${d.owned}/${d.total}`}>
-            <div className="row wrap" style={{ gap: 4 }}>
-              {d.tiles.map((i) => (
-                <TileLink key={i} tile={i} />
-              ))}
-            </div>
-          </Section>
-        </>
-      }
-    >
-      <div className="small muted">
-        {t('sheets.district.summary', {
-          owned: d.owned,
-          total: d.total,
-          contiguous: d.contiguous ? t('sheets.district.contiguous', { output: b.contiguity_output_bp / 100 }) : '',
-        })}
-      </div>
-      <div className="trait">
-        <div className="row wrap small" style={{ gap: 6 }}>
-          {tn('sheets.district.flavor', { name: <RefChip r={d.flavor.ref ?? cardRef(g, `trait.${d.flavor.id}`, view)} /> })}
-          <span className="faint">{t('sheets.district.flavor_hint')}</span>
-        </div>
-        <div className="tiny muted">
-          <Said text={d.flavor.desc} segs={d.flavor.desc_segs} />
-        </div>
-      </div>
-
-
-    </Page>
-  );
-}
-
-function DistrictPaint({ d }: { d: DistrictView }) {
-  const { game, run } = useCtx();
-  const colors = game.content.district_colors;
-  if (!colors.length) return null;
-  const cur = colors[d.color];
-  return (
-    <Section title={t('sheets.district.paint')} icon="map" hint={cur?.name}>
-      <div className="color-picker">
-        {colors.map((c, k) => {
-          const active = k === d.color;
-          return (
-            <button
-              key={c.id}
-              type="button"
-              className={'color-swatch' + (active ? ' active' : '')}
-              aria-label={c.name}
-              aria-pressed={active}
-              title={c.name}
-              disabled={active}
-              onClick={() => run({ cmd: 'paint_district', district: d.id, color: k }, t('sheets.district.painted', { color: c.name }))}
-            >
-              <i style={{ background: c.rgb }} aria-hidden />
-            </button>
-          );
-        })}
-      </div>
-    </Section>
   );
 }
 

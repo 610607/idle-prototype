@@ -116,25 +116,8 @@ pub fn read(state: &GameState, r: &Reading) -> Option<i32> {
         Qty::Archived => n(state.org.archive.len()),
         Qty::Cycles => Some(state.org.cycles as i32),
         Qty::Active => flag(cy.phase == Phase::Active),
-        Qty::Formal => n(formal(state).count()),
-        Qty::Specialty => Some(
-            formal(state)
-                .flat_map(|d| crate::mech::reactions::stacks(cy, d))
-                .filter(|l| l.tag.id() == id)
-                .map(|l| l.tier as i32)
-                .max()
-                .unwrap_or(0),
-        ),
         Qty::Levels => Some(cy.building_grades()),
     }
-}
-
-/// The formal districts we hold ground in.
-fn formal(state: &GameState) -> impl Iterator<Item = u16> + '_ {
-    let cy = &state.cycle;
-    cy.districts()
-        .filter(move |d| d.formal && crate::mech::world::district_owned(cy, d.id) > 0)
-        .map(|d| d.id)
 }
 
 /// 地图上的局面怎么读条件式（规则层的 `rules::cond`）：量按 [`read`]，事件次数是事件总线记在

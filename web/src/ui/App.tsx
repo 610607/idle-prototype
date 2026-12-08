@@ -11,10 +11,10 @@ import { tierOf } from './payoff';
 import { clearNotices, closePopovers, notify, useLayer } from './layers';
 import { BuildPanel, PlaceBanner } from './Build';
 import { LensBar, lensAvailable, useDistrictLensOn } from './Lens';
-import { DistrictsPanel, HQPanel, OutPanel } from './Panels';
+import { HQPanel, OutPanel } from './Panels';
 import { setLookingHome, SkirmishScreen, useLookingHome } from './Skirmish';
 import { ResearchPanel } from './Research';
-import { CharPage, DistrictSheet, OpSheet, SquadSheet } from './Sheets';
+import { CharPage, OpSheet, SquadSheet } from './Sheets';
 import { DebugLayer } from './Debug';
 import { ColumnNav, Dock, Overview, Pills, TaskFlash, useWide, type NavId } from './Shell';
 import { PickSheet, TeamPage } from './Team';
@@ -30,7 +30,6 @@ const rosterShown = (v: View) => v.operatives.length > 1 || !!v.inventory;
 const outShown = (v: View) => v.phase === 'active' && !!v.missions && shows(v, 'missions');
 const LOWER: { id: Lower; name: string; icon: string; shown: (v: View) => boolean }[] = [
   { id: 'build', name: t('app.tab.build'), icon: 'housing', shown: (v) => !!v.facilities },
-  { id: 'districts', name: t('app.tab.districts'), icon: 'trust', shown: (v) => v.districts.some((d) => d.owned) && (shows(v, 'district') || !v.pace) },
   { id: 'hq', name: t('app.tab.depts'), icon: 'org', shown: () => true },
   { id: 'research', name: t('app.tab.research'), icon: 'trait-book', shown: (v) => !!v.research },
   { id: 'out', name: t('app.tab.out'), icon: 'route', shown: outShown },
@@ -38,7 +37,7 @@ const LOWER: { id: Lower; name: string; icon: string; shown: (v: View) => boolea
 
 /** The bottom keys past the map and the squads: each folds some of the tabs above. */
 const NAV_GROUPS: { name: Key; icon: string; tabs: Lower[] }[] = [
-  { name: 'app.nav.city', icon: 'housing', tabs: ['build', 'districts', 'hq'] },
+  { name: 'app.nav.city', icon: 'housing', tabs: ['build', 'hq'] },
   { name: 'app.tab.research', icon: 'trait-book', tabs: ['research'] },
   { name: 'app.tab.out', icon: 'route', tabs: ['out'] },
 ];
@@ -68,8 +67,6 @@ function sameSheet(a: Sheet, b: Sheet): boolean {
       return a.op === (b as typeof a).op;
     case 'char':
       return a.def === (b as typeof a).def;
-    case 'district':
-      return a.district === (b as typeof a).district;
     case 'squad':
       return a.squad === (b as typeof a).squad;
     case 'pick':
@@ -103,7 +100,7 @@ function celebrate(prev: View, next: View) {
       const goal = prev.next?.find((n) => e.text.includes(n.ref.name));
       if (!bannered) fx.emit({ kind: 'banner', text: e.text, sub: goal?.hint, icon, tone: tier === 2 ? 'big' : 'unlock' });
       bannered = true;
-    } else if (e.kind === 'core' || e.kind === 'special' || e.kind === 'drop' || e.kind === 'contiguous') {
+    } else if (e.kind === 'core' || e.kind === 'special' || e.kind === 'drop') {
       if (!bannered) fx.emit({ kind: 'banner', text: e.text, icon, tone: tier === 2 ? 'big' : 'good' });
       bannered = true;
     }
@@ -384,16 +381,13 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   const inSkirmish = skOn && !looking;
   // Phones show one column at a time: the map while planning, a page when one is open.
   const mobileView = placing ? 'map' : pages.length ? 'page' : mv;
-  // A page lights the key it belongs to: someone, a squad or a pick → 队伍; a district
-  // → its tab; the rest (a report, the surge table) the key it was opened from.
+  // A page lights the key it belongs to: someone, a squad or a pick → 队伍; the rest (a report, the surge table) the key it was opened from.
   const pageNav = (s: Sheet | undefined): NavId => {
     switch (s?.kind) {
       case 'op':
       case 'squad':
       case 'pick':
         return 'squads';
-      case 'district':
-        return lowers.some((x) => x.id === 'districts') ? 'districts' : 'map';
       default:
         return mv === 'squads' ? 'squads' : mv === 'lower' ? lowerTab : 'map';
     }
@@ -457,7 +451,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
                     <div className="lower">
                       <Tabs items={groupTabs.map((x) => ({ id: x.id, icon: x.icon, name: x.name, badge: badge(x.id) }))} current={lowerTab} onPick={goTab} hidden={groupTabs.length < 2} />
                       <div className="pane">
-                        {lowerTab === 'build' ? <BuildPanel /> : lowerTab === 'districts' ? <DistrictsPanel /> : lowerTab === 'research' ? <ResearchPanel /> : lowerTab === 'out' ? <OutPanel /> : <HQPanel />}
+                        {lowerTab === 'build' ? <BuildPanel /> : lowerTab === 'research' ? <ResearchPanel /> : lowerTab === 'out' ? <OutPanel /> : <HQPanel />}
                       </div>
                     </div>
                   </>
@@ -493,8 +487,6 @@ function SheetHost({ sheet, onClose }: { sheet: Sheet; onClose: () => void }) {
       return <OpSheet key={sheet.op} op={sheet.op} onClose={onClose} />;
     case 'char':
       return <CharPage key={sheet.def} def={sheet.def} onClose={onClose} />;
-    case 'district':
-      return <DistrictSheet district={sheet.district} onClose={onClose} />;
     case 'report':
       return <ReportSheet title={sheet.title} load={sheet.load} diagnosis={sheet.diagnosis} at={sheet.at} onClose={onClose} />;
     case 'squad':

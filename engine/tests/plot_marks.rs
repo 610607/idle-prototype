@@ -12,23 +12,19 @@ use idle_engine::mech::battle::report::{BattleKind, Source};
 use idle_engine::mech::state::{GameState, Terrain};
 use idle_engine::mech::{defense, economy, field, sim};
 
-/// Two owned, held city tiles next to each other in one district: `a` (to build on) and `b` (a
+/// Two owned, held city tiles next to each other: `a` (to build on) and `b` (a
 /// border tile a surge reaches).
 fn setup() -> (GameState, Cell, Cell) {
     let mut s = sim::new_game(2, 1_000_000_000 - 1_000_000_000 % 3600, "test");
     idle_engine::mech::sim::start_map(&mut s, "world").unwrap();
     s.cycle.unlocks = None;
     let cy = &s.cycle;
-    let (a, b) = cy
-        .districts()
-        .flat_map(|d| cy.district_tiles(d.id).map(move |t| (d.id, t)))
-        .filter(|(_, t)| cy.tile(*t).terrain == Terrain::City)
-        .flat_map(|(d, t)| {
+    let (a, b) = (0..cy.tile_count() as Cell)
+        .filter(|t| cy.tile(*t).terrain == Terrain::City)
+        .flat_map(|t| {
             board::neighbors(t)
                 .filter(move |n| {
-                    cy.district_of(*n) == Some(d)
-                        && cy.tile(*n).terrain == Terrain::City
-                        && !cy.tile(*n).waves.is_empty()
+                    cy.tile(*n).terrain == Terrain::City && !cy.tile(*n).waves.is_empty()
                 })
                 .map(move |n| (t, n))
         })

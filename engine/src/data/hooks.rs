@@ -16,7 +16,7 @@ use super::Content;
 /// 知道“拆掉设施以后默认盖回什么”；认一栋楼是不是住宅看类别标签，不看这个 id。
 pub const HOUSING: &str = "housing";
 /// Definition ids of the things that are entities without a content definition yet: board tiles,
-/// squads, districts, factions (the entity table only needs a name for them).
+/// squads, factions (the entity table only needs a name for them).
 pub const KIND_TILE: &str = "tile";
 /// 地块标签：格子上的“是否”标签（`mech::state::Marks` 按这张表的位置存成位）。占领：这一格是
 /// 我们的（`Cycle::is_owned`）。规则要按名字认它：占格、弃格、产出、守城都看它。
@@ -29,7 +29,6 @@ pub const PLOT_FOG: &str = "fog";
 pub const PLOT_CLEARED: &str = "cleared";
 pub const PLOT_MARKS: [&str; 3] = [PLOT_OWNED, PLOT_FOG, PLOT_CLEARED];
 pub const KIND_SQUAD: &str = "squad";
-pub const KIND_DISTRICT: &str = "district";
 pub const KIND_FACTION: &str = "faction";
 /// Automation rules (规章): each is a piece of code in `mech::sim`.
 pub const RULE_AUTO_CLAIM: &str = "auto_claim";

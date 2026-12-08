@@ -74,7 +74,7 @@ pub struct TileRow {
     pub id: String,
     pub term: String,
     pub name: String,
-    /// 和谁一起：“脚下的地块”“挨着 C3 的工坊”“街区里叠到几层”。
+    /// 和谁一起：“脚下的地块”“挨着 C3 的工坊”。
     pub with: String,
     /// 跟着这一行一起的格子（相邻那一格）。
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -406,21 +406,8 @@ pub fn links(state: &GameState, k: &Known, r: &ReactionDef) -> Links {
                     .collect(),
             }],
         },
-        ReactionRow::Stacked(p) => vec![tag_side(state, k, p.tag)],
         ReactionRow::Met(m) => pair(m.meet[0], m.meet[1]),
         ReactionRow::Doubt(d) => vec![tag_side(state, k, d.who)],
-        // 本街区：给全街区这个名字的，就是带这个同名标签的建筑。
-        ReactionRow::District(p) => match Tag::named(&p.tag) {
-            Some(t) => vec![tag_side(state, k, t)],
-            None => vec![LinkSide {
-                tag: None,
-                name: t!(
-                    "glossary.link.side_district",
-                    name = crate::client::glossary::given_name(&p.tag)
-                ),
-                who: vec![],
-            }],
-        },
         // 路过：只看有没有带这个标签的建筑（路过的小队谁都行）。
         ReactionRow::Pass(p) => vec![tag_side(state, k, p.tag)],
         // 守城：只看有没有带这个标签的建筑（被打的是哪一格都行）；读地块标签的，看有没有给它
@@ -603,14 +590,6 @@ fn tile_row(state: &GameState, r: &ReactionDef, with: With) -> TileRow {
         ),
         With::Pass => (t!("glossary.tile.with_pass"), None),
         With::Defend => (t!("glossary.tile.with_defend"), None),
-        With::District { district, count } => (
-            t!(
-                "glossary.tile.with_district",
-                name = cy.district(district).said(),
-                n = count
-            ),
-            None,
-        ),
     };
     let line = t!(
         "glossary.tile.row",

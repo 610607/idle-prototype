@@ -22,7 +22,7 @@ pub struct Start {
     pub home_map: String,
     /// 没有人驻守时站在总部的守军（`characters.json`）。
     pub hq_guard: String,
-    /// 没有人驻守时一个街区的民兵单位（`characters.json`）。
+    /// 没有人驻守时的民兵单位（`characters.json`）。
     pub militia_unit: String,
 }
 
