@@ -1,153 +1,862 @@
 {
-  "defaults": {
-    "rig": "doll",
-    "ink": "ink-warm",
-    "ambient": 0.36,
-    "key": 0.62,
-    "yaw": 22,
-    "pitch": 18,
-    "size": [
-      30,
-      40
-    ],
-    "zoom": 0.66,
-    "offset": 2
+ "defaults": {
+  "rig": "doll",
+  "ink": "ink-warm",
+  "ambient": 0.36,
+  "key": 0.62,
+  "yaw": 22,
+  "pitch": 18,
+  "size": [
+   30,
+   40
+  ],
+  "zoom": 0.66,
+  "offset": 2
+ },
+ "items": [
+  {
+   "id": "fig-gang-thug",
+   "parts": [
+    "body-chibi2",
+    "face-anime-glow2",
+    "hair-anime",
+    "outfit-jacket",
+    "outfit-scarf2",
+    "gear-bat",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "leather",
+    "2": "signal-red",
+    "3": "cloth-white",
+    "4": "skin-tan",
+    "5": "hair-blonde",
+    "6": "glow-amber"
+   }
   },
-  "items": [
+  {
+   "id": "fig-gang-knife",
+   "parts": [
+    "body-chibi2",
+    "face-anime-glow2",
+    "hair-anime",
+    "head-anime-hood",
+    "gear-respirator2",
+    "gear-knife",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "cloth-olive",
+    "2": "cloth-black",
+    "3": "steel",
+    "4": "skin-light",
+    "5": "hair-black",
+    "6": "glow-red"
+   }
+  },
+  {
+   "id": "fig-gang-boss",
+   "parts": [
+    "body-chibi2",
+    "face-anime-glow2",
+    "hair-anime-bun",
+    "outfit-longcoat",
+    "outfit-highcollar",
+    "gear-pendant",
+    "gear-knife",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "cloth-black",
+    "3": "brass",
+    "4": "skin-dark",
+    "5": "hair-red",
+    "6": "glow-amber"
+   }
+  },
+  {
+   "id": "fig-soldier-rifle",
+   "parts": [
+    "body-chibi2",
+    "face-anime-glow2",
+    "hair-anime-helm",
     {
-      "id": "fig-gang-thug",
-      "parts": [
-        "body-chibi2",
-        "face-anime-glow2",
-        "hair-anime",
-        "outfit-jacket",
-        "outfit-scarf2",
-        "gear-bat",
-        "outfit-legs2"
-      ],
-      "slots": {
-        "1": "leather",
-        "2": "signal-red",
-        "3": "cloth-white",
-        "4": "skin-tan",
-        "5": "hair-blonde",
-        "6": "glow-amber"
-      }
+     "p": "head-anime-helmet",
+     "slots": {
+      "3": "cloth-olive"
+     }
+    },
+    "outfit-jacket",
+    "gear-armband",
+    "gear-rifle",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "cloth-indigo",
+    "2": "signal-red",
+    "3": "steel",
+    "4": "skin-light",
+    "5": "hair-brown",
+    "6": "glow-red"
+   }
+  },
+  {
+   "id": "fig-soldier-mask",
+   "parts": [
+    "body-chibi2",
+    "face-anime-glow2",
+    "hair-anime-helm",
+    {
+     "p": "head-anime-helmet",
+     "slots": {
+      "3": "cloth-olive"
+     }
+    },
+    "gear-respirator2",
+    "outfit-pauldron",
+    "gear-armband",
+    "gear-rifle",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "cloth-olive",
+    "2": "signal-red",
+    "3": "steel",
+    "4": "skin-tan",
+    "5": "hair-black",
+    "6": "glow-red"
+   }
+  },
+  {
+   "id": "fig-soldier-officer",
+   "parts": [
+    "body-chibi2",
+    "face-anime-glow2",
+    "hair-anime",
+    "head-anime-cap",
+    "outfit-postcoat",
+    "outfit-highcollar",
+    "gear-armband",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "cloth-black",
+    "2": "cloth-black",
+    "3": "brass",
+    "4": "skin-light",
+    "5": "hair-white",
+    "6": "glow-red"
+   }
+  },
+  {
+   "id": "fig-town-old-zhou",
+   "note": "老周，杂货铺老板，爱喝酒",
+   "parts": [
+    "body-chibi2",
+    "face-anime2",
+    "hair-anime",
+    "gear-beard",
+    "outfit-apron",
+    "gear-mug",
+    "gear-blush-drunk",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "cloth-olive",
+    "2": "felt-cream",
+    "3": "brass",
+    "4": "skin-tan",
+    "5": "hair-white",
+    "6": "hair-brown"
+   }
+  },
+  {
+   "id": "fig-town-aunt-lin",
+   "note": "林姨，营地货摊，温和",
+   "parts": [
+    "body-chibi2",
+    "face-anime2",
+    "hair-anime-bun",
+    "outfit-knit2",
+    "outfit-apron",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "knit-rose",
+    "2": "felt-cream",
+    "3": "wood",
+    "4": "skin-light",
+    "5": "hair-brown",
+    "6": "hair-brown"
+   }
+  },
+  {
+   "id": "fig-town-guard-shi",
+   "note": "守卫石，急脾气",
+   "parts": [
+    "body-chibi2",
+    "face-anime2",
+    "hair-anime",
+    {
+     "p": "head-anime-helmet",
+     "slots": {
+      "3": "steel"
+     }
+    },
+    "outfit-jacket",
+    "outfit-pauldron",
+    "gear-spear",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "cloth-indigo",
+    "2": "signal-red",
+    "3": "steel",
+    "4": "skin-tan",
+    "5": "hair-black",
+    "6": "hair-brown"
+   }
+  },
+  {
+   "id": "fig-town-guard-bai",
+   "note": "守卫白，爱打牌",
+   "parts": [
+    "body-chibi2",
+    "face-anime2",
+    "hair-anime-helm",
+    {
+     "p": "head-anime-cap",
+     "slots": {
+      "2": "cloth-indigo"
+     }
+    },
+    "outfit-jacket",
+    "gear-armband",
+    "gear-spear",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "cloth-indigo",
+    "2": "signal-red",
+    "3": "steel",
+    "4": "skin-light",
+    "5": "hair-brown",
+    "6": "cloth-teal"
+   }
+  },
+  {
+   "id": "fig-town-slick-wu",
+   "note": "滑头吴，小偷",
+   "parts": [
+    "body-chibi2",
+    "face-anime2",
+    "hair-anime",
+    {
+     "p": "head-anime-hood",
+     "slots": {
+      "1": "cloth-black"
+     }
+    },
+    "outfit-scarf2",
+    "gear-cards",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "cloth-black",
+    "2": "cloth-wine",
+    "3": "steel",
+    "4": "skin-light",
+    "5": "hair-black",
+    "6": "glow-violet"
+   }
+  },
+  {
+   "id": "fig-town-pilgrim-he",
+   "note": "何，云游的乞丐，爱唱",
+   "parts": [
+    "body-chibi2",
+    "face-anime2",
+    "hair-anime-long",
+    "head-straw-hat",
+    "outfit-longcoat",
+    "gear-bowl",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "cloth-olive",
+    "2": "leather",
+    "3": "wood",
+    "4": "skin-tan",
+    "5": "hair-brown",
+    "6": "hair-brown"
+   }
+  },
+  {
+   "id": "fig-town-peddler-qian",
+   "note": "钱，过路商贩，爱喝、急脾气",
+   "parts": [
+    "body-chibi2",
+    "face-anime2",
+    "hair-anime",
+    "outfit-postcoat",
+    "outfit-bag2",
+    "gear-blush-drunk",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "leather",
+    "3": "brass",
+    "4": "skin-dark",
+    "5": "hair-black",
+    "6": "hair-brown"
+   }
+  },
+  {
+   "id": "fig-town-smith-tang",
+   "note": "唐，铁匠",
+   "parts": [
+    "body-chibi2",
+    "face-anime2",
+    "hair-anime",
+    "gear-beard",
+    "outfit-overalls",
+    "outfit-apron",
+    "gear-hammer",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "cloth-white",
+    "2": "leather",
+    "3": "steel",
+    "4": "skin-tan",
+    "5": "hair-red",
+    "6": "hair-brown"
+   }
+  },
+  {
+   "id": "fig-town-widow-xu",
+   "note": "徐寡妇，温和，认定有个王子",
+   "parts": [
+    "body-chibi2",
+    "face-anime2",
+    "hair-anime-long",
+    "outfit-highcollar",
+    "gear-pendant",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "cloth-black",
+    "2": "cloth-indigo",
+    "3": "brass",
+    "4": "skin-light",
+    "5": "hair-black",
+    "6": "cloth-wine"
+   }
+  },
+  {
+   "id": "fig-town-boy-ma",
+   "note": "马小子，爱打牌",
+   "parts": [
+    {
+     "p": "body-chibi2",
+     "s": 0.82,
+     "at": [
+      0,
+      5.1,
+      0
+     ]
     },
     {
-      "id": "fig-gang-knife",
-      "parts": [
-        "body-chibi2",
-        "face-anime-glow2",
-        "hair-anime",
-        "head-anime-hood",
-        "gear-respirator2",
-        "gear-knife",
-        "outfit-legs2"
-      ],
-      "slots": {
-        "1": "cloth-olive",
-        "2": "cloth-black",
-        "3": "steel",
-        "4": "skin-light",
-        "5": "hair-black",
-        "6": "glow-red"
-      }
+     "p": "face-anime2",
+     "s": 0.82,
+     "at": [
+      0,
+      5.1,
+      0
+     ]
     },
     {
-      "id": "fig-gang-boss",
-      "parts": [
-        "body-chibi2",
-        "face-anime-glow2",
-        "hair-anime-bun",
-        "outfit-longcoat",
-        "outfit-highcollar",
-        "gear-pendant",
-        "gear-knife",
-        "outfit-legs2"
-      ],
-      "slots": {
-        "1": "cloth-wine",
-        "2": "cloth-black",
-        "3": "brass",
-        "4": "skin-dark",
-        "5": "hair-red",
-        "6": "glow-amber"
-      }
+     "p": "hair-anime",
+     "s": 0.82,
+     "at": [
+      0,
+      5.1,
+      0
+     ]
     },
     {
-      "id": "fig-soldier-rifle",
-      "parts": [
-        "body-chibi2",
-        "face-anime-glow2",
-        "hair-anime-helm",
-        {
-          "p": "head-anime-helmet",
-          "slots": {
-            "3": "cloth-olive"
-          }
-        },
-        "outfit-jacket",
-        "gear-armband",
-        "gear-rifle",
-        "outfit-legs2"
-      ],
-      "slots": {
-        "1": "cloth-indigo",
-        "2": "signal-red",
-        "3": "steel",
-        "4": "skin-light",
-        "5": "hair-brown",
-        "6": "glow-red"
-      }
+     "p": "outfit-knit2",
+     "s": 0.82,
+     "at": [
+      0,
+      5.1,
+      0
+     ]
     },
     {
-      "id": "fig-soldier-mask",
-      "parts": [
-        "body-chibi2",
-        "face-anime-glow2",
-        "hair-anime-helm",
-        {
-          "p": "head-anime-helmet",
-          "slots": {
-            "3": "cloth-olive"
-          }
-        },
-        "gear-respirator2",
-        "outfit-pauldron",
-        "gear-armband",
-        "gear-rifle",
-        "outfit-legs2"
-      ],
-      "slots": {
-        "1": "cloth-olive",
-        "2": "signal-red",
-        "3": "steel",
-        "4": "skin-tan",
-        "5": "hair-black",
-        "6": "glow-red"
-      }
+     "p": "gear-cards",
+     "s": 0.82,
+     "at": [
+      0,
+      5.1,
+      0
+     ]
     },
     {
-      "id": "fig-soldier-officer",
-      "parts": [
-        "body-chibi2",
-        "face-anime-glow2",
-        "hair-anime",
-        "head-anime-cap",
-        "outfit-postcoat",
-        "outfit-highcollar",
-        "gear-armband",
-        "outfit-legs2"
-      ],
-      "slots": {
-        "1": "cloth-black",
-        "2": "cloth-black",
-        "3": "brass",
-        "4": "skin-light",
-        "5": "hair-white",
-        "6": "glow-red"
-      }
+     "p": "outfit-legs2",
+     "s": 0.82,
+     "at": [
+      0,
+      5.1,
+      0
+     ]
     }
-  ]
+   ],
+   "slots": {
+    "1": "knit-mustard",
+    "2": "cloth-white",
+    "3": "wood",
+    "4": "skin-tan",
+    "5": "hair-brown",
+    "6": "hair-brown"
+   }
+  },
+  {
+   "id": "fig-town-granny-song",
+   "note": "宋婆婆，爱唱，固执",
+   "parts": [
+    "body-chibi2",
+    "face-anime2",
+    "hair-anime-bun",
+    "gear-headscarf",
+    "outfit-knit2",
+    "outfit-scarf2",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "knit-sage",
+    "2": "cloth-wine",
+    "3": "wood",
+    "4": "skin-light",
+    "5": "hair-white",
+    "6": "hair-brown"
+   }
+  },
+  {
+   "id": "fig-town-bartender",
+   "note": "酒保",
+   "parts": [
+    "body-chibi2",
+    "face-anime2",
+    "hair-anime",
+    "outfit-highcollar",
+    "outfit-apron",
+    "gear-mug",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "cloth-white",
+    "2": "cloth-black",
+    "3": "brass",
+    "4": "skin-light",
+    "5": "hair-blonde",
+    "6": "cloth-teal"
+   }
+  },
+  {
+   "id": "fig-town-apprentice",
+   "note": "铁匠学徒",
+   "parts": [
+    "body-chibi2",
+    "face-anime2",
+    "hair-anime",
+    {
+     "p": "gear-goggles-up",
+     "slots": {}
+    },
+    "outfit-overalls",
+    "gear-hammer",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "cloth-olive",
+    "2": "leather",
+    "3": "steel",
+    "4": "skin-dark",
+    "5": "hair-brown",
+    "6": "hair-brown"
+   }
+  },
+  {
+   "id": "fig-town-captain",
+   "note": "守卫长",
+   "parts": [
+    "body-chibi2",
+    "face-anime2",
+    "hair-anime-helm",
+    {
+     "p": "head-anime-helmet",
+     "slots": {
+      "3": "brass"
+     }
+    },
+    "outfit-longcoat",
+    "outfit-pauldron",
+    "gear-beard",
+    "gear-spear",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "cloth-indigo",
+    "2": "signal-red",
+    "3": "brass",
+    "4": "skin-tan",
+    "5": "hair-black",
+    "6": "hair-brown"
+   }
+  },
+  {
+   "id": "fig-town-guard-new",
+   "note": "新来的守卫",
+   "parts": [
+    "body-chibi2",
+    "face-anime2",
+    "hair-anime",
+    {
+     "p": "head-anime-cap",
+     "slots": {
+      "2": "cloth-indigo"
+     }
+    },
+    "outfit-jacket",
+    "gear-armband",
+    "gear-spear",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "cloth-indigo",
+    "2": "signal-red",
+    "3": "steel",
+    "4": "skin-light",
+    "5": "hair-red",
+    "6": "hair-brown"
+   }
+  },
+  {
+   "id": "fig-town-thief2",
+   "note": "第二个小偷",
+   "parts": [
+    "body-chibi2",
+    "face-anime2",
+    "hair-anime-long",
+    "outfit-scarf2",
+    "gear-knife",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "cloth-olive",
+    "2": "cloth-black",
+    "3": "steel",
+    "4": "skin-tan",
+    "5": "hair-black",
+    "6": "glow-amber"
+   }
+  },
+  {
+   "id": "fig-town-beggar",
+   "note": "乞丐",
+   "parts": [
+    "body-chibi2",
+    "face-anime2",
+    "hair-anime-long",
+    "gear-beard",
+    "outfit-longcoat",
+    "gear-bowl",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "cloth-olive",
+    "2": "leather",
+    "3": "wood",
+    "4": "skin-dark",
+    "5": "hair-white",
+    "6": "hair-brown"
+   }
+  },
+  {
+   "id": "fig-town-gambler",
+   "note": "赌徒",
+   "parts": [
+    "body-chibi2",
+    "face-anime2",
+    "hair-anime",
+    {
+     "p": "head-anime-cap",
+     "slots": {
+      "2": "cloth-wine"
+     }
+    },
+    "outfit-postcoat",
+    "gear-cards",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "cloth-black",
+    "3": "brass",
+    "4": "skin-light",
+    "5": "hair-black",
+    "6": "glow-amber"
+   }
+  },
+  {
+   "id": "fig-town-drunk",
+   "note": "醉汉",
+   "parts": [
+    "body-chibi2",
+    "face-anime2",
+    "hair-anime",
+    "outfit-jacket",
+    "gear-mug",
+    "gear-blush-drunk",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "leather",
+    "2": "cloth-white",
+    "3": "brass",
+    "4": "skin-tan",
+    "5": "hair-brown",
+    "6": "hair-brown"
+   }
+  },
+  {
+   "id": "fig-town-keeper",
+   "note": "庙祝",
+   "parts": [
+    "body-chibi2",
+    "face-anime2",
+    "hair-anime-bun",
+    "outfit-highcollar",
+    "outfit-longcoat",
+    "gear-pendant",
+    "gear-book",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "felt-cream",
+    "2": "cloth-wine",
+    "3": "brass",
+    "4": "skin-light",
+    "5": "hair-white",
+    "6": "hair-brown"
+   }
+  },
+  {
+   "id": "fig-town-farm-wife",
+   "note": "农妇",
+   "parts": [
+    "body-chibi2",
+    "face-anime2",
+    "hair-anime-bun",
+    "head-straw-hat",
+    "outfit-knit2",
+    "outfit-apron",
+    "gear-basket",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "cloth-teal",
+    "2": "felt-cream",
+    "3": "wood",
+    "4": "skin-tan",
+    "5": "hair-brown",
+    "6": "hair-brown"
+   }
+  },
+  {
+   "id": "fig-town-kid-a",
+   "note": "小孩甲",
+   "parts": [
+    {
+     "p": "body-chibi2",
+     "s": 0.8,
+     "at": [
+      0,
+      5.7,
+      0
+     ]
+    },
+    {
+     "p": "face-anime2",
+     "s": 0.8,
+     "at": [
+      0,
+      5.7,
+      0
+     ]
+    },
+    {
+     "p": "hair-anime-bun",
+     "s": 0.8,
+     "at": [
+      0,
+      5.7,
+      0
+     ]
+    },
+    {
+     "p": "outfit-knit2",
+     "s": 0.8,
+     "at": [
+      0,
+      5.7,
+      0
+     ]
+    },
+    {
+     "p": "outfit-legs2",
+     "s": 0.8,
+     "at": [
+      0,
+      5.7,
+      0
+     ]
+    }
+   ],
+   "slots": {
+    "1": "knit-rose",
+    "2": "cloth-white",
+    "3": "wood",
+    "4": "skin-light",
+    "5": "hair-red",
+    "6": "cloth-teal"
+   }
+  },
+  {
+   "id": "fig-town-kid-b",
+   "note": "小孩乙",
+   "parts": [
+    {
+     "p": "body-chibi2",
+     "s": 0.8,
+     "at": [
+      0,
+      5.7,
+      0
+     ]
+    },
+    {
+     "p": "face-anime2",
+     "s": 0.8,
+     "at": [
+      0,
+      5.7,
+      0
+     ]
+    },
+    {
+     "p": "hair-anime",
+     "s": 0.8,
+     "at": [
+      0,
+      5.7,
+      0
+     ]
+    },
+    {
+     "p": "outfit-scarf2",
+     "s": 0.8,
+     "at": [
+      0,
+      5.7,
+      0
+     ]
+    },
+    {
+     "p": "outfit-legs2",
+     "s": 0.8,
+     "at": [
+      0,
+      5.7,
+      0
+     ]
+    }
+   ],
+   "slots": {
+    "1": "cloth-teal",
+    "2": "knit-mustard",
+    "3": "wood",
+    "4": "skin-dark",
+    "5": "hair-black",
+    "6": "hair-brown"
+   }
+  },
+  {
+   "id": "fig-town-singer",
+   "note": "卖唱的",
+   "parts": [
+    "body-chibi2",
+    "face-anime2",
+    "hair-anime-long",
+    "outfit-highcollar",
+    "outfit-scarf2",
+    "gear-lute",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "knit-mustard",
+    "3": "wood",
+    "4": "skin-light",
+    "5": "hair-blonde",
+    "6": "cloth-teal"
+   }
+  },
+  {
+   "id": "fig-town-veteran",
+   "note": "老兵",
+   "parts": [
+    "body-chibi2",
+    "face-anime2",
+    "hair-anime",
+    "gear-eyepatch",
+    "gear-beard",
+    "outfit-jacket",
+    "outfit-pauldron",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "cloth-olive",
+    "2": "cloth-black",
+    "3": "steel",
+    "4": "skin-tan",
+    "5": "hair-white",
+    "6": "hair-brown"
+   }
+  },
+  {
+   "id": "fig-town-hawker",
+   "note": "货郎",
+   "parts": [
+    "body-chibi2",
+    "face-anime2",
+    "hair-anime",
+    "head-straw-hat",
+    "outfit-knit2",
+    "gear-pack",
+    "outfit-legs2"
+   ],
+   "slots": {
+    "1": "knit-mustard",
+    "2": "cloth-wine",
+    "3": "wood",
+    "4": "skin-tan",
+    "5": "hair-black",
+    "6": "hair-brown"
+   }
+  }
+ ]
 }
