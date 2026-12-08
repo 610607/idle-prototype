@@ -85,6 +85,7 @@ pub(crate) fn at_icon(at: Occasion) -> &'static str {
         Occasion::Defend => "surge",
         Occasion::District => "map",
         Occasion::Met => "tag-job-resident",
+        Occasion::Doubt => "tag-temper-stubborn",
     }
 }
 

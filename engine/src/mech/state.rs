@@ -59,8 +59,8 @@ pub struct Unlocks {
 /// 61: the old tutorial retired (#287): no map ending, no records, hint keys moved to `home`.
 /// 62: a squad can sweep a home tile's small map (`Errand::squad`, `Tile::skirmish`, #288).
 /// 63: potions carried into a small map (`Skirmish::potions`).
-/// 77: no candidates, talent, instructors or old faces (#453).
-pub const SAVE_VERSION: u32 = 77;
+/// 78: no candidates, talent, instructors or old faces (#453).
+pub const SAVE_VERSION: u32 = 78;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

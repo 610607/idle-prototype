@@ -134,6 +134,10 @@ pub struct GroupDef {
     /// 带的标签含定义的、组上的和这一趟里得到的（通缉、气头上）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub seek: Vec<Tag>,
+    /// 开局就认定的事（陈述，`claims.json` 的语法；主语、宾语里的人写这张图上的组号）：
+    /// 记进见闻，算“听说的”。可以和真的不一样（认定乞丐是王子）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub believes: Vec<super::vocab::Statement>,
     /// 开的店（`town.json` 的 `shops`）：小队挨着他能交易。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shop: Option<String>,
@@ -493,6 +497,16 @@ pub struct MetRow {
     pub meet: [Tag; 2],
     #[serde(rename = "do", default, skip_serializing_if = "Vec::is_empty")]
     pub then: Vec<MetStep>,
+}
+
+/// 反应表里场合“听到矛盾的说法”的一行（#462）：一个人对一件事已经有说法，又看见、听说了
+/// 不一样的；带 `who` 的人照 `keep` 办（`true` 不改）。按表里的先后挑第一条对得上的；没有一条
+/// 对得上就照常：改成新的，只是亲眼看见的不被听来的改掉。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct DoubtRow {
+    pub who: Tag,
+    #[serde(default)]
+    pub keep: bool,
 }
 
 /// “挨着”这一行做的一步。`who` 是甲（`a`）或乙（`b`）。
