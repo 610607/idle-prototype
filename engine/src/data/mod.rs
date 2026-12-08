@@ -57,15 +57,20 @@ pub enum TagFamily {
     Reaction,
     /// 归属类: where something comes from. It is never used up.
     Origin,
+    /// 族（#456）：别的标签的上级（`parent`），本身不挂在谁身上。条件、动词里写族，说的是族下
+    /// 任何一个（层数是族下合计）；反应表里写在族上的行展开到族下每个标签。
+    Group,
 }
 
 impl TagFamily {
-    /// Tag order: state tags, then reaction cards (both held on a fighter), then origin tags.
+    /// Tag order: state tags, then reaction cards (both held on a fighter), then origin tags,
+    /// then groups (so adding a group renumbers nothing).
     fn rank(self) -> u8 {
         match self {
             TagFamily::State => 0,
             TagFamily::Reaction => 1,
             TagFamily::Origin => 2,
+            TagFamily::Group => 3,
         }
     }
 }
@@ -92,11 +97,11 @@ impl TagDef {
     }
 }
 
-/// The tag ids in tag order, how many of them are state tags and how many are held on a fighter
-/// (state tags and reaction cards). Read from the embedded file on its own, since reading the rest
+/// The tag ids in tag order, how many of them are state tags, how many are held on a fighter
+/// (state tags and reaction cards) and how many are not groups. Read from the embedded file on its own, since reading the rest
 /// of the content already needs to turn tag ids into tags.
-fn tag_ids() -> &'static (Vec<String>, usize, usize) {
-    static IDS: OnceLock<(Vec<String>, usize, usize)> = OnceLock::new();
+fn tag_ids() -> &'static (Vec<String>, usize, usize, usize) {
+    static IDS: OnceLock<(Vec<String>, usize, usize, usize)> = OnceLock::new();
     IDS.get_or_init(|| {
         #[derive(Deserialize)]
         struct Line {
@@ -113,7 +118,13 @@ fn tag_ids() -> &'static (Vec<String>, usize, usize) {
         let count = |f: TagFamily| lines.iter().filter(|l| l.family == f).count();
         let states = count(TagFamily::State);
         let held = states + count(TagFamily::Reaction);
-        (lines.into_iter().map(|l| l.id).collect(), states, held)
+        let leaves = lines.len() - count(TagFamily::Group);
+        (
+            lines.into_iter().map(|l| l.id).collect(),
+            states,
+            held,
+            leaves,
+        )
     })
 }
 
@@ -179,9 +190,19 @@ impl<'de> Deserialize<'de> for RowId {
 }
 
 impl Tag {
-    /// Every tag of both families, in tag order.
+    /// Every tag except groups, in tag order.
     pub fn all() -> impl DoubleEndedIterator<Item = Tag> + ExactSizeIterator + Clone {
+        (0..tag_ids().3 as u16).map(Tag)
+    }
+
+    /// Every tag, groups included (they come last).
+    pub fn every() -> impl DoubleEndedIterator<Item = Tag> + ExactSizeIterator + Clone {
         (0..tag_ids().0.len() as u16).map(Tag)
+    }
+
+    /// Every group (族), in file order.
+    pub fn groups() -> impl DoubleEndedIterator<Item = Tag> + ExactSizeIterator + Clone {
+        (tag_ids().3 as u16..tag_ids().0.len() as u16).map(Tag)
     }
 
     /// Every state tag, in file order: the ones a fighter carries stacks of.
@@ -202,7 +223,7 @@ impl Tag {
 
     /// Every origin tag, in file order.
     pub fn origins() -> impl DoubleEndedIterator<Item = Tag> + ExactSizeIterator + Clone {
-        (tag_ids().2 as u16..tag_ids().0.len() as u16).map(Tag)
+        (tag_ids().2 as u16..tag_ids().3 as u16).map(Tag)
     }
 
     /// Every tag whose stacks are real stacks (not the shadow of a gauge, as the shield is).
@@ -239,14 +260,33 @@ impl Tag {
 
     #[inline]
     pub fn family(self) -> TagFamily {
-        let (_, states, held) = tag_ids();
+        let (_, states, held, leaves) = tag_ids();
         if self.idx() < *states {
             TagFamily::State
         } else if self.idx() < *held {
             TagFamily::Reaction
-        } else {
+        } else if self.idx() < *leaves {
             TagFamily::Origin
+        } else {
+            TagFamily::Group
         }
+    }
+
+    /// 一个族（[`TagFamily::Group`]）。
+    #[inline]
+    pub fn is_group(self) -> bool {
+        self.idx() >= tag_ids().3
+    }
+
+    /// 写在条件、动词里的这个标签说的是哪几个挂得上的标签：不是族就是它自己，是族就是族下
+    /// 每个挂得上的（状态、反应牌），按标签顺序。
+    pub fn held_in(self) -> impl Iterator<Item = Tag> + Clone {
+        let (lo, hi) = if self.is_group() {
+            (0, tag_ids().2 as u16)
+        } else {
+            (self.0, self.0 + 1)
+        };
+        (lo..hi).map(Tag).filter(move |t| t.under(self))
     }
 
     #[inline]
@@ -2280,6 +2320,8 @@ pub struct TagDef {
     pub family: TagFamily,
     #[serde(default)]
     pub name: String,
+    /// 图标（族可以不写）。
+    #[serde(default)]
     pub icon: String,
     /// The most stacks a fighter holds (state tags; an origin tag is not stacked on a fighter).
     #[serde(default)]
@@ -3289,6 +3331,23 @@ pub fn validate() -> Vec<String> {
             }
             at = c.tags[p.idx()].parent;
         }
+        // 上级只能是族；族不挂在谁身上，没有层数、留多久、数值和图标以外的东西。
+        if t.parent.is_some_and(|p| !p.is_group()) {
+            errs.push(format!(
+                "tags.json {}: parent {} is not a group",
+                t.id.id(),
+                t.parent.unwrap().id()
+            ));
+        }
+        if t.id.is_group() && (t.max != 0 || t.lasts.is_some() || t.of.is_some()) {
+            errs.push(format!(
+                "tags.json {}: a group is never held, it has no max, lasts or of",
+                t.id.id()
+            ));
+        }
+        if !t.id.is_group() && t.icon.is_empty() {
+            errs.push(format!("tags.json {}: no icon", t.id.id()));
+        }
     }
     errs.extend(counters::check(c));
     errs.extend(c.start.check(c));
@@ -3649,6 +3708,11 @@ pub fn validate() -> Vec<String> {
         }
         // 护盾这类标签只是一个数值的显示，挂层数挂不上（「壁垒」曾经这样写，什么也没发生）。
         for (t, _, _) in s.then.iter().filter_map(|o| o.tag_added()) {
+            if t.is_group() {
+                errs.push(format!(
+                    "{id}: {t:?} is a group, add stacks of one tag in it instead"
+                ));
+            }
             if let Some(g) = t.def().backed_by {
                 errs.push(format!(
                     "{id}: {t:?} only shows the {g:?} gauge, add the gauge (`q`) instead of stacks"

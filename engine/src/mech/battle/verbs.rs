@@ -568,7 +568,8 @@ fn set(b: &mut Battle, cx: &mut Cx, o: &Then) {
         }
         return;
     }
-    for tag in tags {
+    for tag in tags.iter().flat_map(|t| t.held_in()) {
+        let tag = &tag;
         let k = b.units[t].tags[tag.idx()];
         if k > *n {
             b.units[t].tags[tag.idx()] = *n;

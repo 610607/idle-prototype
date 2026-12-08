@@ -3461,6 +3461,7 @@ fn glossary_card(o: &mut String, x: &crate::client::glossary::Term) {
                 crate::data::TagFamily::State => "glossary.family.state.name",
                 crate::data::TagFamily::Reaction => "glossary.family.reaction.name",
                 crate::data::TagFamily::Origin => "glossary.family.origin.name",
+                crate::data::TagFamily::Group => "glossary.family.group.name",
             })
         })
         .map(|f| t!("cli.paren", x = f))

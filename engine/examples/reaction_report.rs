@@ -1,5 +1,5 @@
-//! 反应表覆盖报告（#404 第 3 步）：战斗里“同一目标身上”的行按标签查表后，每行落在哪几对标签上、
-//! 哪些标签对还没有行、哪些对上有好几行，写在族上的行展开到了哪些标签。
+//! 反应表覆盖报告（#404 第 3 步、#456）：战斗里“同一目标身上”的行按标签查表后，每行落在哪几对标签上、
+//! 每个族下有哪些标签、按族对看哪些标签对还没有行、哪些对上有好几行。
 //!
 //! `cargo run --profile fast --example reaction_report`
 
@@ -8,7 +8,7 @@ use idle_engine::mech::battle::Book;
 use std::collections::BTreeMap;
 
 fn name(k: u32) -> &'static str {
-    Tag::all().nth(k as usize).map_or("?", |t| t.id())
+    Tag::every().nth(k as usize).map_or("?", |t| t.id())
 }
 
 fn main() {
@@ -43,39 +43,57 @@ fn main() {
         println!("  {id}: {pairs}");
     }
 
-    // 族：有上级的标签。
-    let fams: Vec<Tag> = Tag::all().filter(|t| t.parent().is_some()).collect();
-    if fams.is_empty() {
-        println!("族：tags.json 里还没有写 parent 的标签");
-    } else {
-        println!("族：");
-        for t in fams {
-            println!(
-                "  {} 的上级是 {}",
-                t.id(),
-                t.parent().map_or("?", |p| p.id())
-            );
-        }
+    // 族：每个族下有哪些标签。
+    println!("族：");
+    for g in Tag::groups() {
+        let kids: Vec<&str> = Tag::all()
+            .filter(|t| t.parent() == Some(g))
+            .map(|t| t.id())
+            .collect();
+        println!("  {}（{}）: {}", g.id(), g.def().name, kids.join("、"));
+    }
+    let orphans: Vec<&str> = Tag::all()
+        .filter(|t| t.parent().is_none())
+        .map(|t| t.id())
+        .collect();
+    if !orphans.is_empty() {
+        println!("  没有族的：{}", orphans.join("、"));
     }
 
-    // 状态标签两两：甲落下、对象带着乙。
-    let states: Vec<Tag> = Tag::states().collect();
-    let mut missing = Vec::new();
-    for &a in &states {
-        for &b in &states {
-            if a != b && !on.contains_key(&(a.idx() as u32, Some(b.idx() as u32))) {
-                missing.push(format!("{}+{}", a.id(), b.id()));
+    // 按族对看覆盖：甲落下、对象带着乙（同一个标签不算一对）；乙写“任意”的行也算盖住。
+    // 只看挂得上的族（战斗身上的标签）。
+    let covered = |a: Tag, b: Tag| {
+        on.contains_key(&(a.idx() as u32, Some(b.idx() as u32)))
+            || on.contains_key(&(a.idx() as u32, None))
+    };
+    let held: Vec<Tag> = Tag::groups()
+        .filter(|g| g.held_in().next().is_some())
+        .collect();
+    println!("按族对的覆盖（甲落下、对象带着乙）：");
+    for &ga in &held {
+        for &gb in &held {
+            let mut pairs = 0;
+            let mut missing = Vec::new();
+            for a in ga.held_in() {
+                for b in gb.held_in().filter(|&b| b != a) {
+                    pairs += 1;
+                    if !covered(a, b) {
+                        missing.push(format!("{}+{}", a.id(), b.id()));
+                    }
+                }
+            }
+            println!(
+                "  {}×{}：{} 对，有行 {}，没行 {}",
+                ga.def().name,
+                gb.def().name,
+                pairs,
+                pairs - missing.len(),
+                missing.len()
+            );
+            for m in missing.chunks(8) {
+                println!("    {}", m.join("、"));
             }
         }
-    }
-    println!(
-        "状态标签两两（{} 种，{} 对）里没有行的：{} 对",
-        states.len(),
-        states.len() * states.len().saturating_sub(1),
-        missing.len()
-    );
-    for m in missing.chunks(8) {
-        println!("  {}", m.join("、"));
     }
 
     // 同一对上有好几行：一样具体的都会算，族的行让给具体的。

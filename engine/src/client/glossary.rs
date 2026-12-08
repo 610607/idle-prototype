@@ -281,6 +281,7 @@ pub(crate) fn family_id(f: TagFamily) -> &'static str {
         TagFamily::State => "state",
         TagFamily::Reaction => "reaction",
         TagFamily::Origin => "origin",
+        TagFamily::Group => "group",
     }
 }
 
@@ -973,7 +974,7 @@ fn tag_term(state: &GameState, tag: Tag) -> Term {
         lines: match family {
             TagFamily::State => own_lines(tag),
             TagFamily::Reaction => card_lines(state, tag),
-            TagFamily::Origin => vec![],
+            TagFamily::Origin | TagFamily::Group => vec![],
         },
         groups: groups(state, |r| mentions(r, tag)),
         row: None,
