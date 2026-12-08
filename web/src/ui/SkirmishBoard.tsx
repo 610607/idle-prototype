@@ -14,6 +14,7 @@ import { Diamond, EnemyPiece, Px } from './IsoPieces';
 import { clearRect, dev, fitZoom, stepZoom, useMapGestures, useMapPad, useMapZoom, zoomLevels } from './mapview';
 import { reducedMotion } from './Fx';
 import { emote } from './emotes';
+import { Floor, isoXY, occluders, ringDim, ringOf, townItems } from './townLayers';
 
 /** 墙比地面高多少（地图像素）。 */
 const WALL_RISE = 12;
@@ -125,10 +126,12 @@ export function SkirmishBoard({
     return [(x - y) * SX, (x + y) * SY];
   };
   // 画布：最左是左下角那一格，最右是右上角那一格；上面给墙和棋子留高
-  const left = -(sk.h - 1) * SX - SX - 6;
-  const right = (sk.w - 1) * SX + SX + 6;
-  const top = -SY - WALL_RISE - 40;
-  const bottom = (sk.w + sk.h - 2) * SY + SY + 18;
+  // 分层地图（#534）：外圈也算进画布
+  const B = sk.floor ? (sk.border ?? 0) : 0;
+  const left = -(sk.h - 1 + 2 * B) * SX - SX - 6;
+  const right = (sk.w - 1 + 2 * B) * SX + SX + 6;
+  const top = -2 * B * SY - SY - WALL_RISE - 40;
+  const bottom = (sk.w + sk.h - 2 + 2 * B) * SY + SY + 18;
   const vb = { x: left, y: top, w: right - left, h: bottom - top };
 
   const { zoom, setZoom, zoomRef, zoomTo } = useMapZoom(scrollRef, svgRef, undefined, false);
@@ -264,6 +267,17 @@ export function SkirmishBoard({
   /** 这一格在不在道具管的一片里：2 是正在选的落点那片，1 是扔在地上的，0 不在。 */
   const areaAt = (c: number) => (sk.ground[c] === 'wall' ? 0 : (areas ?? []).reduce((m, a) => (man(a.cell, c) <= a.n ? Math.max(m, a.aim ? 2 : 1) : m), 0));
   const [sx, sy] = at !== null ? iso(at) : [0, 0];
+  // 分层地图：小队站的那间房（没进门时是点中的人在的那间）前墙画矮的
+  const layered = !!sk.floor;
+  const lowRoom = sk.room ? ((at !== null ? sk.room[at] : selected != null ? sk.room[selected] : 0) ?? 0) : 0;
+  const items = layered ? townItems(sk, lowRoom) : [];
+  const xy = (c: number): [number, number] => [c % sk.w, Math.floor(c / sk.w)];
+  const pieceCells = layered ? [...sk.groups.filter((g) => g.alive).map((g) => xy(g.cell)), ...(at !== null ? [xy(at)] : []), ...fallen.map((f) => xy(f.cell))] : [];
+  const front = layered ? occluders(items, pieceCells) : [];
+  const ring: [number, number, number][] = [];
+  for (let y = -B; y < sk.h + B; y++) for (let x = -B; x < sk.w + B; x++) if (ringOf(sk, x, y)) ring.push([x, y, ringOf(sk, x, y)]);
+  ring.sort((a, b) => a[0] + a[1] - (b[0] + b[1]) || a[0] - b[0]);
+  const wild = layered ? slab({ base: 'slab-wild' }) : null;
   const glide = reducedMotion() ? undefined : `transform ${STEP_MS}ms linear`;
   return (
     <div className="board-frame">
@@ -278,6 +292,16 @@ export function SkirmishBoard({
             role="img"
             aria-label={t('errands.map.board')}
           >
+            {ring.map(([x, y, r]) => {
+              const [cx, cy] = isoXY(x, y);
+              const s = slab({ base: 'slab-wild', dim: 1 - ringDim(r) });
+              return (
+                <g key={`r${x},${y}`}>
+                  {s ? <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} /> : null}
+                  <Floor id="floor-grass" x={x} y={y} dim={ringDim(r)} />
+                </g>
+              );
+            })}
             {order.map((c) => {
               const g = sk.ground[c];
               const [cx, cy] = iso(c);
@@ -291,9 +315,16 @@ export function SkirmishBoard({
               // 地形（积水、毒雾、废墟）叠在格子上，和格子同尺寸、同锚点。
               const ter = sk.terrain?.[c];
               const ov = ter ? slab({ base: 'ov-' + ter }) : null;
+              const fl = sk.floor?.[c];
               return (
                 <g key={c}>
-                  {s ? (
+                  {fl && !wall ? (
+                    <>
+                      {wild ? <Px url={wild.url} x={cx + wild.dx} y={cy + wild.dy} w={wild.w} h={wild.h} /> : null}
+                      <Floor id={fl} x={c % sk.w} y={Math.floor(c / sk.w)} />
+                      {watched(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--danger" opacity={0.35} /> : sk.lit?.[c] ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--hazard-lit" opacity={0.2} /> : null}
+                    </>
+                  ) : s ? (
                     wall ? (
                       <>
                         <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} />
@@ -321,6 +352,10 @@ export function SkirmishBoard({
                 </g>
               );
             })}
+            {/* 分层地图：格子边上的墙、挂件、家具、外圈的景，从后往前 */}
+            {items.map((it) => (
+              <g key={it.key}>{it.node}</g>
+            ))}
             {/* 各组一枚棋子，单独一层（不被墙压住），换格时和小队一样滑过去；按组的下标排，不跟着换先后 */}
             {sk.groups.map((x, k) => {
               const foe = x.foes[0];
@@ -351,6 +386,14 @@ export function SkirmishBoard({
                 <g className={fx?.some((f) => f.kind === 'burst' && f.cell === at) ? 'sk-shake' : undefined}>
                   <EnemyPiece icon="squad" bust={classBust(leader.class, true)} cx={0} cy={0} />
                 </g>
+              </g>
+            ) : null}
+            {/* 站在墙、家具身后的人：把前面那些再画一遍压回去 */}
+            {front.length ? (
+              <g className="sk-occlude" pointerEvents="none">
+                {front.map((it) => (
+                  <g key={it.key}>{it.node}</g>
+                ))}
               </g>
             ) : null}
             {/* 路线的点：从脚下一格一格连过去，停下开打的那格之后不画 */}
