@@ -151,7 +151,8 @@ function cellLabel(sk: SkirmishView, c: number): string {
 // 小地图的消息记录：每一趟一份，按局面前后的变化写（走到哪、打了谁、谁掉了多少血、谁喝了血瓶）。
 // 只是把引擎给的局面翻成一行一行的话，不存档；刷新页面后从空的开始。
 /** `minor`：走到哪、原地待机这类每回合都有的事，不上操作条。 */
-type LogLine = { key: string; text: string; tone?: 'good' | 'bad'; fight?: number; step?: number; chat?: boolean; minor?: boolean };
+/** `big`：镇上改了谁的标签、有人被押走这类事（按住待机时遇上就停）。 */
+type LogLine = { key: string; text: string; tone?: 'good' | 'bad'; fight?: number; step?: number; chat?: boolean; minor?: boolean; big?: boolean };
 const logs = new Map<string, LogLine[]>();
 let cacheOwner: unknown = null;
 const LOG_KEEP = 40;
@@ -221,7 +222,9 @@ function diffLog(prev: SkirmishView | null, next: SkirmishView, potion: string):
     out.push({ key: 'w', text: t('errands.sk.log.walk', { step, at: cellLabel(next, next.at) }), minor: true });
   const f = next.last_fight;
   if (f && (!prev?.last_fight || prev.last_fight.step !== f.step)) {
-    out.push({ key: 'f', text: t(f.won ? 'errands.sk.log.won' : 'errands.sk.log.lost', { step: f.step, at: f.label, n: f.groups }), tone: f.won ? 'good' : 'bad', fight: f.step });
+    // 一趟路上打了不止一仗时只记得最后一仗：按前后少了几组写，免得和顶上的“剩几队”对不上
+    const killed = prev ? next.groups.filter((g, k) => g.foe && !g.alive && prev.groups[k]?.alive).length : 0;
+    out.push({ key: 'f', text: t(f.won ? 'errands.sk.log.won' : 'errands.sk.log.lost', { step: f.step, at: f.label, n: Math.max(f.groups, killed) }), tone: f.won ? 'good' : 'bad', fight: f.step });
   }
   // 用掉的道具：投掷的算一回合，对人用的不算。
   const used = prev ? (prev.kit ?? []).filter((k) => (next.kit?.find((x) => x.id === k.id)?.n ?? 0) < k.n) : [];
@@ -235,7 +238,7 @@ function diffLog(prev: SkirmishView | null, next: SkirmishView, potion: string):
   // 镇上的事：新添的每一件写一行。
   if (prev)
     (next.chatter ?? []).slice(prev.chatter?.length ?? 0).forEach((c, k) => {
-      out.push({ key: 'c' + k, text: t('errands.sk.log.chat', { step: c.step, text: c.text }), step: c.step, chat: true });
+      out.push({ key: 'c' + k, text: t('errands.sk.log.chat', { step: c.step, text: c.text }), step: c.step, chat: true, big: !!(c.changes?.length || c.left?.length) });
     });
   // 敌人互打：新添的每一仗写一行（谁和谁、谁赢了）。
   if (prev)
@@ -312,6 +315,8 @@ const KEY_STEP: Record<string, [number, number]> = {
 };
 /** 气泡冒出来要多久（和 style.css 的 sk-pop 一致）。 */
 const POP_MS = 240;
+/** 走到开打的那一格后停多久再往下（毫秒），让人看清开打。 */
+const CLASH_MS = 1000;
 /** 开打、扔东西的演出留多久（毫秒）。 */
 const FX_MS = 1100;
 
@@ -489,6 +494,12 @@ export function SkirmishScreen() {
     setBoardFx((xs) => [...xs, { ...f, key }]);
     window.setTimeout(() => setBoardFx((xs) => xs.filter((x) => x.key !== key)), FX_MS);
   };
+  /** 在一格上飘一句短话（够不着、走不过去）。 */
+  const flash = (cell: number, text: string) => {
+    const id = ++floatId.current;
+    setFloats((fs) => [...fs, { id, cell, text, tone: 'bad' }]);
+    window.setTimeout(() => setFloats((fs) => fs.filter((f) => f.id !== id)), FLOAT_MS);
+  };
   // 一回合的连锁气泡正在一件件冒时点了地图：一下全冒出来（记着是哪一回合）。
   const [fxDone, setFxDone] = useState(-1);
   // 这一回合的连锁气泡还在一件件冒（第几回合；冒完是 -1）：这时点地图只是让它们一下冒完，不走路。
@@ -586,7 +597,7 @@ export function SkirmishScreen() {
     if (!walking) return;
     const last = walking.k >= walking.path.length - 1;
     const atFight = walking.fightAt === walking.k;
-    const wait = atFight && !walking.clash ? STEP_MS : atFight ? 600 : STEP_MS;
+    const wait = atFight && !walking.clash ? STEP_MS * 2 : atFight ? CLASH_MS : STEP_MS;
     const id = window.setTimeout(() => {
       if (atFight && !walking.clash) {
         setWalking({ ...walking, clash: true });
@@ -642,7 +653,7 @@ export function SkirmishScreen() {
   useEffect(() => {
     if (!holding || walking || overlay || !live || !on || looking || view.phase !== 'active') return;
     const l = logOf(on.id + (on.sweep ?? ''));
-    if (l.some((x) => (x.step ?? 0) > holding.step && !x.minor && !x.chat)) return void setHolding(null);
+    if (l.some((x) => (x.step ?? 0) > holding.step && !x.minor && (!x.chat || x.big))) return void setHolding(null);
     const id = window.setTimeout(() => moves.current?.wait(), 300);
     return () => window.clearTimeout(id);
   });
@@ -726,7 +737,7 @@ export function SkirmishScreen() {
       return;
     }
     if (aimKit) {
-      if (!inReach(c)) return;
+      if (!inReach(c)) return void flash(c, t('errands.sk.too_far'));
       const from = sk.at;
       if (!run({ cmd: 'mission_use', item: aimKit.id, cell: c })) return;
       setAim(null);
@@ -1248,9 +1259,10 @@ export function SkirmishScreen() {
   } else {
     // 消息记录：操作条上写最近一条，“+”打开整页记录（能回看每一仗）。
     const chats = lines.filter((l) => l.chat).length;
-    const shown = logTab === 'all' ? lines : lines.filter((l) => !!l.chat === (logTab === 'town'));
-    // 操作条上写最近一件有内容的事（走路、待机不算）。
-    const last = [...lines].reverse().find((l) => !l.chat && !l.minor);
+    // “小队”页不写走路、待机（太多），“全部”页照写。
+    const shown = logTab === 'all' ? lines : lines.filter((l) => !!l.chat === (logTab === 'town') && !(logTab === 'squad' && l.minor));
+    // 操作条上写最近一件有内容的事（走路、待机不算；镇上的事也算）。
+    const last = [...lines].reverse().find((l) => !l.minor);
     const movers = entered && sk.groups.some((g) => g.alive && g.act);
     const foes = entered && sk.groups.some((g) => g.alive && g.foe);
     bar = {
@@ -1274,7 +1286,7 @@ export function SkirmishScreen() {
       <div className="stack" style={{ gap: 8 }}>
         {chats ? (
           <Tabs
-            row="op-tabs"
+            row="op-tabs sk-logtabs"
             current={logTab}
             onPick={setLogTab}
             items={[

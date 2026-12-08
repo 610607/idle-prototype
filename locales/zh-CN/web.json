@@ -983,6 +983,7 @@
   "errands.sk.log_tab.town": "镇上",
   "errands.sk.wait_hold": "待机（按住连续）",
   "errands.sk.look_there": "看那边",
+  "errands.sk.too_far": "太远",
   "errands.sk.result_sep": "；",
   "errands.sk.float_gain": "+{name}",
   "errands.sk.float_lose": "−{name}",

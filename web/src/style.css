@@ -2312,3 +2312,6 @@ button.sk-member:hover { background: var(--panel-2); }
 .actionbar.sk-result.bad .bar-title { color: var(--bad-ink, #ff8f7f); }
 @media (prefers-reduced-motion: reduce) { .sk-ring, .sk-fall, .sk-shake, .sk-throw, .sk-arc { animation: none; } .sk-fall, .sk-throw { display: none; } }
 .sk-edge svg { pointer-events: none; }
+/* 消息记录的三个页签排成一行矮的（#512：竖着排时把记录挤没了） */
+.op-tabs.sk-logtabs { grid-auto-flow: column; grid-auto-columns: 1fr; position: static; padding: 0 0 4px; }
+.op-tabs.sk-logtabs .tab { flex-direction: row; gap: 4px; min-height: 34px; }
