@@ -1300,7 +1300,6 @@ export function SkirmishScreen() {
     const shown = logTab === 'all' ? lines : lines.filter((l) => !!l.chat === (logTab === 'town') && !(logTab === 'squad' && l.minor));
     // 操作条上写最近一件有内容的事（走路、待机不算；镇上的事也算）。
     const last = [...lines].reverse().find((l) => !l.minor);
-    const movers = entered && sk.groups.some((g) => g.alive && g.act);
     const foes = entered && sk.groups.some((g) => g.alive && g.foe);
     bar = {
       title: last ? (
@@ -1311,9 +1310,8 @@ export function SkirmishScreen() {
         t('errands.sk.idle_enter')
       ),
       sub: last ? (entered ? (hintSeen('idle') ? undefined : t('errands.sk.idle')) : t('errands.sk.idle_enter')) : undefined,
-      go: watchGo ?? (movers ? (
-        <PrimaryKey onClick={wait}>{t('errands.sk.wait')}</PrimaryKey>
-      ) : foes ? (
+      // 待机只放地图右上角那个常驻键：这里再放一个，点了人以后同一个位置变成“说话”，容易点错
+      go: watchGo ?? (foes ? (
         <PrimaryKey onClick={() => setAuto(true)}>{t('errands.map.auto')}</PrimaryKey>
       ) : undefined),
       tone: last?.tone === 'bad' ? 'warn' : 'good',
