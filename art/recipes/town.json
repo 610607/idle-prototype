@@ -3766,6 +3766,630 @@
    "slots": {
     "1": "knit-mustard"
    }
+  },
+  {
+   "id": "floor-water",
+   "parts": [
+    "base-floor-water"
+   ],
+   "slots": {
+    "1": "water"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "floor-water-f2",
+   "parts": [
+    "base-floor-water-f2"
+   ],
+   "slots": {
+    "1": "water"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "floor-water-2",
+   "parts": [
+    "base-floor-water-2"
+   ],
+   "slots": {
+    "1": "water"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "floor-water-2-f2",
+   "parts": [
+    "base-floor-water-2-f2"
+   ],
+   "slots": {
+    "1": "water"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "floor-water-3",
+   "parts": [
+    "base-floor-water-3"
+   ],
+   "slots": {
+    "1": "water"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "floor-water-3-f2",
+   "parts": [
+    "base-floor-water-3-f2"
+   ],
+   "slots": {
+    "1": "water"
+   },
+   "outline": "none",
+   "edge": "flat"
+  },
+  {
+   "id": "fringe-bank-n",
+   "parts": [
+    "base-fringe-bank-n"
+   ],
+   "slots": {
+    "1": "earth",
+    "2": "meadow"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-bank-n-2",
+   "parts": [
+    "base-fringe-bank-n-2"
+   ],
+   "slots": {
+    "1": "earth",
+    "2": "meadow"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-bank-s",
+   "parts": [
+    "base-fringe-bank-s"
+   ],
+   "slots": {
+    "1": "earth",
+    "2": "meadow"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-bank-s-2",
+   "parts": [
+    "base-fringe-bank-s-2"
+   ],
+   "slots": {
+    "1": "earth",
+    "2": "meadow"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-bank-w",
+   "parts": [
+    "base-fringe-bank-w"
+   ],
+   "slots": {
+    "1": "earth",
+    "2": "meadow"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-bank-w-2",
+   "parts": [
+    "base-fringe-bank-w-2"
+   ],
+   "slots": {
+    "1": "earth",
+    "2": "meadow"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-bank-e",
+   "parts": [
+    "base-fringe-bank-e"
+   ],
+   "slots": {
+    "1": "earth",
+    "2": "meadow"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-bank-e-2",
+   "parts": [
+    "base-fringe-bank-e-2"
+   ],
+   "slots": {
+    "1": "earth",
+    "2": "meadow"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-bank-nw",
+   "parts": [
+    "base-fringe-bank-nw"
+   ],
+   "slots": {
+    "1": "earth",
+    "2": "meadow"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-bank-ne",
+   "parts": [
+    "base-fringe-bank-ne"
+   ],
+   "slots": {
+    "1": "earth",
+    "2": "meadow"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-bank-sw",
+   "parts": [
+    "base-fringe-bank-sw"
+   ],
+   "slots": {
+    "1": "earth",
+    "2": "meadow"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "fringe-bank-se",
+   "parts": [
+    "base-fringe-bank-se"
+   ],
+   "slots": {
+    "1": "earth",
+    "2": "meadow"
+   },
+   "outline": "none"
+  },
+  {
+   "id": "mount-torch-n-f2",
+   "parts": [
+    "body-torch-n-f2"
+   ],
+   "slots": {
+    "1": "steel"
+   }
+  },
+  {
+   "id": "mount-torch-w-f2",
+   "parts": [
+    "body-torch-w-f2"
+   ],
+   "slots": {
+    "1": "steel"
+   }
+  },
+  {
+   "id": "prop-forge-n-f2",
+   "parts": [
+    "body-forge-f2"
+   ],
+   "slots": {
+    "1": "brick",
+    "3": "leather"
+   }
+  },
+  {
+   "id": "prop-forge-w-f2",
+   "parts": [
+    {
+     "p": "body-forge-f2",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "brick",
+    "3": "leather"
+   }
+  },
+  {
+   "id": "prop-forge-s-f2",
+   "parts": [
+    {
+     "p": "body-forge-f2",
+     "yaw": 180
+    }
+   ],
+   "slots": {
+    "1": "brick",
+    "3": "leather"
+   }
+  },
+  {
+   "id": "prop-forge-e-f2",
+   "parts": [
+    {
+     "p": "body-forge-f2",
+     "yaw": 270
+    }
+   ],
+   "slots": {
+    "1": "brick",
+    "3": "leather"
+   }
+  },
+  {
+   "id": "prop-lamp-f2",
+   "parts": [
+    "body-lamp-f2"
+   ],
+   "slots": {
+    "1": "steel",
+    "2": "glow-amber"
+   }
+  },
+  {
+   "id": "prop-tree-f2",
+   "parts": [
+    {
+     "p": "body-tree-f2",
+     "s": 1.7,
+     "at": [
+      0,
+      2.1,
+      0
+     ]
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "meadow"
+   },
+   "size": [
+    74,
+    110
+   ],
+   "offset": -22.53125
+  },
+  {
+   "id": "prop-pine-f2",
+   "parts": [
+    {
+     "p": "body-pine-f2",
+     "s": 1.7,
+     "at": [
+      0,
+      2.1,
+      0
+     ]
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "meadow"
+   },
+   "size": [
+    74,
+    110
+   ],
+   "offset": -22.53125
+  },
+  {
+   "id": "prop-bush-f2",
+   "parts": [
+    {
+     "p": "body-bush-f2",
+     "s": 1.35,
+     "at": [
+      0,
+      1.05,
+      0
+     ]
+    }
+   ],
+   "slots": {
+    "1": "meadow",
+    "2": "signal-red"
+   }
+  },
+  {
+   "id": "prop-oak-f2",
+   "parts": [
+    "body-oak-f2"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "meadow"
+   },
+   "size": [
+    138,
+    132
+   ],
+   "offset": -31.125
+  },
+  {
+   "id": "prop-candlestand-f2",
+   "parts": [
+    "body-candlestand-f2"
+   ],
+   "slots": {
+    "1": "steel",
+    "2": "cloth-white"
+   }
+  },
+  {
+   "id": "prop-fireplace-n-f2",
+   "parts": [
+    "body-fireplace-f2"
+   ],
+   "slots": {
+    "1": "stone",
+    "2": "glow-amber",
+    "3": "wood"
+   }
+  },
+  {
+   "id": "prop-fireplace-w-f2",
+   "parts": [
+    {
+     "p": "body-fireplace-f2",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "stone",
+    "2": "glow-amber",
+    "3": "wood"
+   }
+  },
+  {
+   "id": "prop-fireplace-s-f2",
+   "parts": [
+    {
+     "p": "body-fireplace-f2",
+     "yaw": 180
+    }
+   ],
+   "slots": {
+    "1": "stone",
+    "2": "glow-amber",
+    "3": "wood"
+   }
+  },
+  {
+   "id": "prop-fireplace-e-f2",
+   "parts": [
+    {
+     "p": "body-fireplace-f2",
+     "yaw": 270
+    }
+   ],
+   "slots": {
+    "1": "stone",
+    "2": "glow-amber",
+    "3": "wood"
+   }
+  },
+  {
+   "id": "prop-clothesline-f2",
+   "parts": [
+    "body-clothesline-f2"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "cloth-teal",
+    "3": "knit-rose"
+   },
+   "size": [
+    138,
+    100
+   ],
+   "offset": -18.625
+  },
+  {
+   "id": "prop-clothesline-y-f2",
+   "parts": [
+    {
+     "p": "body-clothesline-f2",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "cloth-teal",
+    "3": "knit-rose"
+   },
+   "size": [
+    138,
+    100
+   ],
+   "offset": -18.625
+  },
+  {
+   "id": "prop-bunting-f2",
+   "parts": [
+    "body-bunting-f2"
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "signal-red",
+    "3": "knit-mustard"
+   },
+   "size": [
+    138,
+    116
+   ],
+   "offset": -24.875
+  },
+  {
+   "id": "prop-bunting-y-f2",
+   "parts": [
+    {
+     "p": "body-bunting-f2",
+     "yaw": 90
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "signal-red",
+    "3": "knit-mustard"
+   },
+   "size": [
+    138,
+    116
+   ],
+   "offset": -24.875
+  },
+  {
+   "id": "prop-tree-2-f2",
+   "parts": [
+    {
+     "p": "body-tree-2-f2",
+     "s": 1.7,
+     "at": [
+      0,
+      2.1,
+      0
+     ]
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "meadow"
+   },
+   "size": [
+    74,
+    110
+   ],
+   "offset": -22.53125
+  },
+  {
+   "id": "prop-tree-3-f2",
+   "parts": [
+    {
+     "p": "body-tree-3-f2",
+     "s": 1.7,
+     "at": [
+      0,
+      2.1,
+      0
+     ]
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "meadow"
+   },
+   "size": [
+    74,
+    110
+   ],
+   "offset": -22.53125
+  },
+  {
+   "id": "prop-tree-bloom-f2",
+   "parts": [
+    {
+     "p": "body-tree-bloom-f2",
+     "s": 1.7,
+     "at": [
+      0,
+      2.1,
+      0
+     ]
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "meadow",
+    "3": "knit-rose"
+   },
+   "size": [
+    74,
+    110
+   ],
+   "offset": -22.53125
+  },
+  {
+   "id": "prop-pine-2-f2",
+   "parts": [
+    {
+     "p": "body-pine-2-f2",
+     "s": 1.7,
+     "at": [
+      0,
+      2.1,
+      0
+     ]
+    }
+   ],
+   "slots": {
+    "1": "wood",
+    "2": "meadow"
+   },
+   "size": [
+    74,
+    110
+   ],
+   "offset": -22.53125
+  },
+  {
+   "id": "fx-smoke-1",
+   "parts": [
+    "fx-smoke-1"
+   ],
+   "slots": {
+    "1": "cloth-white"
+   },
+   "outline": "none",
+   "offset": -20.1875
+  },
+  {
+   "id": "fx-smoke-2",
+   "parts": [
+    "fx-smoke-2"
+   ],
+   "slots": {
+    "1": "cloth-white"
+   },
+   "outline": "none",
+   "offset": -20.1875
+  },
+  {
+   "id": "fx-smoke-3",
+   "parts": [
+    "fx-smoke-3"
+   ],
+   "slots": {
+    "1": "cloth-white"
+   },
+   "outline": "none",
+   "offset": -20.1875
+  },
+  {
+   "id": "fx-smoke-4",
+   "parts": [
+    "fx-smoke-4"
+   ],
+   "slots": {
+    "1": "cloth-white"
+   },
+   "outline": "none",
+   "offset": -20.1875
   }
  ]
 }
