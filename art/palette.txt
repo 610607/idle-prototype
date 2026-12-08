@@ -52,3 +52,9 @@ knit-mustard #2e1c10 #6a4418 #a8782a #d8a84a #f4d88a
 knit-rose    #2e1018 #6a2a36 #a85060 #d88088 #f6b8b0
 knit-sage    #142018 #2e4a38 #4e7a5a #7eaa80 #b8d8a8
 felt-cream   #3a2a22 #7a5e4a #b89a80 #e2cab0 #fbeedc
+# 小镇（#527，暗部偏暖）
+meadow       #263018 #44562a #6a823c #8fa852 #c6d88c
+cobble-warm  #2a2226 #564848 #88766c #b8a694 #e6d8c0
+earth        #2e1c14 #5e3a22 #946234 #c48e52 #ecc488
+plaster-warm #3a2a26 #7a5e50 #b89a84 #e4ccb0 #fbeedc
+water        #14283a #1e4a66 #3a7e96 #74b8c0 #d0f0e8 shiny

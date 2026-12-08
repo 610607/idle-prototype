@@ -1126,6 +1126,31 @@ pub fn render(recipe: &Value, parts: &Parts, ramps: &Ramps) -> Result<Vec<Option
             }
         }
     }
+    // edge: "flat"：贴着空白的那一圈取里面那格的色级（法线在边上会歪，按格拼的地板拼起来会出一圈暗线）。
+    if recipe.get("edge").and_then(Value::as_str) == Some("flat") {
+        let snap = out.clone();
+        let get = |i: isize, j: isize| -> Option<&Px> {
+            if i < 0 || j < 0 || i >= n_w as isize || j >= m_h as isize {
+                None
+            } else {
+                snap[j as usize * n_w + i as usize].as_ref()
+            }
+        };
+        for j in 0..m_h as isize {
+            for i in 0..n_w as isize {
+                let Some(p) = get(i, j) else { continue };
+                for (di, dj) in NB {
+                    if get(i + di, j + dj).is_some() {
+                        continue;
+                    }
+                    if let Some(q) = get(i - di, j - dj).filter(|q| q.ramp == p.ramp) {
+                        out[j as usize * n_w + i as usize].as_mut().unwrap().tone = q.tone;
+                        break;
+                    }
+                }
+            }
+        }
+    }
     // 外轮廓：墨线；挨着自发光的地方用发光色的暗级，像光晕。
     let ink_name = recipe.get("ink").and_then(Value::as_str).unwrap_or("ink");
     let ink = ramps
