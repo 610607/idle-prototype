@@ -44,5 +44,15 @@
     { "part": "night", "who": "traveler", "go": "tavern" },
     { "part": "night", "who": "merchant", "go": "home" },
     { "part": "night", "who": "resident", "go": "home" }
+  ],
+  "purse": [
+    { "who": "merchant", "coin": 10, "goods": 8 },
+    { "who": "barkeep", "coin": 10, "goods": 10 },
+    { "who": "smith", "coin": 8, "goods": 4 },
+    { "who": "farmer", "coin": 4, "goods": 6 },
+    { "who": "watchman", "coin": 6 },
+    { "who": "thief", "coin": 2 },
+    { "who": "traveler", "coin": 6 },
+    { "who": "town", "coin": 4 }
   ]
 }

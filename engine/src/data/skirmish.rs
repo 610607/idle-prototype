@@ -693,6 +693,20 @@ pub struct TownFile {
     /// 日程：哪一段、带哪个标签的人、去哪种地点。按先后取第一行对得上的。
     #[serde(default)]
     pub routines: Vec<Routine>,
+    /// 镇上的人手里的钱和货：按先后取第一行对得上的（看人带的固定标签）。每天开头补到这个数。
+    /// 没有一行对得上的人没有钱袋。
+    #[serde(default)]
+    pub purse: Vec<PurseDef>,
+}
+
+/// 带 `who` 的人一天开头有多少钱、多少货（货是做买卖的人卖的东西；起始没有货的人拿到货就用掉）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PurseDef {
+    pub who: Tag,
+    #[serde(default)]
+    pub coin: i32,
+    #[serde(default)]
+    pub goods: i32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -754,6 +768,15 @@ pub struct MingleDef {
     pub a_back: u32,
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub b_back: u32,
+    /// 付给另一边多少钱、交给另一边多少货（手里不够就给剩下的）。
+    #[serde(default, skip_serializing_if = "is_zero_i32")]
+    pub a_pays: i32,
+    #[serde(default, skip_serializing_if = "is_zero_i32")]
+    pub b_pays: i32,
+    #[serde(default, skip_serializing_if = "is_zero_i32")]
+    pub a_hands: i32,
+    #[serde(default, skip_serializing_if = "is_zero_i32")]
+    pub b_hands: i32,
     /// 另外要满足的条件、冷却（见 [`MetRow`]）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub when: Vec<MetIf>,
@@ -896,6 +919,10 @@ pub enum MetStep {
         #[serde(rename = "for", default, skip_serializing_if = "is_zero_u32")]
         lasts: u32,
     },
+    /// 付给另一边 `n` 钱（手里不够就给剩下的；被偷、被罚也写成这个）。
+    Pay { who: MetWho, n: i32 },
+    /// 交给另一边 `n` 件货（另一边不做买卖就当场用掉）。
+    Hand { who: MetWho, n: i32 },
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -922,6 +949,10 @@ impl MetRow {
             b_for: 0,
             a_back: 0,
             b_back: 0,
+            a_pays: 0,
+            b_pays: 0,
+            a_hands: 0,
+            b_hands: 0,
             when: self.when.clone(),
             cd: self.cd,
             seen: self.seen.clone(),
@@ -966,6 +997,10 @@ impl MetRow {
                     m.b_leaves = true;
                     m.b_back = *lasts;
                 }
+                MetStep::Pay { who: MetWho::A, n } => m.a_pays += n,
+                MetStep::Pay { who: MetWho::B, n } => m.b_pays += n,
+                MetStep::Hand { who: MetWho::A, n } => m.a_hands += n,
+                MetStep::Hand { who: MetWho::B, n } => m.b_hands += n,
             }
         }
         m

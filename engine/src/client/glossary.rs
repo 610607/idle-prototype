@@ -212,6 +212,8 @@ fn met_effects(m: &crate::data::skirmish::MetRow) -> Vec<String> {
             MetStep::Leave { who: w, lasts } => {
                 t!("glossary.do.met_leave_for", who = who(w), n = *lasts)
             }
+            MetStep::Pay { who: w, n } => t!("glossary.do.met_pay", who = who(w), n = *n),
+            MetStep::Hand { who: w, n } => t!("glossary.do.met_hand", who = who(w), n = *n),
         })
         .collect()
 }
@@ -929,7 +931,7 @@ pub(crate) fn mentions(r: &ReactionDef, tag: Tag) -> bool {
             m.meet.contains(&tag)
                 || m.then.iter().any(|s| match s {
                     MetStep::Gain { tags, .. } | MetStep::Lose { tags, .. } => tags.contains(&tag),
-                    MetStep::Leave { .. } => false,
+                    MetStep::Leave { .. } | MetStep::Pay { .. } | MetStep::Hand { .. } => false,
                 })
         }
         ReactionRow::Doubt(d) => d.who == tag,

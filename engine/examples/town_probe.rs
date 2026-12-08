@@ -129,6 +129,10 @@ fn main() {
                 && m.a_loses.is_empty()
                 && m.b_loses.is_empty()
                 && !m.a_leaves
+                && m.a_pays == 0
+                && m.b_pays == 0
+                && m.a_hands == 0
+                && m.b_hands == 0
                 && !m.b_leaves
         })
         .count();
