@@ -60,6 +60,7 @@ fn tiled(base: &SkirmishDef, n: usize) -> SkirmishDef {
         name: base.name.clone(),
         respawn_secs: 0,
         build: false,
+        places: Vec::new(),
         rows,
         groups,
     }

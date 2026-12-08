@@ -2981,6 +2981,33 @@ pub fn validate() -> Vec<String> {
     for s in &c.skirmishes {
         errs.extend(s.check_with(|id| c.enemies.contains_key(id), |g| c.terrain(g).is_some()));
     }
+    for r in &c.town.routines {
+        if let Some(part) = &r.part {
+            if !c.town.parts.iter().any(|p| &p.id == part) {
+                errs.push(format!("town.json routines: no day part {part}"));
+            }
+        }
+    }
+    if c.town.parts.windows(2).any(|w| w[0].from >= w[1].from)
+        || c.town.parts.last().is_some_and(|p| p.from >= c.town.day)
+    {
+        errs.push("town.json parts: must start in order, inside the day".into());
+    }
+    for s in &c.skirmishes {
+        let g = s.grid();
+        for (k, grp) in s.groups.iter().enumerate() {
+            if let Some([x, y]) = grp.home {
+                if !s.places.iter().any(|p| p.holds(x, y)) {
+                    errs.push(format!("{}: group {k}: home is in no place", s.id));
+                }
+            }
+        }
+        for p in &s.places {
+            if g.idx(p.at[0], p.at[1]).is_none() || g.idx(p.to[0], p.to[1]).is_none() {
+                errs.push(format!("{}: place {:?} off the map", s.id, p.tag));
+            }
+        }
+    }
     for m in skirmish::Motive::ALL {
         let n = c.motives.iter().filter(|&&x| x == m).count();
         if n != 1 {

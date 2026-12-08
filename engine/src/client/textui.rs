@@ -1365,6 +1365,28 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
     let Some(map) = sk.def() else { return };
     let g = map.grid();
     line(o, t!("cli.board.skirmish", steps = sk.steps));
+    if let Some(part) = crate::mech::skirmish::day_part(map, sk) {
+        let places: Vec<String> = map
+            .places
+            .iter()
+            .map(|p| {
+                t!(
+                    "cli.board.spot",
+                    name = t!(&format!("tag.{}.name", p.tag.id())),
+                    from = format!("{}{}", (b'A' + p.at[0] as u8) as char, p.at[1] + 1),
+                    to = format!("{}{}", (b'A' + p.to[0] as u8) as char, p.to[1] + 1)
+                )
+            })
+            .collect();
+        line(
+            o,
+            t!(
+                "cli.board.daypart",
+                part = part,
+                places = places.join(&t!("cli.sep.item"))
+            ),
+        );
+    }
     let cols: String = (0..g.w).map(|x| (b'A' + x as u8) as char).collect();
     line(o, format!("    {cols}"));
     for y in 0..g.h {

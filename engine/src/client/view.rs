@@ -1584,6 +1584,12 @@ pub struct SkirmishView {
     /// 小队站的格子；还没进门是 `None`。
     pub at: Option<Cell>,
     pub steps: u32,
+    /// 现在是一天里的哪一段（`town.json` 的 `parts`，名字已经翻好）；没有日夜的地图没有。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub part: Option<String>,
+    /// 地图上的地点（酒馆、集市、住处……）：长方形，两个角都算在里面。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub places: Vec<SkirmishPlace>,
     /// 入口（按 `MissionEnter` 的编号）。
     pub entrances: Vec<SkirmishCell>,
     pub groups: Vec<SkirmishGroupView>,
@@ -1675,6 +1681,15 @@ pub struct SkirmishMark {
     pub until: u32,
 }
 
+/// 地图上的一块地点（[`SkirmishView::places`]）。
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishPlace {
+    pub tag: refs::Ref,
+    pub at: [i32; 2],
+    pub to: [i32; 2],
+}
+
+/// 一种地形带的标签和它自己的参数。
 #[derive(Clone, Debug, Serialize)]
 pub struct SkirmishTerrain {
     pub id: &'static str,
@@ -2039,6 +2054,16 @@ pub fn skirmish_view(
             .collect(),
         at: sk.at,
         steps: sk.steps,
+        part: crate::mech::skirmish::day_part(map, sk),
+        places: map
+            .places
+            .iter()
+            .map(|p| SkirmishPlace {
+                tag: refs::tag(state, p.tag),
+                at: p.at,
+                to: p.to,
+            })
+            .collect(),
         entrances: map.entrances().into_iter().map(cell).collect(),
         groups,
         party,

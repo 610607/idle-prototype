@@ -122,6 +122,9 @@ pub struct GroupDef {
     /// 开的店（`town.json` 的 `shops`）：小队挨着他能交易。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shop: Option<String>,
+    /// 住哪（`[x, y]`，落在某块地点里）：日程说“回家”时回这块，不去别人家。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub home: Option<[i32; 2]>,
 }
 
 /// 叠在行为标签上、改走法的标签（第三轮方案“行为标签”）。
@@ -225,6 +228,23 @@ pub struct SkirmishDef {
     /// 留着，按 `stronghold.json` 的 `yields` 给家的账本入账。
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub build: bool,
+    /// 地图上的地点（酒馆、集市、家……）：一块长方形带一个地点标签，日程按它把人往那里赶。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub places: Vec<PlaceDef>,
+}
+
+/// 地图上的一块地点：从 `at` 到 `to`（含两头）的长方形，带一个地点族的标签。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PlaceDef {
+    pub tag: Tag,
+    pub at: [i32; 2],
+    pub to: [i32; 2],
+}
+
+impl PlaceDef {
+    pub fn holds(&self, x: i32, y: i32) -> bool {
+        (self.at[0]..=self.to[0]).contains(&x) && (self.at[1]..=self.to[1]).contains(&y)
+    }
 }
 
 /// 据点的规矩（`stronghold.json`，12-07 方向丙第 5、6 步）：能盖的建筑外壳，和家具（带进来的
@@ -289,6 +309,31 @@ impl SkirmishDef {
             .all()
             .filter(|&i| self.ground(i) == Ground::Entrance)
             .collect()
+    }
+
+    /// 带 `tag` 的地点里能站人的格子（不是墙），按地点的先后、再按格子编号。`within` 给了一格时
+    /// 只算包着这一格的那几块。
+    pub fn place_cells(&self, tag: Tag, within: Option<Cell>) -> Vec<Cell> {
+        let g = self.grid();
+        let inside = |p: &PlaceDef| {
+            within.is_none_or(|c| {
+                let (x, y) = g.xy(c);
+                p.holds(x, y)
+            })
+        };
+        let mut out = Vec::new();
+        for p in self.places.iter().filter(|p| p.tag == tag && inside(p)) {
+            for y in p.at[1]..=p.to[1] {
+                for x in p.at[0]..=p.to[0] {
+                    if let Some(c) = g.idx(x, y) {
+                        if self.ground(c) != Ground::Wall && !out.contains(&c) {
+                            out.push(c);
+                        }
+                    }
+                }
+            }
+        }
+        out
     }
 
     /// 第 `g` 组站的格子（写得不对时没有，`check` 报）。
@@ -415,12 +460,14 @@ pub enum Motive {
     Curious,
     /// 去找带着要找的标签的人（`seek`）。
     Seek,
+    /// 照日程（`town.json` 的 `routines`）去这一段该去的地点，到了就在里面走动。
+    Routine,
     /// 照行为标签走。
     Habit,
 }
 
 impl Motive {
-    pub const ALL: [Motive; 9] = [
+    pub const ALL: [Motive; 10] = [
         Motive::Lightfear,
         Motive::Guard,
         Motive::Decoy,
@@ -429,6 +476,7 @@ impl Motive {
         Motive::Heard,
         Motive::Curious,
         Motive::Seek,
+        Motive::Routine,
         Motive::Habit,
     ];
 }
@@ -444,6 +492,43 @@ pub struct TownFile {
     pub hidden: Vec<Tag>,
     #[serde(default)]
     pub shops: Vec<ShopDef>,
+    /// 一天几步（小地图的回合）；0 是没有日夜，日程不起作用。
+    #[serde(default)]
+    pub day: u32,
+    /// 一天分几段，按开始的步数从小到大（名字在 `locales` 的 `daypart.<id>.name`）。
+    #[serde(default)]
+    pub parts: Vec<DayPart>,
+    /// 日程：哪一段、带哪个标签的人、去哪种地点。按先后取第一行对得上的。
+    #[serde(default)]
+    pub routines: Vec<Routine>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct DayPart {
+    pub id: String,
+    pub from: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Routine {
+    /// 哪一段；不写是整天。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part: Option<String>,
+    pub who: Tag,
+    /// 去哪种地点；不写是照自己的行为标签过（巡逻的照样巡逻）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub go: Option<Tag>,
+}
+
+impl TownFile {
+    /// 第 `step` 步是一天里的哪一段（没有日夜时没有）。
+    pub fn part(&self, step: u32) -> Option<&DayPart> {
+        if self.day == 0 {
+            return None;
+        }
+        let t = step % self.day;
+        self.parts.iter().rev().find(|p| p.from <= t)
+    }
 }
 
 /// 两个不敌对的人挨上时的一种互动，小地图读的样子（由反应表的 [`MetRow`] 来）：一边带 `a`、
