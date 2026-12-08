@@ -182,7 +182,7 @@ fn hits_of(state: &GameState, r: &ReactionDef) -> u32 {
             city_hits(state).get(&r.id).copied().unwrap_or(0)
         }
         // 小地图上的事记在小地图的聊天里，不计数。
-        Occasion::Met => 0,
+        Occasion::Met | Occasion::Doubt => 0,
     }
 }
 
@@ -293,6 +293,7 @@ pub(crate) fn at_id(at: Occasion) -> &'static str {
         Occasion::Defend => "defend",
         Occasion::District => "district",
         Occasion::Met => "met",
+        Occasion::Doubt => "doubt",
     }
 }
 
@@ -740,6 +741,16 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
                 met_effects(m),
             )
         }
+        ReactionRow::Doubt(d) => (
+            "doubt",
+            vec![d.who],
+            t!("glossary.when.doubt", who = d.who.said()),
+            vec![if d.keep {
+                t!("glossary.do.doubt_keep")
+            } else {
+                t!("glossary.do.doubt_change")
+            }],
+        ),
     };
     let known = at != Occasion::Target || state.org.codex.get(&r.id).copied().unwrap_or(0) > 0;
     let name = if known {
@@ -923,6 +934,7 @@ pub(crate) fn mentions(r: &ReactionDef, tag: Tag) -> bool {
                     MetStep::Leave { .. } => false,
                 })
         }
+        ReactionRow::Doubt(d) => d.who == tag,
     }
 }
 

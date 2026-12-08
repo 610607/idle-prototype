@@ -53,5 +53,6 @@
   {"id": "drink", "at": "met", "meet": ["drinking", "drinking"]},
   {"id": "cards", "at": "met", "meet": ["cards", "cards"]},
   {"id": "sing", "at": "met", "meet": ["singing", "gentle"]},
-  {"id": "greet", "at": "met", "meet": ["resident", "town"]}
+  {"id": "greet", "at": "met", "meet": ["resident", "town"]},
+  {"id": "stubborn", "at": "doubt", "who": "stubborn", "keep": true}
 ]

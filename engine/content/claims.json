@@ -5,6 +5,10 @@
       { "role": "o", "fill": "sign", "needed": true }
     ],
     "left": [{ "role": "s", "fill": "noun", "needed": true }],
+    "is": [
+      { "role": "s", "fill": "noun", "needed": true },
+      { "role": "o", "fill": "sign", "needed": true, "of": "fam_identity", "only": true }
+    ],
     "met": [
       { "role": "s", "fill": "noun", "needed": true },
       { "role": "o", "fill": "noun", "needed": true },

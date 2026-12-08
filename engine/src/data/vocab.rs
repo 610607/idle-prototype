@@ -100,6 +100,8 @@ pub enum Pred {
     Left,
     /// 主语和宾语挨着发生了反应表“挨着”的第 `by` 行（打招呼、吵架、偷钱袋……）。
     Met,
+    /// 主语的身份是宾语（身份族，排斥位：一个人只有一个身份）。
+    Is,
 }
 
 /// 陈述里的角色：主语 `s`、宾语 `o`、按哪一行 `by`。
@@ -119,6 +121,14 @@ impl super::grammar::claim::Words for Game {
     type Verb = Pred;
     type Role = Role;
     type Label = Tag;
+
+    fn within(l: Tag, family: Tag) -> bool {
+        l.under(family)
+    }
+
+    fn family(l: Tag) -> Option<Tag> {
+        l.parent()
+    }
 }
 
 /// 这个游戏的一句陈述。

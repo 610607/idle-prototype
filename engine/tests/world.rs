@@ -518,3 +518,74 @@ fn town_folk_who_did_not_change_need_not_meet_again() {
     }
     assert!(!on_map(&mut lazy).chatter.is_empty(), "something happened");
 }
+
+/// 设计者的例子（#462）：徐婶和宋婆婆开局认定何行者是王子，其实他是乞丐。两人都朝“王子”走，
+/// 挨上了看见他的身份：徐婶改口，宋婆婆固执，不改。
+#[test]
+fn a_believer_sees_the_beggar_but_the_stubborn_one_does_not_change() {
+    use idle_engine::data::grammar::claim::Term;
+    use idle_engine::data::vocab::{Pred, Role, Statement};
+    let mut e = world();
+    let tile = town(&e);
+    enter(&mut e, tile);
+    e.command(&Command::MissionEnter { entrance: 0 }).unwrap();
+    let c = idle_engine::data::content();
+    let map = c.skirmish("town").unwrap();
+    let who = |id: &str| {
+        map.groups
+            .iter()
+            .position(|g| g.who.as_deref() == Some(id))
+            .unwrap()
+    };
+    let (he, xu, song) = (who("pilgrim_he"), who("widow_xu"), who("granny_song"));
+    let is = |tag: &str| {
+        Statement::new(Pred::Is)
+            .with(Role::S, Term::Noun(he as u32))
+            .with(
+                Role::O,
+                Term::Sign(idle_engine::data::Tag::named(tag).unwrap()),
+            )
+    };
+    let thinks = |sk: &idle_engine::mech::skirmish::Skirmish, k: usize, tag: &str| {
+        sk.claims.find(&is(tag)).is_some_and(|what| {
+            sk.crew
+                .cast
+                .lore
+                .of(idle_engine::kernel::cols::Row(k as u32))
+                .iter()
+                .any(|h| h.fact.what == what && h.fact.holds)
+        })
+    };
+    {
+        let sk = on_map(&mut e).clone();
+        assert!(thinks(&sk, xu, "prince") && thinks(&sk, song, "prince"));
+    }
+    let mut changed = None;
+    for i in 0..400 {
+        e.command(&Command::MissionWait).unwrap();
+        let sk = on_map(&mut e).clone();
+        if thinks(&sk, xu, "beggar") {
+            changed = Some(i);
+            break;
+        }
+    }
+    assert!(changed.is_some(), "徐婶 never saw who he is");
+    for _ in 0..200 {
+        e.command(&Command::MissionWait).unwrap();
+    }
+    let sk = on_map(&mut e).clone();
+    assert!(thinks(&sk, song, "prince"), "宋婆婆 is stubborn");
+    assert!(!thinks(&sk, xu, "prince"));
+    // 宋婆婆的见闻里还是“听说何行者是王子”；徐婶的是“看见何行者是乞丐”。
+    let said = |k| idle_engine::mech::skirmish::lore_lines(map, &sk, k);
+    assert!(
+        said(song).iter().any(|l| l.contains("王子")),
+        "{:?}",
+        said(song)
+    );
+    assert!(
+        said(xu).iter().any(|l| l.contains("乞丐")),
+        "{:?}",
+        said(xu)
+    );
+}

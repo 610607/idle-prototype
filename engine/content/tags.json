@@ -31,8 +31,11 @@
   { "id": "singing", "parent": "fam_hobby", "family": "origin", "of": "hobby", "icon": "tag-hobby-singing" },
   { "id": "hothead", "parent": "fam_temper", "family": "origin", "of": "temper", "icon": "tag-temper-hothead" },
   { "id": "gentle", "parent": "fam_temper", "family": "origin", "of": "temper", "icon": "tag-temper-gentle" },
+  { "id": "stubborn", "parent": "fam_temper", "family": "origin", "of": "temper", "icon": "tag-temper-stubborn" },
   { "id": "wanted", "parent": "fam_standing", "family": "origin", "icon": "tag-status-wanted" },
   { "id": "angry", "parent": "fam_standing", "family": "origin", "icon": "tag-status-angry" },
+  { "id": "prince", "parent": "fam_identity", "family": "origin", "icon": "tag-identity-prince" },
+  { "id": "beggar", "parent": "fam_identity", "family": "origin", "icon": "tag-identity-beggar" },
   { "id": "fam_state", "family": "group" },
   { "id": "fam_reaction", "family": "group" },
   { "id": "fam_facility", "family": "group" },
@@ -40,5 +43,6 @@
   { "id": "fam_job", "family": "group" },
   { "id": "fam_hobby", "family": "group" },
   { "id": "fam_temper", "family": "group" },
-  { "id": "fam_standing", "family": "group" }
+  { "id": "fam_standing", "family": "group" },
+  { "id": "fam_identity", "family": "group" }
 ]

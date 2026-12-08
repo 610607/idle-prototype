@@ -1752,10 +1752,12 @@ pub enum Occasion {
     District,
     /// 挨着（#456 第 2 步）：小地图上两个不敌对的人挨上（以前是 `town.json` 的互动表）。
     Met,
+    /// 听到矛盾的说法（#462）：一个人对一件事已经有说法，又看见、听说了不一样的。
+    Doubt,
 }
 
 impl Occasion {
-    pub const ALL: [Occasion; 8] = [
+    pub const ALL: [Occasion; 9] = [
         Occasion::Target,
         Occasion::Tile,
         Occasion::Adjacent,
@@ -1764,6 +1766,7 @@ impl Occasion {
         Occasion::Defend,
         Occasion::District,
         Occasion::Met,
+        Occasion::Doubt,
     ];
 
     #[inline]
@@ -1791,6 +1794,8 @@ pub enum ReactionRow {
     District(DistrictRow),
     /// 这一边和那一边是小地图上挨着的两个人。
     Met(skirmish::MetRow),
+    /// 这一边是听到矛盾说法的人。
+    Doubt(skirmish::DoubtRow),
 }
 
 impl ReactionRow {
@@ -1804,6 +1809,7 @@ impl ReactionRow {
             ReactionRow::Defend(_) => Occasion::Defend,
             ReactionRow::District(_) => Occasion::District,
             ReactionRow::Met(_) => Occasion::Met,
+            ReactionRow::Doubt(_) => Occasion::Doubt,
         }
     }
 }
@@ -2185,6 +2191,12 @@ impl ReactionDef {
                     "people meet with their origin tags",
                 );
             }
+            ReactionRow::Doubt(d) => {
+                bad(
+                    d.who.is_held(),
+                    "a doubt row reads an origin tag of the listener",
+                );
+            }
             ReactionRow::Defend(p) => {
                 use condition::Qty;
                 use sentence::{Of, Per, Rel, Switch};
@@ -2268,7 +2280,7 @@ impl ReactionDef {
 /// 反应表按场合分好的行号（表里的先后不变）；叠到门槛的行再按标签分组。
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ReactionIndex {
-    by_occasion: [Vec<u16>; 8],
+    by_occasion: [Vec<u16>; Occasion::ALL.len()],
     piles: Vec<(Tag, Vec<u16>)>,
 }
 
@@ -3393,6 +3405,20 @@ pub fn validate() -> Vec<String> {
             if let Some(shop) = &g.shop {
                 if !c.town.shops.iter().any(|x| &x.id == shop) {
                     errs.push(format!("skirmish.json {} group {k}: no shop {shop}", s.id));
+                }
+            }
+            for b in &g.believes {
+                for e in c.claims.check(b) {
+                    errs.push(format!("skirmish.json {} group {k}: {b:?}: {e:?}", s.id));
+                }
+                let stray = b.roles.values().any(
+                    |t| matches!(t, grammar::claim::Term::Noun(j) if *j as usize >= s.groups.len()),
+                );
+                if stray {
+                    errs.push(format!(
+                        "skirmish.json {} group {k}: {b:?} names no group",
+                        s.id
+                    ));
                 }
             }
         }

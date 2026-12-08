@@ -75,7 +75,7 @@ impl Skirmish {
             .into_iter()
             .map(|m| (m.id, m.hurt))
             .collect();
-        Skirmish {
+        let mut sk = Skirmish {
             map: map.id.clone(),
             site,
             party: party.to_vec(),
@@ -110,6 +110,30 @@ impl Skirmish {
             chatter: Vec::new(),
             claims: Default::default(),
             shells: Vec::new(),
+        };
+        sk.seed_beliefs(map);
+        sk
+    }
+
+    /// 开局就认定的事（`GroupDef::believes`）记进各组的见闻，算“听说的”。
+    fn seed_beliefs(&mut self, map: &SkirmishDef) {
+        for (k, grp) in map.groups.iter().enumerate() {
+            for st in &grp.believes {
+                let (what, about) = self.claims.said(&content().claims, st.clone());
+                self.crew.cast.lore.learn(
+                    Row(k as u32),
+                    crate::rules::lore::Heard {
+                        fact: Fact {
+                            what,
+                            about,
+                            holds: true,
+                        },
+                        from: None,
+                        at: 0,
+                        how: crate::rules::lore::How::Told,
+                    },
+                );
+            }
         }
     }
 
@@ -1074,7 +1098,8 @@ pub fn tags_of(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Vec<Tag> {
 }
 
 /// 第 `k` 组想去挨着的人（`GroupDef::seek`，按先后取第一种找得到的）：在警戒范围里、或者听说过
-/// 他得了这个标签（见闻，多远都去），现在还带着、还在的组站的格子。没写或没找到是 `None`。
+/// 他得了这个标签（见闻，多远都去），现在还带着、还在的组站的格子；或者认定他是这个身份的
+/// （认错了也去）。没写或没找到是 `None`。
 fn sought(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<Vec<Cell>> {
     let grp = &map.groups[k];
     let g = map.grid();
@@ -1083,8 +1108,10 @@ fn sought(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<Vec<Cell>> {
             .filter(|&j| {
                 j != k
                     && sk.alive(j)
-                    && (g.manhattan(sk.pos(k), sk.pos(j)) <= grp.alert || heard_of(sk, k, j, *want))
-                    && known_tag(sk, k, j, *want, &tags_of(map, sk, j))
+                    && (((g.manhattan(sk.pos(k), sk.pos(j)) <= grp.alert
+                        || heard_of(sk, k, j, *want))
+                        && known_tag(sk, k, j, *want, &tags_of(map, sk, j)))
+                        || believes_is(sk, k, j, *want))
             })
             .map(|j| sk.pos(j))
             .collect();
@@ -1130,6 +1157,7 @@ pub fn claim_text(map: &SkirmishDef, claims: &crate::mech::state::Claims, f: Fac
     let verb = match st.verb {
         Pred::Has => "has",
         Pred::Left => "left",
+        Pred::Is => "is",
         Pred::Met => unreachable!(),
     };
     let not = if f.holds { "" } else { "_not" };
@@ -1152,6 +1180,7 @@ pub fn lore_lines(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Vec<String> {
                         from = group_name(map, f as usize)
                     )
                 }
+                _ if h.how == crate::rules::lore::How::Told => t!("chat.heard", what = what),
                 _ => t!("chat.heard_saw", what = what),
             }
         })
@@ -1270,8 +1299,10 @@ fn mingle(map: &SkirmishDef, sk: &mut Skirmish) {
             if let Some((r, (a, b))) = hit {
                 happen(map, sk, r, a, b);
             }
-            // 挨着的两个人互相说自己知道的事。
+            // 挨着的两个人看见对方的身份（排斥位上看得出的标签），再互相说自己知道的事。
             if sk.alive(x) && sk.alive(y) {
+                observe(map, sk, x, y);
+                observe(map, sk, y, x);
                 let at = sk.steps as i64;
                 let woke = actor::meet(&mut Mind::idle(sk), at, Row(x as u32), Row(y as u32));
                 for r in woke {
@@ -1280,6 +1311,55 @@ fn mingle(map: &SkirmishDef, sk: &mut Skirmish) {
             }
         }
     }
+}
+
+/// 第 `k` 组挨着第 `j` 组，看见他身上认得出的、落在某个排斥位上的标签（身份……），记成
+/// “`j` 是这个”：和自己认定的不一样就是听到矛盾的说法（[`Mind::revises`]）。
+fn observe(map: &SkirmishDef, sk: &mut Skirmish, k: usize, j: usize) {
+    let tags = tags_of(map, sk, j);
+    let mut seen = Vec::new();
+    for (&verb, slots) in &content().claims.verbs {
+        for sl in slots.iter().filter(|sl| sl.only) {
+            let Some(fam) = sl.of else { continue };
+            for &t in &tags {
+                if t.under(fam) && known_tag(sk, k, j, t, &tags) {
+                    seen.push(
+                        Statement::new(verb)
+                            .with(Role::S, Term::Noun(j as u32))
+                            .with(sl.role, Term::Sign(t)),
+                    );
+                }
+            }
+        }
+    }
+    let at = sk.steps as i64;
+    for st in seen {
+        let (what, about) = sk.claims.said(&content().claims, st);
+        let fact = Fact {
+            what,
+            about,
+            holds: true,
+        };
+        if actor::see(&mut Mind::idle(sk), at, Row(k as u32), fact) {
+            sk.stir(k);
+        }
+    }
+}
+
+/// 第 `k` 组认定第 `j` 组是 `tag`（见闻里“`j` 是 `tag`”成立；对不对不管）。
+fn believes_is(sk: &Skirmish, k: usize, j: usize, tag: Tag) -> bool {
+    let st = Statement::new(Pred::Is)
+        .with(Role::S, Term::Noun(j as u32))
+        .with(Role::O, Term::Sign(tag));
+    let Some(what) = sk.claims.find(&st) else {
+        return false;
+    };
+    sk.crew
+        .cast
+        .lore
+        .of(Row(k as u32))
+        .iter()
+        .any(|h| h.fact.what == what && h.fact.holds)
 }
 
 /// “第 `who` 组带着 `tag`”。
@@ -1492,14 +1572,30 @@ impl Life for Mind<'_> {
         &mut self.sk.crew.cast
     }
 
-    /// 亲眼看见的不信别人说的；听来的换成后听到的。
+    /// 反应表“听到矛盾的说法”的行（按先后，第一条对得上听的人身上标签的）说改不改；没有
+    /// 对得上的：亲眼看见的不信别人说的，其余换成后知道的。
     fn revises(
         &self,
-        _who: Row,
+        who: Row,
         old: &crate::rules::lore::Heard<Fact>,
         new: &crate::rules::lore::Heard<Fact>,
     ) -> bool {
         use crate::rules::lore::How;
+        let k = who.idx();
+        if let Some(map) = self.sk.def().filter(|m| k < m.groups.len()) {
+            let tags = tags_of(map, self.sk, k);
+            let row = content().reactions.iter().find_map(|r| match &r.row {
+                crate::data::ReactionRow::Doubt(d)
+                    if d.who.held_in().chain([d.who]).any(|t| tags.contains(&t)) =>
+                {
+                    Some(d)
+                }
+                _ => None,
+            });
+            if let Some(d) = row {
+                return !d.keep;
+            }
+        }
         !(old.how == How::Saw && new.how == How::Told)
     }
 
