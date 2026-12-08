@@ -572,6 +572,7 @@
   "errands.sk.go_trade": "走过去交易（{n} 步）",
   "errands.sk.act_do_talk": "说话",
   "errands.sk.party_n": "能动 {up}/{n}",
+  "errands.sk.bar_more": "详情和其他操作",
   "errands.sk.act_do_trade": "交易",
   "errands.sk.shop_of": "{who}的店",
   "errands.sk.shop_sells": "出售（用家里的钱，物品进背包）",
