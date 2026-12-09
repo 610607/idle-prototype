@@ -123,6 +123,11 @@ pub enum Lasts {
 }
 
 impl TagDef {
+    /// 在特质组下（#561）。读内容时也能问（不经过 `content()`）。
+    pub fn is_trait(&self) -> bool {
+        self.parent.is_some_and(|p| p.id() == hooks::GROUP_TRAIT)
+    }
+
     /// 一直带着（[`Lasts::Always`]）。
     pub fn lingers(&self) -> bool {
         self.lasts == Some(Lasts::Always)
@@ -396,6 +401,11 @@ impl Tag {
         &content().tags[self.idx()]
     }
 
+    /// 特质组下的标签（#561）：`traits.json` 里同名的特质。
+    pub fn is_trait(self) -> bool {
+        self.parent().is_some_and(|p| p.id() == hooks::GROUP_TRAIT)
+    }
+
     /// 上级（族，`tags.json` 的 `parent`）。
     pub fn parent(self) -> Option<Tag> {
         self.def().parent
@@ -432,9 +442,16 @@ impl Tag {
         self.def().num.dot_bp as i64
     }
 
-    /// A reaction card is named after its reaction (the same text, kept once in `locales/`).
+    /// A reaction card is named after its reaction, a trait tag after its trait (the same text,
+    /// kept once in `locales/`).
     pub fn name(self) -> String {
-        let kind = if self.is_card() { "reaction" } else { "tag" };
+        let kind = if self.is_card() {
+            "reaction"
+        } else if self.is_trait() {
+            "trait"
+        } else {
+            "tag"
+        };
         crate::l10n::tr(&format!("{kind}.{}.name", self.id()))
     }
 
@@ -685,6 +702,8 @@ pub struct TraitDef {
     pub id: String,
     #[serde(default)]
     pub name: String,
+    /// 读入后从特质组里同名的标签拿（#561）。
+    #[serde(default)]
     pub icon: String,
     #[serde(default)]
     pub flavor: String,
@@ -2567,7 +2586,13 @@ fn load() -> Content {
         assert_eq!(t.id.idx(), i, "tags.json: tag order");
     }
     let skills: Vec<SkillDef> = parse("skills.json");
-    let traits: Vec<TraitDef> = parse("traits.json");
+    let mut traits: Vec<TraitDef> = parse("traits.json");
+    // 特质是特质组下的标签（#561）：图标写在标签上。
+    for t in &mut traits {
+        if let Some(tag) = Tag::named(&t.id) {
+            t.icon = tags[tag.idx()].icon.clone();
+        }
+    }
     let exp_traits: Vec<ExpTraitDef> = parse("exp_traits.json");
     let counters: Vec<counters::CounterRule> = parse("counters.json");
     let start: start::Start = parse("start.json");
@@ -2898,6 +2923,10 @@ fn localize(c: &mut Content) {
         if t.id.is_card() {
             t.name = text("reaction", t.id.id(), "name");
             t.desc = crate::l10n::tr("tag.card.desc");
+        } else if t.is_trait() {
+            // 特质组下的标签用特质的名字和说明（#561）。
+            t.name = text("trait", t.id.id(), "name");
+            t.desc = text("trait", t.id.id(), "desc");
         } else {
             t.name = text("tag", t.id.id(), "name");
             t.desc = text("tag", t.id.id(), "desc");
@@ -3303,6 +3332,22 @@ pub fn validate() -> Vec<String> {
     }
     // 动词总表（#560）：每一行用的动词都登记过，这个场合也收它。
     errs.extend(verbs::problems(&c.reactions));
+    // 特质和特质组下的标签一一对应（#561）。
+    for id in c.traits.keys() {
+        if !Tag::named(id).is_some_and(|t| c.tags[t.idx()].is_trait()) {
+            errs.push(format!(
+                "traits.json {id}: no tag of that name under the trait group"
+            ));
+        }
+    }
+    for t in &c.tags {
+        if t.is_trait() && !c.traits.contains_key(t.id.id()) {
+            errs.push(format!(
+                "tags.json {}: a trait tag with no trait",
+                t.id.id()
+            ));
+        }
+    }
     // 场合登记在语法里（#560）：行写的角色要是这个动词的角色，按标签挑人（`noun`）。
     for r in &c.reactions {
         let Some(p) = r.row.occasion().pred() else {
