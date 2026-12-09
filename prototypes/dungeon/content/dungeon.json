@@ -12,6 +12,7 @@
  "ready_at": 3,
  "slots": 2,
  "stack_cap": 3,
+ "repeat_base_limit": 2,
  "adj_every": 25,
  "pack_cost": [
   10,

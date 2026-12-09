@@ -244,6 +244,12 @@ html,body { height:100%; overflow:hidden; user-select:none; -webkit-user-select:
 #fc .fh { position:sticky; top:0; background:#15110e; padding:6px 8px 4px; border-bottom:1px solid var(--line); z-index:1; }
 #fc .fh b { font-size:14px; color:#8aa0d0; } #fc .fh .e { color:var(--gold); font-weight:700; float:right; }
 #fc .fh .d { color:var(--dim); font-size:11px; }
+#fc .fc-compare { padding:7px 8px; background:var(--panel); border-bottom:2px solid var(--line); }
+#fc .fc-compare p { margin:0 0 3px; } #fc .fc-compare p:last-child { margin:0; }
+#fc .fc-compare .delta { font-weight:700; color:var(--gold); }
+#fc .fc-walk { display:flex; justify-content:space-between; gap:8px; }
+#fc .fc-walk b { white-space:nowrap; font-variant-numeric:tabular-nums; }
+#fc .fc-hits { margin-top:4px; } #fc .fc-hits span { display:inline-block; margin-right:6px; }
 #fc .sec { padding:6px 8px 2px; color:var(--dim); font-size:11px; }
 #fc .sq { padding:6px 8px 4px; border-top:2px solid var(--line); background:#1f1913; cursor:default; }
 #fc summary.sq { display:block; cursor:pointer; }
@@ -300,6 +306,8 @@ html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
 .work-tabs .tab { flex:1; border:0; background:none; padding:6px 10px; min-height:36px; color:var(--dim); font-weight:700; position:relative; }
 .work-tabs .tab.on { color:var(--ink); box-shadow:inset 0 -3px 0 var(--gold); background:var(--bg); }
 .work-tabs .tab { min-width:0; padding:6px 2px; white-space:nowrap; }
+.work-tabs .tab[data-income-drop]::after { content:attr(data-income-drop); margin-left:5px; font-size:11px; color:var(--gold); }
+.work-tabs .tab[data-income-drop] .badge { display:none; }
 .work-tabs .tab .badge { position:absolute; top:1px; right:1px; min-width:12px; padding:0 2px; font-size:9px; line-height:12px; }
 .section { padding:8px 10px; border-bottom:1px solid var(--line); }
 .sec-h { display:flex; align-items:baseline; gap:8px; font-weight:700; margin-bottom:6px; }
@@ -603,7 +611,7 @@ function tmBody(k, id) {
       + `<div>${c.kind === "foe" ? L.kind_text[id] || "" : monText(id, c.kind) || L.card_text[id] || at.filter(t => L.tag_text[t]).map(t => L.tag_text[t]).join("")}</div>` + sec(ui("tm_packs"), ps) }; }
   if (k === "pack") { const p = (V.packs || []).find(x => x.id === id) || { cards: [] }; return { name: L.pack[id] || id, kind: ui("tk_pack"), c: PACK_C[id], h: `<div>${ui("c_pack_s")}</div>` + sec(ui("tm_inpack"), cards(c => p.cards.includes(c.id))) }; }
   if (k === "good") return { name: GN(id), kind: ui("tk_good"), h: `<div>${(L.good_text && L.good_text[id]) || ""}</div>` };
-  if (k === "word") return { name: ui("tw_" + id), kind: ui("tk_word"), h: `<div>${ui("tt_" + id, { day: V.grace_days + 1, lives: V.wave.lives })}</div>` };
+  if (k === "word") return { name: ui("tw_" + id), kind: ui("tk_word"), h: `<div>${ui("tt_" + id, { day: V.grace_days + 1, lives: V.wave.lives, limit: V.repeat_base_limit })}</div>` };
   const grp = g => (L.group && L.group[g]) || "";
   if (k === "fear") return { name: fearN(id), kind: grp("like"), c: "#9a2f24", h: `<div>${fmt(L.fear_text || "", { attr: TG(id) })}</div>` + sec(ui("tm_tags"), chip(id)) };
   if (k === "love") return { name: loveN(id), kind: grp("like"), c: "#2f7a3a", h: `<div>${fmt(L.love_text || "", { attr: TG(id) })}</div>` + sec(ui("tm_tags"), chip(id)) };
@@ -677,7 +685,7 @@ addEventListener("keydown", e => { if (e.key === "Escape" && tts.length) { ttClo
 addEventListener("keydown", e => { if (e.key === "Escape" && tmTrail.length) { tmOpen([]); e.stopImmediatePropagation(); } }, true);
 const IMG = {}; for (const k in SPRITES) { const i = new Image(); i.src = SPRITES[k]; IMG[k] = i; }
 if (SPRITES.atlas) document.documentElement.style.setProperty("--atlas", `url(${SPRITES.atlas})`);
-const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d", { alpha: false });
 const $ = id => document.getElementById(id);
 let V = null, selRoom = null, selAdv = null, selKey = null, selEdge = null, prevw = null, tab = "codex", speed = 1, cs = 24, dpr = 1, visW = 17, swapA = null;
 let prev = {}, lastBeat = performance.now(), pops = [], flashes = {}, flashC = {}, jolts = {}, dusts = [], spreads = [], lastWalk = null, seenCards = new Set(), seenPacks = new Set(), handOrder = [], vf = "all", digArm = null;
@@ -799,7 +807,22 @@ function rockLayer(S) {
   V.zones.forEach((o, z) => { if (o) return; const y0 = 4 + z * zr * 4 - .5, d = Math.min(.85, .35 + z * .1), b = 2 * px; g.fillStyle = "#000"; for (let yy = Math.floor(y0 * S); yy < (y0 + zr * 4) * S && yy < c.height; yy += b) for (let xx = 0; xx < c.width; xx += b) if (hsh(xx, yy, 9) < d) g.fillRect(xx, yy, b, b); });
   return rockC = c;
 }
-function brick(x, y, w, h, S, c0, c1) { ctx.fillStyle = c0; ctx.fillRect(x, y, w, h); const bh = Math.max(3, S / 4), bw = bh * 2; ctx.fillStyle = c1; for (let r = 0, yy = y; yy < y + h; r++, yy += bh) { ctx.fillRect(x, Math.round(yy), w, Math.max(1, dpr)); for (let xx = x + (r % 2 ? bw / 2 : 0); xx < x + w; xx += bw) ctx.fillRect(Math.round(xx), Math.round(yy), Math.max(1, dpr), Math.min(bh, y + h - yy)); } }
+function brick(x, y, w, h, S, c0, c1, g = ctx) { g.fillStyle = c0; g.fillRect(x, y, w, h); const bh = Math.max(3, S / 4), bw = bh * 2; g.fillStyle = c1; for (let r = 0, yy = y; yy < y + h; r++, yy += bh) { g.fillRect(x, Math.round(yy), w, Math.max(1, dpr)); for (let xx = x + (r % 2 ? bw / 2 : 0); xx < x + w; xx += bw) g.fillRect(Math.round(xx), Math.round(yy), Math.max(1, dpr), Math.min(bh, y + h - yy)); } }
+// 房间砖墙没有时间依赖；只缓存当前设备像素尺寸的两种底色。
+const roomBricks = { tiles: new Map() };
+function drawRoomWall(x, y, S, shell) {
+  const w = 3 * S, color = shell ? "#1c1714" : "#241d18";
+  if (Z !== Zt || w > 720 || Math.abs(S - Math.round(S)) > .000001) { brick(x, y, w, w, S, color, "#120e0c"); return; }
+  if (roomBricks.scale !== S || roomBricks.dpr !== dpr) {
+    roomBricks.tiles.clear(); roomBricks.scale = S; roomBricks.dpr = dpr;
+  }
+  let tile = roomBricks.tiles.get(color);
+  if (!tile) {
+    tile = document.createElement("canvas"); tile.width = Math.round(w); tile.height = tile.width;
+    brick(0, 0, w, w, S, color, "#120e0c", tile.getContext("2d")); roomBricks.tiles.set(color, tile);
+  }
+  ctx.drawImage(tile, x, y);
+}
 // 冒险者的脚踩在哪：房里踩地板，横走廊踩隧道地板，竖井和楼梯照格子走，地面上踩路。
 function footY(tx, ty) {
   if (!CUT) return ty + .5 + .6;
@@ -842,13 +865,71 @@ function fcItem(e, n, extra) {
   return `<div class="fi${e.raid ? " raid" : ""}${extra || ""}${fl ? " flash" : ""}" data-f="${fcRows.length - 1}"><div class="r1"><span class="n">${extra ? "" : no}</span>${hasPersona(e) ? figHtml(e) + `<span class="w tm" data-tm="adv:f${e.i}">${advName(e) || KN(e.kind)}</span>` : `<span class="w">${KH(e.kind)}${n > 1 ? " ×" + n : ""}</span>`}${e.raid ? `<span class="en" data-tm="word:raid">${ui("fc_raid")}</span>` : ""}<span class="g">+${n > 1 && e.lo !== e.hi ? nf(e.lo) + "–" + nf(e.hi) : nf(e.total)}</span>${fcRaid(e)}</div>`
     + `<div class="r2">${hasPersona(e) ? KH(e.kind) + " · " : ""}${extra === " hand" ? ui("fc_pos", { n: e.i + 1 }) + " · " : ""}${when} · ${ui("fc_rooms", { n: e.path.length })}</div>${hasPersona(e) && pChips(e) ? `<div class="pcs">${pChips(e)}</div>` : ""}${hasPersona(e) && firedLine(e) ? `<div class="fired">${firedLine(e)}</div>` : ""}${e.changed ? `<div class="why">${fcWhy(e.changed)}</div>` : ""}</div>`;
 }
+// 两边各取最高收入的一趟，按相同的房号与反应比较次数。次数只说明发生过什么。
+function changedWalkHits(before, after) {
+  if (!Array.isArray(before.hits) || !Array.isArray(after.steps)) return "";
+  const counts = new Map();
+  const add = (room, row, side, n) => {
+    if (!Number.isInteger(room) || !V.rooms[room] || !row) return;
+    const key = room + ":" + row;
+    if (!counts.has(key)) counts.set(key, { room, row, before: 0, after: 0 });
+    counts.get(key)[side] += n;
+  };
+  for (const hit of before.hits) add(hit.room, hit.row, "before", hit.n);
+  for (const step of after.steps) add(step.room, step.row, "after", 1);
+  const changes = [...counts.values()].filter(h => h.before !== h.after);
+  changes.sort((a, b) => Math.abs(b.after - b.before) - Math.abs(a.after - a.before));
+  if (!changes.length) return "";
+  const room = changes[0].room;
+  const shown = changes.filter(h => h.room === room).slice(0, 2);
+  const hits = shown.map(h =>
+    `<span>${RH(h.row)} ${ui("fc_hit_counts", { a: nf(h.before), b: nf(h.after) })}</span>`);
+  const limit = V.repeat_base_limit;
+  const note = Number.isInteger(limit) && shown.some(h => Math.max(h.before, h.after) > limit)
+    ? `<div class="dim">${ui("fc_repeat_limit", { n: limit })}</div>` : "";
+  return `<div class="fc-hits"><b>${RN(room)}</b> · ${hits.join("")}</div>${note}`;
+}
+function lastNightReceipt(F) {
+  const day = V.day && V.day.no;
+  if (!day || F.day !== day + 1) return null;
+  if (V.day.last && V.day.last.day === day) return V.day.last;
+  const night = V.log.find(entry => entry.key === "night" && entry.args.day === day && Number.isFinite(entry.args.earned));
+  return night ? { day, earned: night.args.earned } : null;
+}
+function nightComparison(F, last) {
+  if (!last) return "";
+  const diff = F.earned - last.earned;
+  const delta = diff ? ui(diff < 0 ? "fc_income_down" : "fc_income_up", { n: nf(Math.abs(diff)) }) : ui("fc_income_same");
+  let h = `<p>${ui("fc_received", { day: last.day, n: nf(last.earned) })} · <span class="delta">${delta}</span></p>`;
+  const next = F.list.reduce((best, trip) => !best || trip.total > best.total ? trip : best, null);
+  if (last.top || next) {
+    h += `<p class="dim">${ui(last.top && next ? "fc_top_walks" : next ? "fc_top_next" : "fc_top_last")}</p>`;
+    const tripLine = (day, trip) => `<div class="fc-walk"><span>${ui("fc_trip_day", { day })} · ${advName(trip) || KN(trip.kind)}</span><b>${nf(trip.total)}</b></div>`;
+    if (last.top) h += tripLine(last.day, last.top);
+    if (next) h += tripLine(F.day, next);
+    if (last.top && next) h += changedWalkHits(last.top, next);
+  }
+  const raidBounty = F.raid ? F.raid.bounty : 0;
+  if (Number.isFinite(last.raid_bounty) && Number.isFinite(raidBounty) && (last.raid_bounty || raidBounty)) {
+    h += `<div class="dim">${ui("fc_bounty_compare", { a: nf(last.raid_bounty), b: nf(raidBounty) })}</div>`;
+  }
+  return `<section class="fc-compare">${h}</section>`;
+}
 function fcList() {
   const el = $("fc"), F = V && V.forecast;
   const on = !!(F && NIGHT() && F.night !== false && !V.over);
   if (el.classList.contains("on") !== on) { el.classList.toggle("on", on); fit.h = 0; fit(); const tb = document.querySelector('.tab[data-w="fc"]'); if (tb) tb.innerHTML = ui("wt_fc") + (on ? ' <span class="badge">!</span>' : ""); }
-  if (!on) { fcHover = null; fcSig = ""; return; }
+  const tomorrowTab = document.querySelector('.tab[data-w="fc"]');
+  if (!on) { delete tomorrowTab.dataset.incomeDrop; fcHover = null; fcSig = ""; fcList.source = null; return; }
+  if (fcList.source === F) return;
+  fcList.source = F;
+  const last = lastNightReceipt(F);
+  if (last && last.earned > F.earned) {
+    tomorrowTab.dataset.incomeDrop = ui("fc_tab_drop", { n: nf(last.earned - F.earned) });
+  } else delete tomorrowTab.dataset.incomeDrop;
+  const comparison = nightComparison(F, last);
   const sigOf = e => JSON.stringify([e.path, e.total, e.end, e.changed, e.fired]);
-  const sig = JSON.stringify([F.day, F.list.map(sigOf), F.called.map(sigOf), F.earned, F.raid]);
+  const sig = JSON.stringify([F.day, F.list.map(sigOf), F.called.map(sigOf), F.earned, F.raid, comparison]);
   if (sig === fcSig) return;
   if (F.day !== fcPrev.day) fcPrev = { day: F.day };
   else if (sig !== fcSig) { const t = performance.now(); F.list.forEach(e => { const k = sigOf(e); if (fcPrev[e.i] !== undefined && fcPrev[e.i] !== k) fcFlash[e.i] = t; }); }
@@ -862,8 +943,9 @@ function fcList() {
     else groups.push(Object.assign({}, e, { n: 1, last: e.at, ids: [e.i], lo: e.total, hi: e.total, sum: e.total }));
   }
   fcRows = [];
-  if (F.squads && F.squads.length) { fcSquads(el, F); return; }
+  if (F.squads && F.squads.length) { fcSquads(el, F, comparison); return; }
   let h = `<div class="fh"><b>${ui("fc_title")}</b><span class="e">${ui("fc_earn", { n: nf(F.earned) })}</span><div class="d">${ui("fc_n", { n: F.list.length })} · ${ui("fc_hover")}</div>${F.raid ? `<div style="font-weight:700;color:${F.raid.held ? "#8fd07a" : "#e06a5a"}">${ui(F.raid.held ? "fc_raid_ok" : "fc_raid_bad", { room: RN(F.raid.target) })}</div>` : ""}</div>`;
+  h += comparison;
   if (!F.list.length) h += `<div class="sec">${ui("fc_none")}</div>`;
   for (const g of groups) { fcRows.push(g); h += fcItem(g, g.n); }
   if (F.called.length) { h += `<div class="sec">${ui("fc_hand")}</div>`; for (const c of F.called) { fcRows.push(c); h += fcItem(c, 1, " hand"); } }
@@ -872,7 +954,7 @@ function fcList() {
 }
 // 小队制：按队分组，一队一块（队名=领头的名字、目标、预计收成），摆放后变了的队标出差值。
 let sqPrev = {}, sqDelta = {};
-function fcSquads(el, F) {
+function fcSquads(el, F, comparison) {
   const byI = {}; for (const e of F.list) byI[e.i] = e;
   if (sqPrev.day !== F.day) sqPrev = { day: F.day }; else { const t = performance.now(); for (const q of F.squads) { const o = sqPrev[q.i]; if (o !== undefined && o !== q.total) sqDelta[q.i] = { d: q.total - o, t }; } }
   for (const q of F.squads) sqPrev[q.i] = q.total;
@@ -880,6 +962,7 @@ function fcSquads(el, F) {
   el.dataset.squadDay = F.day;
   const RD = F.raid, nPeople = F.list.length, nq = F.squads.length;
   let h = `<div class="fh"><b>${ui("fc_title")}</b><span class="e">${ui("fc_earn", { n: nf(F.earned) })}</span><div class="d">${ui("sq_n", { q: nq, n: nPeople })} · ${ui("fc_hover")}</div>${RD ? `<div style="font-weight:700;color:${RD.held ? "#8fd07a" : "#e06a5a"}">${RD.friendly ? ui("wave_friendly") : RD.held ? ui("fc_raid_ok") : ui(RD.counted ? "fc_fail_counted" : "fc_fail_free")}</div>` : ""}</div>`;
+  h += comparison;
   for (const q of F.squads) {
     const ms = F.list.filter(e => e.squad === q.i); if (!ms.length) continue; const lead = ms[0];
     const name = q.raid ? ui("sq_raid") : ui("sq_name", { name: advName(lead) || KN(lead.kind) });
@@ -896,17 +979,31 @@ function fcSquads(el, F) {
 }
 // 明天每间房会起哪些反应、各几次：引擎给 rooms 就用，没给就从名单里每人的步子数。
 function fcRooms(F) { if (F.rooms) return F.rooms; const out = {}; for (const e of F.list.concat(F.called || [])) for (const st of e.steps || []) { if (st.room === null || st.room === undefined) continue; const o = out[st.room] = out[st.room] || {}; o[st.row] = (o[st.row] || 0) + 1; } return out; }
-function fcDraw(now, S) {
+// 夜间预测在摆放后整体替换；将逐房计数和去重后的时段标记只整理一次。
+let forecastBadges = {};
+function fcDraw(now, S, visible) {
   const F = V.forecast; if (!F || !NIGHT()) return;
-  // 房上只留一个小数：明天这里起几次反应；细的在悬停层里。
-  { const R = fcRooms(F); ctx.textAlign = "center";
-    for (const [ri, rows] of Object.entries(R)) { const r = V.rooms[ri]; if (!r || !r.usable) continue; const n = Object.values(rows).reduce((a, b) => a + b, 0); if (!n) continue;
+  if (forecastBadges.source !== F) {
+    const counts = Object.entries(fcRooms(F)).map(([room, rows]) =>
+      [room, Object.values(rows).reduce((sum, n) => sum + n, 0)]).filter(([, n]) => n);
+    const seen = new Set(), perRoom = new Map(), marks = [];
+    for (const mark of F.marks) {
+      const key = [mark.room, mark.tag, mark.off].join("|");
+      const slot = perRoom.get(mark.room) || 0;
+      if (slot >= 4 || seen.has(key)) continue;
+      seen.add(key); perRoom.set(mark.room, slot + 1); marks.push([mark, slot]);
+    }
+    forecastBadges = {source: F, counts, marks};
+  }
+  ctx.textAlign = "center";
+  for (const [ri, n] of forecastBadges.counts) {
+    const r = V.rooms[ri]; if (!r || !r.usable || !visible(r)) continue;
       const s = "" + n; ctx.font = `900 ${Math.round(11 * dpr)}px "Noto Sans SC",sans-serif`; const tw = Math.max(18 * dpr, ctx.measureText(s).width + 8 * dpr), x = (r.x + 3) * S - tw - 3 * dpr, y = r.y * S + 14 * dpr;
-      ctx.fillStyle = "#000"; ctx.fillRect(x - dpr, y - dpr, tw + 2 * dpr, 16 * dpr); ctx.fillStyle = "#e0b02a"; ctx.fillRect(x, y, tw, 14 * dpr); ctx.fillStyle = "#1c1712"; ctx.fillText(s, x + tw / 2, y + 11 * dpr); } }
+      ctx.fillStyle = "#000"; ctx.fillRect(x - dpr, y - dpr, tw + 2 * dpr, 16 * dpr); ctx.fillStyle = "#e0b02a"; ctx.fillRect(x, y, tw, 14 * dpr); ctx.fillStyle = "#1c1712"; ctx.fillText(s, x + tw / 2, y + 11 * dpr); }
   // 房上：明天会失效或多出来的属性，只画一个色点（红=失效，紫=多出来），时段在悬停层里。
-  { const per = {}; const seen = {};
-    for (const m of F.marks) { const k = m.room + "|" + m.tag + "|" + m.off; if (seen[k]) continue; seen[k] = 1; const r = V.rooms[m.room]; if (!r) continue; const q = per[m.room] = (per[m.room] || 0) + 1; if (q > 4) continue;
-      const x = r.x * S + 4 * dpr + (q - 1) * 12 * dpr, y = (r.y + 3) * S - 14 * dpr; ctx.fillStyle = "#000"; ctx.fillRect(x - dpr, y - dpr, 11 * dpr, 11 * dpr); ctx.fillStyle = ATC[m.tag] || "#888"; ctx.fillRect(x, y, 9 * dpr, 9 * dpr); ctx.strokeStyle = m.off ? "#ff6a5a" : "#d0b8f0"; ctx.lineWidth = 1.5 * dpr; if (m.off) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 9 * dpr, y + 9 * dpr); ctx.stroke(); } else ctx.strokeRect(x, y, 9 * dpr, 9 * dpr); } }
+  for (const [m, slot] of forecastBadges.marks) {
+    const r = V.rooms[m.room]; if (!r || !visible(r)) continue;
+      const x = r.x * S + 4 * dpr + slot * 12 * dpr, y = (r.y + 3) * S - 14 * dpr; ctx.fillStyle = "#000"; ctx.fillRect(x - dpr, y - dpr, 11 * dpr, 11 * dpr); ctx.fillStyle = ATC[m.tag] || "#888"; ctx.fillRect(x, y, 9 * dpr, 9 * dpr); ctx.strokeStyle = m.off ? "#ff6a5a" : "#d0b8f0"; ctx.lineWidth = 1.5 * dpr; if (m.off) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 9 * dpr, y + 9 * dpr); ctx.stroke(); } else ctx.strokeRect(x, y, 9 * dpr, 9 * dpr); }
   if (fcHover && fcHover.sq) { const byI = {}; for (const x of F.list) byI[x.i] = x; const keep = fcHover; for (const x of F.list) { if (x.squad !== fcHover.sq.i) continue; fcHover = x; fcDraw1(now, S); } fcHover = keep; return; }
   fcDraw1(now, S);
 }
@@ -955,32 +1052,56 @@ function drawTown(now, S) {
   }
   const w = V.wave; if (w && w.active && w.target !== undefined && w.target !== null && V.rooms[w.target]) { const r = V.rooms[w.target]; ctx.strokeStyle = `rgba(208,72,46,${.6 + .4 * Math.sin(now / 150)})`; ctx.lineWidth = 3 * dpr; ctx.setLineDash([5 * dpr, 3 * dpr]); ctx.strokeRect(r.x * S - 2 * dpr, r.y * S - 2 * dpr, 3 * S + 4 * dpr, 3 * S + 4 * dpr); ctx.setLineDash([]); }
 }
-// 截面画法的地面：天空、草皮、路、镇上的屋子、井口和梯子。
+// 地表建筑、草皮和梯子按原设备分辨率缓存；星光和讨伐目标继续逐帧变化。
+const scenery = {};
+document.fonts?.addEventListener("loadingdone", () => { scenery.key = null; });
 function drawSurface(now, S) {
   const night = V.day && V.day.phase === "night", dusk = V.day && V.day.phase !== "day" && !night, L0 = X0 * S, W = visW * S;
-  ctx.fillStyle = night ? "#141a2a" : dusk ? "#4a3040" : "#3a4a5a"; ctx.fillRect(L0, 0, W, 2 * S);
-  if (night) { ctx.fillStyle = "#d8d0e8"; for (let q = 0; q < visW * 2; q++) { const u = hsh(q, 3, 5), v = hsh(q, 9, 2); if (hsh(q, Math.floor(now / 900), 1) > .1) ctx.fillRect(L0 + u * W, v * 1.4 * S, dpr, dpr); } }
-  ctx.fillStyle = night ? "#20283a" : "#4a5a6a"; for (let x = X0; x < X0 + visW; x++) { const hh = .25 + hsh(x, 1, 4) * .35; ctx.fillRect(x * S, (1.15 - hh) * S, S, hh * S + 1); }
-  ctx.fillStyle = "#3a3026"; ctx.fillRect(L0, 2 * S, W, S);
-  ctx.fillStyle = "#2f4a24"; ctx.fillRect(L0, 1.92 * S, W, .2 * S); ctx.fillStyle = "#3f6030"; for (let x = X0; x < X0 + visW; x += .25) if (hsh(Math.round(x * 4), 2, 6) > .4) ctx.fillRect(x * S, 1.84 * S, .12 * S, .1 * S);
-  ctx.fillStyle = "#1a1410"; ctx.fillRect(L0, 2.95 * S, W, .05 * S);
-  const sx = V.entry * 4 + 1;
-  // 井口：木架加横梁，竖井里一架梯子通到第一层。
-  ctx.fillStyle = "#0e0b09"; ctx.fillRect(sx * S, 1.95 * S, S, 2.05 * S);
-  ctx.fillStyle = "#6b4a2a"; ctx.fillRect((sx - .12) * S, 1.2 * S, .14 * S, .8 * S); ctx.fillRect((sx + .98) * S, 1.2 * S, .14 * S, .8 * S); ctx.fillRect((sx - .2) * S, 1.12 * S, 1.4 * S, .12 * S);
-  ladder(sx + .2, 1.95, .6, 2.05, S);
-  for (const f of (V.town.facilities || [])) {
-    const x = f.x;
-    if (!f.open) { ctx.strokeStyle = "#8a807066"; ctx.setLineDash([3 * dpr, 4 * dpr]); ctx.lineWidth = dpr; ctx.strokeRect(x * S, .35 * S, 3 * S, 1.6 * S); ctx.setLineDash([]); ctx.fillStyle = "#a89a88"; ctx.font = `${Math.round(10 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.fillText(ui("fac_" + f.id), (x + 1.5) * S, .95 * S); ctx.fillText(f.cost !== undefined ? ui("build_lot", { n: nf(f.cost) }) : f.tier !== undefined && f.tier !== null ? ui("tier_at", { n: f.tier + 1 }) : ui("meta_lock"), (x + 1.5) * S, 1.5 * S); continue; }
-    const c = FAC_C[f.id] || "#555";
-    brick(x * S, .55 * S, 3 * S, 1.4 * S, S, c, "#00000033");
-    ctx.fillStyle = "#1a1410"; ctx.beginPath(); ctx.moveTo((x - .25) * S, .6 * S); ctx.lineTo((x + 1.5) * S, -.05 * S); ctx.lineTo((x + 3.25) * S, .6 * S); ctx.fill();
-    ctx.fillStyle = "#2a1f18"; ctx.fillRect((x + 1.2) * S, 1.25 * S, .6 * S, .7 * S); ctx.fillStyle = night ? "#ffd36a" : "#8aa0b0"; ctx.fillRect((x + .35) * S, .95 * S, .45 * S, .35 * S); ctx.fillRect((x + 2.2) * S, .95 * S, .45 * S, .35 * S);
-    if (selFac === f.id) { ctx.strokeStyle = "#d9a441"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(x * S, .35 * S, 3 * S, 1.6 * S); }
+  if (CY + 4.2 * cs > -24 && CY < fit.bh + 24) {
+    ctx.fillStyle = night ? "#141a2a" : dusk ? "#4a3040" : "#3a4a5a"; ctx.fillRect(L0, 0, W, 2 * S);
+    if (night) { ctx.fillStyle = "#d8d0e8"; for (let q = 0; q < visW * 2; q++) { const u = hsh(q, 3, 5), v = hsh(q, 9, 2); if (hsh(q, Math.floor(now / 900), 1) > .1) ctx.fillRect(L0 + u * W, v * 1.4 * S, dpr, dpr); } }
+    const facilities = V.town.facilities;
+    if (scenery.facilities !== facilities) {
+      scenery.facilities = facilities;
+      scenery.townKey = (facilities || []).map(f => [f.id, f.x, f.open, f.cost, f.tier].join("/")).join("|");
+    }
+    const key = [S, dpr, X0, visW, V.entry, night, selFac, scenery.townKey].join(",");
+    const pad = Math.ceil(48 * dpr), width = W + 2 * pad, height = Math.ceil(4.1 * S) + 2 * pad;
+    if (Z !== Zt || width * height > 2000000) {
+      paintSurface(ctx, S, night, L0, W);
+    } else {
+      if (scenery.key !== key) {
+        const img = scenery.img || document.createElement("canvas");
+        img.width = width; img.height = height;
+        const g = img.getContext("2d"); g.translate(pad - L0, pad);
+        paintSurface(g, S, night, L0, W); scenery.img = img; scenery.key = key;
+      }
+      ctx.drawImage(scenery.img, L0 - pad, -pad);
+    }
   }
   const w = V.wave; if (w && w.active && w.target !== undefined && w.target !== null && V.rooms[w.target]) { const r = V.rooms[w.target]; ctx.strokeStyle = `rgba(208,72,46,${.6 + .4 * Math.sin(now / 150)})`; ctx.lineWidth = 3 * dpr; ctx.setLineDash([5 * dpr, 3 * dpr]); ctx.strokeRect(r.x * S - 2 * dpr, r.y * S - 2 * dpr, 3 * S + 4 * dpr, 3 * S + 4 * dpr); ctx.setLineDash([]); }
 }
-function ladder(x, y, w, h, S) { ctx.fillStyle = "#7a5a34"; ctx.fillRect(x * S, y * S, .08 * S, h * S); ctx.fillRect((x + w - .08) * S, y * S, .08 * S, h * S); for (let yy = y + .2; yy < y + h; yy += .3) ctx.fillRect(x * S, yy * S, w * S, .06 * S); }
+function paintSurface(g, S, night, L0, W) {
+  g.fillStyle = night ? "#20283a" : "#4a5a6a"; for (let x = X0; x < X0 + visW; x++) { const hh = .25 + hsh(x, 1, 4) * .35; g.fillRect(x * S, (1.15 - hh) * S, S, hh * S + 1); }
+  g.fillStyle = "#3a3026"; g.fillRect(L0, 2 * S, W, S);
+  g.fillStyle = "#2f4a24"; g.fillRect(L0, 1.92 * S, W, .2 * S); g.fillStyle = "#3f6030"; for (let x = X0; x < X0 + visW; x += .25) if (hsh(Math.round(x * 4), 2, 6) > .4) g.fillRect(x * S, 1.84 * S, .12 * S, .1 * S);
+  g.fillStyle = "#1a1410"; g.fillRect(L0, 2.95 * S, W, .05 * S);
+  const sx = V.entry * 4 + 1;
+  // 井口：木架加横梁，竖井里一架梯子通到第一层。
+  g.fillStyle = "#0e0b09"; g.fillRect(sx * S, 1.95 * S, S, 2.05 * S);
+  g.fillStyle = "#6b4a2a"; g.fillRect((sx - .12) * S, 1.2 * S, .14 * S, .8 * S); g.fillRect((sx + .98) * S, 1.2 * S, .14 * S, .8 * S); g.fillRect((sx - .2) * S, 1.12 * S, 1.4 * S, .12 * S);
+  ladder(sx + .2, 1.95, .6, 2.05, S, g);
+  for (const f of (V.town.facilities || [])) {
+    const x = f.x;
+    if (!f.open) { g.strokeStyle = "#8a807066"; g.setLineDash([3 * dpr, 4 * dpr]); g.lineWidth = dpr; g.strokeRect(x * S, .35 * S, 3 * S, 1.6 * S); g.setLineDash([]); g.fillStyle = "#a89a88"; g.font = `${Math.round(10 * dpr)}px sans-serif`; g.textAlign = "center"; g.fillText(ui("fac_" + f.id), (x + 1.5) * S, .95 * S); g.fillText(f.cost !== undefined ? ui("build_lot", { n: nf(f.cost) }) : f.tier !== undefined && f.tier !== null ? ui("tier_at", { n: f.tier + 1 }) : ui("meta_lock"), (x + 1.5) * S, 1.5 * S); continue; }
+    const c = FAC_C[f.id] || "#555";
+    brick(x * S, .55 * S, 3 * S, 1.4 * S, S, c, "#00000033", g);
+    g.fillStyle = "#1a1410"; g.beginPath(); g.moveTo((x - .25) * S, .6 * S); g.lineTo((x + 1.5) * S, -.05 * S); g.lineTo((x + 3.25) * S, .6 * S); g.fill();
+    g.fillStyle = "#2a1f18"; g.fillRect((x + 1.2) * S, 1.25 * S, .6 * S, .7 * S); g.fillStyle = night ? "#ffd36a" : "#8aa0b0"; g.fillRect((x + .35) * S, .95 * S, .45 * S, .35 * S); g.fillRect((x + 2.2) * S, .95 * S, .45 * S, .35 * S);
+    if (selFac === f.id) { g.strokeStyle = "#d9a441"; g.lineWidth = 2 * dpr; g.strokeRect(x * S, .35 * S, 3 * S, 1.6 * S); }
+  }
+}
+function ladder(x, y, w, h, S, g = ctx) { g.fillStyle = "#7a5a34"; g.fillRect(x * S, y * S, .08 * S, h * S); g.fillRect((x + w - .08) * S, y * S, .08 * S, h * S); for (let yy = y + .2; yy < y + h; yy += .3) g.fillRect(x * S, yy * S, w * S, .06 * S); }
 // 截面画法的走廊：横的是隧道（地板接到两边房里），竖的是竖井加梯子。
 function cutWay(a, b, x, y, e, S, now) {
   const A = V.rooms[a], B = V.rooms[b], horiz = A.y === B.y;
@@ -994,7 +1115,7 @@ function cutRoom(r, i, S, now) {
   const rx = r.x, ry = r.y, X = rx * S, Y = ry * S, W3 = 3 * S;
   const lit = r.furn.some(f => f.id === "brazier" || f.id === "shrine") || r.on.some(o => o.tag === "fire") || V.advs.some(a => lotAt(a.x, a.y) === i);
   const shell = !r.rtype && !r.furn.length;
-  brick(X, Y, W3, W3, S, shell ? "#1c1714" : "#241d18", "#120e0c");
+  drawRoomWall(X, Y, S, shell);
   if (r.rtype) { const c = ATC[r.attrs[0]] || "#8a7a5a"; ctx.fillStyle = c + "40"; ctx.fillRect(X + .6 * S, Y + .45 * S, .18 * S, 2 * S); ctx.fillRect(X + 2.22 * S, Y + .45 * S, .18 * S, 2 * S); ctx.fillStyle = c + "66"; ctx.fillRect(X + 1.2 * S, Y + .4 * S, .6 * S, .7 * S); ctx.beginPath(); ctx.moveTo(X + 1.2 * S, Y + 1.1 * S); ctx.lineTo(X + 1.5 * S, Y + .95 * S); ctx.lineTo(X + 1.8 * S, Y + 1.1 * S); ctx.fill(); }
   ctx.fillStyle = "#15110e"; ctx.fillRect(X, Y, W3, .25 * S); ctx.fillStyle = "#0a0807"; ctx.fillRect(X, Y + .25 * S - dpr, W3, dpr);
   if (r.rtype) { ctx.fillStyle = ATC[r.attrs[0]] || "#8a7a5a"; ctx.fillRect(X, Y + .25 * S, W3, Math.max(2, 3 * dpr)); }
@@ -1022,6 +1143,11 @@ function draw(now) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = "#0f0e12"; ctx.fillRect(0, 0, cv.width, cv.height); ctx.translate(Math.round(CX * dpr) - X0 * S, Math.round(CY * dpr));
   { const dtf = Math.min(.05, (now - (draw.lt || now)) / 1000); draw.lt = now; shake *= Math.max(0, 1 - 5 * dtf); if (shake < .02) shake = 0;
     if (shake > 0 && shakeOn && !RM) { const a = shake * 1.6 * dpr, ts = now / 1000; ctx.translate(a * Math.sin(19.9 * ts), a * Math.sin(21.9 * ts)); } }
+  // 将镜头换算为地图格。边缘保留文字、画笔与震屏的越界像素。
+  const pad = 84 / cs + .5;
+  const left = X0 - CX / cs - pad, right = left + cv.width / S + 2 * pad;
+  const top = -CY / cs - pad, bottom = top + cv.height / S + 2 * pad;
+  const visibleRoom = r => r.x + 3 >= left && r.x <= right && r.y + 3 >= top && r.y <= bottom;
   const sel = selCard();
   if (V8() && CUT) {
     // 岩层以原始像素生成，镜头缩放只改变绘制范围。
@@ -1036,7 +1162,9 @@ function draw(now) {
   // 走廊。
   const passSel = sel && sel.kind === "pass";
   for (const [a, b] of V.adj) {
-    const [x, y] = wayTile(a, b); const e = edgeOf(a, b);
+    const [x, y] = wayTile(a, b);
+    if (x + 2 < left || x - 1 > right || y + 3 < top || y - 2 > bottom) continue;
+    const e = edgeOf(a, b);
     if (CUT) cutWay(a, b, x, y, e, S, now); else {
     ctx.fillStyle = (x + y) % 2 ? "#3a3640" : "#36323c"; ctx.fillRect(x * S, y * S, S, S);
     if (e) {
@@ -1047,7 +1175,8 @@ function draw(now) {
   }
   // 地块。
   V.rooms.forEach((r, i) => {
-    const [rx, ry] = [r.x, r.y]; if (rx + 3 < X0 || rx > X0 + visW) return;
+    const [rx, ry] = [r.x, r.y];
+    if (rx + 3 < X0 || rx > X0 + visW || !visibleRoom(r)) return;
     if (!r.usable) {
       if (CUT) { if (r.can_dig) cutDig(r, i, S, now); return; }
       if (r.can_dig) {
@@ -1091,9 +1220,9 @@ function draw(now) {
       ctx.font = `700 ${Math.round(10 * dpr)}px "Noto Sans SC",sans-serif`; ctx.textAlign = "center"; const t = ui("lord"), tw = ctx.measureText(t).width + 6 * dpr; ctx.fillStyle = "#1c1712e8"; ctx.fillRect(cx - tw / 2, cy + k * .85, tw, 13 * dpr); ctx.fillStyle = "#e0b02a"; ctx.fillText(t, cx, cy + k * .85 + 10 * dpr); }
     if (r.boss) { const b = r.boss, bx = (rx + 1.5) * S, by = (ry + (CUT ? 1.95 : 1.4)) * S, down = b.down; drawBoss(b.id, bx, by, S * 1.15, down, bossHit[i], now); pips(bx, by - .95 * S, b.hp, b.max_hp, S, "#ff7a3a"); ctx.font = `900 ${Math.round(9 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.fillStyle = "#ffd36a"; ctx.fillText(ui("lv", { n: b.lv }), bx, by - 1.05 * S); if (b.quiet) { ctx.fillStyle = "#d0b8f0"; ctx.font = `900 ${Math.round(14 * dpr)}px sans-serif`; ctx.fillText("?", bx + .5 * S, by - .4 * S); } }
     if (r.under && r.under.length) { r.under.forEach((b, q) => { const B = V.rooms[b]; if (!B || !B.boss) return; const c = BOSS_C[B.boss.id] || "#a04040"; const x = (rx + 3) * S - (9 + q * 11) * dpr, y = (ry + (CUT ? .38 : .2)) * S; ctx.fillStyle = "#000"; ctx.fillRect(x - 5 * dpr, y - 4 * dpr, 10 * dpr, 8 * dpr); ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x - 4 * dpr, y + 3 * dpr); ctx.lineTo(x - 4 * dpr, y - 3 * dpr); ctx.lineTo(x - 1.5 * dpr, y); ctx.lineTo(x, y - 3 * dpr); ctx.lineTo(x + 1.5 * dpr, y); ctx.lineTo(x + 4 * dpr, y - 3 * dpr); ctx.lineTo(x + 4 * dpr, y + 3 * dpr); ctx.fill(); }); }
-    { ctx.textAlign = "left"; ctx.font = `700 ${Math.round(11 * dpr)}px "Noto Sans SC",sans-serif`; const nt = ui("room_tag", { n: r.no }) + (r.rtype ? "·" + CN(r.rtype.id) + (r.rtype.lv > 1 ? r.rtype.lv : "") : ""); const nw = ctx.measureText(nt).width + 6 * dpr;
+    { ctx.textAlign = "left"; const nt = ui("room_tag", { n: r.no }) + (r.rtype ? "·" + CN(r.rtype.id) + (r.rtype.lv > 1 ? r.rtype.lv : "") : "");
       if (CUT) { ctx.font = `700 ${Math.round(9 * dpr)}px "Noto Sans SC",sans-serif`; ctx.fillStyle = "#c9b89a"; ctx.fillText(nt, rx * S + .2 * S, ry * S + .2 * S); }
-      else { ctx.fillStyle = "#000c"; ctx.fillRect(rx * S + 2 * dpr, (ry + 3) * S - 17 * dpr, nw, 15 * dpr); ctx.fillStyle = "#efe6d8"; ctx.fillText(nt, rx * S + 5 * dpr, (ry + 3) * S - 5 * dpr); } }
+      else { ctx.font = `700 ${Math.round(11 * dpr)}px "Noto Sans SC",sans-serif`; const nw = ctx.measureText(nt).width + 6 * dpr; ctx.fillStyle = "#000c"; ctx.fillRect(rx * S + 2 * dpr, (ry + 3) * S - 17 * dpr, nw, 15 * dpr); ctx.fillStyle = "#efe6d8"; ctx.fillText(nt, rx * S + 5 * dpr, (ry + 3) * S - 5 * dpr); } }
     r.attrs.filter(a => a !== "gold").forEach((a, q) => { ctx.fillStyle = ATC[a]; ctx.beginPath(); ctx.arc((rx + 3) * S - (6 + q * 9) * dpr, ry * S + (CUT ? 5 : 7) * dpr, 3.5 * dpr, 0, 7); ctx.fill(); });
     if (CUT && !lit) { ctx.fillStyle = "#0000004d"; ctx.fillRect(rx * S, ry * S, 3 * S, 3 * S); }
     if (r.stock > 0) { ctx.fillStyle = "#e0b456"; for (let q = 0; q < Math.min(r.stock, 8); q++) ctx.fillRect((rx + .3 + q * .3) * S, (ry + (CUT ? 2.78 : 2.45)) * S, S * .18, S * .14); }
@@ -1137,7 +1266,7 @@ function draw(now) {
   }
   if (V.day && V.day.phase !== "day") { ctx.fillStyle = V.day.phase === "night" ? "#0a1030a0" : "#30180a50"; ctx.fillRect(0, 0, V.w * S, 3 * S); }
   if (coachRoom !== null && coachRoom !== undefined && V.rooms[coachRoom]) { const r = V.rooms[coachRoom], a = RM ? 1 : .55 + .45 * Math.sin(now / 160); ctx.strokeStyle = `rgba(255,211,106,${a})`; ctx.lineWidth = 4 * dpr; ctx.strokeRect(r.x * S - 3 * dpr, r.y * S - 3 * dpr, 3 * S + 6 * dpr, 3 * S + 6 * dpr); ctx.fillStyle = `rgba(255,211,106,${a})`; const ax = (r.x + 1.5) * S, ay = r.y * S - 8 * dpr - (RM ? 0 : Math.abs(Math.sin(now / 200)) * 6 * dpr); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax - 8 * dpr, ay - 12 * dpr); ctx.lineTo(ax + 8 * dpr, ay - 12 * dpr); ctx.fill(); }
-  if (V8()) { townLabels(now, S); fcDraw(now, S); tavernDraw(now, S); }
+  if (V8()) { townLabels(now, S); fcDraw(now, S, visibleRoom); tavernDraw(now, S); }
   if (typeof peekRoom === "string" && !drag) { const [a, b] = peekRoom.slice(1).split("-").map(Number); if (V.rooms[a] && V.rooms[b]) { const [wx, wy] = wayTile(a, b); ctx.strokeStyle = "#efe6d888"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(wx * S + dpr, wy * S + dpr, S - 2 * dpr, S - 2 * dpr); } }
   if (typeof peekRoom === "number" && V.rooms[peekRoom] && !drag) { const R = V.rooms[peekRoom]; ctx.strokeStyle = "#efe6d888"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(R.x * S + dpr, R.y * S + dpr, 3 * S - 2 * dpr, 3 * S - 2 * dpr); }
   calls = calls.filter(q => now - q.t < 2200);
@@ -1201,7 +1330,7 @@ function handleFx() {
   const rowsOff = {};
   for (const f of V.fx) {
     if (f.row && f.room !== undefined && f.room !== null) {
-      if (f.who !== undefined) for (const id of [f.who, f.other]) if (id !== null && id !== undefined) (stepBuf[id] = stepBuf[id] || []).push(f);
+      if (f.recipient != null) (stepBuf[f.recipient] ||= []).push(f);
       const room = V.rooms[f.room];
       if (f.from !== undefined && f.from !== null) spreads.push({ a: f.from, b: f.room, c: ROWC(f.row), t: performance.now() });
       const hot = f.row === "fall" || f.row === "slay";
@@ -1909,7 +2038,7 @@ function pane() {
   document.querySelectorAll("#tabs button, #hud .navb").forEach(b => { b.classList.toggle("on", b.dataset.t === tab && b.closest("#tabs")); b.textContent = ui("tab_" + b.dataset.t); }); $("subx").textContent = ui("back");
   if (tab === "codex") {
     const seen = V.codex.filter(r => r.seen).length;
-    let h = `<div class="item"><span class="k">${ui("codex_count", { a: seen, b: V.codex.length })}</span><div class="sub">${ui("help_bar")}</div><div class="sub">${ui("depth_hint")}</div><div class="sub">${ui("codex_hint")}</div></div>`;
+    let h = `<div class="item"><span class="k">${ui("codex_count", { a: seen, b: V.codex.length })}</span><div class="sub">${ui("help_bar")}</div><div class="sub">${ui("depth_hint", { limit: V.repeat_base_limit })}</div><div class="sub">${ui("codex_hint")}</div></div>`;
     const order = V.log.filter(l => l.key === "rule").map(l => l.args.rule);
     const codex = V.codex.slice().sort((a, b) => (b.seen - a.seen) || (order.indexOf(a.id) - order.indexOf(b.id)));
     h += codex.map(r => r.seen ? `<div class="item">${rchip(r.id)} ${ruleText(r.id, r)}</div>` : `<div class="item off">${r.attrs.map(t => chip(t, "sm")).join("")} ${ui("unknown")}</div>`).join("");
@@ -2082,6 +2211,7 @@ function moveFurn(src, t) {
 // 按住空处拖地图；中键、右键哪里都能拖；房间和通道要长按才拖起来，家具直接拖。
 const LP_MS = 260;
 cv.addEventListener("pointerdown", e => {
+  if (!pan) blockPanClick = false;
   if (pan && pan.ids.size) { panDown(e); return; }
   if (e.button === 1 || e.button === 2) { e.preventDefault(); panDown(e); return; }
   const t = mapTarget(e); if (!t) return; const s = furnAt(t);
@@ -2095,7 +2225,7 @@ cv.addEventListener("pointerdown", e => {
     if (src) { lp = { src, html, x: e.clientX, y: e.clientY, t: performance.now(), room: src.kind === "room" ? src.room : null, h: setTimeout(() => {
       if (!lp || !pan || pan.moved) { lp = null; return; } const l = lp; lp = null;
       // 长按到了：从拖地图转成拖房间。
-      removeEventListener("pointermove", panMove); removeEventListener("pointerup", panUp); removeEventListener("pointercancel", panUp); pan = null;
+      finishPan();
       if (l.room !== null) { jolts[l.room] = { slot: 0, t: performance.now() }; flashes[l.room] = performance.now(); flashC[l.room] = "#d9a441"; }
       try { navigator.vibrate && navigator.vibrate(15); } catch (x) {}
       startDrag({ clientX: l.x, clientY: l.y, preventDefault() {} }, l.src, l.html); drag.x0 = l.x + 100; dragMove({ clientX: l.x, clientY: l.y });
@@ -2110,7 +2240,7 @@ cv.addEventListener("pointerdown", e => {
 addEventListener("pointermove", e => { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 6) { clearTimeout(lp.h); lp = null; } });
 addEventListener("pointerup", () => { if (lp) { clearTimeout(lp.h); lp = null; } });
 cv.onclick = e => {
-  if (noClick) return;
+  if (noClick || blockPanClick) return;
   const b = cv.getBoundingClientRect(); const x = (e.clientX - b.left - CX) / cs + X0, y = (e.clientY - b.top - CY) / cs;
   const c = selCard(), target = mapTarget(e);
   if (c && c.kind !== "foe" && target &&
@@ -2155,7 +2285,7 @@ setTimeout(() => setHold(false), 0);
 
 
 // 地图缩放和拖动：滚轮、双指、角上的 +/−；空白处按住拖动。
-let Z = 1, Zt = 1, zA = null, pan = null, vel = null, lp = null;
+let Z = 1, Zt = 1, zA = null, pan = null, vel = null, lp = null, blockPanClick = false;
 // 地图的可拖范围：比画布小就居中，比画布大就最多露出 24 像素的边。
 function camBounds() { const bw = fit.bw || cv.clientWidth, bh = fit.bh || cv.clientHeight, mw = visW * cs, mh = (fit.hv || 1) * cs;
   const ax = mw <= bw ? [(bw - mw) / 2, (bw - mw) / 2] : [bw - mw - 24, 24], ay = mh <= bh ? [(bh - mh) / 2, (bh - mh) / 2] : [bh - mh - 24, 24]; return [ax, ay]; }
@@ -2180,7 +2310,7 @@ function zkeys() { const z = $("zk"); if (!z) return; z.querySelector("[data-z=o
 function panDown(e) {
   if (!pan) pan = { ids: new Map(), moved: false };
   pan.ids.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (pan.ids.size === 1) { pan.moved = false; pan.btn = e.button; pan.x0 = e.clientX; pan.y0 = e.clientY; pan.v = { x: 0, y: 0 }; vel = null; addEventListener("pointermove", panMove); addEventListener("pointerup", panUp); addEventListener("pointercancel", panUp); }
+  if (pan.ids.size === 1) { pan.moved = false; pan.btn = e.button; pan.x0 = e.clientX; pan.y0 = e.clientY; pan.v = { x: 0, y: 0 }; vel = null; addEventListener("pointermove", panMove); addEventListener("pointerup", panUp); addEventListener("pointercancel", cancelPan); addEventListener("blur", cancelPan); }
   if (pan.ids.size === 2) { const [a, b] = [...pan.ids.values()]; pan.d0 = Math.hypot(a.x - b.x, a.y - b.y); pan.z0 = Z; pan.moved = true; }
 }
 function panMove(e) {
@@ -2188,19 +2318,40 @@ function panMove(e) {
   const o = pan.ids.get(e.pointerId); let dx = e.clientX - o.x, dy = e.clientY - o.y; o.x = e.clientX; o.y = e.clientY;
   if (pan.ids.size >= 2) { const [a, b] = [...pan.ids.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (pan.d0 > 10) { const bb = cv.getBoundingClientRect(); zA = { x: (a.x + b.x) / 2 - bb.left, y: (a.y + b.y) / 2 - bb.top }; Zt = Math.max(1, Math.min(4, pan.z0 * d / pan.d0)); setZ(Zt); zkeys(); } return; }
   if (!pan.moved && Math.hypot(e.clientX - pan.x0, e.clientY - pan.y0) < 6) return;
-  pan.moved = true; document.body.classList.add("panning");
+  if (!pan.moved) {
+    dx = e.clientX - pan.x0; dy = e.clientY - pan.y0;
+    pan.moved = true; document.body.classList.add("panning");
+    cv.setPointerCapture(e.pointerId);
+  }
   // 拖过头只跟三成多，松手弹回。
   const [ax, ay] = camBounds(); if (CX < ax[0] || CX > ax[1]) dx *= .35; if (CY < ay[0] || CY > ay[1]) dy *= .35;
-  CX += dx; CY += dy; pan.v = { x: pan.v.x * .5 + dx * .5, y: pan.v.y * .5 + dy * .5 };
+  CX += dx; CY += dy;
+  pan.v.x = pan.v.x * .5 + dx * .5; pan.v.y = pan.v.y * .5 + dy * .5; pan.lastMove = e.timeStamp;
 }
+function finishPan() {
+  if (lp) { clearTimeout(lp.h); lp = null; }
+  const ids = pan.ids;
+  pan = null;
+  for (const id of ids.keys()) if (cv.hasPointerCapture(id)) cv.releasePointerCapture(id);
+  document.body.classList.remove("panning");
+  removeEventListener("pointermove", panMove); removeEventListener("pointerup", panUp);
+  removeEventListener("pointercancel", cancelPan); removeEventListener("blur", cancelPan);
+}
+function cancelPan(e) {
+  if (!pan || e && "pointerId" in e && !pan.ids.has(e.pointerId)) return;
+  blockPanClick = true; vel = null; finishPan();
+}
+cv.addEventListener("lostpointercapture", cancelPan);
+document.addEventListener("visibilitychange", () => { if (document.hidden) cancelPan(); });
 function panUp(e) {
-  if (!pan) return; pan.ids.delete(e.pointerId);
-  if (!pan.ids.size) { if (pan.moved) { noClick = true; setTimeout(() => noClick = false, 0); vel = { x: pan.v.x, y: pan.v.y }; } else if (pan.btn === 2 && selKey) { selKey = null; prevw = null; refresh(); }
-    document.body.classList.remove("panning"); removeEventListener("pointermove", panMove); removeEventListener("pointerup", panUp); removeEventListener("pointercancel", panUp); pan = null; }
+  if (!pan || !pan.ids.delete(e.pointerId) || pan.ids.size) return;
+  if (pan.moved) { blockPanClick = true; vel = e.timeStamp - pan.lastMove < 100 ? pan.v : null; }
+  else if (pan.btn === 2 && selKey) { selKey = null; prevw = null; refresh(); }
+  finishPan();
 }
 $("board").addEventListener("wheel", e => { e.preventDefault(); const d = Math.max(-120, Math.min(120, e.deltaY * (e.deltaMode === 1 ? 16 : 1))); zoomTo(Zt * Math.exp(-d * .0015), e.clientX, e.clientY); }, { passive: false });
 { const z = document.createElement("div"); z.id = "zk"; z.innerHTML = `<button data-z="in">＋</button><button data-z="out">－</button><button data-z="fit"></button>`; $("board").appendChild(z);
-  z.querySelector("[data-z=in]").onclick = () => zoomTo(Zt * 1.4); z.querySelector("[data-z=out]").onclick = () => zoomTo(Zt / 1.4); z.querySelector("[data-z=fit]").onclick = () => { Z = Zt = 1; cs = Math.max(5, Math.round(fit.base * dpr)) / dpr; camFocus(); zkeys(); }; }
+  z.querySelector("[data-z=in]").onclick = () => zoomTo(Zt * 1.4); z.querySelector("[data-z=out]").onclick = () => zoomTo(Zt / 1.4); z.querySelector("[data-z=fit]").onclick = () => { vel = null; Z = Zt = 1; cs = Math.max(5, Math.round(fit.base * dpr)) / dpr; camFocus(); zkeys(); }; }
 // 工作栏：页签、“更多”、明天名单放哪（宽屏在地图右边，窄屏进页签）。
 function placeFc() { { const w = $("wres"); if (w.parentNode !== $("foot")) $("foot").appendChild(w); } const side = matchMedia("(min-width:821px) and (min-aspect-ratio:1/1)").matches, wide = side && innerHeight > 560;
   // 矮的横屏：引导框放右栏底部，明天名单进页签，地图留得大一点。

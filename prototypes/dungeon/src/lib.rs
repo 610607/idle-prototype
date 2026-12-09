@@ -306,6 +306,7 @@ struct Raw {
     ready_at: usize,
     slots: usize,
     stack_cap: i64,
+    repeat_base_limit: u32,
     grave_at: i64,
     adj_every: u64,
     pack_cost: (i64, i64),
@@ -569,6 +570,7 @@ pub struct Content {
     pub ready_at: usize,
     pub slots: usize,
     pub stack_cap: i64,
+    pub repeat_base_limit: u32,
     pub grave_at: i64,
     pub adj_every: u64,
     pub pack_cost: (i64, i64),
@@ -1086,6 +1088,7 @@ fn load(src: &str) -> Content {
         ready_at: raw.ready_at,
         slots: raw.slots,
         stack_cap: raw.stack_cap,
+        repeat_base_limit: raw.repeat_base_limit,
         grave_at: raw.grave_at,
         adj_every: raw.adj_every,
         pack_cost: raw.pack_cost,
@@ -1359,6 +1362,12 @@ pub struct Adv {
     pub base: i64,
     pub mult: i64,
     pub fired: Vec<usize>,
+    /// 这趟计在本人身上的反应：(房间、规则、触发次数)。
+    #[serde(default)]
+    pub reaction_hits: Vec<(usize, usize, u32)>,
+    /// 旧存档里已经进门的人没有完整的触发记录，这一趟继续按进门时的规则结算。
+    #[serde(default)]
+    pub limit_repeat_base: bool,
     pub room: Option<usize>,
     pub gone: bool,
     pub dead: bool,
@@ -1502,6 +1511,34 @@ pub struct Log {
     pub args: Value,
 }
 
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct DayReceipt {
+    pub day: u32,
+    pub earned: i64,
+    pub raid_bounty: i64,
+    pub top: Option<VisitReceipt>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct VisitReceipt {
+    pub name: (u8, u16, u16),
+    pub look: (u8, u8),
+    pub kind: String,
+    pub raid: bool,
+    pub base: i64,
+    pub mult: i64,
+    pub total: i64,
+    pub bounty: i64,
+    pub hits: Vec<ReactionCount>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ReactionCount {
+    pub room: usize,
+    pub row: String,
+    pub n: u32,
+}
+
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct Game {
     pub rng: Rng,
@@ -1575,6 +1612,9 @@ pub struct Game {
     /// 开天时玩家所见的预计日收入，日结时用来核对实际收入。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dawn_estimate: Option<i64>,
+    /// 从开天开始收集。旧档在半天恢复时没有完整的逐人记录。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub day_receipt: Option<DayReceipt>,
     /// 升到这一档时 rates 的长度。
     pub tier_win: usize,
     pub seen: Vec<String>,
@@ -1744,6 +1784,7 @@ impl Game {
             rates: Vec::new(),
             win_earned: 0,
             dawn_estimate: None,
+            day_receipt: None,
             tier_win: 0,
             seen: Vec::new(),
             log: Vec::new(),
@@ -2709,6 +2750,8 @@ impl Game {
             base: 0,
             mult: 1,
             fired: Vec::new(),
+            reaction_hits: Vec::new(),
+            limit_repeat_base: true,
             room: None,
             gone: false,
             dead: false,
@@ -3056,6 +3099,17 @@ impl Game {
                 json!({"key": "met", "args": {"who": who, "row": row.id, "room": room}}),
             );
         }
+        let hits = &mut self.advs[tgt].reaction_hits;
+        let count = if let Some(entry) = hits
+            .iter_mut()
+            .find(|(at, rule, _)| *at == room && *rule == r)
+        {
+            entry.2 += 1;
+            entry.2
+        } else {
+            hits.push((room, r, 1));
+            1
+        };
         let lv = row.lvl_tag.map_or(1, |t| self.level(room, t));
         let cap = c.stack_cap + lv - 1;
         // 乘倍率的行每人只起一次。
@@ -3064,8 +3118,12 @@ impl Game {
             self.advs[tgt].doubled = true;
         }
         // 底数：乘卡的等级，再乘这一趟走过几间不同的房（越深越值钱）。
-        let depth = self.distinct(tgt) as i64;
-        self.advs[tgt].base += row.base * lv * depth;
+        let base_gain = if self.advs[tgt].limit_repeat_base && count > c.repeat_base_limit {
+            0
+        } else {
+            row.base * lv * self.distinct(tgt) as i64
+        };
+        self.advs[tgt].base += base_gain;
         if let Some(t) = row.consume {
             let a = &mut self.advs[i];
             a.st.retain(|s| c.close[s.0 as usize] & (1 << t) == 0);
@@ -3151,12 +3209,13 @@ impl Game {
         }
         let (who, other) = (self.advs[i].id, q.map(|q| self.advs[q].id));
         let slot = row.lvl_tag.and_then(|t| self.source_slot(room, t));
-        let mut event = json!({"row": row.id, "who": who, "other": other, "room": room, "slot": slot, "base": self.advs[tgt].base, "mult": self.advs[tgt].mult});
-        if let Some(tag) = row
-            .apply
-            .or(row.other_apply)
-            .or(row.take.then_some(c.t_laden))
-        {
+        let mut event = json!({"row": row.id, "who": who, "other": other, "recipient": self.advs[tgt].id, "room": room, "slot": slot, "count": count, "base_gain": base_gain, "base": self.advs[tgt].base, "mult": self.advs[tgt].mult});
+        let recipient_status = if tgt == i {
+            row.apply.or(row.take.then_some(c.t_laden))
+        } else {
+            row.other_apply
+        };
+        if let Some(tag) = recipient_status {
             event["status"] = json!(c.name(tag));
         }
         self.fx.push(event);
@@ -3289,6 +3348,7 @@ impl Game {
                 .insert(a.id, a.visited.iter().skip(1).copied().collect());
         }
         g.shadow = Some(Box::new(sh));
+        g.day_receipt = None;
         g.fx.clear();
         if night {
             let _ = g.dawn();
@@ -3369,7 +3429,7 @@ impl Game {
             let at = (at != u64::MAX).then_some(at);
             let steps: Vec<Value> = fx
                 .iter()
-                .filter(|f| f["who"].as_u64() == Some(id as u64) && f.get("row").is_some())
+                .filter(|f| f["recipient"].as_u64() == Some(id as u64) && f.get("row").is_some())
                 .map(|f| json!({"room": f["room"], "row": f["row"], "base": f["base"], "mult": f["mult"]}))
                 .collect();
             let (total, end) = sh.ends.get(&id).copied().unwrap_or((0, "inside"));
@@ -3388,7 +3448,7 @@ impl Game {
         let sh = g.shadow.as_ref().unwrap();
         let raid = fx.iter().find(|f| f.get("held").is_some()).map(|f| {
             json!({"target": sh.target, "friendly": sh.target.is_none(), "held": f["held"],
-                "counted": f["counted"].as_bool().unwrap_or(false),
+                "counted": f["counted"].as_bool().unwrap_or(false), "bounty": f["bounty"].as_i64().unwrap_or(0),
                 "by": sh.reached.and_then(|id| sh.arrive.iter().position(|a| a.0 == id))})
         });
         let list: Vec<Value> = sh.arrive.iter().map(|a| entry(&g, &fx, a.0)).collect();
@@ -3682,18 +3742,6 @@ impl Game {
         }
         let a = &self.advs[i];
         let mut total = a.base * a.mult;
-        if self.shadow.is_some() {
-            let end = if dead {
-                "dead"
-            } else if a.back && !a.home {
-                "fled"
-            } else {
-                "home"
-            };
-            let (id, t) = (a.id, total);
-            self.shadow.as_mut().unwrap().ends.insert(id, (t, end));
-        }
-        let a = &self.advs[i];
         let kind = &c.kinds[a.kind];
         let mut bounty = 0;
         let mut drop = None;
@@ -3702,6 +3750,39 @@ impl Game {
             total += bounty;
             if dead {
                 drop = f.drop.clone();
+            }
+        }
+        if let Some(shadow) = self.shadow.as_mut() {
+            let end = if dead {
+                "dead"
+            } else if a.back && !a.home {
+                "fled"
+            } else {
+                "home"
+            };
+            shadow.ends.insert(a.id, (total, end));
+        }
+        if let Some(receipt) = self.day_receipt.as_mut() {
+            if receipt.top.as_ref().is_none_or(|top| total > top.total) {
+                receipt.top = Some(VisitReceipt {
+                    name: a.name,
+                    look: a.look,
+                    kind: kind.id.clone(),
+                    raid: a.raid,
+                    base: a.base,
+                    mult: a.mult,
+                    total,
+                    bounty,
+                    hits: a
+                        .reaction_hits
+                        .iter()
+                        .map(|&(room, row, n)| ReactionCount {
+                            room,
+                            row: c.rows[row].id.clone(),
+                            n,
+                        })
+                        .collect(),
+                });
             }
         }
         if a.raid {
@@ -4201,7 +4282,11 @@ impl Game {
         self.next_w = self.weights();
         self.next_hot = self.hot_attr();
         // 一天的收成记一段；收益走平就在夜里升档。
-        self.rates.push(self.earned - self.win_earned);
+        let earned = self.earned - self.win_earned;
+        self.rates.push(earned);
+        if let Some(receipt) = self.day_receipt.as_mut() {
+            receipt.earned = earned;
+        }
         self.win_earned = self.earned;
         if self.rates.len() > 400 {
             self.rates.remove(0);
@@ -4224,6 +4309,10 @@ impl Game {
             return Err("bad".into());
         }
         self.day += 1;
+        self.day_receipt = self.shadow.is_none().then(|| DayReceipt {
+            day: self.day,
+            ..DayReceipt::default()
+        });
         self.day_beat = 0;
         self.phase = Phase::Day;
         // 今天的计数回落：重抽、仪式、城里操作。
@@ -4416,6 +4505,9 @@ impl Game {
                 let bounty = raid.earned * (t.bounty_x - 1);
                 self.magic += bounty;
                 self.earned += bounty;
+                if let Some(receipt) = self.day_receipt.as_mut() {
+                    receipt.raid_bounty += bounty;
+                }
                 let pool = self.card_pool(0);
                 let w: Vec<i32> = pool
                     .iter()
@@ -5684,7 +5776,7 @@ fn render_view(g: &Game, since_beat: Option<u64>) -> Value {
         "adj": (0..g.rooms.len()).flat_map(|a| c.near(a).into_iter().filter(move |&b| b > a).map(move |b| (a, b))).filter(|&(a, b)| g.usable(a) && g.usable(b)).collect::<Vec<_>>(),
         "packs": (0..c.packs.len()).map(|p| json!({"id": c.packs[p].id, "price": g.pack_price(p), "rank": g.rank.get(p).copied().unwrap_or(0), "rank_cost": g.rank_cost(p), "open": g.pack_open(p), "attrs": tl(c.packs[p].attrs), "cards": g.card_pool(p).iter().map(|x| x.0.clone()).collect::<Vec<_>>()})).collect::<Vec<_>>(),
         "catalog": catalog,
-        "grace_days": c.town.grace_days, "boss_cap": g.boss_cap(), "boss_used": g.boss_used(None), "boss_due": g.boss_due, "boss_pool": g.boss_pool().iter().map(|&d| c.bosses[d].id.clone()).collect::<Vec<_>>(),
+        "repeat_base_limit": c.repeat_base_limit, "grace_days": c.town.grace_days, "boss_cap": g.boss_cap(), "boss_used": g.boss_used(None), "boss_due": g.boss_due, "boss_pool": g.boss_pool().iter().map(|&d| c.bosses[d].id.clone()).collect::<Vec<_>>(),
         "flat": g.flat_count(), "flat_need": c.flat, "need_seen": next.as_ref().is_none_or(|n| g.seen.contains(n)),
         "beats": g.beats, "magic": g.magic, "earned": g.earned, "best": g.best, "walks": g.walks,
         "rooms": rooms, "advs": advs,
@@ -5721,7 +5813,7 @@ fn render_view(g: &Game, since_beat: Option<u64>) -> Value {
         "lord": g.lord_room(),
         "can_retire": g.phase == Phase::Night && g.over.is_none() && g.day > 0,
         "next_squad": squads.iter().find(|s| s.state == 0).map(|s| json!({"raid": s.raid, "kinds": kinds(s)})),
-        "day": {"no": g.day,
+        "day": {"no": g.day, "last": g.day_receipt.as_ref().filter(|_| g.phase == Phase::Night),
             "squads_in": g.squads.iter().filter(|s| !s.raid && s.state != 0).count(),
             "squads_total": g.squads.iter().filter(|s| !s.raid).count(),
             "phase": match g.phase { Phase::Day => "day", Phase::Dusk => "dusk", Phase::Night => "night" }},
@@ -6292,6 +6384,51 @@ mod monster_tests {
             .iter()
             .flat_map(|s| &s.kinds)
             .any(|&k| c.tiers[tier].kinds.contains(&c.kinds[k].id)));
+    }
+
+    #[test]
+    fn repeat_base_count_follows_recipient_room_and_reaction_across_saves() {
+        let (mut g, room) = setup(&["spikes"]);
+        g.spawn(kind("novice"), false);
+        g.spawn(kind("novice"), false);
+        let c = content();
+        let blade = c.rows.iter().position(|r| r.id == "touch_blade").unwrap();
+        let other = c.near(room)[0];
+        // 双人事件记在受益者，发起者的账另算。
+        for _ in 0..c.repeat_base_limit {
+            g.fire(blade, 0, Some(1), room);
+            assert!(g.fx.last().unwrap()["base_gain"].as_i64().unwrap() > 0);
+        }
+        let saved = serde_json::to_value(&g).unwrap();
+        let mut restored: Game = serde_json::from_value(saved.clone()).unwrap();
+        let hurt = c.tag("hurt");
+        let layers = restored.layers(0, hurt);
+        restored.fire(blade, 0, Some(1), room);
+        assert_eq!(restored.fx.last().unwrap()["base_gain"], 0);
+        assert_eq!(restored.layers(0, hurt), layers + 1);
+        assert_eq!(
+            restored.fx.last().unwrap()["recipient"],
+            restored.advs[1].id
+        );
+        assert!(restored.advs[1].fired.len() > c.repeat_base_limit as usize);
+        restored.fire(blade, 0, None, room);
+        assert!(restored.fx.last().unwrap()["base_gain"].as_i64().unwrap() > 0);
+        restored.fire(blade, 0, Some(1), other);
+        assert!(restored.fx.last().unwrap()["base_gain"].as_i64().unwrap() > 0);
+
+        let water = c.rows.iter().position(|r| r.id == "touch_water").unwrap();
+        restored.fire(water, 0, Some(1), room);
+        assert!(restored.fx.last().unwrap()["base_gain"].as_i64().unwrap() > 0);
+
+        let mut legacy = saved;
+        let adv = legacy["advs"][1].as_object_mut().unwrap();
+        adv.remove("reaction_hits");
+        adv.remove("limit_repeat_base");
+        let mut restored: Game = serde_json::from_value(legacy).unwrap();
+        for _ in 0..=c.repeat_base_limit {
+            restored.fire(blade, 0, Some(1), room);
+            assert!(restored.fx.last().unwrap()["base_gain"].as_i64().unwrap() > 0);
+        }
     }
 
     #[test]

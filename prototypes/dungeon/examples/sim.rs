@@ -207,7 +207,8 @@ fn main() {
                     .flatten()
                     .map(|x| format!("{}@{}", x["row"].as_str().unwrap_or(""), x["room"]))
                     .collect();
-                let line = serde_json::json!({"top": {"kind": top["kind"], "total": top["total"], "rows": top_rows, "path": top["path"]}, "day": g.day, "earned": g.rates.last(), "tier": g.tier, "magic": g.magic,
+                // 收盘凭据来自实战；top 描述此刻布置下的下一天。
+                let line = serde_json::json!({"receipt": g.day_receipt, "top": {"kind": top["kind"], "total": top["total"], "rows": top_rows, "path": top["path"]}, "day": g.day, "earned": g.rates.last(), "tier": g.tier, "magic": g.magic,
                     "packs": g.packs, "rooms": (0..g.rooms.len()).filter(|&r| g.usable(r)).count(), "expands": g.expands,
                     "losses": g.losses, "held_total": g.held, "next": base, "next_held": held, "noise": noise,
                     "defense": g.tomorrow_defense(), "kit": dicheng::Game::raid_kit(g.day + 1), "party": dicheng::Game::raid_strength(g.day + 1, 0).0,
