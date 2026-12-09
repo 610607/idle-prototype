@@ -20,6 +20,7 @@ pub mod start;
 pub mod stat;
 pub mod unlocks;
 pub mod verb;
+pub mod verbs;
 pub mod vocab;
 
 pub use res::{Res, ResDef, ResRole, Resources};
@@ -3248,6 +3249,8 @@ pub fn validate() -> Vec<String> {
             ));
         }
     }
+    // 动词总表（#560）：每一行用的动词都登记过，这个场合也收它。
+    errs.extend(verbs::problems(&c.reactions));
     // 场合登记在语法里（#560）：行写的角色要是这个动词的角色，按标签挑人（`noun`）。
     for r in &c.reactions {
         let Some(p) = r.row.occasion().pred() else {
