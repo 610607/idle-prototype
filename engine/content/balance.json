@@ -24,6 +24,7 @@
   "patrol_loot": { "scrap": 1 },
   "deploy_step_secs": 120,
   "small_map_noise_reach": 2,
+  "small_map_speed": { "normal": 100, "fast": 200, "slow": 50 },
   "potion_medicine": 10,
   "potion_heal": 60,
   "potion_carry": 3,

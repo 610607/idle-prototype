@@ -782,15 +782,8 @@ fn closing(map: &SkirmishDef, sk: &Skirmish, at: Cell, k: usize) -> u8 {
         hit.and_then(|v| tree.depth(v)).map(|d| d as usize)
     };
     let Some(d) = steps else { return max };
-    let grp = &map.groups[k];
-    let rounds = if grp.has(Mod::Fast) {
-        d.div_ceil(2)
-    } else if grp.has(Mod::Slow) {
-        d * 2
-    } else {
-        d
-    };
-    rounds.min(max as usize) as u8
+    let rounds = crate::rules::queue::rounds_for(d as u32, speed(&map.groups[k]));
+    rounds.min(max as u32) as u8
 }
 
 /// 小队离第 `k` 组不超过 `talk_reach` 格、他还在、不和小队敌对：能说话、能交易。
@@ -1250,22 +1243,23 @@ fn groups_act(
     let n = map.groups.len();
     let lit = light_mask(map, sk);
     let mut fresh = false;
-    for k in 0..n {
-        let grp = &map.groups[k];
-        // 快的组一回合动两次，慢的隔一回合（按步数的单双）动一次。
-        let times = if grp.has(Mod::Fast) {
-            2
-        } else if grp.has(Mod::Slow) && sk.steps % 2 == 1 {
-            0
-        } else {
-            1
-        };
-        // 被闪光弹晃到的组这几步不动。
-        let times = if stunned(sk, k) { 0 } else { times };
-        for _ in 0..times {
-            if !sk.alive(k) {
-                break;
-            }
+    // 行动队列（`rules::queue`）：按速度先后、同速按组号；快的半回合再动一次，慢的隔一回合动一次。
+    // 被闪光弹晃到的组这几步不动。
+    let queue = crate::rules::queue::order(
+        sk.steps,
+        (0..n).map(|k| {
+            (
+                k,
+                if stunned(sk, k) {
+                    0
+                } else {
+                    speed(&map.groups[k])
+                },
+            )
+        }),
+    );
+    for k in queue {
+        if sk.alive(k) {
             fresh |= act_once(map, sk, &lit, k, party);
         }
     }
@@ -1282,6 +1276,18 @@ fn groups_act(
     }
     mingle(map, sk);
     fresh
+}
+
+/// 一组每回合攒多少行动值（`rules::queue`）：带“快”“慢”的按 `balance.small_map_speed`。
+fn speed(grp: &crate::data::skirmish::GroupDef) -> u32 {
+    let s = &balance().small_map_speed;
+    if grp.has(Mod::Fast) {
+        s.fast
+    } else if grp.has(Mod::Slow) {
+        s.slow
+    } else {
+        s.normal
+    }
 }
 
 /// 存续条件到了的人倒下（衍生物、召唤物，`rules::lasts`）：宿主是同一张表里的人，容器是组号；

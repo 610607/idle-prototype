@@ -1221,6 +1221,14 @@ pub struct BuildingUpgrade {
     pub output_bp: Vec<i32>,
 }
 
+/// 小地图上一组每回合攒多少行动值（[`Balance::small_map_speed`]）。
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Speeds {
+    pub normal: u32,
+    pub fast: u32,
+    pub slow: u32,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Balance {
     /// The board's size and where the HQ sits (`data::board`).
@@ -1293,6 +1301,8 @@ pub struct Balance {
     /// 小地图上一格打起来，声响比警戒范围多传几格（带“追猎”“掠食”的组听见了朝那一格走）。
     #[serde(default)]
     pub small_map_noise_reach: i32,
+    /// 小地图上一组每回合攒多少行动值（`rules::queue`，攒够 `FULL` 动一次）：一般、带“快”、带“慢”。
+    pub small_map_speed: Speeds,
     /// 做一瓶血瓶花多少医疗资源（`Command::Brew`，#288）。
     pub potion_medicine: i64,
     /// 小地图里喝一瓶血瓶回多少血（固定数值，设计者 12-06；倒下的人喝不了）。
