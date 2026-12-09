@@ -71,6 +71,7 @@ fn tiled(base: &SkirmishDef, n: usize) -> SkirmishDef {
         lights: Vec::new(),
         edge_ix: Vec::new(),
         obj_ix: Vec::new(),
+        solid_ix: Vec::new(),
         rows,
         groups,
     }

@@ -60,6 +60,7 @@ fn row_map(waves: &[Vec<String>]) -> SkirmishDef {
         lights: Vec::new(),
         edge_ix: Vec::new(),
         obj_ix: Vec::new(),
+        solid_ix: Vec::new(),
         rows: vec![format!("E{}", ".".repeat(w - 1)), ".".repeat(w)],
         groups: waves
             .iter()
@@ -151,6 +152,7 @@ fn walled() -> SkirmishDef {
         lights: Vec::new(),
         edge_ix: Vec::new(),
         obj_ix: Vec::new(),
+        solid_ix: Vec::new(),
         rows: vec![
             ".....#...".into(),
             ".....#...".into(),
@@ -547,6 +549,7 @@ fn moving_map(foes: &[Vec<String>]) -> SkirmishDef {
         lights: Vec::new(),
         edge_ix: Vec::new(),
         obj_ix: Vec::new(),
+        solid_ix: Vec::new(),
         rows: vec![
             "...........".into(),
             "...........".into(),
@@ -708,6 +711,7 @@ fn terrain_puts_start_tags_on_who_stands_there() {
         lights: Vec::new(),
         edge_ix: Vec::new(),
         obj_ix: Vec::new(),
+        solid_ix: Vec::new(),
         rows: vec!["E~~^%.".into()],
         groups: vec![],
     };
@@ -800,6 +804,7 @@ fn a_predator_seeks_the_other_faction_and_they_fight_it_out() {
             lights: Vec::new(),
             edge_ix: Vec::new(),
             obj_ix: Vec::new(),
+            solid_ix: Vec::new(),
             rows: vec![
                 "E.........".into(),
                 "..........".into(),
@@ -905,6 +910,7 @@ fn light_swarm_and_speed_change_how_groups_walk() {
         lights: Vec::new(),
         edge_ix: Vec::new(),
         obj_ix: Vec::new(),
+        solid_ix: Vec::new(),
         rows: rows.clone(),
         groups: vec![grp([9, 5], Act::Lightseek, 0, vec![Mod::Slow], None)],
     };
@@ -944,6 +950,7 @@ fn light_swarm_and_speed_change_how_groups_walk() {
         lights: Vec::new(),
         edge_ix: Vec::new(),
         obj_ix: Vec::new(),
+        solid_ix: Vec::new(),
         rows: rows.clone(),
         groups: vec![grp(
             [10, 4],
@@ -985,6 +992,7 @@ fn light_swarm_and_speed_change_how_groups_walk() {
         lights: Vec::new(),
         edge_ix: Vec::new(),
         obj_ix: Vec::new(),
+        solid_ix: Vec::new(),
         rows: rows.clone(),
         groups: vec![
             grp([6, 4], Act::Swarm, 4, vec![], Tag::named("nest")),
