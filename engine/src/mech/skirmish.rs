@@ -1514,9 +1514,13 @@ pub fn claim_text(map: &SkirmishDef, claims: &crate::mech::state::Claims, f: Fac
         Pred::Is => "is",
         Pred::Met => unreachable!(),
         // 场合（#560）：还不进见闻。
-        Pred::Doubt | Pred::Ground | Pred::Put | Pred::Rest | Pred::Saw | Pred::Landed => {
-            return String::new()
-        }
+        Pred::Doubt
+        | Pred::Ground
+        | Pred::Put
+        | Pred::Rest
+        | Pred::Saw
+        | Pred::Landed
+        | Pred::Carry => return String::new(),
     };
     let not = if f.holds { "" } else { "_not" };
     t!(&format!("claim.{verb}{not}"), s = who, o = what)

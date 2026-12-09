@@ -707,6 +707,8 @@ pub struct TraitDef {
     pub icon: String,
     #[serde(default)]
     pub flavor: String,
+    /// 读入后从反应表“带着”的行拿（#561），`traits.json` 里不写。
+    #[serde(default)]
     pub effects: Vec<Sentence>,
     #[serde(default)]
     pub desc: String,
@@ -1576,6 +1578,8 @@ pub enum Occasion {
     Rest,
     /// 看见（#560）：小地图上有人在附近看见别人做了一件事（某条碰面行，或小队动手）。
     Saw,
+    /// 带着（#561）：一个人带着某个标签（特质）时，行里的句式对他起作用（时机写在句式里）。
+    Carry,
 }
 
 impl Occasion {
@@ -1590,11 +1594,12 @@ impl Occasion {
             Occasion::Rest => Some(Pred::Rest),
             Occasion::Saw => Some(Pred::Saw),
             Occasion::Target => Some(Pred::Landed),
+            Occasion::Carry => Some(Pred::Carry),
             _ => None,
         }
     }
 
-    pub const ALL: [Occasion; 11] = [
+    pub const ALL: [Occasion; 12] = [
         Occasion::Target,
         Occasion::Tile,
         Occasion::Adjacent,
@@ -1606,6 +1611,7 @@ impl Occasion {
         Occasion::Put,
         Occasion::Rest,
         Occasion::Saw,
+        Occasion::Carry,
     ];
 
     #[inline]
@@ -1642,6 +1648,31 @@ pub enum ReactionRow {
     Rest(skirmish::RestRow),
     /// 这一边是看见的人，那一边是做事的人。
     Saw(skirmish::SawRow),
+    /// 这一边是带着某个标签的人：特质的效果（#561）。
+    Carry(CarryRow),
+}
+
+/// 场合“带着”的一行（#561）：带着 `s` 这个标签的人，句式（时机、条件、对谁、做什么、代价）对他
+/// 起作用。现在 `s` 只写特质；读入时按表里的先后交给特质（`TraitDef::effects`），战斗照旧读特质。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "serde_json::Map<String, serde_json::Value>")]
+pub struct CarryRow {
+    pub s: Tag,
+    #[serde(flatten)]
+    pub sentence: Sentence,
+}
+
+impl TryFrom<serde_json::Map<String, serde_json::Value>> for CarryRow {
+    type Error = String;
+    fn try_from(mut m: serde_json::Map<String, serde_json::Value>) -> Result<Self, String> {
+        let s = m
+            .remove("s")
+            .ok_or("a carry row names the tag it is about: `s`")?;
+        let s: Tag = serde_json::from_value(s).map_err(|e| e.to_string())?;
+        let sentence: Sentence =
+            serde_json::from_value(serde_json::Value::Object(m)).map_err(|e| e.to_string())?;
+        Ok(CarryRow { s, sentence })
+    }
 }
 
 impl ReactionRow {
@@ -1650,6 +1681,7 @@ impl ReactionRow {
         use vocab::Role;
         match self {
             ReactionRow::Met(_) | ReactionRow::Saw(_) => &[Role::S, Role::O],
+            ReactionRow::Carry(_) => &[Role::S],
             ReactionRow::Doubt(_) => &[Role::S],
             ReactionRow::Ground(_) | ReactionRow::Put(_) | ReactionRow::Rest(_) => &[Role::O],
             _ => &[],
@@ -1669,6 +1701,7 @@ impl ReactionRow {
             ReactionRow::Put(_) => Occasion::Put,
             ReactionRow::Rest(_) => Occasion::Rest,
             ReactionRow::Saw(_) => Occasion::Saw,
+            ReactionRow::Carry(_) => Occasion::Carry,
         }
     }
 
@@ -2021,6 +2054,9 @@ impl ReactionDef {
                     }),
                     "a pass row does `heal` (max_hp, all_allies), `set` stacks to 0 or `switch` bank",
                 );
+            }
+            ReactionRow::Carry(x) => {
+                bad(!x.s.is_trait(), "a carry row is about a trait tag so far")
             }
             ReactionRow::Met(m) | ReactionRow::Saw(skirmish::SawRow(m)) => {
                 bad(
@@ -2654,6 +2690,14 @@ fn load() -> Content {
     from_balance(&mut rows, &balance_value());
     let reactions: Vec<ReactionDef> =
         serde_json::from_value(rows).unwrap_or_else(|e| panic!("content/reactions.json: {e}"));
+    // 特质的效果写在反应表“带着”的行里（#561），按表里的先后交给特质。
+    for r in &reactions {
+        if let ReactionRow::Carry(c) = &r.row {
+            if let Some(t) = traits.iter_mut().find(|t| t.id == c.s.id()) {
+                t.effects.push(c.sentence.clone());
+            }
+        }
+    }
     let doctrines: Vec<DoctrineDef> = parse("doctrines.json");
     let mut skirmishes: Vec<skirmish::SkirmishDef> = parse("skirmish.json");
     // 行为、习性写成标签（#560）：读进来时换成组的走法，标签本身不再留在 `labels` 上（走法的
@@ -3018,7 +3062,11 @@ fn localize(c: &mut Content) {
         // Every row has a name (the glossary card shows it); the battle rows also have the
         // codex's effect text and rumour, the city rows are told by the
         // building they pay (and the glossary writes their effect from the row itself).
-        r.name = text("reaction", &r.id, "name");
+        r.name = match &r.row {
+            // 特质的行用特质的名字（#561）。
+            ReactionRow::Carry(x) => text("trait", x.s.id(), "name"),
+            _ => text("reaction", &r.id, "name"),
+        };
         if r.in_battle().is_some() {
             r.desc = text("reaction", &r.id, "desc");
             r.hint = text("reaction", &r.id, "hint");

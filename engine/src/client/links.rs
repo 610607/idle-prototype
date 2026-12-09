@@ -410,6 +410,7 @@ pub fn links(state: &GameState, k: &Known, r: &ReactionDef) -> Links {
             pair(m.meet[0], m.meet[1])
         }
         ReactionRow::Doubt(d) => vec![tag_side(state, k, d.who)],
+        ReactionRow::Carry(x) => vec![tag_side(state, k, x.s)],
         ReactionRow::Ground(g) => vec![tag_side(state, k, g.on)],
         ReactionRow::Put(p) => vec![tag_side(state, k, p.on)],
         ReactionRow::Rest(w) => vec![tag_side(state, k, w.on)],

@@ -55,6 +55,7 @@ const SENTENCE: &[Occasion] = &[
     Occasion::Adjacent,
     Occasion::Pass,
     Occasion::Defend,
+    Occasion::Carry,
 ];
 
 const fn w(name: &'static str, moves: Moves, needs: Needs, at: &'static [Occasion]) -> Word {
@@ -157,6 +158,7 @@ pub fn used(row: &ReactionRow) -> Vec<&'static str> {
     };
     match row {
         ReactionRow::Target(s) => steps(&s.then),
+        ReactionRow::Carry(x) => steps(&x.sentence.then),
         ReactionRow::Tile(t) | ReactionRow::Adjacent(t) => {
             let mut v = steps(&t.then);
             if t.give != 0 {

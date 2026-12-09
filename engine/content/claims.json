@@ -23,6 +23,10 @@
       { "role": "s", "fill": "noun", "needed": true },
       { "role": "o", "fill": "sign", "needed": true }
     ],
+    "carry": [
+      { "role": "s", "fill": "noun", "needed": true },
+      { "role": "o", "fill": "sign", "needed": true }
+    ],
     "saw": [
       { "role": "s", "fill": "noun", "needed": true },
       { "role": "o", "fill": "noun", "needed": true }
