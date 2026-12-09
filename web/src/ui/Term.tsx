@@ -18,7 +18,7 @@ import type {
   TagDef,
   View,
 } from '../types';
-import { useCtx, useRefCtx } from './common';
+import { FrozenCtx, useCtx, useRefCtx } from './common';
 import { useLayer } from './layers';
 import { Button } from './kit';
 
@@ -78,14 +78,17 @@ export function noteSeen(game: Game, id: string) {
   seenSubs.forEach((f) => f());
 }
 
+const seenSub = (f: () => void) => {
+  seenSubs.add(f);
+  return () => void seenSubs.delete(f);
+};
+const noSub = () => () => {};
+const seenNow = () => seenRev;
+const seenFrozen = () => -1;
+/** 认出了哪些反应的版本号；冻住的画面（小地图盖着的家，FrozenCtx）不订，免得每认出一条就跟着重画。 */
 function useSeenRev(): number {
-  return useSyncExternalStore(
-    (f) => {
-      seenSubs.add(f);
-      return () => seenSubs.delete(f);
-    },
-    () => seenRev,
-  );
+  const frozen = useContext(FrozenCtx);
+  return useSyncExternalStore(frozen ? noSub : seenSub, frozen ? seenFrozen : seenNow);
 }
 
 export function revealed(row: GlossaryRow): GlossaryRow {
@@ -123,17 +126,22 @@ function withSeen(g: Glossary, seen: Set<string> | undefined): Glossary {
   };
 }
 
-let raw: { game: Game; rev: number; g: Glossary } | null = null;
-let cache: { game: Game; rev: number; seen: number; g: Glossary } | null = null;
+// 留最近两个版本：冻住的家（旧版本）和别处（新版本）交替来取时不来回重算
+let raws: { game: Game; rev: number; g: Glossary }[] = [];
+let caches: { game: Game; rev: number; seen: number; g: Glossary }[] = [];
 export function useGlossary(): Glossary {
   const { game, view } = useRefCtx();
   const seen = useSeenRev();
-  if (hydrateSeen(game, `${view.started_at}:${view.cycle}`)) cache = null;
-  if (!raw || raw.game !== game || raw.rev !== view.revision) {
+  if (hydrateSeen(game, `${view.started_at}:${view.cycle}`)) caches = [];
+  let raw = raws.find((r) => r.game === game && r.rev === view.revision);
+  if (!raw) {
     raw = { game, rev: view.revision, g: game.glossary() };
+    raws = [raw, ...raws].slice(0, 2);
   }
-  if (!cache || cache.game !== game || cache.rev !== view.revision || cache.seen !== seen) {
+  let cache = caches.find((c) => c.game === game && c.rev === view.revision && c.seen === seen);
+  if (!cache) {
     cache = { game, rev: view.revision, seen, g: withSeen(raw.g, seenBy.get(game)) };
+    caches = [cache, ...caches].slice(0, 2);
   }
   return cache.g;
 }
@@ -648,10 +656,14 @@ function findDoctrine(
 
 export function TermSheet() {
   const ids = useSyncExternalStore(subscribe, () => trail);
+  useLayer(ids.length > 0, 'dialog', closeTerms);
+  // 词条表要从引擎整张取，没开卡时不取（小地图一步一回合，每回合都会换一张）
+  return ids.length ? <TermSheetOpen ids={ids} /> : null;
+}
+
+function TermSheetOpen({ ids }: { ids: string[] }) {
   const g = useGlossary();
   const { view } = useCtx();
-  useLayer(ids.length > 0, 'dialog', closeTerms);
-  if (!ids.length) return null;
   const id = ids[ids.length - 1]!;
   const card = findCard(g, id);
   const doctrine = findDoctrine(view.research, id);

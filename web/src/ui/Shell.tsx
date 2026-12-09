@@ -215,9 +215,14 @@ function ResPill({ items, stocks, land }: { items: { key: string; node: ReactNod
 /** 挂机信息 (docs/design-v2-ui.md §2): a pill that drops a panel under the top bar with what happened
  *  while away, what each squad is doing, the gains taken with one tap right there, and the log. It
  *  lights up while something waits to be taken. A formal run only (the tutorial is played seated). */
+/** 词条卡做的小标签：自己查词条表，只在面板打开时算（词条表每回合要从引擎整张取一次，小地图一步一回合时很费）。 */
+function CardChip({ id }: { id: string }) {
+  const { view } = useCtx();
+  return <RefChip r={cardRef(useGlossary(), id, view)} />;
+}
+
 function IdlePill() {
   const { view, away, clearAway, run, goTab } = useCtx();
-  const g = useGlossary();
   const [open, setOpen] = useState(false);
   const close = () => {
     setOpen(false);
@@ -290,7 +295,7 @@ function IdlePill() {
                       <button key={d.id} className="todo offer" title={d.desc} onClick={() => run({ cmd: 'pick_doctrine', doctrine: d.id }, t('research.draw.picked', { name: d.ref.name }))}>
                         <span className="grow stack" style={{ gap: 2, minWidth: 0 }}>
                           <span className="row" style={{ gap: 4 }}>
-                            <RefChip r={d.ref ?? cardRef(g, `doctrine.${d.id}`, view)} />
+                            {d.ref ? <RefChip r={d.ref} /> : <CardChip id={`doctrine.${d.id}`} />}
                           </span>
                           <span className="offer-desc">
                             <Said text={d.desc} segs={d.desc_segs} />
@@ -310,7 +315,7 @@ function IdlePill() {
                 {depts.map((d) => (
                   <button key={'d' + d.id} className={'todo ' + (d.can_found ? 'go' : '')} {...softDisabled(!d.can_found, () => run({ cmd: 'found_department', department: d.id }, t('panels.dept.done', { name: d.ref.name })))} title={d.desc}>
                     <Icon id="org" size={16} />
-                    <span className="ellipsis grow">{tn('now.found', { name: <RefChip r={d.ref ?? cardRef(g, `department.${d.id}`, view)} /> })}</span>
+                    <span className="ellipsis grow">{tn('now.found', { name: d.ref ? <RefChip r={d.ref} /> : <CardChip id={`department.${d.id}`} /> })}</span>
                     <Cost cost={d.cost} have={view.resources} />
                   </button>
                 ))}
@@ -362,7 +367,6 @@ function usePendingAct(): (p: PendingView) => void {
  *  to found. The tutorial's line and the map's peek. */
 function useTodos(): Todo[] {
   const { view, run } = useCtx();
-  const g = useGlossary();
   const act = usePendingAct();
   const out: Todo[] = [];
   const pending = view.pending.map((p, origIdx) => ({ p, origIdx })).sort((a, b) => NOW_ORDER.indexOf(a.p.kind) - NOW_ORDER.indexOf(b.p.kind));
@@ -381,7 +385,7 @@ function useTodos(): Todo[] {
     out.push({
       key: 'd' + d.id,
       icon: 'org',
-      label: tn('now.found', { name: <RefChip r={d.ref ?? cardRef(g, `department.${d.id}`, view)} /> }),
+      label: tn('now.found', { name: d.ref ? <RefChip r={d.ref} /> : <CardChip id={`department.${d.id}`} /> }),
       title: t('now.found', { name: d.ref.name }),
       tone: d.can_found ? 'go' : 'wait',
       cost: <Cost cost={d.cost} have={view.resources} />,
@@ -1159,7 +1163,7 @@ function Peek({ id }: { id: NavId }) {
         {view.departments.map((d) => (
           <div key={d.id} className="row" style={{ gap: 6 }}>
             <span className="grow ellipsis">
-              <RefChip r={d.ref ?? cardRef(g, `department.${d.id}`, view)} />
+              {d.ref ? <RefChip r={d.ref} /> : <CardChip id={`department.${d.id}`} />}
             </span>
             <span className={d.founded ? 'good' : 'muted'}>{d.founded ? t('panels.dept.founded') : d.ready ? t('panels.dept.ready') : `${d.have}/${d.need}`}</span>
           </div>

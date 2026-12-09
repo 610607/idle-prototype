@@ -147,7 +147,15 @@ export function useMapPad(scrollRef: RefObject<HTMLDivElement | null>) {
 /** Pinch with two fingers, ctrl+wheel (a trackpad pinch), and dragging with the mouse. A pinch
  *  or a wheel goes through any zoom and settles on the nearest whole one when it stops. Returns
  *  whether the last press was a drag (the click that ends a drag is not a tap on a tile). */
-export function useMapGestures(scrollRef: RefObject<HTMLDivElement | null>, zoomRef: RefObject<number>, zoomTo: (z: number, cx?: number, cy?: number, keep?: boolean) => void, svgRef?: RefObject<SVGSVGElement | null>) {
+export function useMapGestures(
+  scrollRef: RefObject<HTMLDivElement | null>,
+  zoomRef: RefObject<number>,
+  zoomTo: (z: number, cx?: number, cy?: number, keep?: boolean) => void,
+  svgRef?: RefObject<SVGSVGElement | null>,
+  free = false,
+) {
+  const freeRef = useRef(free);
+  freeRef.current = free;
   const dragged = useRef(false);
   // zoomTo changes every render; the listeners are set up once and call the newest one.
   const zoomToRef = useRef(zoomTo);
@@ -182,7 +190,8 @@ export function useMapGestures(scrollRef: RefObject<HTMLDivElement | null>, zoom
       svg.style.transform = '';
       svg.style.transformOrigin = '';
       svg.style.willChange = '';
-      zoomTo(settleZoom(p.z, p.z0), p.x, p.y);
+      // free：停在手指停的倍数（小镇画布用锐利双线性，不怕两档之间）；否则吸到整档
+      zoomTo(freeRef.current ? p.z : settleZoom(p.z, p.z0), p.x, p.y);
     };
     let pinchFrom: number | null = null;
     const settleAt = (x?: number, y?: number) => {

@@ -15,7 +15,7 @@ import { clearRect, dev, fitZoom, stepZoom, useMapGestures, useMapPad, useMapZoo
 import { reducedMotion } from './Fx';
 import { emote } from './emotes';
 import { TownCanvas } from './townCanvas';
-import { Floor, fringesAt, frontOf, ringDim, ringGone, ringOf, ringRoads, terrainProp, VoidDefs, AnimStyle, bobClass, useTownClock, TownGround, townItems, townLights, TownShadows, TownTop, TownFigure, townFigure, type Paint } from './townLayers';
+import { Floor, fringesAt, frontOf, ringDim, ringGone, ringOf, ringRoads, terrainProp, VoidDefs, AnimStyle, bobClass, useTownClock, TownGround, townItems, townLights, TownShadows, TownTop, TownFigure, townFigure, facingOf, type Facing, type Paint } from './townLayers';
 
 /** 白天和傍晚的图叠化多久（毫秒，美术 #530）。 */
 const DUSK_MS = 2000;
@@ -153,7 +153,7 @@ export function SkirmishBoard({
 
   const { zoom, setZoom, zoomRef, zoomTo } = useMapZoom(scrollRef, svgRef, undefined, false);
   const pad = useMapPad(scrollRef);
-  useMapGestures(scrollRef, zoomRef, zoomTo, svgRef);
+  useMapGestures(scrollRef, zoomRef, zoomTo, svgRef, !!sk.floor);
   // 进来时：整张小地图放得下的最大整档，放在看得见的那块（顶上的条和底下的栏之间）中间。
   const want = useRef(0);
   useLayoutEffect(() => {
@@ -322,18 +322,34 @@ export function SkirmishBoard({
   // 分层地图：小队站的那间房（没进门时是点中的人在的那间）前墙画矮的
   const layered = !!sk.floor;
   useTownClock(svgRef, layered);
+  // 镇民脸朝最后一步走的方向（#499 四朝向）：记着每组上一次在哪格，换了格就按这一步定朝向，站着不动就不变
+  const lastCell = useRef(new Map<number, number>());
+  const facing = useRef(new Map<number, Facing>());
+  sk.groups.forEach((g, k) => {
+    const prev = lastCell.current.get(k);
+    if (prev !== undefined && prev !== g.cell) {
+      const f = facingOf((g.cell % sk.w) - (prev % sk.w), Math.floor(g.cell / sk.w) - Math.floor(prev / sk.w));
+      if (f) facing.current.set(k, f);
+    }
+    lastCell.current.set(k, g.cell);
+  });
   const lowRoom = sk.room ? ((at !== null ? sk.room[at] : selected != null ? sk.room[selected] : 0) ?? 0) : 0;
   // 傍晚、夜里换傍晚的图、点灯（美术 #530）；换的时候新旧两遍叠 2 秒
   const dusk = layered && (sk.part_id === 'evening' || sk.part_id === 'night');
   // 有人的屋子窗才亮（屋里有镇上的人或小队）
   const home = new Set([...sk.groups.filter((g) => g.alive).map((g) => sk.room?.[g.cell] ?? 0), at !== null ? (sk.room?.[at] ?? 0) : 0].filter(Boolean));
-  // 地面和物件的单子只在地图、时段、哪间屋有人变了时重算（缩放、悬停这类重画不碰它们，#589）
+  // 地面和物件的单子只在地图、时段、哪间屋有人变了时重算（缩放、悬停、每回合人走动这类重画不碰它们，#589）。
+  // 引擎每回合给一份新的视图，所以不按 sk 本身认，按画进画布的那几样的内容认。
   const homeKey = [...home].sort().join(',');
-  const lights = useMemo(() => (dusk ? townLights(sk, home) : null), [sk, dusk, homeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const J = JSON.stringify;
+  const mapKey = layered
+    ? [sk.w, sk.h, sk.border, J(sk.objects), J(sk.edges), J(sk.mounts), J(sk.overlays), J(sk.scatter), J(sk.lights), sk.floor?.join(), sk.room?.join(), sk.terrain?.join(), sk.entrances.map((e) => e.cell).join()].join('|')
+    : sk;
+  const lights = useMemo(() => (dusk ? townLights(sk, home) : null), [mapKey, dusk, homeKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const paint: Paint = useMemo(() => ({ dusk, lit: lights?.lit ?? new Set() }), [dusk, lights]);
-  const items = useMemo(() => (layered ? townItems(sk, lowRoom, paint) : []), [layered, sk, lowRoom, paint]);
-  const old = useMemo(() => (fade !== null ? { dusk: fade, lit: fade ? townLights(sk, home).lit : new Set<string>() } : null), [sk, fade, homeKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const oldItems = useMemo(() => (old ? townItems(sk, lowRoom, old) : []), [sk, lowRoom, old]);
+  const items = useMemo(() => (layered ? townItems(sk, lowRoom, paint) : []), [mapKey, lowRoom, paint]); // eslint-disable-line react-hooks/exhaustive-deps
+  const old = useMemo(() => (fade !== null ? { dusk: fade, lit: fade ? townLights(sk, home).lit : new Set<string>() } : null), [mapKey, fade, homeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const oldItems = useMemo(() => (old ? townItems(sk, lowRoom, old) : []), [mapKey, lowRoom, old]); // eslint-disable-line react-hooks/exhaustive-deps
   const xy = (c: number): [number, number] => [c % sk.w, Math.floor(c / sk.w)];
   /**
    * 站在格 c 的人身上再叠一遍排在他前面、又和他相交的墙和家具（渲染顺序见 frontOf）。人这一组按格心平移、
@@ -379,8 +395,61 @@ export function SkirmishBoard({
       })}
     </>
   );
-  const floorNow = useMemo(() => (layered ? floors(paint) : null), [sk, paint]); // eslint-disable-line react-hooks/exhaustive-deps
-  const floorOld = useMemo(() => (old ? floors(old) : null), [sk, old]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** 每格的格子石板和标记（选中、警戒、范围、路线终点、掉落）；分层地图上只剩标记。 */
+  const cells = order.map((c) => {
+    const g = sk.ground[c];
+    const [cx, cy] = iso(c);
+    const wall = g === 'wall';
+    // 亮处（路灯、点起来的光）染暖色；警戒范围的红优先。
+    // 分层地图的地板在画布里，这一格不用算石板
+    const s =
+      sk.floor?.[c] && !wall
+        ? null
+        : slab(
+            wall
+              ? { base: 'slab-fog', dim: 0.8 }
+              : { base: 'slab-wild', paint: watched(c) ? '--danger' : sk.lit?.[c] ? '--hazard-lit' : undefined, strength: watched(c) ? 0.45 : 0.3 },
+          );
+    // 地形（积水、毒雾、废墟）叠在格子上，和格子同尺寸、同锚点。
+    const ter = sk.terrain?.[c];
+    const ov = ter && !(layered && terrainProp(ter)) ? slab({ base: 'ov-' + ter }) : null;
+    const fl = sk.floor?.[c];
+    return (
+      <g key={c}>
+        {fl && !wall ? (
+          <>
+            {watched(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--danger" opacity={0.35} /> : sk.lit?.[c] ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--hazard-lit" opacity={0.2} /> : null}
+          </>
+        ) : s ? (
+          wall ? (
+            <>
+              <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} />
+              <Px url={s.url} x={cx + s.dx} y={cy + s.dy - WALL_RISE} w={s.w} h={s.h} />
+            </>
+          ) : (
+            <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} />
+          )
+        ) : null}
+        {ov ? <Px url={ov.url} x={cx + ov.dx} y={cy + ov.dy} w={ov.w} h={ov.h} /> : null}
+        {g === 'entrance' && !layered ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: at === null ? 3 : 1.5, dash: at === null ? undefined : 4 }} color={at === null ? '--hazard-lit' : '--hazard'} /> : null}
+        {areaAt(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--hazard-lit" opacity={areaAt(c) === 2 ? 0.6 : 0.22} /> : null}
+        {rooms?.has(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--rust" opacity={0.45} /> : null}
+        {target.has(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--hazard-lit" /> : null}
+        {selected === c ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--seal" /> : null}
+        {route && c === route.goal && !(route.stop !== undefined && route.path[route.stop] === c) ? (
+          <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2, dash: route.stop !== undefined ? 4 : undefined }} color="--tone-brass-lit" />
+        ) : null}
+        {route && route.stop !== undefined && route.path[route.stop] === c ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2.5 }} color="--seal-hi" /> : null}
+        {marks
+          ?.filter((m) => m.cell === c)
+          .map((m) => (
+            <BoardIcon key={m.item} id={resIcon(m.item)} x={cx} y={m.until ? cy - 4 : cy - 12} size={m.until ? 20 : 34} />
+          ))}
+      </g>
+    );
+  });
+  const floorNow = useMemo(() => (layered ? floors(paint) : null), [mapKey, paint]); // eslint-disable-line react-hooks/exhaustive-deps
+  const floorOld = useMemo(() => (old ? floors(old) : null), [mapKey, old]); // eslint-disable-line react-hooks/exhaustive-deps
   const standNow = useMemo(
     () =>
       layered ? (
@@ -393,7 +462,7 @@ export function SkirmishBoard({
           ))}
         </>
       ) : null,
-    [layered, sk, paint, lights, items],
+    [mapKey, paint, lights, items], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const standOld = useMemo(
     () =>
@@ -406,7 +475,7 @@ export function SkirmishBoard({
           ))}
         </>
       ) : null,
-    [sk, old, oldItems],
+    [mapKey, old, oldItems], // eslint-disable-line react-hooks/exhaustive-deps
   );
   return (
     <div className={'board-frame' + (layered ? ' sk-town' : '')}>
@@ -415,59 +484,12 @@ export function SkirmishBoard({
           {layered ? (
             <>
               {floorOld ? <TownCanvas node={floorOld} vb={vb} /> : null}
-              <TownCanvas node={floorNow} vb={vb} className={old ? 'sk-xfade' : undefined} />
+              <TownCanvas node={floorNow} vb={vb} zoom={z} className={old ? 'sk-xfade' : undefined} />
               <svg className="board skirmish-board sk-under" viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} aria-hidden>
-            {order.map((c) => {
-              const g = sk.ground[c];
-              const [cx, cy] = iso(c);
-              const wall = g === 'wall';
-              // 亮处（路灯、点起来的光）染暖色；警戒范围的红优先。
-              const s = slab(
-                wall
-                  ? { base: 'slab-fog', dim: 0.8 }
-                  : { base: 'slab-wild', paint: watched(c) ? '--danger' : sk.lit?.[c] ? '--hazard-lit' : undefined, strength: watched(c) ? 0.45 : 0.3 },
-              );
-              // 地形（积水、毒雾、废墟）叠在格子上，和格子同尺寸、同锚点。
-              const ter = sk.terrain?.[c];
-              const ov = ter && !(layered && terrainProp(ter)) ? slab({ base: 'ov-' + ter }) : null;
-              const fl = sk.floor?.[c];
-              return (
-                <g key={c}>
-                  {fl && !wall ? (
-                    <>
-                      {watched(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--danger" opacity={0.35} /> : sk.lit?.[c] ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--hazard-lit" opacity={0.2} /> : null}
-                    </>
-                  ) : s ? (
-                    wall ? (
-                      <>
-                        <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} />
-                        <Px url={s.url} x={cx + s.dx} y={cy + s.dy - WALL_RISE} w={s.w} h={s.h} />
-                      </>
-                    ) : (
-                      <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} />
-                    )
-                  ) : null}
-                  {ov ? <Px url={ov.url} x={cx + ov.dx} y={cy + ov.dy} w={ov.w} h={ov.h} /> : null}
-                  {g === 'entrance' && !layered ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: at === null ? 3 : 1.5, dash: at === null ? undefined : 4 }} color={at === null ? '--hazard-lit' : '--hazard'} /> : null}
-                  {areaAt(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--hazard-lit" opacity={areaAt(c) === 2 ? 0.6 : 0.22} /> : null}
-                  {rooms?.has(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--rust" opacity={0.45} /> : null}
-                  {target.has(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--hazard-lit" /> : null}
-                  {selected === c ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--seal" /> : null}
-                  {route && c === route.goal && !(route.stop !== undefined && route.path[route.stop] === c) ? (
-                    <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2, dash: route.stop !== undefined ? 4 : undefined }} color="--tone-brass-lit" />
-                  ) : null}
-                  {route && route.stop !== undefined && route.path[route.stop] === c ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2.5 }} color="--seal-hi" /> : null}
-                  {marks
-                    ?.filter((m) => m.cell === c)
-                    .map((m) => (
-                      <BoardIcon key={m.item} id={resIcon(m.item)} x={cx} y={m.until ? cy - 4 : cy - 12} size={m.until ? 20 : 34} />
-                    ))}
-                </g>
-              );
-            })}
+            {cells}
               </svg>
               {standOld ? <TownCanvas node={standOld} vb={vb} /> : null}
-              <TownCanvas node={standNow} vb={vb} className={old ? 'sk-xfade' : undefined} />
+              <TownCanvas node={standNow} vb={vb} zoom={z} className={old ? 'sk-xfade' : undefined} />
             </>
           ) : null}
           <svg
@@ -485,54 +507,7 @@ export function SkirmishBoard({
             {layered ? <AnimStyle /> : null}
             {layered ? null : (
               <>
-            {order.map((c) => {
-              const g = sk.ground[c];
-              const [cx, cy] = iso(c);
-              const wall = g === 'wall';
-              // 亮处（路灯、点起来的光）染暖色；警戒范围的红优先。
-              const s = slab(
-                wall
-                  ? { base: 'slab-fog', dim: 0.8 }
-                  : { base: 'slab-wild', paint: watched(c) ? '--danger' : sk.lit?.[c] ? '--hazard-lit' : undefined, strength: watched(c) ? 0.45 : 0.3 },
-              );
-              // 地形（积水、毒雾、废墟）叠在格子上，和格子同尺寸、同锚点。
-              const ter = sk.terrain?.[c];
-              const ov = ter && !(layered && terrainProp(ter)) ? slab({ base: 'ov-' + ter }) : null;
-              const fl = sk.floor?.[c];
-              return (
-                <g key={c}>
-                  {fl && !wall ? (
-                    <>
-                      {watched(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--danger" opacity={0.35} /> : sk.lit?.[c] ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--hazard-lit" opacity={0.2} /> : null}
-                    </>
-                  ) : s ? (
-                    wall ? (
-                      <>
-                        <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} />
-                        <Px url={s.url} x={cx + s.dx} y={cy + s.dy - WALL_RISE} w={s.w} h={s.h} />
-                      </>
-                    ) : (
-                      <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} />
-                    )
-                  ) : null}
-                  {ov ? <Px url={ov.url} x={cx + ov.dx} y={cy + ov.dy} w={ov.w} h={ov.h} /> : null}
-                  {g === 'entrance' && !layered ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: at === null ? 3 : 1.5, dash: at === null ? undefined : 4 }} color={at === null ? '--hazard-lit' : '--hazard'} /> : null}
-                  {areaAt(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--hazard-lit" opacity={areaAt(c) === 2 ? 0.6 : 0.22} /> : null}
-                  {rooms?.has(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--rust" opacity={0.45} /> : null}
-                  {target.has(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--hazard-lit" /> : null}
-                  {selected === c ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--seal" /> : null}
-                  {route && c === route.goal && !(route.stop !== undefined && route.path[route.stop] === c) ? (
-                    <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2, dash: route.stop !== undefined ? 4 : undefined }} color="--tone-brass-lit" />
-                  ) : null}
-                  {route && route.stop !== undefined && route.path[route.stop] === c ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2.5 }} color="--seal-hi" /> : null}
-                  {marks
-                    ?.filter((m) => m.cell === c)
-                    .map((m) => (
-                      <BoardIcon key={m.item} id={resIcon(m.item)} x={cx} y={m.until ? cy - 4 : cy - 12} size={m.until ? 20 : 34} />
-                    ))}
-                </g>
-              );
-            })}
+            {cells}
               </>
             )}
             {/* 各组一枚棋子，单独一层（不被墙压住），换格时和小队一样滑过去；按组的下标排，不跟着换先后 */}
@@ -546,7 +521,7 @@ export function SkirmishBoard({
                     {/* 镇上的人站着时上下起伏一像素（美术 #532），各人错开 */}
                     <g className={layered && !x.foe ? bobClass(k) : undefined}>
                       {layered && townFigure(x.who) ? (
-                        <TownFigure id={townFigure(x.who)!} fallback={<EnemyPiece icon={foe.icon ?? ''} bust={enemyBust(foe.id)} cx={0} cy={0} />} />
+                        <TownFigure id={townFigure(x.who)!} facing={facing.current.get(k)} fallback={<EnemyPiece icon={foe.icon ?? ''} bust={enemyBust(foe.id)} cx={0} cy={0} />} />
                       ) : (
                         <EnemyPiece icon={foe.icon ?? ''} bust={enemyBust(foe.id)} cx={0} cy={0} />
                       )}

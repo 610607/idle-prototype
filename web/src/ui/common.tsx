@@ -113,6 +113,8 @@ export function useCtx(): Ctx {
  *  选中格、时间、弹层这些变了不惊动满页的词条牌（它们只在视图换了、或自己的参数变了时重画）。 */
 export type RefCtxValue = Pick<Ctx, 'game' | 'view' | 'open' | 'flyToTile'>;
 export const RefCtx = createContext<RefCtxValue | null>(null);
+/** 这片画面冻住了（小地图盖着的家，App）：里面的组件别订全局的变动。 */
+export const FrozenCtx = createContext(false);
 export function useRefCtx(): RefCtxValue {
   const c = useContext(RefCtx);
   if (!c) throw new Error('no game context');
