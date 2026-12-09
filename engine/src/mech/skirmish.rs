@@ -24,7 +24,7 @@ use crate::data::grammar::claim::Term;
 use crate::data::grammar::sides::Stance;
 use crate::data::hooks;
 use crate::data::skirmish::{
-    Act, Ground, KitDef, KitUse, MetWho, Mod, Motive, SkirmishDef, TerrainDef,
+    Act, Go, Ground, KitDef, KitUse, MetWho, Mod, Motive, SkirmishDef, TerrainDef,
 };
 use crate::data::vocab::{Pred, Role, Statement};
 use crate::data::Tag;
@@ -2129,36 +2129,61 @@ struct Ctx<'a> {
 }
 
 impl Ctx<'_> {
-    /// 第 `k` 组眼下做不做得成 `m`，做得成的话朝哪几格（空的是不用走向哪里）。
+    /// 第 `k` 组眼下做不做得成优先表的第 `m` 行：条件都成立、去处找得到的话朝哪几格（空的是不用
+    /// 走向哪里）。
     fn goals(&self, sk: &Skirmish, k: usize, m: Motive) -> Option<Vec<Cell>> {
         let grp = &self.map.groups[k];
         let here = sk.pos(k);
         let roused = sk.crew.roused.get(Row(k as u32));
-        match m {
-            Motive::Lightfear => {
-                (grp.has(Mod::Lightfear) && self.lit[here as usize]).then(Vec::new)
+        let row = m.row();
+        let w = &row.when;
+        if let Some(t) = w.has {
+            if !grp.has_way(t) && !tags_of(self.map, sk, k).contains(&t) {
+                return None;
             }
-            Motive::Guard => (grp.act == Act::Guard).then(Vec::new),
-            Motive::Decoy => (!self.decoys.is_empty()).then(|| self.decoys.clone()),
-            Motive::Coward => (roused && grp.has(Mod::Coward)).then(Vec::new),
-            // 参战条件当优先表的一行（`rules::sides::joins`）：被惊动就是“附近有敌对的”，领头的人
-            // 的参战条件说该打才追。
-            Motive::Chase => (roused
-                && sk.people(k).next().is_some_and(|p| {
-                    crate::mech::sides::joins(
-                        &sk.crew.folk.def[p.idx()],
-                        &crate::rules::sides::Seen {
-                            hostile_near: true,
-                            ..Default::default()
-                        },
-                    )
-                }))
-            .then(Vec::new),
-            Motive::Heard => sk.heard(k).map(|x| vec![x]),
-            Motive::Curious => curious_or_follow(self.map, sk, k),
-            Motive::Seek => sought(self.map, sk, k),
-            Motive::Routine => routine(self.map, sk, k),
-            Motive::Habit => Some(Vec::new()),
+        }
+        if let Some(t) = w.on {
+            let lit = Tag::named(crate::data::hooks::TAG_LIT) == Some(t) && self.lit[here as usize];
+            let ground =
+                terrain_at(self.map, sk, here).is_some_and(|d| d.tags.iter().any(|(x, _)| *x == t));
+            if !lit && !ground {
+                return None;
+            }
+        }
+        if w.roused && !roused {
+            return None;
+        }
+        // 参战条件当优先表的一行（`rules::sides::joins`）：被惊动就是“附近有敌对的”，领头的人
+        // 的参战条件说该打才追。
+        if w.joins
+            && !sk.people(k).next().is_some_and(|p| {
+                crate::mech::sides::joins(
+                    &sk.crew.folk.def[p.idx()],
+                    &crate::rules::sides::Seen {
+                        hostile_near: true,
+                        ..Default::default()
+                    },
+                )
+            })
+        {
+            return None;
+        }
+        match row.go {
+            Go::Decoy => (!self.decoys.is_empty()).then(|| self.decoys.clone()),
+            Go::Noise => sk.heard(k).map(|x| vec![x]),
+            Go::Look => look(self.map, sk, k),
+            Go::Follow => follow(self.map, sk, k),
+            Go::Seek => sought(self.map, sk, k),
+            Go::Routine => routine(self.map, sk, k),
+            Go::Stay
+            | Go::Dark
+            | Go::Flee
+            | Go::Chase
+            | Go::Wander
+            | Go::Prey
+            | Go::Light
+            | Go::Swarm
+            | Go::Patrol => Some(Vec::new()),
         }
     }
 }
@@ -2225,7 +2250,7 @@ impl Life for Mind<'_> {
                 table
                     .iter()
                     .enumerate()
-                    .map(|(i, &m)| Line((table.len() - i) as u8, m))
+                    .map(|(i, _)| Line((table.len() - i) as u8, Motive(i as u8)))
             },
             |_, _| true,
             |_| std::iter::once(k),
@@ -2269,8 +2294,8 @@ fn act_once(
         fresh = true;
         sk.crew.heard.set(Row(k as u32), None);
     }
-    // 诱饵还在的时候，带“追猎”的组朝最近的诱饵走，不追小队。
-    let decoys: Vec<Cell> = if grp.act == Act::Hunt {
+    // 地上还在的诱饵（优先表 `go: decoy` 的去处）。
+    let decoys: Vec<Cell> = {
         sk.marks
             .iter()
             .filter(|m| {
@@ -2282,8 +2307,6 @@ fn act_once(
             })
             .map(|m| m.cell)
             .collect()
-    } else {
-        Vec::new()
     };
     // 这一回合想做的事：`motives.json` 的优先表按先后挑第一件做得成的（`rules::actor` 的挑法，
     // 每回合重挑，手上不留承诺）。开打、远程、贴身不在表里（`engage`）。
@@ -2309,11 +2332,12 @@ fn act_once(
         .agenda
         .of(who)
         .map(|c| (c.act, ctx.goals(sk, k, c.act).unwrap_or_default()));
+    let chosen = chosen.map(|(m, at)| (m.row().go, at));
     let next = match chosen {
-        None | Some((Motive::Guard, _)) => None,
+        None | Some((Go::Stay, _)) => None,
         // 怕光的站在亮处：先往最近的暗格退一格。
-        Some((Motive::Lightfear, _)) => first_step(map, sk, lit, k, |c| !lit(c)),
-        Some((Motive::Decoy, decoys)) => {
+        Some((Go::Dark, _)) => first_step(map, sk, lit, k, |c| !lit(c)),
+        Some((Go::Decoy, decoys)) => {
             if decoys.iter().any(|&c| near1(map, here, c)) {
                 None
             } else {
@@ -2323,17 +2347,17 @@ fn act_once(
             }
         }
         // 胆小：往离小队更远的一格跑（没有就站着）。
-        Some((Motive::Coward, _)) => match party {
+        Some((Go::Flee, _)) => match party {
             Some(party) if d > 1 => first_step(map, sk, lit, k, |c| g.manhattan(c, party) > d),
             _ => None,
         },
-        Some((Motive::Chase, _)) => match party {
+        Some((Go::Chase, _)) => match party {
             Some(party) if d > 1 => {
                 step_toward(map, sk, lit, k, |c| touch(map, c, party), Some(party))
             }
             _ => None,
         },
-        Some((Motive::Heard, at)) => {
+        Some((Go::Noise, at)) => {
             let x = at[0];
             if near1(map, here, x) {
                 sk.crew.heard.set(Row(k as u32), None);
@@ -2342,14 +2366,14 @@ fn act_once(
                 first_step(map, sk, lit, k, |c| near1(map, c, x))
             }
         }
-        Some((Motive::Curious, goals)) => {
+        Some((Go::Look | Go::Follow, goals)) => {
             if goals.iter().any(|&c| near1(map, here, c)) {
                 None
             } else {
                 first_step(map, sk, lit, k, |c| goals.iter().any(|&p| near1(map, c, p)))
             }
         }
-        Some((Motive::Seek, goals)) => {
+        Some((Go::Seek, goals)) => {
             if goals.iter().any(|&c| touch(map, here, c)) {
                 None
             } else {
@@ -2357,7 +2381,7 @@ fn act_once(
             }
         }
         // 日程：没到就往那块地点走，到了在里面走动（同闲逛的挑法，不出这块）。
-        Some((Motive::Routine, goals)) => {
+        Some((Go::Routine, goals)) => {
             if goals.contains(&here) {
                 let open: Vec<Cell> = g
                     .neighbors(here)
@@ -2375,75 +2399,68 @@ fn act_once(
                 first_step(map, sk, lit, k, |c| goals.contains(&c))
             }
         }
-        Some((Motive::Habit, _)) => {
-            match grp.act {
-                Act::Wander => {
-                    let open: Vec<Cell> = g
-                        .neighbors(here)
-                        .filter(|&c| {
-                            map.ground(c) != Ground::Wall
-                                && map.passable(here, c)
-                                && !barred(sk, c)
-                                && sk.at != Some(c)
-                                && !(0..n).any(|j| j != k && sk.alive(j) && sk.pos(j) == c)
-                        })
-                        .collect();
-                    // 按步数和组号挑一格（同一局重放一样）；有一份机会站着不动。
-                    let pick = (sk.steps as usize).wrapping_add(k * k) % (open.len() + 1);
-                    open.get(pick).copied()
-                }
-                Act::Prey => {
-                    let prey: Vec<Cell> = (0..n)
-                        .filter(|&j| {
-                            j != k
-                                && sk.alive(j)
-                                && crate::mech::sides::feud(sk.faction(k), sk.faction(j))
-                        })
-                        .map(|j| sk.pos(j))
-                        .collect();
-                    if prey.iter().any(|&c| touch(map, here, c)) {
-                        None
-                    } else {
-                        first_step(map, sk, lit, k, |c| prey.iter().any(|&p| touch(map, c, p)))
-                    }
-                }
-                Act::Lightseek => {
-                    if lit(here) {
-                        None
-                    } else {
-                        first_step(map, sk, lit, k, |c| lit(c))
-                    }
-                }
-                Act::Swarm => {
-                    let kin: Vec<Cell> = (0..n)
-                        .filter(|&j| {
-                            j != k
-                                && sk.alive(j)
-                                && grp.kin(&map.groups[j])
-                                && g.manhattan(here, sk.pos(j)) <= grp.alert
-                        })
-                        .map(|j| sk.pos(j))
-                        .collect();
-                    if kin.is_empty() || kin.iter().any(|&c| touch(map, here, c)) {
-                        None
-                    } else {
-                        first_step(map, sk, lit, k, |c| kin.iter().any(|&p| touch(map, c, p)))
-                    }
-                }
-                Act::Patrol => {
-                    let point = |i: usize| match grp.route.get(i) {
-                        Some(&[x, y]) => g.idx(x, y),
-                        None => map.cell(k),
-                    };
-                    let mut leg = sk.crew.leg.get(Row(k as u32)) as usize % (grp.route.len() + 1);
-                    if point(leg) == Some(here) {
-                        leg = (leg + 1) % (grp.route.len() + 1);
-                        sk.crew.leg.set(Row(k as u32), leg as u8);
-                    }
-                    point(leg).and_then(|p| first_step(map, sk, lit, k, |c| c == p))
-                }
-                Act::Guard | Act::Hunt => None,
+        Some((Go::Wander, _)) => {
+            let open: Vec<Cell> = g
+                .neighbors(here)
+                .filter(|&c| {
+                    map.ground(c) != Ground::Wall
+                        && map.passable(here, c)
+                        && !barred(sk, c)
+                        && sk.at != Some(c)
+                        && !(0..n).any(|j| j != k && sk.alive(j) && sk.pos(j) == c)
+                })
+                .collect();
+            // 按步数和组号挑一格（同一局重放一样）；有一份机会站着不动。
+            let pick = (sk.steps as usize).wrapping_add(k * k) % (open.len() + 1);
+            open.get(pick).copied()
+        }
+        Some((Go::Prey, _)) => {
+            let prey: Vec<Cell> = (0..n)
+                .filter(|&j| {
+                    j != k && sk.alive(j) && crate::mech::sides::feud(sk.faction(k), sk.faction(j))
+                })
+                .map(|j| sk.pos(j))
+                .collect();
+            if prey.iter().any(|&c| touch(map, here, c)) {
+                None
+            } else {
+                first_step(map, sk, lit, k, |c| prey.iter().any(|&p| touch(map, c, p)))
             }
+        }
+        Some((Go::Light, _)) => {
+            if lit(here) {
+                None
+            } else {
+                first_step(map, sk, lit, k, |c| lit(c))
+            }
+        }
+        Some((Go::Swarm, _)) => {
+            let kin: Vec<Cell> = (0..n)
+                .filter(|&j| {
+                    j != k
+                        && sk.alive(j)
+                        && grp.kin(&map.groups[j])
+                        && g.manhattan(here, sk.pos(j)) <= grp.alert
+                })
+                .map(|j| sk.pos(j))
+                .collect();
+            if kin.is_empty() || kin.iter().any(|&c| touch(map, here, c)) {
+                None
+            } else {
+                first_step(map, sk, lit, k, |c| kin.iter().any(|&p| touch(map, c, p)))
+            }
+        }
+        Some((Go::Patrol, _)) => {
+            let point = |i: usize| match grp.route.get(i) {
+                Some(&[x, y]) => g.idx(x, y),
+                None => map.cell(k),
+            };
+            let mut leg = sk.crew.leg.get(Row(k as u32)) as usize % (grp.route.len() + 1);
+            if point(leg) == Some(here) {
+                leg = (leg + 1) % (grp.route.len() + 1);
+                sk.crew.leg.set(Row(k as u32), leg as u8);
+            }
+            point(leg).and_then(|p| first_step(map, sk, lit, k, |c| c == p))
         }
     };
     if let Some(c) = next {
@@ -2452,34 +2469,29 @@ fn act_once(
     fresh
 }
 
-/// 性格标签给没被惊动的组的去处：好奇的去看最近的地上的道具或建筑，跟随的去挨着最近的同阵营
-/// 队伍（离它不超过警戒范围）。没有这两个标签、或者没有可去的地方时是 `None`，照行为标签走。
-fn curious_or_follow(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<Vec<Cell>> {
+/// 好奇的去处：最近的地上的道具或建筑。没有是 `None`。
+fn look(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<Vec<Cell>> {
+    let g = map.grid();
+    let here = sk.pos(k);
+    sk.marks
+        .iter()
+        .filter(|m| active(sk, m.until))
+        .map(|m| m.cell)
+        .min_by_key(|&c| (g.manhattan(here, c), c))
+        .map(|c| vec![c])
+}
+
+/// 跟随的去处：警戒范围里最近的同阵营的组。没有是 `None`。
+fn follow(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<Vec<Cell>> {
     let grp = &map.groups[k];
     let g = map.grid();
     let here = sk.pos(k);
-    if grp.has(Mod::Curious) {
-        let near = sk
-            .marks
-            .iter()
-            .filter(|m| active(sk, m.until))
-            .map(|m| m.cell)
-            .min_by_key(|&c| (g.manhattan(here, c), c));
-        if let Some(c) = near {
-            return Some(vec![c]);
-        }
-    }
-    if grp.has(Mod::Follower) {
-        let near = (0..map.groups.len())
-            .filter(|&j| j != k && sk.alive(j) && grp.kin(&map.groups[j]))
-            .map(|j| sk.pos(j))
-            .filter(|&c| g.manhattan(here, c) <= grp.alert)
-            .min_by_key(|&c| (g.manhattan(here, c), c));
-        if let Some(c) = near {
-            return Some(vec![c]);
-        }
-    }
-    None
+    (0..map.groups.len())
+        .filter(|&j| j != k && sk.alive(j) && grp.kin(&map.groups[j]))
+        .map(|j| sk.pos(j))
+        .filter(|&c| g.manhattan(here, c) <= grp.alert)
+        .min_by_key(|&c| (g.manhattan(here, c), c))
+        .map(|c| vec![c])
 }
 
 /// 在 `at` 打起来了：没被惊动、带“追猎”或“掠食”的组，声音绕过墙和路障传到它那里不超过警戒范围
