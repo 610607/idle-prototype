@@ -1244,20 +1244,36 @@ fn groups_act(
     let lit = light_mask(map, sk);
     let mut fresh = false;
     // 行动队列（`rules::queue`）：按速度先后、同速按组号；快的半回合再动一次，慢的隔一回合动一次。
-    // 被闪光弹晃到的组这几步不动。
-    let queue = crate::rules::queue::order(
-        sk.steps,
-        (0..n).map(|k| {
-            (
-                k,
-                if stunned(sk, k) {
-                    0
-                } else {
-                    speed(&map.groups[k])
-                },
-            )
-        }),
-    );
+    // 被闪光弹晃到的组这几步不动。小队也在队列里（编号排在所有组前面），它的那一下就是玩家这一步：
+    // 这里接着做这一回合排在小队后面的，再做下一回合排在小队前面的（比小队快的），然后把手交回
+    // 玩家。在外面看着时没有小队，整回合一起做。
+    let who: Vec<(Option<usize>, u32)> = (0..n)
+        .map(|k| {
+            let s = if stunned(sk, k) {
+                0
+            } else {
+                speed(&map.groups[k])
+            };
+            (Some(k), s)
+        })
+        .collect();
+    let queue: Vec<usize> = if party.is_some() {
+        let me = (None, party_speed());
+        let now = crate::rules::queue::order(sk.steps, who.iter().copied().chain([me]));
+        let next = crate::rules::queue::order(sk.steps + 1, who.iter().copied().chain([me]));
+        let mine = |q: &[Option<usize>]| q.iter().position(|w| w.is_none()).unwrap_or(q.len());
+        now[mine(&now)..]
+            .iter()
+            .chain(&next[..mine(&next)])
+            .flatten()
+            .copied()
+            .collect()
+    } else {
+        crate::rules::queue::order(sk.steps, who)
+            .into_iter()
+            .flatten()
+            .collect()
+    };
     for k in queue {
         if sk.alive(k) {
             fresh |= act_once(map, sk, &lit, k, party);
@@ -1276,6 +1292,11 @@ fn groups_act(
     }
     mingle(map, sk);
     fresh
+}
+
+/// 小队每回合攒多少行动值（`rules::queue`）：现在都是一般快（小队还没有带“快”“慢”的来处）。
+fn party_speed() -> u32 {
+    balance().small_map_speed.normal
 }
 
 /// 一组每回合攒多少行动值（`rules::queue`）：带“快”“慢”的按 `balance.small_map_speed`。
