@@ -957,6 +957,8 @@
   "tag.fam_act.desc": "在地图上怎么走，一人一个。",
   "tag.fam_habit.name": "习性",
   "tag.fam_habit.desc": "改走法的标签。",
+  "tag.fam_trait.name": "特质",
+  "tag.fam_trait.desc": "人物自带的长处，战斗里起作用。",
   "tag.fam_mood.name": "心情",
   "tag.fam_mood.desc": "一时的情绪，过一阵就消。",
   "tag.fam_place.name": "地点",

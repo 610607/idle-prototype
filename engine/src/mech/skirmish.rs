@@ -1327,7 +1327,11 @@ pub fn tags_of(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Vec<Tag> {
         .first()
         .and_then(|id| content().def(id))
         .and_then(|d| d.character.as_ref())
-        .map(|c| c.labels.clone())
+        .map(|c| {
+            // 特质也是标签（#561，特质组）。
+            let traits = c.traits.iter().filter_map(|t| Tag::named(t));
+            c.labels.iter().copied().chain(traits).collect()
+        })
         .unwrap_or_default();
     out.extend(grp.labels.iter().copied());
     out.extend(faction_of(map, sk, k));

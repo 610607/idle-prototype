@@ -46,6 +46,8 @@ pub const TAG_FEUD: &str = "feud";
 pub const TAG_BROKE: &str = "broke";
 /// 卖光：做买卖的人货卖完了时带着（同上）。
 pub const TAG_SOLD_OUT: &str = "sold_out";
+/// 特质组（#561）：`traits.json` 的每个特质是这一组下的一个标签，名字和说明还在 `trait.<id>.*`。
+pub const GROUP_TRAIT: &str = "fam_trait";
 
 /// Hooks missing from the content: each one is code that would silently stop working.
 pub fn check(c: &Content) -> Vec<String> {
@@ -57,7 +59,7 @@ pub fn check(c: &Content) -> Vec<String> {
     };
     need(c.def(HOUSING).is_some(), "building", HOUSING);
     need(c.tags.iter().any(|t| t.id.id() == TAG_LIT), "tag", TAG_LIT);
-    for id in [TAG_FEUD, TAG_BROKE, TAG_SOLD_OUT] {
+    for id in [TAG_FEUD, TAG_BROKE, TAG_SOLD_OUT, GROUP_TRAIT] {
         need(c.tags.iter().any(|t| t.id.id() == id), "tag", id);
     }
     for id in [RULE_AUTO_CLAIM, RULE_AUTO_MEDICATE, RULE_AUTO_RESEARCH] {
@@ -82,5 +84,6 @@ pub fn all() -> Vec<&'static str> {
         TAG_FEUD,
         TAG_BROKE,
         TAG_SOLD_OUT,
+        GROUP_TRAIT,
     ]
 }
