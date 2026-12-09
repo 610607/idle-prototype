@@ -1546,6 +1546,20 @@ pub enum Occasion {
 }
 
 impl Occasion {
+    /// 这个场合在语法（`claims.json`）里是哪个动词（#560）。旧家地图的场合（#453 在删）和战斗
+    /// （下一批换）还没有。
+    pub fn pred(self) -> Option<vocab::Pred> {
+        use vocab::Pred;
+        match self {
+            Occasion::Met => Some(Pred::Met),
+            Occasion::Doubt => Some(Pred::Doubt),
+            Occasion::Ground => Some(Pred::Ground),
+            Occasion::Put => Some(Pred::Put),
+            Occasion::Rest => Some(Pred::Rest),
+            _ => None,
+        }
+    }
+
     pub const ALL: [Occasion; 10] = [
         Occasion::Target,
         Occasion::Tile,
@@ -1592,6 +1606,17 @@ pub enum ReactionRow {
 }
 
 impl ReactionRow {
+    /// 这一行写了哪些角色（#560：场合是语法里的一个动词，行按标签挑谁来当角色）。
+    pub fn roles(&self) -> &'static [vocab::Role] {
+        use vocab::Role;
+        match self {
+            ReactionRow::Met(_) => &[Role::S, Role::O],
+            ReactionRow::Doubt(_) => &[Role::S],
+            ReactionRow::Ground(_) | ReactionRow::Put(_) | ReactionRow::Rest(_) => &[Role::O],
+            _ => &[],
+        }
+    }
+
     pub fn occasion(&self) -> Occasion {
         match self {
             ReactionRow::Target(_) => Occasion::Target,
@@ -3221,6 +3246,30 @@ pub fn validate() -> Vec<String> {
                 "terrains.json {}: glyph {:?} is taken",
                 t.id, t.glyph
             ));
+        }
+    }
+    // 场合登记在语法里（#560）：行写的角色要是这个动词的角色，按标签挑人（`noun`）。
+    for r in &c.reactions {
+        let Some(p) = r.row.occasion().pred() else {
+            continue;
+        };
+        let Some(slots) = c.claims.verbs.get(&p) else {
+            errs.push(format!(
+                "reactions.json {}: claims.json has no verb {p:?}",
+                r.id
+            ));
+            continue;
+        };
+        for role in r.row.roles() {
+            if !slots
+                .iter()
+                .any(|x| x.role == *role && x.fill == grammar::claim::Fill::Noun)
+            {
+                errs.push(format!(
+                    "reactions.json {}: {p:?} has no role {role:?} that takes a thing",
+                    r.id
+                ));
+            }
         }
     }
     for m in &c.maps {
