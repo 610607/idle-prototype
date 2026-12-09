@@ -62,6 +62,19 @@
   { "id": "shrine", "parent": "fam_place", "icon": "tag-place-shrine" },
   { "id": "guardpost", "parent": "fam_place", "icon": "tag-place-guardpost" },
   { "id": "smithy", "parent": "fam_place", "icon": "tag-place-smithy" },
+  { "id": "hold", "parent": "fam_act", "of": "act", "icon": "tag-guard" },
+  { "id": "patrol", "parent": "fam_act", "of": "act", "icon": "tag-patrol" },
+  { "id": "hunt", "parent": "fam_act", "of": "act", "icon": "tag-hunt" },
+  { "id": "prey", "parent": "fam_act", "of": "act", "icon": "tag-prey" },
+  { "id": "lightseek", "parent": "fam_act", "of": "act", "icon": "tag-lightseek" },
+  { "id": "swarm", "parent": "fam_act", "of": "act", "icon": "tag-swarm" },
+  { "id": "wander", "parent": "fam_act", "of": "act", "icon": "tag-act-wander" },
+  { "id": "lightfear", "parent": "fam_habit", "icon": "tag-lightfear" },
+  { "id": "fast", "parent": "fam_habit", "icon": "tag-habit-fast" },
+  { "id": "slow", "parent": "fam_habit", "icon": "tag-habit-slow" },
+  { "id": "coward", "parent": "fam_habit", "icon": "tag-habit-coward" },
+  { "id": "curious", "parent": "fam_habit", "icon": "tag-habit-curious" },
+  { "id": "follower", "parent": "fam_habit", "icon": "tag-habit-follower" },
   { "id": "fam_state", "group": true },
   { "id": "fam_reaction", "group": true },
   { "id": "fam_facility", "group": true },
@@ -75,5 +88,7 @@
   { "id": "fam_identity", "group": true, "only": true },
   { "id": "fam_ground", "group": true },
   { "id": "fam_light", "group": true, "only": true },
-  { "id": "fam_prop", "group": true }
+  { "id": "fam_prop", "group": true },
+  { "id": "fam_act", "group": true, "only": true },
+  { "id": "fam_habit", "group": true }
 ]

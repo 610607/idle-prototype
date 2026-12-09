@@ -147,6 +147,19 @@ pub enum Mod {
 }
 
 impl Mod {
+    /// 习性标签（`tags.json` 的 `fam_habit`）对应的改法。
+    pub fn of_tag(id: &str) -> Option<Mod> {
+        Some(match id {
+            "lightfear" => Mod::Lightfear,
+            "fast" => Mod::Fast,
+            "slow" => Mod::Slow,
+            "coward" => Mod::Coward,
+            "curious" => Mod::Curious,
+            "follower" => Mod::Follower,
+            _ => return None,
+        })
+    }
+
     pub fn id(self) -> &'static str {
         match self {
             Mod::Lightfear => "lightfear",
@@ -194,6 +207,20 @@ pub enum Act {
 }
 
 impl Act {
+    /// 行为标签（`tags.json` 的 `fam_act`）对应的走法；守点的标签叫 `hold`。
+    pub fn of_tag(id: &str) -> Option<Act> {
+        Some(match id {
+            "hold" => Act::Guard,
+            "patrol" => Act::Patrol,
+            "hunt" => Act::Hunt,
+            "prey" => Act::Prey,
+            "lightseek" => Act::Lightseek,
+            "swarm" => Act::Swarm,
+            "wander" => Act::Wander,
+            _ => return None,
+        })
+    }
+
     pub fn id(self) -> &'static str {
         match self {
             Act::Guard => "guard",

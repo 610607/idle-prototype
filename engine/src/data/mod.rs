@@ -2602,7 +2602,27 @@ fn load() -> Content {
     let reactions: Vec<ReactionDef> =
         serde_json::from_value(rows).unwrap_or_else(|e| panic!("content/reactions.json: {e}"));
     let doctrines: Vec<DoctrineDef> = parse("doctrines.json");
-    let skirmishes: Vec<skirmish::SkirmishDef> = parse("skirmish.json");
+    let mut skirmishes: Vec<skirmish::SkirmishDef> = parse("skirmish.json");
+    // 行为、习性写成标签（#560）：读进来时换成组的走法，标签本身不再留在 `labels` 上（走法的
+    // 代码还按 `act`、`mods` 读；下一步换成优先表的行）。
+    for m in &mut skirmishes {
+        for g in &mut m.groups {
+            g.labels.retain(|t| {
+                let id = tags[t.idx()].id.id();
+                if let Some(a) = skirmish::Act::of_tag(id) {
+                    g.act = a;
+                    false
+                } else if let Some(x) = skirmish::Mod::of_tag(id) {
+                    if !g.mods.contains(&x) {
+                        g.mods.push(x);
+                    }
+                    false
+                } else {
+                    true
+                }
+            });
+        }
+    }
     let terrains: Vec<skirmish::TerrainDef> = parse("terrains.json");
     let props: Vec<skirmish::PropDef> = parse("props.json");
     let kits: Vec<skirmish::KitDef> = parse("kits.json");
