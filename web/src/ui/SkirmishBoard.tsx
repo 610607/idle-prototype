@@ -3,7 +3,7 @@
 // 同一套缩放和拖动（mapview.ts）：地面是城里的石板，墙是垒高的碎石块，入口描边，敌人警戒范围淡黄；
 // 全队画成领头的人一枚棋子（最后画，走动时一格一格滑过去），敌人一组一枚，旁边写组号；点中的格子描红。
 // 点哪一格：按格子顶面的菱形算（墙不收点击）。从后往前画，前面的墙压住后面的敌人。
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { BoardIcon } from '../icons';
 import { resIcon } from '../resources';
@@ -14,6 +14,7 @@ import { Diamond, EnemyPiece, Px } from './IsoPieces';
 import { clearRect, dev, fitZoom, stepZoom, useMapGestures, useMapPad, useMapZoom, zoomLevels } from './mapview';
 import { reducedMotion } from './Fx';
 import { emote } from './emotes';
+import { TownCanvas } from './townCanvas';
 import { Floor, fringesAt, frontOf, ringDim, ringGone, ringOf, ringRoads, terrainProp, VoidDefs, AnimStyle, bobClass, useTownClock, TownGround, townItems, townLights, TownShadows, TownTop, TownFigure, townFigure, type Paint } from './townLayers';
 
 /** 白天和傍晚的图叠化多久（毫秒，美术 #530）。 */
@@ -326,11 +327,13 @@ export function SkirmishBoard({
   const dusk = layered && (sk.part_id === 'evening' || sk.part_id === 'night');
   // 有人的屋子窗才亮（屋里有镇上的人或小队）
   const home = new Set([...sk.groups.filter((g) => g.alive).map((g) => sk.room?.[g.cell] ?? 0), at !== null ? (sk.room?.[at] ?? 0) : 0].filter(Boolean));
-  const lights = dusk ? townLights(sk, home) : null;
-  const paint: Paint = { dusk, lit: lights?.lit ?? new Set() };
-  const items = layered ? townItems(sk, lowRoom, paint) : [];
-  const old = fade !== null ? { dusk: fade, lit: fade ? townLights(sk, home).lit : new Set<string>() } : null;
-  const oldItems = old ? townItems(sk, lowRoom, old) : [];
+  // 地面和物件的单子只在地图、时段、哪间屋有人变了时重算（缩放、悬停这类重画不碰它们，#589）
+  const homeKey = [...home].sort().join(',');
+  const lights = useMemo(() => (dusk ? townLights(sk, home) : null), [sk, dusk, homeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const paint: Paint = useMemo(() => ({ dusk, lit: lights?.lit ?? new Set() }), [dusk, lights]);
+  const items = useMemo(() => (layered ? townItems(sk, lowRoom, paint) : []), [layered, sk, lowRoom, paint]);
+  const old = useMemo(() => (fade !== null ? { dusk: fade, lit: fade ? townLights(sk, home).lit : new Set<string>() } : null), [sk, fade, homeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const oldItems = useMemo(() => (old ? townItems(sk, lowRoom, old) : []), [sk, lowRoom, old]);
   const xy = (c: number): [number, number] => [c % sk.w, Math.floor(c / sk.w)];
   /**
    * 站在格 c 的人身上再叠一遍排在他前面、又和他相交的墙和家具（渲染顺序见 frontOf）。人这一组按格心平移、
@@ -376,25 +379,44 @@ export function SkirmishBoard({
       })}
     </>
   );
+  const floorNow = useMemo(() => (layered ? floors(paint) : null), [sk, paint]); // eslint-disable-line react-hooks/exhaustive-deps
+  const floorOld = useMemo(() => (old ? floors(old) : null), [sk, old]); // eslint-disable-line react-hooks/exhaustive-deps
+  const standNow = useMemo(
+    () =>
+      layered ? (
+        <>
+          <TownGround sk={sk} paint={paint} />
+          <TownShadows sk={sk} />
+          {lights?.node}
+          {items.map((it) => (
+            <g key={it.key}>{it.node}</g>
+          ))}
+        </>
+      ) : null,
+    [layered, sk, paint, lights, items],
+  );
+  const standOld = useMemo(
+    () =>
+      old ? (
+        <>
+          <TownGround sk={sk} paint={old} />
+          <TownShadows sk={sk} />
+          {oldItems.map((it) => (
+            <g key={it.key}>{it.node}</g>
+          ))}
+        </>
+      ) : null,
+    [sk, old, oldItems],
+  );
   return (
     <div className={'board-frame' + (layered ? ' sk-town' : '')}>
       <div className="board-scroll" data-layer="board" ref={scrollRef} style={pad ? { padding: 0 } : undefined}>
         <div className="board-world" style={{ width: W, height: H, ...(pad ? { margin: `${pad.top}px ${pad.x}px ${pad.bottom}px` } : null) }}>
-          <svg
-            ref={svgRef}
-            className="board skirmish-board"
-            style={{ width: W, height: H }}
-            viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
-            onClick={tap}
-            onPointerMove={layered ? hoverAt : undefined}
-            onPointerLeave={layered ? () => setHover(null) : undefined}
-            role="img"
-            aria-label={t('errands.map.board')}
-          >
-            {layered ? <VoidDefs /> : null}
-            {layered ? <AnimStyle /> : null}
-            {old ? floors(old) : null}
-            {layered ? <g className={old ? 'sk-xfade' : undefined}>{floors(paint)}</g> : null}
+          {layered ? (
+            <>
+              {floorOld ? <TownCanvas node={floorOld} vb={vb} /> : null}
+              <TownCanvas node={floorNow} vb={vb} className={old ? 'sk-xfade' : undefined} />
+              <svg className="board skirmish-board sk-under" viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} aria-hidden>
             {order.map((c) => {
               const g = sk.ground[c];
               const [cx, cy] = iso(c);
@@ -443,22 +465,76 @@ export function SkirmishBoard({
                 </g>
               );
             })}
-            {/* 分层地图：格子边上的墙、挂件、家具、外圈的景，从后往前 */}
-            {layered ? <TownGround sk={sk} paint={paint} /> : null}
-            {layered ? <TownShadows sk={sk} /> : null}
-            {lights?.node}
-            {old ? (
-              <g>
-                {oldItems.map((it) => (
-                  <g key={it.key}>{it.node}</g>
-                ))}
-              </g>
-            ) : null}
-            <g className={old ? 'sk-xfade' : undefined}>
-              {items.map((it) => (
-                <g key={it.key}>{it.node}</g>
-              ))}
-            </g>
+              </svg>
+              {standOld ? <TownCanvas node={standOld} vb={vb} /> : null}
+              <TownCanvas node={standNow} vb={vb} className={old ? 'sk-xfade' : undefined} />
+            </>
+          ) : null}
+          <svg
+            ref={svgRef}
+            className="board skirmish-board"
+            style={{ width: W, height: H }}
+            viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
+            onClick={tap}
+            onPointerMove={layered ? hoverAt : undefined}
+            onPointerLeave={layered ? () => setHover(null) : undefined}
+            role="img"
+            aria-label={t('errands.map.board')}
+          >
+            {layered ? <VoidDefs /> : null}
+            {layered ? <AnimStyle /> : null}
+            {layered ? null : (
+              <>
+            {order.map((c) => {
+              const g = sk.ground[c];
+              const [cx, cy] = iso(c);
+              const wall = g === 'wall';
+              // 亮处（路灯、点起来的光）染暖色；警戒范围的红优先。
+              const s = slab(
+                wall
+                  ? { base: 'slab-fog', dim: 0.8 }
+                  : { base: 'slab-wild', paint: watched(c) ? '--danger' : sk.lit?.[c] ? '--hazard-lit' : undefined, strength: watched(c) ? 0.45 : 0.3 },
+              );
+              // 地形（积水、毒雾、废墟）叠在格子上，和格子同尺寸、同锚点。
+              const ter = sk.terrain?.[c];
+              const ov = ter && !(layered && terrainProp(ter)) ? slab({ base: 'ov-' + ter }) : null;
+              const fl = sk.floor?.[c];
+              return (
+                <g key={c}>
+                  {fl && !wall ? (
+                    <>
+                      {watched(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--danger" opacity={0.35} /> : sk.lit?.[c] ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--hazard-lit" opacity={0.2} /> : null}
+                    </>
+                  ) : s ? (
+                    wall ? (
+                      <>
+                        <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} />
+                        <Px url={s.url} x={cx + s.dx} y={cy + s.dy - WALL_RISE} w={s.w} h={s.h} />
+                      </>
+                    ) : (
+                      <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} />
+                    )
+                  ) : null}
+                  {ov ? <Px url={ov.url} x={cx + ov.dx} y={cy + ov.dy} w={ov.w} h={ov.h} /> : null}
+                  {g === 'entrance' && !layered ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: at === null ? 3 : 1.5, dash: at === null ? undefined : 4 }} color={at === null ? '--hazard-lit' : '--hazard'} /> : null}
+                  {areaAt(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--hazard-lit" opacity={areaAt(c) === 2 ? 0.6 : 0.22} /> : null}
+                  {rooms?.has(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--rust" opacity={0.45} /> : null}
+                  {target.has(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--hazard-lit" /> : null}
+                  {selected === c ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--seal" /> : null}
+                  {route && c === route.goal && !(route.stop !== undefined && route.path[route.stop] === c) ? (
+                    <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2, dash: route.stop !== undefined ? 4 : undefined }} color="--tone-brass-lit" />
+                  ) : null}
+                  {route && route.stop !== undefined && route.path[route.stop] === c ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2.5 }} color="--seal-hi" /> : null}
+                  {marks
+                    ?.filter((m) => m.cell === c)
+                    .map((m) => (
+                      <BoardIcon key={m.item} id={resIcon(m.item)} x={cx} y={m.until ? cy - 4 : cy - 12} size={m.until ? 20 : 34} />
+                    ))}
+                </g>
+              );
+            })}
+              </>
+            )}
             {/* 各组一枚棋子，单独一层（不被墙压住），换格时和小队一样滑过去；按组的下标排，不跟着换先后 */}
             {sk.groups.map((x, k) => {
               const foe = x.foes[0];

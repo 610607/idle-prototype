@@ -158,11 +158,11 @@ export function useMapGestures(scrollRef: RefObject<HTMLDivElement | null>, zoom
     const zoomTo = (z: number, cx?: number, cy?: number, keep?: boolean) => zoomToRef.current(z, cx, cy, keep);
     let pinch: { d: number; z: number } | null = null;
     let settle = 0;
-    // 手势进行中只给 svg 加一个 CSS 缩放（合成层上放大缩小，不重排不重画），松手或滚轮停了才换成
+    // 手势进行中只给整张图（.board-world，小镇里有画布和两层 svg）加一个 CSS 缩放（合成层上放大缩小，不重排不重画），松手或滚轮停了才换成
     // 真的档位（#577）。缩放的原点是手势开始时手指（或指针）下的那一点，换档时它留在原处。
     let preview: { z0: number; z: number; x: number; y: number } | null = null;
     const previewTo = (z: number, x: number, y: number) => {
-      const svg = svgRef?.current;
+      const svg = (svgRef?.current?.closest('.board-world') as HTMLElement | null) ?? null;
       const lv = zoomLevels();
       if (!svg) return zoomTo(z, x, y, false);
       if (!preview) {
@@ -175,7 +175,7 @@ export function useMapGestures(scrollRef: RefObject<HTMLDivElement | null>, zoom
       svg.style.transform = `scale(${preview.z / preview.z0})`;
     };
     const commit = (x?: number, y?: number) => {
-      const svg = svgRef?.current;
+      const svg = (svgRef?.current?.closest('.board-world') as HTMLElement | null) ?? null;
       if (!preview || !svg) return zoomTo(settleZoom(zoomRef.current, pinchFrom ?? zoomRef.current), x, y);
       const p = preview;
       preview = null;

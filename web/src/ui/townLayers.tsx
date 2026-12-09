@@ -36,10 +36,9 @@ function framesOf(id: string, dusk?: boolean): { f2: string; ms: number } | null
   return f2 && ms ? { f2, ms } : null;
 }
 /**
- * 小镇动效统一走一只钟（#577）：不再每张图各跑一个 CSS 动画（各自错开相位时整张 svg 几乎每帧都要重画，
- * 手机上缩放、拖动都卡），而是每件东西按相位分进 PHASES 档，钟每 TICK_MS 走一格、看哪些档该换帧
- * （换帧时刻都落在格上，火苗、烟按一格一帧），只改 svg 上一个 data-a 属性，样式表（AnimStyle）按属性里的词显隐。
- * 一秒最多重画四次。
+ * 小镇动效统一走一只钟（#577）：每件东西按相位分进 PHASES 档，钟每 TICK_MS 走一格、看哪些档该换帧
+ * （换帧时刻都落在格上，火苗、烟按一格一帧）。画布（townCanvas，#589）按词只重画换了帧的那几块；
+ * svg 里剩下的几件（人起伏、入口标记、挡在人前面的东西）按 svg 上 data-a 属性里的词显隐（AnimStyle）。
  */
 const PHASES = 4;
 const TICK_MS = 250;
@@ -57,21 +56,41 @@ function animWords(t: number): string {
   if (sm) out.push(`smoke-${Math.floor(t / sm.ms) % sm.frames.length}`);
   return out.join(' ');
 }
-/** 钟：把 animWords 写到 el 的 data-a 上，变了才写。减少动效时停在第一帧。 */
+/** 钟走的这一格该亮的词（见 animWords）；减少动效时只留烟的第一帧，不再走。 */
+const still = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const listeners = new Set<(words: string) => void>();
+let clockId = 0;
+let clockT0 = 0;
+let lastWords = '';
+function clockNow(): string {
+  return still() ? animWords(0).replace(/\b(f\d+|bob)-\d+\b|\bgate\b/g, '').trim() : animWords(Math.round((performance.now() - clockT0) / TICK_MS) * TICK_MS);
+}
+/** 订一只全局的钟：先马上给一次现在的词，之后词变了才叫。返回退订。 */
+export function onTownTick(cb: (words: string) => void): () => void {
+  if (!listeners.size) {
+    clockT0 = performance.now();
+    lastWords = clockNow();
+    if (!still())
+      clockId = window.setInterval(() => {
+        const w = clockNow();
+        if (w === lastWords) return;
+        lastWords = w;
+        for (const l of listeners) l(w);
+      }, TICK_MS);
+  }
+  listeners.add(cb);
+  cb(lastWords);
+  return () => {
+    listeners.delete(cb);
+    if (!listeners.size) window.clearInterval(clockId);
+  };
+}
+/** 钟：把词写到 el 的 data-a 上（svg 里剩下的几件会动的东西按它换）。 */
 export function useTownClock(ref: RefObject<Element | null>, on: boolean) {
   useEffect(() => {
     const el = ref.current;
     if (!el || !on) return;
-    const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const t0 = performance.now();
-    const tick = () => {
-      const w = still ? animWords(0).replace(/\b(f\d+|bob)-\d+\b|\bgate\b/g, '').trim() : animWords(Math.round((performance.now() - t0) / TICK_MS) * TICK_MS);
-      if (el.getAttribute('data-a') !== w) el.setAttribute('data-a', w);
-    };
-    tick();
-    if (still) return;
-    const id = window.setInterval(tick, TICK_MS);
-    return () => window.clearInterval(id);
+    return onTownTick((w) => el.setAttribute('data-a', w));
   }, [ref, on]);
 }
 /** 钟的样式表，放在棋盘 svg 里一次。 */
@@ -247,7 +266,7 @@ export const ringDim = (r: number, x: number, y: number, B = 4) => (r ? Math.max
 /** 最外一圈的地面成片地缺一些，边是毛的，不是一条直线。 */
 export const ringGone = (r: number, x: number, y: number, B: number) => r >= B && noise(x + 50, y + 50, 2) < 0.5;
 /** 混色分档（滤镜 id）：10 档够看不出台阶。 */
-const VOID_STEPS = 10;
+export const VOID_STEPS = 10;
 const voidId = (k: number) => `sk-void-${Math.max(1, Math.min(VOID_STEPS - 1, Math.round(k * VOID_STEPS)))}`;
 /** 外圈往底色 #24161e（--town-void）混的滤镜；放在棋盘 svg 里一次。 */
 export function VoidDefs() {

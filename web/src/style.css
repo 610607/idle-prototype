@@ -2175,6 +2175,9 @@ button.row.clickable:hover { background: var(--panel-3); }
 .pills .sk-home { align-self: flex-start; flex: none; gap: 4px; padding: 4px 10px; min-height: 32px; }
 .sk-more { padding-bottom: 2px; border-bottom: 1px solid var(--line); }
 .skirmish-board { image-rendering: pixelated; }
+/* 小镇：地面和物件画在 1 倍像素的画布里（#589），CSS 拉伸；下面一层 svg 是格子上的标记，最上面的 svg 是人和点按 */
+.board-world > .sk-canvas, .board-world > .sk-under { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; image-rendering: pixelated; }
+.board-world > .sk-canvas ~ .board:not(.sk-under) { position: relative; }
 /* 道具栏：一样道具一格，右下角写剩几个；点开的那格描亮，下面一行选给谁用 */
 .sk-items { display: flex; gap: 6px; }
 .sk-slot {
