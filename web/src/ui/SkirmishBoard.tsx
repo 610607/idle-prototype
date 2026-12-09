@@ -14,7 +14,7 @@ import { Diamond, EnemyPiece, Px } from './IsoPieces';
 import { clearRect, dev, fitZoom, stepZoom, useMapGestures, useMapPad, useMapZoom, zoomLevels } from './mapview';
 import { reducedMotion } from './Fx';
 import { emote } from './emotes';
-import { Floor, fringesAt, occluders, ringDim, ringGone, ringOf, ringRoads, terrainProp, VoidDefs, TownGround, townItems, townLights, TownShadows, TownTop, type Paint } from './townLayers';
+import { Floor, fringesAt, occluders, ringDim, ringGone, ringOf, ringRoads, terrainProp, VoidDefs, TownGround, townItems, townLights, TownShadows, TownTop, TownFigure, townFigure, type Paint } from './townLayers';
 
 /** 白天和傍晚的图叠化多久（毫秒，美术 #530）。 */
 const DUSK_MS = 2000;
@@ -101,7 +101,7 @@ export function SkirmishBoard({
   const scrollRef = useRef<HTMLDivElement>(null);
   // 刚被打掉的组：在原来那格留一枚倒下、淡出的棋子（局面里它已经没了）。
   const seen = useRef<SkirmishView['groups'] | null>(null);
-  const [fallen, setFallen] = useState<{ id: string; cell: number; icon: string; def: string }[]>([]);
+  const [fallen, setFallen] = useState<{ id: string; cell: number; icon: string; def: string; who?: string }[]>([]);
   // 刚醒过来的组（打倒的镇民过一阵会醒，#521）：棋子从地上立起来。
   const [risen, setRisen] = useState<Set<number>>(new Set());
   // 时段换了：记下换之前是不是傍晚，2 秒里新旧两遍叠着画
@@ -128,7 +128,7 @@ export function SkirmishBoard({
     const add = sk.groups.flatMap((g, k) => {
       const p = was[k];
       const foe = p?.foes[0];
-      return p && p.alive && !g.alive && foe ? [{ id: `${k}-${sk.steps}`, cell: p.cell, icon: foe.icon ?? '', def: foe.id }] : [];
+      return p && p.alive && !g.alive && foe ? [{ id: `${k}-${sk.steps}`, cell: p.cell, icon: foe.icon ?? '', def: foe.id, who: p.who }] : [];
     });
     if (!add.length) return;
     setFallen((f) => [...f, ...add]);
@@ -212,13 +212,9 @@ export function SkirmishBoard({
   const order = sk.ground.map((_, c) => c).sort((a, b) => a % sk.w + Math.floor(a / sk.w) - (b % sk.w + Math.floor(b / sk.w)) || a - b);
   const leader = sk.party.find((p) => !p.down) ?? sk.party[0];
   const held = useRef<{ timer: number; fired: boolean } | null>(null);
-  const tap = (e: React.MouseEvent<SVGSVGElement>) => {
-    if (onSkip) return onSkip();
-    const m = svgRef.current?.getScreenCTM();
-    if (!m) return;
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
-    // 先认人：点在棋子身上（不只是脚下那格）也算点中他，靠前的先认
-    const hit = sk.groups
+  // 先认人：点在棋子身上（不只是脚下那格）也算点中他，靠前的先认
+  const personAt = (p: DOMPoint) =>
+    sk.groups
       .filter((g) => g.alive)
       .map((g) => g.cell)
       .sort((a, b) => (b % sk.w) + Math.floor(b / sk.w) - ((a % sk.w) + Math.floor(a / sk.w)))
@@ -226,6 +222,21 @@ export function SkirmishBoard({
         const [cx, cy] = iso(c);
         return Math.abs(p.x - cx) <= 14 && p.y >= cy - 44 && p.y <= cy + 4 && canTap(c);
       });
+  // 鼠标停在谁身上（镇上的人平时不写名字，停上去才写）
+  const [hover, setHover] = useState<number | null>(null);
+  const hoverAt = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (e.pointerType !== 'mouse') return;
+    const m = svgRef.current?.getScreenCTM();
+    if (!m) return;
+    const c = personAt(new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse())) ?? null;
+    if (c !== hover) setHover(c);
+  };
+  const tap = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (onSkip) return onSkip();
+    const m = svgRef.current?.getScreenCTM();
+    if (!m) return;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    const hit = personAt(p);
     if (hit !== undefined) return onCell(hit);
     // 前面的格子先认（和画的先后反过来）
     for (const c of [...order].reverse()) {
@@ -347,6 +358,8 @@ export function SkirmishBoard({
             style={{ width: W, height: H }}
             viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
             onClick={tap}
+            onPointerMove={layered ? hoverAt : undefined}
+            onPointerLeave={layered ? () => setHover(null) : undefined}
             role="img"
             aria-label={t('errands.map.board')}
           >
@@ -427,7 +440,11 @@ export function SkirmishBoard({
                   <g className={risen.has(k) ? 'sk-rise' : undefined}>
                     {/* 镇上的人站着时上下起伏一像素（美术 #532），各人错开 */}
                     <g className={layered && !x.foe ? 'sk-bob' : undefined} style={layered && !x.foe ? { animationDelay: `-${(k * 377) % 1600}ms` } : undefined}>
-                      <EnemyPiece icon={foe.icon ?? ''} bust={enemyBust(foe.id)} cx={0} cy={0} />
+                      {layered && townFigure(x.who) ? (
+                        <TownFigure id={townFigure(x.who)!} fallback={<EnemyPiece icon={foe.icon ?? ''} bust={enemyBust(foe.id)} cx={0} cy={0} />} />
+                      ) : (
+                        <EnemyPiece icon={foe.icon ?? ''} bust={enemyBust(foe.id)} cx={0} cy={0} />
+                      )}
                     </g>
                   </g>
                 </g>
@@ -439,7 +456,11 @@ export function SkirmishBoard({
               return (
                 <g key={'x' + f.id} style={{ transform: `translate(${cx}px, ${cy}px)` }}>
                   <g className="sk-fall">
-                    <EnemyPiece icon={f.icon} bust={enemyBust(f.def)} cx={0} cy={0} />
+                    {layered && townFigure(f.who) ? (
+                      <TownFigure id={townFigure(f.who)!} fallback={<EnemyPiece icon={f.icon} bust={enemyBust(f.def)} cx={0} cy={0} />} />
+                    ) : (
+                      <EnemyPiece icon={f.icon} bust={enemyBust(f.def)} cx={0} cy={0} />
+                    )}
                   </g>
                 </g>
               );
@@ -479,6 +500,8 @@ export function SkirmishBoard({
               if (!x.alive) return null;
               const [cx, cy] = iso(x.cell);
               const named = !x.foe && !!x.name;
+              // 分层的小镇：名字只在点中、鼠标停上、镜头跟着他时写（不压住人和家具）
+              if (named && layered && selected !== x.cell && hover !== x.cell && follow !== x.cell) return null;
               if (named && z < 1 && selected !== x.cell && !x.beside) return null;
               return named ? (
                 <text key={'n' + k} className={'sk-name' + (selected === x.cell ? ' on' : '')} x={cx} y={cy - 34}>

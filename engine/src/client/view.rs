@@ -1817,6 +1817,9 @@ pub struct SkirmishGroupView {
     /// 手里的钱和货（`[钱, 货]`，镇上的人才有；`town.json` 的 `purse`）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub purse: Option<[i32; 2]>,
+    /// 镇上的哪个人（`skirmish.json` 的 `who`，如 `old_zhou`）：网页按它画镇民小人 `fig-town-*`。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub who: Option<String>,
     /// 小队挨着他、能说话或交易。
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub beside: bool,
@@ -1946,6 +1949,7 @@ pub fn skirmish_view(
                 alert: grp.alert,
                 purse: crate::mech::skirmish::purse_start(map, k)
                     .map(|_| crate::mech::skirmish::purse_of(map, sk, k)),
+                who: grp.who.clone(),
                 act: (grp.act != crate::data::skirmish::Act::Guard).then(|| grp.act.id()),
                 faction: crate::mech::skirmish::faction_of(map, sk, k).map(|f| refs::tag(state, f)),
                 foe: crate::mech::skirmish::foe(map, sk, k),

@@ -1227,6 +1227,8 @@ export interface SkirmishView {
     shop?: { sells: SkirmishWare[]; buys: SkirmishWare[] };
     /** 手里的钱和货 [钱, 货]（镇上的人才有）；钱为 0 时带“没钱”，做买卖的货为 0 时带“卖光”。 */
     purse?: [number, number];
+    /** 镇上的哪个人（`old_zhou`）：画镇民小人 `fig-town-old-zhou`。 */
+    who?: string;
     /** 小队挨着他，能说话、交易。 */
     beside?: boolean;
     /** 能对他做的事，头一个是主要的（交易、攻击或说话）。 */
