@@ -49,7 +49,7 @@ canvas { display:block; cursor:pointer; touch-action:manipulation; }
 #bar .b.bump, #bar .m.bump { animation:juice .4s linear; }
 #bar .t.fire { color:#ffd36a; animation:fire var(--fs,.5s) ease-in-out infinite alternate; }
 @keyframes fire { from { text-shadow:0 0 calc(var(--fi,1)*4px) #ff8a2a, 0 calc(var(--fi,1)*-3px) calc(var(--fi,1)*8px) #d0482e; } to { text-shadow:0 0 calc(var(--fi,1)*7px) #ffb02a, 0 calc(var(--fi,1)*-7px) calc(var(--fi,1)*14px) #ff5a1e; } }
-#wres .ln { opacity:0; animation:lnin .25s ease-out forwards; }
+#wres .ln { animation:lnin .25s ease-out both; }
 @keyframes lnin { from { opacity:0; transform:translateX(-12px) } to { opacity:1; transform:none } }
 #bar .ex { font-size:12px; color:var(--dim); height:16px; overflow:hidden; }
 #bar .help { color:var(--dim); font-size:12px; margin-top:6px; }
@@ -246,6 +246,8 @@ html,body { height:100%; overflow:hidden; user-select:none; -webkit-user-select:
 #fc .fh .d { color:var(--dim); font-size:11px; }
 #fc .sec { padding:6px 8px 2px; color:var(--dim); font-size:11px; }
 #fc .sq { padding:6px 8px 4px; border-top:2px solid var(--line); background:#1f1913; cursor:default; }
+#fc summary.sq { display:block; cursor:pointer; }
+#fc summary.sq .w::before { content:"▸ "; } #fc details[open] > summary.sq .w::before { content:"▾ "; }
 #fc .sq:hover { background:#2a2118; } #fc .sq .r1 { display:flex; gap:6px; align-items:baseline; } #fc .sq .w { font-weight:900; font-size:14px; }
 #fc .sq .g { margin-left:auto; color:var(--gold); font-weight:900; font-variant-numeric:tabular-nums; } #fc .sq .r2 { font-size:11px; color:var(--dim); }
 #fc .sq.raid .w { color:#e06a5a; } #fc .sq .bad { color:#e06a5a; }
@@ -386,8 +388,7 @@ html, body { height:100%; overflow:hidden; }
 .lordg { background:#e0b02a; color:#1c1712; font-weight:900; padding:4px 10px; border:2px solid #000; box-shadow:3px 3px 0 #000; }
 #sheet .acts.rl { gap:4px; flex-wrap:wrap; } #sheet .acts.rl button { min-width:30px; padding:1px 7px; font-size:12px; min-height:24px; }
 #sheet .acts.rl button.on { background:#e0b02a; color:#1c1712; border-color:#000; }
-#sheet.float { position:fixed; z-index:17; width:340px; max-height:min(60vh,520px); border:2px solid var(--line); box-shadow:4px 4px 0 #000; background:#1c1712f2; padding:8px 10px 10px; }
-#sheet.float .fx { float:right; min-width:26px; padding:0 6px; font-size:15px; margin:-2px -4px 0 6px; }
+#sheet .fx { float:right; min-width:26px; padding:0 6px; font-size:15px; margin:-2px -4px 0 6px; }
 #stage > #news { flex:none; height:22px; line-height:22px; margin:0; padding:0 10px; border-top:2px solid var(--line); background:#14100c; cursor:pointer; font-size:12px; }
 #stage > #news:hover { color:var(--ink); }
 #hud .navb { cursor:pointer; font-weight:700; }
@@ -401,7 +402,7 @@ html, body { height:100%; overflow:hidden; }
 #board > #foot:not(.tuck), #board > #foot:hover { transition:none; }
 #board > #foot.tuck { transform:translateY(calc(100% - 16px)); opacity:.55; }
 #board > #foot.tuck:hover { transform:none; opacity:1; }
-#foot > #wres { position:absolute; left:8px; right:8px; bottom:8px; top:auto; transform:none; min-width:0; max-width:none; max-height:calc(100% - 4px); overflow:hidden; box-shadow:3px 3px 0 #000; padding:6px 12px; z-index:5; }
+#foot > #wres { position:static; transform:none; min-width:0; max-width:none; max-height:18vh; overflow:auto; box-shadow:3px 3px 0 #000; padding:6px 12px; z-index:5; }
 #foot > #coach { position:static; max-width:none; box-shadow:3px 3px 0 #000; padding:5px 8px; border-width:2px; } #foot > #coach .x { font-size:13px; line-height:1.4; } #foot > #coach .s { font-size:11px; line-height:1.4; }
 #sub .box { width:min(980px,96vw); height:min(760px,94vh); }
 #over { align-items:flex-start; padding-top:4vh; }
@@ -415,6 +416,7 @@ body.panning, body.panning #cv { cursor:grabbing; }
 /* 窄：工作栏放到下面 */
 @media (max-width:820px), (max-aspect-ratio:1/1) {
   #app { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) minmax(0,46%); }
+  #sheet { max-height:44%; }
   #work { grid-column:1; grid-row:2; border-left:0; border-top:2px solid var(--line); }
   #fc { display:none !important; }
   #fcnarrow #fc.on { display:block !important; width:auto; border:0; }
@@ -436,11 +438,16 @@ body.panning, body.panning #cv { cursor:grabbing; }
   #wres { max-width:min(260px,calc(100% - 16px)); padding:4px 8px; } #wres .t { font-size:13px; margin:0; } #wres .l { font-size:11.5px; line-height:1.4; }
   #foot { padding:2px 6px 4px; }
   .actionbar { padding:4px 6px; } .bar-go, .bar-plus { min-height:32px; } .bar-go { font-size:14px; }
-  #sheet { max-height:28vh; font-size:12px; }
+  #sheet { max-height:min(28vh,44%); font-size:12px; }
   #coach { padding:5px 8px; border-width:2px; } #coach .x { font-size:13px; line-height:1.4; } #coach .s { font-size:11px; line-height:1.4; }
   .work-tabs .tab { min-height:28px; padding:2px 2px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
+#advance[hidden], #layout-result:empty { display:none; }
+#advance { font-size:13px; flex-shrink:0; }
+#layout-result { display:block; font-size:12px; line-height:1.3; color:var(--gold); }
+#bar .cause { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px; color:var(--gold); }
+#bar .cause:empty { display:none; }
 </style>
 </head>
 <body>
@@ -450,7 +457,7 @@ body.panning, body.panning #cv { cursor:grabbing; }
     <div id="wavebar"><div id="wave"></div></div>
     <div id="mid"><div id="fcwide"></div><div id="board"><canvas id="cv"></canvas><div id="toast"></div><div id="wres"></div><div id="pbadge"></div><div id="coach"></div></div></div>
     <div id="zones"></div>
-    <div id="foot"><div id="bar" title=""><div class="bh"><span class="who"></span><span class="lvl"></span></div><div class="chips"></div><div class="sc"><span class="lb"></span><span class="b num">0</span><span class="x">×</span><span class="lb"></span><span class="m num">1</span><span class="t num"></span></div><div class="ex"></div></div><div id="news"></div></div>
+    <div id="foot"><div id="bar" title=""><div class="bh"><span class="who"></span><span class="lvl"></span></div><div class="chips"></div><div class="cause"></div><div class="sc"><span class="lb"></span><span class="b num">0</span><span class="x">×</span><span class="lb"></span><span class="m num">1</span><span class="t num"></span></div><div class="ex"></div></div><div id="news"></div></div>
   </div>
   <div id="work">
     <div class="work-tabs" id="hudnav"><button class="tab on" data-w="deck"></button><button class="tab" data-w="fc"></button></div>
@@ -463,7 +470,7 @@ body.panning, body.panning #cv { cursor:grabbing; }
     </div>
     <div id="sheet"></div>
     <div class="more-sheet" id="msheet"><div id="spend"></div></div>
-    <div class="actionbar"><button class="bar-plus btn" id="morek">＋</button><div class="bar-text"><div class="bar-main" id="day"></div><div class="bar-sub" id="prog"></div></div><button id="dawn" class="bar-go"></button></div>
+    <div class="actionbar"><button class="bar-plus btn" id="morek">＋</button><div class="bar-text"><div class="bar-main" id="day"></div><div class="bar-sub" id="prog"></div><span id="layout-result" role="status"></span></div><button id="advance" class="bar-go" hidden></button><button id="dawn" class="bar-go"></button></div>
   </div>
 </div>
 <canvas id="fxc"></canvas>
@@ -479,9 +486,8 @@ const WASM_B64 = "__WASM__";
 const SPRITES = __SPRITES__;
 const ATLAS = __ATLAS__;
 const L = __LOCALE__;
-// 存档键带上引擎的指纹：引擎一变，旧存档自动不读，免得读坏了整页空白。
-const SAVE_KEY = "dicheng-save-__BUILD__";
-try { for (let k = localStorage.length - 1; k >= 0; k--) { const n = localStorage.key(k); if (n && n.startsWith("dicheng-save-") && !n.startsWith(SAVE_KEY)) localStorage.removeItem(n); } } catch (e) {}
+// 只有不兼容的存档格式才换版本。读不进的槽原样留下，新局另存。
+let SAVE_KEY = "dicheng-save-v1";
 const META_KEY = "dicheng-meta-v1";
 // 沙盒里 localStorage 可能整个不能用，一律走这两个。
 const LS = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del: k => { try { localStorage.removeItem(k); } catch (e) {} } };
@@ -536,8 +542,19 @@ const firedName = (t, a) => t === "fear" ? fearN(a.fear) : t === "love" ? loveN(
 function firedLine(a) { const by = {}; for (const f of a.fired || []) { const k = f.tag; (by[k] = by[k] || []); if (f.room !== undefined && f.room !== null && !by[k].includes(f.room)) by[k].push(f.room); } return Object.entries(by).map(([t, rs]) => rs.length ? ui("p_fired", { tag: firedName(t, a), room: rs.map(RN).join("、") }) : ui("p_fired0", { tag: firedName(t, a) })).join(" · "); }
 const hasPersona = a => !!(a && (a.name !== undefined && a.name !== null || (a.traits && a.traits.length)));
 const KH = id => tm("kind", id, KN(id)), CH = id => tm("card", id, CN(id)), GH = id => tm("good", id, GN(id)), TH = id => tm("tag", id, TG(id)), RH = id => tm("rule", id, RULE(id));
-let ex; const enc = new TextEncoder(), dec = new TextDecoder();
-function call(o) { const b = enc.encode(JSON.stringify(o)); const p = ex.inp(b.length); new Uint8Array(ex.memory.buffer, p, b.length).set(b); const n = ex.run(); const r = JSON.parse(dec.decode(new Uint8Array(ex.memory.buffer, ex.out(), n))); flatWho(r && r.r); return window.__hook ? window.__hook(o, r) : r; }
+let ex, engineModule;
+const enc = new TextEncoder(), dec = new TextDecoder();
+function wasmCommand(engine, command) {
+  const bytes = enc.encode(JSON.stringify(command)), ptr = engine.inp(bytes.length);
+  new Uint8Array(engine.memory.buffer, ptr, bytes.length).set(bytes);
+  const size = engine.run();
+  return JSON.parse(dec.decode(new Uint8Array(engine.memory.buffer, engine.out(), size)));
+}
+function call(o) {
+  const r = wasmCommand(ex, o);
+  flatWho(r.r);
+  return window.__hook ? window.__hook(o, r) : r;
+}
 // 引擎把名字、外观、标签放在 who 里：摊平到人身上。
 function flatWho(v) { if (!v || typeof v !== "object") return; const one = a => { if (a && a.who && typeof a.who === "object") Object.assign(a, a.who); }; (v.advs || []).forEach(one); if (v.forecast) { (v.forecast.list || []).forEach(one); (v.forecast.called || []).forEach(one); } }
 window.call = call; window.__L = L; window.__V = () => V; window.__cs = () => cs; window.__show = w => playShow(w); window.__act = o => act(o); window.__FP = () => FPOS; window.__art = () => CUT; window.__cam = () => ({ CX, CY, cs, X0, Z });
@@ -586,7 +603,7 @@ function tmBody(k, id) {
       + `<div>${c.kind === "foe" ? L.kind_text[id] || "" : monText(id, c.kind) || L.card_text[id] || at.filter(t => L.tag_text[t]).map(t => L.tag_text[t]).join("")}</div>` + sec(ui("tm_packs"), ps) }; }
   if (k === "pack") { const p = (V.packs || []).find(x => x.id === id) || { cards: [] }; return { name: L.pack[id] || id, kind: ui("tk_pack"), c: PACK_C[id], h: `<div>${ui("c_pack_s")}</div>` + sec(ui("tm_inpack"), cards(c => p.cards.includes(c.id))) }; }
   if (k === "good") return { name: GN(id), kind: ui("tk_good"), h: `<div>${(L.good_text && L.good_text[id]) || ""}</div>` };
-  if (k === "word") return { name: ui("tw_" + id), kind: ui("tk_word"), h: `<div>${ui("tt_" + id)}</div>` };
+  if (k === "word") return { name: ui("tw_" + id), kind: ui("tk_word"), h: `<div>${ui("tt_" + id, { day: V.grace_days + 1, lives: V.wave.lives })}</div>` };
   const grp = g => (L.group && L.group[g]) || "";
   if (k === "fear") return { name: fearN(id), kind: grp("like"), c: "#9a2f24", h: `<div>${fmt(L.fear_text || "", { attr: TG(id) })}</div>` + sec(ui("tm_tags"), chip(id)) };
   if (k === "love") return { name: loveN(id), kind: grp("like"), c: "#2f7a3a", h: `<div>${fmt(L.love_text || "", { attr: TG(id) })}</div>` + sec(ui("tm_tags"), chip(id)) };
@@ -664,7 +681,9 @@ const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
 const $ = id => document.getElementById(id);
 let V = null, selRoom = null, selAdv = null, selKey = null, selEdge = null, prevw = null, tab = "codex", speed = 1, cs = 24, dpr = 1, visW = 17, swapA = null;
 let prev = {}, lastBeat = performance.now(), pops = [], flashes = {}, flashC = {}, jolts = {}, dusts = [], spreads = [], lastWalk = null, seenCards = new Set(), seenPacks = new Set(), handOrder = [], vf = "all", digArm = null;
-const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
+let RM = motionPreference.matches;
+motionPreference.addEventListener("change", event => { RM = event.matches; });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const nf = n => Math.round(n).toLocaleString("en-US");
 
@@ -675,9 +694,26 @@ const ruleText = (id, r) => fmt((L.rule[id] || ["", ""])[1], { secs: Math.round(
 function act(o) {
   const r = call(o);
   if (!r.ok) { const [k, n] = String(r.err).split(":"); toast(fmt(L.err[k] || r.err, { n })); return false; }
-  V = r.r; handleFx(); refresh(); save(); return true;
+  const prior = V && V.forecast;
+  V = r.r;
+  const result = $("layout-result"), after = V.forecast;
+  result.textContent = "";
+  if (prior && after && prior.night && after.night && prior.day === after.day) {
+    const defenseChanged = prior.raid && after.raid && prior.raid.held !== after.raid.held;
+    if (prior.earned !== after.earned || defenseChanged) {
+      const parts = [ui("layout_income", { before:nf(prior.earned), after:nf(after.earned) })];
+      if (defenseChanged) parts.push(ui(after.raid.held ? "layout_defended" : "layout_breached"));
+      result.textContent = parts.join(" · ");
+    }
+  }
+  handleFx(); refresh(); save(); return true;
 }
-function save() { try { const s = call({ op: "save" }); if (s.ok) localStorage.setItem(SAVE_KEY, JSON.stringify(s.r)); } catch (e) {} }
+let lastSave = 0;
+function save() {
+  lastSave = performance.now();
+  try { const s = call({ op: "save_json" }); if (s.ok) localStorage.setItem(SAVE_KEY, s.r); } catch (e) {}
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden && V && !V.over) save(); });
 
 // ---------- 地图几何 ----------
 const lotXY = r => [V.rooms[r].x, V.rooms[r].y];
@@ -783,7 +819,7 @@ function whiteOf(k) { if (WHITE[k]) return WHITE[k]; const im = IMG[k]; if (!im 
 
 const FAC_C = { tavern: "#8a5a2a", smithy: "#5a5a66", guild: "#2f5a7a" };
 let relicR = null, relicT = null;
-let wresLoss = 0, tierFx = 0, selFac = null, calls = [], plantR = null, plantA = null;
+let tierFx = 0, selFac = null, calls = [], plantR = null, plantA = null;
 function callout(r, s, c) { if (r === null || r === undefined || !V.rooms[r]) return; calls = calls.filter(x => x.r !== r); calls.push({ r, s, c: c || "#d9a441", t: performance.now() }); }
 // 夜里预演明天：名单、指着谁画谁的路线、被改了的标出原因、失效的属性标在房上。
 let fcHover = null, fcSig = "", fcPrev = {}, fcFlash = {}, fcRows = [];
@@ -795,7 +831,7 @@ function fcWhy(c) {
 }
 function fcRaid(e) {
   const end = e.end || "inside", RD = V.forecast && V.forecast.raid;
-  if (e.raid && RD && !e.hand) { if (!RD.held && RD.by === e.i) return `<span class="en dead" data-tm="word:lost">${ui("fc_lost")}</span>`; if (RD.held) return `<span class="en" data-tm="word:held">${ui("fc_held")}</span>`; }
+  if (e.raid && RD && !RD.friendly && e.hand === undefined) { if (!RD.held && RD.by === e.i) return `<span class="en dead" data-tm="word:lost">${ui("fc_lost")}</span>`; if (RD.held) return `<span class="en" data-tm="word:held">${ui("fc_held")}</span>`; }
   return `<span class="en ${end}" data-tm="word:end_${end}">${ui("fc_end_" + end)}</span>`;
 }
 function fcItem(e, n, extra) {
@@ -840,16 +876,19 @@ function fcSquads(el, F) {
   const byI = {}; for (const e of F.list) byI[e.i] = e;
   if (sqPrev.day !== F.day) sqPrev = { day: F.day }; else { const t = performance.now(); for (const q of F.squads) { const o = sqPrev[q.i]; if (o !== undefined && o !== q.total) sqDelta[q.i] = { d: q.total - o, t }; } }
   for (const q of F.squads) sqPrev[q.i] = q.total;
-  const RD = F.raid, nPeople = F.list.length, nq = F.squads.filter(q => !q.raid).length;
-  let h = `<div class="fh"><b>${ui("fc_title")}</b><span class="e">${ui("fc_earn", { n: nf(F.earned) })}</span><div class="d">${ui("sq_n", { q: nq, n: nPeople })} · ${ui("fc_hover")}</div>${RD ? `<div style="font-weight:700;color:${RD.held ? "#8fd07a" : "#e06a5a"}">${RD.sweep || hasLord() ? ui(RD.held ? "fc_raid_ok" : hasLord() ? "sq_raid_lord_bad" : "sq_raid_bad") : ui(RD.held ? "fc_raid_ok" : "fc_raid_bad", { room: RN(RD.target) })}</div>` : ""}</div>`;
+  const expanded = el.dataset.squadDay === String(F.day) ? new Set([...el.querySelectorAll("details[open]")].map(d => d.dataset.squad)) : new Set();
+  el.dataset.squadDay = F.day;
+  const RD = F.raid, nPeople = F.list.length, nq = F.squads.length;
+  let h = `<div class="fh"><b>${ui("fc_title")}</b><span class="e">${ui("fc_earn", { n: nf(F.earned) })}</span><div class="d">${ui("sq_n", { q: nq, n: nPeople })} · ${ui("fc_hover")}</div>${RD ? `<div style="font-weight:700;color:${RD.held ? "#8fd07a" : "#e06a5a"}">${RD.friendly ? ui("wave_friendly") : RD.held ? ui("fc_raid_ok") : ui(RD.counted ? "fc_fail_counted" : "fc_fail_free")}</div>` : ""}</div>`;
   for (const q of F.squads) {
     const ms = F.list.filter(e => e.squad === q.i); if (!ms.length) continue; const lead = ms[0];
     const name = q.raid ? ui("sq_raid") : ui("sq_name", { name: advName(lead) || KN(lead.kind) });
     const dl = sqDelta[q.i] && performance.now() - sqDelta[q.i].t < 6000 ? sqDelta[q.i].d : 0;
-    const goal = q.raid ? raidGoal() : q.goal ? ui("sq_goal", { room: RN(q.goal.room), tag: TH(q.goal.tag) }) : ui("sq_wander");
+    const goal = q.raid ? raidGoal(RD || V.wave) : q.goal ? ui("sq_goal", { room: RN(q.goal.room), tag: TH(q.goal.tag) }) : ui("sq_wander");
     fcRows.push(Object.assign({}, lead, { sq: q }));
-    h += `<div class="sq${q.raid ? " raid" : ""}${dl ? " flash" : ""}" data-f="${fcRows.length - 1}"><div class="r1"><span class="w">${name}</span><span class="dim">${ui("sq_size", { n: ms.length })}</span>${dl ? `<span class="dl ${dl > 0 ? "up" : "dn"}">${dl > 0 ? "+" : "−"}${nf(Math.abs(dl))}</span>` : ""}<span class="g">+${nf(q.total)}</span></div><div class="r2">${goal}${q.retreat ? ` · <span class="bad">${ui("sq_retreat")}</span>` : ""}</div></div>`;
+    h += `<details data-squad="${q.i}" ${expanded.has(String(q.i)) ? "open" : ""}><summary class="sq${q.raid ? " raid" : ""}${dl ? " flash" : ""}" data-f="${fcRows.length - 1}"><div class="r1"><span class="w">${name}</span><span class="dim">${ui("sq_size", { n: ms.length })}</span>${dl ? `<span class="dl ${dl > 0 ? "up" : "dn"}">${dl > 0 ? "+" : "−"}${nf(Math.abs(dl))}</span>` : ""}<span class="g">+${nf(q.total)}</span></div><div class="r2">${goal}${q.retreat ? ` · <span class="bad">${ui("sq_retreat")}</span>` : ""}</div></summary>`;
     for (const e of ms) { fcRows.push(e); h += fcItem(e, 1, " in"); }
+    h += "</details>";
   }
   if (F.called && F.called.length) { h += `<div class="sec">${ui("fc_hand")}</div>`; for (const c of F.called) { fcRows.push(c); h += fcItem(c, 1, " hand"); } }
   const st = el.scrollTop; el.innerHTML = h; el.scrollTop = st;
@@ -914,7 +953,7 @@ function drawTown(now, S) {
     if (selFac === f.id) { ctx.strokeStyle = "#d9a441"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(x * S, .25 * S, 3 * S, 1.6 * S); }
     ctx.globalAlpha = 1;
   }
-  const w = V.wave; if (w && w.active && !V.squads && w.target !== undefined && w.target !== null && V.rooms[w.target]) { const r = V.rooms[w.target]; ctx.strokeStyle = `rgba(208,72,46,${.6 + .4 * Math.sin(now / 150)})`; ctx.lineWidth = 3 * dpr; ctx.setLineDash([5 * dpr, 3 * dpr]); ctx.strokeRect(r.x * S - 2 * dpr, r.y * S - 2 * dpr, 3 * S + 4 * dpr, 3 * S + 4 * dpr); ctx.setLineDash([]); }
+  const w = V.wave; if (w && w.active && w.target !== undefined && w.target !== null && V.rooms[w.target]) { const r = V.rooms[w.target]; ctx.strokeStyle = `rgba(208,72,46,${.6 + .4 * Math.sin(now / 150)})`; ctx.lineWidth = 3 * dpr; ctx.setLineDash([5 * dpr, 3 * dpr]); ctx.strokeRect(r.x * S - 2 * dpr, r.y * S - 2 * dpr, 3 * S + 4 * dpr, 3 * S + 4 * dpr); ctx.setLineDash([]); }
 }
 // 截面画法的地面：天空、草皮、路、镇上的屋子、井口和梯子。
 function drawSurface(now, S) {
@@ -939,7 +978,7 @@ function drawSurface(now, S) {
     ctx.fillStyle = "#2a1f18"; ctx.fillRect((x + 1.2) * S, 1.25 * S, .6 * S, .7 * S); ctx.fillStyle = night ? "#ffd36a" : "#8aa0b0"; ctx.fillRect((x + .35) * S, .95 * S, .45 * S, .35 * S); ctx.fillRect((x + 2.2) * S, .95 * S, .45 * S, .35 * S);
     if (selFac === f.id) { ctx.strokeStyle = "#d9a441"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(x * S, .35 * S, 3 * S, 1.6 * S); }
   }
-  const w = V.wave; if (w && w.active && !V.squads && w.target !== undefined && w.target !== null && V.rooms[w.target]) { const r = V.rooms[w.target]; ctx.strokeStyle = `rgba(208,72,46,${.6 + .4 * Math.sin(now / 150)})`; ctx.lineWidth = 3 * dpr; ctx.setLineDash([5 * dpr, 3 * dpr]); ctx.strokeRect(r.x * S - 2 * dpr, r.y * S - 2 * dpr, 3 * S + 4 * dpr, 3 * S + 4 * dpr); ctx.setLineDash([]); }
+  const w = V.wave; if (w && w.active && w.target !== undefined && w.target !== null && V.rooms[w.target]) { const r = V.rooms[w.target]; ctx.strokeStyle = `rgba(208,72,46,${.6 + .4 * Math.sin(now / 150)})`; ctx.lineWidth = 3 * dpr; ctx.setLineDash([5 * dpr, 3 * dpr]); ctx.strokeRect(r.x * S - 2 * dpr, r.y * S - 2 * dpr, 3 * S + 4 * dpr, 3 * S + 4 * dpr); ctx.setLineDash([]); }
 }
 function ladder(x, y, w, h, S) { ctx.fillStyle = "#7a5a34"; ctx.fillRect(x * S, y * S, .08 * S, h * S); ctx.fillRect((x + w - .08) * S, y * S, .08 * S, h * S); for (let yy = y + .2; yy < y + h; yy += .3) ctx.fillRect(x * S, yy * S, w * S, .06 * S); }
 // 截面画法的走廊：横的是隧道（地板接到两边房里），竖的是竖井加梯子。
@@ -978,13 +1017,18 @@ function cutDig(r, i, S, now) {
 }
 function draw(now) {
   if (!V) return;
-  const k = now < frz ? frzK : Math.min(1, (now - lastBeat) / (BEAT_MS / speed));
+  const k = now < frz ? frzK : Math.min(1, (now - lastBeat) / tickInterval());
   const S = cs * dpr;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = "#0f0e12"; ctx.fillRect(0, 0, cv.width, cv.height); ctx.translate(Math.round(CX * dpr) - X0 * S, Math.round(CY * dpr));
   { const dtf = Math.min(.05, (now - (draw.lt || now)) / 1000); draw.lt = now; shake *= Math.max(0, 1 - 5 * dtf); if (shake < .02) shake = 0;
     if (shake > 0 && shakeOn && !RM) { const a = shake * 1.6 * dpr, ts = now / 1000; ctx.translate(a * Math.sin(19.9 * ts), a * Math.sin(21.9 * ts)); } }
   const sel = selCard();
-  if (V8() && CUT) { const rk = rockLayer(S); ctx.drawImage(rk, X0 * S, 0); }
+  if (V8() && CUT) {
+    // 岩层以原始像素生成，镜头缩放只改变绘制范围。
+    const base = Math.max(1, Math.round(fit.base * dpr)), rk = rockLayer(base);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(rk, X0 * S, 0, rk.width * S / base, rk.height * S / base);
+  }
   if (V8()) drawTown(now, S); else
   V.zones.forEach((open, z) => { const x0 = 1 + z * V.zone_cols * 4 - .5; if (x0 > visW) return; if (!open) { ctx.fillStyle = "#0a090c"; ctx.fillRect(x0 * S, 0, V.zone_cols * 4 * S, V.h * S); } if (z > 0) { ctx.strokeStyle = "#3a3444"; ctx.setLineDash([2 * dpr, 5 * dpr]); ctx.lineWidth = dpr; ctx.beginPath(); ctx.moveTo(x0 * S, 0); ctx.lineTo(x0 * S, V.h * S); ctx.stroke(); ctx.setLineDash([]); } });
   // 入口。
@@ -1045,7 +1089,7 @@ function draw(now) {
       ctx.fillStyle = "#e0b02a"; ctx.beginPath(); ctx.moveTo(cx - k, cy + k * .6 + bob); ctx.lineTo(cx - k, cy - k * .5 + bob); ctx.lineTo(cx - k * .5, cy + bob); ctx.lineTo(cx, cy - k * .75 + bob); ctx.lineTo(cx + k * .5, cy + bob); ctx.lineTo(cx + k, cy - k * .5 + bob); ctx.lineTo(cx + k, cy + k * .6 + bob); ctx.closePath(); ctx.fill();
       ctx.fillStyle = "#c0402e"; ctx.fillRect(cx - k * .15, cy + k * .1 + bob, k * .3, k * .3);
       ctx.font = `700 ${Math.round(10 * dpr)}px "Noto Sans SC",sans-serif`; ctx.textAlign = "center"; const t = ui("lord"), tw = ctx.measureText(t).width + 6 * dpr; ctx.fillStyle = "#1c1712e8"; ctx.fillRect(cx - tw / 2, cy + k * .85, tw, 13 * dpr); ctx.fillStyle = "#e0b02a"; ctx.fillText(t, cx, cy + k * .85 + 10 * dpr); }
-    if (r.boss) { const b = r.boss, bx = (rx + 1.5) * S, by = (ry + (CUT ? 1.95 : 1.4)) * S, down = b.down !== null && b.down !== undefined; drawBoss(b.id, bx, by, S * 1.15, down, bossHit[i], now); const max = (((CT.bosses || {})[b.id] || {}).hp || b.hp) + (b.lv - 1); pips(bx, by - .95 * S, b.hp, Math.max(max, b.hp), S, "#ff7a3a"); ctx.font = `900 ${Math.round(9 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.fillStyle = "#ffd36a"; ctx.fillText(ui("lv", { n: b.lv }), bx, by - 1.05 * S); if (b.quiet) { ctx.fillStyle = "#d0b8f0"; ctx.font = `900 ${Math.round(14 * dpr)}px sans-serif`; ctx.fillText("?", bx + .5 * S, by - .4 * S); } }
+    if (r.boss) { const b = r.boss, bx = (rx + 1.5) * S, by = (ry + (CUT ? 1.95 : 1.4)) * S, down = b.down; drawBoss(b.id, bx, by, S * 1.15, down, bossHit[i], now); pips(bx, by - .95 * S, b.hp, b.max_hp, S, "#ff7a3a"); ctx.font = `900 ${Math.round(9 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.fillStyle = "#ffd36a"; ctx.fillText(ui("lv", { n: b.lv }), bx, by - 1.05 * S); if (b.quiet) { ctx.fillStyle = "#d0b8f0"; ctx.font = `900 ${Math.round(14 * dpr)}px sans-serif`; ctx.fillText("?", bx + .5 * S, by - .4 * S); } }
     if (r.under && r.under.length) { r.under.forEach((b, q) => { const B = V.rooms[b]; if (!B || !B.boss) return; const c = BOSS_C[B.boss.id] || "#a04040"; const x = (rx + 3) * S - (9 + q * 11) * dpr, y = (ry + (CUT ? .38 : .2)) * S; ctx.fillStyle = "#000"; ctx.fillRect(x - 5 * dpr, y - 4 * dpr, 10 * dpr, 8 * dpr); ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x - 4 * dpr, y + 3 * dpr); ctx.lineTo(x - 4 * dpr, y - 3 * dpr); ctx.lineTo(x - 1.5 * dpr, y); ctx.lineTo(x, y - 3 * dpr); ctx.lineTo(x + 1.5 * dpr, y); ctx.lineTo(x + 4 * dpr, y - 3 * dpr); ctx.lineTo(x + 4 * dpr, y + 3 * dpr); ctx.fill(); }); }
     { ctx.textAlign = "left"; ctx.font = `700 ${Math.round(11 * dpr)}px "Noto Sans SC",sans-serif`; const nt = ui("room_tag", { n: r.no }) + (r.rtype ? "·" + CN(r.rtype.id) + (r.rtype.lv > 1 ? r.rtype.lv : "") : ""); const nw = ctx.measureText(nt).width + 6 * dpr;
       if (CUT) { ctx.font = `700 ${Math.round(9 * dpr)}px "Noto Sans SC",sans-serif`; ctx.fillStyle = "#c9b89a"; ctx.fillText(nt, rx * S + .2 * S, ry * S + .2 * S); }
@@ -1092,7 +1136,7 @@ function draw(now) {
     if (a.back) { ctx.fillStyle = "#a070d0"; ctx.fillRect(cx - w * .5 - 15 * dpr, cy - h * .62, 14 * dpr, 13 * dpr); ctx.fillStyle = "#fff"; ctx.font = `700 ${Math.round(10 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.fillText(ui("back_mark"), cx - w * .5 - 8 * dpr, cy - h * .62 + 10 * dpr); }
   }
   if (V.day && V.day.phase !== "day") { ctx.fillStyle = V.day.phase === "night" ? "#0a1030a0" : "#30180a50"; ctx.fillRect(0, 0, V.w * S, 3 * S); }
-  if (coachRoom !== null && coachRoom !== undefined && V.rooms[coachRoom]) { const r = V.rooms[coachRoom], a = .55 + .45 * Math.sin(now / 160); ctx.strokeStyle = `rgba(255,211,106,${a})`; ctx.lineWidth = 4 * dpr; ctx.strokeRect(r.x * S - 3 * dpr, r.y * S - 3 * dpr, 3 * S + 6 * dpr, 3 * S + 6 * dpr); ctx.fillStyle = `rgba(255,211,106,${a})`; const ax = (r.x + 1.5) * S, ay = r.y * S - 8 * dpr - Math.abs(Math.sin(now / 200)) * 6 * dpr; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax - 8 * dpr, ay - 12 * dpr); ctx.lineTo(ax + 8 * dpr, ay - 12 * dpr); ctx.fill(); }
+  if (coachRoom !== null && coachRoom !== undefined && V.rooms[coachRoom]) { const r = V.rooms[coachRoom], a = RM ? 1 : .55 + .45 * Math.sin(now / 160); ctx.strokeStyle = `rgba(255,211,106,${a})`; ctx.lineWidth = 4 * dpr; ctx.strokeRect(r.x * S - 3 * dpr, r.y * S - 3 * dpr, 3 * S + 6 * dpr, 3 * S + 6 * dpr); ctx.fillStyle = `rgba(255,211,106,${a})`; const ax = (r.x + 1.5) * S, ay = r.y * S - 8 * dpr - (RM ? 0 : Math.abs(Math.sin(now / 200)) * 6 * dpr); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax - 8 * dpr, ay - 12 * dpr); ctx.lineTo(ax + 8 * dpr, ay - 12 * dpr); ctx.fill(); }
   if (V8()) { townLabels(now, S); fcDraw(now, S); tavernDraw(now, S); }
   if (typeof peekRoom === "string" && !drag) { const [a, b] = peekRoom.slice(1).split("-").map(Number); if (V.rooms[a] && V.rooms[b]) { const [wx, wy] = wayTile(a, b); ctx.strokeStyle = "#efe6d888"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(wx * S + dpr, wy * S + dpr, S - 2 * dpr, S - 2 * dpr); } }
   if (typeof peekRoom === "number" && V.rooms[peekRoom] && !drag) { const R = V.rooms[peekRoom]; ctx.strokeStyle = "#efe6d888"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(R.x * S + dpr, R.y * S + dpr, 3 * S - 2 * dpr, 3 * S - 2 * dpr); }
@@ -1106,11 +1150,11 @@ function draw(now) {
   for (const p of pops) {
     const f = Math.max(0, (now - p.t) / 1400); if (now < p.t) continue;
     // 数字按大小分档：越大越大，出现时砸下来（1.6 倍缩回 1 倍）。
-    const ms = now - p.t, pop = ms < 120 ? 1.6 - .6 * (1 - Math.pow(1 - ms / 120, 3)) : 1;
+    const ms = now - p.t, pop = !RM && ms < 120 ? 1.6 - .6 * (1 - Math.pow(1 - ms / 120, 3)) : 1;
     const fs = p.n !== undefined ? Math.min(30, 11 + 5 * Math.log10(p.n + 1)) : (p.big ? 14 : 12);
     ctx.font = `900 ${Math.round(fs * pop * dpr)}px "Noto Sans SC",sans-serif`;
     ctx.globalAlpha = ms < 900 ? 1 : 1 - (ms - 900) / 500;
-    const py = p.y * S - Math.max(0, ms - 600) / 800 * S * 1.2;
+    const py = p.y * S - (RM ? 0 : Math.max(0, ms - 600) / 800 * S * 1.2);
     if (p.n !== undefined) { const c = p.n < 20 ? "#e0b456" : p.n < 200 ? "#ffb070" : p.n < 2000 ? "#ff7a3a" : "#fff"; ctx.lineJoin = "round"; ctx.lineWidth = (p.n >= 2000 ? 5 : 4) * dpr; ctx.strokeStyle = p.n >= 2000 ? "#d0482e" : "#000"; ctx.strokeText(p.s, p.x * S, py); ctx.fillStyle = c; ctx.fillText(p.s, p.x * S, py); }
     else { const tw = ctx.measureText(p.s).width + 10 * dpr, th = fs * pop * dpr + 6 * dpr; ctx.fillStyle = "#000"; ctx.fillRect(p.x * S - tw / 2 - 2 * dpr, py - th + 2 * dpr, tw + 4 * dpr, th + 4 * dpr); ctx.fillStyle = (p.bg || "#000a").slice(0, 7); ctx.fillRect(p.x * S - tw / 2, py - th + 4 * dpr, tw, th); ctx.fillStyle = p.c; ctx.fillText(p.s, p.x * S, py); }
     ctx.globalAlpha = 1;
@@ -1151,7 +1195,7 @@ function tweenMagic() {
   if (d !== 0) { shownMagic += Math.abs(d) < 2 ? d : Math.round(d * .18); $("magic").textContent = ui("magic", { n: shownMagic }); $("magic").classList.toggle("up", d > 0); }
   else $("magic").classList.remove("up");
 }
-function loop(now) { camStep(Math.min(.05, (now - (loop.t || now)) / 1000)); loop.t = now; draw(now); sheetPlace(); tweenMagic(); requestAnimationFrame(loop); }
+function loop(now) { camStep(Math.min(.05, (now - (loop.t || now)) / 1000)); loop.t = now; draw(now); tweenMagic(); requestAnimationFrame(loop); }
 
 function handleFx() {
   const rowsOff = {};
@@ -1164,7 +1208,7 @@ function handleFx() {
       if (!show || speed >= 16) { flashes[f.room] = performance.now(); flashC[f.room] = ROWC(f.row); }
       const n = rowsOff[f.room] = (rowsOff[f.room] || 0) + 1;
       // 起反应的当拍：家具弹、碎屑、方框往外扩、人闪白后退。
-      if (speed < 16 || n === 1) { const sl = f.slot !== undefined && f.slot !== null ? f.slot : 0, [fx, fy] = FPOS[sl] || FPOS[0], t0 = performance.now(), c = ROWC(f.row);
+      if (!RM && n === 1) { const sl = f.slot !== undefined && f.slot !== null ? f.slot : 0, [fx, fy] = FPOS[sl] || FPOS[0], t0 = performance.now(), c = ROWC(f.row);
         if (room.furn && room.furn[sl]) jolts[f.room] = { slot: sl, t: t0 };
         const px = room.x + fx + .3, py = room.y + fy + .2; for (let q = 0; q < (speed >= 4 ? 3 : 5); q++) dusts.push({ x: px, y: py, dx: (Math.random() - .5) * 3, dy: -1 - Math.random() * 1.5, c, t: t0 });
         rings.push({ x: px, y: py, c, t: t0 });
@@ -1180,16 +1224,24 @@ function handleFx() {
         const big = f.total >= Math.max(20, V.best / 2);
         pops.push({ s: "+" + nf(f.total), n: f.total, x: x + .5, y: y, c: big ? "#ffb070" : "#e0b456", t: performance.now(), big });
         const nc = Math.min(16, 1 + Math.floor(Math.log10(f.total + 1) * 4));
-        for (let q = 0; q < nc; q++) coins.push({ x: x + .5, y: y + .5, dx: (Math.random() - .5) * 2, t: performance.now() + q * 35 });
-        if (f.total >= V.best) news(ui("news_best"), `${KN(f.kind)} +${f.total}`, 5000);
+        for (let q = 0; !RM && speed < 16 && q < nc; q++) coins.push({ x: x + .5, y: y + .5, dx: (Math.random() - .5) * 2, t: performance.now() + q * 35 });
+        if (f.record) news(ui("news_best"), `${KN(f.kind)} +${f.total}`, 5000);
       }
       onWalk(f);
     }
+    if (f.discovery) toast(ui("advance_found", { rule:RULE(f.discovery) }));
     if (f.tier !== undefined) { tierFx = performance.now(); const t = V.log.find(l => l.key === "tier" && l.args.tier === f.tier); if (t) news(ui("news_tier"), t.args.cards.map(CN).concat(t.args.kinds.map(KN)).join("、"), 7000); fit(); }
     if (f.merge) { const s = ui("merge_text", { card: CN(f.merge), lv: f.lv }); news(ui("news_merge"), s, 6000); hammer(f); toast(s); if (f.room !== undefined && f.room !== null) callout(f.room, ui("lv_up_s", { n: f.lv }), "#e0b02a"); }
     if (f.kept) keptIds = f.kept;
-    if (f.wave !== undefined && f.start) { const tg = !V.squads && f.target !== null && f.target !== undefined; news(ui("wave_on", { n: f.wave }), (f.roster || []).map(KN).join("、"), 6000); jig(2.4); wres("", ui("wave_on", { n: f.wave }), ui("wres_start", { roster: (f.roster || []).map(KN).join("、") }) + (tg ? ui("wres_target", { room: RN(f.target), tag: f.attr ? TG(f.attr) : "" }) : ui("wres_friendly")), 5000); if (tg) callout(f.target, ui("wave_mark"), "#d0482e"); }
-    if (f.night !== undefined) { setTimeout(() => { const lg = V.log.find(l => l.key === "night" && l.args.day === f.night); const e = lg && lg.args.earned !== undefined ? ui("night_earned", { n: nf(lg.args.earned) }) : ""; const up = performance.now() - tierFx < 200 ? ui("night_tier", { n: V.tier + 1 }) : ""; wres("ok", ui("night_t", { n: f.night }), [e, up, ui((V.town.facilities || []).some(x => x.id === "tavern" && x.open && x.ops !== false) ? "night_l" : "night_l0", { n: f.night + 1 })], 9000); if (up) setTimeout(() => jig(2.5), 200 + 380); }, 0); if ((V.town.facilities || []).some(x => x.id === "tavern" && x.open && x.ops !== false)) selFac = "tavern"; }
+    if (f.wave !== undefined && f.start) {
+      const title = ui("wave_on", { n: f.wave });
+      const roster = f.roster.map(KN).join("、");
+      news(title, roster, 6000);
+      jig(2.4);
+      wres("", title, [ui("wres_start", { roster }), raidGoal(f)], 5000);
+      if (!f.friendly) callout(f.target, ui("wave_mark"), "#d0482e");
+    }
+    if (f.night !== undefined) { setTimeout(() => { const lg = V.log.find(l => l.key === "night" && l.args.day === f.night); const e = lg && lg.args.earned !== undefined ? ui("night_earned", { n: nf(lg.args.earned) }) : ""; const up = performance.now() - tierFx < 200 ? ui("night_tier", { n: V.tier + 1 }) : ""; wres("ok", ui("night_t", { n: f.night }), [e, lg && lg.args.estimate != null ? ui("night_estimate", { n:nf(lg.args.estimate) }) : "", up, ui((V.town.facilities || []).some(x => x.id === "tavern" && x.open && x.ops !== false) ? "night_l" : "night_l0", { n: f.night + 1 })], 9000); if (up) setTimeout(() => jig(2.5), 200 + 380); }, 0); if ((V.town.facilities || []).some(x => x.id === "tavern" && x.open && x.ops !== false)) selFac = "tavern"; }
     if (f.mob !== undefined && f.room !== undefined && V.rooms[f.room]) { const R = V.rooms[f.room], sl = R.furn.findIndex(x => x.id === f.mob), [fx, fy] = FPOS[Math.max(0, sl)] || FPOS[0]; if (sl >= 0) jolts[f.room] = { slot: sl, t: performance.now() }; pops.push({ s: f.left > 0 ? "-1" : ui("mob_ko"), x: R.x + fx, y: R.y + fy - .5, c: "#fff", bg: "#8a1f1f", t: performance.now(), big: f.left <= 0 }); }
     if (f.boss !== undefined && f.left !== undefined && f.room !== undefined && V.rooms[f.room]) { const R = V.rooms[f.room]; bossHit[f.room] = performance.now(); jig(.8); pops.push({ s: f.left > 0 ? "-1" : ui("boss_ko"), x: R.x + 1.5, y: R.y + .6, c: "#fff", bg: "#d0482e", t: performance.now(), big: true }); }
     if (f.boss_down !== undefined && V.rooms[f.room]) { freeze(90); jig(2.2); callout(f.room, ui("boss_down_s"), "#d0482e"); }
@@ -1199,7 +1251,15 @@ function handleFx() {
     if (f.steel !== undefined) { const a = V.advs.find(x => x.id === f.steel); if (a) pops.push({ x: a.x + .5, y: a.y - .2, s: ui("steel"), c: "#fff", bg: "#8a1f1f", big: true, t: performance.now() }); else if (f.room !== undefined && V.rooms[f.room]) pops.push({ x: V.rooms[f.room].x + 1.5, y: V.rooms[f.room].y + .5, s: ui("steel"), c: "#fff", bg: "#8a1f1f", big: true, t: performance.now() }); }
     if (f.build) { news(ui("built", { name: ui("fac_" + f.build) }), "", 5000); toast(ui("built", { name: ui("fac_" + f.build) })); jig(2.0); }
     if (f.exposed) news(ui("log_exposed", { good: GN(f.exposed) }), "", 4000);
-    if (f.wave !== undefined && f.held !== undefined && !f.start) { freeze(140); news(f.held ? ui("wave_ok") : ui("wave_fail"), "", 6000); if (f.held) wres("ok", ui("wres_ok", { n: f.wave }), ui("wres_bounty", { n: nf(f.bounty || 0) }) + (f.drop ? ui("wres_drop", { card: CN(f.drop) }) : "")); else if (V.day && V.wave && "big" in V.wave) { const c = V.wave.losses > (wresLoss || 0); wresLoss = V.wave.losses; wres("", ui("wres_lost", { n: f.wave }), c ? ui("wres_lost_c", { n: V.wave.losses, m: V.wave.lives }) : f.fine ? ui("wres_fine", { n: nf(f.fine) }) : ui("wres_lost_free"), 7000); } else wres("", ui("wres_lost", { n: f.wave }), ui("wres_lost_l", { tag: f.attr ? TG(f.attr) : ui("wres_main"), s: Math.ceil(((V.wave && V.wave.fail_left) || 0) * BEAT_MS / 1000) }), 9000); }
+    if (f.wave !== undefined && f.held !== undefined) {
+      freeze(140);
+      news(ui(f.held ? "wave_ok" : f.counted ? "wave_fail" : "wres_lost_free"), "", 6000);
+      if (f.held) {
+        wres("ok", ui("wres_ok", { n: f.wave }), ui("wres_bounty", { n: nf(f.bounty) }) + (f.drop ? ui("wres_drop", { card: CN(f.drop) }) : ""));
+      } else {
+        wres("", ui("wres_lost", { n: f.wave }), f.counted ? ui("wres_lost_c", { n: f.losses, m: V.wave.lives }) : ui("wres_lost_free"), 7000);
+      }
+    }
   }
 }
 let keptIds = null;
@@ -1214,13 +1274,12 @@ function takeSteps(id, rows) {
   return out;
 }
 function onWalk(f) {
-  for (const id in stepBuf) if (!V.advs.some(a => a.id === +id) && +id !== f.exit) delete stepBuf[id];
   const rows = f.rows.filter(r => r !== "tell");
-  const w = Object.assign({}, f, { steps: takeSteps(f.exit, rows), record: f.total > 0 && f.total >= V.best });
+  const w = Object.assign({}, f, { steps: takeSteps(f.exit, rows), record: f.record === true });
   lastWalk = w;
   if (f.total <= 0 || !rows.length) { if (!show && shownAny) barStatic(w); return; }
   shownAny = true;
-  if (speed >= 16 && !w.record) { if (!show) barStatic(w); return; }
+  if (RM || speed >= 16 && !w.record) { if (!show) barStatic(w); return; }
   if (!show) playShow(w);
   else if (w.total > show.total && (!queued || w.total > queued.total)) queued = w;
 }
@@ -1233,7 +1292,21 @@ function roll(el, from, to, ms) {
   requestAnimationFrame(f);
 }
 function exLine(w) { return [w.bounty ? ui("bar_bounty", { n: w.bounty }) : "", w.dead ? ui("bar_dead") : "", w.record ? ui("news_best") : ""].filter(Boolean).join(" · "); }
+function chainLine(w) {
+  const parts = [];
+  for (const step of w.steps) {
+    if (parts.length >= 3) break;
+    parts.push(RULE(step.row));
+    if (step.status && parts.length < 3) parts.push(TG(step.status));
+  }
+  return parts.join(" → ");
+}
+function showCause(w) {
+  const el = $("bar").querySelector(".cause");
+  el.textContent = w ? chainLine(w) : "";
+}
 function barStatic(w) {
+  showCause(w);
   const B = BAR();
   if (!w) { B.el.className = "idle"; B.who.textContent = ""; B.lvl.textContent = ""; B.chips.innerHTML = `<span class="help">${ui("bar_idle")}<br>${ui("bar_help")}</span>`; B.b.textContent = "0"; B.m.textContent = "1"; B.t.textContent = ""; B.ex.textContent = ""; return; }
   const n = w.steps.length;
@@ -1244,6 +1317,7 @@ function barStatic(w) {
 }
 async function playShow(w) {
   const tok = ++showTok; show = w; queued = null;
+  showCause(w);
   const B = BAR(), n = w.steps.length, sp = speed >= 4 ? 4 : 1;
   let el0 = 0;
   B.el.className = ""; B.who.textContent = KN(w.kind); B.lvl.textContent = ""; B.chips.innerHTML = ""; B.b.textContent = "0"; B.m.textContent = "1"; B.t.textContent = ""; B.ex.textContent = "";
@@ -1297,8 +1371,8 @@ function setHold(v) { hold = v; $("pz").classList.toggle("on", hold); $("pz").te
 const NIGHT = () => !!(V && V.day && V.day.phase === "night");
 function dayHud() {
   const d = V.day, el = $("day"), b = $("dawn"); if (!d) { el.innerHTML = ""; b.classList.remove("on"); return; }
-  const secs = Math.ceil((d.left || 0) * BEAT_MS / 1000), mm = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
-  const ph = d.phase === "day" ? ui("ph_day", { t: mm }) : d.phase === "dusk" ? ui("ph_dusk") : ui("ph_night");
+  const ph = d.phase === "day" ? ui("ph_day", { n: d.squads_in, m: d.squads_total }) : d.phase === "dusk" ? ui("ph_dusk") : ui("ph_night");
+
   el.innerHTML = `${d.of ? ui("day_no", { n: d.no, of: d.of }) : ui("day_n", { n: d.no })} · <span style="color:${d.phase === "day" ? "var(--gold)" : "#8aa0d0"}">${ph}</span>`;
   const can = d.phase === "night" && !V.over && (!d.of || d.no < d.of);
   b.textContent = ui("dawn", { n: d.no + 1 }); b.classList.toggle("on", can);
@@ -1307,27 +1381,33 @@ $("dawn").onclick = () => { if (act({ op: "dawn" })) { news(ui("day_start", { n:
 function tick() {
   if (!V || V.offer.length || paused || hold || NIGHT() || performance.now() < frz) return;
   prev = {}; for (const a of V.advs) prev[a.id] = [a.x, a.y];
-  const r = call({ op: "step", n: 1 });
+  const compact = speed >= 16;
+  const r = call({ op: "step", n: beatsPerTick(), compact });
   if (!r.ok) return;
+  if (compact) {
+    r.r.rooms = r.r.rooms.map((room, i) => room || V.rooms[i]);
+    r.r.log = r.r.log.concat(V.log).slice(0, 80);
+    if (!Object.hasOwn(r.r, "forecast")) r.r.forecast = V.forecast;
+  }
   V = r.r; lastBeat = performance.now();
   handleFx();
   const t = performance.now();
-  if (V.over || NIGHT()) { lastRef = t; refresh(); } else if (!busy && t - lastRef >= 400) { lastRef = t; refresh(); } else { hudNums(); if (selAdv !== null) sheet(); }
-  if (V.beats % 10 === 0) save();
+  if (V.over || NIGHT()) { lastRef = t; refresh(); } else if (!busy && t - lastRef >= 400) { lastRef = t; refresh(); } else if (!compact) { hudNums(); if (selAdv !== null) sheet(); }
+  if (V.over || NIGHT() || V.offer.length || t - lastSave >= 4000) save();
 }
 let busy = false, lastRef = 0;
 document.addEventListener("pointerdown", () => busy = true, true);
 for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, () => setTimeout(() => busy = false, 120), true);
 let retArm = 0;
-const hasLord = () => V && V.lord !== undefined && V.lord !== null && V.rooms[V.lord];
-const raidGoal = () => hasLord() ? ui("sq_lord", { room: RN(V.lord) }) : ui("sq_sweep");
-const waveWho = w => `${(w.roster || []).map(KN).join("、")}${w.friendly ? " · " + ui("wave_friendly") : ""}${V.squads ? " → " + raidGoal() : (w.target !== null && w.target !== undefined ? " → " + RN(w.target) : "") + (w.attr ? " " + chip(w.attr) : "")}`;
+const raidGoal = raid => raid.friendly ? ui("wave_friendly") : ui("sq_lord", { room: RN(raid.target) });
+const waveWho = wave => `${wave.roster.map(KN).join("、")} · ${raidGoal(wave)}`;
 function waveHud() {
   const w = V.wave, el = $("wave"); if (!el) return;
   if (!w) { el.innerHTML = ""; return; }
   const secs = Math.ceil((w.left || 0) * BEAT_MS / 1000);
   if (V.day) {
-    let h = w.active ? `<b style="color:var(--red)">${ui("wave_on", { n: w.no })}</b> ${waveWho(w)}` : ("big" in w ? `${ui("wave_tmr", { kind: w.big ? `<b style="color:var(--red)">${ui("wave_big")}</b>` : ui("wave_small") })}${w.size ? " " + ui("wave_size", { n: w.size }) : ""} ${waveWho(w)}` : `${ui("wave_day", { n: (w.no || 0) + 1, d: w.next_day })}：${waveWho(w)}`);
+    let h = w.active ? `<b style="color:var(--red)">${ui("wave_on", { n: w.no })}</b> ${waveWho(w)}` : ("big" in w ? `${ui(NIGHT() ? "wave_tmr" : "wave_today", { kind: w.big ? `<b style="color:var(--red)">${ui("wave_big")}</b>` : ui("wave_small") })}${w.size ? " " + ui("wave_size", { n: w.size }) : ""} ${waveWho(w)}` : `${ui("wave_day", { n: (w.no || 0) + 1, d: w.next_day })}：${waveWho(w)}`);
+    if (!w.friendly && !w.loss_counts) h += ` · ${ui("loss_exempt")}`;
     if ("big" in w && w.kit) h += ` <b style="color:var(--red)">${ui("wave_hard", { n: w.kit })}</b>`;
     h += ` <span class="dim">· ${ui("wave_held", { n: w.held || 0 })}</span>`;
     const lost = w.losses, lives = w.lives;
@@ -1350,22 +1430,37 @@ let overSaved = null;
 function overScreen() {
   const o = V.over, el = $("over"); if (!o) { el.classList.remove("on"); overSaved = null; return; }
   if (el.classList.contains("on") && overSaved) return;
-  if (o.save && overSaved !== o) { saveMeta(o.save); overSaved = o; }
-  let m = o.meta || (o.save ? call({ op: "meta", meta: o.save }).r.meta : null);
+  // 同一局结算后的购物也记在局外档里，刷新时取已经结算的最新版。
+  const stored = loadMeta();
+  let meta = stored && (!o.save || stored.runs >= o.save.runs) ? stored : o.save;
+  if (meta && meta !== stored) saveMeta(meta);
+  overSaved = o;
+  let m = meta ? call({ op: "meta", meta }).r.meta : o.meta;
   const draw = () => {
-    const mm = loadMeta();
     let h = `<div class="box"><div class="title">${ui("over_t")}</div><div class="sub">${(o.days !== undefined ? ui("over_days", { days: o.days, losses: o.losses || 0 }) : "") + ui("over_line", { waves: o.waves, held: o.held, seen: o.seen, best: nf(o.best), infamy: nf(o.infamy) })}</div>`;
     if (o.unlocked && o.unlocked.length) h += `<div class="sub" style="margin-top:8px">${ui("over_unlocked")}</div><div class="vg">${o.unlocked.map(id => { const c = V.hand.find(x => x.id === id) || { id, lv: 1, kind: L.card_kindof && L.card_kindof[id] || "furn", rare: 0, attrs: FURN_ATTRS[id] || [] }; return cardHtml(c, ""); }).join("")}</div>`;
     if (m) {
       h += `<div class="sub" style="margin-top:10px">${ui("shop_t", { n: nf(m.infamy), runs: m.runs, best: m.best_days })}</div>`;
       const pk = id => id.startsWith("pack_") ? id.slice(5) : null;
       h += m.shop.map(x => `<div class="slot"><b>${pk(x.id) ? L.pack[pk(x.id)] || x.id : ui("meta_" + x.id)}</b><span class="dim">${pk(x.id) ? ui("meta_pack_hint", { pack: L.pack[pk(x.id)] || x.id }) : ui("meta_" + x.id + "_hint")}</span>${x.owned ? `<span class="chip">${ui("owned")}</span>` : `<button data-buy="${x.id}" ${m.infamy < x.cost ? "disabled" : ""}>${ui("buy_infamy", { n: nf(x.cost) })}</button>`}</div>`).join("");
-      h += `<div class="sub" style="margin-top:6px">${ui("meta_cards", { n: m.cards.filter(c => c.open).length, m: m.cards.length })} ${m.cards.map(c => `<span class="chip ${c.open ? "" : "no"}" data-tm="card:${c.id}">${CN(c.id)}</span>`).join(" ")}</div>`;
+      h += `<div class="sub" style="margin-top:6px">${ui("meta_cards", { n: m.cards.filter(c => c.open).length, m: m.cards.length, cap: m.cards_per_run })} ${m.cards.map(c => `<span class="chip ${c.open ? "" : "no"}" data-tm="card:${c.id}">${CN(c.id)}${c.open || !c.requires ? "" : " · " + (c.requires.reaction ? ui("meta_trigger", { row: RULE(c.requires.reaction) }) : ui("meta_hold_big"))}</span>`).join(" ")}</div>`;
     }
-    h += `<div class="acts" style="margin-top:12px"><button class="main" id="newg">${ui("new_game")}</button></div></div>`;
+    if (o.seed != null) h += `<div class="sub">${ui("run_seed", { n: o.seed })}</div>`;
+    h += `<div class="acts" style="margin-top:12px"><button class="main" id="newg">${ui("new_game")}</button>${o.seed == null ? "" : `<button id="replay">${ui("replay_seed")}</button>`}</div></div>`;
     el.innerHTML = h;
-    el.querySelectorAll("[data-buy]").forEach(b => b.onclick = () => { const r = call({ op: "meta_buy", meta: loadMeta(), id: b.dataset.buy }); if (!r.ok) { toast(fmt(L.err[String(r.err).split(":")[0]] || r.err, {})); return; } saveMeta(r.r.save); m = r.r.meta; draw(); });
-    $("newg").onclick = () => { LS.del(SAVE_KEY); $("news").innerHTML = ""; $("wres").classList.remove("on"); setHold(false); calls = []; V = call({ op: "new", seed: Date.now() % 100000, meta: loadMeta() }).r; paused = false; lastWalk = null; selKey = null; prevw = null; el.classList.remove("on"); overSaved = null; wresLoss = 0; fit(); refresh(); barStatic(null); };
+    el.querySelectorAll("[data-buy]").forEach(b => b.onclick = () => { const r = call({ op: "meta_buy", meta: loadMeta() || meta, id: b.dataset.buy }); if (!r.ok) { toast(fmt(L.err[String(r.err).split(":")[0]] || r.err, {})); return; } meta = r.r.save; saveMeta(meta); m = r.r.meta; draw(); });
+    const startRun = seed => {
+      const next = call({ op: "new", seed, meta: loadMeta() || meta });
+      if (!next.ok) return;
+      V = next.r; save();
+      $("news").innerHTML = ""; $("wres").classList.remove("on"); setHold(false);
+      calls = []; show = null; queued = null; showTok++; lastWalk = null;
+      selKey = null; prevw = null; selRoom = null; selEdge = null; selAdv = null; selFac = null; bossMove = null;
+      paused = false; el.classList.remove("on"); overSaved = null;
+      fit(); refresh(); barStatic(null);
+    };
+    $("newg").onclick = () => startRun(Date.now() % 100000);
+    if ($("replay")) $("replay").onclick = () => startRun(o.seed);
   };
   draw(); el.classList.add("on"); paused = true;
 }
@@ -1386,14 +1481,14 @@ let coachI = +(LS.get("dicheng-coach") || 0), coachRoom = null, coachShown = {};
 const usable = () => V.rooms.map((r, i) => ({ r, i })).filter(o => o.r.usable);
 const furnN = () => V.rooms.reduce((n, r) => n + r.furn.length, 0);
 const COACH = [
-  { k: "c_place", el: "#hand .card", room: () => usable()[0] && usable()[0].i, done: () => furnN() > 0 },
+  { k: "c_place", el: '#hand .card[data-cid="chest"]', room: () => usable()[0] && usable()[0].i, done: () => furnN() > 0 },
   { k: "c_dawn", el: "#dawn", done: () => !V.day || V.day.no >= 1 },
   { k: "c_watch", el: "#bar", done: () => (V.walks || 0) >= 2 },
   { k: () => { const p = V.packs.find(p => p.open && p.cards.length); return p && V.magic < p.price ? ["c_save", { n: nf(p.price) }] : ["c_pack"]; }, el: ".pk", done: () => (V.packs_bought || 0) >= 1 },
   { k: "c_place2", el: "#hand .card", done: () => furnN() >= 2 },
   { k: () => V.magic < V.dig_cost ? ["c_dig_save", { n: nf(V.dig_cost) }] : ["c_dig"], room: () => { const o = V.rooms.findIndex(r => r.can_dig && !r.usable); return o < 0 ? null : o; }, done: () => usable().length >= 2 },
   { k: "c_raid", el: "#wavebar", wait: () => V.day && (V.day.phase !== "day" || (V.wave && V.wave.active)), done: () => V.day && V.day.phase === "night" && V.day.no >= 1 && coachShown.c_raid },
-  { k: "c_night", el: "#dawn", done: () => !V.day || V.day.no >= 2 },
+  { k: () => ["c_night", { day: V.grace_days + 1, lives: V.wave.lives }], el: "#dawn", done: () => !V.day || V.day.no >= 2 },
 ];
 function coach() {
   const box = $("coach"); document.querySelectorAll(".coach-hl").forEach(e => e.classList.remove("coach-hl")); coachRoom = null;
@@ -1407,10 +1502,36 @@ function coach() {
   const html = `<div class="h"><span>${ui("c_step", { n: coachI + 1, m: COACH.length })}</span><button id="cskip">${ui("c_skip")}</button></div><div class="x">${ui(k, a)}</div><div class="s">${ui(k + "_s", a)}</div>`;
   if (coach.k !== html) { coach.k = html; box.innerHTML = html; $("cskip").onclick = () => { coachI = COACH.length; LS.set("dicheng-coach", coachI); coach(); }; }
   box.classList.add("on");
-  if (st.el) { const e = document.querySelector(st.el); if (e) e.classList.add("coach-hl"); }
+  const target = st.el && document.querySelector(st.el);
+  if (target) {
+    target.classList.add("coach-hl");
+    if ($("wbody").contains(target) && coach.revealed !== coachI && !V.offer.length && !$("offer").classList.contains("on")) {
+      coach.revealed = coachI;
+      const step = coachI;
+      requestAnimationFrame(() => {
+        if (coachI !== step) return;
+        const current = document.querySelector(st.el);
+        if (current) current.scrollIntoView({ block: "nearest", inline: "nearest" });
+      });
+    }
+  }
   if (st.room) coachRoom = st.room();
 }
+$("advance").textContent = ui("next_event");
+$("advance").title = ui("next_event_hint");
+$("advance").onclick = () => {
+  if (!V || NIGHT() || V.over || V.offer.length || paused) return;
+  if (act({ op:"next_event" })) {
+    prev = {};
+    lastBeat = performance.now();
+    setHold(!NIGHT() && !V.over);
+    for (const id of Object.keys(stepBuf)) {
+      if (!V.advs.some(a => a.id === +id)) delete stepBuf[id];
+    }
+  }
+};
 function hudNums() {
+  $("advance").hidden = !V || NIGHT() || !!V.over || !!V.offer.length;
   coach(); fcList();
   { const m = $("morek"); if (m) m.style.visibility = "hidden"; }
   if (V8()) { dayHud(); waveHud(); $("zones").style.display = "none"; if (fit.hv !== visH8() || fit.rk !== V.rooms.filter(r => r.usable || r.can_dig).length) { fit.rk = V.rooms.filter(r => r.usable || r.can_dig).length; fit(); } $("clock").textContent = AT(V.beats);
@@ -1470,8 +1591,8 @@ function cardHtml(c, cls, n, extra) {
 }
 
 function packs() {
-  const pkey = V.packs.map(p => p.open && p.cards.length ? p.id + p.price + "|" + (p.rank || 0) + "|" + p.rank_cost + (seenPacks.has(p.id) ? 1 : 0) : "").join(",");
-  if (pkey !== packs.key) { packs.key = pkey; $("packs").innerHTML = V.packs.map((p, i) => p.open && p.cards.length ? `<div class="pkw"><button class="pk" data-p="${i}" style="background:${PACK_C[p.id] || "#555"}">${L.pack[p.id] || p.id}<small>${nf(p.price)}</small>${seenPacks.has(p.id) ? "" : `<em>${ui("new")}</em>`}</button>${p.rank_cost !== undefined ? `<button class="up" data-rank="${i}" title="${ui("rank_tip")}"><i>${"◆".repeat(p.rank || 0)}${"◇".repeat(3 - (p.rank || 0))}</i>${p.rank >= 3 ? "" : ui("rank_s", { n: nf(p.rank_cost) })}</button>` : ""}</div>` : "").join("");
+  const pkey = V.packs.map(p => p.open && p.cards.length ? p.id + p.price + "|" + (p.rank || 0) + "|" + p.rank_cost + "|" + (p.rank > 0 || Math.max(V.earned, V.magic) >= p.rank_cost) + (seenPacks.has(p.id) ? 1 : 0) : "").join(",");
+  if (pkey !== packs.key) { packs.key = pkey; $("packs").innerHTML = V.packs.map((p, i) => p.open && p.cards.length ? `<div class="pkw"><button class="pk" data-p="${i}" style="background:${PACK_C[p.id] || "#555"}">${L.pack[p.id] || p.id}<small>${nf(p.price)}</small>${seenPacks.has(p.id) ? "" : `<em>${ui("new")}</em>`}</button>${(p.rank > 0 || Math.max(V.earned, V.magic) >= p.rank_cost) ? `<button class="up" data-rank="${i}" title="${ui("rank_tip")}"><i>${"◆".repeat(p.rank || 0)}${"◇".repeat(3 - (p.rank || 0))}</i>${p.rank >= 3 ? "" : ui("rank_s", { n: nf(p.rank_cost) })}</button>` : ""}</div>` : "").join("");
   document.querySelectorAll("#packs [data-rank]").forEach(b => b.onclick = () => { if (act({ op: "rank", pack: +b.dataset.rank })) { toast(ui("ranked")); packs.key = null; packs(); } });
   document.querySelectorAll(".pk").forEach(b => b.onclick = () => { offerPack = +b.dataset.p; const id = V.packs[offerPack].id; if (act({ op: "pack", pack: offerPack })) { seenPacks.add(id); saveSeen(); packs.key = null; packs(); } }); }
   document.querySelectorAll("#packs [data-rank]").forEach(b => { const p = V.packs[+b.dataset.rank]; b.disabled = p.rank >= 3 || V.magic < p.rank_cost; b.classList.toggle("can", !b.disabled); });
@@ -1481,7 +1602,7 @@ function packs() {
 function hand() {
   const el = $("hand"), gs = groups();
   const show8 = gs, rest = 0;
-  { const sb = $("slotb"), on = NIGHT() && V.slot_cost !== undefined && V.slot_cost !== null; sb.style.display = on ? "" : "none"; if (on) { const t = ui("slot_s", { n: nf(V.slot_cost) }); if (sb.textContent !== t) sb.textContent = t; sb.title = ui("slot_buy", { n: nf(V.slot_cost) }); sb.disabled = V.magic < V.slot_cost; sb.classList.toggle("can", !sb.disabled); } }
+  { const sb = $("slotb"), on = NIGHT() && V.slot_cost != null && (V.boss_used > 0 || V.magic >= V.slot_cost); sb.style.display = on ? "" : "none"; if (on) { const t = ui("slot_s", { n: nf(V.slot_cost) }); if (sb.textContent !== t) sb.textContent = t; sb.title = ui("slot_buy", { n: nf(V.slot_cost) }); sb.disabled = V.magic < V.slot_cost; sb.classList.toggle("can", !sb.disabled); } }
   $("deckh").firstChild.textContent = ui("deck"); $("deckh").children[1].textContent = ui("deck_hint", { n: V.hand.length }) + (V.boss_cap ? " · " + ui("boss_cap", { a: V.boss_used || 0, b: V.boss_cap }) : "");
   el.innerHTML = gs.length ? show8.map(g => cardHtml(g.c, selKey === keyOf(g.c) ? "sel" : "", g.n)).join("") + (rest > 0 ? `<button class="more" id="moreb">${ui("more_cards", { n: rest })}</button>` : "") : `<span class="dim">${ui("storage_empty")}</span>`;
   el.querySelectorAll("[data-k]").forEach(d => d.onpointerdown = e => startDrag(e, { kind: "hand", key: d.dataset.k }, d.outerHTML));
@@ -1490,7 +1611,83 @@ function hand() {
 }
 function pickKey(k) { if (k && k === selKey) { selKey = null; prevw = null; refresh(); return; } selKey = k; { const c0 = V.hand.find(x => keyOf(x) === k); if (c0) toast(ui(c0.kind === "foe" ? "sel_foe" : c0.kind === "pass" ? "sel_pass" : "sel_room")); } if (selKey) { handOrder = [k].concat(handOrder.filter(x => x !== k)); seenCards.add(k.split(":")[0]); saveSeen(); } selAdv = null; selRoom = null; selEdge = null; doPreview(); refresh(); }
 
+// 每个夜间局面独立缓存试摆结果。切换卡牌时只保留最新的待算任务。
+let gainWorker = null, workerUnavailable = false, runningGain = null, waitingGain = null;
+let gainView = null, gainState = null, cardGains = new Map(), previewView = null;
+let gainScheduled = false;
+function gainWorkerMain() {
+  let engine, state;
+  self.onmessage = ({ data }) => {
+    try {
+      if (data.module) engine = new WebAssembly.Instance(data.module, {}).exports;
+      if (data.state) state = data.state;
+      self.postMessage(wasmCommand(engine, { op: "gain_snapshot", state, hand: data.hand }));
+    } catch (error) {
+      self.postMessage({ ok: false });
+    }
+  };
+}
+function applyGains(rows) {
+  if (!prevw) return;
+  rows.forEach((gain, i) => {
+    if (prevw[i]) { prevw[i].gain = gain; prevw[i].ok = !!gain; }
+  });
+  sheet();
+}
+function finishGain(result) {
+  const job = runningGain;
+  runningGain = null;
+  if (job && job.view === V && result.ok) {
+    cardGains.set(job.key, result.r);
+    if (selKey === job.key) applyGains(result.r);
+  }
+  sendGain();
+}
+function fallbackGain() {
+  workerUnavailable = true;
+  if (gainWorker) gainWorker.terminate();
+  gainWorker = null;
+  const job = runningGain;
+  setTimeout(() => finishGain(job && job.view === V && selKey === job.key
+    ? call({ op: "gain", hand: job.hand }) : { ok: false }), 0);
+}
+function sendGain() {
+  if (runningGain || !waitingGain) return;
+  const job = waitingGain;
+  waitingGain = null;
+  if (job.view !== V || job.key !== selKey) return;
+  runningGain = job;
+  if (workerUnavailable) { fallbackGain(); return; }
+  try {
+    const message = { hand: job.hand };
+    if (!gainWorker) {
+      const source = 'const enc=new TextEncoder(),dec=new TextDecoder();' + wasmCommand.toString() + '(' + gainWorkerMain.toString() + ')()';
+      const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+      try { gainWorker = new Worker(url); } finally { URL.revokeObjectURL(url); }
+      gainWorker.onmessage = e => e.data.ok ? finishGain(e.data) : fallbackGain();
+      gainWorker.onerror = fallbackGain;
+      message.module = engineModule;
+    }
+    if (!gainState) {
+      gainState = call({ op: "save_json" }).r;
+      message.state = gainState;
+    }
+    gainWorker.postMessage(message);
+  } catch (error) { fallbackGain(); }
+}
+function requestGains(card) {
+  if (gainView !== V) { gainView = V; gainState = null; cardGains.clear(); }
+  const key = keyOf(card);
+  if (cardGains.has(key)) { applyGains(cardGains.get(key)); return; }
+  waitingGain = runningGain && runningGain.view === V && runningGain.key === key ? null : { view: V, key, hand: card.i };
+  if (!gainScheduled && !runningGain && waitingGain) {
+    // 先画出选中的卡和落点，再复制局面交给预演线程。
+    gainScheduled = true;
+    requestAnimationFrame(() => setTimeout(() => { gainScheduled = false; sendGain(); }, 0));
+  }
+}
 function doPreview() {
+  previewView = V;
   prevw = null;
   const c = selCard(); if (!c) { selKey = null; return; }
   if (c.kind === "foe" || c.kind === "pass" || c.kind === "util") return;
@@ -1498,7 +1695,7 @@ function doPreview() {
   if (!r.ok) return;
   prevw = r.r.map((rows, i) => ({ rows, ok: V.rooms[i].usable && (c.kind === "room" || V.rooms[i].furn.length < V.rooms[i].slots) }));
   // 夜里：每间房摆进去以后明天收成差多少、讨伐守不守得住（小队制引擎的 gain）。
-  if (NIGHT() && V.squads) { const g = call({ op: "gain", hand: c.i }); if (g.ok) g.r.forEach((x, i) => { if (prevw[i] && x) prevw[i].gain = x; }); }
+  if (NIGHT() && V.squads) requestGains(c);
 }
 let offerKey = "", offerPack = 0;
 async function showOffer() {
@@ -1510,7 +1707,7 @@ async function showOffer() {
   const pk = V.packs[offerPack] || V.packs[0], bo = V.offer[0] && V.offer[0].kind === "boss";
   $("offer_t").textContent = bo ? ui("boss_offer_t") : (L.pack[V.offer_pack] || L.pack[pk.id] || "") + " · " + ui("offer_title");
   if (!bo && V.reroll_cost !== undefined && V.reroll_cost !== null) { const rb = document.createElement("button"); rb.className = "rr"; rb.textContent = ui("reroll", { n: nf(V.reroll_cost) }); rb.disabled = V.magic < V.reroll_cost; rb.onclick = () => { if (act({ op: "reroll" })) { offerKey = ""; showOffer(); } }; $("offer_t").appendChild(rb); }
-  $("offer_c").innerHTML = ""; $("offer_a").innerHTML = "";
+  $("offer_c").innerHTML = ""; $("offer_a").textContent = matchMedia("(any-pointer:coarse)").matches ? ui("offer_touch") : "";
   $("offer_p").innerHTML = bo ? `<div class="packbig" style="background:#6a2a2a">${L.card_kind.boss || ""}</div>` : `<div class="packbig" style="background:${PACK_C[pk.id] || "#555"}">${L.pack[pk.id] || ""}</div>`;
   el.classList.add("on");
   const pb = $("offer_p").firstChild;
@@ -1546,24 +1743,13 @@ function saveSeen() { try { localStorage.setItem(SAVE_KEY + "-seen", JSON.string
 
 function claimText(c) { return c.tag === "relic" ? ui("claim_relic") : ui(c.holds ? "claim_yes" : "claim_no", { room: RN(c.room), tag: TG(c.tag) }); }
 
-function sheet() { sheetBody(); sheetFloat(); }
-// 宽屏：点房间（或空地、通道）的详情直接弹在地图上那间房旁边，别的详情仍在右栏。
 const wideSide = () => matchMedia("(min-width:821px) and (min-aspect-ratio:1/1)").matches && innerHeight > 560;
-function sheetFloat() {
-  const el = $("sheet"), side = wideSide();
-  const on = side && !selCard() && selAdv === null && !selFac && (selEdge || (selRoom !== null && V.rooms[selRoom])) && el.innerHTML;
-  el.classList.toggle("float", !!on); if (!on) return;
-  if (peekRoom !== null && (peekRoom === selRoom || (selEdge && peekRoom === "w" + selEdge[0] + "-" + selEdge[1]))) peekOff();
-  if (!el.querySelector(".fx")) el.insertAdjacentHTML("afterbegin", `<button class="fx x">×</button>`);
-  el.querySelector(".fx").onclick = () => { selRoom = null; selEdge = null; refresh(); };
-  sheetPlace();
-}
-function sheetPlace() {
-  const el = $("sheet"); if (!el.classList.contains("float")) return; let ax, ay, aw;
-  if (selEdge && V.rooms[selEdge[0]] && V.rooms[selEdge[1]]) { [ax, ay] = wayTile(selEdge[0], selEdge[1]); aw = 1; } else if (selRoom !== null && V.rooms[selRoom]) { ax = V.rooms[selRoom].x; ay = V.rooms[selRoom].y; aw = 3; } else return;
-  const b = cv.getBoundingClientRect(), w = el.offsetWidth, hh = el.offsetHeight; let x = b.left + CX + (ax - X0 + aw) * cs + 8, y = b.top + CY + ay * cs;
-  if (x + w > b.right - 4) x = b.left + CX + (ax - X0) * cs - w - 8; x = Math.max(b.left + 4, x); y = Math.max(b.top + 4, Math.min(b.bottom - hh - 4, y));
-  x = Math.round(x); y = Math.round(y); if (sheetPlace.x !== x || sheetPlace.y !== y) { el.style.left = x + "px"; el.style.top = y + "px"; sheetPlace.x = x; sheetPlace.y = y; }
+function sheet() {
+  sheetBody();
+  if (selCard() || selAdv !== null || selFac || (selRoom === null && !selEdge)) return;
+  const el = $("sheet");
+  el.insertAdjacentHTML("afterbegin", `<button class="fx" aria-label="${ui("close")}">×</button>`);
+  el.firstChild.onclick = () => { selRoom = null; selEdge = null; refresh(); };
 }
 function sheetBody() {
   const el = $("sheet");
@@ -1574,7 +1760,9 @@ function sheetBody() {
     if (c.kind === "foe") h += `<div class="sub">${L.kind_text[c.id] || ""}</div><div class="acts"><button class="main" id="callb">${ui("call")}</button></div>`;
     else if (c.kind === "pass") h += `<div class="sub">${ui("card_hint_pass")}</div>`;
     else {
-      h += `<div class="sub">${ui(c.kind === "room" ? "card_hint_room" : "card_hint_furn")} ${ui(prevw && prevw.some(p => p && p.gain) ? "preview_gain" : "preview_hint")}</div>`;
+      const pending = [runningGain, waitingGain].some(job => job && job.view === V && job.key === selKey);
+      const hint = pending ? "preview_wait" : prevw?.some(p => p.gain) ? "preview_gain" : "preview_hint";
+      h += `<div class="sub">${ui(c.kind === "room" ? "card_hint_room" : "card_hint_furn")} ${ui(hint)}</div>`;
       if (prevw) prevw.forEach((p, i) => { if (!p.ok) return; h += `<div class="sub"><b>${RN(i)}</b> ${p.rows.length ? ui("preview") + p.rows.map(rchip).join(" ") : ui("preview_none")}</div>`; });
     }
     if (c.n >= 2) h += `<div class="acts"><button id="mergeb">${ui("merge", { lv: c.lv + 1 })}</button></div>`;
@@ -1608,7 +1796,7 @@ function sheetBody() {
   const r = V.rooms[selRoom];
   if (!r.usable) {
     el.innerHTML = `<div class="row"><span class="title">${ui("lot")}</span><span class="dim">${ui("zone", { n: r.zone + 1 })}</span></div><div class="sub">${V.zones[r.zone] ? ui("dig_hint") : (V8() ? ui("lot_locked_at", { when: zoneWhen(r.zone) }) : ui("lot_locked"))}</div>` + (r.can_dig ? `<div class="acts"><button class="main" id="digb" ${V.magic < V.dig_cost ? "disabled" : ""}>${ui("dig", { n: V.dig_cost })}</button></div>` : "");
-    const d = $("digb"); if (d) d.onclick = () => { const rr = V.rooms[selRoom]; if (act({ op: "dig", room: selRoom })) { jig(3.2); flashes[selRoom] = performance.now(); for (let q = 0; q < 14; q++) dusts.push({ x: rr.x + 1.5, y: rr.y + 1.5, dx: (Math.random() - .5) * 4, dy: (Math.random() - .8) * 3, c: q % 2 ? "#6b6158" : "#a89a88", t: performance.now() }); } };
+    const d = $("digb"); if (d) d.onclick = () => { const rr = V.rooms[selRoom]; if (act({ op: "dig", room: selRoom })) { jig(3.2); flashes[selRoom] = performance.now(); for (let q = 0; !RM && q < 14; q++) dusts.push({ x: rr.x + 1.5, y: rr.y + 1.5, dx: (Math.random() - .5) * 4, dy: (Math.random() - .8) * 3, c: q % 2 ? "#6b6158" : "#a89a88", t: performance.now() }); } };
     return;
   }
   const stackBtn = (id, lv, slot) => { const n = V.hand.filter(c => c.id === id && c.lv === lv).length; return n ? `<button data-s="${slot}">${ui("stack", { n })}</button>` : ""; };
@@ -1617,7 +1805,7 @@ function sheetBody() {
   h += lordB;
   h += `<div class="slot"><span class="k">${r.rtype ? CH(r.rtype.id) : ui("bare")}</span>${r.rtype && r.rtype.lv > 1 ? `<span class="dim">${ui("lv", { n: r.rtype.lv })}</span>` : ""}<span class="dim">${ui("slots", { n: r.slots })}</span>${r.usable && V.expand_cost !== undefined ? ((r.extra || 0) >= (V.expand_max || 2) ? `<span class="dim">${ui("expand_max_s")}</span>` : `<button class="up" data-xp="1" ${V.magic < V.expand_cost ? "disabled" : ""} title="${ui("expand_tip")}">${ui("expand_s2", { n: nf(V.expand_cost) })}</button>`) : ""}${r.rtype ? stackBtn(r.rtype.id, r.rtype.lv, 99) + `<button data-b="99">${ui("take_back")}</button>` : ""}</div>`;
   r.furn.forEach((f, s) => { h += `<div class="slot"><span class="k">${CH(f.id)}</span>${f.lv > 1 ? `<span class="dim">${ui("lv", { n: f.lv })}</span>` : ""}${(FURN_ATTRS[f.id] || []).map(t => chip(t, "sm")).join("")}${r.mobs && r.mobs[s] ? `<span class="dim">${r.mobs[s].down !== null && r.mobs[s].down !== undefined ? ui("mob_down", { s: secsOf(r.mobs[s].down) }) : ui("hp", { n: r.mobs[s].hp })}</span>` : ""}${stackBtn(f.id, f.lv, s)}<button data-b="${s}">${ui("take_back")}</button></div>`; });
-  if (r.boss) { const b = r.boss, dn = b.down !== null && b.down !== undefined;
+  if (r.boss) { const b = r.boss, dn = b.down;
     h += `<div class="slot"><span class="k">${CH(b.id)}</span><span class="dim">${ui("lv", { n: b.lv })} · ${dn ? ui("boss_is_down") : ui("hp", { n: b.hp })}</span>${b.attrs.map(t => chip(t, "sm")).join("")}${NIGHT() && r.feed_cost !== undefined && r.feed_cost !== null ? `<button id="feedb" ${V.magic < r.feed_cost ? "disabled" : ""}>${ui("feed", { n: nf(r.feed_cost) })}</button>` : ""}<button id="bmv">${ui(bossMove === selRoom ? "boss_moving" : "boss_move")}</button><button id="bbk">${ui("take_back")}</button></div>`;
     if (!wideSide()) h += `<div class="sub">${bossText(b.id, b)}${b.quiet ? " " + ui("boss_quiet") : ""}</div><div class="sub">${ui("boss_range", { rooms: (b.range || []).filter(q => V.rooms[q]).map(q => RN(q)).join("、") || "—" })}</div>`;
     if (b.id === "succubus" && NIGHT()) { const at = V.open_attrs || []; h += `<div class="acts"><span class="dim">${ui("charm_t")}</span><select id="cha">${at.map(t => `<option value="${t}" ${b.tell && b.tell[0] === t ? "selected" : ""}>${TG(t)}</option>`).join("")}</select>→<select id="chb">${at.map(t => `<option value="${t}" ${b.tell && b.tell[1] === t ? "selected" : ""}>${TG(t)}</option>`).join("")}</select><button id="chg" class="main">${ui("charm")}</button></div>`; } }
@@ -1748,7 +1936,8 @@ function pane() {
     el.querySelectorAll(".vg [data-k]").forEach(d => d.onclick = () => { const c = V.hand.find(x => x.id === d.dataset.k.split(":")[0]); if (!c) return; pickKey(keyOf(c)); closeSub(); });
   }
   if (tab === "gate") {
-    let h = `<div class="item"><div class="sub">${ui("odds")}</div>${V.odds.map(o => `<span class="chip" style="margin-right:6px">${ui("odds_row", { kind: KH(o.kind), pct: o.pct })}</span>`).join("")}</div>`;
+    const squad = V.next_squad;
+    let h = `<div class="item"><div class="sub">${ui("next_squad")}</div>${squad ? (squad.raid ? ui("sq_raid") + " · " : "") + squad.kinds.map(KH).join("、") : ui("no_more_squads")}</div>`;
     if (V.ready) h += `<div class="item"><div class="sub">${ui("ready")}</div>${V.ready.length ? V.ready.map(t => chip(t)).join(" ") : `<span class="dim">${ui("ready_none")}</span>`}<div class="sub">${ui("ready_hint")}</div></div>`;
     h += `<div class="item"><div class="sub">${ui("pool")}</div>${V.pool.slice().reverse().map(c => `<span class="chip ${c.holds ? "" : "no"}" style="margin:2px;background:${ATC[c.tag] || "#4a4552"}">${claimText(c)}</span>`).join("")}</div>`;
     h += `<div class="item">${V.kinds.filter(k => k.open).map(k => `<div><span class="k">${KH(k.id)}</span>${L.kind_text[k.id] || ""}</div>`).join("")}</div>`;
@@ -1764,16 +1953,16 @@ function pane() {
       else if (l.key === "call") s = ui("log_call", { kind: WHO(a) });
       else if (l.key === "merge") s = ui("log_merge", { card: CH(a.card), lv: a.lv });
       else if (l.key === "swap") s = ui("log_swap", { a: a.a, b: a.b });
-      else if (l.key === "wave") s = ui("log_wave", { n: a.wave, roster: (a.roster || []).map(KH).join("、") }) + (a.target !== null && a.target !== undefined ? ui("log_wave_t", { room: ui("room_no", { n: a.target }), tag: a.attr ? TH(a.attr) : "" }) : "");
+      else if (l.key === "wave") s = ui("log_wave", { n: a.wave, roster: (a.roster || []).map(KH).join("、") }) + " · " + (a.target == null ? ui("wave_friendly") : ui("sq_lord", { room: ui("room_no", { n: a.target }) }));
       else if (l.key === "wave_held") s = ui("log_wave_held", { n: a.wave, bounty: nf(a.bounty || 0) });
-      else if (l.key === "wave_lost") s = ui("log_wave_lost", { n: a.wave, tag: TH(a.attr) }) + (a.fine ? " " + ui("wres_fine", { n: nf(a.fine) }) : "");
+      else if (l.key === "wave_lost") s = ui("wres_lost", { n: a.wave }) + (a.counted === undefined ? "" : " · " + ui(a.counted ? "wave_lost_n" : "loss_exempt", { n: a.losses, m: V.wave.lives }));
       else if (l.key === "buyout") s = ui("log_buyout", { good: GH(a.good) });
       else if (l.key === "fake") s = ui("log_fake", { good: GH(a.good), fake: GH(a.fake) });
       else if (l.key === "bribe") s = ui("log_bribe", { tag: TH(a.attr) });
       else if (l.key === "exposed") s = ui("log_exposed", { good: GH(a.good) });
       else if (l.key === "retire") s = ui("over_t");
       else if (l.key === "build") s = ui("log_build", { name: ui("fac_" + a.id) });
-      else if (l.key === "night") s = ui("log_night", { n: a.day, e: nf(a.earned || 0) });
+      else if (l.key === "night") s = ui("log_night", { n: a.day, e: nf(a.earned || 0) }) + (a.estimate != null ? " · " + ui("night_estimate", { n:nf(a.estimate) }) : "");
       else if (l.key === "dawn") s = ui("log_dawn", { n: a.day });
       else if (l.key === "plant") s = ui("log_plant", { room: ui("room_no", { n: a.room }), tag: TH(a.attr) });
       else if (l.key === "boss_down") s = ui("log_boss_down", { boss: CH(a.boss), room: ui("room_no", { n: a.room }) });
@@ -1782,12 +1971,14 @@ function pane() {
       else return "";
       return `<div class="log"><span>${s}</span><span class="t">${AT(l.at)}</span></div>`;
     }).join("") + `<div class="item"><div class="sub">${ui("debug")}</div><div class="acts"><button id="rst">${ui("reset")}</button><button id="shk">${ui(shakeOn ? "shake_on" : "shake_off")}</button><button id="crst">${ui("c_again")}</button></div></div>`;
-    $("crst").onclick = () => { coachI = 0; coachShown = {}; LS.set("dicheng-coach", 0); closeSub(); };
+    $("crst").onclick = () => { coachI = 0; coachShown = {}; coach.revealed = null; LS.set("dicheng-coach", 0); closeSub(); };
     $("shk").onclick = () => { shakeOn = !shakeOn; LS.set("dicheng-shake", shakeOn ? "1" : "0"); $("shk").textContent = ui(shakeOn ? "shake_on" : "shake_off"); };
-    $("rst").onclick = () => { if (!pane.arm) { pane.arm = true; toast(ui("reset_ask")); setTimeout(() => pane.arm = false, 3000); return; } pane.arm = false; LS.del(SAVE_KEY); LS.del(SAVE_KEY + "-seen"); LS.del(SAVE_KEY + "-packs"); LS.del(SAVE_KEY + "-order"); seenCards = new Set(); seenPacks = new Set(); handOrder = []; show = null; queued = null; showTok++; V = call({ op: "new", seed: Date.now() % 100000, meta: loadMeta() }).r; lastWalk = null; selKey = null; prevw = null; fit(); refresh(); barStatic(null); };
+    $("rst").onclick = () => { if (!pane.arm) { pane.arm = true; toast(ui("reset_ask")); setTimeout(() => pane.arm = false, 3000); return; } pane.arm = false; LS.del(SAVE_KEY + "-seen"); LS.del(SAVE_KEY + "-packs"); LS.del(SAVE_KEY + "-order"); seenCards = new Set(); seenPacks = new Set(); handOrder = []; show = null; queued = null; showTok++; V = call({ op: "new", seed: Date.now() % 100000, meta: loadMeta() }).r; lastWalk = null; selKey = null; prevw = null; save(); fit(); refresh(); barStatic(null); };
   }
 }
-function refresh() { if (V.over) overScreen(); fcList(); if (selKey && !selCard()) { selKey = null; prevw = null; } packs(); hudNums(); if (!drag) hand(); sheet(); zones(); if (paused && !busy) pane(); bar(); showOffer(); }
+function refresh() { if (V.over) overScreen(); fcList(); if (selKey && !selCard()) { selKey = null; prevw = null; }
+  if (selKey && previewView !== V && (NIGHT() || previewView?.day.phase === "night")) doPreview();
+  packs(); hudNums(); if (!drag) hand(); sheet(); zones(); if (paused && !busy) pane(); bar(); showOffer(); }
 
 // ---------- 拖拽 ----------
 let drag = null, hoverRoom = null, noClick = false, hoverAdv = null, peekRoom = null, peekSig = "";
@@ -1802,7 +1993,7 @@ function peekHtml(key) {
     return `<b>${ui("way")}</b> <span class="dim">${ui("way_tip", { a: RN(a), b: RN(b) })}</span>` + (e ? `<div class="ln"><b>${CN(e.id)}</b> ${e.attrs.map(t => chip(t, "sm")).join("")}</div>${L.card_text[e.id] ? `<div class="ln">${L.card_text[e.id]}</div>` : ""}` : `<div class="ln dim">${ui("way_empty")}</div>`);
   }
   const r = key, R = V.rooms[r], F = V.forecast && NIGHT() ? V.forecast : null; let h = `<b>${RN(r)}</b> ${R.attrs.map(t => chip(t, "sm")).join("")}`;
-  if (R.boss) h += `<div class="ln">${CN(R.boss.id)} · ${R.boss.down !== null && R.boss.down !== undefined ? ui("boss_is_down") : ui("hp", { n: R.boss.hp })}</div>`;
+  if (R.boss) h += `<div class="ln">${CN(R.boss.id)} · ${R.boss.down ? ui("boss_is_down") : ui("hp", { n: R.boss.hp })}</div>`;
   for (const o of R.off || []) h += `<div class="ln">${ui("off", { tag: TG(o.tag), secs: Math.ceil(o.left * BEAT_MS / 1000) })}</div>`;
   for (const o of R.on || []) h += `<div class="ln">${ui("on", { tag: TG(o.tag), secs: Math.ceil(o.left * BEAT_MS / 1000) })}</div>`;
   if (F) { const rows = Object.entries(fcRooms(F)[r] || {}).sort((a, b) => b[1] - a[1]); if (rows.length) h += `<div class="tt">${ui("fc_here")}</div><div class="ln">${rows.slice(0, 8).map(([row, n]) => `<span style="white-space:nowrap">${stepChip(row)}<span class="dim">×${n}</span></span>`).join(" ")}${rows.length > 8 ? `<span class="dim">${ui("fc_kinds", { n: rows.length - 8 })}</span>` : ""}</div>`;
@@ -1812,8 +2003,8 @@ function peekHtml(key) {
   return h;
 }
 const peekOff = () => { if (tts[0] && tts[0].anchor.peek !== undefined) ttClose(0); };
-function peek(r) { const fl = $("sheet").classList.contains("float"); if (drag || rpopRoom !== null) { peekOff(); return; }
-  if (r !== null && fl && (r === selRoom || (selEdge && r === "w" + selEdge[0] + "-" + selEdge[1]))) { if (tts[0] && tts[0].anchor.peek === r) peekOff(); return; }
+function peek(r) { if (drag || rpopRoom !== null) { peekOff(); return; }
+  if (r !== null && (r === selRoom || (selEdge && r === "w" + selEdge[0] + "-" + selEdge[1]))) { if (tts[0] && tts[0].anchor.peek === r) peekOff(); return; }
   if (r === null || !V) return; if (tts[0] && tts[0].anchor.peek === r) return;
   ttOpenAt(0, { peek: r, dataset: {}, closest: () => null, getBoundingClientRect: () => peekRect(r) }); }
 function peekDraw() { const t = tts[0]; if (!t || t.anchor.peek === undefined || !t.el || tts.length > 1) return; const b = t.el.querySelector(".ttb"), h = peekHtml(t.anchor.peek); if (b && b.dataset.sig !== h) { b.dataset.sig = h; b.innerHTML = h; } }
@@ -1921,26 +2112,20 @@ addEventListener("pointerup", () => { if (lp) { clearTimeout(lp.h); lp = null; }
 cv.onclick = e => {
   if (noClick) return;
   const b = cv.getBoundingClientRect(); const x = (e.clientX - b.left - CX) / cs + X0, y = (e.clientY - b.top - CY) / cs;
-  let c = selCard();
-  // 选着卡时点地图：放下这张卡，改成选点到的格子；放卡用拖。
-  if (c && c.kind !== "foe") { selKey = null; prevw = null; c = null; }
+  const c = selCard(), target = mapTarget(e);
+  if (c && c.kind !== "foe" && target &&
+      (c.kind === "pass" ? target.way : target.r >= 0 && V.rooms[target.r].usable)) {
+    dropHand(selKey, target);
+    return;
+  }
   // 走廊。
   let way = null, wd = .75;
   for (const [a, bb] of V.adj) { const [wx, wy] = wayTile(a, bb); const d = Math.hypot(wx + .5 - x, wy + .5 - y); if (d < wd) { wd = d; way = [a, bb]; } }
-  if (c && c.kind === "pass") {
-    if (way && act({ op: "lay", hand: c.i, a: way[0], b: way[1] })) { toast(CN(c.id) + " · " + ui("way_tip", { a: RN(way[0]), b: RN(way[1]) })); selKey = null; selEdge = way; refresh(); }
-    return;
-  }
   const r = lotAt(Math.floor(x), Math.floor(y));
   if (bossMove !== null) { const from = bossMove; bossMove = null; if (r >= 0 && r !== from && V.rooms[r].usable) { if (act({ op: "boss_move", from, to: r })) { selRoom = r; bossHit[r] = performance.now(); jig(1.2); refresh(); } return; } sheet(); if (r === from) return; }
-  if (c && c.kind === "furn" && r >= 0 && V.rooms[r].usable && V.rooms[r].furn.length >= V.rooms[r].slots) { { toast(ui("room_full", { room: RN(r), n: V.rooms[r].slots })); callout(r, ui("full_s"), "#d0482e"); } selRoom = r; refresh(); return; }
-  if (c && c.kind !== "foe" && r >= 0 && V.rooms[r].usable) {
-    if (act({ op: "play", hand: c.i, room: r })) { flashes[r] = performance.now(); toast(CN(c.id) + " · " + ui("placed", { room: RN(r) })); selKey = null; prevw = null; selRoom = r; refresh(); }
-    return;
-  }
   if (V8() && r >= 0 && !V.rooms[r].usable && !V.zones[V.rooms[r].zone]) { toast(ui("lot_locked_at", { when: zoneWhen(V.rooms[r].zone) })); }
   if (r >= 0 && !V.rooms[r].usable && V.rooms[r].can_dig) {
-    if (digArm === r && V.magic >= V.dig_cost) { const rr = V.rooms[r]; if (act({ op: "dig", room: r })) { digArm = null; jig(3.2); callout(r, ui("dug_s")); flashes[r] = performance.now(); flashC[r] = "#d9a441"; for (let q = 0; q < 14; q++) dusts.push({ x: rr.x + 1.5, y: rr.y + 1.5, dx: (Math.random() - .5) * 4, dy: (Math.random() - .8) * 3, c: q % 2 ? "#6b6158" : "#a89a88", t: performance.now() }); } return; }
+    if (digArm === r && V.magic >= V.dig_cost) { const rr = V.rooms[r]; if (act({ op: "dig", room: r })) { digArm = null; jig(3.2); callout(r, ui("dug_s")); flashes[r] = performance.now(); flashC[r] = "#d9a441"; for (let q = 0; !RM && q < 14; q++) dusts.push({ x: rr.x + 1.5, y: rr.y + 1.5, dx: (Math.random() - .5) * 4, dy: (Math.random() - .8) * 3, c: q % 2 ? "#6b6158" : "#a89a88", t: performance.now() }); } return; }
     digArm = r; selRoom = null; selKey = null; prevw = null; selEdge = null; selAdv = null; toast(V.magic >= V.dig_cost ? ui("dig_again", { n: V.dig_cost }) : ui("dig_poor", { n: V.dig_cost })); refresh(); return;
   }
   digArm = null;
@@ -1965,7 +2150,7 @@ addEventListener("keydown", e => { if (e.key === "Escape" && selKey && !paused) 
 $("pz").onclick = () => setHold(!hold);
 $("bar").onclick = () => skipShow();
 let timer = null;
-try { speed = +localStorage.getItem(SAVE_KEY + "-speed") || 1; } catch (e) {}
+
 setTimeout(() => setHold(false), 0);
 
 
@@ -2036,23 +2221,61 @@ $("slotb").onclick = () => { if (act({ op: "buy_slot" })) { toast(ui("slot_ok"))
 $("morek").onclick = () => { const m = $("msheet"), on = !m.classList.contains("on"); m.classList.toggle("on", on); $("morek").classList.toggle("on", on); $("morek").firstChild.textContent = on ? "×" : "＋"; };
 function showSpd() { document.querySelectorAll("#spd button[data-s]").forEach(b => b.classList.toggle("main", +b.dataset.s === speed)); }
 document.querySelectorAll("#spd button[data-s]").forEach(b => b.onclick = () => { speed = +b.dataset.s; try { localStorage.setItem(SAVE_KEY + "-speed", speed); } catch (e) {} showSpd(); restart(); });
-function restart() { clearInterval(timer); timer = setInterval(tick, BEAT_MS / speed); }
+function beatsPerTick() { return speed >= 16 ? 2 : 1; }
+function tickInterval() { return BEAT_MS * beatsPerTick() / speed; }
+function restart() { clearInterval(timer); timer = setInterval(tick, tickInterval()); }
 
 (async () => {
   const bytes = Uint8Array.from(atob(WASM_B64), c => c.charCodeAt(0));
-  const { instance } = await WebAssembly.instantiate(bytes, {});
+  const { instance, module } = await WebAssembly.instantiate(bytes, {});
+  engineModule = module;
   ex = instance.exports;
-  let r = null;
-  try { const s = localStorage.getItem(SAVE_KEY); if (s) r = call({ op: "load", state: JSON.parse(s) }); } catch (e) {}
-  try { seenCards = new Set(JSON.parse(localStorage.getItem(SAVE_KEY + "-seen") || "[]")); seenPacks = new Set(JSON.parse(localStorage.getItem(SAVE_KEY + "-packs") || "[]")); handOrder = JSON.parse(localStorage.getItem(SAVE_KEY + "-order") || "[]"); } catch (e) {}
-  if (!r || !r.ok) r = call({ op: "new", seed: Date.now() % 100000, meta: loadMeta() });
-  if (!r || !r.ok) r = call({ op: "new", seed: Date.now() % 100000 });
-  V = r.r;
   FURN_ATTRS = __FURN_ATTRS__;
-  // 读进来的旧存档和现在的界面对不上时，丢掉它开新局，别让整页停住。
-  try { hudNums(); fit(); refresh(); draw(performance.now()); } catch (e) { console.log("save reset", e); LS.del(SAVE_KEY); V = call({ op: "new", seed: Date.now() % 100000, meta: loadMeta() }).r; }
+  let source = null, unreadable = false;
+  function resume(key) {
+    try {
+      const r = call({ op: "load", state: LS.get(key) });
+      if (!r.ok) return false;
+      V = r.r; fit(); draw(performance.now());
+      source = key;
+      return true;
+    } catch (e) { return false; }
+  }
+  // 保留无法读取的版本槽，后续刷新继续使用第一个能读取的恢复槽。
+  while (LS.get(SAVE_KEY) !== null && !resume(SAVE_KEY)) {
+    unreadable = true;
+    SAVE_KEY += "-recovery";
+  }
+  if (!source) {
+    let legacy = [];
+    try { legacy = Object.keys(localStorage).filter(k => /^dicheng-save-[0-9a-f]{8}$/.test(k)); } catch (e) {}
+    for (const key of legacy) {
+      if (resume(key)) break;
+      unreadable = true;
+    }
+  }
+  if (!source) {
+    const r = call({ op: "new", seed: Date.now() % 100000, meta: loadMeta() });
+    if (!r.ok) throw Error(r.err);
+    V = r.r;
+  }
+  if (source && source !== SAVE_KEY) {
+    for (const suffix of ["-seen", "-packs", "-order", "-speed"]) {
+      const value = LS.get(source + suffix);
+      if (value !== null) LS.set(SAVE_KEY + suffix, value);
+    }
+  }
+  const savedList = suffix => {
+    try { const value = JSON.parse(LS.get(SAVE_KEY + suffix)); return Array.isArray(value) ? value : []; }
+    catch (e) { return []; }
+  };
+  seenCards = new Set(savedList("-seen")); seenPacks = new Set(savedList("-packs"));
+  handOrder = savedList("-order");
+  const savedSpeed = Number(LS.get(SAVE_KEY + "-speed"));
+  speed = [1, 4, 16].includes(savedSpeed) ? savedSpeed : 1;
+  if (source !== SAVE_KEY) save();
+  if (!source && unreadable) toast(ui("save_unreadable"));
   news(ui("tier", { n: V.tier + 1 }), ui("news_idle"), 8000);
-  if (V.hand.length) { selKey = keyOf(V.hand[0]); seenCards.add(V.hand[0].id); doPreview(); }
   $("bar").querySelectorAll(".lb").forEach((e, i) => { e.textContent = ui(i ? "lb_mult" : "lb_base"); e.dataset.tm = "word:" + (i ? "mult" : "base"); });
   $("narrow").textContent = ui("narrow"); $("zk").querySelector("[data-z=fit]").textContent = ui("zoom_fit"); $("zk").title = ui("zoom_tip"); zkeys(); document.querySelector('.tab[data-w="deck"]').textContent = ui("wt_deck"); document.querySelector('.tab[data-w="fc"]').textContent = ui("wt_fc"); $("packs_t").textContent = ui("packs_t"); $("morek").title = ui("spend_t"); placeFc();
   document.querySelectorAll("#tabs button, #hud .navb").forEach(b => b.textContent = ui("tab_" + b.dataset.t)); $("subx").textContent = ui("back");
@@ -2063,7 +2286,7 @@ function restart() { clearInterval(timer); timer = setInterval(tick, BEAT_MS / s
   console.log("boot", e);
   const d = document.createElement("div"); d.style.cssText = "position:fixed;inset:0;z-index:99;background:#14100d;color:#efe6d8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-size:16px";
   d.innerHTML = `<div>${ui("boot_fail")}</div><button style="font-size:16px;padding:6px 18px">${ui("boot_reset")}</button>`;
-  d.querySelector("button").onclick = () => { try { for (let k = localStorage.length - 1; k >= 0; k--) { const n = localStorage.key(k); if (n && n.startsWith("dicheng-") && n !== META_KEY) localStorage.removeItem(n); } } catch (x) {} location.reload(); };
+  d.querySelector("button").onclick = () => location.reload();
   document.body.appendChild(d);
 });
 }

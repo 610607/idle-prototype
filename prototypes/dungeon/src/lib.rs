@@ -75,11 +75,24 @@ struct RawTown {
     grow: i64,
     bounty_x: i64,
 }
+#[derive(Deserialize, Serialize, Clone)]
+#[serde(rename_all = "snake_case")]
+pub enum UnlockRequirement {
+    Reaction(String),
+    HoldBigRaid,
+}
+
+#[derive(Deserialize, Clone)]
+pub struct UnlockCard {
+    pub id: String,
+    pub requires: UnlockRequirement,
+}
+
 /// 局外：恶名买的东西（设施、门路）和每局结束解锁的卡。
 #[derive(Deserialize, Clone)]
 pub struct RawMeta {
     pub shop: Vec<(String, i64)>,
-    pub cards: Vec<String>,
+    pub cards: Vec<UnlockCard>,
     pub cards_per_run: usize,
     /// 第一局就有的卡包；其余流派包要在局外买（商店 id 是 pack_<包>）。
     pub start_packs: Vec<String>,
@@ -1429,7 +1442,8 @@ impl Meta {
         json!({
             "runs": self.runs, "infamy": self.infamy, "best_days": self.best_days,
             "shop": c.meta.shop.iter().map(|(id, k)| json!({"id": id, "cost": k, "owned": self.has(id)})).collect::<Vec<_>>(),
-            "cards": c.meta.cards.iter().map(|id| json!({"id": id, "open": self.cards.contains(id)})).collect::<Vec<_>>(),
+            "cards_per_run": c.meta.cards_per_run,
+            "cards": c.meta.cards.iter().map(|card| json!({"id": card.id, "open": self.cards.contains(&card.id), "requires": card.requires})).collect::<Vec<_>>(),
         })
     }
 }
@@ -1558,6 +1572,9 @@ pub struct Game {
     /// 每段时间的收成，看收益有没有放缓。
     pub rates: Vec<i64>,
     pub win_earned: i64,
+    /// 开天时玩家所见的预计日收入，日结时用来核对实际收入。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dawn_estimate: Option<i64>,
     /// 升到这一档时 rates 的长度。
     pub tier_win: usize,
     pub seen: Vec<String>,
@@ -1575,6 +1592,8 @@ pub struct Game {
     /// 已经来过几波讨伐队；扛住几波。
     pub wave_no: u32,
     pub held: u32,
+    #[serde(default)]
+    pub held_big_raid: bool,
     /// 第几天（0 = 开局前的夜里）；这一天走了几拍；现在是白天、黄昏还是夜里。
     pub day: u32,
     pub day_beat: u64,
@@ -1724,6 +1743,7 @@ impl Game {
             edges: Vec::new(),
             rates: Vec::new(),
             win_earned: 0,
+            dawn_estimate: None,
             tier_win: 0,
             seen: Vec::new(),
             log: Vec::new(),
@@ -1734,6 +1754,7 @@ impl Game {
             deals: (0, 0, 0),
             wave_no: 0,
             held: 0,
+            held_big_raid: false,
             day: 0,
             day_beat: 0,
             phase: Phase::Night,
@@ -1758,7 +1779,6 @@ impl Game {
         }
         g.climb();
         g.next_w = g.weights();
-        g.roster = g.make_roster();
         g
     }
 
@@ -1784,16 +1804,18 @@ impl Game {
         })
     }
 
-    /// 按已见过的行往上升档。
+    fn tier_for_day(&self, day: u32) -> usize {
+        self.tier
+            .max((day.saturating_sub(1) as usize).min(content().tiers.len() - 1))
+    }
+
+    /// 第几天开放第几档。
     fn climb(&mut self) {
         let c = content();
-        while self.tier + 1 < c.tiers.len() {
+        while self.tier < self.tier_for_day(self.day) {
             // 按天升档：第 d 天是第 d 档（设计者 12-09：不要条件，直接按天提升）。
             let need = c.tiers[self.tier + 1].need.as_deref();
             let met = need.is_none_or(|n| self.seen.iter().any(|x| x == n));
-            if self.tier + 1 >= self.day.max(1) as usize {
-                break;
-            }
             self.tier += 1;
             self.tier_packs = 0;
             self.tier_win = self.rates.len();
@@ -2460,7 +2482,7 @@ impl Game {
 
     /// 这张卡局外解锁了没有（不在局外表里的卡一直算解锁）。
     pub fn card_unlocked(&self, id: &str) -> bool {
-        !content().meta.cards.iter().any(|x| x == id) || self.meta.cards.iter().any(|x| x == id)
+        !content().meta.cards.iter().any(|x| x.id == id) || self.meta.cards.iter().any(|x| x == id)
     }
 
     /// 公会贴着这个属性的告示。
@@ -2636,35 +2658,6 @@ impl Game {
         }
         v.reverse();
         Some(v)
-    }
-
-    /// 下一波的名单：人数按扛住的波数涨；第几波起混进克制主流派的人；其余按门口权重抽。
-    fn make_roster(&mut self) -> Vec<usize> {
-        let c = content();
-        let t = &c.town;
-        let wave = self.wave_no + 1;
-        let (n, nk) = Self::raid_strength(self.day, wave);
-        // 公会不再专门招克制者（设计者 12-09），名单全按门口权重抽。
-        let _ = (t, wave, nk);
-        let mut roster_rng = self.stream(4, self.day as u64);
-        let mut v = Vec::new();
-        let mut w = if self.day_w.is_empty() {
-            self.weights()
-        } else {
-            self.day_w.clone()
-        };
-        for (k, kind) in c.kinds.iter().enumerate() {
-            if !self.open(&kind.id) {
-                w[k] = 0;
-            }
-        }
-        while v.len() < n {
-            match roster_rng.pick_weighted(&w) {
-                Some(k) => v.push(k),
-                None => v.push(0),
-            }
-        }
-        v
     }
 
     fn spawn(&mut self, kind: usize, raid: bool) {
@@ -3158,7 +3151,15 @@ impl Game {
         }
         let (who, other) = (self.advs[i].id, q.map(|q| self.advs[q].id));
         let slot = row.lvl_tag.and_then(|t| self.source_slot(room, t));
-        self.fx.push(json!({"row": row.id, "who": who, "other": other, "room": room, "slot": slot, "base": self.advs[tgt].base, "mult": self.advs[tgt].mult}));
+        let mut event = json!({"row": row.id, "who": who, "other": other, "room": room, "slot": slot, "base": self.advs[tgt].base, "mult": self.advs[tgt].mult});
+        if let Some(tag) = row
+            .apply
+            .or(row.other_apply)
+            .or(row.take.then_some(c.t_laden))
+        {
+            event["status"] = json!(c.name(tag));
+        }
+        self.fx.push(event);
         self.saw_row(r);
     }
 
@@ -3300,7 +3301,10 @@ impl Game {
             }
         }
         let mut fx = Vec::new();
-        let mut target = None;
+        let mut target = g
+            .raid
+            .as_ref()
+            .and_then(|r| (r.target != usize::MAX).then_some(r.target));
         let limit = c.town.day_len * 4 + c.town.dusk_max + 10;
         while g.phase != Phase::Night && g.over.is_none() && g.day_beat < limit {
             g.beat();
@@ -3382,6 +3386,11 @@ impl Game {
         };
         let (g, fx, _) = self.rehearse(None);
         let sh = g.shadow.as_ref().unwrap();
+        let raid = fx.iter().find(|f| f.get("held").is_some()).map(|f| {
+            json!({"target": sh.target, "friendly": sh.target.is_none(), "held": f["held"],
+                "counted": f["counted"].as_bool().unwrap_or(false),
+                "by": sh.reached.and_then(|id| sh.arrive.iter().position(|a| a.0 == id))})
+        });
         let list: Vec<Value> = sh.arrive.iter().map(|a| entry(&g, &fx, a.0)).collect();
         // 每间房明天会起哪些反应、各几次（标签碰上的地方）。
         let mut per: BTreeMap<usize, BTreeMap<String, u32>> = BTreeMap::new();
@@ -3418,7 +3427,7 @@ impl Game {
             }
         }
         json!({"day": self.day + u32::from(night), "night": night, "from": if night { 0 } else { self.day_beat }, "list": list, "marks": marks,
-            "raid": sh.target.map(|t| json!({"target": t, "held": sh.reached.is_none(), "by": sh.reached.and_then(|x| sh.arrive.iter().position(|a| a.0 == x))})), "called": called, "earned": g.earned - self.earned,
+            "raid": raid, "called": called, "earned": g.earned - self.earned,
             "squads": squads_json(&g, Some(&sh.ends)),
             "rooms": rooms})
     }
@@ -3703,7 +3712,8 @@ impl Game {
         self.magic += total;
         self.earned += total;
         self.walks += 1;
-        if total > self.best {
+        let record = total > self.best;
+        if record {
             self.best = total;
         }
         let rows: Vec<&str> = a.fired.iter().map(|&r| c.rows[r].id.as_str()).collect();
@@ -3711,7 +3721,7 @@ impl Game {
         let raid = a.raid;
         let name = json!([a.name.0, a.name.1, a.name.2]);
         let ev = json!({"kind": kid, "id": id, "base": base, "mult": mult, "total": total, "bounty": bounty, "rows": rows, "dead": dead, "drop": drop, "raid": raid, "name": name});
-        self.fx.push(json!({"exit": id, "total": total, "kind": kid, "rows": rows, "base": base, "mult": mult, "dead": dead, "bounty": bounty, "drop": drop, "raid": raid, "name": name}));
+        self.fx.push(json!({"exit": id, "record": record, "total": total, "kind": kid, "rows": rows, "base": base, "mult": mult, "dead": dead, "bounty": bounty, "drop": drop, "raid": raid, "name": name}));
         self.note("walk", ev);
         if let Some(d) = drop {
             self.gain(Card { id: d, lv: 1 });
@@ -3834,17 +3844,18 @@ impl Game {
     }
 
     /// 天亮排好今天的小队：几支、每队几人、什么人，都按这一局的种子定（摆放和传闻不改来谁）。
-    fn plan_day(&mut self) {
+    fn planned_squads(&self, day: u32) -> Vec<Squad> {
         let c = content();
         let t = &c.town;
-        let n = (t.squads.0 + (self.day.saturating_sub(1) / t.squads.1.max(1)) as usize)
+        let n = (t.squads.0 + (day.saturating_sub(1) / t.squads.1.max(1)) as usize)
             .min(t.squads.2.max(t.squads.0));
-        let mut rng = self.stream(4, self.day as u64);
+        let mut rng = self.stream(4, day as u64);
+        let tiers = &c.tiers[..=self.tier_for_day(day)];
         let w: Vec<i32> = c
             .kinds
             .iter()
             .map(|k| {
-                if k.foe.is_none() && self.open(&k.id) {
+                if k.foe.is_none() && tiers.iter().any(|t| t.kinds.contains(&k.id)) {
                     k.base.max(1)
                 } else {
                     0
@@ -3866,7 +3877,7 @@ impl Game {
                 ..Default::default()
             });
         }
-        let (rn, _) = Self::raid_strength(self.day, self.wave_no + 1);
+        let (rn, _) = Self::raid_strength(day, self.wave_no + 1);
         let kinds = (0..rn)
             .map(|_| rng.pick_weighted(&w).unwrap_or(0))
             .collect();
@@ -3875,7 +3886,7 @@ impl Game {
             raid: true,
             ..Default::default()
         });
-        self.squads = v;
+        v
     }
 
     /// 放一支小队进门；目标按领头的听到的传闻和全队想要的定。
@@ -3950,6 +3961,34 @@ impl Game {
                 .any(|a| a.squad == Some(s as u32) && !a.gone)
             {
                 self.squads[s].state = 2;
+            }
+        }
+    }
+
+    /// 主动快进。只推进正式时钟，保留停下的这一拍供界面播放。
+    fn advance_to_event(&mut self) -> Result<(), String> {
+        if self.phase == Phase::Night || self.over.is_some() || !self.offer.is_empty() {
+            return Err("bad".into());
+        }
+        let phase = self.phase;
+        let seen = self.seen.len();
+        let best = self.best;
+        loop {
+            self.fx.clear();
+            self.beat();
+            if self.phase != phase || self.over.is_some() || !self.offer.is_empty() {
+                return Ok(());
+            }
+            if let Some(row) = self.seen[seen..].iter().find(|id| {
+                self.fx
+                    .iter()
+                    .any(|event| event["row"].as_str() == Some(id.as_str()))
+            }) {
+                self.fx.push(json!({"discovery": row}));
+                return Ok(());
+            }
+            if self.best > best {
+                return Ok(());
             }
         }
     }
@@ -4171,7 +4210,7 @@ impl Game {
         self.climb();
         self.note(
             "night",
-            json!({"day": self.day, "earned": self.rates.last()}),
+            json!({"day": self.day, "earned": self.rates.last(), "estimate": self.dawn_estimate}),
         );
         self.fx.push(json!({"night": self.day}));
         if self.losses >= c.town.lives {
@@ -4181,7 +4220,6 @@ impl Game {
 
     /// 天亮：开始下一天。讨伐日一开门讨伐队就进来。
     pub fn dawn(&mut self) -> Result<(), String> {
-        let _c = content();
         if self.phase != Phase::Night || self.over.is_some() {
             return Err("bad".into());
         }
@@ -4194,11 +4232,12 @@ impl Game {
         self.rumors = 0;
         self.deals = (0, 0, 0);
         self.day_w = std::mem::take(&mut self.next_w);
-        self.plan_day();
+        self.climb();
+        self.squads = self.planned_squads(self.day);
+        self.roster = self.squads.last().unwrap().kinds.clone();
         // 讨伐的目标天亮按夜里摆好的局面定，白天不再变。
         let attr = self.next_hot.or_else(|| self.card_attr());
-        self.raid_lock = (self.day >= _c.town.counter_from).then(|| (attr, self.raid_target(attr)));
-        self.climb();
+        self.raid_lock = self.wave_target(self.day).map(|target| (attr, target));
         self.day_names.clear();
         // 夜里过去，宝箱补满，小怪爬起来。
         for r in 0..self.rooms.len() {
@@ -4249,6 +4288,17 @@ impl Game {
             p *= b;
         }
         p.min(1e9) as i64
+    }
+
+    fn wave_target(&self, day: u32) -> Option<usize> {
+        if let Some(raid) = &self.raid {
+            return (raid.target != usize::MAX).then_some(raid.target);
+        }
+        (day >= content().town.counter_from).then(|| self.lord_room())
+    }
+
+    fn loss_counts(day: u32) -> bool {
+        day > content().town.grace_days
     }
 
     /// 下一次（或正在打的这一次）讨伐几个人。
@@ -4353,20 +4403,14 @@ impl Game {
             self.raid = None;
             let wave = self.wave_no;
             if raid.reached {
-                // 没扛住：没有赏金；小队带着钱（不是结伴来逛）时记一次。
-                // 前几天失守不算次数，扣掉当天一半收益（设计者 12-09）；之后算次数。
-                // 不再扣当天收成（fable 摆放评审：失守的代价留在讨伐自己身上）。
-                let fine = 0;
-                if self.day > t.grace_days {
+                let counted = Self::loss_counts(self.day);
+                if counted {
                     self.losses += 1;
                 }
-                self.note(
-                    "wave_lost",
-                    json!({"wave": wave, "attr": raid.attr.map(|a| c.name(a)), "fine": fine}),
-                );
-                self.fx.push(
-                    json!({"wave": wave, "held": false, "attr": raid.attr.map(|a| c.name(a)), "fine": fine}),
-                );
+                let result =
+                    json!({"wave": wave, "held": false, "counted": counted, "losses": self.losses});
+                self.note("wave_lost", result.clone());
+                self.fx.push(result);
             } else {
                 self.held += 1;
                 let bounty = raid.earned * (t.bounty_x - 1);
@@ -4394,6 +4438,7 @@ impl Game {
                 self.fx
                     .push(json!({"wave": wave, "held": true, "bounty": bounty, "drop": drop}));
                 if Self::big_raid(self.day) {
+                    self.held_big_raid |= raid.target != usize::MAX;
                     self.boss_due += 1;
                     self.open_bosses();
                 }
@@ -4403,38 +4448,25 @@ impl Game {
 
     fn start_raid(&mut self) {
         let c = content();
-        let t = &c.town;
         self.wave_no += 1;
-        // 前几波是结伴来的平常人，没有目标，自己逛。
-        // 没带钱的讨伐都算结伴来逛：没有目标，不会没扛住。
-        let friendly = self.day < t.counter_from;
-        let (attr, target) = if friendly {
-            (None, usize::MAX)
-        } else {
-            self.raid_lock
-                .take()
-                .unwrap_or_else(|| (self.main_attr(), self.raid_target(self.main_attr())))
-        };
-        let _ = target;
-        let deep = self.lord_room();
+        let target = self.wave_target(self.day);
+        let attr = self.raid_lock.take().and_then(|(attr, _)| attr);
         self.raid = Some(Raid {
             attr,
-            target: if friendly { usize::MAX } else { deep },
+            target: target.unwrap_or(usize::MAX),
             reached: false,
             earned: 0,
-            sweep: !friendly,
+            sweep: target.is_some(),
         });
         if !self.squads.last().is_some_and(|s| s.raid) {
-            self.plan_day();
+            self.squads = self.planned_squads(self.day);
         }
         let k = self.squads.len() - 1;
         let roster = self.squads[k].kinds.clone();
         self.send_squad(k);
-        let target = self.raid.as_ref().map_or(usize::MAX, |r| r.target);
         let names: Vec<&str> = roster.iter().map(|&k| c.kinds[k].id.as_str()).collect();
-        let tv = (target != usize::MAX).then_some(target);
-        self.note("wave", json!({"wave": self.wave_no, "roster": names, "target": tv.map(|r| self.rooms[r].no), "attr": attr.map(|a| c.name(a))}));
-        self.fx.push(json!({"wave": self.wave_no, "start": true, "roster": names, "target": tv, "attr": attr.map(|a| c.name(a))}));
+        self.note("wave", json!({"wave": self.wave_no, "roster": names, "target": target.map(|r| self.rooms[r].no), "friendly": target.is_none()}));
+        self.fx.push(json!({"wave": self.wave_no, "start": true, "roster": names, "target": target, "friendly": target.is_none()}));
     }
 
     /// 下一波（还没来）按哪个属性找房；结伴的波没有。
@@ -4466,16 +4498,20 @@ impl Game {
         m.infamy += infamy;
         m.best_days = m.best_days.max(self.day);
         let mut unlocked = Vec::new();
-        for id in &c.meta.cards {
+        for card in &c.meta.cards {
             if unlocked.len() >= c.meta.cards_per_run {
                 break;
             }
-            if !m.cards.contains(id) {
-                m.cards.push(id.clone());
-                unlocked.push(id.clone());
+            let qualified = match &card.requires {
+                UnlockRequirement::Reaction(row) => self.seen.contains(row),
+                UnlockRequirement::HoldBigRaid => self.held_big_raid,
+            };
+            if qualified && !m.cards.contains(&card.id) {
+                m.cards.push(card.id.clone());
+                unlocked.push(card.id.clone());
             }
         }
-        let v = json!({"waves": self.wave_no, "held": self.held, "days": self.day, "losses": self.losses, "seen": seen, "best": self.best, "earned": self.earned,
+        let v = json!({"seed": self.seed.to_string(), "waves": self.wave_no, "held": self.held, "days": self.day, "losses": self.losses, "seen": seen, "best": self.best, "earned": self.earned,
             "infamy": infamy, "beats": self.beats, "unlocked": unlocked, "meta": self.meta.shop(), "save": self.meta.clone()});
         self.note("retire", v.clone());
         self.fx.push(json!({"over": v.clone()}));
@@ -5504,6 +5540,11 @@ fn squads_json(g: &Game, ends: Option<&BTreeMap<u32, (i64, &'static str)>>) -> V
 }
 
 pub fn view(g: &Game) -> Value {
+    render_view(g, None)
+}
+
+// 快进的连续 step 只补已挖房间和新增日志。所有玩家操作仍返回完整局面。
+fn render_view(g: &Game, since_beat: Option<u64>) -> Value {
     let c = content();
     let tn = |t: u8| c.name(t).to_string();
     let tl = |m: u64| {
@@ -5515,6 +5556,9 @@ pub fn view(g: &Game) -> Value {
     let rooms: Vec<Value> = (0..g.rooms.len())
         .map(|r| {
             let room = &g.rooms[r];
+            if since_beat.is_some() && !room.dug {
+                return Value::Null;
+            }
             let raw = g.room_raw(r, 0);
             json!({
                 "no": room.no, "x": c.lot_xy(r).0, "y": c.lot_xy(r).1, "zone": c.zone(r),
@@ -5532,7 +5576,7 @@ pub fn view(g: &Game) -> Value {
                     let m = room.mobs.iter().find(|m| m.0 == f);
                     json!({"hp": hp, "dmg": m.map_or(0, |m| m.1), "down": m.filter(|m| m.2 > g.beats).map(|m| m.2 - g.beats)})
                 })).collect::<Vec<_>>(),
-                "boss": room.boss.as_ref().map(|b| json!({"id": c.bosses[b.def].id, "lv": b.lv, "hp": b.hp(), "dmg": b.dmg, "down": b.down, "quiet": b.quiet,
+                "boss": room.boss.as_ref().map(|b| json!({"id": c.bosses[b.def].id, "lv": b.lv, "hp": if b.down { 0 } else { (b.hp() - b.dmg).max(0) }, "max_hp": b.hp(), "dmg": b.dmg, "down": b.down, "quiet": b.quiet,
                     "tell": b.tell.map(|(x, y)| [tn(x), tn(y)]), "range": g.boss_range(r, b.def), "cost": g.boss_cost(r, b.def), "attrs": tl(c.bosses[b.def].tags)})),
                 "rite": {"on": tl(room.rite_on), "off": tl(room.rite_off)},
                 "feed_cost": g.feed_cost(r),
@@ -5559,8 +5603,27 @@ pub fn view(g: &Game) -> Value {
             })
         })
         .collect();
-    let w = g.weights();
-    let wsum: i32 = w.iter().sum::<i32>().max(1);
+    let day = g.next_raid_day().unwrap_or(g.day);
+    let planned;
+    let squads = if g.phase == Phase::Night {
+        planned = g.planned_squads(day);
+        &planned
+    } else {
+        &g.squads
+    };
+    let kinds = |s: &Squad| {
+        s.kinds
+            .iter()
+            .map(|&k| c.kinds[k].id.as_str())
+            .collect::<Vec<_>>()
+    };
+    let roster = squads
+        .iter()
+        .find(|s| s.raid)
+        .map(kinds)
+        .unwrap_or_default();
+    let target = g.wave_target(day);
+
     let open = g.open_attrs();
     let codex: Vec<Value> = c
         .rows
@@ -5645,13 +5708,11 @@ pub fn view(g: &Game) -> Value {
         "wave": {
             "no": g.wave_no, "lives": c.town.lives, "losses": g.losses, "next_day": g.next_raid_day(),
             "active": g.raid.is_some(),
-            "roster": g.roster.iter().map(|&k| c.kinds[k].id.clone()).collect::<Vec<_>>(),
-            "attr": g.raid.as_ref().map_or_else(|| g.next_attr(), |r| r.attr).map(tn),
-            "target": g.raid.as_ref().map_or_else(|| g.next_attr().map(|a| g.raid_target(Some(a))), |r| (r.target != usize::MAX).then_some(r.target)),
-            "friendly": g.raid.as_ref().map_or(g.wave_no + 1 < c.town.counter_from, |r| r.target == usize::MAX),
+            "roster": roster, "target": target, "friendly": target.is_none(),
+            "loss_counts": Game::loss_counts(day),
             "reached": g.raid.as_ref().is_some_and(|r| r.reached),
             "held": g.held, "fail_left": g.fail_until.saturating_sub(g.beats),
-            "size": g.party_size(),
+            "size": roster.len(),
             "big": Game::big_raid(g.next_raid_day().unwrap_or(g.day)), "every": c.town.raid_every,
             "kit": Game::raid_kit(g.next_raid_day().unwrap_or(g.day)),
         },
@@ -5659,14 +5720,15 @@ pub fn view(g: &Game) -> Value {
         "squads": squads_json(g, None),
         "lord": g.lord_room(),
         "can_retire": g.phase == Phase::Night && g.over.is_none() && g.day > 0,
-        "day": {"no": g.day, "len": c.town.day_len,
-            "phase": match g.phase { Phase::Day => "day", Phase::Dusk => "dusk", Phase::Night => "night" },
-            "left": c.town.day_len.saturating_sub(g.day_beat)},
+        "next_squad": squads.iter().find(|s| s.state == 0).map(|s| json!({"raid": s.raid, "kinds": kinds(s)})),
+        "day": {"no": g.day,
+            "squads_in": g.squads.iter().filter(|s| !s.raid && s.state != 0).count(),
+            "squads_total": g.squads.iter().filter(|s| !s.raid).count(),
+            "phase": match g.phase { Phase::Day => "day", Phase::Dusk => "dusk", Phase::Night => "night" }},
         "rumor_cost": g.rumor_cost(),
         "rite_cost": g.rite_cost(), "reroll_cost": g.reroll_cost(), "slot_cost": g.slot_cost(), "offer_pack": g.offer_pack.map(|p| c.packs[p].id.clone()),
         "meta": g.meta.shop(),
         "expand_cost": g.expand_cost(), "expand_max": c.expand_max, "arrive_every": g.arrive_every(),
-        "odds": c.kinds.iter().zip(&w).filter(|(k, _)| k.foe.is_none() && g.open(&k.id)).map(|(k, &x)| json!({"kind": k.id, "pct": x * 100 / wsum})).collect::<Vec<_>>(),
         "hand": g.hand.iter().map(card).collect::<Vec<_>>(),
         "offer": g.offer.iter().map(card).collect::<Vec<_>>(),
         "pack_cost": g.pack_cost(), "tier": g.tier, "tiers": c.tiers.len(), "next": next, "packs_bought": g.packs,
@@ -5675,7 +5737,7 @@ pub fn view(g: &Game) -> Value {
         "deaths": g.deaths,
         "kinds": c.kinds.iter().map(|k| json!({"id": k.id, "open": g.open(&k.id), "foe": k.foe.as_ref().map(|f| f.bounty), "tags": tl(k.tags)})).collect::<Vec<_>>(),
         "codex": codex,
-        "log": g.log.iter().rev().take(80).collect::<Vec<_>>(),
+        "log": g.log.iter().rev().take_while(|entry| since_beat.is_none_or(|b| entry.at > b)).take(80).collect::<Vec<_>>(),
         "fx": g.fx,
     })
 }
@@ -5690,6 +5752,15 @@ thread_local! {
     static INP: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
 }
 
+// 浏览器以字符串传递整份存档，避免 JS Number 舍入随机状态、标签位和种子。
+fn read_snapshot(state: &Value) -> Result<Game, String> {
+    match state {
+        Value::String(raw) => serde_json::from_str(raw),
+        value => serde_json::from_value(value.clone()),
+    }
+    .map_err(|e| e.to_string())
+}
+
 pub fn command(v: &Value) -> Value {
     let op = v["op"].as_str().unwrap_or("");
     let u = |k: &str| v[k].as_u64().unwrap_or(u64::MAX) as usize;
@@ -5698,7 +5769,11 @@ pub fn command(v: &Value) -> Value {
         let r: Result<Value, String> = (|| {
             match op {
                 "new" => {
-                    let mut g = Game::new(v["seed"].as_u64().unwrap_or(1));
+                    let seed = match v["seed"].as_str() {
+                        Some(s) => s.parse::<u64>().map_err(|_| "bad seed")?,
+                        None => v["seed"].as_u64().unwrap_or(1),
+                    };
+                    let mut g = Game::new(seed);
                     if let Ok(m) = serde_json::from_value::<Meta>(v["meta"].clone()) {
                         g.meta = m;
                     }
@@ -5713,9 +5788,17 @@ pub fn command(v: &Value) -> Value {
                     return Ok(json!({"meta": m.shop(), "save": m}));
                 }
                 "load" => {
-                    let g: Game =
-                        serde_json::from_value(v["state"].clone()).map_err(|e| e.to_string())?;
+                    let mut g = read_snapshot(&v["state"])?;
+                    if let Some(over) = &mut g.over {
+                        over["seed"] = json!(g.seed.to_string());
+                    }
                     *cell = Some(g);
+                }
+                "save_json" => {
+                    let g = cell.as_ref().ok_or("no game")?;
+                    return serde_json::to_string(g)
+                        .map(Value::String)
+                        .map_err(|e| e.to_string());
                 }
                 "save" => {
                     let g = cell.as_ref().ok_or("no game")?;
@@ -5724,6 +5807,12 @@ pub fn command(v: &Value) -> Value {
                 "gain" => {
                     // 选中一张手牌：摆进每间房，明天收成各变多少、讨伐守不守得住。
                     let g = cell.as_ref().ok_or("no game")?;
+                    return Ok(json!(g.gain_map(u("hand"))));
+                }
+                "gain_snapshot" => {
+                    // 预演线程拥有独立的 WASM 实例，存档不含派生出来的首领覆盖表。
+                    let mut g: Game = read_snapshot(&v["state"])?;
+                    g.recover();
                     return Ok(json!(g.gain_map(u("hand"))));
                 }
                 "preview" => {
@@ -5736,12 +5825,19 @@ pub fn command(v: &Value) -> Value {
                 _ => {}
             }
             let g = cell.as_mut().ok_or("no game")?;
+            let compact = op == "step" && v["compact"] == true;
+            let since_beat = compact.then_some(g.beats);
             g.fx.clear();
             match op {
                 "new" | "load" | "view" => {}
                 "step" => {
+                    let phase = g.phase;
                     for _ in 0..v["n"].as_u64().unwrap_or(1).min(100000) {
                         g.beat();
+                        if compact && (g.phase != phase || !g.offer.is_empty() || g.over.is_some())
+                        {
+                            break;
+                        }
                     }
                 }
                 "pack" => g.buy_pack(v["pack"].as_u64().unwrap_or(0) as usize)?,
@@ -5754,7 +5850,11 @@ pub fn command(v: &Value) -> Value {
                 "swap_room" => g.swap_room(u("a"), u("b"))?,
                 "swap_edge" => g.swap_edge((u("a"), u("b")), (u("c"), u("d")))?,
                 "move" => g.move_card(u("from"), u("fslot"), u("to"), u("tslot"))?,
-                "dawn" => g.dawn()?,
+                "dawn" => {
+                    g.dawn()?;
+                    g.dawn_estimate = FORECAST.with(|fc| fc.borrow()["earned"].as_i64());
+                }
+                "next_event" => g.advance_to_event()?,
                 "expand" => g.expand(u("room"))?,
                 "rank" => g.rank_up(u("pack"))?,
                 "reroll" => g.reroll()?,
@@ -5823,7 +5923,7 @@ pub fn command(v: &Value) -> Value {
                 x => return Err(format!("unknown op {x}")),
             }
             g.recover();
-            let mut out = view(g);
+            let mut out = render_view(g, since_beat);
             // 夜里每个命令后重算明天；白天玩家动手（不是走拍、不是看）后从当时重算今天剩下的；入夜时换成明天的。
             let fc = FORECAST.with(|f| {
                 let mut f = f.borrow_mut();
@@ -5833,12 +5933,18 @@ pub fn command(v: &Value) -> Value {
                     || f["day"] != json!(g.day + u32::from(night));
                 if g.over.is_some() {
                     *f = Value::Null;
-                } else if stale || !matches!(op, "view" | "step") {
+                } else if stale || !matches!(op, "view" | "step" | "next_event") {
                     *f = g.forecast();
                 }
-                f.clone()
+                if compact && !stale && g.over.is_none() {
+                    None
+                } else {
+                    Some(f.clone())
+                }
             });
-            out["forecast"] = fc;
+            if let Some(fc) = fc {
+                out["forecast"] = fc;
+            }
             Ok(out)
         })();
         match r {
@@ -5909,6 +6015,26 @@ mod monster_tests {
             .iter()
             .map(|&r| content().rows[r].id.as_str())
             .collect()
+    }
+
+    #[test]
+    fn skipping_keeps_the_same_day_and_stops_at_discoveries() {
+        let (mut skip, _) = setup(&["chest", "spikes"]);
+        skip.dawn().unwrap();
+        let mut manual = skip.clone();
+        skip.advance_to_event().unwrap();
+        assert!(skip.fx.iter().any(|f| f.get("discovery").is_some()));
+        while skip.phase != Phase::Night {
+            skip.advance_to_event().unwrap();
+        }
+        for _ in manual.beats..skip.beats {
+            manual.beat();
+        }
+        assert_eq!(
+            serde_json::to_value(skip.clone()).unwrap(),
+            serde_json::to_value(manual).unwrap()
+        );
+        assert!(skip.advance_to_event().is_err());
     }
 
     #[test]
@@ -6038,6 +6164,159 @@ mod monster_tests {
             .map(|&d| content().bosses[d].id.as_str())
             .collect();
         assert_eq!(pool, vec!["shade", "manticore", "doppel", "succubus"]);
+    }
+
+    #[test]
+    fn squad_preview_matches_arrivals_and_raid_result() {
+        let c = content();
+        // Check a friendly party, an exempt loss and the first counted loss.
+        for day in [1, c.town.counter_from, c.town.grace_days + 1] {
+            let mut g = Game::new(17);
+            g.day = day - 1;
+            g.wave_no = day - 1;
+            g.tier = c.tiers.len() - 1;
+            let other = c.near(c.entry_lot())[0];
+            g.rooms[other].dug = true;
+            g.rooms[other].no = 2;
+            g.place_lord(other).unwrap();
+
+            let before = view(&g);
+            let forecast = g.forecast();
+            let wave = &before["wave"];
+            let friendly = day < c.town.counter_from;
+            assert_eq!(wave["friendly"], friendly);
+            assert_eq!(wave["target"], json!((!friendly).then_some(other)));
+            assert_eq!(forecast["raid"]["target"], wave["target"]);
+            assert_eq!(forecast["raid"]["friendly"], wave["friendly"]);
+            let projected = forecast["squads"].as_array().unwrap();
+            assert_eq!(wave["roster"], projected.last().unwrap()["kinds"]);
+            assert_eq!(before["next_squad"]["kinds"], projected[0]["kinds"]);
+
+            g.dawn().unwrap();
+            assert_eq!(view(&g)["day"]["squads_in"], 0);
+            g.beat();
+            let after_entry = view(&g);
+            assert_eq!(after_entry["day"]["squads_in"], 1);
+            assert_eq!(after_entry["next_squad"]["kinds"], projected[1]["kinds"]);
+            for _ in 0..(c.town.day_len * 4 + c.town.dusk_max + 10) {
+                if g.phase == Phase::Night {
+                    break;
+                }
+                g.beat();
+            }
+            assert_eq!(g.phase, Phase::Night);
+            let start = g.fx.iter().find(|f| f["start"] == true).unwrap();
+            assert_eq!(start["roster"], wave["roster"]);
+            assert_eq!(start["target"], wave["target"]);
+            assert_eq!(start["friendly"], wave["friendly"]);
+            let result = g.fx.iter().find(|f| f.get("held").is_some()).unwrap();
+            assert_eq!(result["held"], forecast["raid"]["held"]);
+            assert_eq!(result["held"], friendly);
+            if !friendly {
+                assert_eq!(result["counted"], day > c.town.grace_days);
+                assert_eq!(result["counted"], forecast["raid"]["counted"]);
+                assert_eq!(result["losses"], g.losses);
+            }
+        }
+    }
+
+    #[test]
+    fn repeated_empty_first_days_do_not_unlock_cards() {
+        let mut meta = Meta::default();
+        for seed in 1..=4 {
+            let mut g = Game::new(seed);
+            g.meta = meta;
+            g.dawn().unwrap();
+            while g.phase != Phase::Night {
+                g.beat();
+            }
+            g.retire().unwrap();
+            meta = g.meta;
+        }
+        assert!(meta.cards.is_empty());
+
+        let mut g = Game::new(2);
+        // Previously earned cards remain available even when this run has no qualifying reaction.
+        g.meta.cards.push("chapel".to_string());
+        g.seen = vec!["take".to_string(), "drop".to_string(), "ignite".to_string()];
+        g.retire_now();
+        assert_eq!(
+            g.over.as_ref().unwrap()["unlocked"],
+            json!(["shroom", "web"])
+        );
+        assert!(g.meta.cards.iter().any(|id| id == "chapel"));
+        assert!(!g.card_unlocked("bounty"));
+
+        let mut g = Game::new(2);
+        g.day = content().town.raid_every;
+        g.raid = Some(Raid {
+            attr: None,
+            target: g.lord_room(),
+            reached: false,
+            earned: 0,
+            sweep: true,
+        });
+        g.waves();
+        g.retire_now();
+        assert_eq!(g.over.as_ref().unwrap()["unlocked"], json!(["bounty"]));
+    }
+
+    #[test]
+    fn newly_unlocked_visitors_join_the_projected_day() {
+        let c = content();
+        let tier = c
+            .tiers
+            .iter()
+            .enumerate()
+            .skip(1)
+            .find(|(_, t)| !t.kinds.is_empty())
+            .unwrap()
+            .0;
+        let mut g = Game::new(2);
+        g.day = tier as u32;
+        g.tier = tier - 1;
+        let predicted = g.forecast();
+        g.dawn().unwrap();
+        assert_eq!(g.tier, tier);
+        let actual = squads_json(&g, None);
+        for (plan, arrived) in predicted["squads"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .zip(actual.as_array().unwrap())
+        {
+            assert_eq!(plan["kinds"], arrived["kinds"]);
+        }
+        assert!(g
+            .squads
+            .iter()
+            .flat_map(|s| &s.kinds)
+            .any(|&k| c.tiers[tier].kinds.contains(&c.kinds[k].id)));
+    }
+
+    #[test]
+    fn boss_view_shows_remaining_life_and_revives_at_dawn() {
+        let (mut g, room) = setup(&[]);
+        g.rooms[room].boss = Some(BossAt {
+            def: boss("manticore"),
+            lv: 2,
+            dmg: 1,
+            down: false,
+            quiet: false,
+            tell: None,
+        });
+        let live = view(&g)["rooms"][room]["boss"].clone();
+        assert_eq!(live["down"], false);
+        assert_eq!(
+            live["hp"].as_i64().unwrap(),
+            live["max_hp"].as_i64().unwrap() - 1
+        );
+        g.rooms[room].boss.as_mut().unwrap().down = true;
+        assert_eq!(view(&g)["rooms"][room]["boss"]["hp"], 0);
+        g.dawn().unwrap();
+        let revived = view(&g)["rooms"][room]["boss"].clone();
+        assert_eq!(revived["down"], false);
+        assert_eq!(revived["hp"], revived["max_hp"]);
     }
 
     #[test]

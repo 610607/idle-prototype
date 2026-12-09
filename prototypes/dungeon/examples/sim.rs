@@ -84,7 +84,7 @@ fn main() {
         if let Ok(only) = std::env::var("META_ONLY") {
             g.meta.owned.retain(|x| only.split(',').any(|o| o == x));
         }
-        g.meta.cards = c.meta.cards.clone();
+        g.meta.cards = c.meta.cards.iter().map(|card| card.id.clone()).collect();
     }
     let beats_per_min = 150;
     let mut seen_cards: Vec<String> = Vec::new();

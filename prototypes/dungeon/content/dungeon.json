@@ -1507,12 +1507,12 @@
    ]
   ],
   "cards": [
-   "shroom",
-   "web",
-   "sewer",
-   "gas",
-   "chapel",
-   "bounty"
+   { "id": "shroom", "requires": { "reaction": "take" } },
+   { "id": "web", "requires": { "reaction": "drop" } },
+   { "id": "sewer", "requires": { "reaction": "bloodbath" } },
+   { "id": "gas", "requires": { "reaction": "ignite" } },
+   { "id": "chapel", "requires": { "reaction": "scare" } },
+   { "id": "bounty", "requires": "hold_big_raid" }
   ],
   "cards_per_run": 2,
   "start_packs": [
