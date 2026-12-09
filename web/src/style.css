@@ -2215,9 +2215,6 @@ button.sk-slot { cursor: pointer; }
 .sk-name.on { fill: var(--hazard-lit); }
 .sk-gate-name { font: 700 10px var(--font-ui, sans-serif); fill: var(--hazard-lit); text-anchor: middle; paint-order: stroke; stroke: var(--hard); stroke-width: 2.5px; }
 .sk-gate-arrow { fill: var(--hazard-lit); stroke: var(--hard); stroke-width: 1.5px; paint-order: stroke; }
-.sk-gate-bob { animation: sk-gate-bob 1.2s ease-in-out infinite; }
-@keyframes sk-gate-bob { 0%, 100% { transform: none; } 50% { transform: translateY(-3px); } }
-@media (prefers-reduced-motion: reduce) { .sk-gate-bob { animation: none; } }
 .sk-foot { fill: #2a1414; opacity: 0.5; mix-blend-mode: multiply; }
 .sk-piece { pointer-events: none; }
 /* 从棋子上往上飘的字：得到、失去标签，掉血 */
@@ -2349,16 +2346,4 @@ button.sk-member:hover { background: var(--panel-2); }
 .sk-town > .board-scroll { background: var(--town-void); }
 .sk-xfade { animation: sk-xfade 2s linear both; }
 @keyframes sk-xfade { from { opacity: 0; } to { opacity: 1; } }
-/* 小镇动效（美术 #532）：两帧来回换、炉子冒烟四帧、人站着起伏一像素 */
-.sk-f1 { animation: sk-f1 1s step-end infinite; }
-.sk-f2 { animation: sk-f2 1s step-end infinite; }
-@keyframes sk-f1 { 0% { opacity: 1; } 50% { opacity: 0; } }
-@keyframes sk-f2 { 0% { opacity: 0; } 50% { opacity: 1; } }
-.sk-smoke image { opacity: 0; animation: sk-smoke 1s step-end infinite; }
-@keyframes sk-smoke { 0% { opacity: 1; } 25% { opacity: 0; } }
-.sk-bob { animation: sk-bob 1.6s step-end infinite; }
-@keyframes sk-bob { 0% { transform: none; } 50% { transform: translateY(-1px); } }
-@media (prefers-reduced-motion: reduce) {
-  .sk-f1, .sk-f2, .sk-smoke image, .sk-bob { animation: none; }
-  .sk-f2, .sk-smoke image + image { opacity: 0; }
-}
+/* 小镇动效（美术 #532）：两帧来回换、炉子冒烟、人站着起伏一像素、入口标记跳；都由 townLayers 的钟（#577）按 data-a 换，样式表在 AnimStyle */

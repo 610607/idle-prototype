@@ -14,7 +14,7 @@ import { Diamond, EnemyPiece, Px } from './IsoPieces';
 import { clearRect, dev, fitZoom, stepZoom, useMapGestures, useMapPad, useMapZoom, zoomLevels } from './mapview';
 import { reducedMotion } from './Fx';
 import { emote } from './emotes';
-import { Floor, fringesAt, frontOf, ringDim, ringGone, ringOf, ringRoads, terrainProp, VoidDefs, TownGround, townItems, townLights, TownShadows, TownTop, TownFigure, townFigure, type Paint } from './townLayers';
+import { Floor, fringesAt, frontOf, ringDim, ringGone, ringOf, ringRoads, terrainProp, VoidDefs, AnimStyle, bobClass, useTownClock, TownGround, townItems, townLights, TownShadows, TownTop, TownFigure, townFigure, type Paint } from './townLayers';
 
 /** 白天和傍晚的图叠化多久（毫秒，美术 #530）。 */
 const DUSK_MS = 2000;
@@ -152,7 +152,7 @@ export function SkirmishBoard({
 
   const { zoom, setZoom, zoomRef, zoomTo } = useMapZoom(scrollRef, svgRef, undefined, false);
   const pad = useMapPad(scrollRef);
-  useMapGestures(scrollRef, zoomRef, zoomTo);
+  useMapGestures(scrollRef, zoomRef, zoomTo, svgRef);
   // 进来时：整张小地图放得下的最大整档，放在看得见的那块（顶上的条和底下的栏之间）中间。
   const want = useRef(0);
   useLayoutEffect(() => {
@@ -320,6 +320,7 @@ export function SkirmishBoard({
   const [sx, sy] = at !== null ? iso(at) : [0, 0];
   // 分层地图：小队站的那间房（没进门时是点中的人在的那间）前墙画矮的
   const layered = !!sk.floor;
+  useTownClock(svgRef, layered);
   const lowRoom = sk.room ? ((at !== null ? sk.room[at] : selected != null ? sk.room[selected] : 0) ?? 0) : 0;
   // 傍晚、夜里换傍晚的图、点灯（美术 #530）；换的时候新旧两遍叠 2 秒
   const dusk = layered && (sk.part_id === 'evening' || sk.part_id === 'night');
@@ -391,6 +392,7 @@ export function SkirmishBoard({
             aria-label={t('errands.map.board')}
           >
             {layered ? <VoidDefs /> : null}
+            {layered ? <AnimStyle /> : null}
             {old ? floors(old) : null}
             {layered ? <g className={old ? 'sk-xfade' : undefined}>{floors(paint)}</g> : null}
             {order.map((c) => {
@@ -466,7 +468,7 @@ export function SkirmishBoard({
                 <g key={'p' + k} className="sk-piece" style={{ transform: `translate(${cx}px, ${cy}px)`, transition: glide }}>
                   <g className={risen.has(k) ? 'sk-rise' : undefined}>
                     {/* 镇上的人站着时上下起伏一像素（美术 #532），各人错开 */}
-                    <g className={layered && !x.foe ? 'sk-bob' : undefined} style={layered && !x.foe ? { animationDelay: `-${(k * 377) % 1600}ms` } : undefined}>
+                    <g className={layered && !x.foe ? bobClass(k) : undefined}>
                       {layered && townFigure(x.who) ? (
                         <TownFigure id={townFigure(x.who)!} fallback={<EnemyPiece icon={foe.icon ?? ''} bust={enemyBust(foe.id)} cx={0} cy={0} />} />
                       ) : (

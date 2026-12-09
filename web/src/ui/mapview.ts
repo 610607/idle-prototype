@@ -147,7 +147,7 @@ export function useMapPad(scrollRef: RefObject<HTMLDivElement | null>) {
 /** Pinch with two fingers, ctrl+wheel (a trackpad pinch), and dragging with the mouse. A pinch
  *  or a wheel goes through any zoom and settles on the nearest whole one when it stops. Returns
  *  whether the last press was a drag (the click that ends a drag is not a tap on a tile). */
-export function useMapGestures(scrollRef: RefObject<HTMLDivElement | null>, zoomRef: RefObject<number>, zoomTo: (z: number, cx?: number, cy?: number, keep?: boolean) => void) {
+export function useMapGestures(scrollRef: RefObject<HTMLDivElement | null>, zoomRef: RefObject<number>, zoomTo: (z: number, cx?: number, cy?: number, keep?: boolean) => void, svgRef?: RefObject<SVGSVGElement | null>) {
   const dragged = useRef(false);
   // zoomTo changes every render; the listeners are set up once and call the newest one.
   const zoomToRef = useRef(zoomTo);
@@ -156,41 +156,65 @@ export function useMapGestures(scrollRef: RefObject<HTMLDivElement | null>, zoom
     const el = scrollRef.current;
     if (!el) return;
     const zoomTo = (z: number, cx?: number, cy?: number, keep?: boolean) => zoomToRef.current(z, cx, cy, keep);
-    let pinch: { d: number; z: number; x: number; y: number } | null = null;
+    let pinch: { d: number; z: number } | null = null;
     let settle = 0;
-    let wheelFrom: number | null = null;
+    // 手势进行中只给 svg 加一个 CSS 缩放（合成层上放大缩小，不重排不重画），松手或滚轮停了才换成
+    // 真的档位（#577）。缩放的原点是手势开始时手指（或指针）下的那一点，换档时它留在原处。
+    let preview: { z0: number; z: number; x: number; y: number } | null = null;
+    const previewTo = (z: number, x: number, y: number) => {
+      const svg = svgRef?.current;
+      const lv = zoomLevels();
+      if (!svg) return zoomTo(z, x, y, false);
+      if (!preview) {
+        const r = svg.getBoundingClientRect();
+        preview = { z0: zoomRef.current, z: zoomRef.current, x, y };
+        svg.style.transformOrigin = `${x - r.left}px ${y - r.top}px`;
+        svg.style.willChange = 'transform';
+      }
+      preview.z = Math.max(lv[0]!, Math.min(lv[lv.length - 1]!, z));
+      svg.style.transform = `scale(${preview.z / preview.z0})`;
+    };
+    const commit = (x?: number, y?: number) => {
+      const svg = svgRef?.current;
+      if (!preview || !svg) return zoomTo(settleZoom(zoomRef.current, pinchFrom ?? zoomRef.current), x, y);
+      const p = preview;
+      preview = null;
+      svg.style.transform = '';
+      svg.style.transformOrigin = '';
+      svg.style.willChange = '';
+      zoomTo(settleZoom(p.z, p.z0), p.x, p.y);
+    };
+    let pinchFrom: number | null = null;
     const settleAt = (x?: number, y?: number) => {
       window.clearTimeout(settle);
       settle = window.setTimeout(() => {
-        const from = wheelFrom ?? zoomRef.current;
-        wheelFrom = null;
-        zoomTo(settleZoom(zoomRef.current, from), x, y);
+        commit(x, y);
+        pinchFrom = null;
       }, 160);
     };
     const span = (e: TouchEvent) => Math.hypot(e.touches[0]!.clientX - e.touches[1]!.clientX, e.touches[0]!.clientY - e.touches[1]!.clientY);
     const onStart = (e: TouchEvent) => {
-      if (e.touches.length === 2) pinch = { d: span(e), z: zoomRef.current, x: 0, y: 0 };
+      if (e.touches.length === 2) pinch = { d: span(e), z: preview?.z ?? zoomRef.current };
     };
     const onMove = (e: TouchEvent) => {
       if (!pinch || e.touches.length !== 2) return;
       e.preventDefault();
       const [x, y] = [(e.touches[0]!.clientX + e.touches[1]!.clientX) / 2, (e.touches[0]!.clientY + e.touches[1]!.clientY) / 2];
-      pinch.x = x;
-      pinch.y = y;
-      zoomTo((pinch.z * span(e)) / Math.max(1, pinch.d), x, y, false);
+      pinchFrom ??= pinch.z;
+      previewTo((pinch.z * span(e)) / Math.max(1, pinch.d), x, y);
     };
     const onEnd = (e: TouchEvent) => {
       if (e.touches.length < 2 && pinch) {
-        const p = pinch;
         pinch = null;
-        zoomTo(settleZoom(zoomRef.current, p.z), p.x, p.y);
+        commit();
+        pinchFrom = null;
       }
     };
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
-      wheelFrom ??= zoomRef.current;
-      zoomTo(zoomRef.current * Math.exp(-e.deltaY / 300), e.clientX, e.clientY, false);
+      pinchFrom ??= zoomRef.current;
+      previewTo((preview?.z ?? zoomRef.current) * Math.exp(-e.deltaY / 300), e.clientX, e.clientY);
       settleAt(e.clientX, e.clientY);
     };
     let drag: { x: number; y: number; l: number; t: number; on: boolean } | null = null;

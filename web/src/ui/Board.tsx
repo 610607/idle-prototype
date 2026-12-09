@@ -340,7 +340,7 @@ export function Board() {
 
   const pad = useMapPad(scrollRef);
 
-  useMapGestures(scrollRef, zoomRef, zoomTo);
+  useMapGestures(scrollRef, zoomRef, zoomTo, svgRef);
 
   // The chosen tile stays in sight: when the bar or the sheet over the bottom of the map (or the
   // pills at the top) would cover it, the map slides just far enough to clear it.
