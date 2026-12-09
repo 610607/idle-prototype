@@ -1534,7 +1534,8 @@ pub struct ReactionDef {
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Occasion {
-    /// 同一个目标身上：战斗里，两个状态类标签挂在同一个单位身上。
+    /// 同一个目标身上：战斗里，两个状态类标签挂在同一个单位身上。行写 `"at": "landed"`（语法里的
+    /// `landed`：宾语这个标签挂到了主语身上，#560）；词典和界面上的 id 还是 `target`。
     Target,
     /// 同格：一座建筑和它脚下的地块。
     Tile,
@@ -1559,8 +1560,7 @@ pub enum Occasion {
 }
 
 impl Occasion {
-    /// 这个场合在语法（`claims.json`）里是哪个动词（#560）。旧家地图的场合（#453 在删）和战斗
-    /// （下一批换）还没有。
+    /// 这个场合在语法（`claims.json`）里是哪个动词（#560）。旧家地图的场合（#453 在删）还没有。
     pub fn pred(self) -> Option<vocab::Pred> {
         use vocab::Pred;
         match self {
@@ -1570,6 +1570,7 @@ impl Occasion {
             Occasion::Put => Some(Pred::Put),
             Occasion::Rest => Some(Pred::Rest),
             Occasion::Saw => Some(Pred::Saw),
+            Occasion::Target => Some(Pred::Landed),
             _ => None,
         }
     }
@@ -1598,7 +1599,9 @@ impl Occasion {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "at", rename_all = "snake_case")]
 pub enum ReactionRow {
-    /// 战斗里的一句：什么时候、条件（哪两个标签）、对谁、做什么、代价。
+    /// 战斗里的一句：什么时候、条件（哪两个标签）、对谁、做什么、代价。表里写 `"at": "landed"`
+    /// （旧写法 `target` 也认）。
+    #[serde(rename = "landed", alias = "target")]
     Target(Sentence),
     /// 这一边是建筑，那一边是脚下的地块。
     Tile(Touch),

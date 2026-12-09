@@ -50,7 +50,7 @@
 
 一个东西能不能放进某个位置，只有一个判断：`Cycle::fits`。它看容器的用途和这个实体的**定义**带不带对应的接口块（比如队列要“可出战、上场”，建筑槽要“可放置到建筑槽”）。放（`place`）和换位置（`swap`）都走它。所以一个同时声明可出战和可放置的定义，不用改任何规则就能进小队也能进建筑槽（`tests/probe.rs`）。
 
-**标签和反应表**（`tags.json`、`reactions.json`，设计见 [design-v2-one-vocabulary.md](design-v2-one-vocabulary.md)）。全游戏一套标签（`data::Tag` 是 `tags.json` 里的行号），每条带“族”：状态类（会叠层、会被反应用掉，战斗里挂在单位身上，按层数存在 `data::Stacks`）和归属类（出身，不会被用掉：建筑的类别 `FacilityDef::tags`，地块曾经的用途留在地块实体的 `tags` 上）。两个标签碰上会怎样只写在反应表里，每行一个场合：`target` 同一目标身上（战斗，句式，`mech/battle/listen.rs` 在标签落下时执行）、`tile` 同格、`adjacent` 相邻、`stacked` 叠到门槛（后三种是常驻的修正，`mech/reactions.rs` 读）。带 `dormant` 的行默认不开，固定地图在 `maps.json` 的 `reactions` 里点名打开。表里的数可以写成 `{"balance": "<名字>"}`，读表时换成 `balance.json` 里的数。
+**标签和反应表**（`tags.json`、`reactions.json`，设计见 [design-v2-one-vocabulary.md](design-v2-one-vocabulary.md)）。全游戏一套标签（`data::Tag` 是 `tags.json` 里的行号），每条带“族”：状态类（会叠层、会被反应用掉，战斗里挂在单位身上，按层数存在 `data::Stacks`）和归属类（出身，不会被用掉：建筑的类别 `FacilityDef::tags`，地块曾经的用途留在地块实体的 `tags` 上）。两个标签碰上会怎样只写在反应表里，每行一个场合：`landed` 同一目标身上（战斗，句式；旧写法 `target`，词典里的 id 仍是 `target`，`mech/battle/listen.rs` 在标签落下时执行）、`tile` 同格、`adjacent` 相邻、`stacked` 叠到门槛（后三种是常驻的修正，`mech/reactions.rs` 读）。带 `dormant` 的行默认不开，固定地图在 `maps.json` 的 `reactions` 里点名打开。表里的数可以写成 `{"balance": "<名字>"}`，读表时换成 `balance.json` 里的数。
 
 **句式**（`data::sentence`）。所有效果是同一种句子：**什么时候**（`when`）、**条件**（`if`，通用的条件式，见下）、**对谁**（`who`）、**做什么**（`do`，一串动词，见下）、**代价**（`cost`）。技能是一条句式加卡面信息；特质、装备、条令的 `effects` 是句式列表；反应表（`reactions.json`）每行写明场合（`at`）：战斗里的行（同一目标身上）是一条“这两个标签碰上时”的句式，城市里的行（同格、相邻）是“碰上了这一边得到什么”或“那一边给这一边几层”，见下面“标签和反应表”；设施守城时给的东西写在 `defence` 句式里（进战斗输入的 `scene`，像单位身上的句式一样听事件）；战术规则读进来是“指令”（条件 + 用哪个技能 + 打谁）。内容文件里直接这样写：
 
