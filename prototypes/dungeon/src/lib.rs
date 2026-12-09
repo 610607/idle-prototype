@@ -3624,6 +3624,12 @@ impl Game {
                     if row.at != At::Meet {
                         continue;
                     }
+                    // 讨伐队员之间不传恐惧（其余相遇照常）。
+                    if self.advs[a].raid
+                        && row.other_apply.is_some_and(|t| t == c.t_flee)
+                    {
+                        continue;
+                    }
                     let mb = self.adv_mask_at(b, r);
                     if self.row_ok(row, a, self.room_mask(r), r)
                         && mb & row.other == row.other
@@ -4355,7 +4361,7 @@ impl Game {
     pub fn raid_strength(d: u32, _w: u32) -> (usize, usize) {
         let t = &content().town;
         let big = usize::from(Self::big_raid(d));
-        let n = (t.party.0 + (d as usize).saturating_sub(1) / 2 + big).min(t.party.1);
+        let n = (t.party.0 + (d as usize).saturating_sub(1) / 3 + big).min(t.party.1);
         let k = if d < t.counter_from {
             0
         } else {
