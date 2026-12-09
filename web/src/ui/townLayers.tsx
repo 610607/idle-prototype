@@ -1,6 +1,6 @@
 // 分层地图（docs/map-layers.md，#534）：地板、格子边上的墙和门、物件、挂件、外圈，按格子从后往前排好。
 // 素材在 assets/town（catalog.json 记着尺寸和锚点）；小队站的那间房前边的墙换矮的那张。
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode, type RefObject } from 'react';
 import { useFigure } from '../art/figures';
 import { recipes } from '../art/data';
 import type { SkirmishView } from '../types';
@@ -35,17 +35,69 @@ function framesOf(id: string, dusk?: boolean): { f2: string; ms: number } | null
   const f2 = fr?.[1] && artAt(fr[1], dusk);
   return f2 && ms ? { f2, ms } : null;
 }
-/** 一张图（两帧的东西叠第二帧、按 CSS 来回换，`phase` 错开相位）。 */
+/**
+ * 小镇动效统一走一只钟（#577）：不再每张图各跑一个 CSS 动画（各自错开相位时整张 svg 几乎每帧都要重画，
+ * 手机上缩放、拖动都卡），而是每件东西按相位分进 PHASES 档，钟每 TICK_MS 走一格、看哪些档该换帧
+ * （换帧时刻都落在格上，火苗、烟按一格一帧），只改 svg 上一个 data-a 属性，样式表（AnimStyle）按属性里的词显隐。
+ * 一秒最多重画四次。
+ */
+const PHASES = 4;
+const TICK_MS = 250;
+const BOB_MS = 800;
+const GATE_MS = 600;
+const phaseOf = (phase: number) => Math.min(PHASES - 1, Math.floor(phase * PHASES));
+/** 这一刻该亮的词：两帧的第二帧 f<ms>-<档>、起伏 bob-<档>、入口标记 gate、烟第几帧 smoke-<k>。 */
+function animWords(t: number): string {
+  const out: string[] = [];
+  const msSet = new Set(Object.values(ANIM?.ms ?? {}));
+  for (const ms of msSet) for (let b = 0; b < PHASES; b++) if (Math.floor((t + (b * 2 * ms) / PHASES) / ms) % 2 === 1) out.push(`f${ms}-${b}`);
+  for (let b = 0; b < PHASES; b++) if (Math.floor((t + (b * 2 * BOB_MS) / PHASES) / BOB_MS) % 2 === 1) out.push(`bob-${b}`);
+  if (Math.floor(t / GATE_MS) % 2 === 1) out.push('gate');
+  const sm = ANIM?.smoke;
+  if (sm) out.push(`smoke-${Math.floor(t / sm.ms) % sm.frames.length}`);
+  return out.join(' ');
+}
+/** 钟：把 animWords 写到 el 的 data-a 上，变了才写。减少动效时停在第一帧。 */
+export function useTownClock(ref: RefObject<Element | null>, on: boolean) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !on) return;
+    const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const t0 = performance.now();
+    const tick = () => {
+      const w = still ? animWords(0).replace(/\b(f\d+|bob)-\d+\b|\bgate\b/g, '').trim() : animWords(Math.round((performance.now() - t0) / TICK_MS) * TICK_MS);
+      if (el.getAttribute('data-a') !== w) el.setAttribute('data-a', w);
+    };
+    tick();
+    if (still) return;
+    const id = window.setInterval(tick, TICK_MS);
+    return () => window.clearInterval(id);
+  }, [ref, on]);
+}
+/** 钟的样式表，放在棋盘 svg 里一次。 */
+export function AnimStyle() {
+  const rules: string[] = ['.sk-f2,.sk-smoke image{opacity:0}'];
+  for (const ms of new Set(Object.values(ANIM?.ms ?? {})))
+    for (let b = 0; b < PHASES; b++) rules.push(`[data-a~="f${ms}-${b}"] .sk-f1.q${ms}-${b}{opacity:0}`, `[data-a~="f${ms}-${b}"] .sk-f2.q${ms}-${b}{opacity:1}`);
+  for (let b = 0; b < PHASES; b++) rules.push(`[data-a~="bob-${b}"] .sk-bob.b${b}{transform:translateY(-1px)}`);
+  rules.push('[data-a~="gate"] .sk-gate-bob{transform:translateY(-3px)}');
+  (ANIM?.smoke?.frames ?? []).forEach((_, k) => rules.push(`[data-a~="smoke-${k}"] .sk-smoke image:nth-of-type(${k + 1}){opacity:1}`));
+  return <style>{rules.join('\n')}</style>;
+}
+/** 起伏那一层的类名：按人的下标分档。 */
+export const bobClass = (k: number) => `sk-bob b${(k * 3) % PHASES}`;
+
+/** 一张图（两帧的东西叠第二帧，按钟来回换，`phase` 错开相位）。 */
 function Frames({ id, x, y, w, h, dusk, phase, style }: { id: string; x: number; y: number; w: number; h: number; dusk?: boolean; phase: number; style?: React.CSSProperties }) {
   const url = artAt(id, dusk);
   if (!url) return null;
   const an = framesOf(id, dusk);
   if (!an) return <image href={url} x={x} y={y} width={w} height={h} style={style} />;
-  const anim = { animationDuration: `${an.ms * 2}ms`, animationDelay: `-${Math.round(phase * an.ms * 2)}ms` };
+  const q = `q${an.ms}-${phaseOf(phase)}`;
   return (
     <>
-      <image className="sk-f1" href={url} x={x} y={y} width={w} height={h} style={{ ...style, ...anim }} />
-      <image className="sk-f2" href={an.f2} x={x} y={y} width={w} height={h} style={{ ...style, ...anim }} />
+      <image className={'sk-f1 ' + q} href={url} x={x} y={y} width={w} height={h} style={style} />
+      <image className={'sk-f2 ' + q} href={an.f2} x={x} y={y} width={w} height={h} style={style} />
     </>
   );
 }
@@ -70,14 +122,13 @@ function Smoke({ id, cx, cy }: { id: string; cx: number; cy: number }) {
   const sm = ANIM?.smoke;
   const at = sm?.at[id];
   if (!sm || !at) return null;
-  const n = sm.frames.length;
   const [x, y] = [Math.round(cx + at[0]! - sm.anchor[0]!), Math.round(cy + at[1]! - sm.anchor[1]!)];
   return (
     <g className="sk-smoke" pointerEvents="none">
-      {sm.frames.map((f, k) => {
+      {sm.frames.map((f) => {
         const url = art(f);
         return url ? (
-          <image key={f} href={url} x={x} y={y} width={sm.size[0]} height={sm.size[1]} style={{ animationDuration: `${sm.ms * n}ms`, animationDelay: `-${((n - k) % n) * sm.ms}ms` }} />
+          <image key={f} href={url} x={x} y={y} width={sm.size[0]} height={sm.size[1]} />
         ) : null;
       })}
     </g>
