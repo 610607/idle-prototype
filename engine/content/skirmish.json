@@ -164,16 +164,16 @@
       "...................E............"
     ],
     "floor": {
-      "legend": {"g": "floor-grass", "c": "floor-cobble", "p": "floor-plank", "f": "floor-flag", "r": "floor-carpet", "d": "floor-dirt"},
+      "legend": {"g": "floor-grass", "c": "floor-cobble", "p": "floor-plank", "f": "floor-flag", "d": "floor-dirt"},
       "rows": [
         "gggggggggggggggggggggggggggggggg",
-        "gppppppppppppppppffffffffrrrrrrg",
-        "gppppppppppppppppffffffffrrrrrrg",
-        "gppppppppppppppppffffffffrrrrrrg",
-        "gppppppppppppppppffffffffrrrrrrg",
-        "gppppppppppppppppffffffffrrrrrrg",
-        "gppppppppppggcgggffffffffrrrrrrg",
-        "gppppppppppggcggggggcggggrrrrrrg",
+        "gppppppppppppppppffffffffffffffg",
+        "gppppppppppppppppffffffffffffffg",
+        "gppppppppppppppppffffffffffffffg",
+        "gppppppppppppppppffffffffffffffg",
+        "gppppppppppppppppffffffffffffffg",
+        "gppppppppppggcgggffffffffffffffg",
+        "gppppppppppggcggggggcggggffffffg",
         "cccccccccccccccccccccccccccccccc",
         "ggggggggggccccccccccccgggggggggg",
         "gpppppggggccccccccccccggggpppppg",
@@ -573,7 +573,7 @@
       {"id": "tree-2", "at": [24, 23]}
     ],
     "border": 4,
-    "overlays": [{"id": "rug-wine", "rect": [4, 4, 3, 2]}, {"id": "mat-door", "at": [5, 7]}, {"id": "rug-wine", "rect": [26, 3, 3, 2]}],
+    "overlays": [{"id": "rug-wine", "rect": [4, 4, 3, 2]}, {"id": "mat-door", "at": [5, 7]}, {"id": "rug-wine", "rect": [27, 2, 2, 6]}],
     "scatter": {"seed": 7, "auto": true},
     "places": [
       {"tag": "tavern", "at": [1, 1], "to": [10, 7]},
