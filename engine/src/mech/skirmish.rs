@@ -24,7 +24,7 @@ use crate::data::grammar::claim::Term;
 use crate::data::grammar::sides::Stance;
 use crate::data::hooks;
 use crate::data::skirmish::{
-    Act, Go, Ground, KitDef, KitUse, MetWho, Mod, Motive, SkirmishDef, TerrainDef,
+    Act, Gait, Ground, KitDef, KitUse, MetWho, Mod, Motive, SkirmishDef, TerrainDef,
 };
 use crate::data::vocab::{Pred, Role, Statement};
 use crate::data::Tag;
@@ -2169,21 +2169,21 @@ impl Ctx<'_> {
             return None;
         }
         match row.go {
-            Go::Decoy => (!self.decoys.is_empty()).then(|| self.decoys.clone()),
-            Go::Noise => sk.heard(k).map(|x| vec![x]),
-            Go::Look => look(self.map, sk, k),
-            Go::Follow => follow(self.map, sk, k),
-            Go::Seek => sought(self.map, sk, k),
-            Go::Routine => routine(self.map, sk, k),
-            Go::Stay
-            | Go::Dark
-            | Go::Flee
-            | Go::Chase
-            | Go::Wander
-            | Go::Prey
-            | Go::Light
-            | Go::Swarm
-            | Go::Patrol => Some(Vec::new()),
+            Gait::Decoy => (!self.decoys.is_empty()).then(|| self.decoys.clone()),
+            Gait::Noise => sk.heard(k).map(|x| vec![x]),
+            Gait::Look => look(self.map, sk, k),
+            Gait::Follow => follow(self.map, sk, k),
+            Gait::Seek => sought(self.map, sk, k),
+            Gait::Routine => routine(self.map, sk, k),
+            Gait::Stay
+            | Gait::Dark
+            | Gait::Flee
+            | Gait::Chase
+            | Gait::Wander
+            | Gait::Prey
+            | Gait::Light
+            | Gait::Swarm
+            | Gait::Patrol => Some(Vec::new()),
         }
     }
 }
@@ -2334,10 +2334,10 @@ fn act_once(
         .map(|c| (c.act, ctx.goals(sk, k, c.act).unwrap_or_default()));
     let chosen = chosen.map(|(m, at)| (m.row().go, at));
     let next = match chosen {
-        None | Some((Go::Stay, _)) => None,
+        None | Some((Gait::Stay, _)) => None,
         // 怕光的站在亮处：先往最近的暗格退一格。
-        Some((Go::Dark, _)) => first_step(map, sk, lit, k, |c| !lit(c)),
-        Some((Go::Decoy, decoys)) => {
+        Some((Gait::Dark, _)) => first_step(map, sk, lit, k, |c| !lit(c)),
+        Some((Gait::Decoy, decoys)) => {
             if decoys.iter().any(|&c| near1(map, here, c)) {
                 None
             } else {
@@ -2347,17 +2347,17 @@ fn act_once(
             }
         }
         // 胆小：往离小队更远的一格跑（没有就站着）。
-        Some((Go::Flee, _)) => match party {
+        Some((Gait::Flee, _)) => match party {
             Some(party) if d > 1 => first_step(map, sk, lit, k, |c| g.manhattan(c, party) > d),
             _ => None,
         },
-        Some((Go::Chase, _)) => match party {
+        Some((Gait::Chase, _)) => match party {
             Some(party) if d > 1 => {
                 step_toward(map, sk, lit, k, |c| touch(map, c, party), Some(party))
             }
             _ => None,
         },
-        Some((Go::Noise, at)) => {
+        Some((Gait::Noise, at)) => {
             let x = at[0];
             if near1(map, here, x) {
                 sk.crew.heard.set(Row(k as u32), None);
@@ -2366,14 +2366,14 @@ fn act_once(
                 first_step(map, sk, lit, k, |c| near1(map, c, x))
             }
         }
-        Some((Go::Look | Go::Follow, goals)) => {
+        Some((Gait::Look | Gait::Follow, goals)) => {
             if goals.iter().any(|&c| near1(map, here, c)) {
                 None
             } else {
                 first_step(map, sk, lit, k, |c| goals.iter().any(|&p| near1(map, c, p)))
             }
         }
-        Some((Go::Seek, goals)) => {
+        Some((Gait::Seek, goals)) => {
             if goals.iter().any(|&c| touch(map, here, c)) {
                 None
             } else {
@@ -2381,7 +2381,7 @@ fn act_once(
             }
         }
         // 日程：没到就往那块地点走，到了在里面走动（同闲逛的挑法，不出这块）。
-        Some((Go::Routine, goals)) => {
+        Some((Gait::Routine, goals)) => {
             if goals.contains(&here) {
                 let open: Vec<Cell> = g
                     .neighbors(here)
@@ -2399,7 +2399,7 @@ fn act_once(
                 first_step(map, sk, lit, k, |c| goals.contains(&c))
             }
         }
-        Some((Go::Wander, _)) => {
+        Some((Gait::Wander, _)) => {
             let open: Vec<Cell> = g
                 .neighbors(here)
                 .filter(|&c| {
@@ -2414,7 +2414,7 @@ fn act_once(
             let pick = (sk.steps as usize).wrapping_add(k * k) % (open.len() + 1);
             open.get(pick).copied()
         }
-        Some((Go::Prey, _)) => {
+        Some((Gait::Prey, _)) => {
             let prey: Vec<Cell> = (0..n)
                 .filter(|&j| {
                     j != k && sk.alive(j) && crate::mech::sides::feud(sk.faction(k), sk.faction(j))
@@ -2427,14 +2427,14 @@ fn act_once(
                 first_step(map, sk, lit, k, |c| prey.iter().any(|&p| touch(map, c, p)))
             }
         }
-        Some((Go::Light, _)) => {
+        Some((Gait::Light, _)) => {
             if lit(here) {
                 None
             } else {
                 first_step(map, sk, lit, k, |c| lit(c))
             }
         }
-        Some((Go::Swarm, _)) => {
+        Some((Gait::Swarm, _)) => {
             let kin: Vec<Cell> = (0..n)
                 .filter(|&j| {
                     j != k
@@ -2450,7 +2450,7 @@ fn act_once(
                 first_step(map, sk, lit, k, |c| kin.iter().any(|&p| touch(map, c, p)))
             }
         }
-        Some((Go::Patrol, _)) => {
+        Some((Gait::Patrol, _)) => {
             let point = |i: usize| match grp.route.get(i) {
                 Some(&[x, y]) => g.idx(x, y),
                 None => map.cell(k),

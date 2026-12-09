@@ -794,7 +794,7 @@ pub struct MotiveRow {
     pub id: String,
     #[serde(rename = "if", default)]
     pub when: MotiveIf,
-    pub go: Go,
+    pub go: Gait,
 }
 
 /// 一行的条件，写了几样就要几样都成立。
@@ -818,7 +818,7 @@ pub struct MotiveIf {
 /// 往哪走（走法本身在 `mech::skirmish`）。
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Go {
+pub enum Gait {
     /// 站着不动。
     Stay,
     /// 往最近的暗格退一格。

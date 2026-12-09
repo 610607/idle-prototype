@@ -15,6 +15,6 @@
     { "id": "lightseek", "if": { "has": "lightseek" }, "go": "light" },
     { "id": "swarm", "if": { "has": "swarm" }, "go": "swarm" },
     { "id": "patrol", "if": { "has": "patrol" }, "go": "patrol" },
-    { "id": "idle", "go": "stay" }
+    { "id": "loiter", "go": "stay" }
   ]
 }
