@@ -775,9 +775,6 @@ impl Motive {
 pub struct TownFile {
     #[serde(skip)]
     pub mingle: Vec<MingleDef>,
-    /// 看不出来的标签（通缉……）：别人要先听说过（见闻）才按它找人、按它互动。
-    #[serde(default)]
-    pub hidden: Vec<Tag>,
     #[serde(default)]
     pub shops: Vec<ShopDef>,
     /// 一天几步（小地图的回合）；0 是没有日夜，日程不起作用。
