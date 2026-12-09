@@ -14,7 +14,7 @@ import { Diamond, EnemyPiece, Px } from './IsoPieces';
 import { clearRect, dev, fitZoom, stepZoom, useMapGestures, useMapPad, useMapZoom, zoomLevels } from './mapview';
 import { reducedMotion } from './Fx';
 import { emote } from './emotes';
-import { Floor, fringesAt, occluders, ringDim, ringGone, ringOf, ringRoads, terrainProp, VoidDefs, TownGround, townItems, townLights, TownShadows, TownTop, TownFigure, townFigure, type Paint } from './townLayers';
+import { Floor, fringesAt, frontOf, ringDim, ringGone, ringOf, ringRoads, terrainProp, VoidDefs, TownGround, townItems, townLights, TownShadows, TownTop, TownFigure, townFigure, type Paint } from './townLayers';
 
 /** 白天和傍晚的图叠化多久（毫秒，美术 #530）。 */
 const DUSK_MS = 2000;
@@ -331,8 +331,24 @@ export function SkirmishBoard({
   const old = fade !== null ? { dusk: fade, lit: fade ? townLights(sk, home).lit : new Set<string>() } : null;
   const oldItems = old ? townItems(sk, lowRoom, old) : [];
   const xy = (c: number): [number, number] => [c % sk.w, Math.floor(c / sk.w)];
-  const pieceCells = layered ? [...sk.groups.filter((g) => g.alive).map((g) => xy(g.cell)), ...(at !== null ? [xy(at)] : []), ...fallen.map((f) => xy(f.cell))] : [];
-  const front = layered ? occluders(items, pieceCells) : [];
+  /**
+   * 站在格 c 的人身上再叠一遍排在他前面、又和他相交的墙和家具（渲染顺序见 frontOf）。人这一组按格心平移、
+   * 走动时滑过去，这一层反着平移同样的量、同样的过渡，所以这些东西在画面上不动。
+   */
+  const PERSON_BOX: [number, number, number, number] = [-16, -46, 16, 6];
+  const front = (c: number, cx: number, cy: number, moving = glide) => {
+    if (!layered) return null;
+    const [x, y] = xy(c);
+    const list = frontOf(items, x, y, [cx + PERSON_BOX[0], cy + PERSON_BOX[1], cx + PERSON_BOX[2], cy + PERSON_BOX[3]]);
+    if (!list.length) return null;
+    return (
+      <g className="sk-occlude" pointerEvents="none" style={{ transform: `translate(${-cx}px, ${-cy}px)`, transition: moving }}>
+        {list.map((it) => (
+          <g key={it.key}>{it.node}</g>
+        ))}
+      </g>
+    );
+  };
   const ring: [number, number, number][] = [];
   for (let y = -B; y < sk.h + B; y++) for (let x = -B; x < sk.w + B; x++) if (ringOf(sk, x, y)) ring.push([x, y, ringOf(sk, x, y)]);
   ring.sort((a, b) => a[0] + a[1] - (b[0] + b[1]) || a[0] - b[0]);
@@ -458,6 +474,7 @@ export function SkirmishBoard({
                       )}
                     </g>
                   </g>
+                  {front(x.cell, cx, cy)}
                 </g>
               );
             })}
@@ -473,6 +490,7 @@ export function SkirmishBoard({
                       <EnemyPiece icon={f.icon} bust={enemyBust(f.def)} cx={0} cy={0} />
                     )}
                   </g>
+                  {front(f.cell, cx, cy, undefined)}
                 </g>
               );
             })}
@@ -482,14 +500,7 @@ export function SkirmishBoard({
                 <g className={fx?.some((f) => f.kind === 'burst' && f.cell === at) ? 'sk-shake' : undefined}>
                   <EnemyPiece icon="squad" bust={classBust(leader.class, true)} cx={0} cy={0} />
                 </g>
-              </g>
-            ) : null}
-            {/* 站在墙、家具身后的人：把前面那些再画一遍压回去 */}
-            {front.length ? (
-              <g className="sk-occlude" pointerEvents="none">
-                {front.map((it) => (
-                  <g key={it.key}>{it.node}</g>
-                ))}
+                {front(at, sx, sy)}
               </g>
             ) : null}
             {/* 跨街彩旗这类挂在头顶的，最后整层画 */}
