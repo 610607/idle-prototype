@@ -264,6 +264,9 @@ pub struct SkirmishDef {
     /// [`index_objects`](Self::index_objects) 填）。
     #[serde(skip)]
     pub obj_ix: Vec<Option<u16>>,
+    /// 每格有没有挡路的物件（载入时由 [`index_solid`](Self::index_solid) 填）。
+    #[serde(skip)]
+    pub solid_ix: Vec<bool>,
 }
 
 /// 每格一个地板 id：`rows` 里一个字一格，`legend` 说字是哪种地板。
@@ -529,9 +532,23 @@ impl SkirmishDef {
             .unwrap_or((None, None))
     }
 
-    /// 人能不能从 `a` 走到相邻的 `b`（只看两格之间的边）。
+    /// 人能不能从 `a` 走到相邻的 `b`：两格之间的边能过，`b` 上也没有挡路的物件。
     pub fn passable(&self, a: Cell, b: Cell) -> bool {
-        self.edge(a, b).is_none_or(|k| k.passes())
+        self.edge(a, b).is_none_or(|k| k.passes()) && !self.blocked(b)
+    }
+
+    /// 第 `c` 格放着挡路的物件（桌子、柜台、树……），人站不上去。
+    pub fn blocked(&self, c: Cell) -> bool {
+        self.solid_ix.get(c as usize).copied().unwrap_or(false)
+    }
+
+    /// 按物件的 `solid` 填每格挡不挡路（在 [`index_objects`](Self::index_objects) 之后调）。
+    pub fn index_solid(&mut self, solid: impl Fn(&str) -> bool) {
+        self.solid_ix = self
+            .obj_ix
+            .iter()
+            .map(|o| o.is_some_and(|i| solid(&self.objects[i as usize].id)))
+            .collect();
     }
 
     /// `a`、`b` 之间那条边挡不挡视线。
@@ -614,7 +631,7 @@ impl SkirmishDef {
             for y in p.at[1]..=p.to[1] {
                 for x in p.at[0]..=p.to[0] {
                     if let Some(c) = g.idx(x, y) {
-                        if self.ground(c) != Ground::Wall && !out.contains(&c) {
+                        if self.ground(c) != Ground::Wall && !self.blocked(c) && !out.contains(&c) {
                             out.push(c);
                         }
                     }
@@ -676,6 +693,9 @@ impl SkirmishDef {
             if self.ground(c) != Ground::Floor {
                 errs.push(format!("{ctx}: group {k} must stand on floor"));
             }
+            if self.blocked(c) {
+                errs.push(format!("{ctx}: group {k} stands on a solid object"));
+            }
             if taken.iter().any(|t| t.1 == c) {
                 errs.push(format!("{ctx}: two groups on {}", g.label(c)));
             }
@@ -700,18 +720,26 @@ impl SkirmishDef {
                 errs.push(format!("{ctx}: group {k}: a patrol needs a route"));
             }
         }
-        // 从入口能走到的格子（墙和组站的格子走不进）。
-        let open = |i: Cell| self.ground(i) != Ground::Wall && !taken.iter().any(|t| t.1 == i);
+        // 从入口能走到的格子（墙、挡路的物件、组站的格子走不进，边上的墙过不去）。
+        let open = |i: Cell| {
+            self.ground(i) != Ground::Wall && !self.blocked(i) && !taken.iter().any(|t| t.1 == i)
+        };
         let mut seen = vec![false; g.tiles()];
         let mut stack: Vec<Cell> = entrances.iter().copied().filter(|&e| open(e)).collect();
         while let Some(u) = stack.pop() {
             if std::mem::replace(&mut seen[u as usize], true) {
                 continue;
             }
-            stack.extend(g.neighbors(u).filter(|&v| open(v) && !seen[v as usize]));
+            stack.extend(
+                g.neighbors(u)
+                    .filter(|&v| open(v) && self.passable(u, v) && !seen[v as usize]),
+            );
         }
         for &(k, c) in &taken {
-            if !g.neighbors(c).any(|v| seen[v as usize]) {
+            if !g
+                .neighbors(c)
+                .any(|v| seen[v as usize] && self.passable(v, c))
+            {
                 errs.push(format!(
                     "{ctx}: group {k} cannot be reached from an entrance"
                 ));
