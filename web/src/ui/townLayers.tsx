@@ -393,11 +393,11 @@ function placed(sk: SkirmishView): Placed[] {
   return out;
 }
 
-const SHADOW = (catalog as unknown as { shadows?: { alpha: number } }).shadows;
+const SHADOW = (catalog as unknown as { shadows?: { alpha: number; blend?: string } }).shadows;
 /** 地上的影子（美术 #530）：物件同锚点、半透明，贴在地面之后、边和物件之前。 */
 export function TownShadows({ sk }: { sk: SkirmishView }) {
   return (
-    <g opacity={SHADOW?.alpha ?? 0.35}>
+    <g opacity={SHADOW?.alpha ?? 0.35} style={SHADOW?.blend ? { mixBlendMode: SHADOW.blend as React.CSSProperties['mixBlendMode'] } : undefined}>
       {placed(sk).map((p) => {
         const url = shadowUrls[`../assets/town-shadow/${p.img}.png`];
         return url ? <image key={`${p.x},${p.y}`} href={url} x={Math.round(p.cx - p.spot.anchor[0]!)} y={Math.round(p.cy - p.spot.anchor[1]!)} width={p.spot.size[0]} height={p.spot.size[1]} /> : null;
@@ -478,6 +478,8 @@ export function TownTop({ sk, paint = DAY }: { sk: SkirmishView; paint?: Paint }
 type Overlay = { nine?: Record<string, string>; one?: string };
 const OVERLAYS = (catalog as unknown as { overlays?: Record<string, Overlay> }).overlays ?? {};
 const SCATTER = (catalog as unknown as { scatter?: Record<string, { per_cell: number; pick: string[] }> }).scatter ?? {};
+/** 草地散布的密度上限（评审 #554：草地太花，降到半格一件）。 */
+const SCATTER_GRASS = 0.5;
 const DECO = (catalog as unknown as { deco?: Record<string, { variants: string[] }> }).deco ?? {};
 
 /**
@@ -527,17 +529,29 @@ export function TownGround({ sk, paint = DAY }: { sk: SkirmishView; paint?: Pain
       const [cx, cy] = isoXY(x, y);
       out.push(<Img key={key} id={id} cx={cx + ((off[0]! - off[1]!) * SX) / 8} cy={cy + ((off[0]! + off[1]!) * SY) / 8} dusk={duskAt(paint, x, y)} />);
     };
+    // 按片撒（#554）：低频噪声定哪里成片、哪里空着；草地整体稀一些；相邻两格（左、上）不撒同一种
+    const kinds = new Map<string, string>();
     if (sc.auto)
       for (let y = 0; y < sk.h; y++)
         for (let x = 0; x < sk.w; x++) {
           const c = y * sk.w + x;
           if (sk.room?.[c] || taken.has(`${x},${y}`)) continue;
-          const def = SCATTER[sk.floor?.[c] ?? ''];
-          if (!def || hash01(x * 31 + sc.seed, y * 17 - sc.seed) >= def.per_cell) continue;
+          const fl = sk.floor?.[c] ?? '';
+          const def = SCATTER[fl];
+          if (!def) continue;
+          const patch = Math.max(0, Math.min(1, (noise(x + sc.seed, y - sc.seed, 4) - 0.3) / 0.4));
+          const per = Math.min(def.per_cell, fl === 'floor-grass' ? SCATTER_GRASS : 1) * patch * 1.6;
+          if (hash01(x * 31 + sc.seed, y * 17 - sc.seed) >= per) continue;
           const n = hash01(x + sc.seed * 3, y * 7) < 0.3 ? 2 : 1;
+          const near = new Set([kinds.get(`${x - 1},${y}`), kinds.get(`${x},${y - 1}`)]);
           for (let k = 0; k < n; k++) {
             const h = (i: number) => hash01(x * 13 + k * 101 + i * 7 + sc.seed, y * 29 + i);
-            const kind = def.pick[Math.floor(h(1) * def.pick.length)]!;
+            const at = Math.floor(h(1) * def.pick.length);
+            let kind = def.pick[at]!;
+            for (let j = 1; j < def.pick.length && near.has(kind); j++) kind = def.pick[(at + j) % def.pick.length]!;
+            if (near.has(kind)) continue;
+            if (!k) kinds.set(`${x},${y}`, kind);
+            near.add(kind);
             const vs = DECO[kind]?.variants ?? [];
             const id = vs[Math.floor(h(2) * vs.length)];
             if (id) put(`d${x},${y},${k}`, id, x, y, [Math.round(h(3) * 6 - 3), Math.round(h(4) * 6 - 3)]);
