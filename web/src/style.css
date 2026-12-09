@@ -2213,6 +2213,11 @@ button.sk-slot { cursor: pointer; }
 .sk-badge { font: 700 10px var(--font-num); fill: var(--ink); paint-order: stroke; stroke: var(--hard); stroke-width: 2px; pointer-events: none; }
 .sk-name { font: 700 10px var(--font-ui, sans-serif); fill: var(--stone-ink, #efe4cc); text-anchor: middle; paint-order: stroke; stroke: var(--hard); stroke-width: 2.5px; pointer-events: none; }
 .sk-name.on { fill: var(--hazard-lit); }
+.sk-gate-name { font: 700 10px var(--font-ui, sans-serif); fill: var(--hazard-lit); text-anchor: middle; paint-order: stroke; stroke: var(--hard); stroke-width: 2.5px; }
+.sk-gate-arrow { fill: var(--hazard-lit); stroke: var(--hard); stroke-width: 1.5px; paint-order: stroke; }
+.sk-gate-bob { animation: sk-gate-bob 1.2s ease-in-out infinite; }
+@keyframes sk-gate-bob { 0%, 100% { transform: none; } 50% { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .sk-gate-bob { animation: none; } }
 .sk-foot { fill: #2a1414; opacity: 0.5; mix-blend-mode: multiply; }
 .sk-piece { pointer-events: none; }
 /* 从棋子上往上飘的字：得到、失去标签，掉血 */

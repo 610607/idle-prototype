@@ -18,6 +18,8 @@ import { Floor, fringesAt, occluders, ringDim, ringGone, ringOf, ringRoads, terr
 
 /** 白天和傍晚的图叠化多久（毫秒，美术 #530）。 */
 const DUSK_MS = 2000;
+/** 入口标记离格心多高（像素）。 */
+const GATE_UP = 22;
 /** 墙比地面高多少（地图像素）。 */
 const WALL_RISE = 12;
 /** 头顶的小气泡：有表情泡的图就画图（#499，自带泡和左下角的小尖），没有就画一个字（… ? ! $），底下一个小尖。 */
@@ -236,6 +238,15 @@ export function SkirmishBoard({
     const m = svgRef.current?.getScreenCTM();
     if (!m) return;
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    // 没进门：点在入口上方的标记上也算点中那个入口
+    if (layered && at === null) {
+      const gate = sk.entrances.find((e) => {
+        const [cx, cy] = iso(e.cell);
+        const k = Math.min(3, Math.max(1, 1 / z));
+        return Math.abs(p.x - cx) <= 22 * k && p.y >= cy - GATE_UP - 14 * k && p.y <= cy;
+      });
+      if (gate && canTap(gate.cell)) return onCell(gate.cell);
+    }
     const hit = personAt(p);
     if (hit !== undefined) return onCell(hit);
     // 前面的格子先认（和画的先后反过来）
@@ -493,6 +504,24 @@ export function SkirmishBoard({
                   return [0.25, 0.5, 0.75].map((f) => (
                     <rect key={`r${k}-${f}`} className="sk-dot" x={ax + (bx - ax) * f - 1.5} y={ay + (by - ay) * f - 1.5} width={3} height={3} />
                   ));
+                })
+              : null}
+            {/* 没进门：入口上方一个上下跳的标记，写着入口的名字（点它就进去） */}
+            {layered && at === null
+              ? sk.entrances.map((e) => {
+                  const [cx, cy] = iso(e.cell);
+                  // 缩小看全图时标记不跟着缩，照样看得清
+                  const k = Math.min(3, Math.max(1, 1 / z));
+                  return (
+                    <g key={'gate' + e.cell} className="sk-gate" pointerEvents="none" transform={`translate(${cx} ${cy - GATE_UP}) scale(${k})`}>
+                      <g className="sk-gate-bob">
+                        <text className="sk-gate-name" x={0} y={-8}>
+                          {t('errands.sk.gate')}
+                        </text>
+                        <path d="M -5 -4 L 5 -4 L 0 2 Z" className="sk-gate-arrow" />
+                      </g>
+                    </g>
+                  );
                 })
               : null}
             {/* 组号、名字最后画，不被前面的墙挡住。镇上的人写名字（缩得很小时只写点中的和挨着小队的），敌人写组号 */}
