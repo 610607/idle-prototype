@@ -86,15 +86,18 @@ function Smoke({ id, cx, cy }: { id: string; cx: number; cy: number }) {
 
 /** 地板换着用三款（美术 #533：floor-x、-2、-3），按 (x, y) 挑；没有那款就用原图。 */
 export function floorId(id: string, x: number, y: number): string {
-  const v = (((x * 7 + y * 13 + x * y) % 3) + 3) % 3;
+  const v = Math.floor(hash01(x * 5 + 3, y * 9 + 1) * 3);
   const alt = v ? `${id}-${v + 1}` : id;
   return art(alt) ? alt : id;
 }
 
-type Fringe = { from: string[]; sides: Record<string, string[]>; corners: Record<string, string[]> };
+type Fringe = { from: string[]; sides: Record<string, string[]>; corners: Record<string, string[]>; inner?: Record<string, string[]> };
 const FRINGES = (catalog as unknown as { fringes?: Record<string, Fringe> }).fringes ?? {};
+const AO = (catalog as unknown as { ao?: { alpha: number; n?: { img: string } & Spot; w?: { img: string } & Spot } }).ao;
 const RANK = catalog.ground as unknown as Record<string, { rank?: number }>;
-const pick = (ids: string[], x: number, y: number) => ids[(((x * 7 + y * 13) % ids.length) + ids.length) % ids.length]!;
+/** 按 (x, y) 散列挑一款（`salt` 让同一格的几条边各挑各的）；不用 (x*7+y*13)%n，两款时沿边会规则交替。 */
+const pick = (ids: string[], x: number, y: number, salt = 0) => ids[Math.floor(hash01(x * 31 + salt * 7, y * 17 - salt * 13) * ids.length)]!;
+const SIDE_SALT: Record<string, number> = { n: 1, s: 2, w: 3, e: 4 };
 
 /**
  * 毛边（美术 #528）：屋外地面之间，邻格（东南西北）比这格高、又会长毛边，就在这格叠那条边的毛边；
@@ -113,7 +116,7 @@ export function fringesAt(ground: (x: number, y: number) => string | undefined, 
   };
   const out: string[] = [];
   const sides: Record<string, string | undefined> = { n: kindOf(x, y - 1), s: kindOf(x, y + 1), w: kindOf(x - 1, y), e: kindOf(x + 1, y) };
-  for (const [side, k] of Object.entries(sides)) if (k) out.push(pick(FRINGES[k]!.sides[side] ?? [], x, y));
+  for (const [side, k] of Object.entries(sides)) if (k) out.push(pick(FRINGES[k]!.sides[side] ?? [], x, y, SIDE_SALT[side]));
   const corners: [string, number, number, string, string][] = [
     ['nw', -1, -1, 'n', 'w'],
     ['ne', 1, -1, 'n', 'e'],
@@ -123,6 +126,9 @@ export function fringesAt(ground: (x: number, y: number) => string | undefined, 
   for (const [c, dx, dy, a, b] of corners) {
     const k = kindOf(x + dx, y + dy);
     if (k && sides[a] !== k && sides[b] !== k) out.push(pick(FRINGES[k]!.corners[c] ?? [], x, y));
+    // 两条相邻边叠了同一种毛边：再叠内角，把相接的尖角填圆
+    const ka = sides[a];
+    if (ka && ka === sides[b]) out.push(pick(FRINGES[ka]!.inner?.[c] ?? [], x, y));
   }
   return out.filter(Boolean);
 }
@@ -497,6 +503,19 @@ export function TownGround({ sk, paint = DAY }: { sk: SkirmishView; paint?: Pain
           const [cx, cy] = isoXY(x, y);
           if (piece) out.push(<Img key={`r${x},${y}`} id={piece} cx={cx} cy={cy} dusk={duskAt(paint, x, y)} />);
         }
+    }
+  }
+  // 墙根暗影（美术 #552）：每条墙、门、窗边半透明贴一层，在铺面之后、散布小物之前
+  if (AO) {
+    for (const e of sk.edges ?? []) {
+      const a = AO[e.side];
+      if (!a) continue;
+      const [cx, cy] = isoXY(e.at[0], e.at[1]);
+      const url = art(a.img);
+      if (url)
+        out.push(
+          <image key={`ao${e.at}${e.side}`} href={url} x={Math.round(cx - a.anchor[0]!)} y={Math.round(cy - a.anchor[1]!)} width={a.size[0]} height={a.size[1]} opacity={AO.alpha} />,
+        );
     }
   }
   const sc = sk.scatter;
