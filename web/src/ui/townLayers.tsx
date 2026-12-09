@@ -146,7 +146,24 @@ export function Floor({ id, x, y, dim, fringe, paint = DAY }: { id: string; x: n
 }
 
 /** 一件要排先后的东西：`d` = x + y（越大越靠前），同一格里按 `layer` 先后（边 0、挂件 1、物件 2）。 */
-export type Item = { key: string; d: number; x: number; layer: number; col: number; node: ReactNode };
+export type Item = { key: string; d: number; x: number; layer: number; col: number; node: ReactNode; box: Box; z?: number; zx?: number };
+/** 画面上占的长方形 [左, 上, 右, 下]（像素）。 */
+export type Box = [number, number, number, number];
+/** 人那一层在格里的先后：在这格的边、柱子、挂件、物件之后。 */
+const PERSON_LAYER = 3;
+/**
+ * 渲染顺序（#576）：墙、家具、人都按 (x + y, x, 层) 从后往前排，一套规则。人为了走动时滑过去画在单独一层，
+ * 所以每个人身上再叠一遍“排在他后面、又和他的画面相交”的东西：效果等同于把人插进同一张排好的单子里。
+ */
+export function frontOf(items: Item[], x: number, y: number, box: Box): Item[] {
+  const d = x + y;
+  return items.filter((it) => {
+    if (!(it.box[0] < box[2] && it.box[2] > box[0] && it.box[1] < box[3] && it.box[3] > box[1])) return false;
+    // 墙和柱子按它们真正所在的线、点比（格子北边的中点、西北角），不按所在格的格心
+    const [z, zx] = [it.z ?? it.d, it.zx ?? it.x];
+    return z > d || (z === d && (zx > x || (zx === x && it.layer > PERSON_LAYER)));
+  });
+}
 
 /** 外圈的景：只看不进的树墙（固定的，不随机）。按格挑哪种树。 */
 const SCENERY: [number, string][] = [
@@ -237,7 +254,11 @@ export function townItems(sk: SkirmishView, low: number, paint: Paint = DAY): It
     return inner === low && room(x, y) !== low;
   };
   const out: Item[] = [];
-  const push = (x: number, y: number, layer: number, key: string, node: ReactNode) => out.push({ key, d: x + y, x, layer, col: x - y, node });
+  const push = (x: number, y: number, layer: number, key: string, node: ReactNode, box?: Box, z?: [number, number]) => {
+    const [cx, cy] = isoXY(x, y);
+    out.push({ key, d: x + y, x, layer, col: x - y, node, box: box ?? [cx - 37, cy - 81, cx + 37, cy + 29], z: z?.[0], zx: z?.[1] });
+  };
+  const spotBox = (cx: number, cy: number, f: Spot): Box => [cx - f.anchor[0]!, cy - f.anchor[1]!, cx - f.anchor[0]! + f.size[0]!, cy - f.anchor[1]! + f.size[1]!];
 
   const cells = new Set<string>();
   for (const e of sk.edges ?? []) {
@@ -249,7 +270,6 @@ export function townItems(sk: SkirmishView, low: number, paint: Paint = DAY): It
   for (const k of cells) {
     const [x, y] = k.split(',').map(Number) as [number, number];
     const [cx, cy] = isoXY(x, y);
-    const parts: ReactNode[] = [];
     for (const side of ['n', 'w'] as const) {
       const e = edges.get(`${x},${y},${side}`);
       if (!e) continue;
@@ -261,7 +281,9 @@ export function townItems(sk: SkirmishView, low: number, paint: Paint = DAY): It
       // 看得见的那面在屋里（这一格是室内）：有 inside 图就用（美术 #533）
       else if ((e.kind === 'wall' || e.kind === 'win') && room(x, y) > 0 && art(id + '-in')) id += '-in';
       if (!art(id) && e.kind === 'flower') id = `wall-${st}-${side}-win`;
-      parts.push(<Img key={side} id={id} cx={cx} cy={cy} dusk={duskAt(paint, x, y)} />);
+      // 北边的中点在 (x, y - ½)，西边的在 (x - ½, y)
+      const box: Box = side === 'n' ? [cx - 4, cy - 44, cx + 36, cy + 4] : [cx - 36, cy - 44, cx + 4, cy + 4];
+      push(x, y, 0, `e${k}${side}`, <Img id={id} cx={cx} cy={cy} dusk={duskAt(paint, x, y)} />, box, side === 'n' ? [x + y - 0.5, x] : [x + y - 0.5, x - 0.5]);
     }
     // 柱子画在这一格西北角那一点：碰到它的四条边（本格 n、w，西邻 n，北邻 w）里有门、牢门就画；
     // 否则有边、又不是一条直墙从中间穿过（拐角、T 字、尽头）才画（docs/map-layers.md）
@@ -272,15 +294,16 @@ export function townItems(sk: SkirmishView, low: number, paint: Paint = DAY): It
     const doorish = touch.some((e) => e && (e.kind === 'door' || e.kind === 'jail'));
     if (any && (doorish || !straight)) {
       const lo = front(x, y, 'n') || front(x, y, 'w') || front(x - 1, y, 'n') || front(x, y - 1, 'w');
-      parts.push(<Img key="post" id={`wall-${any.style}-post${lo ? '-low' : ''}`} cx={cx} cy={cy} dusk={duskAt(paint, x, y)} />);
+      // 柱子在西北角 (x - ½, y - ½)
+      push(x, y, 0.5, `e${k}p`, <Img id={`wall-${any.style}-post${lo ? '-low' : ''}`} cx={cx} cy={cy} dusk={duskAt(paint, x, y)} />, [cx - 6, cy - 46, cx + 6, cy - 12], [x + y - 1, x - 0.5]);
     }
-    if (parts.length) push(x, y, 0, 'e' + k, <g>{parts}</g>);
   }
   for (const m of sk.mounts ?? []) {
     const [x, y] = m.at;
     if (front(x, y, m.side)) continue; // 墙矮了，挂在上面的不画
     const [cx, cy] = isoXY(x, y);
-    push(x, y, 1, `m${x},${y},${m.side}`, <Img id={`mount-${m.id}-${m.side}`} cx={cx} cy={cy} dusk={duskAt(paint, x, y)} />);
+    const box: Box = m.side === 'n' ? [cx - 4, cy - 50, cx + 36, cy + 4] : [cx - 36, cy - 50, cx + 4, cy + 4];
+    push(x, y, 1, `m${x},${y},${m.side}`, <Img id={`mount-${m.id}-${m.side}`} cx={cx} cy={cy} dusk={duskAt(paint, x, y)} />, box, m.side === 'n' ? [x + y - 0.5, x] : [x + y - 0.5, x - 0.5]);
   }
   // 物件：at 是占的格里 x、y 最小那格；大件按 slices 切成竖条，每条跟着自己那格排（docs/map-layers.md）
   for (const p of placed(sk)) {
@@ -296,6 +319,7 @@ export function townItems(sk: SkirmishView, low: number, paint: Paint = DAY): It
           <Img id={p.img} cx={p.cx} cy={p.cy} spot={p.spot} dusk={dusk} />
           <Smoke id={p.img} cx={p.cx} cy={p.cy} />
         </>,
+        spotBox(p.cx, p.cy, p.spot),
       );
       continue;
     }
@@ -313,6 +337,7 @@ export function townItems(sk: SkirmishView, low: number, paint: Paint = DAY): It
         <svg x={left + x0} y={top} width={x1 - x0} height={h} viewBox={`${x0} 0 ${x1 - x0} ${h}`} overflow="hidden">
           <Frames id={p.img} x={0} y={0} w={w} h={h} dusk={dusk} phase={hash01(p.at[0], p.at[1])} />
         </svg>,
+        [left + x0, top, left + x1, top + h],
       );
     }
   }
@@ -339,19 +364,6 @@ export function townItems(sk: SkirmishView, low: number, paint: Paint = DAY): It
       push(x, y, 2, `s${x},${y}`, <Img id={id} cx={cx} cy={cy} spot={f} dim={ringDim(r, x, y, B)} dusk={paint.dusk} />);
     }
   return out.sort((a, b) => a.d - b.d || a.x - b.x || a.layer - b.layer);
-}
-
-/**
- * 人前面那些要再画一遍的东西：人站在它身后（同一列附近、靠后几排），而它前面没有人。
- * 人那一层画在所有墙和家具之后（滑动不断），这样身后的墙和家具压回人身上。
- */
-export function occluders(items: Item[], pieces: [number, number][]): Item[] {
-  if (!pieces.length) return [];
-  return items.filter((it) => {
-    if (it.key.startsWith('s')) return false;
-    const near = pieces.filter(([px, py]) => Math.abs(px - py - it.col) <= 1);
-    return near.some(([px, py]) => px + py < it.d && px + py >= it.d - 3) && !near.some(([px, py]) => px + py >= it.d && px + py <= it.d + 2);
-  });
 }
 
 /** 地形里有小镇图的（路灯）：在分层地图上当物件画（`prop-<地形 id>`）。 */
