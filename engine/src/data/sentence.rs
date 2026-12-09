@@ -141,6 +141,45 @@ pub enum When {
     Every { secs: i64 },
 }
 
+impl When {
+    /// 战斗里的这个时机在语法（`claims.json`）里是哪个动词（#560）：时机就是场合。常驻、被指令
+    /// 选中、每隔多久不是一件发生的事，没有。
+    pub fn pred(self) -> Option<super::vocab::Pred> {
+        use super::vocab::Pred;
+        Some(match self {
+            When::Always | When::Ordered | When::Every { .. } => return None,
+            When::Enter => Pred::Enter,
+            When::RoundStart => Pred::RoundStart,
+            When::AllyTargeted => Pred::AllyTargeted,
+            When::AllyHit => Pred::AllyHit,
+            When::AllyLowHp => Pred::AllyLowHp,
+            When::TagLanded => Pred::Landed,
+            When::TagConsumed => Pred::Consumed,
+            When::TagTick => Pred::Tick,
+            When::OwnHit => Pred::Hit,
+            When::Tagged => Pred::Tagged,
+            When::ShieldBroken => Pred::ShieldBroken,
+            When::TagOverflow => Pred::Overflow,
+        })
+    }
+
+    /// 是一件发生的事的时机（[`When::pred`] 有的那些）。
+    pub const EVENTS: [When; 12] = [
+        When::Enter,
+        When::RoundStart,
+        When::AllyTargeted,
+        When::AllyHit,
+        When::AllyLowHp,
+        When::TagLanded,
+        When::TagConsumed,
+        When::TagTick,
+        When::OwnHit,
+        When::Tagged,
+        When::ShieldBroken,
+        When::TagOverflow,
+    ];
+}
+
 /// 读入以后的条件（R5 起内容里不再这样写，见 [`compiled`]）。战术规则的条件原样保留（指令
 /// 里存的就是它），另加几种战斗里常用、走快速路径的；别的条件式整个放进 `General`。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

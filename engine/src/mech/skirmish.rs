@@ -1520,7 +1520,18 @@ pub fn claim_text(map: &SkirmishDef, claims: &crate::mech::state::Claims, f: Fac
         | Pred::Rest
         | Pred::Saw
         | Pred::Landed
-        | Pred::Carry => return String::new(),
+        | Pred::Carry
+        | Pred::Enter
+        | Pred::RoundStart
+        | Pred::AllyTargeted
+        | Pred::AllyHit
+        | Pred::AllyLowHp
+        | Pred::Consumed
+        | Pred::Tick
+        | Pred::Hit
+        | Pred::Tagged
+        | Pred::ShieldBroken
+        | Pred::Overflow => return String::new(),
     };
     let not = if f.holds { "" } else { "_not" };
     t!(&format!("claim.{verb}{not}"), s = who, o = what)
