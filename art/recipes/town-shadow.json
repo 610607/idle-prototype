@@ -22,6 +22,7 @@
     "1": "wood",
     "3": "brass"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -37,6 +38,7 @@
    "slots": {
     "1": "wood"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -54,6 +56,7 @@
     "2": "leather",
     "3": "brass"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -70,6 +73,7 @@
     "1": "wood",
     "3": "brass"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -89,6 +93,7 @@
     "1": "wood",
     "3": "brass"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -108,6 +113,7 @@
     "1": "wood",
     "3": "brass"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -127,6 +133,7 @@
     "1": "wood",
     "3": "brass"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -143,6 +150,7 @@
     "1": "brick",
     "3": "leather"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -162,6 +170,7 @@
     "1": "brick",
     "3": "leather"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -181,6 +190,7 @@
     "1": "brick",
     "3": "leather"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -200,6 +210,7 @@
     "1": "brick",
     "3": "leather"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -216,6 +227,7 @@
     "1": "wood",
     "3": "steel"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -232,6 +244,7 @@
     "1": "wood",
     "3": "brass"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -251,6 +264,7 @@
     "1": "wood",
     "3": "brass"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -270,6 +284,7 @@
     "1": "wood",
     "3": "brass"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -289,6 +304,7 @@
     "1": "wood",
     "3": "brass"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -306,6 +322,7 @@
     "2": "cloth-wine",
     "3": "brass"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -326,6 +343,7 @@
     "2": "cloth-wine",
     "3": "brass"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -346,6 +364,7 @@
     "2": "cloth-wine",
     "3": "brass"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -366,6 +385,7 @@
     "2": "cloth-wine",
     "3": "brass"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -381,6 +401,7 @@
    "slots": {
     "1": "wood"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -397,6 +418,7 @@
     "1": "wood",
     "2": "cloth-indigo"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -416,6 +438,7 @@
     "1": "wood",
     "2": "cloth-indigo"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -435,6 +458,7 @@
     "1": "wood",
     "2": "cloth-indigo"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -454,6 +478,7 @@
     "1": "wood",
     "2": "cloth-indigo"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -471,6 +496,7 @@
     "2": "wood",
     "3": "slate"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -487,6 +513,7 @@
     "1": "wood",
     "2": "cloth-white"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -503,6 +530,7 @@
     "1": "wood",
     "3": "steel"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -519,6 +547,7 @@
     "1": "steel",
     "2": "glow-amber"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -548,6 +577,9 @@
     110
    ],
    "offset": -22.53125,
+   "outline": "sel",
+   "ambient": 0.35,
+   "key": 0.6,
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -564,6 +596,7 @@
     "1": "wood",
     "3": "steel"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -579,6 +612,7 @@
    "slots": {
     "1": "wood"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -599,6 +633,7 @@
     "2": "leather",
     "3": "brass"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -617,6 +652,7 @@
    "slots": {
     "1": "wood"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -636,6 +672,7 @@
     "1": "wood",
     "3": "steel"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -655,6 +692,7 @@
     "1": "wood",
     "2": "cloth-white"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -676,6 +714,7 @@
     100
    ],
    "offset": -18.625,
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -700,6 +739,7 @@
     100
    ],
    "offset": -18.625,
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -721,6 +761,7 @@
     100
    ],
    "offset": -18.625,
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -745,6 +786,7 @@
     100
    ],
    "offset": -18.625,
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -774,6 +816,9 @@
     110
    ],
    "offset": -22.53125,
+   "outline": "sel",
+   "ambient": 0.35,
+   "key": 0.6,
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -798,6 +843,9 @@
     "1": "meadow",
     "2": "signal-red"
    },
+   "outline": "sel",
+   "ambient": 0.35,
+   "key": 0.6,
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -815,6 +863,7 @@
     "2": "leather",
     "3": "signal-red"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -830,6 +879,7 @@
    "slots": {
     "1": "wood"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -846,6 +896,7 @@
     "1": "stone",
     "2": "knit-sage"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -869,6 +920,7 @@
    "slots": {
     "1": "knit-mustard"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -885,6 +937,7 @@
     "1": "wood",
     "2": "cloth-olive"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -900,6 +953,7 @@
    "slots": {
     "1": "wood"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -915,6 +969,7 @@
    "slots": {
     "1": "wood"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -933,6 +988,7 @@
    "slots": {
     "1": "wood"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -955,6 +1011,7 @@
     116
    ],
    "offset": -24.875,
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -980,6 +1037,7 @@
     116
    ],
    "offset": -24.875,
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -1002,6 +1060,7 @@
     116
    ],
    "offset": -24.875,
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -1027,6 +1086,7 @@
     116
    ],
    "offset": -24.875,
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -1049,6 +1109,7 @@
     132
    ],
    "offset": -31.125,
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -1070,6 +1131,9 @@
     132
    ],
    "offset": -31.125,
+   "outline": "sel",
+   "ambient": 0.35,
+   "key": 0.6,
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -1087,6 +1151,7 @@
     "2": "meadow",
     "3": "knit-rose"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -1104,6 +1169,7 @@
     "2": "water",
     "3": "steel"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -1120,6 +1186,7 @@
     "1": "wood",
     "2": "knit-mustard"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -1136,6 +1203,7 @@
     "1": "felt-cream",
     "2": "leather"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -1152,6 +1220,7 @@
     "1": "wood",
     "2": "signal-red"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -1168,6 +1237,7 @@
     "1": "steel",
     "2": "cloth-white"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -1185,6 +1255,7 @@
     "2": "glow-amber",
     "3": "wood"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -1205,6 +1276,7 @@
     "2": "glow-amber",
     "3": "wood"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -1225,6 +1297,7 @@
     "2": "glow-amber",
     "3": "wood"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -1245,6 +1318,7 @@
     "2": "glow-amber",
     "3": "wood"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -1261,6 +1335,7 @@
     "1": "brick",
     "2": "meadow"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -1277,6 +1352,7 @@
     "1": "hair-red",
     "2": "glow-teal"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -1294,6 +1370,7 @@
     "2": "signal-red",
     "3": "knit-mustard"
    },
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -1316,6 +1393,7 @@
     100
    ],
    "offset": -18.625,
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -1341,6 +1419,7 @@
     100
    ],
    "offset": -18.625,
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -1363,6 +1442,7 @@
     116
    ],
    "offset": -24.875,
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -1388,6 +1468,7 @@
     116
    ],
    "offset": -24.875,
+   "outline": "sel",
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -1417,6 +1498,9 @@
     110
    ],
    "offset": -22.53125,
+   "outline": "sel",
+   "ambient": 0.35,
+   "key": 0.6,
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -1446,6 +1530,9 @@
     110
    ],
    "offset": -22.53125,
+   "outline": "sel",
+   "ambient": 0.35,
+   "key": 0.6,
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -1476,6 +1563,9 @@
     110
    ],
    "offset": -22.53125,
+   "outline": "sel",
+   "ambient": 0.35,
+   "key": 0.6,
    "shadow": -3.0,
    "light": [
     -0.35,
@@ -1505,6 +1595,9 @@
     110
    ],
    "offset": -22.53125,
+   "outline": "sel",
+   "ambient": 0.35,
+   "key": 0.6,
    "shadow": -3.0,
    "light": [
     -0.35,

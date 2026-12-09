@@ -2275,7 +2275,8 @@
    ],
    "slots": {
     "1": "steel"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "mount-notice-n",
@@ -2285,7 +2286,8 @@
    "slots": {
     "1": "wood",
     "2": "felt-cream"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "mount-shelf-n",
@@ -2295,7 +2297,8 @@
    "slots": {
     "1": "wood",
     "2": "brick"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "mount-torch-w",
@@ -2304,7 +2307,8 @@
    ],
    "slots": {
     "1": "steel"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "mount-notice-w",
@@ -2314,7 +2318,8 @@
    "slots": {
     "1": "wood",
     "2": "felt-cream"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "mount-shelf-w",
@@ -2324,7 +2329,8 @@
    "slots": {
     "1": "wood",
     "2": "brick"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-table",
@@ -2334,7 +2340,8 @@
    "slots": {
     "1": "wood",
     "3": "brass"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-stool",
@@ -2343,7 +2350,8 @@
    ],
    "slots": {
     "1": "wood"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-counter",
@@ -2354,7 +2362,8 @@
     "1": "wood",
     "2": "leather",
     "3": "brass"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-keg-n",
@@ -2364,7 +2373,8 @@
    "slots": {
     "1": "wood",
     "3": "brass"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-keg-w",
@@ -2377,7 +2387,8 @@
    "slots": {
     "1": "wood",
     "3": "brass"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-keg-s",
@@ -2390,7 +2401,8 @@
    "slots": {
     "1": "wood",
     "3": "brass"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-keg-e",
@@ -2403,7 +2415,8 @@
    "slots": {
     "1": "wood",
     "3": "brass"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-forge-n",
@@ -2413,7 +2426,8 @@
    "slots": {
     "1": "brick",
     "3": "leather"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-forge-w",
@@ -2426,7 +2440,8 @@
    "slots": {
     "1": "brick",
     "3": "leather"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-forge-s",
@@ -2439,7 +2454,8 @@
    "slots": {
     "1": "brick",
     "3": "leather"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-forge-e",
@@ -2452,7 +2468,8 @@
    "slots": {
     "1": "brick",
     "3": "leather"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-anvil",
@@ -2462,7 +2479,8 @@
    "slots": {
     "1": "wood",
     "3": "steel"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-chest-n",
@@ -2472,7 +2490,8 @@
    "slots": {
     "1": "wood",
     "3": "brass"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-chest-w",
@@ -2485,7 +2504,8 @@
    "slots": {
     "1": "wood",
     "3": "brass"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-chest-s",
@@ -2498,7 +2518,8 @@
    "slots": {
     "1": "wood",
     "3": "brass"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-chest-e",
@@ -2511,7 +2532,8 @@
    "slots": {
     "1": "wood",
     "3": "brass"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-altar-n",
@@ -2522,7 +2544,8 @@
     "1": "stone",
     "2": "cloth-wine",
     "3": "brass"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-altar-w",
@@ -2536,7 +2559,8 @@
     "1": "stone",
     "2": "cloth-wine",
     "3": "brass"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-altar-s",
@@ -2550,7 +2574,8 @@
     "1": "stone",
     "2": "cloth-wine",
     "3": "brass"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-altar-e",
@@ -2564,7 +2589,8 @@
     "1": "stone",
     "2": "cloth-wine",
     "3": "brass"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-pew",
@@ -2573,7 +2599,8 @@
    ],
    "slots": {
     "1": "wood"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-shelf-n",
@@ -2583,7 +2610,8 @@
    "slots": {
     "1": "wood",
     "2": "cloth-indigo"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-shelf-w",
@@ -2596,7 +2624,8 @@
    "slots": {
     "1": "wood",
     "2": "cloth-indigo"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-shelf-s",
@@ -2609,7 +2638,8 @@
    "slots": {
     "1": "wood",
     "2": "cloth-indigo"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-shelf-e",
@@ -2622,7 +2652,8 @@
    "slots": {
     "1": "wood",
     "2": "cloth-indigo"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-well",
@@ -2633,7 +2664,8 @@
     "1": "stone",
     "2": "wood",
     "3": "slate"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-board",
@@ -2643,7 +2675,8 @@
    "slots": {
     "1": "wood",
     "2": "cloth-white"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-bench",
@@ -2653,7 +2686,8 @@
    "slots": {
     "1": "wood",
     "3": "steel"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-lamp",
@@ -2663,7 +2697,8 @@
    "slots": {
     "1": "steel",
     "2": "glow-amber"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-tree",
@@ -2686,7 +2721,10 @@
     74,
     110
    ],
-   "offset": -22.53125
+   "offset": -22.53125,
+   "outline": "sel",
+   "ambient": 0.35,
+   "key": 0.6
   },
   {
    "id": "prop-barrel",
@@ -2696,7 +2734,8 @@
    "slots": {
     "1": "wood",
     "3": "steel"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-crate",
@@ -2705,7 +2744,8 @@
    ],
    "slots": {
     "1": "wood"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-counter-y",
@@ -2719,7 +2759,8 @@
     "1": "wood",
     "2": "leather",
     "3": "brass"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-pew-y",
@@ -2731,7 +2772,8 @@
    ],
    "slots": {
     "1": "wood"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-bench-y",
@@ -2744,7 +2786,8 @@
    "slots": {
     "1": "wood",
     "3": "steel"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-board-y",
@@ -2757,7 +2800,8 @@
    "slots": {
     "1": "wood",
     "2": "cloth-white"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-bed",
@@ -2772,7 +2816,8 @@
     138,
     100
    ],
-   "offset": -18.625
+   "offset": -18.625,
+   "outline": "sel"
   },
   {
    "id": "prop-bed-y",
@@ -2790,7 +2835,8 @@
     138,
     100
    ],
-   "offset": -18.625
+   "offset": -18.625,
+   "outline": "sel"
   },
   {
    "id": "prop-stall",
@@ -2805,7 +2851,8 @@
     138,
     100
    ],
-   "offset": -18.625
+   "offset": -18.625,
+   "outline": "sel"
   },
   {
    "id": "prop-stall-y",
@@ -2823,7 +2870,8 @@
     138,
     100
    ],
-   "offset": -18.625
+   "offset": -18.625,
+   "outline": "sel"
   },
   {
    "id": "emote-anger",
@@ -3038,7 +3086,10 @@
     74,
     110
    ],
-   "offset": -22.53125
+   "offset": -22.53125,
+   "outline": "sel",
+   "ambient": 0.35,
+   "key": 0.6
   },
   {
    "id": "prop-bush",
@@ -3056,7 +3107,10 @@
    "slots": {
     "1": "meadow",
     "2": "signal-red"
-   }
+   },
+   "outline": "sel",
+   "ambient": 0.35,
+   "key": 0.6
   },
   {
    "id": "prop-flowerbed",
@@ -3067,7 +3121,8 @@
     "1": "wood",
     "2": "leather",
     "3": "signal-red"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-fence",
@@ -3076,7 +3131,8 @@
    ],
    "slots": {
     "1": "wood"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-rocks",
@@ -3086,7 +3142,8 @@
    "slots": {
     "1": "stone",
     "2": "knit-sage"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-hay",
@@ -3103,7 +3160,8 @@
    ],
    "slots": {
     "1": "knit-mustard"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-cart",
@@ -3113,7 +3171,8 @@
    "slots": {
     "1": "wood",
     "2": "cloth-olive"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-logs",
@@ -3122,7 +3181,8 @@
    ],
    "slots": {
     "1": "wood"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-puddle",
@@ -3131,7 +3191,8 @@
    ],
    "slots": {
     "1": "cloth-teal"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-signpost",
@@ -3140,7 +3201,8 @@
    ],
    "slots": {
     "1": "wood"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-fence-y",
@@ -3152,7 +3214,8 @@
    ],
    "slots": {
     "1": "wood"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-counter-long",
@@ -3168,7 +3231,8 @@
     202,
     116
    ],
-   "offset": -24.875
+   "offset": -24.875,
+   "outline": "sel"
   },
   {
    "id": "prop-counter-long-y",
@@ -3187,7 +3251,8 @@
     202,
     116
    ],
-   "offset": -24.875
+   "offset": -24.875,
+   "outline": "sel"
   },
   {
    "id": "prop-table-long",
@@ -3203,7 +3268,8 @@
     202,
     116
    ],
-   "offset": -24.875
+   "offset": -24.875,
+   "outline": "sel"
   },
   {
    "id": "prop-table-long-y",
@@ -3222,7 +3288,8 @@
     202,
     116
    ],
-   "offset": -24.875
+   "offset": -24.875,
+   "outline": "sel"
   },
   {
    "id": "prop-fountain",
@@ -3238,7 +3305,8 @@
     138,
     132
    ],
-   "offset": -31.125
+   "offset": -31.125,
+   "outline": "sel"
   },
   {
    "id": "prop-oak",
@@ -3253,7 +3321,10 @@
     138,
     132
    ],
-   "offset": -31.125
+   "offset": -31.125,
+   "outline": "sel",
+   "ambient": 0.35,
+   "key": 0.6
   },
   {
    "id": "light-pool-s",
@@ -3370,7 +3441,7 @@
    "slots": {
     "1": "knit-mustard"
    },
-   "outline": "sel",
+   "outline": "none",
    "key": 0.55
   },
   {
@@ -3381,7 +3452,7 @@
    "slots": {
     "1": "knit-mustard"
    },
-   "outline": "sel",
+   "outline": "none",
    "key": 0.55
   },
   {
@@ -3392,7 +3463,7 @@
    "slots": {
     "1": "knit-rose"
    },
-   "outline": "sel",
+   "outline": "none",
    "key": 0.55
   },
   {
@@ -3403,7 +3474,7 @@
    "slots": {
     "1": "knit-rose"
    },
-   "outline": "sel",
+   "outline": "none",
    "key": 0.55
   },
   {
@@ -3414,7 +3485,7 @@
    "slots": {
     "1": "cloth-white"
    },
-   "outline": "sel",
+   "outline": "none",
    "key": 0.55
   },
   {
@@ -3425,7 +3496,7 @@
    "slots": {
     "1": "cloth-white"
    },
-   "outline": "sel",
+   "outline": "none",
    "key": 0.55
   },
   {
@@ -3434,9 +3505,9 @@
     "base-deco-pebbles"
    ],
    "slots": {
-    "1": "stone"
+    "1": "cobble-warm"
    },
-   "outline": "sel",
+   "outline": "none",
    "key": 0.55
   },
   {
@@ -3445,9 +3516,31 @@
     "base-deco-pebbles-2"
    ],
    "slots": {
-    "1": "stone"
+    "1": "cobble-warm"
    },
-   "outline": "sel",
+   "outline": "none",
+   "key": 0.55
+  },
+  {
+   "id": "deco-pebbles-3",
+   "parts": [
+    "base-deco-pebbles-3"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none",
+   "key": 0.55
+  },
+  {
+   "id": "deco-pebbles-4",
+   "parts": [
+    "base-deco-pebbles-4"
+   ],
+   "slots": {
+    "1": "cobble-warm"
+   },
+   "outline": "none",
    "key": 0.55
   },
   {
@@ -3482,7 +3575,7 @@
    "slots": {
     "1": "signal-red"
    },
-   "outline": "sel",
+   "outline": "none",
    "key": 0.55
   },
   {
@@ -3493,7 +3586,7 @@
    "slots": {
     "1": "signal-red"
    },
-   "outline": "sel",
+   "outline": "none",
    "key": 0.55
   },
   {
@@ -3615,7 +3708,8 @@
     "1": "brick",
     "2": "meadow",
     "3": "knit-rose"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-bucket",
@@ -3626,7 +3720,8 @@
     "1": "wood",
     "2": "water",
     "3": "steel"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-broom",
@@ -3636,7 +3731,8 @@
    "slots": {
     "1": "wood",
     "2": "knit-mustard"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-sacks",
@@ -3646,7 +3742,8 @@
    "slots": {
     "1": "felt-cream",
     "2": "leather"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-basket",
@@ -3656,7 +3753,8 @@
    "slots": {
     "1": "wood",
     "2": "signal-red"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-candlestand",
@@ -3666,7 +3764,8 @@
    "slots": {
     "1": "steel",
     "2": "cloth-white"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-fireplace-n",
@@ -3677,7 +3776,8 @@
     "1": "stone",
     "2": "glow-amber",
     "3": "wood"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-fireplace-w",
@@ -3691,7 +3791,8 @@
     "1": "stone",
     "2": "glow-amber",
     "3": "wood"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-fireplace-s",
@@ -3705,7 +3806,8 @@
     "1": "stone",
     "2": "glow-amber",
     "3": "wood"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-fireplace-e",
@@ -3719,7 +3821,8 @@
     "1": "stone",
     "2": "glow-amber",
     "3": "wood"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-plant",
@@ -3729,7 +3832,8 @@
    "slots": {
     "1": "brick",
     "2": "meadow"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-cat",
@@ -3739,7 +3843,8 @@
    "slots": {
     "1": "hair-red",
     "2": "glow-teal"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-chicken",
@@ -3750,7 +3855,8 @@
     "1": "cloth-white",
     "2": "signal-red",
     "3": "knit-mustard"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-clothesline",
@@ -3766,7 +3872,8 @@
     138,
     100
    ],
-   "offset": -18.625
+   "offset": -18.625,
+   "outline": "sel"
   },
   {
    "id": "prop-clothesline-y",
@@ -3785,7 +3892,8 @@
     138,
     100
    ],
-   "offset": -18.625
+   "offset": -18.625,
+   "outline": "sel"
   },
   {
    "id": "prop-bunting",
@@ -3801,7 +3909,8 @@
     138,
     116
    ],
-   "offset": -24.875
+   "offset": -24.875,
+   "outline": "sel"
   },
   {
    "id": "prop-bunting-y",
@@ -3820,7 +3929,8 @@
     138,
     116
    ],
-   "offset": -24.875
+   "offset": -24.875,
+   "outline": "sel"
   },
   {
    "id": "mount-sign-n",
@@ -3831,7 +3941,8 @@
     "1": "steel",
     "2": "wood",
     "3": "brass"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "mount-awning-n",
@@ -3842,7 +3953,8 @@
     "1": "cloth-wine",
     "2": "cloth-white",
     "3": "steel"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "mount-sign-w",
@@ -3853,7 +3965,8 @@
     "1": "steel",
     "2": "wood",
     "3": "brass"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "mount-awning-w",
@@ -3864,7 +3977,8 @@
     "1": "cloth-wine",
     "2": "cloth-white",
     "3": "steel"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-tree-2",
@@ -3887,7 +4001,10 @@
     74,
     110
    ],
-   "offset": -22.53125
+   "offset": -22.53125,
+   "outline": "sel",
+   "ambient": 0.35,
+   "key": 0.6
   },
   {
    "id": "prop-tree-3",
@@ -3910,7 +4027,10 @@
     74,
     110
    ],
-   "offset": -22.53125
+   "offset": -22.53125,
+   "outline": "sel",
+   "ambient": 0.35,
+   "key": 0.6
   },
   {
    "id": "prop-tree-bloom",
@@ -3934,7 +4054,10 @@
     74,
     110
    ],
-   "offset": -22.53125
+   "offset": -22.53125,
+   "outline": "sel",
+   "ambient": 0.35,
+   "key": 0.6
   },
   {
    "id": "prop-pine-2",
@@ -3957,7 +4080,10 @@
     74,
     110
    ],
-   "offset": -22.53125
+   "offset": -22.53125,
+   "outline": "sel",
+   "ambient": 0.35,
+   "key": 0.6
   },
   {
    "id": "rug-wine-nw",
@@ -4599,7 +4725,8 @@
    ],
    "slots": {
     "1": "steel"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "mount-torch-w-f2",
@@ -4608,7 +4735,8 @@
    ],
    "slots": {
     "1": "steel"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-forge-n-f2",
@@ -4618,7 +4746,8 @@
    "slots": {
     "1": "brick",
     "3": "leather"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-forge-w-f2",
@@ -4631,7 +4760,8 @@
    "slots": {
     "1": "brick",
     "3": "leather"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-forge-s-f2",
@@ -4644,7 +4774,8 @@
    "slots": {
     "1": "brick",
     "3": "leather"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-forge-e-f2",
@@ -4657,7 +4788,8 @@
    "slots": {
     "1": "brick",
     "3": "leather"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-lamp-f2",
@@ -4667,7 +4799,8 @@
    "slots": {
     "1": "steel",
     "2": "glow-amber"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-tree-f2",
@@ -4690,7 +4823,10 @@
     74,
     110
    ],
-   "offset": -22.53125
+   "offset": -22.53125,
+   "outline": "sel",
+   "ambient": 0.35,
+   "key": 0.6
   },
   {
    "id": "prop-pine-f2",
@@ -4713,7 +4849,10 @@
     74,
     110
    ],
-   "offset": -22.53125
+   "offset": -22.53125,
+   "outline": "sel",
+   "ambient": 0.35,
+   "key": 0.6
   },
   {
    "id": "prop-bush-f2",
@@ -4731,7 +4870,10 @@
    "slots": {
     "1": "meadow",
     "2": "signal-red"
-   }
+   },
+   "outline": "sel",
+   "ambient": 0.35,
+   "key": 0.6
   },
   {
    "id": "prop-oak-f2",
@@ -4746,7 +4888,10 @@
     138,
     132
    ],
-   "offset": -31.125
+   "offset": -31.125,
+   "outline": "sel",
+   "ambient": 0.35,
+   "key": 0.6
   },
   {
    "id": "prop-candlestand-f2",
@@ -4756,7 +4901,8 @@
    "slots": {
     "1": "steel",
     "2": "cloth-white"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-fireplace-n-f2",
@@ -4767,7 +4913,8 @@
     "1": "stone",
     "2": "glow-amber",
     "3": "wood"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-fireplace-w-f2",
@@ -4781,7 +4928,8 @@
     "1": "stone",
     "2": "glow-amber",
     "3": "wood"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-fireplace-s-f2",
@@ -4795,7 +4943,8 @@
     "1": "stone",
     "2": "glow-amber",
     "3": "wood"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-fireplace-e-f2",
@@ -4809,7 +4958,8 @@
     "1": "stone",
     "2": "glow-amber",
     "3": "wood"
-   }
+   },
+   "outline": "sel"
   },
   {
    "id": "prop-clothesline-f2",
@@ -4825,7 +4975,8 @@
     138,
     100
    ],
-   "offset": -18.625
+   "offset": -18.625,
+   "outline": "sel"
   },
   {
    "id": "prop-clothesline-y-f2",
@@ -4844,7 +4995,8 @@
     138,
     100
    ],
-   "offset": -18.625
+   "offset": -18.625,
+   "outline": "sel"
   },
   {
    "id": "prop-bunting-f2",
@@ -4860,7 +5012,8 @@
     138,
     116
    ],
-   "offset": -24.875
+   "offset": -24.875,
+   "outline": "sel"
   },
   {
    "id": "prop-bunting-y-f2",
@@ -4879,7 +5032,8 @@
     138,
     116
    ],
-   "offset": -24.875
+   "offset": -24.875,
+   "outline": "sel"
   },
   {
    "id": "prop-tree-2-f2",
@@ -4902,7 +5056,10 @@
     74,
     110
    ],
-   "offset": -22.53125
+   "offset": -22.53125,
+   "outline": "sel",
+   "ambient": 0.35,
+   "key": 0.6
   },
   {
    "id": "prop-tree-3-f2",
@@ -4925,7 +5082,10 @@
     74,
     110
    ],
-   "offset": -22.53125
+   "offset": -22.53125,
+   "outline": "sel",
+   "ambient": 0.35,
+   "key": 0.6
   },
   {
    "id": "prop-tree-bloom-f2",
@@ -4949,7 +5109,10 @@
     74,
     110
    ],
-   "offset": -22.53125
+   "offset": -22.53125,
+   "outline": "sel",
+   "ambient": 0.35,
+   "key": 0.6
   },
   {
    "id": "prop-pine-2-f2",
@@ -4972,7 +5135,10 @@
     74,
     110
    ],
-   "offset": -22.53125
+   "offset": -22.53125,
+   "outline": "sel",
+   "ambient": 0.35,
+   "key": 0.6
   },
   {
    "id": "fx-smoke-1",
@@ -4980,10 +5146,12 @@
     "fx-smoke-1"
    ],
    "slots": {
-    "1": "cloth-white"
+    "1": "stone"
    },
    "outline": "none",
-   "offset": -20.1875
+   "offset": -20.1875,
+   "key": 0.5,
+   "ambient": 0.45
   },
   {
    "id": "fx-smoke-2",
@@ -4991,10 +5159,12 @@
     "fx-smoke-2"
    ],
    "slots": {
-    "1": "cloth-white"
+    "1": "stone"
    },
    "outline": "none",
-   "offset": -20.1875
+   "offset": -20.1875,
+   "key": 0.5,
+   "ambient": 0.45
   },
   {
    "id": "fx-smoke-3",
@@ -5002,10 +5172,12 @@
     "fx-smoke-3"
    ],
    "slots": {
-    "1": "cloth-white"
+    "1": "stone"
    },
    "outline": "none",
-   "offset": -20.1875
+   "offset": -20.1875,
+   "key": 0.5,
+   "ambient": 0.45
   },
   {
    "id": "fx-smoke-4",
@@ -5013,10 +5185,12 @@
     "fx-smoke-4"
    ],
    "slots": {
-    "1": "cloth-white"
+    "1": "stone"
    },
    "outline": "none",
-   "offset": -20.1875
+   "offset": -20.1875,
+   "key": 0.5,
+   "ambient": 0.45
   }
  ]
 }
