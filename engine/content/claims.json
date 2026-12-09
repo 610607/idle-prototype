@@ -19,6 +19,10 @@
     "doubt": [
       { "role": "s", "fill": "noun", "needed": true }
     ],
+    "saw": [
+      { "role": "s", "fill": "noun", "needed": true },
+      { "role": "o", "fill": "noun", "needed": true }
+    ],
     "ground": [
       { "role": "s", "fill": "noun", "needed": true },
       { "role": "o", "fill": "noun", "needed": true }

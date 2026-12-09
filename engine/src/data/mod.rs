@@ -1554,6 +1554,8 @@ pub enum Occasion {
     Put,
     /// 待机（#483）：小地图上小队原地待机一回合时，附近的东西。
     Rest,
+    /// 看见（#560）：小地图上有人在附近看见别人做了一件事（某条碰面行，或小队动手）。
+    Saw,
 }
 
 impl Occasion {
@@ -1567,11 +1569,12 @@ impl Occasion {
             Occasion::Ground => Some(Pred::Ground),
             Occasion::Put => Some(Pred::Put),
             Occasion::Rest => Some(Pred::Rest),
+            Occasion::Saw => Some(Pred::Saw),
             _ => None,
         }
     }
 
-    pub const ALL: [Occasion; 10] = [
+    pub const ALL: [Occasion; 11] = [
         Occasion::Target,
         Occasion::Tile,
         Occasion::Adjacent,
@@ -1582,6 +1585,7 @@ impl Occasion {
         Occasion::Ground,
         Occasion::Put,
         Occasion::Rest,
+        Occasion::Saw,
     ];
 
     #[inline]
@@ -1614,6 +1618,8 @@ pub enum ReactionRow {
     Put(skirmish::PutRow),
     /// 这一边是待机的小队，那一边是附近的东西。
     Rest(skirmish::RestRow),
+    /// 这一边是看见的人，那一边是做事的人。
+    Saw(skirmish::SawRow),
 }
 
 impl ReactionRow {
@@ -1621,7 +1627,7 @@ impl ReactionRow {
     pub fn roles(&self) -> &'static [vocab::Role] {
         use vocab::Role;
         match self {
-            ReactionRow::Met(_) => &[Role::S, Role::O],
+            ReactionRow::Met(_) | ReactionRow::Saw(_) => &[Role::S, Role::O],
             ReactionRow::Doubt(_) => &[Role::S],
             ReactionRow::Ground(_) | ReactionRow::Put(_) | ReactionRow::Rest(_) => &[Role::O],
             _ => &[],
@@ -1640,6 +1646,15 @@ impl ReactionRow {
             ReactionRow::Ground(_) => Occasion::Ground,
             ReactionRow::Put(_) => Occasion::Put,
             ReactionRow::Rest(_) => Occasion::Rest,
+            ReactionRow::Saw(_) => Occasion::Saw,
+        }
+    }
+
+    /// 人和人的一行（“挨着”和“看见”写法一样，小地图按表里的先后一起读）。
+    pub fn met(&self) -> Option<&skirmish::MetRow> {
+        match self {
+            ReactionRow::Met(m) | ReactionRow::Saw(skirmish::SawRow(m)) => Some(m),
+            _ => None,
         }
     }
 }
@@ -1985,7 +2000,7 @@ impl ReactionDef {
                     "a pass row does `heal` (max_hp, all_allies), `set` stacks to 0 or `switch` bank",
                 );
             }
-            ReactionRow::Met(m) => {
+            ReactionRow::Met(m) | ReactionRow::Saw(skirmish::SawRow(m)) => {
                 bad(
                     m.meet.iter().any(|t| t.is_held()),
                     "people meet with their origin tags",
@@ -2640,10 +2655,7 @@ fn load() -> Content {
     // 人和人碰上会怎样写在反应表里（场合“挨着”），小地图按表里的先后读。
     town.mingle = reactions
         .iter()
-        .filter_map(|r| match &r.row {
-            ReactionRow::Met(m) => Some(m.to_mingle(&r.id)),
-            _ => None,
-        })
+        .filter_map(|r| r.row.met().map(|m| m.to_mingle(&r.id)))
         .collect();
     let stronghold: skirmish::StrongholdFile = parse("stronghold.json");
     let motives: skirmish::MotiveFile = parse("motives.json");

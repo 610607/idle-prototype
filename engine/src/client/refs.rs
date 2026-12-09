@@ -94,6 +94,7 @@ pub(crate) fn at_icon(at: Occasion) -> &'static str {
         Occasion::Ground => "tag-ground-rubble",
         Occasion::Put => "tag-prop-glow",
         Occasion::Rest => "tag-prop-first-aid",
+        Occasion::Saw => "trait-eye",
     }
 }
 

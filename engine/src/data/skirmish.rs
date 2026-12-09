@@ -1010,8 +1010,6 @@ struct MetRowIn {
     cd: u32,
     #[serde(rename = "do", default)]
     then: Vec<MetStep>,
-    #[serde(default)]
-    seen: Option<Seen>,
 }
 
 impl TryFrom<MetRowIn> for MetRow {
@@ -1027,8 +1025,45 @@ impl TryFrom<MetRowIn> for MetRow {
             when: r.when,
             cd: r.cd,
             then: r.then,
-            seen: r.seen,
+            seen: None,
         })
+    }
+}
+
+/// 反应表里场合“看见”的一行（#560，原来是“挨着”的行带 `seen`）：`s` 是看见的人，`o` 是做事的
+/// 人，`of` 是做的哪件事（碰面行 id，或 `provoke` 小队动手），`near` 是隔多远看得见。其余写法
+/// 和“挨着”一样，小地图把两种行按表里的先后一起读。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "SawRowIn")]
+pub struct SawRow(pub MetRow);
+
+#[derive(Deserialize)]
+struct SawRowIn {
+    of: String,
+    near: i32,
+    s: Tag,
+    o: Tag,
+    #[serde(rename = "if", default)]
+    when: Vec<MetIf>,
+    #[serde(default)]
+    cd: u32,
+    #[serde(rename = "do", default)]
+    then: Vec<MetStep>,
+}
+
+impl TryFrom<SawRowIn> for SawRow {
+    type Error = String;
+    fn try_from(r: SawRowIn) -> Result<Self, String> {
+        Ok(SawRow(MetRow {
+            meet: [r.s, r.o],
+            when: r.when,
+            cd: r.cd,
+            then: r.then,
+            seen: Some(Seen {
+                of: r.of,
+                near: r.near,
+            }),
+        }))
     }
 }
 

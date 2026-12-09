@@ -170,7 +170,12 @@ fn hits_of(state: &GameState, r: &ReactionDef) -> u32 {
         Occasion::Pass | Occasion::Defend => cy.rows_hit.get(&r.id).copied().unwrap_or(0),
         Occasion::Tile | Occasion::Adjacent => city_hits(state).get(&r.id).copied().unwrap_or(0),
         // 小地图上的事记在小地图的聊天里，不计数。
-        Occasion::Met | Occasion::Doubt | Occasion::Ground | Occasion::Put | Occasion::Rest => 0,
+        Occasion::Met
+        | Occasion::Doubt
+        | Occasion::Ground
+        | Occasion::Put
+        | Occasion::Rest
+        | Occasion::Saw => 0,
     }
 }
 
@@ -296,6 +301,7 @@ pub(crate) fn at_id(at: Occasion) -> &'static str {
         Occasion::Ground => "ground",
         Occasion::Put => "put",
         Occasion::Rest => "rest",
+        Occasion::Saw => "saw",
     }
 }
 
@@ -692,6 +698,17 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
                 met_effects(m),
             )
         }
+        ReactionRow::Saw(crate::data::skirmish::SawRow(m)) => {
+            let [a, b] = m.meet;
+            let mut tags = vec![a, b];
+            tags.dedup();
+            (
+                "meet",
+                tags,
+                t!("glossary.when.saw", a = a.said(), b = b.said()),
+                met_effects(m),
+            )
+        }
         ReactionRow::Ground(g) => {
             let gives = g
                 .give
@@ -926,7 +943,7 @@ pub(crate) fn mentions(r: &ReactionDef, tag: Tag) -> bool {
                     .iter()
                     .any(|o| matches!(o, Outcome::Set { tags, .. } if tags.contains(&tag)))
         }
-        ReactionRow::Met(m) => {
+        ReactionRow::Met(m) | ReactionRow::Saw(crate::data::skirmish::SawRow(m)) => {
             use crate::data::skirmish::MetStep;
             m.meet.contains(&tag)
                 || m.then.iter().any(|s| match s {
