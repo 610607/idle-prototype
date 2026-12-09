@@ -1,6 +1,6 @@
 // 分层地图（docs/map-layers.md，#534）：地板、格子边上的墙和门、物件、挂件、外圈，按格子从后往前排好。
 // 素材在 assets/town（catalog.json 记着尺寸和锚点）；小队站的那间房前边的墙换矮的那张。
-import { useEffect, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { useFigure } from '../art/figures';
 import { recipes } from '../art/data';
 import type { SkirmishView } from '../types';
@@ -649,9 +649,21 @@ export const townFigure = (who?: string) => {
   const id = who && `fig-town-${who.replaceAll('_', '-')}`;
   return id && recipes[id] ? id : undefined;
 };
-/** 镇民小人：脚下一块影子，人站在格心。算好之前先画 `fallback`（棋子图）。 */
-export function TownFigure({ id, fallback }: { id: string; fallback: ReactNode }) {
-  const url = useFigure(id);
+/** 镇民的四个朝向（美术 #499）：脸朝 +y、+x、-y、-x 时配方的 yaw。 */
+const FACING_YAW: Record<Facing, number> = { '+y': 22, '+x': -22, '-y': 202, '-x': 158 };
+export type Facing = '+y' | '+x' | '-y' | '-x';
+/** 从一格走到另一格，脸朝哪边（横竖走得多的那一边）。 */
+export function facingOf(dx: number, dy: number): Facing | undefined {
+  if (!dx && !dy) return undefined;
+  return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? '+x' : '-x') : dy > 0 ? '+y' : '-y';
+}
+/** 镇民小人：脚下一块影子，人站在格心，脸朝 `facing`（默认 +y，配方本身的朝向）。算好之前先画 `fallback`；
+ *  换朝向时那张还没算好就先留着上一张。 */
+export function TownFigure({ id, fallback, facing = '+y' }: { id: string; fallback: ReactNode; facing?: Facing }) {
+  const want = useFigure(facing === '+y' ? id : `${id}#${FACING_YAW[facing]}`);
+  const last = useRef<string | undefined>(undefined);
+  if (want) last.current = want;
+  const url = want ?? last.current;
   if (!url) return <>{fallback}</>;
   return (
     <>

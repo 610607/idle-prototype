@@ -150,6 +150,7 @@ function boxOf(c: Cmd): Box {
   const b: Box = [c.x, c.y, c.x + c.w, c.y + c.h];
   return c.clip ? [Math.max(b[0], c.clip[0]), Math.max(b[1], c.clip[1]), Math.min(b[2], c.clip[2]), Math.min(b[3], c.clip[3])] : b;
 }
+const area = (b: Box) => (b[2] - b[0]) * (b[3] - b[1]);
 const hits = (a: number[], b: number[]) => a[0]! < b[2]! && a[2]! > b[0]! && a[1]! < b[3]! && a[3]! > b[1]!;
 const GRID = 128;
 
@@ -160,6 +161,8 @@ class Painter {
   layers = new Map<Layer, HTMLCanvasElement>();
   frame = new Map<Sprite, number>();
   words = new Set<string>();
+  /** 画完一遍（null）或重画了几块之后叫：锐利层跟着把这些地方抄过去。 */
+  onDraw: ((dirty: Box[] | null) => void) | null = null;
   constructor(
     readonly canvas: HTMLCanvasElement,
     readonly vb: { x: number; y: number; w: number; h: number },
@@ -234,6 +237,7 @@ class Painter {
     const g = this.ctx();
     g.clearRect(this.vb.x, this.vb.y, this.vb.w, this.vb.h);
     for (const c of this.cmds) this.draw(g, c);
+    this.onDraw?.(null);
   }
   /** 钟走了一格：换了帧的图那几块重画（剪到那块，里面所有东西按原来的先后再画一遍）。 */
   tick(words: string) {
@@ -241,6 +245,17 @@ class Painter {
     const dirty: Box[] = [];
     for (const c of this.cmds) if (c.kind === 'img' && c.anim && this.frame.get(c) !== this.frameOf(c)) dirty.push(boxOf(c));
     if (!dirty.length) return;
+    // 叠在一起的脏块并成一块（树、旗、水挨着，一块块画会把底下的东西画好几遍）
+    for (let i = 0; i < dirty.length; i++)
+      for (let j = i + 1; j < dirty.length; j++) {
+        const [a, b] = [dirty[i]!, dirty[j]!];
+        if (!hits(a, b)) continue;
+        const u: Box = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+        if (area(u) > (area(a) + area(b)) * 1.2) continue; // 并起来空出一大片就不并
+        dirty[i] = u;
+        dirty.splice(j, 1);
+        j = i;
+      }
     const g = this.ctx();
     for (const r of dirty) {
       const idx = new Set<number>();
@@ -257,6 +272,7 @@ class Painter {
       }
       g.restore();
     }
+    this.onDraw?.(dirty);
   }
 }
 
@@ -276,18 +292,102 @@ function same(a: Cmd[], b: Cmd[]): boolean {
 }
 
 /**
+ * 锐利双线性（#589 之后）：缩放停在两档之间时，1 倍画布直接最近邻拉伸会有的像素宽有的窄。看得见的那一片
+ * （四周多留三成）另画一张：先按整数倍 m（不到实际倍数的最大整数）最近邻放大，剩下不到一倍交给浏览器平滑缩放，
+ * 只有像素边上糊半个屏幕像素。整数档、或倍数大到 6 以上（宽窄差不到六分之一）时不用它。
+ */
+class Sharp {
+  region: Box | null = null;
+  m = 1;
+  constructor(
+    readonly canvas: HTMLCanvasElement,
+    readonly base: HTMLCanvasElement,
+    readonly vb: { x: number; y: number; w: number; h: number },
+  ) {}
+  /** 按现在的缩放和看得见的一片定要不要、画哪一片；`force` 时整片重抄。 */
+  place(zoom: number, view: Box | null, force = false) {
+    const s = zoom * (window.devicePixelRatio || 1);
+    const off = !view || Math.abs(s - Math.round(s)) < 0.02 || s >= 6;
+    if (off) {
+      if (this.region) {
+        this.region = null;
+        this.canvas.style.display = 'none';
+        this.canvas.width = this.canvas.height = 1;
+      }
+      return;
+    }
+    const m = Math.max(1, Math.floor(s));
+    const r = this.region;
+    const inside = r && view[0] >= r[0] && view[1] >= r[1] && view[2] <= r[2] && view[3] <= r[3];
+    if (!force && inside && m === this.m) return;
+    const [w, h] = [view[2] - view[0], view[3] - view[1]];
+    const v = this.vb;
+    const box: Box = [
+      Math.max(v.x, Math.floor(view[0] - w * 0.3)),
+      Math.max(v.y, Math.floor(view[1] - h * 0.3)),
+      Math.min(v.x + v.w, Math.ceil(view[2] + w * 0.3)),
+      Math.min(v.y + v.h, Math.ceil(view[3] + h * 0.3)),
+    ];
+    if (box[2] <= box[0] || box[3] <= box[1]) return;
+    this.region = box;
+    this.m = m;
+    const c = this.canvas;
+    c.width = (box[2] - box[0]) * m;
+    c.height = (box[3] - box[1]) * m;
+    Object.assign(c.style, {
+      display: 'block',
+      left: `${(box[0] - v.x) * zoom}px`,
+      top: `${(box[1] - v.y) * zoom}px`,
+      width: `${(box[2] - box[0]) * zoom}px`,
+      height: `${(box[3] - box[1]) * zoom}px`,
+    });
+    this.copy(null);
+  }
+  /** 从 1 倍画布抄过来（最近邻放大 m 倍）：整片，或这几块。 */
+  copy(dirty: Box[] | null) {
+    const r = this.region;
+    if (!r) return;
+    const g = this.canvas.getContext('2d')!;
+    g.imageSmoothingEnabled = false;
+    const v = this.vb;
+    for (const d of dirty ?? [r]) {
+      const x0 = Math.max(r[0], Math.floor(d[0])), y0 = Math.max(r[1], Math.floor(d[1]));
+      const x1 = Math.min(r[2], Math.ceil(d[2])), y1 = Math.min(r[3], Math.ceil(d[3]));
+      if (x1 <= x0 || y1 <= y0) continue;
+      const [dx, dy, dw, dh] = [(x0 - r[0]) * this.m, (y0 - r[1]) * this.m, (x1 - x0) * this.m, (y1 - y0) * this.m];
+      g.clearRect(dx, dy, dw, dh);
+      g.drawImage(this.base, x0 - v.x, y0 - v.y, x1 - x0, y1 - y0, dx, dy, dw, dh);
+    }
+  }
+}
+
+/** 看得见的那一片（地图像素）：滚动框和 `.board-world` 的相对位置除以缩放。 */
+function viewOf(world: HTMLElement | null, scroll: HTMLElement | null, zoom: number, vb: { x: number; y: number }): Box | null {
+  if (!world || !scroll) return null;
+  const [wr, sr] = [world.getBoundingClientRect(), scroll.getBoundingClientRect()];
+  const k = wr.width / Math.max(1, world.offsetWidth); // 捏合预览时 .board-world 带着 CSS 缩放
+  const z = zoom * (k || 1);
+  return [vb.x + (sr.left - wr.left) / z, vb.y + (sr.top - wr.top) / z, vb.x + (sr.right - wr.left) / z, vb.y + (sr.bottom - wr.top) / z];
+}
+
+/**
  * 一张画布，按 1 倍像素画 `node`（townLayers 的元素），铺满父元素（CSS 拉伸）。图都解码好以后再画一遍。
  */
-export function TownCanvas({ node, vb, className }: { node: ReactNode; vb: { x: number; y: number; w: number; h: number }; className?: string }) {
+export function TownCanvas({ node, vb, className, zoom }: { node: ReactNode; vb: { x: number; y: number; w: number; h: number }; className?: string; zoom?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const sharpRef = useRef<HTMLCanvasElement>(null);
+  const sharp = useRef<Sharp | null>(null);
   const painter = useRef<Painter | null>(null);
   const cmds = useMemo(() => flatten(node), [node]);
   const vbKey = `${vb.x},${vb.y},${vb.w},${vb.h}`;
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
-    painter.current = new Painter(c, vb);
-    return onTownTick((w) => painter.current?.tick(w));
+    const p = (painter.current = new Painter(c, vb));
+    const sc = sharpRef.current;
+    sharp.current = sc ? new Sharp(sc, c, vb) : null;
+    p.onDraw = (d) => sharp.current?.copy(d);
+    return onTownTick((w) => p.tick(w));
   }, [vbKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const p = painter.current;
@@ -305,5 +405,31 @@ export function TownCanvas({ node, vb, className }: { node: ReactNode; vb: { x: 
       p.full();
     });
   }, [cmds, vbKey]);
-  return <canvas ref={ref} className={'sk-canvas' + (className ? ' ' + className : '')} width={vb.w} height={vb.h} aria-hidden />;
+  // 锐利层跟着缩放和滚动挪（滚动一帧最多看一次）
+  useEffect(() => {
+    const sh = sharp.current;
+    const world = ref.current?.parentElement ?? null;
+    const scroll = world?.closest('.board-scroll') as HTMLElement | null;
+    if (!sh || zoom === undefined) return;
+    const place = (force = false) => sh.place(zoom, viewOf(world, scroll, zoom, vb), force);
+    place(true);
+    let raf = 0;
+    const on = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => place());
+    };
+    scroll?.addEventListener('scroll', on, { passive: true });
+    window.addEventListener('resize', on);
+    return () => {
+      cancelAnimationFrame(raf);
+      scroll?.removeEventListener('scroll', on);
+      window.removeEventListener('resize', on);
+    };
+  }, [zoom, vbKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      <canvas ref={ref} className={'sk-canvas' + (className ? ' ' + className : '')} width={vb.w} height={vb.h} aria-hidden />
+      {zoom !== undefined ? <canvas ref={sharpRef} className={'sk-sharp' + (className ? ' ' + className : '')} width={1} height={1} style={{ display: 'none' }} aria-hidden /> : null}
+    </>
+  );
 }

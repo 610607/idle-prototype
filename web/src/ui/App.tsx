@@ -5,7 +5,7 @@ import { Icon } from '../icons';
 import type { Command, View } from '../types';
 import { ReportSheet } from './BattleReport';
 import { Board } from './Board';
-import { awaySummary, ConfirmDialog, GameCtx, RefCtx, shows, type Away, type ConfirmAsk, type Ctx, type RefCtxValue, type Sheet, type WorkTab } from './common';
+import { awaySummary, ConfirmDialog, FrozenCtx, GameCtx, RefCtx, shows, type Away, type ConfirmAsk, type Ctx, type RefCtxValue, type Sheet, type WorkTab } from './common';
 import { fx, FxLayer, NoticeArea } from './Fx';
 import { tierOf } from './payoff';
 import { clearNotices, closePopovers, notify, useLayer } from './layers';
@@ -415,10 +415,8 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     <Dock wide={wide} items={nav} current={current} onGo={goNav} badge={(x) => navBadge(nav, x, badge)} routeEditor={placing ? <PlaceBanner /> : districtLens ? <LensBar /> : null} />
   );
   const groupTabs = mv === 'lower' ? lowers.filter((x) => groupOf(lowerTab)?.tabs.includes(x.id)) : [];
-  return (
-    <GameCtx.Provider value={ctx}>
-      <RefCtx.Provider value={refCtx}>
-            <div className="app">
+  const mainEl = (
+    <>
         {/* 任务的小地图整屏盖着时，家的画面藏起来（还挂着、量得到大小，回来时原样）：底下的东西点不到也不该被读到。 */}
           <div className="main" data-mv={mobileView} style={inSkirmish ? { visibility: 'hidden' } : undefined} inert={inSkirmish ? true : undefined}>
             <div className="stage">
@@ -468,6 +466,28 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
               {wide ? dock : null}
             </div>
           </div>
+    </>
+  );
+  // 小地图盖着家时，家的画面冻在进小地图那一刻（#589 之后）：不然小地图每走一回合，底下藏着的大地图、
+  // 顶栏、队伍页都跟着整个重画一遍（大地图每回合还要从引擎整张取一次词条表）。冻住 = 同一份元素、
+  // 同一份上下文，React 整棵跳过；回到家（或切去看家）就接上最新的。
+  const frozen = useRef<{ el: ReactNode; ctx: typeof ctx; refCtx: typeof refCtx } | null>(null);
+  if (!inSkirmish) frozen.current = null;
+  else frozen.current ??= { el: mainEl, ctx, refCtx };
+  const shown = frozen.current ?? { el: mainEl, ctx, refCtx };
+  // 冻不冻都套同样两层，树的形状不变（换形状会把家整个重挂、丢掉滚动位置这些状态）
+  const home = (
+    <GameCtx.Provider value={shown.ctx}>
+      <RefCtx.Provider value={shown.refCtx}>
+        <FrozenCtx.Provider value={!!frozen.current}>{shown.el}</FrozenCtx.Provider>
+      </RefCtx.Provider>
+    </GameCtx.Provider>
+  );
+  return (
+    <GameCtx.Provider value={ctx}>
+      <RefCtx.Provider value={refCtx}>
+            <div className="app">
+        {home}
       </div>
       <SkirmishScreen />
       <TermSheet />

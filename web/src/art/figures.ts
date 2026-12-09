@@ -53,11 +53,18 @@ async function toUrl(p: Picture) {
   return blob ? URL.createObjectURL(blob) : c.toDataURL();
 }
 
-/** 要一张图（配方 id 见 art/recipes/）。已经算好就直接给地址。 */
+/** 配方 id 后面带 `#角度` 的，是同一个人换个朝向（配方的 yaw 换成这个角度）。 */
+function recipeOf(id: string): Recipe | undefined {
+  const [base, yaw] = id.split('#');
+  const r = recipes[base!];
+  return r && yaw !== undefined ? ({ ...r, yaw: Number(yaw) } as Recipe) : r;
+}
+
+/** 要一张图（配方 id 见 art/recipes/；`id#角度` 是换个朝向）。已经算好就直接给地址。 */
 export function figure(id: string): Promise<string> | string | undefined {
   const ready = urls.get(id);
   if (ready) return ready;
-  const recipe = recipes[id];
+  const recipe = recipeOf(id);
   if (!recipe) return undefined;
   let p = waiting.get(id);
   if (!p) {
