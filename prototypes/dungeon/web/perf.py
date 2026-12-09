@@ -170,12 +170,16 @@ def check_input(page, cdp, device, opening):
         assert page.evaluate(count) == before + 1
 
 
-def run_pan(browser, args):
-    html = args.html.read_text()
+def instrumented_html(path):
+    html = path.read_text()
     marker = "showSpd(); fit(); refresh(); barStatic(null); restart();"
     if html.count(marker) != 1:
         raise ValueError("Cannot instrument this build's render loop")
-    html = html.replace(marker, PAN_HOOK + marker)
+    return html.replace(marker, PAN_HOOK + marker)
+
+
+def run_pan(browser, args):
+    html = instrumented_html(args.html)
     for name, state in [("opening", None), ("midgame", args.state.read_text())]:
         for device in ("mouse", "touch"):
             page = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True)
@@ -222,7 +226,8 @@ def main():
         page = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2)
         page.route("https://**/*", lambda route: route.abort())
         url = "http://127.0.0.1/dungeon-perf"
-        page.route(url, lambda route: route.fulfill(path=args.html, content_type="text/html"))
+        html = instrumented_html(args.html)
+        page.route(url, lambda route: route.fulfill(body=html, content_type="text/html"))
         page.goto(url)
         page.wait_for_function("window.__V && window.__V()")
         page.evaluate("window.__act({op:'new', seed:7})")
@@ -238,6 +243,12 @@ def main():
 
         samples = [sample(page, "夜里静置", lambda: page.wait_for_timeout(1800)),
                    sample(page, "连续缩放", zoom)]
+        started = monotonic()
+        drag = pan_trials(page, cdp, "mouse", 1)
+        frames = drag["frames"]
+        samples.append({"场景": "拖动地图", "秒": round(monotonic() - started, 2), "帧数": frames["n"],
+                        "中位ms": frames["median"], "P95ms": frames["p95"], "长帧数": frames["over50"],
+                        "镜头位移px": drag["cameraSpan"][0]})
         if page.locator('[data-z="fit"]').is_visible():
             page.locator('[data-z="fit"]').click()
         page.locator('#spd [data-s="16"]').click()
