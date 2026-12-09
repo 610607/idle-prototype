@@ -4,7 +4,9 @@
       { "role": "s", "fill": "noun", "needed": true },
       { "role": "o", "fill": "sign", "needed": true }
     ],
-    "left": [{ "role": "s", "fill": "noun", "needed": true }],
+    "left": [
+      { "role": "s", "fill": "noun", "needed": true }
+    ],
     "is": [
       { "role": "s", "fill": "noun", "needed": true },
       { "role": "o", "fill": "sign", "needed": true, "of": "fam_identity", "only": true }
@@ -13,6 +15,21 @@
       { "role": "s", "fill": "noun", "needed": true },
       { "role": "o", "fill": "noun", "needed": true },
       { "role": "by", "fill": "n", "needed": true }
+    ],
+    "doubt": [
+      { "role": "s", "fill": "noun", "needed": true }
+    ],
+    "ground": [
+      { "role": "s", "fill": "noun", "needed": true },
+      { "role": "o", "fill": "noun", "needed": true }
+    ],
+    "put": [
+      { "role": "s", "fill": "noun", "needed": true },
+      { "role": "o", "fill": "noun", "needed": true }
+    ],
+    "rest": [
+      { "role": "s", "fill": "noun", "needed": true },
+      { "role": "o", "fill": "noun", "needed": true }
     ]
   }
 }

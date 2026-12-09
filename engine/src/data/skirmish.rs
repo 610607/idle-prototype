@@ -884,7 +884,9 @@ pub struct MingleDef {
 /// 标签（甲），另一边带第二个（乙），就照 `do` 做。一对人挑第一条对得上的，同一对、同一条一趟
 /// 只发生一次。文字在 `locales` 的 `mingle.<id>.text`（`{a}`、`{b}` 是甲、乙）。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "MetRowIn")]
 pub struct MetRow {
+    /// 甲、乙：表里写成语法的角色 `s`、`o`（#560；旧写法 `meet: [甲, 乙]` 也认）。
     pub meet: [Tag; 2],
     /// 另外要满足的：甲、乙身上有（`has`）、没有（`lacks`）哪些标签（含这一趟得到的）。
     #[serde(rename = "if", default, skip_serializing_if = "Vec::is_empty")]
@@ -899,6 +901,43 @@ pub struct MetRow {
     /// 乙是做事的人（小队动手时是挨打的人）。旁观行不再引出旁观。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seen: Option<Seen>,
+}
+
+/// 表里写的样子：角色写 `s`、`o`（语法 `claims.json` 里 `met` 的主语、宾语），或者旧的 `meet`。
+#[derive(Deserialize)]
+struct MetRowIn {
+    #[serde(default)]
+    meet: Option<[Tag; 2]>,
+    #[serde(default)]
+    s: Option<Tag>,
+    #[serde(default)]
+    o: Option<Tag>,
+    #[serde(rename = "if", default)]
+    when: Vec<MetIf>,
+    #[serde(default)]
+    cd: u32,
+    #[serde(rename = "do", default)]
+    then: Vec<MetStep>,
+    #[serde(default)]
+    seen: Option<Seen>,
+}
+
+impl TryFrom<MetRowIn> for MetRow {
+    type Error = String;
+    fn try_from(r: MetRowIn) -> Result<Self, String> {
+        let meet = match (r.meet, r.s, r.o) {
+            (Some(m), None, None) => m,
+            (None, Some(s), Some(o)) => [s, o],
+            _ => return Err("a met row names its two sides: `s` and `o` (or `meet`)".into()),
+        };
+        Ok(MetRow {
+            meet,
+            when: r.when,
+            cd: r.cd,
+            then: r.then,
+            seen: r.seen,
+        })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -929,6 +968,8 @@ fn is_zero_u32(n: &u32) -> bool {
 /// 对得上就照常：改成新的，只是亲眼看见的不被听来的改掉。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DoubtRow {
+    /// 听到的人（语法角色 `s`；旧写法 `who`）。
+    #[serde(rename = "s", alias = "who")]
     pub who: Tag,
     #[serde(default)]
     pub keep: bool,
@@ -939,6 +980,8 @@ pub struct DoubtRow {
 /// `spend` 的东西用了就没了（雷）。地形只看两边站的那两格。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GroundRow {
+    /// 格子上、放下的东西带的标签（语法角色 `o`；旧写法 `on`）。
+    #[serde(rename = "o", alias = "on")]
     pub on: Tag,
     #[serde(default)]
     pub to: GroundTo,
@@ -954,6 +997,8 @@ pub struct GroundRow {
 /// “放下”这一行（#483）：放下一件带 `on` 的东西时，那一格 `near` 格以内的敌人组怎么样。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PutRow {
+    /// 格子上、放下的东西带的标签（语法角色 `o`；旧写法 `on`）。
+    #[serde(rename = "o", alias = "on")]
     pub on: Tag,
     #[serde(default, skip_serializing_if = "is_zero_i32")]
     pub near: i32,
@@ -973,6 +1018,8 @@ pub enum PutDo {
 /// 还站着的人各回 `mend` 生命；几行都够得着取最多的一行。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RestRow {
+    /// 格子上、放下的东西带的标签（语法角色 `o`；旧写法 `on`）。
+    #[serde(rename = "o", alias = "on")]
     pub on: Tag,
     #[serde(default, skip_serializing_if = "is_zero_i32")]
     pub near: i32,
@@ -1024,7 +1071,11 @@ pub enum MetStep {
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MetWho {
+    /// 甲（语法里的主语 `s`）。
+    #[serde(alias = "s")]
     A,
+    /// 乙（宾语 `o`）。
+    #[serde(alias = "o")]
     B,
 }
 
