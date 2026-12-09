@@ -177,6 +177,11 @@ impl GroupDef {
         self.mods.contains(&m)
     }
 
+    /// 带着这个行为或习性标签（读入时从 `labels` 换成了 `act`、`mods`）。
+    pub fn has_way(&self, t: Tag) -> bool {
+        Act::of_tag(t.id()) == Some(self.act) || Mod::of_tag(t.id()).is_some_and(|m| self.has(m))
+    }
+
     /// 和 `other` 是同一家的（都写了家、而且一样）。两家是敌是友看关系表（`mech::sides`）。
     pub fn kin(&self, other: &GroupDef) -> bool {
         self.faction.is_some() && self.faction == other.faction
@@ -776,52 +781,84 @@ impl SkirmishDef {
     }
 }
 
-/// 小地图各组的行动优先表（`motives.json`）。
+/// 小地图各组的行动优先表（`motives.json`，#560）：每回合按先后挑第一行条件成立、去处找得到
+/// 的。条件看标签（组的行为、习性和人身上的标签）。
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct MotiveFile {
-    pub order: Vec<Motive>,
+    pub rows: Vec<MotiveRow>,
 }
 
-/// 小地图上一组人这一回合想做的事（`motives.json` 的优先表，按先后取第一件做得成的；每件只出现
-/// 一次）。行为标签（[`Act`]）是最后一件“照习惯走”。
+/// 优先表的一行：条件成立就往 `go` 那里走。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MotiveRow {
+    pub id: String,
+    #[serde(rename = "if", default)]
+    pub when: MotiveIf,
+    pub go: Gait,
+}
+
+/// 一行的条件，写了几样就要几样都成立。
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MotiveIf {
+    /// 带着这个标签（组的行为、习性，或人身上的）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub has: Option<Tag>,
+    /// 站的这一格带着这个标签（亮）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on: Option<Tag>,
+    /// 被小队惊动了（`true`）。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub roused: bool,
+    /// 领头的人的参战条件说该打（`rules::sides::joins`，附近有敌对的）。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub joins: bool,
+}
+
+/// 往哪走（走法本身在 `mech::skirmish`）。
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Motive {
-    /// 怕光的站在亮处：往最近的暗格退。
-    Lightfear,
-    /// 守点的站着不动。
-    Guard,
-    /// 追猎的朝诱饵走。
+pub enum Gait {
+    /// 站着不动。
+    Stay,
+    /// 往最近的暗格退一格。
+    Dark,
+    /// 朝地上的诱饵走。
     Decoy,
-    /// 胆小的被惊动了：往离小队远的地方跑。
-    Coward,
-    /// 被惊动了：追小队。
+    /// 往离小队远的一格跑。
+    Flee,
+    /// 追小队。
     Chase,
-    /// 听见附近打起来：朝那一格走。
-    Heard,
-    /// 好奇的去看道具和建筑，跟随的去挨着同阵营的。
-    Curious,
-    /// 去找带着要找的标签的人（`seek`）。
+    /// 朝听见打起来的那一格走。
+    Noise,
+    /// 去看最近的地上的道具或建筑。
+    Look,
+    /// 去挨着警戒范围里最近的同阵营的组。
+    Follow,
+    /// 去找带着要找的标签的人（组的 `seek`）。
     Seek,
-    /// 照日程（`town.json` 的 `routines`）去这一段该去的地点，到了就在里面走动。
+    /// 照日程去这一段该去的地点，到了在里面走动。
     Routine,
-    /// 照行为标签走。
-    Habit,
+    /// 往旁边随便一格走（按步数和组号定）。
+    Wander,
+    /// 朝最近的别家的组走。
+    Prey,
+    /// 朝最近的亮格走，到了站着。
+    Light,
+    /// 朝警戒范围里同一家的组走。
+    Swarm,
+    /// 沿路线走。
+    Patrol,
 }
 
+/// 优先表里的第几行（存在角色的承诺里）。
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Motive(pub u8);
+
 impl Motive {
-    pub const ALL: [Motive; 10] = [
-        Motive::Lightfear,
-        Motive::Guard,
-        Motive::Decoy,
-        Motive::Coward,
-        Motive::Chase,
-        Motive::Heard,
-        Motive::Curious,
-        Motive::Seek,
-        Motive::Routine,
-        Motive::Habit,
-    ];
+    pub fn row(self) -> &'static MotiveRow {
+        &super::content().motives[self.0 as usize]
+    }
 }
 
 /// 镇上的规矩（`town.json`）：店里卖什么收什么。人和人碰上会怎样写在反应表里（场合

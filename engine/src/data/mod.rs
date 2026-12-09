@@ -2249,7 +2249,7 @@ pub struct Content {
     /// 据点的规矩（`stronghold.json`）：建筑外壳、家具入账。
     pub stronghold: skirmish::StrongholdFile,
     /// 小地图上各组每回合挑事做的优先表（`motives.json`）。
-    pub motives: Vec<skirmish::Motive>,
+    pub motives: Vec<skirmish::MotiveRow>,
     /// 见闻里的陈述收哪些角色（`claims.json`）。
     pub claims: grammar::claim::Grammar<vocab::Game>,
     /// The defenders that are not operatives (`characters.json`, with `backing`): the HQ guard and the militia.
@@ -2746,7 +2746,7 @@ fn load() -> Content {
         kits,
         town,
         stronghold,
-        motives: motives.order,
+        motives: motives.rows,
         claims: claims.grammar,
         defenders: defenders.into_iter().map(|d| (d.id.clone(), d)).collect(),
         npcs: npcs.into_iter().map(|d| (d.id.clone(), d)).collect(),
@@ -3197,13 +3197,13 @@ pub fn validate() -> Vec<String> {
             }
         }
     }
-    for m in skirmish::Motive::ALL {
-        let n = c.motives.iter().filter(|&&x| x == m).count();
-        if n != 1 {
-            errs.push(format!(
-                "motives.json: {m:?} listed {n} times (each exactly once)"
-            ));
+    for (i, m) in c.motives.iter().enumerate() {
+        if c.motives[..i].iter().any(|x| x.id == m.id) {
+            errs.push(format!("motives.json: {} listed twice", m.id));
         }
+    }
+    if c.motives.len() > u8::MAX as usize {
+        errs.push("motives.json: too many rows".into());
     }
     for s in &c.skirmishes {
         for (k, g) in s.groups.iter().enumerate() {

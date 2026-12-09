@@ -1,3 +1,20 @@
 {
-  "order": ["lightfear", "guard", "decoy", "coward", "chase", "heard", "curious", "seek", "routine", "habit"]
+  "rows": [
+    { "id": "shun_light", "if": { "has": "lightfear", "on": "lit" }, "go": "dark" },
+    { "id": "hold", "if": { "has": "hold" }, "go": "stay" },
+    { "id": "decoy", "if": { "has": "hunt" }, "go": "decoy" },
+    { "id": "flee", "if": { "has": "coward", "roused": true }, "go": "flee" },
+    { "id": "chase", "if": { "roused": true, "joins": true }, "go": "chase" },
+    { "id": "noise", "go": "noise" },
+    { "id": "look", "if": { "has": "curious" }, "go": "look" },
+    { "id": "follow", "if": { "has": "follower" }, "go": "follow" },
+    { "id": "seek", "go": "seek" },
+    { "id": "routine", "go": "routine" },
+    { "id": "wander", "if": { "has": "wander" }, "go": "wander" },
+    { "id": "prey", "if": { "has": "prey" }, "go": "prey" },
+    { "id": "lightseek", "if": { "has": "lightseek" }, "go": "light" },
+    { "id": "swarm", "if": { "has": "swarm" }, "go": "swarm" },
+    { "id": "patrol", "if": { "has": "patrol" }, "go": "patrol" },
+    { "id": "loiter", "go": "stay" }
+  ]
 }
