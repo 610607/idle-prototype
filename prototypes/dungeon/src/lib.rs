@@ -47,6 +47,15 @@ struct RawTown {
     lives: u32,
     #[serde(default)]
     grace_days: u32,
+    /// 每天几支小队：(起始, 每几天多一支, 最多)。
+    #[serde(default)]
+    squads: (usize, u32, usize),
+    /// 每队几人：(最少, 最多)。
+    #[serde(default)]
+    squad_size: (usize, usize),
+    /// 讨伐队的体力：每间房几步。
+    #[serde(default)]
+    raid_steps: u32,
     power: (f64, f64, f64),
     raid_every: u32,
     dusk_max: u64,
@@ -478,6 +487,9 @@ pub struct Good {
     pub fake_st: Vec<(u8, i64)>,
 }
 pub struct Town {
+    pub squads: (usize, u32, usize),
+    pub squad_size: (usize, usize),
+    pub raid_steps: u32,
     /// 地面上的设施：(id, 格子 x, 哪一档开)。
     pub facilities: Vec<(String, i32, i64)>,
     /// 一个白天多少拍；一局几天；每几天来一次讨伐；黄昏最多等几拍。
@@ -1188,6 +1200,9 @@ fn load(src: &str) -> Content {
                 power: t.power,
                 raid_every: t.raid_every,
                 dusk_max: t.dusk_max,
+                squads: t.squads,
+                squad_size: t.squad_size,
+                raid_steps: t.raid_steps,
                 rumor_x: t.rumor_x,
                 gate: t.gate,
                 party: t.party,
@@ -1350,6 +1365,15 @@ pub struct Adv {
     /// 这一趟拿过宝的房。
     #[serde(default)]
     pub took: Vec<usize>,
+    /// 起过“再来一遍”的房（每间房每人一次）。
+    #[serde(default)]
+    pub agained: Vec<usize>,
+    /// 属于今天第几支小队（叫来的稀客没有）。
+    #[serde(default)]
+    pub squad: Option<u32>,
+    /// 已经记过一次“被吓退或倒下”。
+    #[serde(default)]
+    pub lost: bool,
     /// 随机身份：名字 (写法 0=名 1=名·姓, 名下标, 姓下标)，名按外观分男女。
     #[serde(default)]
     pub name: (u8, u16, u16),
@@ -1434,6 +1458,27 @@ pub struct Raid {
     pub target: usize,
     pub reached: bool,
     pub earned: i64,
+    /// 目标是走遍所有房间并活着离开（设计者 12-09）。
+    #[serde(default)]
+    pub sweep: bool,
+}
+
+/// 一天里的一支小队（设计者 12-09 方向二）：名单按这一局的种子定，一队一队进，相遇只在队内。
+#[derive(Clone, Serialize, Deserialize, Debug, Default)]
+pub struct Squad {
+    pub kinds: Vec<usize>,
+    pub raid: bool,
+    /// 0 等着 1 在里面 2 走完了。
+    pub state: u8,
+    pub ids: Vec<u32>,
+    /// 目标：(房, 属性)，进门时按听到的传闻和队员想要的定；没有就随便逛。
+    pub goal: Option<(usize, u8)>,
+    pub goal_done: bool,
+    /// 全队走过的房。
+    pub visited: Vec<usize>,
+    /// 被吓退或倒下的人数；过半全队撤。
+    pub lost: u32,
+    pub retreat: bool,
 }
 
 #[derive(Clone, Serialize, Deserialize, Debug)]
@@ -1475,9 +1520,25 @@ pub struct Game {
     /// 今晚做过几次仪式。
     #[serde(default)]
     pub rites: u32,
+    /// 今天门口的权重、明天门口的权重（入夜时按当时的传闻定，夜里摆放不改它）。
+    #[serde(default)]
+    pub day_w: Vec<i32>,
+    #[serde(default)]
+    pub next_w: Vec<i32>,
+    /// 明天讨伐盯的热属性（入夜时定）；今天的讨伐：(属性, 目标房)，天亮按夜里摆好的局面定。
+    #[serde(default)]
+    pub next_hot: Option<u8>,
+    #[serde(default)]
+    pub raid_lock: Option<(Option<u8>, usize)>,
     /// 花魔力加的首领名额。
     #[serde(default)]
     pub slots_bought: u32,
+    /// 今天的小队（最后一支是讨伐队）。
+    #[serde(default)]
+    pub squads: Vec<Squad>,
+    /// 城主在哪间房（玩家夜里摆）；讨伐队要走到这里再活着出去（设计者 12-09）。
+    #[serde(default)]
+    pub lord: Option<usize>,
     pub tier: usize,
     /// 今天来过的人用过的名（男女分开）：同一天不重名。
     #[serde(default)]
@@ -1646,7 +1707,13 @@ impl Game {
             offer_pack: None,
             rerolls: (0, 0),
             rites: 0,
+            day_w: Vec::new(),
+            next_w: Vec::new(),
+            next_hot: None,
+            raid_lock: None,
             slots_bought: 0,
+            squads: Vec::new(),
+            lord: None,
             tier: 0,
             day_names: Vec::new(),
             fresh: false,
@@ -1690,6 +1757,7 @@ impl Game {
             g.rooms[r].no = k as u32 + 1;
         }
         g.climb();
+        g.next_w = g.weights();
         g.roster = g.make_roster();
         g
     }
@@ -2443,13 +2511,20 @@ impl Game {
 
     /// 主流派：热度最高的告示；没有告示就是场上卡最多的属性。
     pub fn main_attr(&self) -> Option<u8> {
+        self.hot_attr().or_else(|| self.card_attr())
+    }
+
+    /// 公会告示上最热的属性。
+    fn hot_attr(&self) -> Option<u8> {
         let c = content();
-        let hot = (0..c.tags.len() as u8)
+        (0..c.tags.len() as u8)
             .filter(|&t| self.notice(t) && self.heat[t as usize] > 0)
-            .max_by_key(|&t| (self.heat[t as usize], t));
-        if hot.is_some() {
-            return hot;
-        }
+            .max_by_key(|&t| (self.heat[t as usize], t))
+    }
+
+    /// 地城里卡最多的属性。
+    fn card_attr(&self) -> Option<u8> {
+        let c = content();
         (0..c.tags.len() as u8)
             .filter(|&t| c.attr_mask & (1 << t) != 0 && t != c.t_gold)
             .map(|t| (self.cards_with(None, t), t))
@@ -2573,7 +2648,11 @@ impl Game {
         let _ = (t, wave, nk);
         let mut roster_rng = self.stream(4, self.day as u64);
         let mut v = Vec::new();
-        let mut w = self.weights();
+        let mut w = if self.day_w.is_empty() {
+            self.weights()
+        } else {
+            self.day_w.clone()
+        };
         for (k, kind) in c.kinds.iter().enumerate() {
             if !self.open(&kind.id) {
                 w[k] = 0;
@@ -2646,6 +2725,9 @@ impl Game {
             raid,
             goods: Vec::new(),
             took: Vec::new(),
+            agained: Vec::new(),
+            squad: None,
+            lost: false,
             name: p.name,
             female: p.female,
             look: p.look,
@@ -2787,8 +2869,14 @@ impl Game {
         }
     }
 
+    #[allow(dead_code)]
     fn arrive(&mut self) {
-        let w = self.weights();
+        // 今天来谁按昨晚定下的权重（传闻隔夜生效，夜里摆放不改明天来谁）。
+        let w = if self.day_w.is_empty() {
+            self.weights()
+        } else {
+            self.day_w.clone()
+        };
         if det() {
             // 不靠随机：按权重轮流来（平滑加权轮转），权重大的来得多。
             self.arr_acc.resize(w.len(), 0);
@@ -2869,6 +2957,54 @@ impl Game {
         let Some(&cur) = a.visited.last() else {
             return vec![];
         };
+        // 小队同时进门，各走各的（设计者 12-09）：目标只是往那边拉一把，性格和格子照常起作用。
+        let pull: Option<Vec<usize>> = a.squad.map(|s| s as usize).and_then(|s| {
+            let sq = &self.squads[s];
+            if a.raid && self.raid.as_ref().is_some_and(|x| x.sweep) {
+                // 讨伐队：往最深的那间房靠。
+                let t = self.raid.as_ref().unwrap().target;
+                let _ = sq;
+                (t < self.rooms.len() && !a.visited.contains(&t)).then(|| vec![t])
+            } else {
+                sq.goal
+                    .filter(|g| !a.visited.contains(&g.0))
+                    .map(|g| vec![g.0])
+            }
+        });
+        let toward = |n: usize| -> bool {
+            pull.as_ref().is_some_and(|ts| {
+                ts.iter().any(|&t| {
+                    t == n || self.path(n, t).map(|p| p.len()) < self.path(cur, t).map(|p| p.len())
+                })
+            })
+        };
+        // 讨伐队可以穿过走过的房；没有路就回。
+        if a.raid && self.raid.as_ref().is_some_and(|x| x.sweep) {
+            let Some(ts) = pull.as_ref() else {
+                return vec![];
+            };
+            let k = &c.kinds[a.kind];
+            let cand: Vec<(usize, i32)> = c
+                .near(cur)
+                .into_iter()
+                .filter(|&n| self.open_way(cur, n) && self.usable(n) && toward(n))
+                .map(|n| {
+                    let mut s = 0;
+                    for cl in a.beliefs.iter().filter(|cl| cl.room == n && cl.holds) {
+                        if k.avoid & (1 << cl.tag) != 0 && a.ready & (1 << cl.tag) == 0 {
+                            s -= 3;
+                        }
+                    }
+                    (n, s + i32::from(ts.contains(&n)))
+                })
+                .collect();
+            let best = cand.iter().map(|x| x.1).max();
+            return cand
+                .into_iter()
+                .filter(|x| Some(x.1) == best)
+                .map(|x| x.0)
+                .collect();
+        }
         if a.raid && self.raid.as_ref().is_some_and(|x| x.target != usize::MAX) {
             let Some(raid) = &self.raid else {
                 return vec![];
@@ -2887,7 +3023,7 @@ impl Game {
         // 好奇：不看传闻，先进没听说过的房。
         let curious = a.traits & (1 << c.tag("curious")) != 0;
         let score = |room: usize| -> i32 {
-            let mut s = i32::from(c.depth(room) > c.depth(cur));
+            let mut s = i32::from(c.depth(room) > c.depth(cur)) + 2 * i32::from(toward(room));
             if curious {
                 return s + i32::from(!a.beliefs.iter().any(|cl| cl.room == room));
             }
@@ -2929,11 +3065,10 @@ impl Game {
         }
         let lv = row.lvl_tag.map_or(1, |t| self.level(room, t));
         let cap = c.stack_cap + lv - 1;
-        if row.mult_x > 0 && !self.advs[i].doubled {
+        // 乘倍率的行每人只起一次。
+        if row.mult_x > 0 && !self.advs[tgt].doubled {
             self.advs[tgt].mult *= row.mult_x;
-            if row.flee || row.die {
-                self.advs[tgt].doubled = true;
-            }
+            self.advs[tgt].doubled = true;
         }
         // 底数：乘卡的等级，再乘这一趟走过几间不同的房（越深越值钱）。
         let depth = self.distinct(tgt) as i64;
@@ -3071,7 +3206,7 @@ impl Game {
                 if self.advs[i].dead {
                     return;
                 }
-                if row.again && pass > 0 {
+                if row.again && (pass > 0 || self.advs[i].agained.contains(&r)) {
                     continue;
                 }
                 // 同一趟每间房只拿一次（吓退折回不再拿）。
@@ -3082,6 +3217,7 @@ impl Game {
                     self.fire(k, i, None, r);
                     if row.again {
                         again = true;
+                        self.advs[i].agained.push(r);
                     }
                 }
             }
@@ -3165,12 +3301,14 @@ impl Game {
         }
         let mut fx = Vec::new();
         let mut target = None;
-        let limit = c.town.day_len + c.town.dusk_max + 10;
+        let limit = c.town.day_len * 4 + c.town.dusk_max + 10;
         while g.phase != Phase::Night && g.over.is_none() && g.day_beat < limit {
             g.beat();
             fx.append(&mut g.fx);
-            if let Some(r) = g.raid.as_ref().filter(|r| r.target != usize::MAX) {
-                target = Some(r.target);
+            if let Some(r) = g.raid.as_ref() {
+                if r.sweep || r.target != usize::MAX {
+                    target = Some(r.target);
+                }
             }
         }
         g.shadow.as_mut().unwrap().target = target;
@@ -3237,7 +3375,8 @@ impl Game {
                 w["by"] = json!(order(by));
                 w
             });
-            json!({"i": k, "at": at, "kind": c.kinds[kind].id, "raid": raid, "path": sh.paths.get(&id).cloned().unwrap_or_default(),
+            let squad = g.squads.iter().position(|s| s.ids.contains(&id));
+            json!({"i": k, "squad": squad, "at": at, "kind": c.kinds[kind].id, "raid": raid, "path": sh.paths.get(&id).cloned().unwrap_or_default(),
                 "steps": steps, "total": total, "end": end, "changed": changed,
                 "who": sh.who.get(&id).cloned().unwrap_or(Value::Null), "fired": sh.fired.get(&id).cloned().unwrap_or_default()})
         };
@@ -3280,6 +3419,7 @@ impl Game {
         }
         json!({"day": self.day + u32::from(night), "night": night, "from": if night { 0 } else { self.day_beat }, "list": list, "marks": marks,
             "raid": sh.target.map(|t| json!({"target": t, "held": sh.reached.is_none(), "by": sh.reached.and_then(|x| sh.arrive.iter().position(|a| a.0 == x))})), "called": called, "earned": g.earned - self.earned,
+            "squads": squads_json(&g, Some(&sh.ends)),
             "rooms": rooms})
     }
 
@@ -3390,9 +3530,22 @@ impl Game {
         }
         self.settle(i, r);
         // 同房的人碰面。
+        // 相遇只在队内。
+        let sq = self.advs[i].squad;
         let others: Vec<usize> = (0..self.advs.len())
-            .filter(|&j| j != i && !self.advs[j].gone && self.advs[j].room == Some(r))
+            .filter(|&j| {
+                j != i
+                    && !self.advs[j].gone
+                    && self.advs[j].room == Some(r)
+                    && self.advs[j].squad == sq
+            })
             .collect();
+        if let Some(s) = sq {
+            let v = &mut self.squads[s as usize].visited;
+            if !v.contains(&r) {
+                v.push(r);
+            }
+        }
         for j in others {
             if self.advs[i].dead || self.advs[j].dead {
                 continue;
@@ -3417,6 +3570,22 @@ impl Game {
     fn exit(&mut self, i: usize) {
         let c = content();
         let dead = self.advs[i].dead;
+        // 讨伐队：走到最深的房、活着走出去，这一波就没扛住（设计者 12-09）。
+        if !dead && self.advs[i].raid && !(self.advs[i].back && !self.advs[i].home) {
+            if let (Some(sq), Some(raid)) = (self.advs[i].squad, self.raid.as_ref()) {
+                if raid.sweep && !raid.reached {
+                    let _ = sq;
+                    if self.advs[i].visited.contains(&raid.target) {
+                        self.raid.as_mut().unwrap().reached = true;
+                        let who = self.advs[i].id;
+                        if let Some(sh) = self.shadow.as_mut() {
+                            sh.reached.get_or_insert(who);
+                        }
+                        self.fx.push(json!({"reached": true, "who": who}));
+                    }
+                }
+            }
+        }
         let quiet = self.advs[i].traits & (1 << c.tag("quiet")) != 0;
         let chatty = self.advs[i].traits & (1 << c.tag("chatty")) != 0;
         if !dead && (quiet || chatty) {
@@ -3585,6 +3754,206 @@ impl Game {
         }
     }
 
+    /// 往相邻的房 n 走：接上路线，记进走过的房，走过改建的通道。
+    fn walk_to(&mut self, i: usize, n: usize) {
+        let c = content();
+        let (x0, y0) = *self.advs[i].route.last().unwrap();
+        let (x1, y1) = Game::center(n);
+        let (dx, dy) = ((x1 - x0).signum(), (y1 - y0).signum());
+        let steps = (x1 - x0).abs().max((y1 - y0).abs());
+        for s in 1..=steps {
+            self.advs[i].route.push((x0 + dx * s, y0 + dy * s));
+        }
+        self.advs[i].visited.push(n);
+        self.advs[i].pos += 1;
+        if let Some(&prev) = self.advs[i].visited.iter().rev().nth(1) {
+            if let Some((p, _)) = self.edge(prev, n) {
+                let pm = c.closure(c.passes[p].tags);
+                for (k, row) in c.rows.iter().enumerate() {
+                    if row.at == At::Pass && self.row_ok(row, i, pm, n) {
+                        self.fire(k, i, None, n);
+                    }
+                }
+            }
+        }
+    }
+
+    /// 小队里带路的人：第一个还在往前走的。
+    pub fn leader(&self, s: usize) -> Option<usize> {
+        self.advs
+            .iter()
+            .position(|a| a.squad == Some(s as u32) && !a.gone && !a.dead && !a.back && !a.home)
+    }
+
+    /// 从 a 走到每间房要几间（走不到 = MAX）。
+    pub fn dist_all(&self, a: usize) -> Vec<usize> {
+        let c = content();
+        let mut d = vec![usize::MAX; self.rooms.len()];
+        d[a] = 0;
+        let mut q = std::collections::VecDeque::from([a]);
+        while let Some(r) = q.pop_front() {
+            for n in c.near(r) {
+                if d[n] == usize::MAX && self.open_way(r, n) {
+                    d[n] = d[r] + 1;
+                    q.push_back(n);
+                }
+            }
+        }
+        d
+    }
+
+    /// 城主所在的房：摆过且走得到就用它，不然是离入口最远的房。
+    pub fn lord_room(&self) -> usize {
+        let c = content();
+        let reach = self.reachable();
+        if let Some(r) = self.lord.filter(|r| reach.contains(r)) {
+            return r;
+        }
+        let dist = self.dist_from_entry();
+        reach
+            .into_iter()
+            .max_by_key(|&r| (dist[r], c.depth(r), r))
+            .unwrap_or(c.entry_lot())
+    }
+
+    /// 夜里把城主挪到一间房。
+    pub fn place_lord(&mut self, r: usize) -> Result<(), String> {
+        if self.phase != Phase::Night || !self.reachable().contains(&r) {
+            return Err("bad".into());
+        }
+        self.lord = Some(r);
+        Ok(())
+    }
+
+    /// 从入口走得到的房。
+    pub fn reachable(&self) -> Vec<usize> {
+        let d = self.dist_from_entry();
+        (0..self.rooms.len())
+            .filter(|&r| self.usable(r) && d[r] < usize::MAX)
+            .collect()
+    }
+
+    /// 天亮排好今天的小队：几支、每队几人、什么人，都按这一局的种子定（摆放和传闻不改来谁）。
+    fn plan_day(&mut self) {
+        let c = content();
+        let t = &c.town;
+        let n = (t.squads.0 + (self.day.saturating_sub(1) / t.squads.1.max(1)) as usize)
+            .min(t.squads.2.max(t.squads.0));
+        let mut rng = self.stream(4, self.day as u64);
+        let w: Vec<i32> = c
+            .kinds
+            .iter()
+            .map(|k| {
+                if k.foe.is_none() && self.open(&k.id) {
+                    k.base.max(1)
+                } else {
+                    0
+                }
+            })
+            .collect();
+        let mut v = Vec::new();
+        let (lo, hi) = (
+            t.squad_size.0.max(1),
+            t.squad_size.1.max(t.squad_size.0.max(1)),
+        );
+        for _ in 0..n {
+            let size = lo + rng.below((hi - lo + 1) as u32) as usize;
+            let kinds = (0..size)
+                .map(|_| rng.pick_weighted(&w).unwrap_or(0))
+                .collect();
+            v.push(Squad {
+                kinds,
+                ..Default::default()
+            });
+        }
+        let (rn, _) = Self::raid_strength(self.day, self.wave_no + 1);
+        let kinds = (0..rn)
+            .map(|_| rng.pick_weighted(&w).unwrap_or(0))
+            .collect();
+        v.push(Squad {
+            kinds,
+            raid: true,
+            ..Default::default()
+        });
+        self.squads = v;
+    }
+
+    /// 放一支小队进门；目标按领头的听到的传闻和全队想要的定。
+    fn send_squad(&mut self, k: usize) {
+        let c = content();
+        let kinds = self.squads[k].kinds.clone();
+        let raid = self.squads[k].raid;
+        let mut ids = Vec::new();
+        for &kd in &kinds {
+            self.spawn(kd, raid);
+            let a = self.advs.last_mut().unwrap();
+            a.squad = Some(k as u32);
+            ids.push(a.id);
+        }
+        let first = self.advs.len() - kinds.len();
+        let want = (first..self.advs.len()).fold(0u64, |m, i| {
+            m | c.kinds[self.advs[i].kind].want | self.advs[i].love.map_or(0, |t| 1 << t)
+        });
+        let dist = self.dist_from_entry();
+        let goal = if raid {
+            None
+        } else {
+            self.advs[first]
+                .beliefs
+                .iter()
+                .filter(|b| {
+                    b.holds
+                        && want & (1 << b.tag) != 0
+                        && b.room < self.rooms.len()
+                        && self.usable(b.room)
+                        && dist[b.room] < usize::MAX
+                })
+                .map(|b| (b.room, b.tag))
+                .max_by_key(|&(r, _)| (c.depth(r), r))
+        };
+        let sq = &mut self.squads[k];
+        sq.state = 1;
+        sq.ids = ids;
+        sq.goal = goal;
+        self.fx.push(json!({"squad": k, "goal": goal.map(|g| json!({"room": g.0, "tag": c.tags[g.1 as usize]}))}));
+    }
+
+    /// 小队过半被吓退或倒下，全队撤；领头的回了，跟队的也回。小队的人都走了，这队算走完。
+    fn squad_check(&mut self) {
+        for i in 0..self.advs.len() {
+            let a = &self.advs[i];
+            if let Some(s) = a.squad {
+                if !a.lost && (a.dead || (a.back && !a.home)) {
+                    self.advs[i].lost = true;
+                    self.squads[s as usize].lost += 1;
+                }
+            }
+        }
+        for s in 0..self.squads.len() {
+            if self.squads[s].state != 1 {
+                continue;
+            }
+            let n = self.squads[s].kinds.len() as u32;
+            // 讨伐队不撤：剩下的人接着走遍。
+            if !self.squads[s].raid && !self.squads[s].retreat && self.squads[s].lost * 2 >= n {
+                self.squads[s].retreat = true;
+                for i in 0..self.advs.len() {
+                    let a = &self.advs[i];
+                    if a.squad == Some(s as u32) && !a.gone && !a.dead && !a.home && !a.back {
+                        self.go_home(i);
+                    }
+                }
+            }
+            if !self
+                .advs
+                .iter()
+                .any(|a| a.squad == Some(s as u32) && !a.gone)
+            {
+                self.squads[s].state = 2;
+            }
+        }
+    }
+
     pub fn beat(&mut self) {
         let c = content();
         if self.over.is_some() || self.phase == Phase::Night {
@@ -3593,11 +3962,18 @@ impl Game {
         self.beats += 1;
         self.day_beat += 1;
         self.recover();
-        if self.phase == Phase::Day && self.day_beat >= c.town.day_len {
-            // 天黑前，讨伐小队一起进门。
-            self.phase = Phase::Dusk;
-            self.fx.push(json!({"dusk": self.day}));
-            self.start_raid();
+        if self.phase == Phase::Day {
+            // 小队一队一队进：里面没有小队了就放下一支；都走完了，讨伐队进门。
+            let busy = self.advs.iter().any(|a| a.squad.is_some());
+            if !busy {
+                if let Some(k) = self.squads.iter().position(|s| s.state == 0 && !s.raid) {
+                    self.send_squad(k);
+                } else {
+                    self.phase = Phase::Dusk;
+                    self.fx.push(json!({"dusk": self.day}));
+                    self.start_raid();
+                }
+            }
         }
         let now = self.beats;
         for room in self.rooms.iter_mut() {
@@ -3630,11 +4006,6 @@ impl Game {
             }
         }
         self.waves();
-        let inside = self.advs.iter().filter(|a| !a.raid).count();
-        let every = self.arrive_every();
-        if self.phase == Phase::Day && self.day_beat % every == 1 % every && inside < c.max_inside {
-            self.arrive();
-        }
         for i in 0..self.advs.len() {
             if self.advs[i].gone {
                 continue;
@@ -3669,26 +4040,7 @@ impl Game {
                             .stream(7, self.beats << 16 | self.advs[i].id as u64)
                             .below(ch.len() as u32) as usize]
                     };
-                    let (x0, y0) = *self.advs[i].route.last().unwrap();
-                    let (x1, y1) = Game::center(n);
-                    let (dx, dy) = ((x1 - x0).signum(), (y1 - y0).signum());
-                    let steps = (x1 - x0).abs().max((y1 - y0).abs());
-                    for s in 1..=steps {
-                        self.advs[i].route.push((x0 + dx * s, y0 + dy * s));
-                    }
-                    self.advs[i].visited.push(n);
-                    self.advs[i].pos += 1;
-                    // 走过改建的通道。
-                    if let Some((p, _)) =
-                        self.edge(*self.advs[i].visited.iter().rev().nth(1).unwrap(), n)
-                    {
-                        let pm = c.closure(c.passes[p].tags);
-                        for (k, row) in c.rows.iter().enumerate() {
-                            if row.at == At::Pass && self.row_ok(row, i, pm, n) {
-                                self.fire(k, i, None, n);
-                            }
-                        }
-                    }
+                    self.walk_to(i, n);
                 }
             }
             let (x, y) = self.advs[i].route[self.advs[i].pos];
@@ -3719,18 +4071,23 @@ impl Game {
                             .as_ref()
                             .is_some_and(|x| x.target == r && !x.reached)
                     {
-                        // 讨伐队走到目标房：这一波没扛住；房里的首领倒下到天亮。
-                        self.raid.as_mut().unwrap().reached = true;
+                        // 讨伐队走到目标房：房里的首领倒下到天亮，掉头回去；要活着出门才算没扛住。
+                        let sweep = self.raid.as_ref().is_some_and(|x| x.sweep);
+                        if !sweep {
+                            self.raid.as_mut().unwrap().reached = true;
+                        }
                         if let Some(b) = self.rooms[r].boss.as_mut().filter(|b| !b.down) {
                             b.down = true;
                             let id = c.bosses[b.def].id.clone();
                             self.fx.push(json!({"boss_down": id, "room": r}));
                         }
                         let who = a.id;
-                        if let Some(sh) = self.shadow.as_mut() {
-                            sh.reached.get_or_insert(who);
+                        if !sweep {
+                            if let Some(sh) = self.shadow.as_mut() {
+                                sh.reached.get_or_insert(who);
+                            }
                         }
-                        self.fx.push(json!({"reached": r, "who": a.id}));
+                        self.fx.push(json!({"reached": r, "who": who}));
                         self.go_home(i);
                     } else if !a.dead
                         && !a.home
@@ -3738,14 +4095,31 @@ impl Game {
                             // 平常人走一半体力就回；讨伐队冲着目标去，走满体力才回（防来回被吓、一趟走上百间房）。
                             let aimed = a.raid
                                 && self.raid.as_ref().is_some_and(|x| x.target != usize::MAX);
+                            let follower = false;
+                            let sweep = a.raid && self.raid.as_ref().is_some_and(|x| x.sweep);
+                            let limit = if sweep {
+                                (self
+                                    .dist_from_entry()
+                                    .get(self.raid.as_ref().map_or(0, |x| x.target))
+                                    .copied()
+                                    .unwrap_or(1)
+                                    + 1)
+                                    * 2
+                                    * c.town.raid_steps.max(1) as usize
+                            } else {
+                                c.stamina
+                            };
                             // 恋家的人再减半。
                             let home = if a.traits & (1 << c.tag("homebody")) != 0 {
                                 2
                             } else {
                                 1
                             };
-                            a.steps as usize * if aimed { 1 } else { 2 } * home >= c.stamina
-                        } || (a.raid && self.raid.as_ref().is_some_and(|x| x.reached)))
+                            !follower
+                                && a.steps as usize * if aimed || sweep { 1 } else { 2 } * home
+                                    >= limit
+                        } || (a.raid
+                            && self.raid.as_ref().is_some_and(|x| x.reached && !x.sweep)))
                     {
                         // 走累了（或讨伐队已经得手），回地面。
                         if self.advs[i].traits & (1 << c.tag("homebody")) != 0 && !self.advs[i].raid
@@ -3760,10 +4134,11 @@ impl Game {
                 self.exit(i);
             }
         }
+        self.squad_check();
         self.advs.retain(|a| !a.gone);
         if self.phase == Phase::Dusk {
             // 黄昏等太久：里面的人直接出门。
-            if self.day_beat >= c.town.day_len + c.town.dusk_max {
+            if self.day_beat >= c.town.day_len * 4 + c.town.dusk_max {
                 for i in 0..self.advs.len() {
                     self.exit(i);
                 }
@@ -3783,6 +4158,9 @@ impl Game {
             room.rite_on = 0;
             room.rite_off = 0;
         }
+        // 明天来谁、讨伐盯哪个属性，入夜就定。
+        self.next_w = self.weights();
+        self.next_hot = self.hot_attr();
         // 一天的收成记一段；收益走平就在夜里升档。
         self.rates.push(self.earned - self.win_earned);
         self.win_earned = self.earned;
@@ -3815,6 +4193,11 @@ impl Game {
         self.rites = 0;
         self.rumors = 0;
         self.deals = (0, 0, 0);
+        self.day_w = std::mem::take(&mut self.next_w);
+        self.plan_day();
+        // 讨伐的目标天亮按夜里摆好的局面定，白天不再变。
+        let attr = self.next_hot.or_else(|| self.card_attr());
+        self.raid_lock = (self.day >= _c.town.counter_from).then(|| (attr, self.raid_target(attr)));
         self.climb();
         self.day_names.clear();
         // 夜里过去，宝箱补满，小怪爬起来。
@@ -3844,7 +4227,7 @@ impl Game {
     pub fn raid_strength(d: u32, _w: u32) -> (usize, usize) {
         let t = &content().town;
         let big = usize::from(Self::big_raid(d));
-        let n = (t.party.0 + (d as usize).saturating_sub(1) / 3 + big).min(t.party.1);
+        let n = (t.party.0 + (d as usize).saturating_sub(1) / 2 + big).min(t.party.1);
         let k = if d < t.counter_from {
             0
         } else {
@@ -3972,13 +4355,10 @@ impl Game {
             if raid.reached {
                 // 没扛住：没有赏金；小队带着钱（不是结伴来逛）时记一次。
                 // 前几天失守不算次数，扣掉当天一半收益（设计者 12-09）；之后算次数。
-                let mut fine = 0;
+                // 不再扣当天收成（fable 摆放评审：失守的代价留在讨伐自己身上）。
+                let fine = 0;
                 if self.day > t.grace_days {
                     self.losses += 1;
-                } else {
-                    fine = ((self.earned - self.win_earned) / 2).clamp(0, self.magic.max(0));
-                    self.magic -= fine;
-                    self.earned -= fine;
                 }
                 self.note(
                     "wave_lost",
@@ -4024,27 +4404,33 @@ impl Game {
     fn start_raid(&mut self) {
         let c = content();
         let t = &c.town;
-        self.roster = self.make_roster();
         self.wave_no += 1;
         // 前几波是结伴来的平常人，没有目标，自己逛。
         // 没带钱的讨伐都算结伴来逛：没有目标，不会没扛住。
         let friendly = self.day < t.counter_from;
-        let attr = if friendly { None } else { self.main_attr() };
-        let target = if friendly {
-            usize::MAX
+        let (attr, target) = if friendly {
+            (None, usize::MAX)
         } else {
-            self.raid_target(attr)
+            self.raid_lock
+                .take()
+                .unwrap_or_else(|| (self.main_attr(), self.raid_target(self.main_attr())))
         };
+        let _ = target;
+        let deep = self.lord_room();
         self.raid = Some(Raid {
             attr,
-            target,
+            target: if friendly { usize::MAX } else { deep },
             reached: false,
             earned: 0,
+            sweep: !friendly,
         });
-        let roster = std::mem::take(&mut self.roster);
-        for &k in &roster {
-            self.spawn(k, true);
+        if !self.squads.last().is_some_and(|s| s.raid) {
+            self.plan_day();
         }
+        let k = self.squads.len() - 1;
+        let roster = self.squads[k].kinds.clone();
+        self.send_squad(k);
+        let target = self.raid.as_ref().map_or(usize::MAX, |r| r.target);
         let names: Vec<&str> = roster.iter().map(|&k| c.kinds[k].id.as_str()).collect();
         let tv = (target != usize::MAX).then_some(target);
         self.note("wave", json!({"wave": self.wave_no, "roster": names, "target": tv.map(|r| self.rooms[r].no), "attr": attr.map(|a| c.name(a))}));
@@ -4849,6 +5235,29 @@ impl Game {
             .collect()
     }
 
+    /// 这张手牌摆进每间房，明天收成比现在多多少、讨伐守不守得住（夜里用；摆不进的房 = null）。
+    pub fn gain_map(&self, h: usize) -> Vec<Value> {
+        if self.phase != Phase::Night || h >= self.hand.len() {
+            return vec![];
+        }
+        let (now, held) = self.tomorrow(None);
+        (0..self.rooms.len())
+            .map(|r| {
+                if !self.usable(r) {
+                    return Value::Null;
+                }
+                let mut t = self.clone();
+                t.fx.clear();
+                if t.play(h, r).is_err() {
+                    return Value::Null;
+                }
+                t.recover();
+                let (v, hd) = t.tomorrow(None);
+                json!({"delta": v - now, "held": hd, "was": held})
+            })
+            .collect()
+    }
+
     pub fn relic_cost(&self) -> i64 {
         cost(content().relic_cost, self.relics)
     }
@@ -4930,6 +5339,7 @@ impl Game {
         if let Some(r) = self.raid.as_mut() {
             r.target = m(r.target);
         }
+        self.lord = self.lord.map(m);
         self.note(
             "swap",
             json!({"a": self.rooms[b].no, "b": self.rooms[a].no}),
@@ -5082,6 +5492,17 @@ impl Game {
 
 // ---------- 画面 ----------
 
+/// 今天（或预演里明天）的小队：成员、目标、状态；预演时带每队收成。
+fn squads_json(g: &Game, ends: Option<&BTreeMap<u32, (i64, &'static str)>>) -> Value {
+    let c = content();
+    json!(g.squads.iter().enumerate().map(|(k, s)| {
+        let total: i64 = ends.map_or(0, |e| s.ids.iter().filter_map(|id| e.get(id)).map(|x| x.0).sum());
+        json!({"i": k, "raid": s.raid, "kinds": s.kinds.iter().map(|&x| c.kinds[x].id.clone()).collect::<Vec<_>>(),
+            "ids": s.ids, "state": s.state, "goal": s.goal.map(|x| json!({"room": x.0, "tag": c.tags[x.1 as usize]})),
+            "lost": s.lost, "retreat": s.retreat, "visited": s.visited, "total": total})
+    }).collect::<Vec<_>>())
+}
+
 pub fn view(g: &Game) -> Value {
     let c = content();
     let tn = |t: u8| c.name(t).to_string();
@@ -5133,7 +5554,7 @@ pub fn view(g: &Game) -> Value {
                 "base": a.base, "mult": a.mult, "room": a.room,
                 "rows": a.fired.iter().map(|&r| c.rows[r].id.clone()).collect::<Vec<_>>(),
                 "foe": c.kinds[a.kind].foe.is_some(),
-                "home": a.home, "raid": a.raid, "steps": a.steps, "who": persona_json(a),
+                "home": a.home, "raid": a.raid, "steps": a.steps, "who": persona_json(a), "squad": a.squad,
                 "goods": a.goods.iter().map(|&(k, f)| if f { c.goods[k].fake.clone().unwrap_or_default() } else { c.goods[k].id.clone() }).collect::<Vec<_>>(),
             })
         })
@@ -5235,6 +5656,8 @@ pub fn view(g: &Game) -> Value {
             "kit": Game::raid_kit(g.next_raid_day().unwrap_or(g.day)),
         },
         "over": g.over,
+        "squads": squads_json(g, None),
+        "lord": g.lord_room(),
         "can_retire": g.phase == Phase::Night && g.over.is_none() && g.day > 0,
         "day": {"no": g.day, "len": c.town.day_len,
             "phase": match g.phase { Phase::Day => "day", Phase::Dusk => "dusk", Phase::Night => "night" },
@@ -5298,6 +5721,11 @@ pub fn command(v: &Value) -> Value {
                     let g = cell.as_ref().ok_or("no game")?;
                     return Ok(serde_json::to_value(g).unwrap());
                 }
+                "gain" => {
+                    // 选中一张手牌：摆进每间房，明天收成各变多少、讨伐守不守得住。
+                    let g = cell.as_ref().ok_or("no game")?;
+                    return Ok(json!(g.gain_map(u("hand"))));
+                }
                 "preview" => {
                     let g = cell.as_ref().ok_or("no game")?;
                     let rooms: Vec<Value> = (0..g.rooms.len())
@@ -5331,6 +5759,7 @@ pub fn command(v: &Value) -> Value {
                 "rank" => g.rank_up(u("pack"))?,
                 "reroll" => g.reroll()?,
                 "feed" => g.feed(u("room"))?,
+                "lord" => g.place_lord(u("room"))?,
                 "buy_slot" => g.buy_slot()?,
                 "rite" => {
                     let c = content();

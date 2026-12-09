@@ -160,8 +160,8 @@ button.main { background:var(--red); border-color:#0008; color:#fff; }
 #rpop .ats button { padding:2px 8px; } #rpop .ats button.fake { border-style:dashed; opacity:.85; } #rpop .ats button small { font-size:10px; margin-left:3px; color:var(--dim); }
 #offer .title .rr { margin-left:10px; font-size:12px; padding:2px 8px; }
 #offtip, #ctip { position:fixed; z-index:21; width:240px; background:#1c1712; border:2px solid var(--line); box-shadow:4px 4px 0 #000; padding:8px 10px; font-size:13px; line-height:1.5; display:none; pointer-events:none; }
-#offtip .tt, #ctip .tt { margin-top:6px; color:var(--dim); font-size:12px; } #offtip .tr, #ctip .tr { margin-top:2px; font-size:12px; }
-#offtip.on, #ctip.on { display:block; } #offtip b, #ctip b { font-size:15px; } #offtip .r, #ctip .r { font-size:12px; font-weight:700; margin-left:6px; }
+.htip.ctp .tt, #offtip .tt, #ctip .tt { margin-top:6px; color:var(--dim); font-size:12px; } .htip.ctp .tr, #offtip .tr, #ctip .tr { margin-top:2px; font-size:12px; }
+#offtip.on, #ctip.on { display:block; } .htip.ctp > b, #offtip b, #ctip b { font-size:15px; } .htip.ctp .r, #offtip .r, #ctip .r { font-size:12px; font-weight:700; margin-left:6px; }
 #offer .rare { font-size:12px; font-weight:700; height:18px; }
 
 .packbig { width:110px; height:150px; border:3px solid #000; display:grid; place-items:center; color:#fff; font-weight:900; position:relative; overflow:hidden; box-shadow:4px 4px 0 #000; }
@@ -245,6 +245,13 @@ html,body { height:100%; overflow:hidden; user-select:none; -webkit-user-select:
 #fc .fh b { font-size:14px; color:#8aa0d0; } #fc .fh .e { color:var(--gold); font-weight:700; float:right; }
 #fc .fh .d { color:var(--dim); font-size:11px; }
 #fc .sec { padding:6px 8px 2px; color:var(--dim); font-size:11px; }
+#fc .sq { padding:6px 8px 4px; border-top:2px solid var(--line); background:#1f1913; cursor:default; }
+#fc .sq:hover { background:#2a2118; } #fc .sq .r1 { display:flex; gap:6px; align-items:baseline; } #fc .sq .w { font-weight:900; font-size:14px; }
+#fc .sq .g { margin-left:auto; color:var(--gold); font-weight:900; font-variant-numeric:tabular-nums; } #fc .sq .r2 { font-size:11px; color:var(--dim); }
+#fc .sq.raid .w { color:#e06a5a; } #fc .sq .bad { color:#e06a5a; }
+#fc .sq .dl { font-weight:900; font-size:12px; padding:0 4px; } #fc .sq .dl.up { color:#1c1712; background:#8fd07a; } #fc .sq .dl.dn { color:#fff; background:#c0402e; }
+#fc .sq.flash { animation:sqf 1.2s ease-out; } @keyframes sqf { from { background:#5a4a1a; } }
+#fc .fi.in { padding-left:16px; }
 #fc .fi { padding:4px 8px; border-bottom:1px solid #241d17; cursor:default; }
 #fc .fi:hover, #fc .fi.hov { background:#2a2118; }
 #fc .fi .r1 { display:flex; gap:6px; align-items:baseline; }
@@ -340,6 +347,16 @@ html, body { height:100%; overflow:hidden; }
 .tm { cursor:pointer; text-decoration:underline dotted; text-underline-offset:3px; text-decoration-color:#8a7a68; }
 [data-tm] { cursor:pointer; }
 #fxc { position:fixed; left:0; top:0; width:100vw; height:100vh; pointer-events:none; z-index:70; }
+.htip { position:fixed; width:300px; max-height:min(60vh,460px); overflow:auto; background:#1c1712f5; border:2px solid var(--line); box-shadow:4px 4px 0 #000; padding:6px 9px 8px; font-size:12px; line-height:1.5; pointer-events:none; }
+.htip.lock { pointer-events:auto; border-color:#e0b02a; }
+.htip .ttl { position:absolute; left:0; top:0; height:3px; width:100%; background:#e0b02a; transform-origin:left; transform:scaleX(0); animation:ttl linear forwards; }
+.htip.lock .ttl { animation:none; transform:none; }
+@keyframes ttl { to { transform:scaleX(1); } }
+.htip .tth { display:flex; align-items:center; gap:6px; margin-bottom:3px; } .htip .tth b { font-size:14px; flex:1; }
+.htip .tmk { font-size:10px; font-weight:700; color:#e06a5a; border:2px solid currentColor; padding:0 3px; }
+.htip .tms { margin-top:6px; } .htip .tmt { color:var(--dim); font-size:11px; } .htip .chip { margin:1px 3px 1px 0; } .htip .tmr { margin:2px 0; }
+.htip .ttb > .tt { color:var(--dim); margin-top:5px; } .htip .ln { display:flex; gap:4px; align-items:center; flex-wrap:wrap; margin-top:2px; } .htip .ttb > b { font-size:14px; }
+.htip [data-tm] { text-decoration:underline dotted; text-underline-offset:2px; }
 #tmv { display:none; position:fixed; inset:0; z-index:80; background:rgba(9,8,7,.35); align-items:flex-end; justify-content:flex-end; padding:12px; }
 #tmv.on { display:flex; }
 #tmv .tmc { width:min(380px,100%); max-height:min(70vh,520px); display:flex; flex-direction:column; background:#1c1712; border:2px solid var(--line); box-shadow:4px 4px 0 #000; }
@@ -366,6 +383,7 @@ html, body { height:100%; overflow:hidden; }
 #deckh { padding:0; }
 #sheet { border-top:2px solid var(--line); padding:8px 10px; min-height:0; max-height:34vh; overflow:auto; flex:none; height:auto; }
 #sheet:empty { display:none; }
+.lordg { background:#e0b02a; color:#1c1712; font-weight:900; padding:4px 10px; border:2px solid #000; box-shadow:3px 3px 0 #000; }
 #sheet .acts.rl { gap:4px; flex-wrap:wrap; } #sheet .acts.rl button { min-width:30px; padding:1px 7px; font-size:12px; min-height:24px; }
 #sheet .acts.rl button.on { background:#e0b02a; color:#1c1712; border-color:#000; }
 #sheet.float { position:fixed; z-index:17; width:340px; max-height:min(60vh,520px); border:2px solid var(--line); box-shadow:4px 4px 0 #000; background:#1c1712f2; padding:8px 10px 10px; }
@@ -597,6 +615,48 @@ document.addEventListener("click", e => {
   if (inCard) { if (e.target.closest(".tmx")) tmOpen([]); else if (e.target.closest(".tmback")) tmOpen(tmTrail.slice(0, -1)); return; }
   if (e.target.closest && e.target.closest("#tmv")) tmOpen([]);
 }, true);
+// 悬停词条（照 CK3）：鼠标停在标签上弹小卡，停满一段时间小卡固定，可以移进去再悬停里面的标签，一层层叠；移出就收。点击仍打开大卡。
+const TT_SHOW = 220, TT_LOCK = 1100, TT_GRACE = 260; let tts = [], ttMx = 0, ttMy = 0;
+const ttHover = matchMedia("(hover:hover) and (pointer:fine)").matches;
+// 卡也是悬停锚点：手里/仓库的卡看 data-cid，三选一的卡看 data-oi（翻开以后才有）。
+function ttCard(a) { if (a.dataset.oi !== undefined) { const c = V && V.offer && V.offer[+a.dataset.oi]; return c && a.classList.contains("open") ? c : null; } const d = a.dataset; return d.cid ? { id: d.cid, kind: d.ck, rare: +d.cr || 0, attrs: d.at ? d.at.split(",") : [] } : null; }
+const ttAnchor = el => { if (!el.closest) return null; const a = el.closest("[data-tm]"); if (a) return a; const c = el.closest(".card[data-cid], [data-oi]"); return c && !c.closest("#ghost") ? c : null; };
+function ttClose(from) { while (tts.length > from) { const t = tts.pop(); if (t.anchor.peek !== undefined) peekRoom = null; clearTimeout(t.st); clearTimeout(t.lt); if (t.el) t.el.remove(); } }
+function ttOpenAt(level, anchor) {
+  ttClose(level); const id = anchor.dataset.tm, [k, ...rest] = (id || "").split(":");
+  const t = { anchor, id, el: null, locked: false, out: 0 }; tts.push(t);
+  t.st = setTimeout(() => { if (tts[level] !== t) return; let inner;
+    if (anchor.peek !== undefined) { inner = `<div class="ttb">${peekHtml(anchor.peek)}</div>`; peekRoom = anchor.peek; }
+    else if (id) { const b = tmBody(k, rest.join(":")); if (!b) { ttClose(level); return; } inner = `<div class="tth"><b style="${b.c ? `border-left:5px solid ${b.c};padding-left:5px` : ""}">${b.name}</b><span class="tmk">${b.kind}</span></div><div class="ttb">${b.h}</div>`; }
+    else { const c = ttCard(anchor); if (!c) { ttClose(level); return; } inner = cardTipHtml(c); }
+    const el = document.createElement("div"); el.className = "htip" + (id ? "" : " ctp"); el.style.zIndex = 85 + level;
+    el.innerHTML = `<i class="ttl" style="animation-duration:${TT_LOCK}ms"></i>` + inner;
+    document.body.appendChild(el); t.el = el;
+    const r = anchor.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight; let x = r.left, y = r.bottom + 6;
+    if (anchor.peek !== undefined) { x = r.right + 6; if (x + w > innerWidth - 6) x = r.left - w - 6; y = Math.max(6, Math.min(innerHeight - h - 6, r.top)); }
+    else if (y + h > innerHeight - 6) y = r.top - h - 6; if (y < 6) { y = Math.max(6, Math.min(innerHeight - h - 6, r.top)); x = r.right + 8; if (x + w > innerWidth - 6) x = r.left - w - 8; }
+    x = Math.max(6, Math.min(innerWidth - w - 6, x)); el.style.left = x + "px"; el.style.top = y + "px";
+    t.lt = setTimeout(() => { if (tts[level] !== t) return; t.locked = true; el.classList.add("lock"); }, TT_LOCK); }, level ? 120 : TT_SHOW);
+}
+function ttOver(el, t) { if (!el) return false; const r = el.getBoundingClientRect(); return ttMx >= r.left - 2 && ttMx <= r.right + 2 && ttMy >= r.top - 2 && ttMy <= r.bottom + 2; }
+function ttTick() {
+  // 从最上层往下看：指针在某层的词上或（已固定的）小卡里，这层和下面的都留着；上面的按宽限收掉。
+  let keep = -1; const now = performance.now();
+  for (let i = tts.length - 1; i >= 0; i--) { const t = tts[i]; if (ttOver(t.anchor, t) || (t.locked && ttOver(t.el, t))) { keep = i; break; } }
+  for (let i = tts.length - 1; i > keep; i--) { const t = tts[i]; if (!t.out) t.out = now; if (now - t.out > (t.locked ? TT_GRACE : 60)) { ttClose(i); } }
+  for (let i = 0; i <= keep; i++) tts[i].out = 0;
+}
+if (ttHover) {
+  document.addEventListener("pointermove", e => { if (e.pointerType !== "mouse") return; ttMx = e.clientX; ttMy = e.clientY;
+    const a = drag ? null : ttAnchor(e.target);
+    if (a && !a.closest("#tmv")) { const host = a.closest(".htip"), level = host ? tts.findIndex(t => t.el === host) + 1 : 0;
+      if ((level === 0 || (tts[level - 1] && tts[level - 1].locked)) && !(tts[level] && tts[level].anchor === a)) ttOpenAt(level, a); }
+    ttTick(); }, true);
+  setInterval(() => { if (tts.length) ttTick(); }, 120);
+  document.addEventListener("pointerdown", e => { if (!(e.target.closest && e.target.closest(".htip"))) ttClose(0); }, true);
+  addEventListener("wheel", e => { if (!(e.target.closest && e.target.closest(".htip"))) ttClose(0); }, { passive: true });
+}
+addEventListener("keydown", e => { if (e.key === "Escape" && tts.length) { ttClose(0); } }, true);
 addEventListener("keydown", e => { if (e.key === "Escape" && tmTrail.length) { tmOpen([]); e.stopImmediatePropagation(); } }, true);
 const IMG = {}; for (const k in SPRITES) { const i = new Image(); i.src = SPRITES[k]; IMG[k] = i; }
 if (SPRITES.atlas) document.documentElement.style.setProperty("--atlas", `url(${SPRITES.atlas})`);
@@ -744,7 +804,7 @@ function fcItem(e, n, extra) {
   const no = n > 1 ? `${e.i + 1}–${e.i + n}` : `${e.i + 1}`;
   const when = n > 1 ? ui("fc_at2", { a: fcT(e.at), b: fcT(e.last) }) : ui("fc_at", { t: fcT(e.at) });
   return `<div class="fi${e.raid ? " raid" : ""}${extra || ""}${fl ? " flash" : ""}" data-f="${fcRows.length - 1}"><div class="r1"><span class="n">${extra ? "" : no}</span>${hasPersona(e) ? figHtml(e) + `<span class="w tm" data-tm="adv:f${e.i}">${advName(e) || KN(e.kind)}</span>` : `<span class="w">${KH(e.kind)}${n > 1 ? " ×" + n : ""}</span>`}${e.raid ? `<span class="en" data-tm="word:raid">${ui("fc_raid")}</span>` : ""}<span class="g">+${n > 1 && e.lo !== e.hi ? nf(e.lo) + "–" + nf(e.hi) : nf(e.total)}</span>${fcRaid(e)}</div>`
-    + `<div class="r2">${hasPersona(e) ? KH(e.kind) + " · " : ""}${extra ? ui("fc_pos", { n: e.i + 1 }) + " · " : ""}${when} · ${ui("fc_rooms", { n: e.path.length })}</div>${hasPersona(e) && pChips(e) ? `<div class="pcs">${pChips(e)}</div>` : ""}${hasPersona(e) && firedLine(e) ? `<div class="fired">${firedLine(e)}</div>` : ""}${e.changed ? `<div class="why">${fcWhy(e.changed)}</div>` : ""}</div>`;
+    + `<div class="r2">${hasPersona(e) ? KH(e.kind) + " · " : ""}${extra === " hand" ? ui("fc_pos", { n: e.i + 1 }) + " · " : ""}${when} · ${ui("fc_rooms", { n: e.path.length })}</div>${hasPersona(e) && pChips(e) ? `<div class="pcs">${pChips(e)}</div>` : ""}${hasPersona(e) && firedLine(e) ? `<div class="fired">${firedLine(e)}</div>` : ""}${e.changed ? `<div class="why">${fcWhy(e.changed)}</div>` : ""}</div>`;
 }
 function fcList() {
   const el = $("fc"), F = V && V.forecast;
@@ -766,12 +826,34 @@ function fcList() {
     else groups.push(Object.assign({}, e, { n: 1, last: e.at, ids: [e.i], lo: e.total, hi: e.total, sum: e.total }));
   }
   fcRows = [];
+  if (F.squads && F.squads.length) { fcSquads(el, F); return; }
   let h = `<div class="fh"><b>${ui("fc_title")}</b><span class="e">${ui("fc_earn", { n: nf(F.earned) })}</span><div class="d">${ui("fc_n", { n: F.list.length })} · ${ui("fc_hover")}</div>${F.raid ? `<div style="font-weight:700;color:${F.raid.held ? "#8fd07a" : "#e06a5a"}">${ui(F.raid.held ? "fc_raid_ok" : "fc_raid_bad", { room: RN(F.raid.target) })}</div>` : ""}</div>`;
   if (!F.list.length) h += `<div class="sec">${ui("fc_none")}</div>`;
   for (const g of groups) { fcRows.push(g); h += fcItem(g, g.n); }
   if (F.called.length) { h += `<div class="sec">${ui("fc_hand")}</div>`; for (const c of F.called) { fcRows.push(c); h += fcItem(c, 1, " hand"); } }
   const st = el.scrollTop; el.innerHTML = h; el.scrollTop = st;
   el.querySelectorAll(".fi").forEach(d => { d.onmouseenter = () => { fcHover = fcRows[+d.dataset.f]; }; d.onmouseleave = () => { fcHover = null; }; d.onclick = () => { fcHover = fcHover === fcRows[+d.dataset.f] ? null : fcRows[+d.dataset.f]; }; });
+}
+// 小队制：按队分组，一队一块（队名=领头的名字、目标、预计收成），摆放后变了的队标出差值。
+let sqPrev = {}, sqDelta = {};
+function fcSquads(el, F) {
+  const byI = {}; for (const e of F.list) byI[e.i] = e;
+  if (sqPrev.day !== F.day) sqPrev = { day: F.day }; else { const t = performance.now(); for (const q of F.squads) { const o = sqPrev[q.i]; if (o !== undefined && o !== q.total) sqDelta[q.i] = { d: q.total - o, t }; } }
+  for (const q of F.squads) sqPrev[q.i] = q.total;
+  const RD = F.raid, nPeople = F.list.length, nq = F.squads.filter(q => !q.raid).length;
+  let h = `<div class="fh"><b>${ui("fc_title")}</b><span class="e">${ui("fc_earn", { n: nf(F.earned) })}</span><div class="d">${ui("sq_n", { q: nq, n: nPeople })} · ${ui("fc_hover")}</div>${RD ? `<div style="font-weight:700;color:${RD.held ? "#8fd07a" : "#e06a5a"}">${RD.sweep || hasLord() ? ui(RD.held ? "fc_raid_ok" : hasLord() ? "sq_raid_lord_bad" : "sq_raid_bad") : ui(RD.held ? "fc_raid_ok" : "fc_raid_bad", { room: RN(RD.target) })}</div>` : ""}</div>`;
+  for (const q of F.squads) {
+    const ms = F.list.filter(e => e.squad === q.i); if (!ms.length) continue; const lead = ms[0];
+    const name = q.raid ? ui("sq_raid") : ui("sq_name", { name: advName(lead) || KN(lead.kind) });
+    const dl = sqDelta[q.i] && performance.now() - sqDelta[q.i].t < 6000 ? sqDelta[q.i].d : 0;
+    const goal = q.raid ? raidGoal() : q.goal ? ui("sq_goal", { room: RN(q.goal.room), tag: TH(q.goal.tag) }) : ui("sq_wander");
+    fcRows.push(Object.assign({}, lead, { sq: q }));
+    h += `<div class="sq${q.raid ? " raid" : ""}${dl ? " flash" : ""}" data-f="${fcRows.length - 1}"><div class="r1"><span class="w">${name}</span><span class="dim">${ui("sq_size", { n: ms.length })}</span>${dl ? `<span class="dl ${dl > 0 ? "up" : "dn"}">${dl > 0 ? "+" : "−"}${nf(Math.abs(dl))}</span>` : ""}<span class="g">+${nf(q.total)}</span></div><div class="r2">${goal}${q.retreat ? ` · <span class="bad">${ui("sq_retreat")}</span>` : ""}</div></div>`;
+    for (const e of ms) { fcRows.push(e); h += fcItem(e, 1, " in"); }
+  }
+  if (F.called && F.called.length) { h += `<div class="sec">${ui("fc_hand")}</div>`; for (const c of F.called) { fcRows.push(c); h += fcItem(c, 1, " hand"); } }
+  const st = el.scrollTop; el.innerHTML = h; el.scrollTop = st;
+  el.querySelectorAll(".fi, .sq").forEach(d => { d.onmouseenter = () => { fcHover = fcRows[+d.dataset.f]; }; d.onmouseleave = () => { fcHover = null; }; d.onclick = () => { fcHover = fcHover === fcRows[+d.dataset.f] ? null : fcRows[+d.dataset.f]; }; });
 }
 // 明天每间房会起哪些反应、各几次：引擎给 rooms 就用，没给就从名单里每人的步子数。
 function fcRooms(F) { if (F.rooms) return F.rooms; const out = {}; for (const e of F.list.concat(F.called || [])) for (const st of e.steps || []) { if (st.room === null || st.room === undefined) continue; const o = out[st.room] = out[st.room] || {}; o[st.row] = (o[st.row] || 0) + 1; } return out; }
@@ -786,6 +868,10 @@ function fcDraw(now, S) {
   { const per = {}; const seen = {};
     for (const m of F.marks) { const k = m.room + "|" + m.tag + "|" + m.off; if (seen[k]) continue; seen[k] = 1; const r = V.rooms[m.room]; if (!r) continue; const q = per[m.room] = (per[m.room] || 0) + 1; if (q > 4) continue;
       const x = r.x * S + 4 * dpr + (q - 1) * 12 * dpr, y = (r.y + 3) * S - 14 * dpr; ctx.fillStyle = "#000"; ctx.fillRect(x - dpr, y - dpr, 11 * dpr, 11 * dpr); ctx.fillStyle = ATC[m.tag] || "#888"; ctx.fillRect(x, y, 9 * dpr, 9 * dpr); ctx.strokeStyle = m.off ? "#ff6a5a" : "#d0b8f0"; ctx.lineWidth = 1.5 * dpr; if (m.off) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 9 * dpr, y + 9 * dpr); ctx.stroke(); } else ctx.strokeRect(x, y, 9 * dpr, 9 * dpr); } }
+  if (fcHover && fcHover.sq) { const byI = {}; for (const x of F.list) byI[x.i] = x; const keep = fcHover; for (const x of F.list) { if (x.squad !== fcHover.sq.i) continue; fcHover = x; fcDraw1(now, S); } fcHover = keep; return; }
+  fcDraw1(now, S);
+}
+function fcDraw1(now, S) {
   const e = fcHover; if (!e || !e.path || !e.path.length) return;
   const sx = V.entry * 4 + 1.5;
   const pts = [[sx, 1.5]].concat(e.path.map(i => { const r = V.rooms[i]; return r ? [r.x + 1.5, r.y + 1.5] : null; }).filter(Boolean));
@@ -828,7 +914,7 @@ function drawTown(now, S) {
     if (selFac === f.id) { ctx.strokeStyle = "#d9a441"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(x * S, .25 * S, 3 * S, 1.6 * S); }
     ctx.globalAlpha = 1;
   }
-  const w = V.wave; if (w && w.active && w.target !== undefined && w.target !== null && V.rooms[w.target]) { const r = V.rooms[w.target]; ctx.strokeStyle = `rgba(208,72,46,${.6 + .4 * Math.sin(now / 150)})`; ctx.lineWidth = 3 * dpr; ctx.setLineDash([5 * dpr, 3 * dpr]); ctx.strokeRect(r.x * S - 2 * dpr, r.y * S - 2 * dpr, 3 * S + 4 * dpr, 3 * S + 4 * dpr); ctx.setLineDash([]); }
+  const w = V.wave; if (w && w.active && !V.squads && w.target !== undefined && w.target !== null && V.rooms[w.target]) { const r = V.rooms[w.target]; ctx.strokeStyle = `rgba(208,72,46,${.6 + .4 * Math.sin(now / 150)})`; ctx.lineWidth = 3 * dpr; ctx.setLineDash([5 * dpr, 3 * dpr]); ctx.strokeRect(r.x * S - 2 * dpr, r.y * S - 2 * dpr, 3 * S + 4 * dpr, 3 * S + 4 * dpr); ctx.setLineDash([]); }
 }
 // 截面画法的地面：天空、草皮、路、镇上的屋子、井口和梯子。
 function drawSurface(now, S) {
@@ -853,7 +939,7 @@ function drawSurface(now, S) {
     ctx.fillStyle = "#2a1f18"; ctx.fillRect((x + 1.2) * S, 1.25 * S, .6 * S, .7 * S); ctx.fillStyle = night ? "#ffd36a" : "#8aa0b0"; ctx.fillRect((x + .35) * S, .95 * S, .45 * S, .35 * S); ctx.fillRect((x + 2.2) * S, .95 * S, .45 * S, .35 * S);
     if (selFac === f.id) { ctx.strokeStyle = "#d9a441"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(x * S, .35 * S, 3 * S, 1.6 * S); }
   }
-  const w = V.wave; if (w && w.active && w.target !== undefined && w.target !== null && V.rooms[w.target]) { const r = V.rooms[w.target]; ctx.strokeStyle = `rgba(208,72,46,${.6 + .4 * Math.sin(now / 150)})`; ctx.lineWidth = 3 * dpr; ctx.setLineDash([5 * dpr, 3 * dpr]); ctx.strokeRect(r.x * S - 2 * dpr, r.y * S - 2 * dpr, 3 * S + 4 * dpr, 3 * S + 4 * dpr); ctx.setLineDash([]); }
+  const w = V.wave; if (w && w.active && !V.squads && w.target !== undefined && w.target !== null && V.rooms[w.target]) { const r = V.rooms[w.target]; ctx.strokeStyle = `rgba(208,72,46,${.6 + .4 * Math.sin(now / 150)})`; ctx.lineWidth = 3 * dpr; ctx.setLineDash([5 * dpr, 3 * dpr]); ctx.strokeRect(r.x * S - 2 * dpr, r.y * S - 2 * dpr, 3 * S + 4 * dpr, 3 * S + 4 * dpr); ctx.setLineDash([]); }
 }
 function ladder(x, y, w, h, S) { ctx.fillStyle = "#7a5a34"; ctx.fillRect(x * S, y * S, .08 * S, h * S); ctx.fillRect((x + w - .08) * S, y * S, .08 * S, h * S); for (let yy = y + .2; yy < y + h; yy += .3) ctx.fillRect(x * S, yy * S, w * S, .06 * S); }
 // 截面画法的走廊：横的是隧道（地板接到两边房里），竖的是竖井加梯子。
@@ -953,6 +1039,12 @@ function draw(now) {
     r.furn.forEach((f, s) => { let [fx, fy] = FPOS[s] || FPOS[0]; const jo = jolts[i]; if (jo && jo.slot === s && now - jo.t < 400) { const tt = (now - jo.t) / 1000, q = 1 - tt / .4; fy -= .28 * Math.sin(50.8 * tt) * q * q * q; fx += .12 * Math.sin(40.8 * tt) * q * q; } const off = r.off.some(o => (FURN_ATTRS[f.id] || []).includes(o.tag)); ctx.globalAlpha = off ? .35 : 1; drawFurn(f.id, (rx + fx) * S, (ry + fy) * S, S * FSZ); ctx.globalAlpha = 1; if (f.lv > 1) { ctx.fillStyle = "#e0b456"; ctx.font = `600 ${Math.round(9 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.fillText(f.lv, (rx + fx + .32) * S, (ry + fy - .2) * S); } });
     // 小怪的生命点、倒下的变灰；首领站在房中间，头上生命点和等级。
     if (r.mobs) r.mobs.forEach((m, s) => { if (!m) return; const [fx, fy] = FPOS[s] || FPOS[0]; const mx = (rx + fx) * S, my = (ry + fy - .55 * FSZ) * S; const max = ((CT.mobs || {})[r.furn[s] && r.furn[s].id] || {}).hp || m.hp; if (m.down !== null && m.down !== undefined) { ctx.fillStyle = "#000a"; ctx.font = `700 ${Math.round(9 * dpr)}px sans-serif`; ctx.textAlign = "center"; const t = ui("mob_down", { s: secsOf(m.down) }); const tw = ctx.measureText(t).width + 6 * dpr; ctx.fillRect(mx - tw / 2, my - 10 * dpr, tw, 12 * dpr); ctx.fillStyle = "#a89a88"; ctx.fillText(t, mx, my); } else pips(mx, my - 4 * dpr, m.hp, Math.max(max, m.hp), S, "#e05a4a"); });
+    // 城主：房左上角一顶金冠；讨伐队走到这里再活着出门就算失守。
+    if (V.lord === i) { const cx = (rx + .55) * S, cy = (ry + .62) * S, k = S * .2, bob = Math.sin(now / 500) * S * .03;
+      ctx.fillStyle = "#000"; ctx.beginPath(); ctx.moveTo(cx - k * 1.15, cy + k * .75 + bob); ctx.lineTo(cx - k * 1.15, cy - k * .7 + bob); ctx.lineTo(cx - k * .5, cy - k * .05 + bob); ctx.lineTo(cx, cy - k * .95 + bob); ctx.lineTo(cx + k * .5, cy - k * .05 + bob); ctx.lineTo(cx + k * 1.15, cy - k * .7 + bob); ctx.lineTo(cx + k * 1.15, cy + k * .75 + bob); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#e0b02a"; ctx.beginPath(); ctx.moveTo(cx - k, cy + k * .6 + bob); ctx.lineTo(cx - k, cy - k * .5 + bob); ctx.lineTo(cx - k * .5, cy + bob); ctx.lineTo(cx, cy - k * .75 + bob); ctx.lineTo(cx + k * .5, cy + bob); ctx.lineTo(cx + k, cy - k * .5 + bob); ctx.lineTo(cx + k, cy + k * .6 + bob); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#c0402e"; ctx.fillRect(cx - k * .15, cy + k * .1 + bob, k * .3, k * .3);
+      ctx.font = `700 ${Math.round(10 * dpr)}px "Noto Sans SC",sans-serif`; ctx.textAlign = "center"; const t = ui("lord"), tw = ctx.measureText(t).width + 6 * dpr; ctx.fillStyle = "#1c1712e8"; ctx.fillRect(cx - tw / 2, cy + k * .85, tw, 13 * dpr); ctx.fillStyle = "#e0b02a"; ctx.fillText(t, cx, cy + k * .85 + 10 * dpr); }
     if (r.boss) { const b = r.boss, bx = (rx + 1.5) * S, by = (ry + (CUT ? 1.95 : 1.4)) * S, down = b.down !== null && b.down !== undefined; drawBoss(b.id, bx, by, S * 1.15, down, bossHit[i], now); const max = (((CT.bosses || {})[b.id] || {}).hp || b.hp) + (b.lv - 1); pips(bx, by - .95 * S, b.hp, Math.max(max, b.hp), S, "#ff7a3a"); ctx.font = `900 ${Math.round(9 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.fillStyle = "#ffd36a"; ctx.fillText(ui("lv", { n: b.lv }), bx, by - 1.05 * S); if (b.quiet) { ctx.fillStyle = "#d0b8f0"; ctx.font = `900 ${Math.round(14 * dpr)}px sans-serif`; ctx.fillText("?", bx + .5 * S, by - .4 * S); } }
     if (r.under && r.under.length) { r.under.forEach((b, q) => { const B = V.rooms[b]; if (!B || !B.boss) return; const c = BOSS_C[B.boss.id] || "#a04040"; const x = (rx + 3) * S - (9 + q * 11) * dpr, y = (ry + (CUT ? .38 : .2)) * S; ctx.fillStyle = "#000"; ctx.fillRect(x - 5 * dpr, y - 4 * dpr, 10 * dpr, 8 * dpr); ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x - 4 * dpr, y + 3 * dpr); ctx.lineTo(x - 4 * dpr, y - 3 * dpr); ctx.lineTo(x - 1.5 * dpr, y); ctx.lineTo(x, y - 3 * dpr); ctx.lineTo(x + 1.5 * dpr, y); ctx.lineTo(x + 4 * dpr, y - 3 * dpr); ctx.lineTo(x + 4 * dpr, y + 3 * dpr); ctx.fill(); }); }
     { ctx.textAlign = "left"; ctx.font = `700 ${Math.round(11 * dpr)}px "Noto Sans SC",sans-serif`; const nt = ui("room_tag", { n: r.no }) + (r.rtype ? "·" + CN(r.rtype.id) + (r.rtype.lv > 1 ? r.rtype.lv : "") : ""); const nw = ctx.measureText(nt).width + 6 * dpr;
@@ -962,7 +1054,10 @@ function draw(now) {
     if (CUT && !lit) { ctx.fillStyle = "#0000004d"; ctx.fillRect(rx * S, ry * S, 3 * S, 3 * S); }
     if (r.stock > 0) { ctx.fillStyle = "#e0b456"; for (let q = 0; q < Math.min(r.stock, 8); q++) ctx.fillRect((rx + .3 + q * .3) * S, (ry + (CUT ? 2.78 : 2.45)) * S, S * .18, S * .14); }
     if (r.relic) { ctx.fillStyle = "#d8cfa8"; ctx.fillRect((rx + 1.35) * S, (ry + 2.2) * S, S * .3, S * .4); }
-    if (pv && pv.ok) { ctx.textAlign = "center"; ctx.font = `600 ${Math.round(11 * dpr)}px sans-serif`; ctx.fillStyle = "#000b"; const s = pv.rows.length ? "+" + pv.rows.length : "·"; ctx.fillRect((rx + 1.5) * S - 14 * dpr, (ry + 1.5) * S - 10 * dpr, 28 * dpr, 16 * dpr); ctx.fillStyle = "#ffcf5a"; ctx.fillText(s, (rx + 1.5) * S, (ry + 1.5) * S + 2 * dpr); }
+    if (pv && pv.ok && pv.gain) { const g = pv.gain, d = g.delta || 0, s = d > 0 ? "+" + nf(d) : d < 0 ? "−" + nf(-d) : "±0"; ctx.textAlign = "center"; ctx.font = `900 ${Math.round(12 * dpr)}px sans-serif`; const tw = ctx.measureText(s).width + 10 * dpr, cx = (rx + 1.5) * S, cy = (ry + 1.5) * S;
+      ctx.fillStyle = "#000"; ctx.fillRect(cx - tw / 2 - dpr, cy - 11 * dpr, tw + 2 * dpr, 18 * dpr); ctx.fillStyle = d > 0 ? "#8fd07a" : d < 0 ? "#c0402e" : "#5a5048"; ctx.fillRect(cx - tw / 2, cy - 10 * dpr, tw, 16 * dpr); ctx.fillStyle = d > 0 ? "#1c1712" : "#fff"; ctx.fillText(s, cx, cy + 2 * dpr);
+      if (g.held !== null && g.held !== undefined && g.held !== g.was) { const t = ui(g.held ? "fc_held" : "fc_lost"); ctx.font = `700 ${Math.round(10 * dpr)}px "Noto Sans SC",sans-serif`; const w2 = ctx.measureText(t).width + 8 * dpr; ctx.fillStyle = g.held ? "#2f6a2a" : "#7a2018"; ctx.fillRect(cx - w2 / 2, cy + 8 * dpr, w2, 14 * dpr); ctx.fillStyle = "#fff"; ctx.fillText(t, cx, cy + 19 * dpr); } }
+    else if (pv && pv.ok) { ctx.textAlign = "center"; ctx.font = `600 ${Math.round(11 * dpr)}px sans-serif`; ctx.fillStyle = "#000b"; const s = pv.rows.length ? "+" + pv.rows.length : "·"; ctx.fillRect((rx + 1.5) * S - 14 * dpr, (ry + 1.5) * S - 10 * dpr, 28 * dpr, 16 * dpr); ctx.fillStyle = "#ffcf5a"; ctx.fillText(s, (rx + 1.5) * S, (ry + 1.5) * S + 2 * dpr); }
   });
   { const src = selRoom !== null && V.rooms[selRoom] && V.rooms[selRoom].boss ? selRoom : hoverRoom !== null && V.rooms[hoverRoom] && V.rooms[hoverRoom].boss && !drag ? hoverRoom : null;
     if (src !== null) { const b = V.rooms[src].boss, c = BOSS_C[b.id] || "#d0482e"; ctx.setLineDash([5 * dpr, 4 * dpr]); ctx.lineDashOffset = -now / 50; ctx.lineWidth = 2 * dpr; ctx.strokeStyle = c; for (const q of b.range || []) { const R = V.rooms[q]; if (!R || q === src) continue; ctx.fillStyle = c + "22"; ctx.fillRect(R.x * S, R.y * S, 3 * S, 3 * S); ctx.strokeRect(R.x * S + 3 * dpr, R.y * S + 3 * dpr, 3 * S - 6 * dpr, 3 * S - 6 * dpr); } ctx.setLineDash([]); } }
@@ -1093,7 +1188,7 @@ function handleFx() {
     if (f.tier !== undefined) { tierFx = performance.now(); const t = V.log.find(l => l.key === "tier" && l.args.tier === f.tier); if (t) news(ui("news_tier"), t.args.cards.map(CN).concat(t.args.kinds.map(KN)).join("、"), 7000); fit(); }
     if (f.merge) { const s = ui("merge_text", { card: CN(f.merge), lv: f.lv }); news(ui("news_merge"), s, 6000); hammer(f); toast(s); if (f.room !== undefined && f.room !== null) callout(f.room, ui("lv_up_s", { n: f.lv }), "#e0b02a"); }
     if (f.kept) keptIds = f.kept;
-    if (f.wave !== undefined && f.start) { const tg = f.target !== null && f.target !== undefined; news(ui("wave_on", { n: f.wave }), (f.roster || []).map(KN).join("、"), 6000); jig(2.4); wres("", ui("wave_on", { n: f.wave }), ui("wres_start", { roster: (f.roster || []).map(KN).join("、") }) + (tg ? ui("wres_target", { room: RN(f.target), tag: f.attr ? TG(f.attr) : "" }) : ui("wres_friendly")), 5000); if (tg) callout(f.target, ui("wave_mark"), "#d0482e"); }
+    if (f.wave !== undefined && f.start) { const tg = !V.squads && f.target !== null && f.target !== undefined; news(ui("wave_on", { n: f.wave }), (f.roster || []).map(KN).join("、"), 6000); jig(2.4); wres("", ui("wave_on", { n: f.wave }), ui("wres_start", { roster: (f.roster || []).map(KN).join("、") }) + (tg ? ui("wres_target", { room: RN(f.target), tag: f.attr ? TG(f.attr) : "" }) : ui("wres_friendly")), 5000); if (tg) callout(f.target, ui("wave_mark"), "#d0482e"); }
     if (f.night !== undefined) { setTimeout(() => { const lg = V.log.find(l => l.key === "night" && l.args.day === f.night); const e = lg && lg.args.earned !== undefined ? ui("night_earned", { n: nf(lg.args.earned) }) : ""; const up = performance.now() - tierFx < 200 ? ui("night_tier", { n: V.tier + 1 }) : ""; wres("ok", ui("night_t", { n: f.night }), [e, up, ui((V.town.facilities || []).some(x => x.id === "tavern" && x.open && x.ops !== false) ? "night_l" : "night_l0", { n: f.night + 1 })], 9000); if (up) setTimeout(() => jig(2.5), 200 + 380); }, 0); if ((V.town.facilities || []).some(x => x.id === "tavern" && x.open && x.ops !== false)) selFac = "tavern"; }
     if (f.mob !== undefined && f.room !== undefined && V.rooms[f.room]) { const R = V.rooms[f.room], sl = R.furn.findIndex(x => x.id === f.mob), [fx, fy] = FPOS[Math.max(0, sl)] || FPOS[0]; if (sl >= 0) jolts[f.room] = { slot: sl, t: performance.now() }; pops.push({ s: f.left > 0 ? "-1" : ui("mob_ko"), x: R.x + fx, y: R.y + fy - .5, c: "#fff", bg: "#8a1f1f", t: performance.now(), big: f.left <= 0 }); }
     if (f.boss !== undefined && f.left !== undefined && f.room !== undefined && V.rooms[f.room]) { const R = V.rooms[f.room]; bossHit[f.room] = performance.now(); jig(.8); pops.push({ s: f.left > 0 ? "-1" : ui("boss_ko"), x: R.x + 1.5, y: R.y + .6, c: "#fff", bg: "#d0482e", t: performance.now(), big: true }); }
@@ -1224,7 +1319,9 @@ let busy = false, lastRef = 0;
 document.addEventListener("pointerdown", () => busy = true, true);
 for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, () => setTimeout(() => busy = false, 120), true);
 let retArm = 0;
-const waveWho = w => `${(w.roster || []).map(KN).join("、")}${w.friendly ? " · " + ui("wave_friendly") : ""}${w.target !== null && w.target !== undefined ? " → " + RN(w.target) : ""}${w.attr ? " " + chip(w.attr) : ""}`;
+const hasLord = () => V && V.lord !== undefined && V.lord !== null && V.rooms[V.lord];
+const raidGoal = () => hasLord() ? ui("sq_lord", { room: RN(V.lord) }) : ui("sq_sweep");
+const waveWho = w => `${(w.roster || []).map(KN).join("、")}${w.friendly ? " · " + ui("wave_friendly") : ""}${V.squads ? " → " + raidGoal() : (w.target !== null && w.target !== undefined ? " → " + RN(w.target) : "") + (w.attr ? " " + chip(w.attr) : "")}`;
 function waveHud() {
   const w = V.wave, el = $("wave"); if (!el) return;
   if (!w) { el.innerHTML = ""; return; }
@@ -1348,8 +1445,9 @@ function cardReacts(c) {
   return `<div class="tt">${ui("c_reacts")}</div>` + seen.slice(0, 6).map(id => `<div class="tr">${rchip(id)} ${ruleText(id, cx.find(x => x.id === id))}</div>`).join("") + (unk ? `<div class="dim">${ui("tm_unk", { n: unk })}</div>` : "");
 }
 function cardDesc(c) { return c.kind === "foe" ? L.kind_text[c.id] || "" : monText(c.id, c.kind) || L.card_text[c.id] || (c.attrs || []).filter(t => L.tag_text[t]).map(t => L.tag_text[t]).join(""); }
+function cardTipHtml(c) { return `<b>${CN(c.id)}</b><span class="r" style="color:${c.rare ? RARE_C[c.rare] : "#a89a88"}">${L.rare[c.rare || 0]}</span><span class="r" style="color:var(--dim)">${(L.card_kind && L.card_kind[c.kind]) || ""}</span><div>${(c.attrs || []).map(t => chip(t, "sm")).join(" ")}</div><div>${cardDesc(c)}</div>${cardReacts(c)}`; }
 function cardTip(tip, c, el) {
-  tip.innerHTML = `<b>${CN(c.id)}</b><span class="r" style="color:${c.rare ? RARE_C[c.rare] : "#a89a88"}">${L.rare[c.rare || 0]}</span><span class="r" style="color:var(--dim)">${(L.card_kind && L.card_kind[c.kind]) || ""}</span><div>${(c.attrs || []).map(t => chip(t, "sm")).join(" ")}</div><div>${cardDesc(c)}</div>${cardReacts(c)}`;
+  tip.innerHTML = cardTipHtml(c);
   tip.classList.add("on"); const r = el.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
   // 先放卡下面；放不下就放卡的右边、再左边，最后才放上面。
   let x = r.left + r.width / 2 - tw / 2, y = r.bottom + 8; x = Math.max(6, Math.min(innerWidth - tw - 6, x));
@@ -1360,7 +1458,7 @@ function cardTip(tip, c, el) {
 let ctipEl = null;
 addEventListener("pointermove", e => {
   const tip = $("ctip"); if (!tip) return;
-  const el = e.pointerType === "mouse" && !drag && e.target.closest ? e.target.closest(".card[data-cid]") : null;
+  const el = e.pointerType === "mouse" && !drag && !ttHover && e.target.closest ? e.target.closest(".card[data-cid]") : null;
   if (!el || el.closest("#offer, #ghost")) { if (ctipEl) { ctipEl = null; tip.classList.remove("on"); } return; }
   if (el === ctipEl) return; ctipEl = el;
   const d = el.dataset; cardTip(tip, { id: d.cid, kind: d.ck, rare: +d.cr || 0, attrs: d.at ? d.at.split(",") : [] }, el);
@@ -1399,6 +1497,8 @@ function doPreview() {
   const r = call({ op: "preview", hand: c.i });
   if (!r.ok) return;
   prevw = r.r.map((rows, i) => ({ rows, ok: V.rooms[i].usable && (c.kind === "room" || V.rooms[i].furn.length < V.rooms[i].slots) }));
+  // 夜里：每间房摆进去以后明天收成差多少、讨伐守不守得住（小队制引擎的 gain）。
+  if (NIGHT() && V.squads) { const g = call({ op: "gain", hand: c.i }); if (g.ok) g.r.forEach((x, i) => { if (prevw[i] && x) prevw[i].gain = x; }); }
 }
 let offerKey = "", offerPack = 0;
 async function showOffer() {
@@ -1424,11 +1524,11 @@ async function showOffer() {
   const tip = $("offtip"); let tipFor = -1;
   const showTip = i => { const c = V.offer[i]; if (!c || !picks[i].classList.contains("shown")) return; tipFor = i; cardTip(tip, c, fcs[i]); };
   const hideTip = () => { tipFor = -1; tip.classList.remove("on"); };
-  fcs.forEach((f, i) => { f.onpointermove = e => { if (e.pointerType === "mouse" && tipFor !== i) showTip(i); }; f.onpointerleave = e => { if (e.pointerType === "mouse") hideTip(); };
+  fcs.forEach((f, i) => { f.dataset.oi = i; f.onpointermove = e => { if (e.pointerType === "mouse" && !ttHover && tipFor !== i) showTip(i); }; f.onpointerleave = e => { if (e.pointerType === "mouse") hideTip(); };
     f.onclick = e => { if (!f.classList.contains("open") || !picks[i].classList.contains("shown")) { flip(i); return; } if (e.pointerType && e.pointerType !== "mouse" && tipFor !== i) { showTip(i); return; } take(i); }; });
   for (let i = 0; i < fcs.length; i++) { if (V.offer[i].rare >= 2) fcs[i].classList.add("wob"); else { await sleep(RM ? 0 : 220); if (offerKey !== key) return; flip(i); } }
   async function take(k) {
-    const c = V.offer[k]; hideTip();
+    const c = V.offer[k]; hideTip(); ttClose(0);
     fcs.forEach((f, i) => flip(i));
     offerKey = "closing" + key;
     if (!act({ op: "pick", k })) { offerKey = key; return; }
@@ -1453,7 +1553,7 @@ function sheetFloat() {
   const el = $("sheet"), side = wideSide();
   const on = side && !selCard() && selAdv === null && !selFac && (selEdge || (selRoom !== null && V.rooms[selRoom])) && el.innerHTML;
   el.classList.toggle("float", !!on); if (!on) return;
-  peek(null);
+  if (peekRoom !== null && (peekRoom === selRoom || (selEdge && peekRoom === "w" + selEdge[0] + "-" + selEdge[1]))) peekOff();
   if (!el.querySelector(".fx")) el.insertAdjacentHTML("afterbegin", `<button class="fx x">×</button>`);
   el.querySelector(".fx").onclick = () => { selRoom = null; selEdge = null; refresh(); };
   sheetPlace();
@@ -1474,7 +1574,7 @@ function sheetBody() {
     if (c.kind === "foe") h += `<div class="sub">${L.kind_text[c.id] || ""}</div><div class="acts"><button class="main" id="callb">${ui("call")}</button></div>`;
     else if (c.kind === "pass") h += `<div class="sub">${ui("card_hint_pass")}</div>`;
     else {
-      h += `<div class="sub">${ui(c.kind === "room" ? "card_hint_room" : "card_hint_furn")} ${ui("preview_hint")}</div>`;
+      h += `<div class="sub">${ui(c.kind === "room" ? "card_hint_room" : "card_hint_furn")} ${ui(prevw && prevw.some(p => p && p.gain) ? "preview_gain" : "preview_hint")}</div>`;
       if (prevw) prevw.forEach((p, i) => { if (!p.ok) return; h += `<div class="sub"><b>${RN(i)}</b> ${p.rows.length ? ui("preview") + p.rows.map(rchip).join(" ") : ui("preview_none")}</div>`; });
     }
     if (c.n >= 2) h += `<div class="acts"><button id="mergeb">${ui("merge", { lv: c.lv + 1 })}</button></div>`;
@@ -1512,7 +1612,9 @@ function sheetBody() {
     return;
   }
   const stackBtn = (id, lv, slot) => { const n = V.hand.filter(c => c.id === id && c.lv === lv).length; return n ? `<button data-s="${slot}">${ui("stack", { n })}</button>` : ""; };
+  const lordB = NIGHT() && V.lord !== undefined && V.lord !== null ? (V.lord === selRoom ? `<div class="sub"><b style="color:var(--gold)">${ui("lord_here")}</b></div>` : `<div class="acts"><button id="lordb">${ui("lord_move")}</button></div>`) : "";
   let h = `<div class="row"><span class="title">${RN(selRoom)}</span>${r.attrs.length ? r.attrs.map(t => chip(t)).join("") : `<span class="dim">${ui("no_attrs")}</span>`}${r.cap || r.stock ? `<span class="dim">${r.stock > r.cap ? ui("stock_drop", { n: r.stock, d: r.stock - r.cap }) : ui("stock", { n: r.stock, m: r.cap })}</span>` : ""}</div>`;
+  h += lordB;
   h += `<div class="slot"><span class="k">${r.rtype ? CH(r.rtype.id) : ui("bare")}</span>${r.rtype && r.rtype.lv > 1 ? `<span class="dim">${ui("lv", { n: r.rtype.lv })}</span>` : ""}<span class="dim">${ui("slots", { n: r.slots })}</span>${r.usable && V.expand_cost !== undefined ? ((r.extra || 0) >= (V.expand_max || 2) ? `<span class="dim">${ui("expand_max_s")}</span>` : `<button class="up" data-xp="1" ${V.magic < V.expand_cost ? "disabled" : ""} title="${ui("expand_tip")}">${ui("expand_s2", { n: nf(V.expand_cost) })}</button>`) : ""}${r.rtype ? stackBtn(r.rtype.id, r.rtype.lv, 99) + `<button data-b="99">${ui("take_back")}</button>` : ""}</div>`;
   r.furn.forEach((f, s) => { h += `<div class="slot"><span class="k">${CH(f.id)}</span>${f.lv > 1 ? `<span class="dim">${ui("lv", { n: f.lv })}</span>` : ""}${(FURN_ATTRS[f.id] || []).map(t => chip(t, "sm")).join("")}${r.mobs && r.mobs[s] ? `<span class="dim">${r.mobs[s].down !== null && r.mobs[s].down !== undefined ? ui("mob_down", { s: secsOf(r.mobs[s].down) }) : ui("hp", { n: r.mobs[s].hp })}</span>` : ""}${stackBtn(f.id, f.lv, s)}<button data-b="${s}">${ui("take_back")}</button></div>`; });
   if (r.boss) { const b = r.boss, dn = b.down !== null && b.down !== undefined;
@@ -1544,6 +1646,7 @@ function sheetBody() {
   }
   el.innerHTML = h;
   el.querySelectorAll("[data-b]").forEach(b => b.onclick = () => act({ op: "back", room: selRoom, slot: +b.dataset.b }));
+  { const q = el.querySelector("#lordb"); if (q) q.onclick = () => { const rr = selRoom; if (act({ op: "lord", room: rr })) { callout(rr, ui("lord"), "#e0b02a"); flashes[rr] = performance.now(); flashC[rr] = "#e0b02a"; refresh(); } }; }
   el.querySelectorAll("[data-xp]").forEach(b => b.onclick = () => { const rr = selRoom; if (act({ op: "expand", room: rr })) { callout(rr, ui("expand_s"), "#e0b02a"); flashes[rr] = performance.now(); flashC[rr] = "#e0b02a"; refresh(); } });
   el.querySelectorAll("[data-rite]").forEach(b => b.onclick = () => { const on = b.dataset.on === "1", a = b.dataset.rite; if (act({ op: "rite", room: selRoom, attr: a, on })) { callout(selRoom, ui(on ? "rite_add" : "rite_sup", { tag: TG(a) }), ATC[a] || "#8aa0d0"); flashes[selRoom] = performance.now(); flashC[selRoom] = ATC[a] || "#8aa0d0"; } });
   { const q = el.querySelector("#feedb"); if (q) q.onclick = () => { if (act({ op: "feed", room: selRoom })) { callout(selRoom, ui("fed_s"), "#d0482e"); bossHit[selRoom] = performance.now(); jig(1.5); } }; }
@@ -1689,17 +1792,16 @@ function refresh() { if (V.over) overScreen(); fcList(); if (selKey && !selCard(
 // ---------- 拖拽 ----------
 let drag = null, hoverRoom = null, noClick = false, hoverAdv = null, peekRoom = null, peekSig = "";
 // 悬停层：鼠标停在房上时，在房旁边列出这间房的状态、明天的反应、时段和传闻；地图上只留小标记。
-function peek(r) { const fl = $("sheet").classList.contains("float"); if (drag || rpopRoom !== null || (r !== null && fl && (r === selRoom || (selEdge && r === "w" + selEdge[0] + "-" + selEdge[1])))) r = null; if (r === peekRoom && r === null) return; peekRoom = r; peekDraw(); }
-function peekDraw() {
-  const el = $("rhov"); if (!el) return;
-  if (typeof peekRoom === "string" && V) { const [a, b] = peekRoom.slice(1).split("-").map(Number), e = edgeOf(a, b), [wx, wy] = wayTile(a, b);
-    // 通道悬停：两头是哪两间房、铺了什么、作用。
-    const h = `<b>${ui("way")}</b> <span class="dim">${ui("way_tip", { a: RN(a), b: RN(b) })}</span>` + (e ? `<div class="ln"><b>${CN(e.id)}</b> ${e.attrs.map(t => chip(t, "sm")).join("")}</div>${L.card_text[e.id] ? `<div class="ln">${L.card_text[e.id]}</div>` : ""}` : `<div class="ln dim">${ui("way_empty")}</div>`);
-    if (h !== peekSig || !el.classList.contains("on")) { peekSig = h; el.innerHTML = h; el.classList.add("on"); }
-    const bb = cv.getBoundingClientRect(), w = el.offsetWidth, hh = el.offsetHeight; let x = bb.left + CX + (wx - X0 + 1) * cs + 6, y = bb.top + CY + wy * cs;
-    if (x + w > innerWidth - 6) x = bb.left + CX + (wx - X0) * cs - w - 6; x = Math.max(6, x); y = Math.max(6, Math.min(innerHeight - hh - 6, y)); el.style.left = x + "px"; el.style.top = y + "px"; return; }
-  if (peekRoom === null || !V || !V.rooms[peekRoom]) { el.classList.remove("on"); peekSig = ""; return; }
-  const r = peekRoom, R = V.rooms[r], F = V.forecast && NIGHT() ? V.forecast : null; let h = `<b>${RN(r)}</b> ${R.attrs.map(t => chip(t, "sm")).join("")}`;
+// 房间和通道的悬停层走词条小卡那一套（htip 栈）：停一会儿固定，可以移进去再悬停里面的标签。
+function peekRect(key) { const b = cv.getBoundingClientRect(); let x, y, w;
+  if (typeof key === "string") { const [p, q] = key.slice(1).split("-").map(Number); if (!V.rooms[p] || !V.rooms[q]) return { left: 0, top: 0, right: 0, bottom: 0 }; [x, y] = wayTile(p, q); w = 1; }
+  else { const R = V.rooms[key]; if (!R) return { left: 0, top: 0, right: 0, bottom: 0 }; x = R.x; y = R.y; w = 3; }
+  const l = b.left + CX + (x - X0) * cs, t = b.top + CY + y * cs; return { left: l, top: t, right: l + w * cs, bottom: t + w * cs, width: w * cs, height: w * cs }; }
+function peekHtml(key) {
+  if (typeof key === "string") { const [a, b] = key.slice(1).split("-").map(Number), e = edgeOf(a, b);
+    return `<b>${ui("way")}</b> <span class="dim">${ui("way_tip", { a: RN(a), b: RN(b) })}</span>` + (e ? `<div class="ln"><b>${CN(e.id)}</b> ${e.attrs.map(t => chip(t, "sm")).join("")}</div>${L.card_text[e.id] ? `<div class="ln">${L.card_text[e.id]}</div>` : ""}` : `<div class="ln dim">${ui("way_empty")}</div>`);
+  }
+  const r = key, R = V.rooms[r], F = V.forecast && NIGHT() ? V.forecast : null; let h = `<b>${RN(r)}</b> ${R.attrs.map(t => chip(t, "sm")).join("")}`;
   if (R.boss) h += `<div class="ln">${CN(R.boss.id)} · ${R.boss.down !== null && R.boss.down !== undefined ? ui("boss_is_down") : ui("hp", { n: R.boss.hp })}</div>`;
   for (const o of R.off || []) h += `<div class="ln">${ui("off", { tag: TG(o.tag), secs: Math.ceil(o.left * BEAT_MS / 1000) })}</div>`;
   for (const o of R.on || []) h += `<div class="ln">${ui("on", { tag: TG(o.tag), secs: Math.ceil(o.left * BEAT_MS / 1000) })}</div>`;
@@ -1707,12 +1809,16 @@ function peekDraw() {
     const ms = []; const sn = {}; for (const m of F.marks) { if (m.room !== r) continue; const k = m.tag + "|" + m.off; if (sn[k]) continue; sn[k] = 1; ms.push(m); }
     if (ms.length) h += ms.map(m => `<div class="ln">${ui(m.off ? "fc_off" : "fc_onx", { tag: TG(m.tag), a: fcT(m.at), b: fcT(m.until) })}</div>`).join(""); }
   const cl = (V.pool || []).filter(c => c.room === r && c.tag !== "relic"); if (cl.length) h += `<div class="tt">${ui("rp_rumors")}</div><div class="ln">${cl.slice(-6).reverse().map(c => `<span class="chip sm ${c.holds ? "" : "no"}" style="background:${ATC[c.tag] || "#4a4552"}">${claimText(c)}</span>`).join("")}</div>`;
-  if (h === peekSig && el.classList.contains("on")) return; peekSig = h; el.innerHTML = h; el.classList.add("on");
-  const b = cv.getBoundingClientRect(), w = el.offsetWidth, hh = el.offsetHeight; let x = b.left + CX + (R.x - X0 + 3) * cs + 6, y = b.top + CY + R.y * cs;
-  if (x + w > innerWidth - 6) x = b.left + CX + (R.x - X0) * cs - w - 6; x = Math.max(6, x); y = Math.max(6, Math.min(innerHeight - hh - 6, y)); el.style.left = x + "px"; el.style.top = y + "px";
+  return h;
 }
-cv.addEventListener("pointermove", e => { if (e.buttons || !V) { hoverAdv = null; peek(null); return; } { const t = mapTarget(e), m = e.pointerType === "mouse"; const room = t && t.r >= 0 && V.rooms[t.r] && V.rooms[t.r].usable; if (m && t && !room && t.way) peek("w" + t.way[0] + "-" + t.way[1]); else peek(m && room ? t.r : null); } const t = mapTarget(e); hoverAdv = null; if (!t) return; let bd = .7; for (const a of V.advs) { const d = Math.hypot(a.x + .5 - t.x, a.y + .5 - t.y); if (d < bd) { bd = d; hoverAdv = a.id; } } });
-cv.addEventListener("pointerleave", () => { hoverAdv = null; peek(null); });
+const peekOff = () => { if (tts[0] && tts[0].anchor.peek !== undefined) ttClose(0); };
+function peek(r) { const fl = $("sheet").classList.contains("float"); if (drag || rpopRoom !== null) { peekOff(); return; }
+  if (r !== null && fl && (r === selRoom || (selEdge && r === "w" + selEdge[0] + "-" + selEdge[1]))) { if (tts[0] && tts[0].anchor.peek === r) peekOff(); return; }
+  if (r === null || !V) return; if (tts[0] && tts[0].anchor.peek === r) return;
+  ttOpenAt(0, { peek: r, dataset: {}, closest: () => null, getBoundingClientRect: () => peekRect(r) }); }
+function peekDraw() { const t = tts[0]; if (!t || t.anchor.peek === undefined || !t.el || tts.length > 1) return; const b = t.el.querySelector(".ttb"), h = peekHtml(t.anchor.peek); if (b && b.dataset.sig !== h) { b.dataset.sig = h; b.innerHTML = h; } }
+cv.addEventListener("pointermove", e => { if (e.buttons || !V) { hoverAdv = null; peekOff(); return; } { const t = mapTarget(e), m = e.pointerType === "mouse"; const room = t && t.r >= 0 && V.rooms[t.r] && V.rooms[t.r].usable; if (m && t && !room && t.way) peek("w" + t.way[0] + "-" + t.way[1]); else if (m && room) peek(t.r); } const t = mapTarget(e); hoverAdv = null; if (!t) return; let bd = .7; for (const a of V.advs) { const d = Math.hypot(a.x + .5 - t.x, a.y + .5 - t.y); if (d < bd) { bd = d; hoverAdv = a.id; } } });
+cv.addEventListener("pointerleave", () => { hoverAdv = null; });
 function mapTarget(e) {
   const b = cv.getBoundingClientRect(); if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) return null;
   const x = (e.clientX - b.left - CX) / cs + X0, y = (e.clientY - b.top - CY) / cs;
@@ -1763,6 +1869,7 @@ function dropHand(key, t) {
   if (act({ op: "play", hand: i, room: r })) { flashes[r] = performance.now(); flashC[r] = "#d9a441"; jolts[r] = { slot: V.rooms[r].furn.length - 1, t: performance.now() }; const left = V.hand.some(x => keyOf(x) === key); if (!left) { selKey = null; prevw = null; } else doPreview(); selRoom = r; refresh(); }
 }
 function moveFurn(src, t) {
+  if (src.kind === "lord") { if (t.r >= 0 && t.r !== src.room && V.rooms[t.r].usable && act({ op: "lord", room: t.r })) { callout(t.r, ui("lord"), "#e0b02a"); flashes[t.r] = performance.now(); flashC[t.r] = "#e0b02a"; } refresh(); return; }
   if (src.kind === "room") { if (t.r >= 0 && t.r !== src.room && V.rooms[t.r].usable && act({ op: "swap_room", a: src.room, b: t.r })) { const t0 = performance.now(); flashes[src.room] = t0; flashes[t.r] = t0; flashC[src.room] = flashC[t.r] = "#d9a441"; jig(1.6); toast(ui("swapped", { a: RN(src.room), b: RN(t.r) })); callout(src.room, ui("swap_s")); callout(t.r, ui("swap_s")); } refresh(); return; }
   if (src.kind === "edge") { if (t.way && !(t.way[0] === src.a && t.way[1] === src.b) && act({ op: "swap_edge", a: src.a, b: src.b, c: t.way[0], d: t.way[1] })) toast(ui("edge_swapped")); refresh(); return; }
   if (V8()) {
@@ -1789,7 +1896,9 @@ cv.addEventListener("pointerdown", e => {
   const t = mapTarget(e); if (!t) return; const s = furnAt(t);
   if (s < 0 && V8()) {
     let src = null, html = "";
-    if (t.r >= 0 && V.rooms[t.r].usable && V.rooms[t.r].rtype) { const rt = V.rooms[t.r].rtype; src = { kind: "room", room: t.r }; html = cardHtml({ id: rt.id, lv: rt.lv, kind: "room", rare: 0, attrs: V.rooms[t.r].attrs, slots: V.rooms[t.r].slots }, ""); }
+    // 夜里按住城主的金冠拖到别的房。
+    if (NIGHT() && t.r >= 0 && t.r === V.lord && t.x - V.rooms[t.r].x < 1.2 && t.y - V.rooms[t.r].y < 1.3) { src = { kind: "lord", room: t.r }; html = `<div class="lordg">${ui("lord")}</div>`; }
+    else if (t.r >= 0 && V.rooms[t.r].usable && V.rooms[t.r].rtype) { const rt = V.rooms[t.r].rtype; src = { kind: "room", room: t.r }; html = cardHtml({ id: rt.id, lv: rt.lv, kind: "room", rare: 0, attrs: V.rooms[t.r].attrs, slots: V.rooms[t.r].slots }, ""); }
     else if (t.way && edgeOf(t.way[0], t.way[1])) { const ed = edgeOf(t.way[0], t.way[1]); src = { kind: "edge", a: t.way[0], b: t.way[1] }; html = cardHtml({ id: ed.id, lv: ed.lv, kind: "pass", rare: 0, attrs: ed.attrs }, ""); }
     panDown(e);
     if (src) { lp = { src, html, x: e.clientX, y: e.clientY, t: performance.now(), room: src.kind === "room" ? src.room : null, h: setTimeout(() => {
@@ -1812,7 +1921,9 @@ addEventListener("pointerup", () => { if (lp) { clearTimeout(lp.h); lp = null; }
 cv.onclick = e => {
   if (noClick) return;
   const b = cv.getBoundingClientRect(); const x = (e.clientX - b.left - CX) / cs + X0, y = (e.clientY - b.top - CY) / cs;
-  const c = selCard();
+  let c = selCard();
+  // 选着卡时点地图：放下这张卡，改成选点到的格子；放卡用拖。
+  if (c && c.kind !== "foe") { selKey = null; prevw = null; c = null; }
   // 走廊。
   let way = null, wd = .75;
   for (const [a, bb] of V.adj) { const [wx, wy] = wayTile(a, bb); const d = Math.hypot(wx + .5 - x, wy + .5 - y); if (d < wd) { wd = d; way = [a, bb]; } }
