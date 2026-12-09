@@ -406,7 +406,9 @@ pub fn links(state: &GameState, k: &Known, r: &ReactionDef) -> Links {
                     .collect(),
             }],
         },
-        ReactionRow::Met(m) => pair(m.meet[0], m.meet[1]),
+        ReactionRow::Met(m) | ReactionRow::Saw(crate::data::skirmish::SawRow(m)) => {
+            pair(m.meet[0], m.meet[1])
+        }
         ReactionRow::Doubt(d) => vec![tag_side(state, k, d.who)],
         ReactionRow::Ground(g) => vec![tag_side(state, k, g.on)],
         ReactionRow::Put(p) => vec![tag_side(state, k, p.on)],

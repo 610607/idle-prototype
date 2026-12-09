@@ -95,16 +95,37 @@ pub const WORDS: &[Word] = &[
             Occasion::Pass,
             Occasion::Defend,
             Occasion::Met,
+            Occasion::Saw,
         ],
     ),
     w("swap", Moves::Place, Needs::Nothing, SENTENCE),
     w("interrupt", Moves::Act, Needs::Nothing, SENTENCE),
     w("echo", Moves::Act, Needs::Nothing, SENTENCE),
     // 小镇碰面
-    w("gain", Moves::Tag, Needs::Nothing, &[Occasion::Met]),
-    w("lose", Moves::Tag, Needs::Nothing, &[Occasion::Met]),
-    w("pay", Moves::Number, Needs::Purse, &[Occasion::Met]),
-    w("hand", Moves::Number, Needs::Goods, &[Occasion::Met]),
+    w(
+        "gain",
+        Moves::Tag,
+        Needs::Nothing,
+        &[Occasion::Met, Occasion::Saw],
+    ),
+    w(
+        "lose",
+        Moves::Tag,
+        Needs::Nothing,
+        &[Occasion::Met, Occasion::Saw],
+    ),
+    w(
+        "pay",
+        Moves::Number,
+        Needs::Purse,
+        &[Occasion::Met, Occasion::Saw],
+    ),
+    w(
+        "hand",
+        Moves::Number,
+        Needs::Goods,
+        &[Occasion::Met, Occasion::Saw],
+    ),
     // 给标签：路过、守城、开打时的格子（行里写 `give`）
     w(
         "give",
@@ -157,7 +178,7 @@ pub fn used(row: &ReactionRow) -> Vec<&'static str> {
             }
             v
         }
-        ReactionRow::Met(m) => m
+        ReactionRow::Met(m) | ReactionRow::Saw(crate::data::skirmish::SawRow(m)) => m
             .then
             .iter()
             .map(|s| match s {
