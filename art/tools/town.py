@@ -398,12 +398,19 @@ import random as _r
 
 
 def _lobes(rnd, z0, depth, lo, hi):
-    """沿 x 排一串草团：每团伸进来的深浅不一（lo..hi），连起来是起伏的边。"""
+    """沿 x 排一串草团：伸进来的深浅跟着一道慢波走（一处鼓出去快到半格、一处缩回去），再加一点抖动；
+    两头回到中间深度，和隔壁格的毛边接得上。"""
+    import math
+    mid = (lo + hi) / 2
+    m = rnd.choice((1, 1, 2))
+    amp = rnd.uniform(0.7, 1.0) * (hi - lo) / 2 * rnd.choice((-1, 1))
     out, x = [], -C - 1.0
     while x < C + 1.0:
-        r = rnd.uniform(2.6, 4.6)
-        out.append((x + r * 0.6, rnd.uniform(lo, hi), r))
-        x += r * 1.25
+        r = rnd.uniform(2.4, 4.8)
+        cx = x + r * 0.6
+        d = mid + amp * math.sin(math.pi * m * (cx + C) / (2 * C)) + rnd.uniform(-1.5, 1.5)
+        out.append((cx, max(2.5, d), r))
+        x += r * 1.2
     return out
 
 
@@ -414,7 +421,7 @@ def _edge_shapes(kind, seed):
     y = G - 0.34
     if kind == 'grass':
         band = 3.0
-        lobes = _lobes(rnd, -C, band, 6.0, 13.0)
+        lobes = _lobes(rnd, -C, band, 3.0, 17.0)
         out.append(box([0, y, -C + band / 2 - 0.3], [C + 0.6, 0.2, band / 2 + 0.3], '1'))
         out += [ell([x, y, -C + d * 0.45], [r, 0.2, d * 0.55], '1') for x, d, r in lobes]
         out += [paint(ell([x, y, -C + d * 0.45], [r + 0.6, 0.6, d * 0.55 + 0.9]), ['1'], -1) for x, d, r in lobes]

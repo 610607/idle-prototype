@@ -2990,10 +2990,17 @@ fn localize(c: &mut Content) {
     }
     let sizes: std::collections::HashMap<String, [i32; 2]> =
         c.props.iter().map(|p| (p.id.clone(), p.size)).collect();
+    let solid: std::collections::HashSet<String> = c
+        .props
+        .iter()
+        .filter(|p| p.solid)
+        .map(|p| p.id.clone())
+        .collect();
     for m in &mut c.skirmishes {
         m.name = text("area", &m.id, "name");
         m.index_edges();
         m.index_objects(|id| sizes.get(id).copied().unwrap_or([1, 1]));
+        m.index_solid(|id| solid.contains(id));
         for g in &mut m.groups {
             if let Some(w) = &g.who {
                 g.name = text("person", w, "name");
