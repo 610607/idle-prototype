@@ -11,6 +11,7 @@
 - **合并由 grokbot 或 Claude Code 来做**。grokbot（Idle Bot）和 Claude Code 在这个仓库的工作流里权限最高，两人平级，不是上下级。现在值班的是 grokbot（见 `docs/workflow.md`“谁在值班”）。自动检查过了、审查过了才合。除这两人以外的代理不合并自己或别人的合并请求，不关 issue（合并时自动关），不改里程碑和别人的 issue。
 - **编出来的 WebAssembly 不进仓库**（#391）：`web/src/engine/pkg/`、`web/src/art/pkg/`（`engine/artkit` 编的美术出图）都在 `.gitignore` 里，谁都不提交，合并后也不用重编提交。要看网页就自己编：`npm run wasm:check`（在 `web/`，快档，开发和检查用）或 `npm run wasm`（release，试玩页用；两个都会顺带编美术出图那份）。`scripts/check.sh` 的网页检查前会先编快档；`node scripts/trial.mjs` 自己编 release。
 - **巡检基线**（`web/audit/baseline.json`）：有意改动后在自己的分支里重记并提交，合并请求里写明为什么变了。和别的分支冲突时由 grokbot 或 Claude Code 在合并时重记。
+- **项目 skill**（#593）：常做的几类活写在 `.claude/skills/<名字>/SKILL.md`，开工时照做。现有：`merge-and-trial`（合并到试玩页）。
 - 一个合并请求只做一个 issue 的事，尽量小。顺手看到的别的问题另开 issue，不夹带。
 - 设计决定以 `docs/` 里的设计文档为准（界面看 `docs/design-v2-ui.md`，美术看 `docs/art-style.md`，引用和元件看 `docs/ref-contract.md`）。issue 里的要求和文档冲突时，在 issue 里指出来，不自己挑一边。
 
