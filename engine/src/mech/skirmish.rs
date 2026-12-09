@@ -1589,7 +1589,7 @@ impl reveal::Sight<Tag> for Looker<'_> {
         false
     }
     fn secret(&self, tag: Tag) -> bool {
-        content().town.hidden.contains(&tag)
+        tag.is_hidden()
     }
     fn knows_what(&self) -> bool {
         self.k == self.j
@@ -1929,14 +1929,14 @@ fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize, by
             sk.timers.back.push((who as u16, now + back));
         }
     }
-    for t in &m.a_gets {
-        if !sk.crew.status.get(Row(a as u32)).contains(t) {
-            sk.crew.status.get_mut(Row(a as u32)).push(*t);
-        }
-    }
-    for t in &m.b_gets {
-        if !sk.crew.status.get(Row(b as u32)).contains(t) {
-            sk.crew.status.get_mut(Row(b as u32)).push(*t);
+    for (who, gets) in [(a, &m.a_gets), (b, &m.b_gets)] {
+        for t in gets {
+            let held = sk.crew.status.get_mut(Row(who as u32));
+            // 只能一个的组（#558）：换掉同组的旧标签。
+            held.retain(|x| !t.rivals(*x));
+            if !held.contains(t) {
+                held.push(*t);
+            }
         }
     }
     sk.crew

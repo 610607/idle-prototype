@@ -63,6 +63,20 @@ pub enum TagFamily {
 }
 
 impl TagFamily {
+    /// 种类不写在 `tags.json` 里，按写了的东西算（#558）：组（`group`）是族；叠层（`hold: stack`）
+    /// 是状态类；持续到回合结束（`lasts: round`）的是反应牌；其余是归属类。
+    pub fn of(group: bool, hold: Hold, lasts: Option<Lasts>) -> TagFamily {
+        if group {
+            TagFamily::Group
+        } else if hold == Hold::Stack {
+            TagFamily::State
+        } else if lasts == Some(Lasts::Round) {
+            TagFamily::Reaction
+        } else {
+            TagFamily::Origin
+        }
+    }
+
     /// Tag order: state tags, then reaction cards (both held on a fighter), then origin tags,
     /// then groups (so adding a group renumbers nothing).
     fn rank(self) -> u8 {
@@ -73,6 +87,23 @@ impl TagFamily {
             TagFamily::Group => 3,
         }
     }
+}
+
+fn origin() -> TagFamily {
+    TagFamily::Origin
+}
+
+/// 标签怎么带着（#558，标签系统设计“标签本身”）：写在 `tags.json` 的 `hold`。另外三种带法
+/// 不写在定义上：到期是给的那一行写的时长（`for`），沾上是周围东西的 `aura` 给的，认定是见闻里
+/// 的陈述。
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Hold {
+    /// 有无：带着就是带着。
+    #[default]
+    Flag,
+    /// 层数：整数层，有上限（`max`），会被反应消耗。
+    Stack,
 }
 
 /// 状态类标签在队员身上留多久（`tags.json` 的 `lasts`，docs/design-v2-one-vocabulary.md
@@ -106,7 +137,17 @@ fn tag_ids() -> &'static (Vec<String>, usize, usize, usize) {
         #[derive(Deserialize)]
         struct Line {
             id: String,
-            family: TagFamily,
+            #[serde(default)]
+            hold: Hold,
+            #[serde(default)]
+            lasts: Option<Lasts>,
+            #[serde(default)]
+            group: bool,
+        }
+        impl Line {
+            fn family(&self) -> TagFamily {
+                TagFamily::of(self.group, self.hold, self.lasts)
+            }
         }
         let mut lines: Vec<Line> = parse("tags.json");
         assert!(
@@ -114,8 +155,8 @@ fn tag_ids() -> &'static (Vec<String>, usize, usize, usize) {
             "tags.json: a tag is numbered by its line"
         );
         // Stable: within a family the file order stays.
-        lines.sort_by_key(|l| l.family.rank());
-        let count = |f: TagFamily| lines.iter().filter(|l| l.family == f).count();
+        lines.sort_by_key(|l| l.family().rank());
+        let count = |f: TagFamily| lines.iter().filter(|l| l.family() == f).count();
         let states = count(TagFamily::State);
         let held = states + count(TagFamily::Reaction);
         let leaves = lines.len() - count(TagFamily::Group);
@@ -276,6 +317,35 @@ impl Tag {
     #[inline]
     pub fn is_group(self) -> bool {
         self.idx() >= tag_ids().3
+    }
+
+    /// 这个标签所在的“只能一个”的组（[`TagDef::only`]），没有是 `None`。
+    pub fn only_group(self) -> Option<Tag> {
+        let mut up = self.def().parent;
+        while let Some(g) = up {
+            if g.def().only {
+                return Some(g);
+            }
+            up = g.def().parent;
+        }
+        None
+    }
+
+    /// 同一个“只能一个”的组里的另一个（得到 `self` 时要换掉的）。
+    pub fn rivals(self, other: Tag) -> bool {
+        self != other && self.only_group().is_some_and(|g| other.under(g))
+    }
+
+    /// 看不出来（[`TagDef::hidden`]）：自己写了，或上面哪一级组写了。
+    pub fn is_hidden(self) -> bool {
+        let mut t = Some(self);
+        while let Some(x) = t {
+            if x.def().hidden {
+                return true;
+            }
+            t = x.def().parent;
+        }
+        false
     }
 
     /// 写在条件、动词里的这个标签说的是哪几个挂得上的标签：不是族就是它自己，是族就是族下
@@ -2001,9 +2071,23 @@ pub struct TagDef {
     /// 上的行，按标签查表时展开到它下面的每一个；同一对上具体的盖过族的。不写是顶层。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<Tag>,
-    /// 族: a state (stacks, used up by reactions) or an origin (never used up). Clients are sent
-    /// every tag with its family (`client::view::content_view`).
+    /// 种类：读入后按 `hold`、`lasts`、`group` 算出来（[`TagFamily::of`]），文件里不写。网页照旧
+    /// 收到它（`client::view::content_view`）。
+    #[serde(skip_deserializing, default = "origin")]
     pub family: TagFamily,
+    /// 怎么带着（[`Hold`]）。
+    #[serde(default, skip_serializing)]
+    pub hold: Hold,
+    /// 是一个组（族）：别的标签的上级，本身不挂在谁身上。
+    #[serde(default, skip_serializing)]
+    pub group: bool,
+    /// 组上写：只能带一个。得到同组另一个时换掉旧的；角色定义里同组写两个读入时报错。
+    #[serde(default, skip_serializing)]
+    pub only: bool,
+    /// 看不出来（写在标签上，或写在组上管下面每一个）：别人要先听说过（见闻）才按它找人、按它
+    /// 互动。
+    #[serde(default, skip_serializing)]
+    pub hidden: bool,
     #[serde(default)]
     pub name: String,
     /// 图标（族可以不写）。
@@ -2422,6 +2506,9 @@ fn load() -> Content {
     // In tag order (`Tag::idx`): the state tags, then the origin tags.
     let mut tags: Vec<TagDef> = parse("tags.json");
     tags.sort_by_key(|t| t.id);
+    for t in &mut tags {
+        t.family = t.id.family();
+    }
     for (i, t) in tags.iter().enumerate() {
         assert_eq!(t.id.idx(), i, "tags.json: tag order");
     }
@@ -3165,6 +3252,28 @@ pub fn validate() -> Vec<String> {
                 x.id
             ));
         }
+        // 只能一个的组（#558）：同组写了两个。
+        let only = |t: &Tag| {
+            let mut up = c.tags[t.idx()].parent;
+            while let Some(g) = up {
+                if c.tags[g.idx()].only {
+                    return Some(g);
+                }
+                up = c.tags[g.idx()].parent;
+            }
+            None
+        };
+        for (i, a) in x.labels.iter().enumerate() {
+            if let Some(g) = only(a) {
+                if x.labels[..i].iter().any(|b| only(b) == Some(g)) {
+                    errs.push(format!(
+                        "characters.json: {} has more than one label of {}",
+                        x.id,
+                        g.id()
+                    ));
+                }
+            }
+        }
         for one in [CharTag::Act, CharTag::Faction] {
             if x.labels.iter().filter(|t| of(t) == Some(one)).count() > 1 {
                 errs.push(format!(
@@ -3175,6 +3284,15 @@ pub fn validate() -> Vec<String> {
         }
     }
     for t in &c.tags {
+        if t.only && !t.group {
+            errs.push(format!(
+                "tags.json: {} is not a group but says only",
+                t.id.id()
+            ));
+        }
+        if t.group && (t.hold != Hold::Flag || t.lasts.is_some() || t.max != 0) {
+            errs.push(format!("tags.json: group {} is not held", t.id.id()));
+        }
         if t.join.is_some() && t.of != Some(CharTag::Temper) {
             errs.push(format!(
                 "tags.json: {} sets join but is not a temper tag",

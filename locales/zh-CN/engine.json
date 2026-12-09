@@ -294,7 +294,7 @@
   "glossary.family.reaction.text": "反应牌：与反应同名，持续到回合结束，不叠层。",
   "glossary.family.origin.name": "归属类",
   "glossary.family.origin.text": "出身：建筑和地块的类别，不会被消耗。",
-  "glossary.family.group.name": "族",
+  "glossary.family.group.name": "组",
   "glossary.when.target": "{a} 碰 {b}",
   "glossary.when.card": "目标获得〔{card}〕",
   "glossary.when.any_card": "目标已有反应牌时触发另一种反应",
