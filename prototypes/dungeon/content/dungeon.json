@@ -1,0 +1,2063 @@
+{
+ "start_magic": 30,
+ "start_hand": [
+  "chest",
+  "spikes",
+  "torch"
+ ],
+ "arrive_every": 8,
+ "max_inside": 6,
+ "refill_every": 10,
+ "pool_size": 16,
+ "ready_at": 3,
+ "slots": 2,
+ "stack_cap": 3,
+ "adj_every": 25,
+ "pack_cost": [
+  10,
+  140
+ ],
+ "pack_size": 3,
+ "relic_cost": [
+  30,
+  150
+ ],
+ "implies": {
+  "blade": [
+   "harmful"
+  ],
+  "fire": [
+   "harmful"
+  ],
+  "poison": [
+   "harmful"
+  ],
+  "dark": [
+   "dread"
+  ],
+  "death": [
+   "dread"
+  ],
+  "hurt": [
+   "harm"
+  ],
+  "burning": [
+   "fire",
+   "harm"
+  ],
+  "poisoned": [
+   "poison",
+   "harm",
+   "catching"
+  ],
+  "fear": [
+   "catching"
+  ],
+  "wet": [
+   "water"
+  ],
+  "stuck": [
+   "sticky"
+  ],
+  "oiled": [
+   "burnable"
+  ]
+ },
+ "attrs": [
+  "gold",
+  "blade",
+  "dark",
+  "death",
+  "fire",
+  "water",
+  "poison",
+  "sticky",
+  "holy",
+  "light",
+  "burnable",
+  "oil",
+  "wind"
+ ],
+ "statuses": [
+  "laden",
+  "hurt",
+  "burning",
+  "wet",
+  "poisoned",
+  "stuck",
+  "fear",
+  "calm",
+  "let_down",
+  "doubt",
+  "homeward",
+  "resolve",
+  "checked",
+  "oiled"
+ ],
+ "contact": {
+  "blade": "hurt",
+  "fire": "burning",
+  "water": "wet",
+  "poison": "poisoned",
+  "sticky": "stuck",
+  "oil": "oiled"
+ },
+ "beats": [
+  [
+   "water",
+   "fire"
+  ],
+  [
+   "fire",
+   "sticky"
+  ],
+  [
+   "fire",
+   "poison"
+  ],
+  [
+   "light",
+   "dark"
+  ],
+  [
+   "holy",
+   "death"
+  ],
+  [
+   "holy",
+   "poison"
+  ]
+ ],
+ "catching": [
+  "fear",
+  "poisoned"
+ ],
+ "furniture": [
+  {
+   "id": "chest",
+   "tags": [
+    "gold"
+   ]
+  },
+  {
+   "id": "spikes",
+   "tags": [
+    "blade"
+   ]
+  },
+  {
+   "id": "torch",
+   "tags": [
+    "dark"
+   ]
+  },
+  {
+   "id": "coffin",
+   "tags": [
+    "death",
+    "dark"
+   ],
+   "rare": 1
+  },
+  {
+   "id": "brazier",
+   "tags": [
+    "fire"
+   ],
+   "rare": 1
+  },
+  {
+   "id": "barrel",
+   "tags": [
+    "burnable"
+   ]
+  },
+  {
+   "id": "pool",
+   "tags": [
+    "water"
+   ]
+  },
+  {
+   "id": "shroom",
+   "tags": [
+    "poison"
+   ]
+  },
+  {
+   "id": "web",
+   "tags": [
+    "sticky",
+    "burnable"
+   ]
+  },
+  {
+   "id": "shrine",
+   "tags": [
+    "holy",
+    "light"
+   ],
+   "rare": 2
+  },
+  {
+   "id": "skeleton",
+   "tags": [
+    "blade"
+   ],
+   "hp": 2,
+   "revive": 40,
+   "rare": 1
+  },
+  {
+   "id": "bat",
+   "tags": [
+    "dark"
+   ],
+   "hp": 1,
+   "revive": 40,
+   "rare": 1
+  },
+  {
+   "id": "zombie",
+   "tags": [
+    "death"
+   ],
+   "hp": 2,
+   "revive": 40,
+   "rare": 1
+  },
+  {
+   "id": "wisp",
+   "tags": [
+    "fire"
+   ],
+   "hp": 1,
+   "revive": 40,
+   "rare": 1
+  },
+  {
+   "id": "rat",
+   "tags": [
+    "poison"
+   ],
+   "hp": 1,
+   "revive": 40,
+   "rare": 1
+  },
+  {
+   "id": "slime",
+   "tags": [
+    "sticky"
+   ],
+   "hp": 2,
+   "revive": 40,
+   "rare": 1
+  },
+  {
+   "id": "trap",
+   "tags": [
+    "blade",
+    "sticky"
+   ],
+   "rare": 0
+  },
+  {
+   "id": "mirror",
+   "tags": [
+    "gold",
+    "light"
+   ],
+   "rare": 1
+  },
+  {
+   "id": "bones",
+   "tags": [
+    "death",
+    "burnable"
+   ],
+   "rare": 0
+  },
+  {
+   "id": "altar",
+   "tags": [
+    "death",
+    "blade"
+   ],
+   "rare": 1
+  },
+  {
+   "id": "lamp",
+   "tags": [
+    "fire",
+    "light"
+   ],
+   "rare": 1
+  },
+  {
+   "id": "swamp",
+   "tags": [
+    "poison",
+    "burnable"
+   ],
+   "rare": 0
+  },
+  {
+   "id": "icicle",
+   "tags": [
+    "water",
+    "blade"
+   ],
+   "rare": 0
+  },
+  {
+   "id": "font",
+   "tags": [
+    "holy",
+    "water"
+   ],
+   "rare": 1
+  },
+  {
+   "id": "candle",
+   "tags": [
+    "light",
+    "burnable"
+   ],
+   "rare": 0
+  },
+  {
+   "id": "oiljar",
+   "tags": [
+    "oil"
+   ],
+   "rare": 0
+  },
+  {
+   "id": "mimic",
+   "tags": [
+    "gold",
+    "blade"
+   ],
+   "rare": 0
+  },
+  {
+   "id": "bellows",
+   "tags": [
+    "wind"
+   ],
+   "rare": 0
+  }
+ ],
+ "room_types": [
+  {
+   "id": "hall",
+   "tags": [],
+   "slots": 3
+  },
+  {
+   "id": "crypt",
+   "tags": [
+    "death",
+    "dark"
+   ],
+   "slots": 2,
+   "rare": 1
+  },
+  {
+   "id": "cellar",
+   "tags": [
+    "burnable"
+   ],
+   "slots": 3
+  },
+  {
+   "id": "cistern",
+   "tags": [
+    "water"
+   ],
+   "slots": 2,
+   "rare": 1
+  },
+  {
+   "id": "chapel",
+   "tags": [
+    "holy",
+    "light"
+   ],
+   "slots": 2,
+   "rare": 3
+  }
+ ],
+ "kinds": [
+  {
+   "id": "novice",
+   "tags": [
+    "greedy"
+   ],
+   "want": [
+    "gold"
+   ],
+   "avoid": [],
+   "base": 6,
+   "per": {
+    "death": -2,
+    "blade": -1
+   }
+  },
+  {
+   "id": "hunter",
+   "tags": [
+    "greedy",
+    "wary"
+   ],
+   "want": [
+    "gold"
+   ],
+   "avoid": [
+    "blade"
+   ],
+   "base": 0,
+   "per": {
+    "blade": 3
+   }
+  },
+  {
+   "id": "priest",
+   "tags": [
+    "holy"
+   ],
+   "want": [
+    "death"
+   ],
+   "avoid": [],
+   "base": 0,
+   "per": {
+    "death": 4,
+    "poison": 2
+   }
+  },
+  {
+   "id": "knight",
+   "tags": [
+    "brave",
+    "greedy"
+   ],
+   "want": [
+    "death"
+   ],
+   "avoid": [],
+   "base": 0,
+   "per": {
+    "death": 2,
+    "fire": 1
+   }
+  },
+  {
+   "id": "mage",
+   "tags": [
+    "greedy"
+   ],
+   "want": [
+    "gold"
+   ],
+   "avoid": [],
+   "base": 0,
+   "per": {},
+   "start": {
+    "wet": 1
+   }
+  },
+  {
+   "id": "torchbearer",
+   "tags": [
+    "fire",
+    "greedy"
+   ],
+   "want": [
+    "gold"
+   ],
+   "avoid": [],
+   "base": 0,
+   "per": {}
+  },
+  {
+   "id": "merchant",
+   "tags": [
+    "greedy"
+   ],
+   "want": [
+    "gold"
+   ],
+   "avoid": [
+    "blade"
+   ],
+   "foe": {
+    "bounty": 3,
+    "start": {
+     "laden": 3
+    }
+   },
+   "rare": 1
+  },
+  {
+   "id": "noble",
+   "tags": [
+    "timid",
+    "greedy"
+   ],
+   "want": [
+    "gold"
+   ],
+   "avoid": [
+    "dark"
+   ],
+   "foe": {
+    "bounty": 2,
+    "drop": "shrine"
+   },
+   "rare": 2
+  },
+  {
+   "id": "bounty",
+   "tags": [
+    "wary",
+    "brave",
+    "greedy"
+   ],
+   "want": [
+    "gold"
+   ],
+   "avoid": [],
+   "foe": {
+    "bounty": 4,
+    "drop": "spikes"
+   },
+   "rare": 3
+  }
+ ],
+ "rows": [
+  {
+   "id": "beat_$a_$b",
+   "each": "beats",
+   "at": "enter",
+   "who": [
+    "$a"
+   ],
+   "room": [
+    "$b"
+   ],
+   "suppress": "$b",
+   "consume": "$a",
+   "for": 60,
+   "base": 1
+  },
+  {
+   "id": "cure_$a_$b",
+   "each": "beats",
+   "at": "enter",
+   "room": [
+    "$a"
+   ],
+   "who": [
+    "$b"
+   ],
+   "consume": "$b",
+   "base": 1
+  },
+  {
+   "id": "wary_blade",
+   "at": "enter",
+   "who": [
+    "wary"
+   ],
+   "room": [
+    "blade"
+   ],
+   "suppress": "blade",
+   "for": 30,
+   "saw": "blade",
+   "base": 1,
+   "not_who": [
+    "checked"
+   ],
+   "apply": "checked"
+  },
+  {
+   "id": "slay",
+   "at": "enter",
+   "who": [
+    "brave"
+   ],
+   "room": [
+    "death"
+   ],
+   "suppress": "death",
+   "for": 40,
+   "mult_x": 2,
+   "base": 2
+  },
+  {
+   "id": "take",
+   "at": "enter",
+   "who": [
+    "greedy"
+   ],
+   "room": [
+    "gold"
+   ],
+   "take": true,
+   "base": 1,
+   "not_who": [
+    "homeward"
+   ]
+  },
+  {
+   "id": "fond",
+   "at": "enter",
+   "love_room": true,
+   "base": 1
+  },
+  {
+   "id": "content",
+   "at": "enter",
+   "who": [
+    "content",
+    "laden"
+   ],
+   "not_who": [
+    "homeward"
+   ],
+   "home": true
+  },
+  {
+   "id": "drop",
+   "at": "enter",
+   "who": [
+    "laden"
+   ],
+   "room": [
+    "harmful"
+   ],
+   "drop": true,
+   "base": 1
+  },
+  {
+   "id": "touch_$a",
+   "each": "contact",
+   "at": "enter",
+   "room": [
+    "$a"
+   ],
+   "apply": "$b",
+   "ready_block": "$a",
+   "base": 1
+  },
+  {
+   "id": "careless_$a",
+   "each": "contact",
+   "at": "enter",
+   "who": [
+    "careless"
+   ],
+   "room": [
+    "$a"
+   ],
+   "apply": "$b",
+   "ready_block": "$a"
+  },
+  {
+   "id": "pass_$a",
+   "each": "contact",
+   "at": "pass",
+   "room": [
+    "$a"
+   ],
+   "apply": "$b",
+   "ready_block": "$a",
+   "base": 1
+  },
+  {
+   "id": "oil",
+   "at": "enter",
+   "who": [
+    "burnable"
+   ],
+   "room": [
+    "fire"
+   ],
+   "apply": "burning",
+   "ready_block": "fire",
+   "base": 1
+  },
+  {
+   "id": "ignite",
+   "at": "enter",
+   "who": [
+    "burning"
+   ],
+   "room": [
+    "burnable"
+   ],
+   "not_room": [
+    "fire"
+   ],
+   "haunt": "fire",
+   "for": 60,
+   "base": 1
+  },
+  {
+   "id": "fall",
+   "at": "enter",
+   "who": [
+    "harm2"
+   ],
+   "room": [
+    "harmful"
+   ],
+   "die": true,
+   "haunt": "death",
+   "for": 100,
+   "mult_x": 2,
+   "base": 1
+  },
+  {
+   "id": "blast",
+   "at": "enter",
+   "who": [
+    "burning"
+   ],
+   "room": [
+    "poison"
+   ],
+   "haunt": "fire",
+   "for": 40,
+   "base": 1,
+   "apply": "burning"
+  },
+  {
+   "id": "dazzle",
+   "at": "enter",
+   "who": [
+    "greedy"
+   ],
+   "room": [
+    "gold",
+    "light"
+   ],
+   "not_who": [
+    "stuck"
+   ],
+   "apply": "stuck",
+   "base": 1
+  },
+  {
+   "id": "drag",
+   "at": "enter",
+   "who": [
+    "harm2"
+   ],
+   "room": [
+    "death"
+   ],
+   "not_room": [
+    "harmful"
+   ],
+   "die": true,
+   "haunt": "death",
+   "for": 100,
+   "mult_x": 2,
+   "base": 1
+  },
+  {
+   "id": "baptize",
+   "at": "enter",
+   "who": [
+    "wet"
+   ],
+   "room": [
+    "holy"
+   ],
+   "consume": "wet",
+   "base": 2,
+   "apply": "calm"
+  },
+  {
+   "id": "panic",
+   "at": "enter",
+   "who": [
+    "burning"
+   ],
+   "not_who": [
+    "brave",
+    "calm",
+    "fear"
+   ],
+   "room": [
+    "death"
+   ],
+   "apply": "fear",
+   "flee": true,
+   "mult_x": 2,
+   "base": 1
+  },
+  {
+   "id": "struggle",
+   "at": "enter",
+   "who": [
+    "stuck"
+   ],
+   "room": [
+    "blade"
+   ],
+   "base": 1,
+   "apply": "hurt"
+  },
+  {
+   "id": "trail",
+   "at": "enter",
+   "who": [
+    "oiled"
+   ],
+   "not_room": [
+    "burnable",
+    "fire"
+   ],
+   "haunt": "burnable",
+   "for": 40
+  },
+  {
+   "id": "bloodbath",
+   "at": "enter",
+   "who": [
+    "hurt"
+   ],
+   "room": [
+    "water"
+   ],
+   "haunt": "dark",
+   "for": 60,
+   "base": 1
+  },
+  {
+   "id": "soggy",
+   "at": "enter",
+   "who": [
+    "wet"
+   ],
+   "room": [
+    "burnable"
+   ],
+   "not_room": [
+    "fire"
+   ],
+   "suppress": "burnable",
+   "for": 40,
+   "consume": "wet"
+  },
+  {
+   "id": "glitter",
+   "at": "enter",
+   "who": [
+    "laden"
+   ],
+   "room": [
+    "light"
+   ],
+   "not_room": [
+    "gold"
+   ],
+   "haunt": "gold",
+   "for": 40
+  },
+  {
+   "id": "fan",
+   "at": "enter",
+   "who": [
+    "burning"
+   ],
+   "room": [
+    "wind"
+   ],
+   "apply": "burning",
+   "base": 1
+  },
+  {
+   "id": "dry",
+   "at": "enter",
+   "who": [
+    "wet"
+   ],
+   "room": [
+    "wind"
+   ],
+   "consume": "wet"
+  },
+  {
+   "id": "air",
+   "at": "enter",
+   "who": [
+    "fear"
+   ],
+   "room": [
+    "wind"
+   ],
+   "consume": "fear",
+   "apply": "calm"
+  },
+  {
+   "id": "phobia",
+   "at": "enter",
+   "fear_room": true,
+   "not_who": [
+    "fear"
+   ],
+   "apply": "fear",
+   "flee": true,
+   "mult_x": 2,
+   "base": 1
+  },
+  {
+   "id": "scare",
+   "at": "enter",
+   "who": [
+    "harm"
+   ],
+   "not_who": [
+    "brave",
+    "holy",
+    "calm",
+    "fear"
+   ],
+   "room": [
+    "dread"
+   ],
+   "apply": "fear",
+   "flee": true,
+   "mult_x": 2,
+   "base": 1
+  },
+  {
+   "id": "scare_timid",
+   "at": "enter",
+   "who": [
+    "timid"
+   ],
+   "not_who": [
+    "brave",
+    "calm",
+    "fear"
+   ],
+   "room": [
+    "dread"
+   ],
+   "apply": "fear",
+   "flee": true,
+   "mult_x": 2,
+   "base": 1
+  },
+  {
+   "id": "again",
+   "at": "enter",
+   "who": [
+    "stuck"
+   ],
+   "again": true,
+   "consume": "sticky",
+   "base": 1
+  },
+  {
+   "id": "spread_$a",
+   "each": "catching",
+   "at": "meet",
+   "who": [
+    "$a"
+   ],
+   "other_not": [
+    "$a",
+    "calm"
+   ],
+   "other_apply": "$a",
+   "base": 1
+  },
+  {
+   "id": "soothe",
+   "at": "meet",
+   "who": [
+    "holy"
+   ],
+   "other": [
+    "harm"
+   ],
+   "other_not": [
+    "calm"
+   ],
+   "other_apply": "calm"
+  },
+  {
+   "id": "befriend",
+   "at": "meet",
+   "who": [
+    "gentle"
+   ],
+   "other": [
+    "harm"
+   ],
+   "other_not": [
+    "calm"
+   ],
+   "other_apply": "calm"
+  },
+  {
+   "id": "greed_fight",
+   "at": "meet",
+   "who": [
+    "laden"
+   ],
+   "other": [
+    "greedy"
+   ],
+   "other_not": [
+    "laden",
+    "hurt"
+   ],
+   "room": [
+    "gold"
+   ],
+   "other_apply": "hurt",
+   "base": 1
+  },
+  {
+   "id": "brawl",
+   "at": "meet",
+   "who": [
+    "brawler"
+   ],
+   "other_not": [
+    "hurt"
+   ],
+   "other_apply": "hurt",
+   "base": 1
+  },
+  {
+   "id": "let_down",
+   "at": "miss",
+   "apply": "let_down",
+   "not_who": [
+    "credulous"
+   ]
+  },
+  {
+   "id": "read_relic",
+   "at": "relic",
+   "not_who": [
+    "doubt"
+   ]
+  },
+  {
+   "id": "tell",
+   "at": "exit"
+  },
+  {
+   "id": "spread_fire",
+   "at": "adj",
+   "room": [
+    "fire"
+   ],
+   "other": [
+    "burnable"
+   ],
+   "other_not": [
+    "fire"
+   ],
+   "haunt": "fire",
+   "for": 40
+  },
+  {
+   "id": "spread_death",
+   "at": "adj",
+   "room": [
+    "death"
+   ],
+   "other": [
+    "dark"
+   ],
+   "other_not": [
+    "death"
+   ],
+   "haunt": "death",
+   "for": 40
+  }
+ ],
+ "tiers": [
+  {
+   "need": null,
+   "cards": [
+    "chest",
+    "spikes",
+    "torch",
+    "brazier",
+    "barrel",
+    "hall"
+   ],
+   "kinds": [
+    "novice"
+   ],
+   "open": [
+    "dig"
+   ]
+  },
+  {
+   "need": null,
+   "cards": [
+    "pool",
+    "bones",
+    "trap",
+    "candle",
+    "oiljar",
+    "mimic"
+   ],
+   "kinds": [],
+   "open": [
+    "pack_gold",
+    "pack_build"
+   ]
+  },
+  {
+   "need": null,
+   "cards": [
+    "icicle",
+    "skeleton",
+    "wall",
+    "bellows",
+    "merchant"
+   ],
+   "kinds": [],
+   "open": [
+    "pack_fire"
+   ]
+  },
+  {
+   "need": null,
+   "cards": [
+    "lamp",
+    "wisp",
+    "cellar",
+    "coffin",
+    "crypt",
+    "bat",
+    "zombie",
+    "altar"
+   ],
+   "kinds": [
+    "hunter"
+   ],
+   "open": [
+    "relic",
+    "pack_dark"
+   ]
+  },
+  {
+   "need": null,
+   "cards": [
+    "shroom",
+    "swamp",
+    "rat",
+    "slime",
+    "web",
+    "cistern",
+    "sewer"
+   ],
+   "kinds": [
+    "priest"
+   ],
+   "open": [
+    "pack_water"
+   ]
+  },
+  {
+   "need": null,
+   "cards": [
+    "shrine",
+    "chapel",
+    "font",
+    "gas",
+    "noble",
+    "bounty",
+    "mirror"
+   ],
+   "kinds": [
+    "knight"
+   ],
+   "open": [
+    "pack_holy",
+    "fake"
+   ]
+  }
+ ],
+ "flee_status": "fear",
+ "grave_at": 4,
+ "grid": {
+  "cols": 11,
+  "rows": 6,
+  "entry": 5,
+  "zone_rows": 1,
+  "start": [
+   [
+    5,
+    0
+   ]
+  ],
+  "dig_cost": [
+   15,
+   170
+  ]
+ },
+ "plateau": {
+  "window": 150,
+  "flat": 1,
+  "grow": 115
+ },
+ "rare_w": [
+  [
+   40,
+   16,
+   6,
+   1
+  ],
+  [
+   0,
+   16,
+   6,
+   1
+  ]
+ ],
+ "packs": [
+  {
+   "id": "mixed",
+   "attrs": [],
+   "cost": [
+    10,
+    125
+   ],
+   "max_rare": 0
+  },
+  {
+   "id": "build",
+   "attrs": [],
+   "open": "pack_build",
+   "only": "pass",
+   "cost": [
+    20,
+    125
+   ]
+  },
+  {
+   "id": "gold",
+   "attrs": [
+    "gold",
+    "blade"
+   ],
+   "open": "pack_gold",
+   "cost": [
+    40,
+    125
+   ],
+   "last_rare": true
+  },
+  {
+   "id": "dark",
+   "attrs": [
+    "dark",
+    "death"
+   ],
+   "open": "pack_dark",
+   "cost": [
+    40,
+    125
+   ],
+   "last_rare": true
+  },
+  {
+   "id": "fire",
+   "attrs": [
+    "fire",
+    "burnable"
+   ],
+   "open": "pack_fire",
+   "cost": [
+    40,
+    125
+   ],
+   "last_rare": true
+  },
+  {
+   "id": "water",
+   "attrs": [
+    "water",
+    "poison",
+    "sticky"
+   ],
+   "open": "pack_water",
+   "cost": [
+    40,
+    125
+   ],
+   "last_rare": true
+  },
+  {
+   "id": "holy",
+   "attrs": [
+    "holy",
+    "light"
+   ],
+   "open": "pack_holy",
+   "cost": [
+    40,
+    125
+   ],
+   "last_rare": true
+  }
+ ],
+ "passes": [
+  {
+   "id": "wall",
+   "tags": [],
+   "block": true
+  },
+  {
+   "id": "sewer",
+   "tags": [
+    "water"
+   ],
+   "rare": 1
+  },
+  {
+   "id": "gas",
+   "tags": [
+    "poison"
+   ],
+   "rare": 1
+  }
+ ],
+ "pack_base": [
+  10,
+  20,
+  60,
+  200,
+  600,
+  2000,
+  6000,
+  20000
+ ],
+ "stamina": 12,
+ "flee_rooms": 2,
+ "town": {
+  "facilities": [
+   [
+    "tavern",
+    15,
+    200
+   ],
+   [
+    "smithy",
+    23,
+    3000
+   ],
+   [
+    "guild",
+    27,
+    20000
+   ]
+  ],
+  "party": [
+   1,
+   6
+  ],
+  "stock_cap": 3,
+  "restock_every": 40,
+  "expose_for": 300,
+  "heat_w": 2,
+  "counter_from": 2,
+  "buyout_x": 50,
+  "fake_x": 100,
+  "bribe_x": 200,
+  "bribe_for": 300,
+  "grow": 130,
+  "bounty_x": 2,
+  "heat_cap": 20,
+  "day_len": 225,
+  "raid_every": 3,
+  "dusk_max": 300,
+  "rumor_x": 30,
+  "gate": 7,
+  "lives": 3,
+  "power": [
+   0.03,
+   1.3,
+   2.5
+  ],
+  "grace_days": 8
+ },
+ "goods": [
+  {
+   "id": "greaves",
+   "attr": "blade",
+   "fake": "heavy_mail",
+   "fake_st": {
+    "laden": 2
+   }
+  },
+  {
+   "id": "lantern",
+   "attr": "dark",
+   "fake": "false_charm",
+   "fake_st": {
+    "timid": 1
+   }
+  },
+  {
+   "id": "amulet",
+   "attr": "death",
+   "fake": "bone_charm",
+   "fake_st": {
+    "timid": 1
+   }
+  },
+  {
+   "id": "cloak",
+   "attr": "fire",
+   "fake": "oil_cloak",
+   "fake_st": {
+    "burnable": 1
+   }
+  },
+  {
+   "id": "antidote",
+   "attr": "poison",
+   "fake": "bad_antidote",
+   "fake_st": {
+    "poisoned": 1
+   }
+  },
+  {
+   "id": "firebrand",
+   "attr": "sticky"
+  }
+ ],
+ "counters": {
+  "blade": "hunter",
+  "dark": "knight",
+  "death": "priest",
+  "fire": "mage",
+  "burnable": "mage",
+  "poison": "priest",
+  "sticky": "torchbearer"
+ },
+ "meta": {
+  "shop": [
+   [
+    "pack_dark",
+    8
+   ],
+   [
+    "pack_build",
+    10
+   ],
+   [
+    "tavern",
+    5
+   ],
+   [
+    "pack_fire",
+    15
+   ],
+   [
+    "smithy",
+    15
+   ],
+   [
+    "pack_water",
+    20
+   ],
+   [
+    "guild",
+    30
+   ],
+   [
+    "pack_holy",
+    25
+   ],
+   [
+    "fake",
+    40
+   ],
+   [
+    "pen",
+    25
+   ]
+  ],
+  "cards": [
+   "shroom",
+   "web",
+   "sewer",
+   "gas",
+   "chapel",
+   "bounty"
+  ],
+  "cards_per_run": 2,
+  "start_packs": [
+   "mixed",
+   "gold"
+  ],
+  "bought_open": "pack_gold",
+  "infamy": [
+   15,
+   200000
+  ]
+ },
+ "utils": [
+  "expand",
+  "upgrade"
+ ],
+ "expand_max": 2,
+ "expand_cost": [
+  40,
+  170
+ ],
+ "rank_cost": [
+  800,
+  300
+ ],
+ "bosses": [
+  {
+   "id": "shade",
+   "tags": [
+    "dark"
+   ],
+   "hp": 3,
+   "change": {
+    "implies": [
+     [
+      "laden",
+      "hurt"
+     ]
+    ]
+   },
+   "range": {},
+   "packs": [
+    "gold",
+    "dark"
+   ]
+  },
+  {
+   "id": "manticore",
+   "tags": [
+    "blade",
+    "poison"
+   ],
+   "hp": 3,
+   "change": {
+    "contact": [
+     [
+      "blade",
+      "poisoned"
+     ]
+    ]
+   },
+   "range": {
+    "cells": [
+     [
+      0,
+      0
+     ],
+     [
+      0,
+      -1
+     ],
+     [
+      0,
+      1
+     ],
+     [
+      -1,
+      0
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "packs": [
+    "gold",
+    "water"
+   ]
+  },
+  {
+   "id": "salamander",
+   "tags": [
+    "fire"
+   ],
+   "hp": 3,
+   "change": {
+    "beats_off": [
+     [
+      "water",
+      "fire"
+     ]
+    ]
+   },
+   "range": {
+    "row": true
+   },
+   "packs": [
+    "fire",
+    "water"
+   ]
+  },
+  {
+   "id": "ratking",
+   "tags": [
+    "poison"
+   ],
+   "hp": 3,
+   "change": {
+    "catching": [
+     "burning"
+    ],
+    "catching_off": [
+     "poisoned"
+    ]
+   },
+   "range": {
+    "steps": 2
+   },
+   "packs": [
+    "fire",
+    "water"
+   ]
+  },
+  {
+   "id": "wraith",
+   "tags": [
+    "death"
+   ],
+   "hp": 3,
+   "change": {
+    "flee_rooms": 1
+   },
+   "range": {
+    "all": true
+   },
+   "cost": 3,
+   "packs": [
+    "dark"
+   ]
+  },
+  {
+   "id": "doppel",
+   "tags": [
+    "light"
+   ],
+   "hp": 3,
+   "change": {
+    "again": true
+   },
+   "range": {
+    "toward": 1
+   },
+   "packs": []
+  },
+  {
+   "id": "succubus",
+   "tags": [
+    "dark"
+   ],
+   "hp": 3,
+   "change": {
+    "tell": true
+   },
+   "range": {
+    "steps": 2
+   },
+   "packs": []
+  },
+  {
+   "id": "lich",
+   "tags": [
+    "death",
+    "dark"
+   ],
+   "hp": 3,
+   "change": {
+    "revive": -20
+   },
+   "range": {
+    "row": true
+   },
+   "packs": [
+    "dark"
+   ]
+  }
+ ],
+ "boss_cap": [
+  [
+   0,
+   2
+  ],
+  [
+   3,
+   3
+  ],
+  [
+   4,
+   5
+  ],
+  [
+   5,
+   8
+  ]
+ ],
+ "boss_offer": 3,
+ "traits": {
+  "per": 2,
+  "pairs": [
+   {
+    "a": "brave",
+    "b": "timid",
+    "open": 1
+   },
+   {
+    "a": "greedy",
+    "b": "content",
+    "open": 2
+   },
+   {
+    "a": "wary",
+    "b": "careless",
+    "open": 3,
+    "w": {
+     "*": {
+      "wary": 1,
+      "careless": 3
+     }
+    }
+   },
+   {
+    "a": "doubt",
+    "b": "credulous",
+    "open": 4
+   },
+   {
+    "a": "brawler",
+    "b": "gentle",
+    "open": 5
+   },
+   {
+    "a": "curious",
+    "b": "homebody",
+    "open": 6
+   },
+   {
+    "a": "chatty",
+    "b": "quiet",
+    "open": 7
+   }
+  ],
+  "w": {
+   "novice": {
+    "timid": 3,
+    "credulous": 2,
+    "careless": 3,
+    "curious": 2
+   },
+   "hunter": {
+    "quiet": 2,
+    "doubt": 2
+   },
+   "priest": {
+    "gentle": 3,
+    "brave": 2
+   },
+   "knight": {
+    "brawler": 2,
+    "chatty": 2
+   },
+   "mage": {
+    "curious": 3,
+    "doubt": 2
+   },
+   "torchbearer": {
+    "careless": 3,
+    "brawler": 2
+   }
+  },
+  "fixed": {
+   "merchant": [
+    "chatty"
+   ],
+   "noble": [
+    "credulous"
+   ],
+   "bounty": [
+    "quiet"
+   ]
+  },
+  "raid_no": [
+   "timid",
+   "homebody"
+  ],
+  "like": {
+   "fear": 35,
+   "love": 25,
+   "open": 2,
+   "attrs": [
+    "fire",
+    "water",
+    "dark",
+    "death",
+    "blade",
+    "poison",
+    "sticky"
+   ]
+  },
+  "skills": {
+   "chance": 50,
+   "list": {
+    "skill_fire": "fire",
+    "skill_water": "water",
+    "skill_poison": "poison",
+    "skill_dark": "dark",
+    "skill_sticky": "sticky"
+   },
+   "by_kind": {
+    "hunter": [
+     "skill_poison"
+    ],
+    "priest": [
+     "skill_dark"
+    ],
+    "knight": [
+     "skill_fire"
+    ],
+    "mage": [
+     "skill_water"
+    ],
+    "torchbearer": [
+     "skill_fire",
+     "skill_sticky"
+    ],
+    "bounty": [
+     "skill_dark"
+    ]
+   }
+  },
+  "look": {
+   "n": 16,
+   "acc": [
+    null,
+    "brawler",
+    "chatty",
+    "curious"
+   ],
+   "jobs": [
+    "novice",
+    "hunter",
+    "priest",
+    "knight",
+    "mage",
+    "torchbearer",
+    "merchant",
+    "noble",
+    "bounty"
+   ],
+   "female": {
+    "novice": [
+     false,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false
+    ],
+    "hunter": [
+     false,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false
+    ],
+    "priest": [
+     false,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false
+    ],
+    "knight": [
+     true,
+     false,
+     false,
+     true,
+     false,
+     false,
+     true,
+     false,
+     false,
+     true,
+     false,
+     false,
+     true,
+     false,
+     false,
+     true
+    ],
+    "mage": [
+     false,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false
+    ],
+    "torchbearer": [
+     false,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false
+    ],
+    "merchant": [
+     false,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false
+    ],
+    "noble": [
+     false,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false
+    ],
+    "bounty": [
+     false,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false
+    ]
+   }
+  },
+  "name": {
+   "m": 40,
+   "f": 40,
+   "sur": 40,
+   "full": 40
+  }
+ },
+ "reroll": [
+  30,
+  130
+ ],
+ "rite_cost": [
+  200,
+  200,
+  120
+ ],
+ "feed_cost": [
+  500,
+  200
+ ],
+ "slot_cost": [
+  2000,
+  300
+ ]
+}
