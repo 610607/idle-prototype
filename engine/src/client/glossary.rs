@@ -175,7 +175,8 @@ fn hits_of(state: &GameState, r: &ReactionDef) -> u32 {
         | Occasion::Ground
         | Occasion::Put
         | Occasion::Rest
-        | Occasion::Saw => 0,
+        | Occasion::Saw
+        | Occasion::Carry => 0,
     }
 }
 
@@ -302,6 +303,7 @@ pub(crate) fn at_id(at: Occasion) -> &'static str {
         Occasion::Put => "put",
         Occasion::Rest => "rest",
         Occasion::Saw => "saw",
+        Occasion::Carry => "carry",
     }
 }
 
@@ -605,6 +607,12 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
                 ("meet", cards, when + &extra_when(s), effects_of(s))
             }
         },
+        ReactionRow::Carry(x) => (
+            "meet",
+            vec![x.s],
+            t!("glossary.when.carry", a = x.s.said()) + &extra_when(&x.sentence),
+            effects_of(&x.sentence),
+        ),
         ReactionRow::Tile(x) | ReactionRow::Adjacent(x) => {
             let tile = at == Occasion::Tile;
             let (tags, when) = match &x.meet {
@@ -924,6 +932,7 @@ pub(crate) fn mentions(r: &ReactionDef, tag: Tag) -> bool {
                 || r.card_reads().contains(&tag)
                 || (!r.dormant && Tag::card_of(&r.id) == Some(tag))
         }
+        ReactionRow::Carry(x) => x.s == tag,
         ReactionRow::Tile(x) | ReactionRow::Adjacent(x) => match &x.meet {
             &Meet::Pair(a, b) => a == tag || b == tag,
             Meet::Any(SameTag::Same) => !tag.is_state(),
