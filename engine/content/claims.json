@@ -23,6 +23,46 @@
       { "role": "s", "fill": "noun", "needed": true },
       { "role": "o", "fill": "sign", "needed": true }
     ],
+    "enter": [
+      { "role": "s", "fill": "noun", "needed": true }
+    ],
+    "round_start": [
+      { "role": "s", "fill": "noun", "needed": true }
+    ],
+    "ally_targeted": [
+      { "role": "s", "fill": "noun", "needed": true },
+      { "role": "o", "fill": "noun", "needed": true }
+    ],
+    "ally_hit": [
+      { "role": "s", "fill": "noun", "needed": true },
+      { "role": "o", "fill": "noun", "needed": true }
+    ],
+    "ally_low_hp": [
+      { "role": "s", "fill": "noun", "needed": true }
+    ],
+    "consumed": [
+      { "role": "s", "fill": "noun", "needed": true },
+      { "role": "o", "fill": "sign", "needed": true }
+    ],
+    "tick": [
+      { "role": "s", "fill": "noun", "needed": true },
+      { "role": "o", "fill": "sign", "needed": true }
+    ],
+    "hit": [
+      { "role": "s", "fill": "noun", "needed": true },
+      { "role": "o", "fill": "noun", "needed": true }
+    ],
+    "tagged": [
+      { "role": "s", "fill": "noun", "needed": true },
+      { "role": "o", "fill": "sign", "needed": true }
+    ],
+    "shield_broken": [
+      { "role": "s", "fill": "noun", "needed": true }
+    ],
+    "overflow": [
+      { "role": "s", "fill": "noun", "needed": true },
+      { "role": "o", "fill": "sign", "needed": true }
+    ],
     "carry": [
       { "role": "s", "fill": "noun", "needed": true },
       { "role": "o", "fill": "sign", "needed": true }

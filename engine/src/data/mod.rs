@@ -3396,6 +3396,16 @@ pub fn validate() -> Vec<String> {
             ));
         }
     }
+    // 战斗里的时机也是场合（#560）：每一个都登记在语法里。
+    for w in When::EVENTS {
+        if let Some(p) = w.pred() {
+            if !c.claims.verbs.contains_key(&p) {
+                errs.push(format!(
+                    "claims.json: no verb {p:?} for the battle moment {w:?}"
+                ));
+            }
+        }
+    }
     // 场合登记在语法里（#560）：行写的角色要是这个动词的角色，按标签挑人（`noun`）。
     for r in &c.reactions {
         let Some(p) = r.row.occasion().pred() else {
