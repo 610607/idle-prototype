@@ -1861,7 +1861,11 @@ function hand() {
   { const sb = $("slotb"), on = NIGHT() && V.slot_cost != null && (V.boss_used > 0 || V.magic >= V.slot_cost); sb.style.display = on ? "" : "none"; if (on) { const t = ui("slot_s", { n: nf(V.slot_cost) }); if (sb.textContent !== t) sb.textContent = t; sb.title = ui("slot_buy", { n: nf(V.slot_cost) }); sb.disabled = V.magic < V.slot_cost; sb.classList.toggle("can", !sb.disabled); } }
   $("deckh").firstChild.textContent = ui("deck"); $("deckh").children[1].textContent = ui("deck_hint", { n: V.hand.length }) + (V.boss_cap ? " · " + ui("boss_cap", { a: V.boss_used || 0, b: V.boss_cap }) : "");
   el.innerHTML = gs.length ? show8.map(g => cardHtml(g.c, selKey === keyOf(g.c) ? "sel" : "", g.n)).join("") + (rest > 0 ? `<button class="more" id="moreb">${ui("more_cards", { n: rest })}</button>` : "") : `<span class="dim">${ui("storage_empty")}</span>`;
-  el.querySelectorAll("[data-k]").forEach(d => d.onpointerdown = e => startDrag(e, { kind: "hand", key: d.dataset.k }, d.outerHTML));
+  el.querySelectorAll("[data-k]").forEach(d => {
+    d.onpointerdown = e => startDrag(e, { kind: "hand", key: d.dataset.k }, d.outerHTML);
+    // 等点击落在原卡上再打开详情，避免触屏的同一次点击落在新出现的词条上。
+    d.onclick = () => { if (!noClick) pickKey(d.dataset.k); };
+  });
   const mb = $("moreb"); if (mb) mb.onclick = () => { tab = "cards"; pane(); $("tabs").scrollIntoView({ block: "start", behavior: "smooth" }); };
   hudNums();
 }
@@ -2314,7 +2318,7 @@ function dragEnd(e) {
   removeEventListener("pointermove", dragMove);
   const d = drag; drag = null; hoverRoom = null; if (!d) return;
   if (d.ghost) d.ghost.remove();
-  if (!d.moved) { if (d.src.kind === "hand") pickKey(d.src.key); return; }
+  if (!d.moved) return;
   noClick = true; setTimeout(() => noClick = false, 50);
   const t = mapTarget(e);
   if (!t) { refresh(); return; }
