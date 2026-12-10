@@ -62,6 +62,9 @@ struct RawTown {
     rumor_x: i64,
     gate: i32,
     party: (usize, usize),
+    /// 讨伐队每几天多一人。
+    #[serde(default)]
+    party_every: usize,
     stock_cap: i64,
     restock_every: u64,
     expose_for: u64,
@@ -308,6 +311,12 @@ struct Raw {
     stack_cap: i64,
     repeat_base_limit: u32,
     grave_at: i64,
+    /// 结局倍率（改版甲）：(吓跑, 倒下, 拦下讨伐队员再乘)。
+    #[serde(default)]
+    end_x: (i64, i64, i64),
+    /// 第几天夜里保底送一次首领三选一（0 = 不送）。
+    #[serde(default)]
+    boss_gift_day: u32,
     adj_every: u64,
     pack_cost: (i64, i64),
     #[serde(default)]
@@ -524,6 +533,7 @@ pub struct Town {
     /// 冒险者从楼梯左边第几格的路口进出。
     pub gate: i32,
     pub party: (usize, usize),
+    pub party_every: usize,
     pub stock_cap: i64,
     pub restock_every: u64,
     pub expose_for: u64,
@@ -575,6 +585,8 @@ pub struct Content {
     pub stack_cap: i64,
     pub repeat_base_limit: u32,
     pub grave_at: i64,
+    pub end_x: (i64, i64, i64),
+    pub boss_gift_day: u32,
     pub adj_every: u64,
     pub pack_cost: (i64, i64),
     pub pack_base: Vec<i64>,
@@ -1094,6 +1106,12 @@ fn load(src: &str) -> Content {
         stack_cap: raw.stack_cap,
         repeat_base_limit: raw.repeat_base_limit,
         grave_at: raw.grave_at,
+        end_x: if raw.end_x.0 > 0 {
+            raw.end_x
+        } else {
+            (1, 1, 1)
+        },
+        boss_gift_day: raw.boss_gift_day,
         adj_every: raw.adj_every,
         pack_cost: raw.pack_cost,
         pack_each: if raw.pack_each > 0 {
@@ -1226,6 +1244,7 @@ fn load(src: &str) -> Content {
                 rumor_x: t.rumor_x,
                 gate: t.gate,
                 party: t.party,
+                party_every: t.party_every.max(1),
                 stock_cap: t.stock_cap,
                 restock_every: t.restock_every,
                 expose_for: t.expose_for,
@@ -1395,6 +1414,12 @@ pub struct Adv {
     /// 起过“再来一遍”的房（每间房每人一次）。
     #[serde(default)]
     pub agained: Vec<usize>,
+    /// 已经完整结算过的房：每人每间房只结算一次（改版甲：不再折返刷分）。
+    #[serde(default)]
+    pub settled: Vec<usize>,
+    /// 讨伐队员被吓退过一次（第二次就逃出去）。
+    #[serde(default)]
+    pub shaken: bool,
     /// 属于今天第几支小队（叫来的稀客没有）。
     #[serde(default)]
     pub squad: Option<u32>,
@@ -2042,7 +2067,7 @@ impl Game {
         f.chain(k).max_by_key(|x| x.0).map(|x| x.1)
     }
 
-    /// 房间带的属性（不含连带），算上相克：同一间房里的敌对属性，弱的一方不起作用。
+    /// 房间带的属性（不含连带）。
     fn room_raw(&self, r: usize, extra: u64) -> u64 {
         let c = content();
         let room = &self.rooms[r];
@@ -2072,18 +2097,8 @@ impl Game {
                 m &= !(1u64 << t);
             }
         }
-        m = (m | room.rite_on) & !room.rite_off;
-        let live = if c.beats_off.iter().any(|&x| x != 0) {
-            self.live_defs(r)
-        } else {
-            0
-        };
-        for (k, &(a, b)) in c.beats.iter().enumerate() {
-            if m & (1 << a) != 0 && m & (1 << b) != 0 && c.beats_off[k] & live == 0 {
-                m &= !(1u64 << b);
-            }
-        }
-        m
+        // 改版甲：同房的敌对属性不再悄悄抵消，两样都在；相克只在带着状态的人进门时起反应。
+        (m | room.rite_on) & !room.rite_off
     }
 
     /// 这间房里某种小怪是不是倒着。
@@ -2782,6 +2797,8 @@ impl Game {
             goods: Vec::new(),
             took: Vec::new(),
             agained: Vec::new(),
+            settled: Vec::new(),
+            shaken: false,
             squad: None,
             lost: false,
             name: p.name,
@@ -2821,8 +2838,36 @@ impl Game {
             sale.sort_by_key(|&g| std::cmp::Reverse((self.heat[c.goods[g].attr as usize], g)));
             sale.truncate(1);
         }
+        let bought = sale.len() as i64;
         for g in sale {
             self.buy_good(i, g);
+        }
+        // 讨伐队还自带补给（改版甲：大讨伐带补给、精英讨伐双克制）：
+        // 架上买不够的，按听来的传闻从多到少自己补上对口的属性。
+        if raid {
+            let mut left = Self::raid_kit(self.day) - bought;
+            let mut heard: Vec<(usize, u8)> = (0..c.tags.len() as u8)
+                .filter(|&t| c.attr_mask & (1 << t) != 0 && t != c.t_gold)
+                .map(|t| {
+                    let n = self.advs[i]
+                        .beliefs
+                        .iter()
+                        .filter(|b| b.holds && !b.relic && b.tag == t)
+                        .count();
+                    (n, t)
+                })
+                .filter(|x| x.0 > 0)
+                .collect();
+            heard.sort_by_key(|x| std::cmp::Reverse(*x));
+            for (_, t) in heard {
+                if left <= 0 {
+                    break;
+                }
+                if self.advs[i].ready & (1 << t) == 0 {
+                    self.advs[i].ready |= 1 << t;
+                    left -= 1;
+                }
+            }
         }
         let who = persona_json(&self.advs[i]);
         self.note(
@@ -2995,6 +3040,20 @@ impl Game {
         }
     }
 
+    /// 这一趟起过几种不同的反应（算上正要起的这一种）。
+    pub fn variety(&self, i: usize, row: usize) -> usize {
+        let f = &self.advs[i].fired;
+        let mut n = f
+            .iter()
+            .enumerate()
+            .filter(|(k, x)| !f[..*k].contains(x))
+            .count();
+        if !f.contains(&row) {
+            n += 1;
+        }
+        n.max(1)
+    }
+
     /// 这一趟走过几间不同的房。
     pub fn distinct(&self, i: usize) -> usize {
         let v = &self.advs[i].visited;
@@ -3132,16 +3191,16 @@ impl Game {
         };
         let lv = row.lvl_tag.map_or(1, |t| self.level(room, t));
         let cap = c.stack_cap + lv - 1;
-        // 乘倍率的行每人只起一次。
-        if row.mult_x > 0 && !self.advs[tgt].doubled {
+        // 乘倍率的行每人只起一次；吓跑、倒下的倍率改到出门时按结局算。
+        if row.mult_x > 0 && !row.flee && !row.die && !self.advs[tgt].doubled {
             self.advs[tgt].mult *= row.mult_x;
             self.advs[tgt].doubled = true;
         }
-        // 底数：乘卡的等级，再乘这一趟走过几间不同的房（越深越值钱）。
+        // 底数：乘卡的等级，再乘这一趟起过几种不同的反应（改版甲：奖励链的花样，不奖励路长）。
         let base_gain = if self.advs[tgt].limit_repeat_base && count > c.repeat_base_limit {
             0
         } else {
-            row.base * lv * self.distinct(tgt) as i64
+            row.base * lv * self.variety(tgt, r) as i64
         };
         self.advs[tgt].base += base_gain;
         if let Some(t) = row.consume {
@@ -3619,6 +3678,16 @@ impl Game {
                 });
             }
         }
+        // 每人每间房只完整结算一次；逃跑路上经过的旧房不再起反应。
+        // 怨灵罩住的房例外：吓跑的人逃出去时沿途再结算一遍。
+        let fleeing = self.advs[i].back && !self.advs[i].home;
+        let fresh = !self.advs[i].settled.contains(&r);
+        if !fresh && !(fleeing && self.boss_sum(r, |b| b.flee_rooms) > 0) {
+            return;
+        }
+        if fresh {
+            self.advs[i].settled.push(r);
+        }
         self.settle(i, r);
         // 同房的人碰面。
         // 相遇只在队内。
@@ -3767,7 +3836,19 @@ impl Game {
             }
         }
         let a = &self.advs[i];
-        let mut total = a.base * a.mult;
+        // 结局倍率（改版甲）：活着出门 ×1，吓跑 ×2，倒下 ×3；拦下讨伐队员再 ×2。
+        let fled = !dead && a.back && !a.home;
+        let mut end_x = if dead {
+            c.end_x.1
+        } else if fled {
+            c.end_x.0
+        } else {
+            1
+        };
+        if a.raid && (dead || fled) {
+            end_x *= c.end_x.2;
+        }
+        let mut total = a.base * a.mult * end_x;
         let kind = &c.kinds[a.kind];
         let mut bounty = 0;
         let mut drop = None;
@@ -3848,7 +3929,7 @@ impl Game {
         let raid = a.raid;
         let name = json!([a.name.0, a.name.1, a.name.2]);
         let ev = json!({"kind": kid, "id": id, "base": base, "mult": mult, "total": total, "bounty": bounty, "rows": rows, "dead": dead, "drop": drop, "raid": raid, "name": name});
-        self.fx.push(json!({"exit": id, "end": end, "room": a.room, "position": a.route[a.pos], "record": record, "total": total, "kind": kid, "rows": rows, "base": base, "mult": mult, "dead": dead, "bounty": bounty, "drop": drop, "raid": raid, "name": name}));
+        self.fx.push(json!({"exit": id, "end": end, "room": a.room, "position": a.route[a.pos], "record": record, "total": total, "kind": kid, "rows": rows, "base": base, "mult": mult, "end_x": end_x, "dead": dead, "bounty": bounty, "drop": drop, "raid": raid, "name": name}));
         self.note("walk", ev);
         if let Some(d) = drop {
             self.gain(Card { id: d, lv: 1 });
@@ -4233,17 +4314,18 @@ impl Game {
                 self.advs[i].room = r;
                 if let Some(r) = r {
                     self.advs[i].steps += 1;
-                    if self.advs[i].back && !self.advs[i].home {
-                        // 逃回一间房，恐惧消一层；消完就壮着胆子掉头，接着往前走。
+                    // 吓坏的人一路逃出地城，不再掉头（改版甲）。
+                    // 讨伐队员胆子大：第一次被吓只退一间房，再往前走；第二次才逃。
+                    if self.advs[i].back
+                        && !self.advs[i].home
+                        && self.advs[i].raid
+                        && !self.advs[i].shaken
+                    {
                         let f = c.t_flee;
                         let a = &mut self.advs[i];
-                        if let Some(s) = a.st.iter_mut().find(|s| s.0 == f) {
-                            s.1 -= 1;
-                        }
-                        a.st.retain(|s| s.1 > 0);
-                        if !a.st.iter().any(|s| s.0 == f) {
-                            a.back = false;
-                        }
+                        a.st.retain(|s| s.0 != f);
+                        a.back = false;
+                        a.shaken = true;
                     }
                     self.enter(i, r);
                     let a = &self.advs[i];
@@ -4357,6 +4439,11 @@ impl Game {
             self.tier_win = self.tier_win.saturating_sub(1);
         }
         self.climb();
+        // 改版甲：第 boss_gift_day 天夜里保底送一次首领三选一。
+        if c.boss_gift_day > 0 && self.day == c.boss_gift_day {
+            self.boss_due += 1;
+            self.open_bosses();
+        }
         self.note(
             "night",
             json!({"day": self.day, "earned": self.rates.last(), "estimate": self.dawn_estimate}),
@@ -4415,11 +4502,11 @@ impl Game {
         d > 0 && d % content().town.raid_every == 0
     }
 
-    /// 第 d 天的讨伐小队：(几个人, 几个克制者)。每 3 天多一人；大讨伐再多一人、多一个克制者。
+    /// 第 d 天的讨伐小队：(几个人, 几个克制者)。每 party_every 天多一人；大讨伐再多一人、多一个克制者。
     pub fn raid_strength(d: u32, _w: u32) -> (usize, usize) {
         let t = &content().town;
         let big = usize::from(Self::big_raid(d));
-        let n = (t.party.0 + (d as usize).saturating_sub(1) / 3 + big).min(t.party.1);
+        let n = (t.party.0 + (d as usize).saturating_sub(1) / t.party_every + big).min(t.party.1);
         let k = if d < t.counter_from {
             0
         } else {
@@ -5839,7 +5926,7 @@ fn render_view(g: &Game, since_beat: Option<u64>) -> Value {
         "adj": (0..g.rooms.len()).flat_map(|a| c.near(a).into_iter().filter(move |&b| b > a).map(move |b| (a, b))).filter(|&(a, b)| g.usable(a) && g.usable(b)).collect::<Vec<_>>(),
         "packs": (0..c.packs.len()).map(|p| json!({"id": c.packs[p].id, "price": g.pack_price(p), "rank": g.rank.get(p).copied().unwrap_or(0), "rank_cost": g.rank_cost(p), "open": g.pack_open(p), "attrs": tl(c.packs[p].attrs), "cards": g.card_pool(p).iter().map(|x| x.0.clone()).collect::<Vec<_>>()})).collect::<Vec<_>>(),
         "catalog": catalog,
-        "repeat_base_limit": c.repeat_base_limit, "grace_days": c.town.grace_days, "boss_cap": g.boss_cap(), "boss_used": g.boss_used(None), "boss_due": g.boss_due, "boss_pool": g.boss_pool().iter().map(|&d| c.bosses[d].id.clone()).collect::<Vec<_>>(),
+        "repeat_base_limit": c.repeat_base_limit, "grave_at": c.grave_at, "end_x": [c.end_x.0, c.end_x.1, c.end_x.2], "grace_days": c.town.grace_days, "boss_cap": g.boss_cap(), "boss_used": g.boss_used(None), "boss_due": g.boss_due, "boss_pool": g.boss_pool().iter().map(|&d| c.bosses[d].id.clone()).collect::<Vec<_>>(),
         "flat": g.flat_count(), "flat_need": c.flat, "need_seen": next.as_ref().is_none_or(|n| g.seen.contains(n)),
         "beats": g.beats, "magic": g.magic, "earned": g.earned, "best": g.best, "walks": g.walks,
         "rooms": rooms, "advs": advs,
@@ -6326,13 +6413,23 @@ mod monster_tests {
         let id = g.offer[0].id.clone();
         g.pick(0).unwrap();
         assert!(g.hand.iter().any(|x| x.id == id));
-        // 首局（杂项 + 财刃）：影魔、蝎尾狮、二重身、魅魔。
+        // 首局（杂项 + 财刃 + 烈火 + 水毒，改版甲）：影魔、蝎尾狮、火蜥蜴、鼠王、二重身、魅魔。
         let pool: Vec<&str> = g
             .boss_pool()
             .iter()
             .map(|&d| content().bosses[d].id.as_str())
             .collect();
-        assert_eq!(pool, vec!["shade", "manticore", "doppel", "succubus"]);
+        assert_eq!(
+            pool,
+            vec![
+                "shade",
+                "manticore",
+                "salamander",
+                "ratking",
+                "doppel",
+                "succubus"
+            ]
+        );
     }
 
     #[test]
@@ -6559,7 +6656,9 @@ mod monster_tests {
         let c = content();
         let (mut g, e) = setup(&["pool", "brazier"]);
         g.recover();
-        assert_eq!(g.room_mask(e) & 1 << c.tag("fire"), 0);
+        // 改版甲：同房的水和火都在，不再悄悄抵消。
+        assert_ne!(g.room_mask(e) & 1 << c.tag("fire"), 0);
+        assert_ne!(g.room_mask(e) & 1 << c.tag("water"), 0);
         g.rooms[e].boss = Some(BossAt {
             def: boss("salamander"),
             lv: 1,
