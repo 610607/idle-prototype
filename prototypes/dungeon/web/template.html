@@ -252,6 +252,9 @@ html,body { height:100%; overflow:hidden; user-select:none; -webkit-user-select:
 #fc .fc-walk { display:flex; justify-content:space-between; gap:8px; }
 #fc .fc-walk b { white-space:nowrap; font-variant-numeric:tabular-nums; }
 #fc .fc-hits { margin-top:4px; } #fc .fc-hits span { display:inline-block; margin-right:6px; }
+#fc .raid-clue { margin:4px 8px; font-size:12px; line-height:1.5; }
+#fc .raid-clue summary { padding:4px 0; color:var(--gold); cursor:pointer; }
+#fc .raid-clue p { margin:0 0 6px; }
 #fc .sec { padding:6px 8px 2px; color:var(--dim); font-size:11px; }
 #fc .sq { padding:6px 8px 4px; border-top:2px solid var(--line); background:#1f1913; cursor:default; }
 #fc summary.sq { display:block; cursor:pointer; }
@@ -940,6 +943,28 @@ function bindForecastRoutes(el, previousKey) {
     };
   });
 }
+// 用这次预演的来客与反应给一条观察线索。是否守住始终取引擎结果。
+function raidClue(F, open) {
+  const raid = F.raid;
+  if (!raid || raid.friendly || raid.held !== false) return "";
+  const visitor = F.list.find(e => e.raid && e.i === raid.by);
+  if (!visitor) return "";
+  const who = advName(visitor) || KN(visitor.kind);
+  const fired = firedSet(visitor);
+  const teammates = F.list.filter(e => e.raid && e.i !== visitor.i && visitor.squad != null && e.squad === visitor.squad);
+  let clue;
+  if (visitor.fear) {
+    clue = ui(fired.has("fear") ? "clue_fear_met" : "clue_fear_missed", { who });
+  } else if (teammates.some(e => e.end === "fled")) {
+    clue = ui("clue_fled", { who });
+  } else if (teammates.some(e => e.end === "dead")) {
+    clue = ui("clue_fallen", { who });
+  } else {
+    const trait = (visitor.traits || []).find(t => fired.has(t));
+    clue = trait ? ui("clue_trait", { who, trait: TG(trait) }) : ui("clue_route", { who });
+  }
+  return `<details class="raid-clue"${open ? " open" : ""}><summary>${ui("clue_title")}</summary><p>${clue}</p></details>`;
+}
 function fcList() {
   const el = $("fc"), F = V && V.forecast;
   const on = !!(F && NIGHT() && F.night !== false && !V.over);
@@ -948,19 +973,20 @@ function fcList() {
   if (!on) { delete tomorrowTab.dataset.incomeDrop; fcHover = null; fcList.source = null; return; }
   if (fcList.source === F) return;
   const previousKey = fcHover && fcList.source?.day === F.day ? forecastRouteKey(fcHover) : null;
+  const keepClueOpen = fcList.source?.day === F.day && el.querySelector(".raid-clue")?.open === true;
   fcList.source = F;
   const last = lastNightReceipt(F);
   if (last && last.earned > F.earned) {
     tomorrowTab.dataset.incomeDrop = ui("fc_tab_drop", { n: nf(last.earned - F.earned) });
   } else delete tomorrowTab.dataset.incomeDrop;
-  const comparison = nightComparison(F, last);
+  const notes = raidClue(F, keepClueOpen) + nightComparison(F, last);
   const sigOf = e => JSON.stringify([e.path, e.total, e.end, e.changed, e.fired]);
   if (F.day !== fcPrev.day) fcPrev = { day: F.day };
   else { const t = performance.now(); F.list.forEach(e => { const k = sigOf(e); if (fcPrev[e.i] !== undefined && fcPrev[e.i] !== k) fcFlash[e.i] = t; }); }
   F.list.forEach(e => fcPrev[e.i] = sigOf(e));
   fcRows = [];
   if (F.squads && F.squads.length) {
-    fcSquads(el, F, comparison);
+    fcSquads(el, F, notes);
     bindForecastRoutes(el, previousKey);
     return;
   }
@@ -972,7 +998,7 @@ function fcList() {
     else groups.push(Object.assign({}, e, { n: 1, last: e.at, ids: [e.i], lo: e.total, hi: e.total, sum: e.total }));
   }
   let h = `<div class="fh"><b>${ui("fc_title")}</b><span class="e">${ui("fc_earn", { n: nf(F.earned) })}</span><div class="d">${ui("fc_n", { n: F.list.length })} · ${ui("fc_hover")}</div>${F.raid ? `<div style="font-weight:700;color:${F.raid.held ? "#8fd07a" : "#e06a5a"}">${ui(F.raid.held ? "fc_raid_ok" : "fc_raid_bad", { room: RN(F.raid.target) })}</div>` : ""}</div>`;
-  h += comparison;
+  h += notes;
   if (!F.list.length) h += `<div class="sec">${ui("fc_none")}</div>`;
   for (const g of groups) { fcRows.push(g); h += fcItem(g, g.n); }
   if (F.called.length) { h += `<div class="sec">${ui("fc_hand")}</div>`; for (const c of F.called) { fcRows.push(c); h += fcItem(c, 1, " hand"); } }
@@ -981,15 +1007,15 @@ function fcList() {
 }
 // 小队制：按队分组，一队一块（队名=领头的名字、目标、预计收成），摆放后变了的队标出差值。
 let sqPrev = {}, sqDelta = {};
-function fcSquads(el, F, comparison) {
+function fcSquads(el, F, notes) {
   const byI = {}; for (const e of F.list) byI[e.i] = e;
   if (sqPrev.day !== F.day) sqPrev = { day: F.day }; else { const t = performance.now(); for (const q of F.squads) { const o = sqPrev[q.i]; if (o !== undefined && o !== q.total) sqDelta[q.i] = { d: q.total - o, t }; } }
   for (const q of F.squads) sqPrev[q.i] = q.total;
-  const expanded = el.dataset.squadDay === String(F.day) ? new Set([...el.querySelectorAll("details[open]")].map(d => d.dataset.squad)) : new Set();
+  const expanded = el.dataset.squadDay === String(F.day) ? new Set([...el.querySelectorAll("details[data-squad][open]")].map(d => d.dataset.squad)) : new Set();
   el.dataset.squadDay = F.day;
   const RD = F.raid, nPeople = F.list.length, nq = F.squads.length;
   let h = `<div class="fh"><b>${ui("fc_title")}</b><span class="e">${ui("fc_earn", { n: nf(F.earned) })}</span><div class="d">${ui("sq_n", { q: nq, n: nPeople })} · ${ui("fc_hover")}</div>${RD ? `<div style="font-weight:700;color:${RD.held ? "#8fd07a" : "#e06a5a"}">${RD.friendly ? ui("wave_friendly") : RD.held ? ui("fc_raid_ok") : ui(RD.counted ? "fc_fail_counted" : "fc_fail_free")}</div>` : ""}</div>`;
-  h += comparison;
+  h += notes;
   for (const q of F.squads) {
     const ms = F.list.filter(e => e.squad === q.i); if (!ms.length) continue; const lead = ms[0];
     const name = q.raid ? ui("sq_raid") : ui("sq_name", { name: advName(lead) || KN(lead.kind) });

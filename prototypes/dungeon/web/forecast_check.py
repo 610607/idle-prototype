@@ -1,4 +1,4 @@
-"""用 Chromium 验证城主搬家后的路线和悬停整队后的开天绘制。先编译 dist/index.html。"""
+"""用 Chromium 验证失守线索、城主搬家后的路线和开天绘制。先编译 dist/index.html。"""
 import argparse
 import shutil
 from pathlib import Path
@@ -20,6 +20,8 @@ def check(browser, html):
     page.route(url, lambda route: route.fulfill(body=html, content_type="text/html; charset=utf-8"))
     page.goto(url)
     page.wait_for_function("window.__V && __V()")
+    clue = page.locator("#fc details.raid-clue")
+    assert page.evaluate("__V().forecast.raid.friendly") and clue.count() == 0
     page.evaluate("""() => {
         function act(o) { if (!__act(o)) throw Error(o.op); }
         act({op:'new',seed:7});
@@ -30,6 +32,12 @@ def check(browser, html):
             throw Error('expected the night before a hostile raid');
         act({op:'lord',room:__V().rooms.findIndex(r=>r.no===2)});
     }""")
+    raid = page.evaluate("__V().forecast.raid")
+    assert raid["held"] is False and raid["by"] is not None
+    summary = clue.locator("summary")
+    assert summary.inner_text() == "观察线索" and not clue.evaluate("node => node.open")
+    summary.click()
+    assert clue.locator("p").is_visible() and clue.locator("p").inner_text().strip()
     party = page.locator("#fc details").filter(has=page.locator("summary.raid"))
     party.locator("summary").click()
     party.locator(".fi").first.hover()
@@ -40,6 +48,8 @@ def check(browser, html):
         const expected=__V().forecast.list.find(e=>e.raid).path;
         return {before,shown:readRoute(),expected,room,target:__V().forecast.raid.target};
     }""")
+    assert page.evaluate("__V().forecast.raid.held") is False
+    assert clue.evaluate("node => node.open") and clue.locator("p").is_visible()
     assert moved["room"] == moved["target"]
     assert moved["before"] != moved["expected"] and moved["shown"] == moved["expected"], moved
 
@@ -62,6 +72,7 @@ def check(browser, html):
         g.drawImage(document.querySelector('#cv'),0,0,48,32);
         return new Set(new Uint32Array(g.getImageData(0,0,48,32).data.buffer)).size>8;
     }""")
+    assert not clue.is_visible()
     assert not errors, errors
     page.close()
 
@@ -75,6 +86,6 @@ if __name__ == "__main__":
         browser = playwright.chromium.launch(executable_path=args.chromium)
         try:
             check(browser, args.html.read_text(encoding="utf-8"))
-            print("搬家后的路线、讨伐队悬停和开天绘制均通过")
+            print("失守线索、搬家后的路线、讨伐队悬停和开天绘制均通过")
         finally:
             browser.close()
