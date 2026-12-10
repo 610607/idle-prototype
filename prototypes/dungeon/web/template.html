@@ -561,6 +561,12 @@ body.panning, body.panning #cv { cursor:grabbing; }
 }
 #daily-ledger { width:min(510px,calc(100% - 16px)); max-height:min(82vh,660px); max-height:min(82dvh,660px); margin:auto; padding:0; border:2px solid #8f7852; background:#221d19; color:var(--ink); box-shadow:4px 6px 0 #110e0c; }
 #daily-ledger[open] { display:flex; flex-direction:column; }
+#savebox { width:min(560px,calc(100% - 16px)); margin:auto; padding:0; border:2px solid #8f7852; background:#221d19; color:var(--ink); box-shadow:4px 6px 0 #110e0c; }
+#savebox::backdrop { background:#0a0806e6; }
+#savebox-b { padding:10px 14px 14px; display:flex; flex-direction:column; gap:8px; }
+#savebox-b p { margin:0; font-size:13px; color:#cbbd9f; }
+#savebox-ta { width:100%; box-sizing:border-box; height:min(40vh,260px); resize:vertical; background:#15110e; color:var(--ink); border:1px solid #5d4e38; font:11px/1.35 ui-monospace,monospace; }
+#savebox .acts { display:flex; flex-wrap:wrap; gap:6px; }
 #daily-ledger::backdrop { background:#0a0806e6; }
 .ledger-heading, .ledger-summary, .ledger-walk summary { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .ledger-heading { flex:none; padding:10px 12px; border-bottom:1px solid #67563d; }
@@ -766,6 +772,7 @@ body.panning, body.panning #cv { cursor:grabbing; }
 <canvas id="fxc"></canvas>
 <div id="tmv"><div class="tmc"><div class="tmh"></div><div class="tmb"></div></div></div>
 <div id="sub"><div class="box"><div class="subh"><div id="tabs"><button data-t="codex"></button><button data-t="gate"></button><button data-t="log"></button></div><span class="dim" id="subp"></span><button class="x" id="subx"></button></div><div id="pane"></div></div></div>
+<dialog id="savebox"><div class="ledger-heading"><h2 id="savebox-t"></h2><button type="button" id="savebox-x"></button></div><div id="savebox-b"><p id="savebox-h"></p><textarea id="savebox-ta" spellcheck="false"></textarea><div class="acts"><button id="savebox-copy"></button><button id="savebox-dl"></button><button id="savebox-file"></button><button id="savebox-go"></button><input type="file" id="savebox-in" accept=".json,application/json,text/plain" hidden></div></div></dialog>
 <dialog id="daily-ledger" aria-labelledby="ledger-title"><div class="ledger-heading"><h2 id="ledger-title"></h2><button type="button" id="ledger-back"></button></div><div id="ledger-body"></div></dialog>
 <div id="narrow"></div>
 <div id="over"></div>
@@ -790,6 +797,7 @@ const L = __LOCALE__;
 // 只有不兼容的存档格式才换版本。读不进的槽原样留下，新局另存。
 let SAVE_KEY = "dicheng-save-v2";
 const META_KEY = "dicheng-meta-v1";
+const BUILD = "__BUILD__", COMMIT = "__COMMIT__";
 // 沙盒里 localStorage 可能整个不能用，一律走这两个。
 const LS = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del: k => { try { localStorage.removeItem(k); } catch (e) {} } };
 const loadMeta = () => { try { return JSON.parse(localStorage.getItem(META_KEY)) || null; } catch (e) { return null; } };
@@ -1181,6 +1189,56 @@ function save() {
     localStorage.setItem(SAVE_KEY, raw);
   } catch (e) {}
 }
+// 存档导出导入（设计者 12-10：导出给 Claude 分析）。引擎存档里有 u64，原串整段放进 save 字段，不再转数字。
+function exportSave() {
+  save();
+  const UIK = ["-seen", "-packs", "-order", "-sort", "-sorted", "-speed"];
+  const ui_ = {}; for (const k of UIK) { const v = LS.get(SAVE_KEY + k); if (v !== null) ui_[k] = v; }
+  return JSON.stringify({ game: "dicheng", build: BUILD, commit: COMMIT, at: new Date().toISOString(), day: V.day.no, phase: V.day.phase,
+    save: LS.get(SAVE_KEY), meta: LS.get(META_KEY), coach: LS.get("dicheng-coach"), ui: ui_ }, null, 1);
+}
+function importSave(text) {
+  let o; try { o = JSON.parse(text); } catch (e) { return ui("save_bad"); }
+  const raw = o && o.game === "dicheng" ? o.save : (o && o.rooms ? text : null);
+  if (typeof raw !== "string") return ui("save_bad");
+  const r = call({ op: "load", state: raw });
+  if (!r.ok) return ui("save_old");
+  LS.set(SAVE_KEY, raw);
+  if (o.meta) LS.set(META_KEY, o.meta);
+  if (o.coach != null) LS.set("dicheng-coach", o.coach);
+  for (const [k, v] of Object.entries(o.ui || {})) LS.set(SAVE_KEY + k, v);
+  location.reload();
+  return null;
+}
+function saveBox(out) {
+  const d = $("savebox"), ta = $("savebox-ta");
+  $("savebox-t").textContent = ui(out ? "save_export" : "save_import");
+  $("savebox-h").textContent = ui(out ? "save_export_h" : "save_import_h");
+  $("savebox-x").textContent = ui("back");
+  ta.value = out ? exportSave() : ""; ta.readOnly = out;
+  const name = () => "dicheng-day" + V.day.no + "-" + BUILD + ".json";
+  for (const [id, show] of [["savebox-copy", out], ["savebox-dl", out], ["savebox-file", !out], ["savebox-go", !out]]) $(id).hidden = !show;
+  $("savebox-copy").textContent = ui("save_copy"); $("savebox-dl").textContent = ui("save_dl");
+  $("savebox-file").textContent = ui("save_file"); $("savebox-go").textContent = ui("save_go");
+  $("savebox-copy").onclick = async () => {
+    ta.focus(); ta.select();
+    try { await navigator.clipboard.writeText(ta.value); toast(ui("save_copied")); }
+    catch (e) { try { document.execCommand("copy"); toast(ui("save_copied")); } catch (_) { toast(ui("save_copy_self")); } }
+  };
+  $("savebox-dl").onclick = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([ta.value], { type: "application/json" }));
+    a.download = name(); document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
+  $("savebox-file").onclick = () => $("savebox-in").click();
+  $("savebox-in").onchange = async e => { const f = e.target.files[0]; if (f) ta.value = await f.text(); e.target.value = ""; };
+  $("savebox-go").onclick = () => { const err = importSave(ta.value.trim()); if (err) toast(err); };
+  $("savebox-x").onclick = () => d.close();
+  if (!d.open) d.showModal();
+  if (out) { ta.focus(); ta.select(); }
+}
+window.__export = exportSave; window.__import = importSave;
 function restorePlacementCue(raw) {
   placementCue = null;
   if (!raw.includes('"placementCue":') || V.over) return;
@@ -3322,10 +3380,12 @@ function pane() {
       else if (l.key === "hush") s = ui("log_hush", { room: ui("room_no", { n: a.room }), tag: TH(a.attr) });
       else return "";
       return `<div class="log"><span>${s}</span><span class="t">${AT(l.at)}</span></div>`;
-    }).join("") + `<div class="item"><div class="sub">${ui("debug")}</div><div class="acts"><button id="rst">${ui("reset")}</button><button id="shk">${ui(shakeOn ? "shake_on" : "shake_off")}</button><button id="snd">${ui(sndOn ? "sound_on" : "sound_off")}</button><button id="crst">${ui("c_again")}</button></div></div>`;
+    }).join("") + `<div class="item"><div class="sub">${ui("debug")}</div><div class="acts"><button id="rst">${ui("reset")}</button><button id="sexp">${ui("save_export")}</button><button id="simp">${ui("save_import")}</button><button id="shk">${ui(shakeOn ? "shake_on" : "shake_off")}</button><button id="snd">${ui(sndOn ? "sound_on" : "sound_off")}</button><button id="crst">${ui("c_again")}</button></div></div>`;
     $("crst").onclick = () => { coachI = 0; coachShown = {}; coach.revealed = null; LS.set("dicheng-coach", 0); closeSub(); };
     $("shk").onclick = () => { shakeOn = !shakeOn; LS.set("dicheng-shake", shakeOn ? "1" : "0"); $("shk").textContent = ui(shakeOn ? "shake_on" : "shake_off"); };
     $("snd").onclick = toggleSound;
+    $("sexp").onclick = () => saveBox(true);
+    $("simp").onclick = () => saveBox(false);
     $("rst").onclick = () => { if (!pane.arm) { pane.arm = true; toast(ui("reset_ask")); setTimeout(() => pane.arm = false, 3000); return; } pane.arm = false; LS.del(SAVE_KEY + "-seen"); LS.del(SAVE_KEY + "-packs"); LS.del(SAVE_KEY + "-order"); LS.del(SAVE_KEY + "-sorted"); sortedOrder = null; seenCards = new Set(); seenPacks = new Set(); handOrder = []; show = null; queued = null; showTok++; placementCue = null; $("layout-result").textContent = ""; V = call({ op: "new", seed: Date.now() % 100000, meta: loadMeta() }).r; resetMapView(); lastWalk = null; selKey = null; prevw = null; save(); fit(); refresh(); barStatic(null); };
   }
 }

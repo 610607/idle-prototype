@@ -3,6 +3,9 @@ from item_sheet import load_sheet, SHEET
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FOLK = os.path.join(ROOT, 'web/folk')
 REPO = os.path.abspath(os.path.join(ROOT, '../..'))
+import subprocess
+try: COMMIT = subprocess.run(['git', 'rev-parse', '--short=8', 'HEAD'], cwd=ROOT, capture_output=True, text=True).stdout.strip() or 'unknown'
+except Exception: COMMIT = 'unknown'
 tpl = open(os.path.join(ROOT, 'web/template.html'), encoding='utf-8').read()
 wasm = base64.b64encode(open(os.path.join(ROOT, 'target/wasm32-unknown-unknown/release/dicheng.wasm'), 'rb').read()).decode()
 d = lambda p: 'data:image/png;base64,' + base64.b64encode(open(p, 'rb').read()).decode()
@@ -39,7 +42,7 @@ skin_css = ''.join('--skin-' + name + ':url(' + d(os.path.join(REPO, path)) + ')
 fa = {f['id']: f['tags'] for f in content['furniture']}
 import hashlib
 terms = {'implies': content['implies'], 'beats': content['beats'], 'kinds': {k['id']: k['tags'] for k in content['kinds']}, 'cards': {**{r['id']: r['tags'] for r in content['room_types']}, **{r['id']: r['tags'] for r in content['passes']}, **{b['id']: b['tags'] for b in content.get('bosses', [])}}, 'bosses': {b['id']: {k: b.get(k) for k in ('hp', 'range', 'change', 'cost')} for b in content.get('bosses', [])}, 'rows': [{k: r.get(k) for k in ('id', 'who', 'room', 'other', 'at')} for r in content['rows']], 'skills': content.get('traits', {}).get('skills', {}).get('list', {}), 'mobs': {f['id']: {'hp': f['hp'], 'revive': f.get('revive')} for f in content['furniture'] if f.get('hp')}}
-out = tpl.replace('__ITEM_ART__', json.dumps(item_art)).replace('__ITEM_GRID__', json.dumps({k: sheet[k] for k in ('cols', 'rows', 'cell')})).replace('__SKINS__', skin_css).replace('__BUILD__', hashlib.sha1(wasm.encode()).hexdigest()[:8]).replace('__FURN_ATTRS__', json.dumps(fa)).replace('__TERMS__', json.dumps(terms)).replace('__WASM__', wasm).replace('__SPRITES__', json.dumps(sprites)).replace('__ATLAS__', json.dumps(atlas)).replace('__LOCALE__', json.dumps(loc, ensure_ascii=False))
+out = tpl.replace('__ITEM_ART__', json.dumps(item_art)).replace('__ITEM_GRID__', json.dumps({k: sheet[k] for k in ('cols', 'rows', 'cell')})).replace('__SKINS__', skin_css).replace('__BUILD__', hashlib.sha1(wasm.encode()).hexdigest()[:8]).replace('__COMMIT__', COMMIT).replace('__FURN_ATTRS__', json.dumps(fa)).replace('__TERMS__', json.dumps(terms)).replace('__WASM__', wasm).replace('__SPRITES__', json.dumps(sprites)).replace('__ATLAS__', json.dumps(atlas)).replace('__LOCALE__', json.dumps(loc, ensure_ascii=False))
 os.makedirs(os.path.join(ROOT, 'dist'), exist_ok=True)
 open(os.path.join(ROOT, 'dist/index.html'), 'w', encoding='utf-8').write(out)
 print(len(out))
