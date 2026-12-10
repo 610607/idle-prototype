@@ -233,7 +233,8 @@
     "goal_region": "去{name}刷，赏金更高",
     "goal_place_mob": "把新小怪放上空位",
     "goal_place_item": "把新道具放上空位",
-    "goal_place_boss": "把首领放上首领位"
+    "goal_place_boss": "把首领放上首领位",
+    "hint_place_touch": "点发光的空位放上去，也能按住卡拖过去"
   },
   "rar": [
     "普通",

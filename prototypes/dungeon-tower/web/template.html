@@ -122,11 +122,12 @@ button.sm { padding:2px 7px; font-size:11.5px; box-shadow:1px 1px 0 #000; }
 #tools .seg button.on { background:#453218; border-color:var(--gold); color:#fff1c8; }
 #grid { flex:1 1 auto; min-height:0; overflow-y:auto; padding:12px 10px 8px; display:grid; grid-template-columns:repeat(auto-fill, minmax(82px, 1fr)); gap:8px; align-content:start; }
 #grid.lord { display:block; }
-.card { display:flex; flex-direction:column; background:#27201a; border:2px solid var(--r0); box-shadow:3px 3px 0 #000; cursor:pointer; position:relative; touch-action:none; transition:transform .12s, box-shadow .14s; min-height:112px; }
+.card { display:flex; flex-direction:column; background:#27201a; border:2px solid var(--r0); box-shadow:3px 3px 0 #000; cursor:pointer; position:relative; touch-action:manipulation; transition:transform .12s, box-shadow .14s; min-height:112px; }
 .card.r1 { border-color:var(--r1); } .card.r2 { border-color:var(--r2); } .card.r3 { border-color:var(--r3); }
 .card:hover { transform:translateY(-3px); }
 .card.sel { transform:translateY(-5px); box-shadow:0 0 0 2px #ffe08a, 4px 6px 0 #000; background:#34291e; }
 .card.placed { background:#1f2a22; }
+.card.lift { transform:scale(1.06); box-shadow:0 0 0 2px #ffe08a, 5px 7px 0 #000; }
 .card.glow { animation:glow .9s ease-out; }
 @keyframes glow { 0% { box-shadow:0 0 0 3px #ffe08a, 0 0 18px #ffd36a; } }
 .card .ct { display:flex; align-items:baseline; justify-content:space-between; gap:2px; padding:3px 5px 0; }
@@ -995,7 +996,7 @@ __ENGINE__
       const kArr = f => s.kind === "boss" ? (f.boss ? [] : [null]) : (s.kind === "item" ? f.items : f.mobs);
       const here = S().floors[Math.max(0, curFi())], other = S().floors.findIndex(f => kArr(f).includes(null));
       const goBtn = here && !kArr(here).includes(null) && other >= 0 ? ` <button class="sm gold" data-golayer="${other + 1}">${t("go_empty", { n: S().floors[other].depth })}</button>` : "";
-      hint.innerHTML = goBtn + (full ? t("hint_full2") + (sc0 != null ? ` <button class="sm gold" data-cost="${sc0}" data-hslot="${s.kind}">${t("buy_slot_here", { n: fl0.depth, c: nf(sc0) })}</button>` : "") : t("hint_place")) + `<button class="sm" data-cancel="1">${t("cancel")}</button>`; hint.classList.add("on"); if (activeLayer === 0) setLayer(1); }
+      hint.innerHTML = goBtn + (full ? t("hint_full2") + (sc0 != null ? ` <button class="sm gold" data-cost="${sc0}" data-hslot="${s.kind}">${t("buy_slot_here", { n: fl0.depth, c: nf(sc0) })}</button>` : "") : t(drawerMQ.matches ? "hint_place_touch" : "hint_place")) + `<button class="sm" data-cancel="1">${t("cancel")}</button>`; hint.classList.add("on"); if (activeLayer === 0) setLayer(1); }
     else hint.classList.remove("on");
     renderFloors();
   }
@@ -1170,13 +1171,20 @@ __ENGINE__
   let drag = null, noClick = false;
   $("grid").addEventListener("pointerdown", e => {
     const c = e.target.closest(".card"); if (!c || e.button) return;
-    drag = { kind: c.dataset.k, uid: +c.dataset.uid, x0: e.clientX, y0: e.clientY, pid: e.pointerId, moved: false, html: c.outerHTML };
+    const touch = e.pointerType !== "mouse";
+    drag = { kind: c.dataset.k, uid: +c.dataset.uid, x0: e.clientX, y0: e.clientY, pid: e.pointerId, moved: false, html: c.outerHTML, touch, armed: !touch, card: c };
+    // 手指：按住 0.3 秒才拿起卡，先动了就是滑列表
+    if (touch) drag.timer = setTimeout(() => { if (drag && !drag.moved) { drag.armed = true; c.classList.add("lift"); } }, 300);
   });
+  // 拿起卡以后不让列表跟着滑
+  $("grid").addEventListener("touchmove", e => { if (drag && drag.armed) e.preventDefault(); }, { passive: false });
+  addEventListener("pointercancel", e => { if (drag && e.pointerId === drag.pid) { clearTimeout(drag.timer); drag.card.classList.remove("lift"); if (drag.g) drag.g.remove(); drag = null; } });
   addEventListener("pointermove", e => {
     if (!drag || e.pointerId !== drag.pid) return;
     if (!drag.moved) {
       if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 8) return;
-      if (drawerMQ.matches && Math.abs(e.clientX - drag.x0) > Math.abs(e.clientY - drag.y0)) { drag = null; return; }
+      if (!drag.armed) { clearTimeout(drag.timer); drag = null; return; }
+      drag.card.classList.remove("lift");
       drag.moved = true;
       const g = document.createElement("div"); g.id = "ghost"; g.innerHTML = drag.html + `<div class="gt"></div>`; document.body.appendChild(g); drag.g = g;
       if (activeLayer === 0) setLayer(1);
@@ -1188,7 +1196,7 @@ __ENGINE__
   });
   addEventListener("pointerup", e => {
     if (!drag || e.pointerId !== drag.pid) return;
-    const d = drag; drag = null;
+    const d = drag; drag = null; clearTimeout(d.timer); d.card.classList.remove("lift");
     if (!d.moved) return;
     d.g.remove(); noClick = true; setTimeout(() => noClick = false, 60);
     const h = hitMap(e.clientX, e.clientY);
