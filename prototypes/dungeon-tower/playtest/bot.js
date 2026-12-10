@@ -1,45 +1,58 @@
-const TE=require(require('path').join(__dirname,'../web/engine.js'));
-const DATA=JSON.parse(require('fs').readFileSync(require('path').join(__dirname,'../content/tower.json'),'utf8'));
-function run(mode,mins,seed){
- const G=TE.createGame(DATA,null,{seed});const S=()=>G.state;let acts=0;const raids=[];const log=[];let castsMin=[];
- const dt=0.1;let lastCasts=0;
- for(let t=0;t<mins*60;t+=dt){
-  const s=S();
-  if(s.offer){ const wantNew=s.offer.kind==='trap'&&s.floors.some(f=>f.slots.includes(null))&&s.traps.every(c=>G.trapPlace(c.uid)); const i=wantNew? s.offer.picks.findIndex(p=>!p.ownedUid) : s.offer.picks.findIndex(p=>p.ownedUid); const r=G.pick(i>=0?i:0); if(!r.ok) G.pick(-1); acts++; }
-  if(s.bossOffer){ G.pickBoss(s.bossOffer.bosses[0], s.bossOffer.terrains[0]); acts++; }
-  if(mode==='active' && s.hand.length){
-    for(let hi=0;hi<s.hand.length;hi++){ const c=G.findSpell(s.hand[hi]); const d=G.SPELLS[c.id]; if(d.cost>s.mana) continue;
-      const econ = d.tag==='gold' || c.id==='echo';
-      const free=s.floors.map((f,i)=>i).filter(i=>!s.floors[i].spell);
-      if(!free.length) break;
-      const fi = econ? free[0] : free[free.length-1];
-      G.cast(hi,fi); acts++; break; }
+// 第二版机器人：贪心玩法，按分钟打出收入、层数、地区、卡包。
+// node playtest/bot.js [分钟=30] [种子=7] [idle]   idle = 每 5 分钟才操作一次
+const fs = require("fs"), path = require("path");
+const DATA = JSON.parse(fs.readFileSync(path.join(__dirname, "../content/tower.json"), "utf8"));
+const { createGame } = require("../web/engine.js");
+const MIN = +(process.argv[2] || 30), SEED = +(process.argv[3] || 7), IDLE = process.argv[4] === "idle";
+const g = createGame(DATA, null, { seed: SEED });
+const S = () => g.state;
+const itemPower = it => g.itemSc(it) * (1 + it.affixes.length * 0.4);
+function act() {
+  while (S().packs.length) g.openPack();
+  // 地区：开了新地区且能打就换（看最近有没有被逃）
+  const last = S().open[S().open.length - 1];
+  if (last !== S().region && !S().raid && S().partiesLost * 1 < S().partiesStopped * 0.15) g.setRegion(last);
+  if (g.raidReady() && S().time > 120 && S().partiesStopped > 10 && S().partiesLost < S().partiesStopped * 0.1) g.startRaid();
+  // 摆放：首领、小怪、道具，最好的放深层
+  for (let fi = S().floors.length - 1; fi >= 0; fi--) {
+    const fl = S().floors[fi];
+    if (!fl.boss) { const b = S().bosses.filter(b => !g.placeOf("boss", b.uid)).sort((a, c) => c.lv - a.lv)[0]; if (b) g.install("boss", b.uid, fi); }
+    for (let si = 0; si < fl.mobs.length; si++) if (!fl.mobs[si]) { const m = S().mobs.filter(m => !g.placeOf("mob", m.uid)).sort((a, c) => g.mobMax(c).hp * g.mobMax(c).atk - g.mobMax(a).hp * g.mobMax(a).atk)[0]; if (m) g.install("mob", m.uid, fi, si); }
+    for (let si = 0; si < fl.items.length; si++) {
+      const cur = fl.items[si] && g.findItem(fl.items[si]);
+      const best = S().items.filter(i => !g.placeOf("item", i.uid)).sort((a, c) => itemPower(c) - itemPower(a))[0];
+      if (best && (!cur || itemPower(best) > itemPower(cur) * 1.2)) g.install("item", best.uid, fi, si);
+    }
   }
-  if(Math.abs(t%1)<dt/2){
-    // install stored traps
-    for(const c of s.traps){ if(G.trapPlace(c.uid)) continue; const fi=s.floors.findIndex(f=>f.slots.includes(null)); if(fi<0)break; G.install(c.uid,fi); acts++; }
-    // buy: slot if no empty slot and stored traps exist, else packs, terrain
-    const opts=[];
-    const fiSlot=s.floors.findIndex(f=>f.slots.length<G.slotCap());
-    if(fiSlot>=0) opts.push([G.slotCost(),()=>G.buySlot(fiSlot)]);
-    const pks=DATA.trap_packs.filter(p=>p.unlock_tier<=s.tier); const pk=pks[(s.trapPacks)%pks.length]; opts.push([G.trapPackCost()*(s.floors.some(f=>f.slots.includes(null))?0.7:1.2),()=>G.openPack('trap',pk.id)]);
-    if(mode==='active') opts.push([G.spellPackCost()*1.6,()=>G.openPack('spell')]);
-    for(let fi=0;fi<s.floors.length;fi++){ const c=G.terrainCost(fi); if(c!==null) opts.push([c*1.5,()=>G.upgradeTerrain(fi)]); const b=G.bossCost(fi); if(b!==null) opts.push([b*1.3,()=>G.upgradeBoss(fi)]); }
-    for(const c of s.traps){ const pl=G.trapPlace(c.uid); if(!pl) continue; const tag=G.TRAPS[c.id].tag; const harmy=['blade','dark','fire'].includes(tag); const fromBottom=s.floors.length-1-pl.fi; opts.push([G.trapUpCost(c.uid)*(harmy?1+2*fromBottom:1),()=>G.upgradeTrap(c.uid)]); }
-    const ll=G.lordCost.lure(); if(ll!==null) opts.push([ll,()=>G.buyLord('lure')]);
-    opts.sort((a,b)=>a[0]-b[0]);
-    if(opts.length && s.magic>=opts[0][0]) { opts[0][1](); acts++; }
-    const la=G.lordCost.aura(); if(la!==null && s.magic>=la*3){G.buyLord('aura');}
-    if(mode==='active'){ const lm=G.lordCost.mana(); if(lm!==null&&s.magic>=lm*3) G.buyLord('mana'); }
-    if(!s.raid && !s.offer && !s.bossOffer && !s.done){ const e=G.estimateRaid(); const ok=mode==='active'? e.hand.stopped===e.hand.total : e.base.stopped===e.base.total; if(ok){G.startRaid();acts++;} }
+  for (const b of S().bosses) while (g.levelBoss(b.uid).ok);
+  for (const it of S().items.slice()) if (!g.placeOf("item", it.uid)) { if (g.mergeable(it.uid).length >= 2) g.merge(it.uid); }
+  const spare = S().items.filter(i => !g.placeOf("item", i.uid));
+  if (spare.length > 8) for (const it of spare.sort((a, c) => itemPower(a) - itemPower(c)).slice(0, spare.length - 8)) g.scrap(it.uid);
+  for (let i = 0; i < S().slots.length; i++) if (!S().slots[i]) { const s = S().skills.find(x => !S().slots.includes(x)); if (s) g.setSkill(i, s); }
+  // 花钱：挖层 > 技能槽 > 买位 > 升小怪 > 强化 > 复活
+  for (let guard = 0; guard < 200; guard++) {
+    const opts = [];
+    const dc = g.digCost(); if (dc != null) opts.push([dc * 0.6, () => g.dig()]);
+    const sc = g.skillSlotCost(); if (sc != null && S().skills.length > S().slots.length) opts.push([sc * 0.7, () => g.buySkillSlot()]);
+    S().floors.forEach((f, fi) => { const a = g.itemSlotCost(f); if (a != null) opts.push([a, () => g.buySlot(fi, "item")]); const b = g.mobSlotCost(f); if (b != null && S().mobs.length > S().floors.reduce((n, f) => n + f.mobs.length, 0) - 1) opts.push([b, () => g.buySlot(fi, "mob")]); });
+    for (const f of S().floors) for (const u of f.mobs) if (u) { const m = g.findMob(u); opts.push([g.mobLvCost(m), () => g.levelMob(u)]); }
+    for (const f of S().floors) for (const u of f.items) if (u) { const it = g.findItem(u), c = g.enhCost(it); if (c) opts.push([c * 1.3, () => g.enhance(u)]); }
+    const rc = g.reviveCost(); if (rc) opts.push([rc * 1.5, () => g.buyRevive()]);
+    opts.sort((a, b) => a[0] - b[0]);
+    const o = opts.find(o => o[0] <= S().magic * 1.0);
+    if (!o || !o[1]().ok) break;
   }
-  const was=!!s.raid; G.step(dt); const s2=S();
-  if(was && !s2.raid) raids.push(Math.round(t)+(s2.lastRaid?'L':'W')+s2.tier);
-  if(Math.abs(t%60)<dt/2){ log.push(`${Math.round(t/60)}m t${s2.tier} fl${s2.floors.length} ${G.magicPerSec().toFixed(1)}/s traps${s2.traps.length} casts/min${s2.casts-lastCasts}`); lastCasts=s2.casts; }
- }
- const s=S(); log.push("END magic "+Math.round(s.magic)+" floors "+s.floors.map(f=>f.terrain+f.terrainLv+(f.boss?"+"+f.boss.id+f.boss.lv:"")+"["+f.slots.map(u=>u?G.findTrap(u).id+G.findTrap(u).lv:"_").join(",")+"]").join(" ")+" trapPacks "+s.trapPacks+" spellPacks "+s.spellPacks+" slotNext "+G.slotCost()+" packNext "+G.trapPackCost()+" est "+JSON.stringify(G.estimateRaid().base.members.map(m=>[m.h,m.hMax,m.f,m.fMax])));
- return {mode,acts,raids,log,mag:Math.round(S().totalMagic)};
 }
-const mins=+process.argv[2]||12;
-for(const sd of [7,11,23])for(const m of ['active','idle']){const r=run(m,mins,sd);console.log(r.mode,'acts',r.acts,'total',r.mag,'raids',r.raids.join(' '));console.log(r.log.filter((_,i)=>i%2==1||i==r.log.length-1).join(' | '));}
-if(process.argv[3]){const G=TE.createGame(DATA,null,{seed:7});}
+const rows = [];
+let lastAct = -1e9, prevMagic = 0;
+for (let t = 0; t < MIN * 60 * 10; t++) {
+  g.step(0.1); g.drainFx();
+  if (!IDLE || S().time - lastAct >= 300) { if (t % 10 === 0) { act(); lastAct = S().time; } }
+  if (t % 600 === 599) {
+    const s = S();
+    rows.push({ min: Math.round(s.time / 60), mps: Math.round((s.totalMagic - prevMagic) / 60), total: s.totalMagic, floors: s.floors.length, region: s.region, open: s.open.length, packs: s.packsGot, stop: s.partiesStopped, lost: s.partiesLost, esc: s.escapes, mobLv: s.mobs.map(m => m.lv).join("/"), bosses: s.bosses.map(b => b.id + b.lv).join(","), items: s.floors.map(f => f.items.filter(Boolean).length).join("+"), skills: s.slots.join(",") });
+    prevMagic = s.totalMagic;
+  }
+}
+console.table(rows);
+if (process.env.SAVE_OUT) fs.writeFileSync(process.env.SAVE_OUT, g.exportSave());
