@@ -107,8 +107,8 @@ button.sm { padding:2px 7px; font-size:11.5px; box-shadow:1px 1px 0 #000; }
 .pack, #shelf > button { flex:none; white-space:nowrap; }
 .pack { flex:none; display:flex; align-items:center; gap:6px; padding:5px 9px 5px 6px; background:#2b2219; border:5px solid transparent; border-image:var(--skin-stone) 7 fill / 6px stretch; image-rendering:pixelated; font-size:12px; font-weight:800; color:#fff0cf; position:relative; cursor:pointer; box-shadow:none; }
 .pack.raid { color:#ffd0c0; }
-.pack.glow { animation:packglow 1.2s ease-in-out infinite; }
-@keyframes packglow { 50% { filter:brightness(1.35); } }
+.pack.glow::after { content:""; position:absolute; inset:-5px; border:2px solid #ffe08a; pointer-events:none; animation:packglow 1.2s ease-in-out infinite; }
+@keyframes packglow { 0%, 100% { opacity:.15; } 50% { opacity:.9; } }
 .shelf-empty { font-size:11.5px; color:var(--dim); }
 #shelf:has(.shelf-empty) { display:none; }
 .work-tabs { flex:none; display:flex; background:var(--deep); border-top:1px solid var(--line); border-bottom:2px solid var(--line); }
@@ -223,6 +223,8 @@ button.sm { padding:2px 7px; font-size:11.5px; box-shadow:1px 1px 0 #000; }
 .rl th, .rl td { border-bottom:1px solid #3f342a; padding:4px 6px; text-align:left; }
 .rl th { color:var(--gold); font-weight:800; }
 #fxc { position:fixed; inset:0; z-index:42; pointer-events:none; }
+#fxc.off { display:none; }
+#cv, #skillbar, #map-layers, #zk, #hint, #toast { will-change:transform; }
 
 /* 手机竖屏：地图满屏 + 底部抽屉（收起时露一排卡和讨伐条） */
 @media (max-aspect-ratio:1/1) {
@@ -295,7 +297,7 @@ button.sm { padding:2px 7px; font-size:11.5px; box-shadow:1px 1px 0 #000; }
     </div>
   </div>
 </div>
-<canvas id="fxc"></canvas>
+<canvas id="fxc" class="off"></canvas>
 <div id="sheet"></div>
 <div id="offer"></div>
 <div class="modal" id="modal"><div class="mbox" id="mbox"></div></div>
@@ -436,7 +438,19 @@ __ENGINE__
 
   // ---------- 小工具 ----------
   function toast(msg) { const el = $("toast"); el.textContent = msg; el.classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("on"), 2600); }
-  function bump(el, cls) { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+  const BUMP = {
+    pulse: [[{ transform: "scale(1)" }, { transform: "scale(1.08)", filter: "brightness(1.28)" }, { transform: "scale(1)" }], 240],
+    flash: [[{ background: "transparent" }, { background: "#4a2a1a" }, { background: "transparent" }], 500],
+    fire: [[{ borderColor: "#7a68b8" }, { borderColor: "#ffe08a", boxShadow: "0 0 14px #ffd36a" }, { borderColor: "#7a68b8" }], 350],
+  };
+  const lastBump = new WeakMap();
+  function bump(el, cls) {
+    if (!el || RM) return;
+    const now = performance.now(); if (now - (lastBump.get(el) || 0) < 160) return; lastBump.set(el, now);
+    const b = BUMP[cls];
+    if (b && el.animate) el.animate(b[0], { duration: b[1], easing: "ease-out" });
+    else { el.classList.remove(cls); requestAnimationFrame(() => el.classList.add(cls)); }
+  }
   function flashTab(w) { bump($("tabs").querySelector(`.tab[data-w="${w}"]`), "flash"); }
 
   // ---------- 抽屉（手机竖屏） ----------
@@ -501,7 +515,9 @@ __ENGINE__
   const layerMoving = () => layerDragging || layerTarget !== null;
   const curFi = () => activeLayer - 1;
 
-  const cv = $("cv"), ctx = cv.getContext("2d"), fxc = $("fxc"), fctx = fxc.getContext("2d");
+  const cv = $("cv"), mainCtx = cv.getContext("2d");
+  let ctx = mainCtx;
+  const fxc0 = 0, fxc = $("fxc"), fctx = fxc.getContext("2d");
   const CH = 4;
   function isoToScreen(wx, wy, cx, cy, T) { const dx = wx - CH / 2, dy = wy - CH / 2; return [cx + (dx - dy) * T * 0.5, cy + (dx + dy) * T * 0.25]; }
   function screenToIso(sx, sy, cx, cy, T) { const a = (sx - cx) / (T * 0.5), b = (sy - cy) / (T * 0.25); return [(a + b) * 0.5 + CH / 2, (b - a) * 0.5 + CH / 2]; }
@@ -539,13 +555,34 @@ __ENGINE__
   const vpos = {}, mpos = {}, ipos = {};
   const popGate = {}, pops = [], bursts = [], crystals = [], flashes = [], lunges = {}, banners = [];
 
+  // 每层不动的底（石台、地砖、墙、火把、地表摆设）画一次存起来，之后整张贴
+  const baseCache = new Map();
+  let zoomStable = true;
+  function drawBase(key, cx, cy, T, paint) {
+    const dpr = Math.min(2, devicePixelRatio || 1), Tq = Math.round(T * 4) / 4;
+    const imgsReady = Object.values(IMGS).every(i => i.complete);
+    if (!zoomStable || !imgsReady) { paint(cx, cy, T); return; }
+    const ck = key + "|" + Tq + "|" + dpr;
+    let c = baseCache.get(ck);
+    const ow = Math.ceil(Tq * 4.6), oh = Math.ceil(Tq * 4.8), ox = Math.round(ow / 2), oy = Math.round(Tq * 2.4);
+    if (!c) {
+      if (baseCache.size > 40) baseCache.clear();
+      c = document.createElement("canvas"); c.width = Math.ceil(ow * dpr); c.height = Math.ceil(oh * dpr);
+      const oc = c.getContext("2d"); oc.setTransform(dpr, 0, 0, dpr, 0, 0); oc.imageSmoothingEnabled = false;
+      const keep = ctx; ctx = oc; try { paint(ox, oy, Tq); } finally { ctx = keep; }
+      baseCache.set(ck, c);
+    }
+    ctx.drawImage(c, cx - ox, cy - oy, ow, oh);
+  }
   function drawSurface(cx, cy, T, front) {
+    drawBase("s", cx, cy, T, (cx, cy, T) => {
     slab(cx, cy, T, "#362b22", "#261e18", T * 0.42);
     for (let y = 0; y < CH; y++) for (let x = 0; x < CH; x++) drawTile((x === 1 || x === 2) && y >= 1 ? "surface-cobble" : (x + y) % 2 ? "surface-meadow" : "surface-grass", x, y, cx, cy, T, "#3a5a32");
     for (const [k, px, py] of [["surface-oak", 0.3, 0.3], ["surface-pine", 3.3, 0.3], ["surface-lantern", 0.5, 2.5], ["surface-keg", 3.2, 2.2], ["surface-board", 3.4, 1.2]]) {
       const [u, v] = isoToScreen(px, py, cx, cy, T), img = IMGS[k];
       if (img && img.complete) ctx.drawImage(img, u - T * 0.36, v - T * 0.58, T * 0.72, T * 0.72);
     }
+    });
     stairs(2.0, 2.6, cx, cy, T, "▼ B1", false);
     const wait = S().visitors.filter(v => !v.done && v.fi === 0 && v.progress < 0);
     wait.forEach((v, i) => { const [x, y] = isoToScreen(2 - i * 0.25, 3.4 - i * 0.2, cx, cy, T); drawGuy(ctx, v.kind, x, y, T * 0.6, performance.now() / 260 + v.id); });
@@ -559,8 +596,9 @@ __ENGINE__
 
   function drawChamber(fi, cx, cy, T, front, now) {
     const st = S(), fl = st.floors[fi], last = fi === st.floors.length - 1, clear = G.floorClear(fl);
-    slab(cx, cy, T, "#3a2e25", "#29201a", T * 0.56);
     const fk = FLOOR_KEY[fi % FLOOR_KEY.length];
+    drawBase("c" + fk, cx, cy, T, (cx, cy, T) => {
+    slab(cx, cy, T, "#3a2e25", "#29201a", T * 0.56);
     for (let y = 0; y < CH; y++) for (let x = 0; x < CH; x++) { const v = (x * 7 + y * 13) % 3; drawTile(fk + (v ? "-" + (v + 1) : ""), x, y, cx, cy, T, "#352e29"); }
     for (let i = 0; i < CH; i++) {
       for (const [ax, ay, key] of [[i + 0.5, 0, "wall-stone-n"], [0, i + 0.5, "wall-stone-w"]]) {
@@ -570,6 +608,7 @@ __ENGINE__
     }
     const tn = IMGS["mount-torch-n"], [tx, ty] = isoToScreen(1.4, 0.08, cx, cy, T);
     if (tn && tn.complete) ctx.drawImage(tn, tx - T * 0.18, ty - T * 0.52, T * 0.36, T * 0.52);
+    });
     diamond(0, 0, CH, CH, cx, cy, T);
     const ff = flashes.find(f => f.fi === fi && now - f.t < 500);
     if (ff) { ctx.fillStyle = `rgba(${ff.rgb},${(0.3 * (1 - (now - ff.t) / 500)).toFixed(2)})`; ctx.fill(); }
@@ -667,7 +706,8 @@ __ENGINE__
 
   function ingestFx() {
     const now = performance.now(), f = curFi(), front = !layerMoving();
-    const mp = $("magic-pill").getBoundingClientRect(), br = cv.getBoundingClientRect();
+    let mpR = null, brR = null;
+    const mpGet = () => mpR || (mpR = $("magic-pill").getBoundingClientRect()), brGet = () => brR || (brR = cv.getBoundingClientRect());
     const pop = (fi, pos, txt, col, big, key) => {
       if (fi !== f || !front || !pos) return;
       if (!big) { if (speed > 3) return; if (key != null) { if (now - (popGate[key] || 0) < 260) return; popGate[key] = now; } }
@@ -693,6 +733,7 @@ __ENGINE__
           if (fx.fi === f && pos) bursts.push({ x: pos[0], y: pos[1] - 40, txt: "+" + nf(fx.gained), sub: t("end_" + fx.end) + " ×" + fx.mult, end: fx.end, t: now });
           flashFloor(fx.fi);
           if (!RM) {
+            const br = brGet(), mp = mpGet();
             const x0 = fx.fi === f && pos ? br.left + pos[0] : br.left + 40, y0 = fx.fi === f && pos ? br.top + pos[1] - 30 : br.top + 40;
             for (let k = 0; k < Math.min(6, 2 + Math.floor(Math.log10(fx.gained + 1))); k++)
               crystals.push({ x0, y0, tx: mp.left + 18, ty: mp.top + 14, cx: (x0 + mp.left) / 2 + (Math.random() - 0.5) * 120, cy: Math.min(y0, mp.top) - 30 - Math.random() * 40, t0: now + k * 40, dur: 560 });
@@ -737,16 +778,19 @@ __ENGINE__
   let lastEscToast = -1e9;
   function flashFloor(fi) { const el = $("floors").children[fi]; if (el) bump(el, "flash"); }
 
+  let fxDirty = false;
+  let frameAvg = 16.7, lite = false;
   function renderCanvas(now) {
-    const board = $("board"), w = board.clientWidth || 600, h = board.clientHeight || 400, dpr = Math.min(2, devicePixelRatio || 1);
+    const board = $("board"), w = board.clientWidth || 600, h = board.clientHeight || 400, dpr = Math.min(lite ? 1.5 : 2, devicePixelRatio || 1);
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     zoom += (zoomTarget - zoom) * 0.22;
+    zoomStable = Math.abs(zoomTarget - zoom) < 0.002; if (zoomStable) zoom = zoomTarget;
     stepLayer(now);
     const sb = 70, cx = w / 2 + camX, cy = (h - sb) / 2 + 20 + camY;
     const T = Math.max(44, Math.min(150, Math.min(w / 5.0, (h - sb) / 3.3))) * zoom;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
     const n = layerCount(), front = Math.round(layerPos);
-    const order = []; for (let i = 0; i < n; i++) if (Math.abs(i - layerPos) < 1.65) order.push(i);
+    const order = []; for (let i = 0; i < n; i++) if (Math.abs(i - layerPos) < (lite && !layerMoving() ? 0.5 : 1.65)) order.push(i);
     order.sort((a, b) => Math.abs(b - layerPos) - Math.abs(a - layerPos));
     for (const i of order) {
       const p = layerPose(i, h - sb); if (p.alpha <= 0.02) continue;
@@ -782,7 +826,9 @@ __ENGINE__
     while (flashes.length && now - flashes[0].t > 700) flashes.shift();
     const fw = Math.round(innerWidth * dpr), fh = Math.round(innerHeight * dpr);
     if (fxc.width !== fw || fxc.height !== fh) { fxc.width = fw; fxc.height = fh; }
-    fctx.setTransform(dpr, 0, 0, dpr, 0, 0); fctx.clearRect(0, 0, innerWidth, innerHeight);
+    const fxOn = crystals.length > 0; if (fxc.classList.contains("off") === fxOn) fxc.classList.toggle("off", !fxOn);
+    if (crystals.length || fxDirty) { fctx.setTransform(dpr, 0, 0, dpr, 0, 0); fctx.clearRect(0, 0, innerWidth, innerHeight); }
+    fxDirty = crystals.length > 0;
     for (let i = crystals.length - 1; i >= 0; i--) {
       const c = crystals[i], k = (now - c.t0) / c.dur;
       if (k < 0) continue;
@@ -1157,7 +1203,7 @@ __ENGINE__
       const html = locked ? `<span>${t("locked")}</span>` : id ? `${icon(G.SKILLS[id].art, "sm")}<span>${t("skill." + id)}</span><i class="auto">${t("auto")}</i><div class="cdm"></div>` : `<span>${t("skill_none")}</span>`;
       if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
       const m = el.querySelector(".cdm");
-      if (m && id) m.style.height = Math.max(0, Math.min(1, st.skillCd[i] / G.SKILLS[id].cd)) * 100 + "%";
+      if (m && id) { const hh = Math.round(Math.max(0, Math.min(1, st.skillCd[i] / G.SKILLS[id].cd)) * 50) * 2 + "%"; if (m.dataset.h !== hh) { m.style.height = hh; m.dataset.h = hh; } }
     });
   }
   $("skillbar").addEventListener("click", e => {
@@ -1234,7 +1280,7 @@ __ENGINE__
     if ($("shelf").dataset.h !== sh) { $("shelf").innerHTML = sh; $("shelf").dataset.h = sh; }
     const next = DATA.regions.find(r => r.unlock === st.region);
     $("bar-main").textContent = st.raid ? t("raid_live") : t("raid_t", { region: regionName(st.region) });
-    if (performance.now() - forecastT > 4000) { forecastT = performance.now(); runForecast(); }
+    if (performance.now() - forecastT > 8000) { forecastT = performance.now(); (window.requestIdleCallback || setTimeout)(runForecast, { timeout: 1500 }); }
     const fc = forecast ? (forecast.res === "win" ? t("fc_win") : t("fc_lose", { n: forecast.deepest + 1 })) : "";
     $("bar-sub").textContent = (fc ? fc + " · " : "") + (st.cleared.includes(st.region) || !next ? t("raid_done") : t("raid_need", { next: regionName(next.id) }));
     $("bar-sub").style.color = forecast ? (forecast.res === "win" ? "#8ef0a4" : "#ff9a86") : "";
@@ -1367,6 +1413,8 @@ __ENGINE__
   let last = performance.now(), acc = 0, slowT = 0, saveT = 0;
   function loop(now) {
     const dt = Math.min(0.25, (now - last) / 1000); last = now;
+    frameAvg += (Math.min(100, dt * 1000) - frameAvg) * 0.03;
+    if (!lite && frameAvg > 22) { lite = true; window.__lite = true; } else if (lite && frameAvg < 14) { lite = false; window.__lite = false; }
     if (!paused) {
       acc += dt * speed;
       let n = 0;
