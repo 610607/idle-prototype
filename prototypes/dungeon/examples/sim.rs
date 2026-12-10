@@ -97,6 +97,8 @@ fn main() {
     // 夜里看预演收回的卡，之后不再自动打出。
     let mut benched: Vec<String> = Vec::new();
     let mut per_tier: BTreeMap<usize, Vec<(String, i64)>> = BTreeMap::new();
+    // 讨伐队员的结局：home（活着出门）、fled（吓跑）、dead（倒下）。
+    let mut raid_ends: BTreeMap<String, u32> = BTreeMap::new();
     for b in 1..=mins * beats_per_min {
         if g.phase == dicheng::Phase::Night && g.over.is_none() {
             // 夜里：明天有讨伐就买断铁匠铺里便宜的货，然后天亮。
@@ -241,6 +243,11 @@ fn main() {
         }
         g.beat();
         for f in &g.fx {
+            if f.get("exit").is_some() && f["raid"] == true {
+                *raid_ends
+                    .entry(f["end"].as_str().unwrap_or("?").to_string())
+                    .or_insert(0u32) += 1;
+            }
             if let Some(m) = f.get("mob").and_then(|m| m.as_str()) {
                 let e = mob_hits.entry(m.to_string()).or_insert((0, 0));
                 e.0 += 1;
@@ -569,6 +576,7 @@ fn main() {
         .collect();
     println!("小怪 场上 {:?} 扣点/倒下 {:?}", mobs_on, mob_hits);
     println!("扩建 {} 次 每 {} 拍来人", g.expands, g.arrive_every());
+    println!("讨伐结局 {:?}", raid_ends);
     println!(
         "结果 seed={} 累计 {} 最高 {} 档 {} 包 {} 房 {} 天 {} 波 {} 扛住 {} 拍 {}",
         seed,

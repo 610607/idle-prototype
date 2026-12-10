@@ -503,13 +503,15 @@ const SPRITES = __SPRITES__;
 const ATLAS = __ATLAS__;
 const L = __LOCALE__;
 // 只有不兼容的存档格式才换版本。读不进的槽原样留下，新局另存。
-let SAVE_KEY = "dicheng-save-v1";
+let SAVE_KEY = "dicheng-save-v2";
 const META_KEY = "dicheng-meta-v1";
 // 沙盒里 localStorage 可能整个不能用，一律走这两个。
 const LS = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del: k => { try { localStorage.removeItem(k); } catch (e) {} } };
 const loadMeta = () => { try { return JSON.parse(localStorage.getItem(META_KEY)) || null; } catch (e) { return null; } };
 const saveMeta = m => { try { localStorage.setItem(META_KEY, JSON.stringify(m)); } catch (e) {} };
-const BEAT_MS = 400;
+const BEAT_MS = 220;
+// 改版甲：夜里不给明天收成的精确数（总数、逐房增减、每人收成），只亮来谁、弱点、会起的反应和讨伐守不守得住。
+const SHOW_NUM = false;
 const fmt = (s, a) => (s || "").replace(/\{(\w+)\}/g, (_, k) => a && a[k] !== undefined ? a[k] : "");
 const ui = (k, a) => fmt(L.ui[k], a);
 const TG = id => L.tag[id] || id;
@@ -772,7 +774,7 @@ function placementText(cue) {
 }
 function showPlacementCue(result) {
   result.querySelector("[data-placement-kind]")?.remove();
-  if (!placementCue || !V.forecast?.night || V.forecast.day !== placementCue.day) return;
+  if (!SHOW_NUM || !placementCue || !V.forecast?.night || V.forecast.day !== placementCue.day) return;
   const line = document.createElement("div");
   line.dataset.placementKind = placementCue.kind;
   line.dataset.visitorId = placementCue.id;
@@ -809,8 +811,8 @@ function act(o) {
   } else if (!["dawn", "step", "next_event"].includes(o.op)) placementCue = null;
   if (prior && after && prior.night && after.night && prior.day === after.day) {
     const defenseChanged = prior.raid && after.raid && prior.raid.held !== after.raid.held;
-    if (prior.earned !== after.earned || defenseChanged) {
-      const parts = [ui("layout_income", { before:nf(prior.earned), after:nf(after.earned) })];
+    if ((SHOW_NUM && prior.earned !== after.earned) || defenseChanged) {
+      const parts = SHOW_NUM ? [ui("layout_income", { before:nf(prior.earned), after:nf(after.earned) })] : [];
       if (defenseChanged) parts.push(ui(after.raid.held ? "layout_defended" : "layout_breached"));
       result.textContent = parts.join(" · ");
     }
@@ -994,7 +996,7 @@ function fcItem(e, n, extra) {
   const fl = ids.some(i => fcFlash[i] && performance.now() - fcFlash[i] < 1300);
   const no = n > 1 ? `${e.i + 1}–${e.i + n}` : `${e.i + 1}`;
   const when = n > 1 ? ui("fc_at2", { a: fcT(e.at), b: fcT(e.last) }) : ui("fc_at", { t: fcT(e.at) });
-  return `<div class="fi${e.raid ? " raid" : ""}${extra || ""}${fl ? " flash" : ""}" data-f="${fcRows.length - 1}"><div class="r1"><span class="n">${extra ? "" : no}</span>${hasPersona(e) ? figHtml(e) + `<span class="w tm" data-tm="adv:f${e.i}">${advName(e) || KN(e.kind)}</span>` : `<span class="w">${KH(e.kind)}${n > 1 ? " ×" + n : ""}</span>`}${e.raid ? `<span class="en" data-tm="word:raid">${ui("fc_raid")}</span>` : ""}<span class="g">+${n > 1 && e.lo !== e.hi ? nf(e.lo) + "–" + nf(e.hi) : nf(e.total)}</span>${fcRaid(e)}</div>`
+  return `<div class="fi${e.raid ? " raid" : ""}${extra || ""}${fl ? " flash" : ""}" data-f="${fcRows.length - 1}"><div class="r1"><span class="n">${extra ? "" : no}</span>${hasPersona(e) ? figHtml(e) + `<span class="w tm" data-tm="adv:f${e.i}">${advName(e) || KN(e.kind)}</span>` : `<span class="w">${KH(e.kind)}${n > 1 ? " ×" + n : ""}</span>`}${e.raid ? `<span class="en" data-tm="word:raid">${ui("fc_raid")}</span>` : ""}${SHOW_NUM ? `<span class="g">+${n > 1 && e.lo !== e.hi ? nf(e.lo) + "–" + nf(e.hi) : nf(e.total)}</span>` : ""}${fcRaid(e)}</div>`
     + `<div class="r2">${hasPersona(e) ? KH(e.kind) + " · " : ""}${extra === " hand" ? ui("fc_pos", { n: e.i + 1 }) + " · " : ""}${when} · ${ui("fc_rooms", { n: e.path.length })}</div>${hasPersona(e) && pChips(e) ? `<div class="pcs">${pChips(e)}</div>` : ""}${hasPersona(e) && firedLine(e) ? `<div class="fired">${firedLine(e)}</div>` : ""}${e.changed ? `<div class="why">${fcWhy(e.changed)}</div>` : ""}</div>`;
 }
 // 两边各取最高收入的一趟，按相同的房号与反应比较次数。次数只说明发生过什么。
@@ -1029,7 +1031,7 @@ function lastNightReceipt(F) {
   return night ? { day, earned: night.args.earned } : null;
 }
 function nightComparison(F, last) {
-  if (!last) return "";
+  if (!last || !SHOW_NUM) return "";
   const diff = F.earned - last.earned;
   const delta = diff ? ui(diff < 0 ? "fc_income_down" : "fc_income_up", { n: nf(Math.abs(diff)) }) : ui("fc_income_same");
   let h = `<p>${ui("fc_received", { day: last.day, n: nf(last.earned) })} · <span class="delta">${delta}</span></p>`;
@@ -1101,7 +1103,7 @@ function fcList() {
   const keepClueOpen = fcList.source?.day === F.day && el.querySelector(".raid-clue")?.open === true;
   fcList.source = F;
   const last = lastNightReceipt(F);
-  if (last && last.earned > F.earned) {
+  if (SHOW_NUM && last && last.earned > F.earned) {
     tomorrowTab.dataset.incomeDrop = ui("fc_tab_drop", { n: nf(last.earned - F.earned) });
   } else delete tomorrowTab.dataset.incomeDrop;
   const notes = raidClue(F, keepClueOpen) + nightComparison(F, last);
@@ -1122,7 +1124,7 @@ function fcList() {
     if (g && !hasPersona(e) && !e.changed && !g.changed && !e.raid && !g.raid && g.kind === e.kind && g.end === e.end && JSON.stringify(g.path) === JSON.stringify(e.path)) { g.n++; g.last = e.at; g.ids.push(e.i); g.lo = Math.min(g.lo, e.total); g.hi = Math.max(g.hi, e.total); g.sum += e.total; }
     else groups.push(Object.assign({}, e, { n: 1, last: e.at, ids: [e.i], lo: e.total, hi: e.total, sum: e.total }));
   }
-  let h = `<div class="fh"><b>${ui("fc_title")}</b><span class="e">${ui("fc_earn", { n: nf(F.earned) })}</span><div class="d">${ui("fc_n", { n: F.list.length })} · ${ui("fc_hover")}</div>${F.raid ? `<div style="font-weight:700;color:${F.raid.held ? "#8fd07a" : "#e06a5a"}">${ui(F.raid.held ? "fc_raid_ok" : "fc_raid_bad", { room: RN(F.raid.target) })}</div>` : ""}</div>`;
+  let h = `<div class="fh"><b>${ui("fc_title")}</b>${SHOW_NUM ? `<span class="e">${ui("fc_earn", { n: nf(F.earned) })}</span>` : ""}<div class="d">${ui("fc_n", { n: F.list.length })} · ${ui("fc_hover")}</div>${F.raid ? `<div style="font-weight:700;color:${F.raid.held ? "#8fd07a" : "#e06a5a"}">${ui(F.raid.held ? "fc_raid_ok" : "fc_raid_bad", { room: RN(F.raid.target) })}</div>` : ""}</div>`;
   h += notes;
   if (!F.list.length) h += `<div class="sec">${ui("fc_none")}</div>`;
   for (const g of groups) { fcRows.push(g); h += fcItem(g, g.n); }
@@ -1139,7 +1141,7 @@ function fcSquads(el, F, notes) {
   const expanded = el.dataset.squadDay === String(F.day) ? new Set([...el.querySelectorAll("details[data-squad][open]")].map(d => d.dataset.squad)) : new Set();
   el.dataset.squadDay = F.day;
   const RD = F.raid, nPeople = F.list.length, nq = F.squads.length;
-  let h = `<div class="fh"><b>${ui("fc_title")}</b><span class="e">${ui("fc_earn", { n: nf(F.earned) })}</span><div class="d">${ui("sq_n", { q: nq, n: nPeople })} · ${ui("fc_hover")}</div>${RD ? `<div style="font-weight:700;color:${RD.held ? "#8fd07a" : "#e06a5a"}">${RD.friendly ? ui("wave_friendly") : RD.held ? ui("fc_raid_ok") : ui(RD.counted ? "fc_fail_counted" : "fc_fail_free")}</div>` : ""}</div>`;
+  let h = `<div class="fh"><b>${ui("fc_title")}</b>${SHOW_NUM ? `<span class="e">${ui("fc_earn", { n: nf(F.earned) })}</span>` : ""}<div class="d">${ui("sq_n", { q: nq, n: nPeople })} · ${ui("fc_hover")}</div>${RD ? `<div style="font-weight:700;color:${RD.held ? "#8fd07a" : "#e06a5a"}">${RD.friendly ? ui("wave_friendly") : RD.held ? ui("fc_raid_ok") : ui(RD.counted ? "fc_fail_counted" : "fc_fail_free")}</div>` : ""}</div>`;
   h += notes;
   for (const q of F.squads) {
     const ms = F.list.filter(e => e.squad === q.i); if (!ms.length) continue; const lead = ms[0];
@@ -1147,7 +1149,7 @@ function fcSquads(el, F, notes) {
     const dl = sqDelta[q.i] && performance.now() - sqDelta[q.i].t < 6000 ? sqDelta[q.i].d : 0;
     const goal = q.raid ? raidGoal(RD || V.wave) : q.goal ? ui("sq_goal", { room: RN(q.goal.room), tag: TH(q.goal.tag) }) : ui("sq_wander");
     fcRows.push(Object.assign({}, lead, { sq: q }));
-    h += `<details data-squad="${q.i}" ${expanded.has(String(q.i)) ? "open" : ""}><summary class="sq${q.raid ? " raid" : ""}${dl ? " flash" : ""}" data-f="${fcRows.length - 1}"><div class="r1"><span class="w">${name}</span><span class="dim">${ui("sq_size", { n: ms.length })}</span>${dl ? `<span class="dl ${dl > 0 ? "up" : "dn"}">${dl > 0 ? "+" : "−"}${nf(Math.abs(dl))}</span>` : ""}<span class="g">+${nf(q.total)}</span></div><div class="r2">${goal}${q.retreat ? ` · <span class="bad">${ui("sq_retreat")}</span>` : ""}</div></summary>`;
+    h += `<details data-squad="${q.i}" ${expanded.has(String(q.i)) ? "open" : ""}><summary class="sq${q.raid ? " raid" : ""}${dl ? " flash" : ""}" data-f="${fcRows.length - 1}"><div class="r1"><span class="w">${name}</span><span class="dim">${ui("sq_size", { n: ms.length })}</span>${dl && SHOW_NUM ? `<span class="dl ${dl > 0 ? "up" : "dn"}">${dl > 0 ? "+" : "−"}${nf(Math.abs(dl))}</span>` : ""}${SHOW_NUM ? `<span class="g">+${nf(q.total)}</span>` : ""}</div><div class="r2">${goal}${q.retreat ? ` · <span class="bad">${ui("sq_retreat")}</span>` : ""}</div></summary>`;
     for (const e of ms) { fcRows.push(e); h += fcItem(e, 1, " in"); }
     h += "</details>";
   }
@@ -1492,17 +1494,19 @@ function draw(now) {
       if (!pv.ok || !visibleRoom(room)) return;
       const rx = room.x, ry = room.y;
       const cx = (rx + 1.5) * S, cy = (ry + (i === V.lord ? 1.92 : 1.5)) * S, width = 3 * S - 4 * dpr;
-      if (pv.gain) {
-        const g = pv.gain, d = g.delta;
-        roomBadge(ui("map_income", { n: signedGain(d) }), signedGain(d, true), cx, cy, width,
-          d > 0 ? "#8fd07a" : d < 0 ? "#a8372a" : "#514940", d > 0 ? "#1c1712" : "#fff");
-        if (g.held != null && g.held !== g.was) {
-          const outcome = ui(g.held ? "fc_held" : "fc_lost");
-          roomBadge(outcome, outcome, cx, cy + 16 * dpr, width, g.held ? "#2f6a2a" : "#7a2018", "#fff");
-        }
-      } else if (!NIGHT() && pv.rows.length) {
+      // 改版甲：只亮放进去会起几种反应；讨伐守不守得住照旧亮出。
+      if (pv.rows.length) {
         const n = pv.rows.length;
         roomBadge(ui("map_new_rows", { n }), ui("map_new_short", { n }), cx, cy, width, "#413824", "#ffd36a");
+      }
+      if (SHOW_NUM && pv.gain) {
+        const d = pv.gain.delta;
+        roomBadge(ui("map_income", { n: signedGain(d) }), signedGain(d, true), cx, cy + 16 * dpr, width,
+          d > 0 ? "#8fd07a" : d < 0 ? "#a8372a" : "#514940", d > 0 ? "#1c1712" : "#fff");
+      }
+      if (pv.gain && pv.gain.held != null && pv.gain.held !== pv.gain.was) {
+        const outcome = ui(pv.gain.held ? "fc_held" : "fc_lost");
+        roomBadge(outcome, outcome, cx, cy + 32 * dpr, width, pv.gain.held ? "#2f6a2a" : "#7a2018", "#fff");
       }
   });
   const sa = V.advs.find(a => a.id === selAdv);
@@ -1653,6 +1657,23 @@ function matchPlacementEvents() {
   }
   if (NIGHT() || V.over) placementCue = null;
 }
+// 改版甲：起反应当场出声，同一个人一趟里每多起一种，音就高一级（Web Audio 合成，不用音频文件）。
+let actx = null, sndOn = true, sndAt = 0;
+try { sndOn = localStorage.getItem("dicheng-sound") !== "0"; } catch (e) {}
+function blip(step, big) {
+  if (!sndOn || speed >= 16) return;
+  try {
+    actx ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === "suspended") actx.resume();
+    const t = Math.max(actx.currentTime, sndAt); sndAt = t + .045;
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = big ? "square" : "triangle";
+    o.frequency.value = 330 * Math.pow(2, Math.min(step, 24) / 12);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(big ? .12 : .07, t + .01); g.gain.exponentialRampToValueAtTime(0.0001, t + (big ? .35 : .16));
+    o.connect(g).connect(actx.destination); o.start(t); o.stop(t + .4);
+  } catch (e) {}
+}
+const chainStep = {};
 function handleFx() {
   matchPlacementEvents();
   const rowsOff = {};
@@ -1662,6 +1683,12 @@ function handleFx() {
       const room = V.rooms[f.room];
       if (f.from !== undefined && f.from !== null) spreads.push({ a: f.from, b: f.room, c: ROWC(f.row), t: performance.now() });
       const hot = f.row === "fall" || f.row === "slay";
+      // 当场跳字：这一下加的底数和眼下的倍率，音高按这一趟起过几种反应往上走。
+      if (f.recipient != null && !NIGHT()) {
+        const k = chainStep[f.recipient] = (chainStep[f.recipient] || 0) + 1;
+        blip(k, hot);
+        if (f.base_gain > 0 && speed < 16) pops.push({ s: "+" + nf(f.base_gain) + " ×" + nf(f.mult), x: room.x + 1.5, y: room.y + .3, c: "#ffe7a0", t: performance.now() + 120, big: false });
+      }
       if (!show || speed >= 16) { flashes[f.room] = performance.now(); flashC[f.room] = ROWC(f.row); }
       const n = rowsOff[f.room] = (rowsOff[f.room] || 0) + 1;
       // 起反应的当拍：家具弹、碎屑、方框往外扩、人闪白后退。
@@ -1679,12 +1706,15 @@ function handleFx() {
         const a = Object.entries(prev).find(([id]) => +id === f.exit);
         const [x, y] = a ? a[1] : [0, V.entry * 4 + 1];
         const big = f.total >= Math.max(20, V.best / 2);
-        pops.push({ s: "+" + nf(f.total), n: f.total, x: x + .5, y: y, c: big ? "#ffb070" : "#e0b456", t: performance.now(), big });
+        const endTag = f.end_x > 1 ? " " + ui(f.end === "dead" ? "end_dead_x" : "end_fled_x", { x: f.end_x }) : "";
+        pops.push({ s: "+" + nf(f.total) + endTag, n: f.total, x: x + .5, y: y, c: big ? "#ffb070" : "#e0b456", t: performance.now(), big });
+        if (f.end_x > 1) blip(14 + f.end_x * 2, true);
         const nc = Math.min(16, 1 + Math.floor(Math.log10(f.total + 1) * 4));
         for (let q = 0; !RM && speed < 16 && q < nc; q++) coins.push({ x: x + .5, y: y + .5, dx: (Math.random() - .5) * 2, t: performance.now() + q * 35 });
         if (f.record) news(ui("news_best"), `${KN(f.kind)} +${f.total}`, 5000);
       }
       onWalk(f);
+      delete chainStep[f.exit];
     }
     if (f.discovery) toast(ui("advance_found", { rule:RULE(f.discovery) }));
     if (f.tier !== undefined) { tierFx = performance.now(); const t = V.log.find(l => l.key === "tier" && l.args.tier === f.tier); if (t) news(ui("news_tier"), t.args.cards.map(CN).concat(t.args.kinds.map(KN)).join("、"), 7000); fit(); }
@@ -1699,7 +1729,7 @@ function handleFx() {
       if (!f.friendly) callout(f.target, ui("wave_mark"), "#d0482e");
       if (!f.friendly && speed > 1) { raidSpeed = speed; speed = 1; showSpd(); restart(); toast(ui("raid_slow")); }
     }
-    if (f.night !== undefined) { setTimeout(() => { const lg = V.log.find(l => l.key === "night" && l.args.day === f.night); const e = lg && lg.args.earned !== undefined ? ui("night_earned", { n: nf(lg.args.earned) }) : ""; const up = performance.now() - tierFx < 200 ? ui("night_tier", { n: V.tier + 1 }) : ""; (performance.now() - repAt < 12000 ? (c, t) => news(t, e, 6000) : wres)("ok", ui("night_t", { n: f.night }), [e, lg && lg.args.estimate != null ? ui("night_estimate", { n:nf(lg.args.estimate) }) : "", up, ui((V.town.facilities || []).some(x => x.id === "tavern" && x.open && x.ops !== false) ? "night_l" : "night_l0", { n: f.night + 1 })], 9000); if (up) setTimeout(() => jig(2.5), 200 + 380); }, 0); if ((V.town.facilities || []).some(x => x.id === "tavern" && x.open && x.ops !== false)) selFac = "tavern"; }
+    if (f.night !== undefined) { setTimeout(() => { const lg = V.log.find(l => l.key === "night" && l.args.day === f.night); const e = lg && lg.args.earned !== undefined ? ui("night_earned", { n: nf(lg.args.earned) }) : ""; const up = performance.now() - tierFx < 200 ? ui("night_tier", { n: V.tier + 1 }) : ""; (performance.now() - repAt < 12000 ? (c, t) => news(t, e, 6000) : wres)("ok", ui("night_t", { n: f.night }), [e, SHOW_NUM && lg && lg.args.estimate != null ? ui("night_estimate", { n:nf(lg.args.estimate) }) : "", up, ui((V.town.facilities || []).some(x => x.id === "tavern" && x.open && x.ops !== false) ? "night_l" : "night_l0", { n: f.night + 1 })], 9000); if (up) setTimeout(() => jig(2.5), 200 + 380); }, 0); if ((V.town.facilities || []).some(x => x.id === "tavern" && x.open && x.ops !== false)) selFac = "tavern"; }
     if (f.mob !== undefined && f.room !== undefined && V.rooms[f.room]) { const R = V.rooms[f.room], sl = R.furn.findIndex(x => x.id === f.mob), [fx, fy] = FPOS[Math.max(0, sl)] || FPOS[0]; if (sl >= 0) jolts[f.room] = { slot: sl, t: performance.now() }; pops.push({ s: f.left > 0 ? "-1" : ui("mob_ko"), x: R.x + fx, y: R.y + fy - .5, c: "#fff", bg: "#8a1f1f", t: performance.now(), big: f.left <= 0 }); }
     if (f.boss !== undefined && f.left !== undefined && f.room !== undefined && V.rooms[f.room]) { const R = V.rooms[f.room]; bossHit[f.room] = performance.now(); jig(.8); pops.push({ s: f.left > 0 ? "-1" : ui("boss_ko"), x: R.x + 1.5, y: R.y + .6, c: "#fff", bg: "#d0482e", t: performance.now(), big: true }); }
     if (f.boss_down !== undefined && V.rooms[f.room]) { freeze(90); jig(2.2); callout(f.room, ui("boss_down_s"), "#d0482e"); }
@@ -2250,11 +2280,11 @@ function sheetBody() {
     else if (c.kind === "pass") h += `<div class="sub">${ui("card_hint_pass")}</div>`;
     else {
       const pending = [runningGain, waitingGain].some(job => job && job.view === V && job.key === selKey);
-      const hint = pending ? "preview_wait" : prevw?.some(p => p.gain) ? "preview_gain" : "preview_hint";
+      const hint = pending ? "preview_wait" : SHOW_NUM && prevw?.some(p => p.gain) ? "preview_gain" : "preview_hint";
       h += `<div class="sub">${ui(c.kind === "room" ? "card_hint_room" : "card_hint_furn")} ${ui(hint)}</div>`;
       if (prevw) prevw.forEach((p, i) => {
         if (!p.ok) return;
-        const income = p.gain ? ui("map_income", { n: signedGain(p.gain.delta) }) + " · " : "";
+        const income = SHOW_NUM && p.gain ? ui("map_income", { n: signedGain(p.gain.delta) }) + " · " : "";
         h += `<div class="sub"><b>${RN(i)}</b> ${income}${p.rows.length ? ui("preview") + p.rows.map(rchip).join(" ") : ui("preview_none")}</div>`;
       });
     }
@@ -2455,7 +2485,7 @@ function pane() {
       else if (l.key === "exposed") s = ui("log_exposed", { good: GH(a.good) });
       else if (l.key === "retire") s = ui("over_t");
       else if (l.key === "build") s = ui("log_build", { name: ui("fac_" + a.id) });
-      else if (l.key === "night") s = ui("log_night", { n: a.day, e: nf(a.earned || 0) }) + (a.estimate != null ? " · " + ui("night_estimate", { n:nf(a.estimate) }) : "");
+      else if (l.key === "night") s = ui("log_night", { n: a.day, e: nf(a.earned || 0) }) + (SHOW_NUM && a.estimate != null ? " · " + ui("night_estimate", { n:nf(a.estimate) }) : "");
       else if (l.key === "dawn") s = ui("log_dawn", { n: a.day });
       else if (l.key === "plant") s = ui("log_plant", { room: ui("room_no", { n: a.room }), tag: TH(a.attr) });
       else if (l.key === "boss_down") s = ui("log_boss_down", { boss: CH(a.boss), room: ui("room_no", { n: a.room }) });
@@ -2463,9 +2493,10 @@ function pane() {
       else if (l.key === "hush") s = ui("log_hush", { room: ui("room_no", { n: a.room }), tag: TH(a.attr) });
       else return "";
       return `<div class="log"><span>${s}</span><span class="t">${AT(l.at)}</span></div>`;
-    }).join("") + `<div class="item"><div class="sub">${ui("debug")}</div><div class="acts"><button id="rst">${ui("reset")}</button><button id="shk">${ui(shakeOn ? "shake_on" : "shake_off")}</button><button id="crst">${ui("c_again")}</button></div></div>`;
+    }).join("") + `<div class="item"><div class="sub">${ui("debug")}</div><div class="acts"><button id="rst">${ui("reset")}</button><button id="shk">${ui(shakeOn ? "shake_on" : "shake_off")}</button><button id="snd">${ui(sndOn ? "sound_on" : "sound_off")}</button><button id="crst">${ui("c_again")}</button></div></div>`;
     $("crst").onclick = () => { coachI = 0; coachShown = {}; coach.revealed = null; LS.set("dicheng-coach", 0); closeSub(); };
     $("shk").onclick = () => { shakeOn = !shakeOn; LS.set("dicheng-shake", shakeOn ? "1" : "0"); $("shk").textContent = ui(shakeOn ? "shake_on" : "shake_off"); };
+    $("snd").onclick = () => { sndOn = !sndOn; LS.set("dicheng-sound", sndOn ? "1" : "0"); $("snd").textContent = ui(sndOn ? "sound_on" : "sound_off"); if (sndOn) blip(0); };
     $("rst").onclick = () => { if (!pane.arm) { pane.arm = true; toast(ui("reset_ask")); setTimeout(() => pane.arm = false, 3000); return; } pane.arm = false; LS.del(SAVE_KEY + "-seen"); LS.del(SAVE_KEY + "-packs"); LS.del(SAVE_KEY + "-order"); seenCards = new Set(); seenPacks = new Set(); handOrder = []; show = null; queued = null; showTok++; placementCue = null; $("layout-result").textContent = ""; V = call({ op: "new", seed: Date.now() % 100000, meta: loadMeta() }).r; lastWalk = null; selKey = null; prevw = null; save(); fit(); refresh(); barStatic(null); };
   }
 }
