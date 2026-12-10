@@ -700,9 +700,10 @@ function news(k, s, ms) { const n = $("news"); n.innerHTML = `<span class="k">${
 const AT = b => { const t = Math.round(b * BEAT_MS / 1000); return ui("at", { m: Math.floor(t / 60), s: String(t % 60).padStart(2, "0") }); };
 const ruleText = (id, r) => fmt((L.rule[id] || ["", ""])[1], { secs: Math.round((r ? r.dur : 0) * BEAT_MS / 1000), x: r ? r.x : 2 });
 function act(o) {
+  if (o.op !== "retire") retArm = false;
   const r = call(o);
   if (!r.ok) { const [k, n] = String(r.err).split(":"); toast(fmt(L.err[k] || r.err, { n })); return false; }
-  const prior = V && V.forecast;
+  const prior = V && V.forecast, priorLord = V && V.lord;
   V = r.r;
   const result = $("layout-result"), after = V.forecast;
   result.textContent = "";
@@ -713,6 +714,11 @@ function act(o) {
       if (defenseChanged) parts.push(ui(after.raid.held ? "layout_defended" : "layout_breached"));
       result.textContent = parts.join(" · ");
     }
+  }
+  if (o.op !== "lord" && NIGHT() && priorLord != null && V.lord != null && priorLord !== V.lord && V.rooms[V.lord]) {
+    const m = ui("lord_moved", { n: V.rooms[V.lord].no });
+    result.textContent = result.textContent ? m + " · " + result.textContent : m;
+    toast(m); callout(V.lord, ui("lord_here"), "#e0b02a");
   }
   handleFx(); refresh(); save(); return true;
 }
@@ -1369,8 +1375,9 @@ function handleFx() {
       jig(2.4);
       wres("", title, [ui("wres_start", { roster }), raidGoal(f)], 5000);
       if (!f.friendly) callout(f.target, ui("wave_mark"), "#d0482e");
+      if (!f.friendly && speed > 1) { raidSpeed = speed; speed = 1; showSpd(); restart(); toast(ui("raid_slow")); }
     }
-    if (f.night !== undefined) { setTimeout(() => { const lg = V.log.find(l => l.key === "night" && l.args.day === f.night); const e = lg && lg.args.earned !== undefined ? ui("night_earned", { n: nf(lg.args.earned) }) : ""; const up = performance.now() - tierFx < 200 ? ui("night_tier", { n: V.tier + 1 }) : ""; wres("ok", ui("night_t", { n: f.night }), [e, lg && lg.args.estimate != null ? ui("night_estimate", { n:nf(lg.args.estimate) }) : "", up, ui((V.town.facilities || []).some(x => x.id === "tavern" && x.open && x.ops !== false) ? "night_l" : "night_l0", { n: f.night + 1 })], 9000); if (up) setTimeout(() => jig(2.5), 200 + 380); }, 0); if ((V.town.facilities || []).some(x => x.id === "tavern" && x.open && x.ops !== false)) selFac = "tavern"; }
+    if (f.night !== undefined) { setTimeout(() => { const lg = V.log.find(l => l.key === "night" && l.args.day === f.night); const e = lg && lg.args.earned !== undefined ? ui("night_earned", { n: nf(lg.args.earned) }) : ""; const up = performance.now() - tierFx < 200 ? ui("night_tier", { n: V.tier + 1 }) : ""; (performance.now() - repAt < 12000 ? (c, t) => news(t, e, 6000) : wres)("ok", ui("night_t", { n: f.night }), [e, lg && lg.args.estimate != null ? ui("night_estimate", { n:nf(lg.args.estimate) }) : "", up, ui((V.town.facilities || []).some(x => x.id === "tavern" && x.open && x.ops !== false) ? "night_l" : "night_l0", { n: f.night + 1 })], 9000); if (up) setTimeout(() => jig(2.5), 200 + 380); }, 0); if ((V.town.facilities || []).some(x => x.id === "tavern" && x.open && x.ops !== false)) selFac = "tavern"; }
     if (f.mob !== undefined && f.room !== undefined && V.rooms[f.room]) { const R = V.rooms[f.room], sl = R.furn.findIndex(x => x.id === f.mob), [fx, fy] = FPOS[Math.max(0, sl)] || FPOS[0]; if (sl >= 0) jolts[f.room] = { slot: sl, t: performance.now() }; pops.push({ s: f.left > 0 ? "-1" : ui("mob_ko"), x: R.x + fx, y: R.y + fy - .5, c: "#fff", bg: "#8a1f1f", t: performance.now(), big: f.left <= 0 }); }
     if (f.boss !== undefined && f.left !== undefined && f.room !== undefined && V.rooms[f.room]) { const R = V.rooms[f.room]; bossHit[f.room] = performance.now(); jig(.8); pops.push({ s: f.left > 0 ? "-1" : ui("boss_ko"), x: R.x + 1.5, y: R.y + .6, c: "#fff", bg: "#d0482e", t: performance.now(), big: true }); }
     if (f.boss_down !== undefined && V.rooms[f.room]) { freeze(90); jig(2.2); callout(f.room, ui("boss_down_s"), "#d0482e"); }
@@ -1383,15 +1390,29 @@ function handleFx() {
     if (f.wave !== undefined && f.held !== undefined) {
       freeze(140);
       news(ui(f.held ? "wave_ok" : f.counted ? "wave_fail" : "wres_lost_free"), "", 6000);
+      const rep = raidReport(f.report);
+      if (rep.length) repAt = performance.now();
       if (f.held) {
-        wres("ok", ui("wres_ok", { n: f.wave }), ui("wres_bounty", { n: nf(f.bounty) }) + (f.drop ? ui("wres_drop", { card: CN(f.drop) }) : ""));
+        wres("ok", ui("wres_ok", { n: f.wave }), [ui("wres_bounty", { n: nf(f.bounty) }) + (f.drop ? ui("wres_drop", { card: CN(f.drop) }) : "")].concat(rep), rep.length ? 15000 : 7000);
       } else {
-        wres("", ui("wres_lost", { n: f.wave }), f.counted ? ui("wres_lost_c", { n: f.losses, m: V.wave.lives }) : ui("wres_lost_free"), 7000);
+        wres("", ui("wres_lost", { n: f.wave }), [f.counted ? ui("wres_lost_c", { n: f.losses, m: V.wave.lives }) : ui("wres_lost_free")].concat(rep), rep.length ? 15000 : 7000);
       }
+      if (raidSpeed) { speed = raidSpeed; raidSpeed = 0; showSpd(); restart(); }
     }
   }
 }
 let keptIds = null;
+let raidSpeed = 0, repAt = 0;
+// 战报：每个讨伐队员一行。
+function raidReport(rs) {
+  return (rs || []).map(r => {
+    const who = KN(r.kind) + (advName(r) ? " " + advName(r) : "");
+    const path = r.rooms.length ? ui("rep_path", { rooms: r.rooms.join("、") }) : ui("rep_none");
+    const rows = r.rows.length ? ui("rep_rows", { rows: r.rows.slice(0, 4).map(id => "「" + RULE(id) + "」").join("") }) : "";
+    const end = r.end === "dead" ? (r.last != null ? ui("rep_dead", { room: r.last }) : ui("rep_dead0")) : ui(r.end === "fled" ? "rep_fled" : "rep_home");
+    return ui("rep_line", { who, path, lord: r.lord ? ui("rep_lord") : "", rows, end });
+  });
+}
 // ---------- 结算条：一趟一趟地演 ----------
 const stepBuf = {}; let shownAny = false, show = null, queued = null, showTok = 0;
 // 先看清、后加速：每环 340ms，演过 3 秒后按时间越来越快，整趟 5 秒以后一闪而过。
@@ -1527,7 +1548,7 @@ function tick() {
 let busy = false, lastRef = 0;
 document.addEventListener("pointerdown", () => busy = true, true);
 for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, () => setTimeout(() => busy = false, 120), true);
-let retArm = 0;
+let retArm = false;
 const raidGoal = raid => raid.friendly ? ui("wave_friendly") : ui("sq_lord", { room: RN(raid.target) });
 const waveWho = wave => `${wave.roster.map(KN).join("、")} · ${raidGoal(wave)}`;
 function waveHud() {
@@ -1543,16 +1564,16 @@ function waveHud() {
     if (w.ramp_day) h += ` <span class="dim">· ${ui("wave_ramp", { d: w.ramp_day })}</span>`;
     if (lost !== undefined && lives !== undefined) h += ` <span style="color:${lost ? "var(--red)" : "inherit"}">· ${ui("wave_lost_n", { n: lost, m: lives })}</span>`;
     const cr = "can_retire" in V ? V.can_retire : w.can_retire;
-    if (cr !== undefined) h += ` <button id="retb" ${cr ? "" : "disabled"} title="${ui("retire_tip")}">${cr ? (performance.now() - retArm < 3000 ? ui("retire_ask") : ui("retire")) : ui("retire_night")}</button>`;
+    if (cr !== undefined) h += ` <button id="retb" ${cr ? "" : "disabled"} title="${ui("retire_tip")}">${cr ? (retArm ? ui("retire_ask") : ui("retire")) : ui("retire_night")}</button>`;
     el.innerHTML = h;
-    const rb = $("retb"); if (rb) rb.onclick = () => { if (performance.now() - retArm > 3000) { retArm = performance.now(); rb.textContent = ui("retire_ask"); toast(ui("retire_tip")); return; } retArm = 0; act({ op: "retire" }); refresh(); };
+    const rb = $("retb"); if (rb) rb.onclick = () => { if (!retArm) { retArm = true; rb.textContent = ui("retire_ask"); toast(ui("retire_tip")); return; } retArm = false; act({ op: "retire" }); refresh(); };
     return;
   }
   let h = w.active ? `<b style="color:var(--red)">${ui("wave_on", { n: w.no })}</b> ${waveWho(w)}` : (w.no >= w.max ? ui("wave_done") : `${ui("wave_next", { n: (w.no || 0) + 1, m: Math.floor(secs / 60), s: String(secs % 60).padStart(2, "0") })}：${waveWho(w)}`);
   h += ` <span class="dim">· ${ui("wave_held", { n: w.held || 0 })}</span>`;
-  h += ` <button id="retb" ${w.can_retire ? "" : "disabled"} title="${ui("retire_tip")}">${w.can_retire ? (performance.now() - retArm < 3000 ? ui("retire_ask") : ui("retire")) : ui("retire_when")}</button>`;
+  h += ` <button id="retb" ${w.can_retire ? "" : "disabled"} title="${ui("retire_tip")}">${w.can_retire ? (retArm ? ui("retire_ask") : ui("retire")) : ui("retire_when")}</button>`;
   el.innerHTML = h;
-  const rb = $("retb"); if (rb) rb.onclick = () => { if (performance.now() - retArm > 3000) { retArm = performance.now(); rb.textContent = ui("retire_ask"); toast(ui("retire_tip")); return; } retArm = 0; act({ op: "retire" }); refresh(); };
+  const rb = $("retb"); if (rb) rb.onclick = () => { if (!retArm) { retArm = true; rb.textContent = ui("retire_ask"); toast(ui("retire_tip")); return; } retArm = false; act({ op: "retire" }); refresh(); };
 }
 function wres(cls, t, l, ms) { const el = $("wres"); el.className = "on " + cls; el.innerHTML = `<div class="t">${t}</div><div class="l">${Array.isArray(l) ? l.filter(Boolean).map((x, i) => `<div class="ln" style="animation-delay:${200 + i * 380}ms">${x}</div>`).join("") : l}</div>`; clearTimeout(wres.h); wres.h = setTimeout(() => el.className = "", ms || 7000); el.onclick = () => el.className = ""; }
 let overSaved = null;
@@ -1885,7 +1906,7 @@ function sheetBody() {
   const c = selCard();
   if (c) {
     let h = `<div class="row"><span class="title">${CH(c.id)}</span>${c.lv > 1 ? `<span class="dim">${ui("lv", { n: c.lv })}</span>` : ""}<span class="chip" data-tm="word:rare${c.rare}" style="background:${RARE_C[c.rare]}">${L.rare[c.rare]}</span>${c.attrs.map(t => chip(t)).join("")}</div>`;
-    if (L.card_text[c.id]) h += `<div class="sub">${L.card_text[c.id]}</div>`;
+    { const tx = c.kind === "foe" ? "" : monText(c.id, c.kind) || L.card_text[c.id]; if (tx) h += `<div class="sub">${tx}</div>`; }
     if (c.kind === "foe") h += `<div class="sub">${L.kind_text[c.id] || ""}</div><div class="acts"><button class="main" id="callb">${ui("call")}</button></div>`;
     else if (c.kind === "pass") h += `<div class="sub">${ui("card_hint_pass")}</div>`;
     else {

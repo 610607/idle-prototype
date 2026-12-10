@@ -330,6 +330,9 @@ struct Raw {
     rank_cost: (i64, i64),
     reroll: (i64, i64),
     rite_cost: (i64, i64, i64),
+    /// 仪式起价不低于当天实收的几成（百分比）。
+    #[serde(default)]
+    rite_share: i64,
     feed_cost: (i64, i64),
     slot_cost: (i64, i64),
     goods: Vec<RawGood>,
@@ -619,6 +622,7 @@ pub struct Content {
     pub rank_cost: (i64, i64),
     pub reroll: (i64, i64),
     pub rite_cost: (i64, i64, i64),
+    pub rite_share: i64,
     pub feed_cost: (i64, i64),
     pub slot_cost: (i64, i64),
     pub goods: Vec<Good>,
@@ -1243,6 +1247,7 @@ fn load(src: &str) -> Content {
         rank_cost: raw.rank_cost,
         reroll: raw.reroll,
         rite_cost: raw.rite_cost,
+        rite_share: raw.rite_share,
         feed_cost: raw.feed_cost,
         slot_cost: raw.slot_cost,
         goods: raw
@@ -1484,6 +1489,9 @@ pub struct Raid {
     /// 目标是走遍所有房间并活着离开（设计者 12-09）。
     #[serde(default)]
     pub sweep: bool,
+    /// 战报：每个讨伐队员走了哪几间房、触发了什么、怎么收场。
+    #[serde(default)]
+    pub report: Vec<Value>,
 }
 
 /// 一天里的一支小队（设计者 12-09 方向二）：名单按这一局的种子定，一队一队进，相遇只在队内。
@@ -2328,10 +2336,16 @@ impl Game {
         Ok(())
     }
 
-    /// 今晚下一次仪式的价钱：起价按天涨，当晚每做一次翻倍。
+    /// 今晚下一次仪式的价钱：起价按天涨，且不低于今天实收的几成；当晚每做一次翻倍。
     pub fn rite_cost(&self) -> i64 {
-        let (a, each, daily) = content().rite_cost;
-        let base = cost((a, daily), self.day.saturating_sub(1));
+        let c = content();
+        let (a, each, daily) = c.rite_cost;
+        let got = self
+            .day_receipt
+            .as_ref()
+            .filter(|_| self.phase == Phase::Night)
+            .map_or(0, |r| r.earned);
+        let base = cost((a, daily), self.day.saturating_sub(1)).max(got * c.rite_share / 100);
         cost((base, each), self.rites)
     }
 
@@ -3625,9 +3639,7 @@ impl Game {
                         continue;
                     }
                     // 讨伐队员之间不传恐惧（其余相遇照常）。
-                    if self.advs[a].raid
-                        && row.other_apply.is_some_and(|t| t == c.t_flee)
-                    {
+                    if self.advs[a].raid && row.other_apply.is_some_and(|t| t == c.t_flee) {
                         continue;
                     }
                     let mb = self.adv_mask_at(b, r);
@@ -3792,8 +3804,32 @@ impl Game {
             }
         }
         if a.raid {
+            let end = if dead {
+                "dead"
+            } else if a.back && !a.home {
+                "fled"
+            } else {
+                "home"
+            };
+            let rooms: Vec<Value> = a.visited.iter().map(|&r| json!(self.rooms[r].no)).collect();
+            let mut rows: Vec<String> = Vec::new();
+            for &k in &a.fired {
+                let id = &c.rows[k].id;
+                if !rows.contains(id) {
+                    rows.push(id.clone());
+                }
+            }
+            let last = a
+                .room
+                .or(a.visited.last().copied())
+                .map(|r| self.rooms[r].no);
             if let Some(r) = self.raid.as_mut() {
                 r.earned += total;
+                let lord = r.target != usize::MAX && a.visited.contains(&r.target);
+                r.report.push(
+                    json!({"name": a.name, "look": a.look, "kind": kind.id, "end": end,
+                    "rooms": rooms, "rows": rows, "lord": lord, "last": last}),
+                );
             }
         }
         self.magic += total;
@@ -4502,8 +4538,7 @@ impl Game {
                 if counted {
                     self.losses += 1;
                 }
-                let result =
-                    json!({"wave": wave, "held": false, "counted": counted, "losses": self.losses});
+                let result = json!({"wave": wave, "held": false, "counted": counted, "losses": self.losses, "report": raid.report});
                 self.note("wave_lost", result.clone());
                 self.fx.push(result);
             } else {
@@ -4533,8 +4568,7 @@ impl Game {
                     "wave_held",
                     json!({"wave": wave, "bounty": bounty, "drop": drop}),
                 );
-                self.fx
-                    .push(json!({"wave": wave, "held": true, "bounty": bounty, "drop": drop}));
+                self.fx.push(json!({"wave": wave, "held": true, "bounty": bounty, "drop": drop, "report": raid.report}));
                 if Self::big_raid(self.day) {
                     self.held_big_raid |= raid.target != usize::MAX;
                     self.boss_due += 1;
@@ -4555,6 +4589,7 @@ impl Game {
             reached: false,
             earned: 0,
             sweep: target.is_some(),
+            report: Vec::new(),
         });
         if !self.squads.last().is_some_and(|s| s.raid) {
             self.squads = self.planned_squads(self.day);
@@ -5930,9 +5965,17 @@ pub fn command(v: &Value) -> Value {
                 "new" | "load" | "view" => {}
                 "step" => {
                     let phase = g.phase;
+                    // 有敌意的讨伐队进门时也停下，网页好降速看这一仗。
+                    let hostile =
+                        |g: &Game| g.raid.as_ref().is_some_and(|r| r.target != usize::MAX);
+                    let raiding = hostile(g);
                     for _ in 0..v["n"].as_u64().unwrap_or(1).min(100000) {
                         g.beat();
-                        if compact && (g.phase != phase || !g.offer.is_empty() || g.over.is_some())
+                        if compact
+                            && (g.phase != phase
+                                || !g.offer.is_empty()
+                                || g.over.is_some()
+                                || hostile(g) != raiding)
                         {
                             break;
                         }
@@ -6353,6 +6396,7 @@ mod monster_tests {
             reached: false,
             earned: 0,
             sweep: true,
+            report: Vec::new(),
         });
         g.waves();
         g.retire_now();
