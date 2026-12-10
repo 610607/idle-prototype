@@ -715,6 +715,23 @@ body.panning, body.panning #cv { cursor:grabbing; }
   #work > .actionbar { margin-top:auto; padding-bottom:max(8px,env(safe-area-inset-bottom)); }
   #work[data-dr="full"] > #coach, #work.has-full > #coach { display:none; }
 }
+
+/* 明细色块（设计者 12-10）：弹出、算式逐格亮。底部结算条去掉，收成看地图上跟着人的数字。 */
+#bar { display:none !important; }
+.ledger-chips { display:flex; flex-wrap:wrap; gap:4px; margin:2px 0 8px; }
+.chip.lchip { font-weight:700; font-size:12.5px; line-height:22px; padding:0 7px; box-shadow:2px 2px 0 #000; animation:lpop .34s cubic-bezier(.3,1.7,.5,1) both; cursor:help; }
+.chip.lchip small { margin-left:4px; font-size:10px; opacity:.85; font-weight:400; }
+.chip.lchip b { margin-left:4px; color:#fff6d0; }
+#wres .chip.lchip { margin:0 2px; line-height:19px; font-size:12px; }
+@keyframes lpop { from { opacity:0; transform:translateY(6px) scale(.6); } 60% { opacity:1; transform:translateY(-2px) scale(1.12); } to { transform:none; } }
+.ledger-calc { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin:4px 0 10px; }
+.ledger-calc .fac { display:inline-flex; flex-direction:column; align-items:center; min-width:46px; padding:2px 8px 3px; color:#fff; box-shadow:2px 2px 0 #000; animation:lpop .34s cubic-bezier(.3,1.7,.5,1) both; }
+.ledger-calc .fac small { font-size:10px; opacity:.85; line-height:1.2; }
+.ledger-calc .fac b { font-size:17px; line-height:1.1; }
+.ledger-calc .fac.sum { background:#e0b02a; color:#2a1c08; min-width:64px; } .ledger-calc .fac.sum b { font-size:21px; }
+.ledger-calc .op { color:#b4a086; font-weight:700; animation:lpop .3s both; }
+#fcfold { position:absolute; left:0; top:50%; transform:translateY(-50%); z-index:6; min-height:56px; width:18px; padding:0; border:2px solid var(--line); border-left:0; background:#1d1814e6; color:#d8c7a6; font-size:12px; writing-mode:vertical-rl; display:none; }
+@media (min-width:821px) and (min-aspect-ratio:1/1) and (min-height:561px) { #fcfold { display:block; } body.fc-off #fcfold { width:22px; min-height:76px; } body.fc-off #fcwide { display:none; } #mid:not(:has(#fcwide #fc.on)) #fcfold { display:none; } }
 </style>
 </head>
 <body>
@@ -723,7 +740,7 @@ body.panning, body.panning #cv { cursor:grabbing; }
   <div id="stage">
     <div id="hud" class="pills"><button class="pill navb" data-t="codex"></button><span class="pill res"><span id="magic"></span></span><span class="pill"><span id="clock" class="dim"></span><span id="earned" class="dim"></span><span id="best" class="dim"></span><span id="tierl" class="dim"></span></span><span style="flex:1"></span><span class="pill round"><button id="sound-toggle"></button></span><span class="pill round"><button id="pz"></button></span><span id="spd" class="seg"><button data-s="1">×1</button><button data-s="4">×4</button><button data-s="16">×16</button></span></div>
     <div id="wavebar"><div id="wave"></div></div>
-    <div id="mid"><div id="fcwide"></div><div id="board"><canvas id="cv"></canvas><div id="map-layers"><button type="button" id="layer-btn" aria-haspopup="listbox" aria-expanded="false"></button><div id="layer-menu" role="listbox" hidden><button type="button" role="option" data-layer="surface"></button><button type="button" role="option" data-layer="dungeon"></button></div></div><div id="toast"></div><div id="wres"></div><div id="pbadge"></div><div id="coach"></div></div></div>
+    <div id="mid"><div id="fcwide"></div><div id="board"><canvas id="cv"></canvas><button type="button" id="fcfold"></button><div id="map-layers"><button type="button" id="layer-btn" aria-haspopup="listbox" aria-expanded="false"></button><div id="layer-menu" role="listbox" hidden><button type="button" role="option" data-layer="surface"></button><button type="button" role="option" data-layer="dungeon"></button></div></div><div id="toast"></div><div id="wres"></div><div id="pbadge"></div><div id="coach"></div></div></div>
     <div id="receipt-dock"></div><div id="zones"></div>
     <div id="foot"><div id="bar" title=""><div class="bh"><span class="who"></span><span class="lvl"></span></div><div class="chips"></div><div class="cause"></div><div class="sc"><span class="lb"></span><span class="b num">0</span><span class="x">×</span><span class="lb"></span><span class="m num">1</span><span class="receipt"></span><span class="t num"></span></div><div class="ex"></div></div><div id="news"></div></div>
   </div>
@@ -2060,7 +2077,7 @@ function raidReport(rs) {
   return (rs || []).map(r => {
     const who = KN(r.kind) + (advName(r) ? " " + advName(r) : "");
     const path = r.rooms.length ? ui("rep_path", { rooms: r.rooms.join("、") }) : ui("rep_none");
-    const rows = r.rows.length ? ui("rep_rows", { rows: r.rows.slice(0, 4).map(id => "「" + RULE(id) + "」").join("") }) : "";
+    const rows = r.rows.length ? ui("rep_rows", { rows: r.rows.slice(0, 4).map((id, i) => `<span class="chip lchip" data-tm="rule:${id}" style="background:${ROWC(id)};animation-delay:${400 + i * 60}ms">${RULE(id)}</span>`).join("") }) : "";
     const end = r.end === "dead" ? (r.last != null ? ui("rep_dead", { room: r.last }) : ui("rep_dead0")) : ui(r.end === "fled" ? "rep_fled" : "rep_home");
     return ui("rep_line", { who, path, lord: r.lord ? ui("rep_lord") : "", rows, end });
   });
@@ -2319,15 +2336,34 @@ function openDailyLedger(event) {
     const hits = (v.hits || []).filter(h => h.row !== "tell");
     const rows = hits.length ? hits.map(h => RN(h.room) + " " + RULE(h.row) + (h.n > 1 ? " ×" + h.n : ""))
       : [...new Set(v.rows || [])].filter(id => id !== "tell").map(RULE);
-    if (rows.length || outcome) append(row, "p", "", [rows.join("、"), outcome].filter(Boolean).join(" · "));
+    // 明细做成会动的色块：反应按次数排，色块依次弹出；算式一格一格亮，最后实收数字滚上去（设计者 12-10）。
+    let delay = 0;
+    if (hits.length || rows.length) {
+      const box = append(row, "div", "ledger-chips");
+      const list = hits.length ? [...hits].sort((a, b) => b.n - a.n) : [...new Set(v.rows || [])].filter(id => id !== "tell").map(id => ({row:id, n:1}));
+      for (const h of list) {
+        const c = append(box, "span", "chip lchip", RULE(h.row));
+        c.style.background = ROWC(h.row); c.style.animationDelay = (delay += 45) + "ms"; c.dataset.tm = "rule:" + h.row;
+        if (h.room != null) append(c, "small", "", RN(h.room));
+        if (h.n > 1) append(c, "b", "", "×" + h.n);
+      }
+    }
+    if (outcome) append(row, "p", "", outcome);
     const formula = v.end_x != null && v.variety_pct != null ? payoutFormula(v) : "";
     if (formula) {
-      const factors = [ui("ledger_base", {n:nf(v.base)}), ui("ledger_mult", {n:nf(v.mult)})];
-      if (v.end_x > 1) factors.push(ui("ledger_end", {n:nf(v.end_x)}));
-      if (v.variety_pct > 100) factors.push(ui("ledger_variety", {n:nf(v.variety_pct)}));
-      if (v.bounty) factors.push(ui("bar_bounty", {n:nf(v.bounty)}));
-      append(row, "p", "", factors.join(" · "));
-      append(row, "p", "", formula + " = " + nf(v.total));
+      const f = append(row, "div", "ledger-calc");
+      const cell = (label, n, color) => { if (f.childElementCount) append(f, "span", "op", "×").style.animationDelay = (delay += 70) + "ms";
+        const b = append(f, "span", "fac"); b.style.background = color; b.style.animationDelay = (delay += 70) + "ms";
+        append(b, "small", "", label); append(b, "b", "", n); };
+      cell(ui("ledger_l_base"), nf(v.base), "#2f6fb8");
+      cell(ui("ledger_l_mult"), nf(v.mult), "#c4432b");
+      if (v.end_x > 1) cell(ui("ledger_l_end"), nf(v.end_x), "#6a4c9c");
+      if (v.variety_pct > 100) cell(ui("ledger_l_variety"), nf(v.variety_pct) + "%", "#4d7a33");
+      if (v.bounty) cell(ui("ledger_l_bounty"), "+" + nf(v.bounty), "#a8742e");
+      append(f, "span", "op", "=").style.animationDelay = (delay += 70) + "ms";
+      const t = append(f, "span", "fac sum"); t.style.animationDelay = (delay += 70) + "ms";
+      const num = append(t, "b", "", "0"), t0 = performance.now() + delay, dur = RM ? 0 : 520;
+      const roll = now => { const k = dur ? Math.max(0, Math.min(1, (now - t0) / dur)) : 1; num.textContent = nf(Math.round(v.total * (1 - (1 - k) ** 3))); if (k < 1 && dialog.open) requestAnimationFrame(roll); }; requestAnimationFrame(roll);
     }
   }
   const reward = event?.currentTarget?.closest("#wres");
@@ -2466,7 +2502,6 @@ const furnN = () => V.rooms.reduce((n, r) => n + r.furn.length, 0);
 const COACH = [
   { k: "c_place", el: '#hand .card[data-cid="chest"]', room: () => usable()[0] && usable()[0].i, done: () => furnN() > 0 },
   { k: "c_dawn", el: "#dawn", done: () => !V.day || V.day.no >= 1 },
-  { k: "c_watch", el: "#bar", done: () => (V.walks || 0) >= 2 },
   { k: () => { const p = V.packs.find(p => p.open && p.cards.length); return p && V.magic < p.price ? ["c_save", { n: nf(p.price) }] : ["c_pack"]; }, el: ".pk", done: () => (V.packs_bought || 0) >= 1 },
   { k: "c_place2", el: "#hand .card", done: () => coachShown.usedCard || furnN() >= 2 || V.rooms.some(r => r.rtype) },
   { k: () => V.magic < V.dig_cost ? ["c_dig_save", { n: nf(V.dig_cost) }] : ["c_dig"], room: () => { const o = V.rooms.findIndex(r => r.can_dig && !r.usable); return o < 0 ? null : o; }, done: () => usable().length >= 2 },
@@ -3850,6 +3885,10 @@ function drawerAuto() {
   addEventListener("resize", () => { if (drawerMQ.matches) { measurePeek(); setDrawer(drawer, false); } });
   drawerLayout();
 })();
+// 左侧冒险者名单可以收起；收起后地图占满，按原来的中心重新适配。
+function fcFold(off) { document.body.classList.toggle("fc-off", off); LS.set("dicheng-fc-off", off ? "1" : "0"); const b = $("fcfold"); b.textContent = off ? ui("fc_show") : "◂"; b.title = ui(off ? "fc_show" : "fc_hide"); if (V) { fit.h = 0; fit(); } }
+$("fcfold").onclick = () => fcFold(!document.body.classList.contains("fc-off"));
+fcFold(LS.get("dicheng-fc-off") === "1");
 function wtab(w) { document.querySelectorAll(".work-tabs .tab").forEach(b => b.classList.toggle("on", b.dataset.w === w)); document.querySelectorAll("#wbody > .wtab").forEach(d => d.classList.toggle("on", d.dataset.w === w)); revealRoomHand(); }
 document.querySelectorAll(".work-tabs .tab[data-w]").forEach(b => b.onclick = () => wtab(b.dataset.w));
 $("slotb").onclick = () => { if (act({ op: "buy_slot" })) { toast(ui("slot_ok")); refresh(); } };

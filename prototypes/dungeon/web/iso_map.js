@@ -74,6 +74,8 @@ function fit() {
     Z = Zt = layerZ0 = defaultLayerZoom(mapLayer);
   }
   cs = Math.max(4,Math.round(fit.base*Z*dpr))/dpr;
+  // 开局按这一层的实际范围横向居中（入口在地城右侧，按入口居中会整张图偏左）。
+  if (fresh && !fit.pin) { const b = mapLayer === "surface" ? isoSurfaceBounds() : dungeonBounds(); CX = bw/2-(b.left+b.right)*cs/2; }
   if (cv.width !== Math.round(bw*dpr) || cv.height !== Math.round(bh*dpr)) {
     cv.width = Math.round(bw*dpr); cv.height = Math.round(bh*dpr);
     cv.style.width = bw+"px"; cv.style.height = bh+"px";
@@ -95,8 +97,10 @@ function defaultLayerZoom(layer) {
   return Math.max(1,Math.min(4,scale/fit.base));
 }
 function camBounds() {
-  const b = fit.bounds;
-  if (!b) return [[CX,CX],[CY,CY]];
+  if (!fit.bounds) return [[CX,CX],[CY,CY]];
+  // 镜头范围含土层，按土层居中时不被夹回入口。
+  const s = soilBounds(), f = fit.bounds;
+  const b = {left:Math.min(f.left,s.left), right:Math.max(f.right,s.right), top:f.top, bottom:f.bottom};
   function axis(lo,hi,size) {
     const mid=(size-(lo+hi)*cs)/2;
     return [Math.min(mid,size-hi*cs-30,size*.5-22),Math.max(mid,30-lo*cs,size*.5+22)];
@@ -223,7 +227,7 @@ function isoActorFrame(a) {
 
 // 两层共用同一个入口点。楼层像楼板一样上下紧挨着叠：下一层的上沿贴着上一层的下沿，
 // 中间只留一条窄缝。rel = 这一层的下标 − 镜头位置：负的在上面，正的在下面。
-const LAYER_GAP_U = .9, LAYER_S1 = .9, LAYER_FADE = .3;
+const LAYER_GAP_U = .15, LAYER_S1 = .9, LAYER_FADE = .3;
 // 地下层的外框连土层一起算（土层比挖开的房大）。
 function dungeonBounds() { const a=fit.dug, b=soilBounds(); return {left:Math.min(a.left,b.left), top:Math.min(a.top,b.top), right:Math.max(a.right,b.right), bottom:Math.max(a.bottom,b.bottom)}; }
 const layerBounds = l => l==="surface" ? isoSurfaceBounds() : dungeonBounds();
