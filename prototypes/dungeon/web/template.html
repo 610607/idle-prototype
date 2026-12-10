@@ -133,6 +133,8 @@ button.main { background:var(--red); border-color:#0008; color:#fff; }
 /* 开包 */
 #offer { position:fixed; inset:0; background:#000c; z-index:20; display:none; align-items:center; justify-content:center; flex-direction:column; gap:14px; padding:10px; }
 #offer.on { display:flex; }
+#offer.closing { background:transparent; pointer-events:none; }
+#offer.closing .title, #offer.closing .acts { visibility:hidden; }
 #offer .title { font-size:16px; }
 #offer .cards { display:flex; gap:10px; perspective:700px; flex-wrap:nowrap; }
 #offer .pick { display:flex; flex-direction:column; align-items:center; gap:6px; width:108px; transition:transform .45s, opacity .35s; }
@@ -851,7 +853,7 @@ let relicR = null, relicT = null;
 let tierFx = 0, selFac = null, calls = [], plantR = null, plantA = null;
 function callout(r, s, c) { if (r === null || r === undefined || !V.rooms[r]) return; calls = calls.filter(x => x.r !== r); calls.push({ r, s, c: c || "#d9a441", t: performance.now() }); }
 // 夜里预演明天：名单、指着谁画谁的路线、被改了的标出原因、失效的属性标在房上。
-let fcHover = null, fcSig = "", fcPrev = {}, fcFlash = {}, fcRows = [];
+let fcHover = null, fcPrev = {}, fcFlash = {}, fcRows = [];
 const fcT = b => { const t = Math.max(0, Math.round(b * BEAT_MS / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
 function fcWhy(c) {
   if (!c) return "";
@@ -921,13 +923,31 @@ function nightComparison(F, last) {
   }
   return `<section class="fc-compare">${h}</section>`;
 }
+function forecastRouteKey(row) {
+  if (row.sq) return "squad:" + row.sq.i;
+  if (row.hand !== undefined) return "card:" + row.kind;
+  return "visitor:" + row.i + ":" + row.kind;
+}
+function bindForecastRoutes(el, previousKey) {
+  fcHover = previousKey ? fcRows.find(row => forecastRouteKey(row) === previousKey) || null : null;
+  el.querySelectorAll("[data-f]").forEach(node => {
+    const row = fcRows[Number(node.dataset.f)];
+    node.onpointerenter = e => { if (e.pointerType === "mouse") fcHover = row; };
+    node.onpointerleave = e => { if (e.pointerType === "mouse" && fcHover === row) fcHover = null; };
+    node.onclick = e => {
+      if (e.pointerType === "mouse") fcHover = row;
+      else fcHover = fcHover === row ? null : row;
+    };
+  });
+}
 function fcList() {
   const el = $("fc"), F = V && V.forecast;
   const on = !!(F && NIGHT() && F.night !== false && !V.over);
   if (el.classList.contains("on") !== on) { el.classList.toggle("on", on); fit.h = 0; fit(); const tb = document.querySelector('.tab[data-w="fc"]'); if (tb) tb.innerHTML = ui("wt_fc") + (on ? ' <span class="badge">!</span>' : ""); }
   const tomorrowTab = document.querySelector('.tab[data-w="fc"]');
-  if (!on) { delete tomorrowTab.dataset.incomeDrop; fcHover = null; fcSig = ""; fcList.source = null; return; }
+  if (!on) { delete tomorrowTab.dataset.incomeDrop; fcHover = null; fcList.source = null; return; }
   if (fcList.source === F) return;
+  const previousKey = fcHover && fcList.source?.day === F.day ? forecastRouteKey(fcHover) : null;
   fcList.source = F;
   const last = lastNightReceipt(F);
   if (last && last.earned > F.earned) {
@@ -935,12 +955,15 @@ function fcList() {
   } else delete tomorrowTab.dataset.incomeDrop;
   const comparison = nightComparison(F, last);
   const sigOf = e => JSON.stringify([e.path, e.total, e.end, e.changed, e.fired]);
-  const sig = JSON.stringify([F.day, F.list.map(sigOf), F.called.map(sigOf), F.earned, F.raid, comparison]);
-  if (sig === fcSig) return;
   if (F.day !== fcPrev.day) fcPrev = { day: F.day };
-  else if (sig !== fcSig) { const t = performance.now(); F.list.forEach(e => { const k = sigOf(e); if (fcPrev[e.i] !== undefined && fcPrev[e.i] !== k) fcFlash[e.i] = t; }); }
+  else { const t = performance.now(); F.list.forEach(e => { const k = sigOf(e); if (fcPrev[e.i] !== undefined && fcPrev[e.i] !== k) fcFlash[e.i] = t; }); }
   F.list.forEach(e => fcPrev[e.i] = sigOf(e));
-  fcSig = sig;
+  fcRows = [];
+  if (F.squads && F.squads.length) {
+    fcSquads(el, F, comparison);
+    bindForecastRoutes(el, previousKey);
+    return;
+  }
   // 连着来、走法一样、没被改的人合成一行。
   const groups = [];
   for (const e of F.list) {
@@ -948,15 +971,13 @@ function fcList() {
     if (g && !hasPersona(e) && !e.changed && !g.changed && !e.raid && !g.raid && g.kind === e.kind && g.end === e.end && JSON.stringify(g.path) === JSON.stringify(e.path)) { g.n++; g.last = e.at; g.ids.push(e.i); g.lo = Math.min(g.lo, e.total); g.hi = Math.max(g.hi, e.total); g.sum += e.total; }
     else groups.push(Object.assign({}, e, { n: 1, last: e.at, ids: [e.i], lo: e.total, hi: e.total, sum: e.total }));
   }
-  fcRows = [];
-  if (F.squads && F.squads.length) { fcSquads(el, F, comparison); return; }
   let h = `<div class="fh"><b>${ui("fc_title")}</b><span class="e">${ui("fc_earn", { n: nf(F.earned) })}</span><div class="d">${ui("fc_n", { n: F.list.length })} · ${ui("fc_hover")}</div>${F.raid ? `<div style="font-weight:700;color:${F.raid.held ? "#8fd07a" : "#e06a5a"}">${ui(F.raid.held ? "fc_raid_ok" : "fc_raid_bad", { room: RN(F.raid.target) })}</div>` : ""}</div>`;
   h += comparison;
   if (!F.list.length) h += `<div class="sec">${ui("fc_none")}</div>`;
   for (const g of groups) { fcRows.push(g); h += fcItem(g, g.n); }
   if (F.called.length) { h += `<div class="sec">${ui("fc_hand")}</div>`; for (const c of F.called) { fcRows.push(c); h += fcItem(c, 1, " hand"); } }
   const st = el.scrollTop; el.innerHTML = h; el.scrollTop = st;
-  el.querySelectorAll(".fi").forEach(d => { d.onmouseenter = () => { fcHover = fcRows[+d.dataset.f]; }; d.onmouseleave = () => { fcHover = null; }; d.onclick = () => { fcHover = fcHover === fcRows[+d.dataset.f] ? null : fcRows[+d.dataset.f]; }; });
+  bindForecastRoutes(el, previousKey);
 }
 // 小队制：按队分组，一队一块（队名=领头的名字、目标、预计收成），摆放后变了的队标出差值。
 let sqPrev = {}, sqDelta = {};
@@ -981,12 +1002,32 @@ function fcSquads(el, F, comparison) {
   }
   if (F.called && F.called.length) { h += `<div class="sec">${ui("fc_hand")}</div>`; for (const c of F.called) { fcRows.push(c); h += fcItem(c, 1, " hand"); } }
   const st = el.scrollTop; el.innerHTML = h; el.scrollTop = st;
-  el.querySelectorAll(".fi, .sq").forEach(d => { d.onmouseenter = () => { fcHover = fcRows[+d.dataset.f]; }; d.onmouseleave = () => { fcHover = null; }; d.onclick = () => { fcHover = fcHover === fcRows[+d.dataset.f] ? null : fcRows[+d.dataset.f]; }; });
 }
 // 明天每间房会起哪些反应、各几次：引擎给 rooms 就用，没给就从名单里每人的步子数。
 function fcRooms(F) { if (F.rooms) return F.rooms; const out = {}; for (const e of F.list.concat(F.called || [])) for (const st of e.steps || []) { if (st.room === null || st.room === undefined) continue; const o = out[st.room] = out[st.room] || {}; o[st.row] = (o[st.row] || 0) + 1; } return out; }
 // 夜间预测在摆放后整体替换；将逐房计数和去重后的时段标记只整理一次。
 let forecastBadges = {};
+const compactMapNumber = new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 1 });
+function signedGain(n, compact = false) {
+  const amount = compact ? compactMapNumber.format(Math.abs(n)) : nf(Math.abs(n));
+  return n > 0 ? "+" + amount : n < 0 ? "−" + amount : "±0";
+}
+// 留出房间边缘；地图缩小时改用带单位的短标签，精确值仍可从房间或卡片详情读取。
+function roomBadge(label, short, cx, cy, maxWidth, bg, ink) {
+  const pad = 2 * dpr;
+  ctx.font = `700 ${Math.round(11 * dpr)}px "Noto Sans SC",sans-serif`;
+  let text = label, width = ctx.measureText(text).width + 2 * pad;
+  if (width > maxWidth) {
+    text = short;
+    ctx.font = `700 ${Math.round(10 * dpr)}px "Noto Sans SC",sans-serif`;
+    width = ctx.measureText(text).width + 2 * pad;
+    if (width > maxWidth) return;
+  }
+  const left = Math.round(cx - width / 2), top = Math.round(cy - 7 * dpr);
+  ctx.fillStyle = "#100e0c"; ctx.fillRect(left - dpr, top - dpr, width + 2 * dpr, 16 * dpr);
+  ctx.fillStyle = bg; ctx.fillRect(left, top, width, 14 * dpr);
+  ctx.textAlign = "center"; ctx.fillStyle = ink; ctx.fillText(text, cx, top + 11 * dpr);
+}
 function fcDraw(now, S, visible) {
   const F = V.forecast; if (!F || !NIGHT()) return;
   if (forecastBadges.source !== F) {
@@ -1002,19 +1043,31 @@ function fcDraw(now, S, visible) {
     forecastBadges = {source: F, counts, marks};
   }
   ctx.textAlign = "center";
-  for (const [ri, n] of forecastBadges.counts) {
-    const r = V.rooms[ri]; if (!r || !r.usable || !visible(r)) continue;
-      const s = "" + n; ctx.font = `900 ${Math.round(11 * dpr)}px "Noto Sans SC",sans-serif`; const tw = Math.max(18 * dpr, ctx.measureText(s).width + 8 * dpr), x = (r.x + 3) * S - tw - 3 * dpr, y = r.y * S + 14 * dpr;
-      ctx.fillStyle = "#000"; ctx.fillRect(x - dpr, y - dpr, tw + 2 * dpr, 16 * dpr); ctx.fillStyle = "#e0b02a"; ctx.fillRect(x, y, tw, 14 * dpr); ctx.fillStyle = "#1c1712"; ctx.fillText(s, x + tw / 2, y + 11 * dpr); }
+  if (!selKey && !fcHover) {
+    for (const [ri, n] of forecastBadges.counts) {
+      const r = V.rooms[ri];
+      if (!r || !r.usable || !visible(r)) continue;
+      // 普通反应签靠房间上方；城主房的左侧留给皇冠。
+      const full = ui("map_reactions", { n: nf(n) }), short = ui("map_reactions_short", { n: compactMapNumber.format(n) });
+      const lord = Number(ri) === V.lord;
+      roomBadge(full, short, (r.x + (lord ? 1.95 : 1.5)) * S, (r.y + 1.04) * S,
+        (lord ? 2 : 3) * S - 4 * dpr, "#e0b02a", "#1c1712");
+    }
+  }
   // 房上：明天会失效或多出来的属性，只画一个色点（红=失效，紫=多出来），时段在悬停层里。
   for (const [m, slot] of forecastBadges.marks) {
     const r = V.rooms[m.room]; if (!r || !visible(r)) continue;
       const x = r.x * S + 4 * dpr + slot * 12 * dpr, y = (r.y + 3) * S - 14 * dpr; ctx.fillStyle = "#000"; ctx.fillRect(x - dpr, y - dpr, 11 * dpr, 11 * dpr); ctx.fillStyle = ATC[m.tag] || "#888"; ctx.fillRect(x, y, 9 * dpr, 9 * dpr); ctx.strokeStyle = m.off ? "#ff6a5a" : "#d0b8f0"; ctx.lineWidth = 1.5 * dpr; if (m.off) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 9 * dpr, y + 9 * dpr); ctx.stroke(); } else ctx.strokeRect(x, y, 9 * dpr, 9 * dpr); }
-  if (fcHover && fcHover.sq) { const byI = {}; for (const x of F.list) byI[x.i] = x; const keep = fcHover; for (const x of F.list) { if (x.squad !== fcHover.sq.i) continue; fcHover = x; fcDraw1(now, S); } fcHover = keep; return; }
-  fcDraw1(now, S);
+  if (fcHover?.sq) {
+    for (const member of F.list) {
+      if (member.squad === fcHover.sq.i) drawForecastRoute(member, now, S);
+    }
+  } else {
+    drawForecastRoute(fcHover, now, S);
+  }
 }
-function fcDraw1(now, S) {
-  const e = fcHover; if (!e || !e.path || !e.path.length) return;
+function drawForecastRoute(e, now, S) {
+  if (!e?.path?.length) return;
   const sx = V.entry * 4 + 1.5;
   const pts = [[sx, 1.5]].concat(e.path.map(i => { const r = V.rooms[i]; return r ? [r.x + 1.5, r.y + 1.5] : null; }).filter(Boolean));
   if (e.end === "home") pts.push([sx, 1.5]);
@@ -1233,15 +1286,31 @@ function draw(now) {
     if (CUT && !lit) { ctx.fillStyle = "#0000004d"; ctx.fillRect(rx * S, ry * S, 3 * S, 3 * S); }
     if (r.stock > 0) { ctx.fillStyle = "#e0b456"; for (let q = 0; q < Math.min(r.stock, 8); q++) ctx.fillRect((rx + .3 + q * .3) * S, (ry + (CUT ? 2.78 : 2.45)) * S, S * .18, S * .14); }
     if (r.relic) { ctx.fillStyle = "#d8cfa8"; ctx.fillRect((rx + 1.35) * S, (ry + 2.2) * S, S * .3, S * .4); }
-    if (pv && pv.ok && pv.gain) { const g = pv.gain, d = g.delta || 0, s = d > 0 ? "+" + nf(d) : d < 0 ? "−" + nf(-d) : "±0"; ctx.textAlign = "center"; ctx.font = `900 ${Math.round(12 * dpr)}px sans-serif`; const tw = ctx.measureText(s).width + 10 * dpr, cx = (rx + 1.5) * S, cy = (ry + 1.5) * S;
-      ctx.fillStyle = "#000"; ctx.fillRect(cx - tw / 2 - dpr, cy - 11 * dpr, tw + 2 * dpr, 18 * dpr); ctx.fillStyle = d > 0 ? "#8fd07a" : d < 0 ? "#c0402e" : "#5a5048"; ctx.fillRect(cx - tw / 2, cy - 10 * dpr, tw, 16 * dpr); ctx.fillStyle = d > 0 ? "#1c1712" : "#fff"; ctx.fillText(s, cx, cy + 2 * dpr);
-      if (g.held !== null && g.held !== undefined && g.held !== g.was) { const t = ui(g.held ? "fc_held" : "fc_lost"); ctx.font = `700 ${Math.round(10 * dpr)}px "Noto Sans SC",sans-serif`; const w2 = ctx.measureText(t).width + 8 * dpr; ctx.fillStyle = g.held ? "#2f6a2a" : "#7a2018"; ctx.fillRect(cx - w2 / 2, cy + 8 * dpr, w2, 14 * dpr); ctx.fillStyle = "#fff"; ctx.fillText(t, cx, cy + 19 * dpr); } }
-    else if (pv && pv.ok) { ctx.textAlign = "center"; ctx.font = `600 ${Math.round(11 * dpr)}px sans-serif`; ctx.fillStyle = "#000b"; const s = pv.rows.length ? "+" + pv.rows.length : "·"; ctx.fillRect((rx + 1.5) * S - 14 * dpr, (ry + 1.5) * S - 10 * dpr, 28 * dpr, 16 * dpr); ctx.fillStyle = "#ffcf5a"; ctx.fillText(s, (rx + 1.5) * S, (ry + 1.5) * S + 2 * dpr); }
+
   });
   { const src = selRoom !== null && V.rooms[selRoom] && V.rooms[selRoom].boss ? selRoom : hoverRoom !== null && V.rooms[hoverRoom] && V.rooms[hoverRoom].boss && !drag ? hoverRoom : null;
     if (src !== null) { const b = V.rooms[src].boss, c = BOSS_C[b.id] || "#d0482e"; ctx.setLineDash([5 * dpr, 4 * dpr]); ctx.lineDashOffset = -now / 50; ctx.lineWidth = 2 * dpr; ctx.strokeStyle = c; for (const q of b.range || []) { const R = V.rooms[q]; if (!R || q === src) continue; ctx.fillStyle = c + "22"; ctx.fillRect(R.x * S, R.y * S, 3 * S, 3 * S); ctx.strokeRect(R.x * S + 3 * dpr, R.y * S + 3 * dpr, 3 * S - 6 * dpr, 3 * S - 6 * dpr); } ctx.setLineDash([]); } }
   if (bossMove !== null && V.rooms[bossMove]) { const R = V.rooms[bossMove], a = .6 + .4 * Math.sin(now / 120); ctx.strokeStyle = `rgba(255,122,58,${a})`; ctx.lineWidth = 3 * dpr; ctx.strokeRect(R.x * S, R.y * S, 3 * S, 3 * S); }
   if (prevw) { const hot = prevw.map((p, i) => p.ok && p.rows.length ? i : -1).filter(i => i >= 0); ctx.strokeStyle = `rgba(255,207,90,${.5 + .3 * Math.sin(now / 200)})`; ctx.lineWidth = 3 * dpr; for (const [a, b] of V.adj) { if (!(hot.includes(a) && hot.includes(b))) continue; const A = V.rooms[a], B = V.rooms[b]; ctx.beginPath(); ctx.moveTo((A.x + 1.5) * S, (A.y + 1.5) * S); ctx.lineTo((B.x + 1.5) * S, (B.y + 1.5) * S); ctx.stroke(); } }
+  // 先画相连房间的高亮线，再画试摆标签，数字中间不会被穿线。
+  if (prevw && !fcHover) prevw.forEach((pv, i) => {
+      const room = V.rooms[i];
+      if (!pv.ok || !visibleRoom(room)) return;
+      const rx = room.x, ry = room.y;
+      const cx = (rx + 1.5) * S, cy = (ry + (i === V.lord ? 1.92 : 1.5)) * S, width = 3 * S - 4 * dpr;
+      if (pv.gain) {
+        const g = pv.gain, d = g.delta;
+        roomBadge(ui("map_income", { n: signedGain(d) }), signedGain(d, true), cx, cy, width,
+          d > 0 ? "#8fd07a" : d < 0 ? "#a8372a" : "#514940", d > 0 ? "#1c1712" : "#fff");
+        if (g.held != null && g.held !== g.was) {
+          const outcome = ui(g.held ? "fc_held" : "fc_lost");
+          roomBadge(outcome, outcome, cx, cy + 16 * dpr, width, g.held ? "#2f6a2a" : "#7a2018", "#fff");
+        }
+      } else if (!NIGHT() && pv.rows.length) {
+        const n = pv.rows.length;
+        roomBadge(ui("map_new_rows", { n }), ui("map_new_short", { n }), cx, cy, width, "#413824", "#ffd36a");
+      }
+  });
   const sa = V.advs.find(a => a.id === selAdv);
   if (sa) {
     ctx.setLineDash([4 * dpr, 4 * dpr]); ctx.strokeStyle = "#e0b45699"; ctx.lineWidth = 2 * dpr;
@@ -1327,7 +1396,11 @@ function tweenMagic() {
   if (!V) return;
   if (shownMagic === null) shownMagic = V.magic;
   const d = V.magic - shownMagic;
-  if (d !== 0) { shownMagic += Math.abs(d) < 2 ? d : Math.round(d * .18); $("magic").textContent = ui("magic", { n: shownMagic }); $("magic").classList.toggle("up", d > 0); }
+  if (d !== 0) {
+    shownMagic += Math.sign(d) * Math.max(1, Math.round(Math.abs(d) * .18));
+    $("magic").textContent = ui("magic", { n: shownMagic });
+    $("magic").classList.toggle("up", d > 0);
+  }
   else $("magic").classList.remove("up");
 }
 // 画面一帧出错不能把整个循环停掉（试玩里出过地图整块变黑、魔力不动）：记下来，下一帧照画。
@@ -1527,6 +1600,7 @@ function setHold(v) { hold = v; $("pz").classList.toggle("on", hold); $("pz").te
 const NIGHT = () => !!(V && V.day && V.day.phase === "night");
 function dayHud() {
   const d = V.day, el = $("day"), b = $("dawn"); if (!d) { el.innerHTML = ""; b.classList.remove("on"); return; }
+  if (dayHud.phase !== d.phase) { dayHud.phase = d.phase; placeFoot(wideSide()); }
   const ph = d.phase === "day" ? ui("ph_day", { n: d.squads_in, m: d.squads_total }) : d.phase === "dusk" ? ui("ph_dusk") : ui("ph_night");
 
   el.innerHTML = `${d.of ? ui("day_no", { n: d.no, of: d.of }) : ui("day_n", { n: d.no })} · <span style="color:${d.phase === "day" ? "var(--gold)" : "#8aa0d0"}">${ph}</span>`;
@@ -1661,7 +1735,7 @@ function coach() {
   const target = st.el && document.querySelector(st.el);
   if (target) {
     target.classList.add("coach-hl");
-    if ($("wbody").contains(target) && coach.revealed !== coachI && !V.offer.length && !$("offer").classList.contains("on")) {
+    if ($("wbody").contains(target) && coach.revealed !== coachI && !V.offer.length && !$("offer").matches(".on:not(.closing)")) {
       coach.revealed = coachI;
       const step = coachI;
       requestAnimationFrame(() => {
@@ -1765,7 +1839,7 @@ function hand() {
   const mb = $("moreb"); if (mb) mb.onclick = () => { tab = "cards"; pane(); $("tabs").scrollIntoView({ block: "start", behavior: "smooth" }); };
   hudNums();
 }
-function pickKey(k) { if (k && k === selKey) { selKey = null; prevw = null; refresh(); return; } selKey = k; { const c0 = V.hand.find(x => keyOf(x) === k); if (c0) toast(ui(c0.kind === "foe" ? "sel_foe" : c0.kind === "pass" ? "sel_pass" : "sel_room")); } if (selKey) { handOrder = [k].concat(handOrder.filter(x => x !== k)); seenCards.add(k.split(":")[0]); saveSeen(); } selAdv = null; selRoom = null; selEdge = null; doPreview(); refresh(); }
+function pickKey(k) { if (k && k === selKey) { selKey = null; prevw = null; refresh(); return; } selKey = k; fcHover = null; { const c0 = V.hand.find(x => keyOf(x) === k); if (c0) toast(ui(c0.kind === "foe" ? "sel_foe" : c0.kind === "pass" ? "sel_pass" : "sel_room")); } if (selKey) { handOrder = [k].concat(handOrder.filter(x => x !== k)); seenCards.add(k.split(":")[0]); saveSeen(); } selAdv = null; selRoom = null; selEdge = null; doPreview(); refresh(); }
 
 // 每个夜间局面独立缓存试摆结果。切换卡牌时只保留最新的待算任务。
 let gainWorker = null, workerUnavailable = false, runningGain = null, waitingGain = null;
@@ -1856,10 +1930,10 @@ function doPreview() {
 let offerKey = "", offerPack = 0;
 async function showOffer() {
   const el = $("offer");
-  if (!V.offer.length) { if (!offerKey.startsWith("closing")) el.classList.remove("on"); if (!offerKey.startsWith("closing")) offerKey = ""; return; }
+  if (!V.offer.length) { if (!offerKey.startsWith("closing")) { el.classList.remove("on", "closing"); offerKey = ""; } return; }
   const key = V.packs_bought + ":" + V.offer.map(c => c.id).join(",");
   if (key === offerKey) return;
-  offerKey = key; $("wres").classList.remove("on");
+  offerKey = key; el.inert = false; el.classList.remove("closing"); $("wres").classList.remove("on");
   const pk = V.packs[offerPack] || V.packs[0], bo = V.offer[0] && V.offer[0].kind === "boss";
   $("offer_t").textContent = bo ? ui("boss_offer_t") : (L.pack[V.offer_pack] || L.pack[pk.id] || "") + " · " + ui("offer_title");
   if (!bo && V.reroll_cost !== undefined && V.reroll_cost !== null) { const rb = document.createElement("button"); rb.className = "rr"; rb.textContent = ui("reroll", { n: nf(V.reroll_cost) }); rb.disabled = V.magic < V.reroll_cost; rb.onclick = () => { if (act({ op: "reroll" })) { offerKey = ""; showOffer(); } }; $("offer_t").appendChild(rb); }
@@ -1881,17 +1955,28 @@ async function showOffer() {
     f.onclick = e => { if (!f.classList.contains("open") || !picks[i].classList.contains("shown")) { flip(i); return; } if (e.pointerType && e.pointerType !== "mouse" && tipFor !== i) { showTip(i); return; } take(i); }; });
   for (let i = 0; i < fcs.length; i++) { if (V.offer[i].rare >= 2) fcs[i].classList.add("wob"); else { await sleep(RM ? 0 : 220); if (offerKey !== key) return; flip(i); } }
   async function take(k) {
+    if (offerKey !== key || !V.offer[k]) return;
     const c = V.offer[k]; hideTip(); ttClose(0);
     fcs.forEach((f, i) => flip(i));
-    offerKey = "closing" + key;
+    const closingKey = "closing:" + key;
+    offerKey = closingKey;
     if (!act({ op: "pick", k })) { offerKey = key; return; }
-    picks.forEach((p, i) => p.classList.add(i === k ? "take" : "keep"));
     if (keptIds && keptIds.length) toast(ui("kept", { cards: keptIds.map(CN).join("、") }));
     keptIds = null;
-    selKey = keyOf(c); handOrder = [selKey].concat(handOrder.filter(x => x !== selKey)); seenCards.add(c.id); saveSeen();
-    await sleep(RM ? 0 : 480);
-    el.classList.remove("on"); offerKey = "";
-    selRoom = null; selEdge = null; doPreview(); refresh();
+    const picked = keyOf(c);
+    handOrder = [picked, ...handOrder.filter(x => x !== picked)];
+    seenCards.add(c.id); saveSeen();
+    selKey = null; prevw = null; selRoom = null; selEdge = null; selAdv = null; selFac = null;
+    if (offerKey === closingKey) {
+      el.inert = true;
+      el.classList.add("closing");
+      picks.forEach((p, i) => p.classList.add(i === k ? "take" : "keep"));
+    }
+    refresh();
+    if (!RM) await sleep(480);
+    // 下一包可能已经打开，退出动画不能再碰选牌或手牌状态。
+    if (offerKey !== closingKey) return;
+    el.classList.remove("on", "closing"); offerKey = "";
   }
 }
 
@@ -1919,7 +2004,11 @@ function sheetBody() {
       const pending = [runningGain, waitingGain].some(job => job && job.view === V && job.key === selKey);
       const hint = pending ? "preview_wait" : prevw?.some(p => p.gain) ? "preview_gain" : "preview_hint";
       h += `<div class="sub">${ui(c.kind === "room" ? "card_hint_room" : "card_hint_furn")} ${ui(hint)}</div>`;
-      if (prevw) prevw.forEach((p, i) => { if (!p.ok) return; h += `<div class="sub"><b>${RN(i)}</b> ${p.rows.length ? ui("preview") + p.rows.map(rchip).join(" ") : ui("preview_none")}</div>`; });
+      if (prevw) prevw.forEach((p, i) => {
+        if (!p.ok) return;
+        const income = p.gain ? ui("map_income", { n: signedGain(p.gain.delta) }) + " · " : "";
+        h += `<div class="sub"><b>${RN(i)}</b> ${income}${p.rows.length ? ui("preview") + p.rows.map(rchip).join(" ") : ui("preview_none")}</div>`;
+      });
     }
     if (c.n >= 2) h += `<div class="acts"><button id="mergeb">${ui("merge", { lv: c.lv + 1 })}</button></div>`;
     el.innerHTML = h;
@@ -2384,10 +2473,23 @@ function placeFc() { { const w = $("wres"); if (w.parentNode !== $("foot")) $("f
   // 矮的横屏：引导框放右栏底部，明天名单进页签，地图留得大一点。
   { const c = $("coach"); if (side) { const ab = document.querySelector("#work > .actionbar"); if (c.parentNode !== $("work") || c.nextSibling !== ab) $("work").insertBefore(c, ab); } else if (c.parentNode !== $("foot")) $("foot").insertBefore(c, $("foot").firstChild); } // 宽屏：结算条浮在地图底部，过一会儿缩到底边，鼠标移上去再展开。
   { const n = $("news"); if (wide) { if (n.parentNode !== $("stage")) $("stage").appendChild(n); } else if (n.parentNode !== $("foot")) $("foot").appendChild(n); }
-  { const f = $("foot"); if (wide) { if (f.parentNode !== $("board")) { $("board").appendChild(f); footWake(); } } else if (f.parentNode !== $("stage")) { $("stage").insertBefore(f, $("zones").nextSibling); f.classList.remove("tuck"); } }
+  placeFoot(wide);
   const fc = $("fc"), to = wide ? $("fcwide") : $("fcnarrow"); if (fc.parentNode !== to) to.appendChild(fc); if (wide && document.querySelector('.tab.on[data-w="fc"]')) wtab("deck"); }
+// 白天和黄昏给结算条留出自己的位置；宽屏夜里才把它收进地图底边。
+function placeFoot(wide) {
+  const foot = $("foot"), float = wide && NIGHT();
+  const parent = $(float ? "board" : "stage");
+  if (foot.parentNode === parent) return;
+  if (float) { parent.appendChild(foot); footWake(); }
+  else {
+    clearTimeout(footT);
+    foot.classList.remove("tuck");
+    parent.insertBefore(foot, $("zones").nextSibling);
+  }
+  fit();
+}
 let footT = 0;
-function footWake(ms) { const f = $("foot"); f.classList.remove("tuck"); clearTimeout(footT); if (f.parentNode !== $("board")) return; footT = setTimeout(function k() { if (f.matches(":hover") || $("wres").classList.contains("on") || (typeof showing !== "undefined" && showing)) { footT = setTimeout(k, 1000); return; } f.classList.add("tuck"); }, ms || 2500); }
+function footWake(ms) { const f = $("foot"); f.classList.remove("tuck"); clearTimeout(footT); if (f.parentNode !== $("board")) return; footT = setTimeout(function k() { if (f.matches(":hover") || $("wres").classList.contains("on") || show) { footT = setTimeout(k, 1000); return; } f.classList.add("tuck"); }, ms || 2500); }
 // 只有长链（第二档起）或纪录才把缩起来的结算条顶出来；短链在底边那条里照样演。
 new MutationObserver(() => { const f = $("foot"), b = $("bar"); if (f.parentNode !== $("board") || f.matches(":hover")) return; if (b.classList.contains("t2") || b.querySelector(".ex").textContent) footWake(); }).observe($("bar").querySelector(".chips"), { childList: true });
 new MutationObserver(() => footWake()).observe($("wres"), { attributes: true, attributeFilter: ["class"] });

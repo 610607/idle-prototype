@@ -1,0 +1,80 @@
+"""用 Chromium 验证城主搬家后的路线和悬停整队后的开天绘制。先编译 dist/index.html。"""
+import argparse
+import shutil
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+
+def check(browser, html):
+    # 只读测试探针：比较画面当前引用的路径和引擎预演，不依赖动画到哪一帧。
+    marker = "window.__V = () => V;"
+    assert html.count(marker) == 1
+    html = html.replace(marker, marker + "window.readRoute = () => fcHover?.path;")
+    page = browser.new_page(viewport={"width": 1280, "height": 800}, has_touch=True, reduced_motion="reduce")
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
+    url = "http://localhost/dungeon-forecast-check"
+    page.route("https://fonts.googleapis.com/**", lambda route: route.fulfill(content_type="text/css", body=""))
+    page.route(url, lambda route: route.fulfill(body=html, content_type="text/html; charset=utf-8"))
+    page.goto(url)
+    page.wait_for_function("window.__V && __V()")
+    page.evaluate("""() => {
+        function act(o) { if (!__act(o)) throw Error(o.op); }
+        act({op:'new',seed:7});
+        act({op:'dig',room:__V().rooms.findIndex(r=>r.can_dig)});
+        act({op:'dawn'});
+        act({op:'step',n:2000});
+        if (__V().day.phase !== 'night' || __V().forecast.raid.friendly)
+            throw Error('expected the night before a hostile raid');
+        act({op:'lord',room:__V().rooms.findIndex(r=>r.no===2)});
+    }""")
+    party = page.locator("#fc details").filter(has=page.locator("summary.raid"))
+    party.locator("summary").click()
+    party.locator(".fi").first.hover()
+    # 鼠标仍在成员上时更新一次预演。重建列表的当帧就应改用新路径。
+    moved = page.evaluate("""() => {
+        const before=readRoute(), room=__V().rooms.findIndex(r=>r.no===1);
+        if (!__act({op:'lord',room})) throw Error('move lord');
+        const expected=__V().forecast.list.find(e=>e.raid).path;
+        return {before,shown:readRoute(),expected,room,target:__V().forecast.raid.target};
+    }""")
+    assert moved["room"] == moved["target"]
+    assert moved["before"] != moved["expected"] and moved["shown"] == moved["expected"], moved
+
+    page.mouse.move(0, 0)
+    member = party.locator(".fi").first
+    member.tap()
+    assert page.evaluate("readRoute()") == moved["expected"]
+    member.tap()
+    assert page.evaluate("readRoute()") is None
+
+    # 悬停整队至少画两帧；开天后 Canvas 会改尺寸，必须能在新画布上继续绘制。
+    party.locator("summary").hover()
+    page.evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
+    page.locator("#dawn").click()
+    page.wait_for_function("""() => {
+        if (__V().day.phase !== 'day') return false;
+        const thumb=document.createElement('canvas');
+        thumb.width=48; thumb.height=32;
+        const g=thumb.getContext('2d');
+        g.drawImage(document.querySelector('#cv'),0,0,48,32);
+        return new Set(new Uint32Array(g.getImageData(0,0,48,32).data.buffer)).size>8;
+    }""")
+    assert not errors, errors
+    page.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--html", type=Path, default=Path(__file__).resolve().parents[1] / "dist/index.html")
+    parser.add_argument("--chromium", default=shutil.which("chromium"))
+    args = parser.parse_args()
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=args.chromium)
+        try:
+            check(browser, args.html.read_text(encoding="utf-8"))
+            print("搬家后的路线、讨伐队悬停和开天绘制均通过")
+        finally:
+            browser.close()
