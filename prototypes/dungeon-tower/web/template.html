@@ -1,0 +1,1315 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>深渊城主 · 多层增量原型</title>
+<style>
+:root {
+  --bg:#15110e; --panel:#201a16; --panel2:#2b231d; --line:#574839; --ink:#f0e6d6; --dim:#a99b88;
+  --gold:#e8bc5c; --red:#d95343; --fear:#9b7be6; --green:#62bd76; --blue:#62a8e8;
+  __SKINS__
+}
+* { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+html,body { height:100%; overflow:hidden; background:var(--bg); color:var(--ink); font-family:"Noto Sans CJK SC","Noto Sans SC",system-ui,sans-serif; user-select:none; -webkit-user-select:none; }
+button { font:inherit; color:var(--ink); background:var(--panel2); border:1px solid var(--line); padding:5px 10px; cursor:pointer; border-radius:3px; transition:filter .12s, transform .08s, border-color .15s; }
+button:hover:not(:disabled) { filter:brightness(1.12); border-color:var(--gold); }
+button:active:not(:disabled) { transform:translateY(1px); }
+button:disabled { opacity:.45; cursor:default; }
+button.gold { background:#453218; border-color:var(--gold); color:#fff1c8; font-weight:700; }
+button.crimson { background:#59201a; border-color:#e86a58; color:#ffece8; font-weight:700; }
+button.emerald { background:#1d4229; border-color:var(--green); color:#dcffe4; font-weight:700; }
+button.glow { box-shadow:0 0 0 1px var(--gold), 0 0 12px #e8bc5c66; animation:btnglow 1.5s ease-in-out infinite; }
+@keyframes btnglow { 50% { box-shadow:0 0 0 2px #ffe194, 0 0 18px #e8bc5caa; } }
+
+#app { height:100%; display:flex; flex-direction:column; min-height:0; }
+
+/* Top HUD */
+#hud { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:6px 10px; background:#1b1612; border-bottom:2px solid var(--line); z-index:10; }
+.pill { display:inline-flex; align-items:center; gap:6px; padding:3px 10px; background:#251e18; border:1px solid var(--line); border-radius:3px; font-size:13px; white-space:nowrap; }
+.pill.res { border:4px solid transparent; border-image:var(--skin-stone) 7 fill / 5px stretch; image-rendering:pixelated; padding:2px 8px; }
+.pill.res::before { content:""; width:17px; height:17px; background:var(--skin-magic) center / contain no-repeat; flex:none; }
+.pill.res.pulse { animation:respulse .24s ease-out; }
+@keyframes respulse { 45% { transform:scale(1.08); filter:brightness(1.28); } }
+#magic-num { font-size:17px; font-weight:800; color:#ffe299; font-variant-numeric:tabular-nums; }
+#mps-num { font-size:11px; color:var(--dim); font-variant-numeric:tabular-nums; }
+#infamy-pill { color:#d8b8ff; border-color:#69508c; }
+#raid-btn { display:inline-flex; align-items:center; gap:6px; padding:5px 11px; font-size:13px; }
+#raid-btn .est { font-size:11px; padding:1px 6px; border-radius:2px; background:#0006; }
+#raid-btn .est.ok { color:#8ef0a4; }
+#raid-btn .est.no { color:#ffc478; }
+#raid-btn.live { background:#7a2118; border-color:#ff7b66; animation:btnglow 1s infinite; }
+.hud-right { margin-left:auto; display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
+.spd-group { display:inline-flex; gap:2px; }
+.spd-group button { padding:4px 7px; font-size:12px; }
+.spd-group button.on { background:#59271e; border-color:#e86a58; color:#fff; font-weight:700; }
+
+/* Stage */
+#stage { flex:1 1 auto; min-height:0; position:relative; overflow-y:auto; overflow-x:hidden; background:#120f0d; }
+#cv-wrap { position:relative; width:100%; min-height:100%; display:flex; justify-content:center; }
+#cv { display:block; width:100%; max-width:1080px; touch-action:pan-y; cursor:pointer; }
+
+/* Floating banners & toast */
+#coach { position:sticky; top:6px; z-index:8; margin:6px auto 0; max-width:680px; width:calc(100% - 16px); display:flex; align-items:center; gap:8px; padding:6px 10px; background:#1c1611ee; border:1px solid var(--gold); box-shadow:0 4px 14px #000a; font-size:12.5px; color:#ffefc4; border-radius:3px; }
+#coach:empty, #coach.off { display:none; }
+#coach .txt { flex:1; }
+#coach button { padding:2px 7px; font-size:11px; }
+#toast { position:fixed; left:50%; top:58px; transform:translateX(-50%); z-index:40; padding:7px 14px; background:#191410f5; border:2px solid var(--gold); color:#fff2cc; font-size:13px; font-weight:700; box-shadow:0 6px 20px #000c; border-radius:3px; pointer-events:none; opacity:0; transition:opacity .2s; max-width:92vw; text-align:center; }
+#toast.on { opacity:1; }
+
+/* Floor Quick Bar */
+#fbar { flex:none; display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:6px 10px; background:#1f1914; border-top:1px solid var(--line); font-size:12.5px; }
+#fbar .fname { font-weight:800; color:var(--gold); }
+#fbar .fdesc { color:var(--dim); font-size:12px; }
+#fbar .fslots { display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
+.slot-chip { display:inline-flex; align-items:center; gap:5px; padding:3px 7px; background:#2c231c; border:1px solid var(--line); border-radius:3px; font-size:12px; }
+.slot-chip.empty { border-style:dashed; color:var(--dim); }
+.slot-chip.empty.ready { border-color:var(--gold); color:#ffe49c; cursor:pointer; background:#3a2c18; }
+.slot-chip button { padding:1px 6px; font-size:11px; }
+#fbar .facts { margin-left:auto; display:flex; gap:6px; flex-wrap:wrap; }
+
+/* Bottom Hand Dock */
+#dock { flex:none; display:flex; align-items:stretch; gap:8px; padding:8px 10px; background:#191410; border-top:2px solid var(--line); z-index:10; }
+#energy-box { flex:none; width:112px; display:flex; flex-direction:column; justify-content:center; gap:5px; padding:6px 8px; background:#231c16; border:1px solid var(--line); border-radius:3px; }
+.orbs { display:flex; gap:5px; align-items:center; flex-wrap:wrap; }
+.orb { width:16px; height:16px; border-radius:50%; border:2px solid #486485; background:#151d29; position:relative; overflow:hidden; }
+.orb.full { border-color:#8fd3ff; background:radial-gradient(circle at 35% 30%, #d8f4ff, #4299e1 65%, #1d4e89); box-shadow:0 0 8px #63b3edaa; }
+.orb .fill { position:absolute; left:0; right:0; bottom:0; background:#3c7ab8; }
+.deck-meta { font-size:11px; color:var(--dim); line-height:1.35; }
+#hand { flex:1 1 auto; min-width:0; display:flex; gap:8px; overflow-x:auto; padding:2px 2px 4px; align-items:stretch; }
+.card { flex:0 0 156px; display:flex; flex-direction:column; gap:4px; padding:6px 8px; background:#27201a; border:2px solid var(--line); border-radius:4px; cursor:pointer; position:relative; transition:transform .12s, border-color .15s, box-shadow .15s; }
+.card:hover { transform:translateY(-3px); border-color:var(--gold); }
+.card.sel { transform:translateY(-6px); border-color:#ffe08a; box-shadow:0 0 0 2px #ffe08a66, 0 8px 18px #000a; background:#33281d; }
+.card.no-energy { opacity:.65; }
+.card .ch { display:flex; align-items:center; gap:5px; }
+.card .cname { font-weight:800; font-size:13px; color:#fff2d6; }
+.card .clv { margin-left:auto; font-size:11px; padding:1px 5px; background:#15110d; border:1px solid #6b5842; color:var(--gold); border-radius:2px; font-weight:700; }
+.card .cart { display:flex; align-items:center; gap:6px; }
+.art-icon { width:34px; height:34px; flex:none; image-rendering:pixelated; background-repeat:no-repeat; border:1px solid #3f342a; background-color:#171310; border-radius:2px; }
+.art-icon.sm { width:22px; height:22px; }
+.role-tag { font-size:10.5px; padding:1px 5px; border-radius:2px; font-weight:700; }
+.role-setup { background:#3c3528; color:#e6cfa0; }
+.role-relay { background:#2a3752; color:#a8c8ff; }
+.role-finish { background:#592822; color:#ffb4a8; }
+.role-scale { background:#24452e; color:#9df2b0; }
+.role-pierce { background:#4b2b5c; color:#e6b8ff; }
+.card .cdesc { font-size:11.5px; line-height:1.35; color:#d8cbb8; flex:1; }
+.card .cact { display:flex; gap:4px; margin-top:2px; }
+.card .cact button { flex:1; padding:3px 4px; font-size:11px; }
+
+#dock-right { flex:none; width:136px; display:flex; flex-direction:column; gap:6px; justify-content:center; }
+#pack-btn { padding:10px 8px; font-size:13px; border:4px solid transparent; border-image:var(--skin-seal-btn) 5 fill / 6px stretch; image-rendering:pixelated; color:#fff3dd; font-weight:800; }
+#pack-btn:disabled { border-image:none; border:1px solid var(--line); background:#251f1a; }
+
+/* Modals */
+.modal { position:fixed; inset:0; background:#090706d8; z-index:50; display:none; align-items:center; justify-content:center; padding:12px; }
+.modal.on { display:flex; }
+.mbox { width:min(760px, 96vw); max-height:90vh; overflow-y:auto; background:#1e1814; border:2px solid var(--gold); box-shadow:0 14px 40px #000e; padding:14px 16px; border-radius:4px; }
+.mhead { display:flex; align-items:center; gap:10px; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+.mhead h2 { font-size:17px; color:#ffe39e; flex:1; }
+.grid3 { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px; margin:10px 0; }
+.pick-card { display:flex; flex-direction:column; gap:6px; padding:10px; background:#29211b; border:2px solid var(--line); border-radius:4px; cursor:pointer; transition:transform .12s, border-color .15s; text-align:left; }
+.pick-card:hover { transform:translateY(-3px); border-color:var(--gold); background:#33281f; }
+.pick-badge { align-self:flex-start; font-size:11px; font-weight:800; padding:2px 6px; border-radius:2px; }
+.pick-badge.new { background:#274a31; color:#a4f5b8; }
+.pick-badge.up { background:#594015; color:#ffe38f; }
+.row-item { display:flex; align-items:center; gap:8px; padding:7px 9px; background:#261f19; border:1px solid #44382c; border-radius:3px; margin-bottom:6px; flex-wrap:wrap; }
+.row-item .ri-info { flex:1; min-width:160px; }
+.row-item .ri-title { font-weight:700; font-size:13.5px; color:#fff0cf; }
+.row-item .ri-sub { font-size:12px; color:var(--dim); margin-top:2px; }
+.trait-chip { display:inline-block; font-size:11px; padding:1px 5px; border-radius:2px; background:#3c2c24; border:1px solid #6b4e3f; color:#ffd7ba; margin-right:4px; }
+.bar-mini { height:7px; background:#14100d; border:1px solid #493b2f; border-radius:2px; overflow:hidden; margin-top:3px; }
+.bar-mini > span { display:block; height:100%; }
+.bar-mini.h > span { background:var(--red); }
+.bar-mini.f > span { background:var(--fear); }
+.rebirth-panel { padding:10px 12px; background:#2c1b1d; border:1px solid #a84852; border-radius:4px; margin:10px 0; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.talent-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:8px; margin-top:8px; }
+.tcard { padding:8px 10px; background:#251e18; border:1px solid var(--line); border-radius:4px; display:flex; flex-direction:column; gap:4px; }
+.tcard.owned { border-color:var(--green); background:#1f2d22; }
+.tcard.locked { opacity:.55; }
+.sec-h { font-size:13.5px; font-weight:800; color:var(--gold); margin:12px 0 6px; }
+.terrain-picks { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0; }
+.terrain-picks button.on { border-color:var(--gold); background:#473419; color:#fff0c2; font-weight:700; }
+
+/* Ghost drag */
+#ghost { position:fixed; z-index:70; pointer-events:none; width:146px; transform:translate(-50%, -65%) scale(.92); opacity:.92; }
+
+/* Mobile Portrait */
+@media (max-width:760px) {
+  #hud { padding:5px 6px; gap:4px; }
+  .pill { padding:2px 6px; font-size:12px; }
+  #magic-num { font-size:15px; }
+  #raid-btn { padding:4px 8px; font-size:12px; }
+  #fbar { padding:5px 6px; gap:5px; font-size:11.5px; }
+  #dock { flex-wrap:wrap; padding:6px; gap:6px; }
+  #energy-box { width:100%; flex-direction:row; align-items:center; justify-content:space-between; padding:4px 8px; }
+  #hand { width:100%; gap:6px; }
+  .card { flex:0 0 138px; padding:5px 6px; }
+  #dock-right { width:100%; flex-direction:row; }
+  #dock-right button { flex:1; padding:7px 6px; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="pill res" id="magic-pill"><span id="magic-num">0</span><span id="mps-num">0/s</span></div>
+    <div class="pill" id="infamy-pill"></div>
+    <button id="raid-btn" class="crimson"></button>
+    <div class="hud-right">
+      <button id="btn-lord"></button>
+      <button id="btn-deck"></button>
+      <button id="btn-codex"></button>
+      <div class="spd-group" id="spd">
+        <button data-s="1" class="on">×1</button>
+        <button data-s="2">×2</button>
+        <button data-s="4">×4</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="stage">
+    <div id="coach"></div>
+    <div id="cv-wrap"><canvas id="cv"></canvas></div>
+  </main>
+
+  <section id="fbar"></section>
+
+  <footer id="dock">
+    <div id="energy-box">
+      <div class="orbs" id="orbs"></div>
+      <div class="deck-meta" id="deck-meta"></div>
+      <button id="btn-autocast" style="display:none;padding:2px 6px;font-size:11px"></button>
+    </div>
+    <div id="hand"></div>
+    <div id="dock-right">
+      <button id="pack-btn"></button>
+    </div>
+  </footer>
+</div>
+
+<div id="toast"></div>
+<div class="modal" id="modal"><div class="mbox" id="mbox"></div></div>
+
+<script>
+__ENGINE__
+</script>
+<script>
+(() => {
+  const DATA = __DATA__;
+  const LOC = __LOCALE__;
+  const SPRITES = __SPRITES__;
+  const ITEM_ART = __ITEM_ART__;
+  const ITEM_GRID = __ITEM_GRID__;
+  const ATLAS = __ATLAS__;
+
+  const SAVE_KEY = "dicheng-tower-v1";
+  const $ = id => document.getElementById(id);
+
+  function fmt(s, args) {
+    if (!s) return "";
+    return s.replace(/\{(\w+)\}/g, (_, k) => (args && args[k] !== undefined) ? args[k] : "");
+  }
+  function t(path, args) {
+    const [sec, key] = path.includes(".") ? path.split(".") : ["ui", path];
+    return fmt(LOC[sec]?.[key] ?? key, args);
+  }
+  function nf(n) {
+    n = Math.round(n);
+    if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
+    if (n >= 1e4) return (n / 1e3).toFixed(1) + "k";
+    return String(n);
+  }
+
+  // Load images
+  const IMGS = {};
+  for (const [k, src] of Object.entries(SPRITES)) {
+    const img = new Image();
+    img.src = src;
+    IMGS[k] = img;
+  }
+
+  function itemBgStyle(artKey, sizePx) {
+    const idx = ITEM_ART[artKey];
+    if (idx === undefined) return "";
+    const col = idx % ITEM_GRID.cols, row = Math.floor(idx / ITEM_GRID.cols);
+    const scale = sizePx / ITEM_GRID.cell;
+    const bgW = ITEM_GRID.cols * ITEM_GRID.cell * scale;
+    const bgH = ITEM_GRID.rows * ITEM_GRID.cell * scale;
+    return `background-image:url(${SPRITES.items});background-size:${bgW}px ${bgH}px;background-position:${-col * sizePx}px ${-row * sizePx}px;`;
+  }
+
+  function drawItemOnCanvas(ctx, artKey, x, y, size) {
+    const img = IMGS.items;
+    const idx = ITEM_ART[artKey];
+    if (!img || !img.complete || idx === undefined) return;
+    const col = idx % ITEM_GRID.cols, row = Math.floor(idx / ITEM_GRID.cols);
+    const c = ITEM_GRID.cell;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, col * c, row * c, c, c, x, y, size, size);
+  }
+
+  const JOB_MAP = { novice: 0, hunter: 1, torchbearer: 2, merchant: 3, bounty: 1, mage: 4, priest: 5, knight: 6 };
+  function drawVisitorSprite(ctx, kind, x, y, size, walkPhase) {
+    const img = IMGS.atlas;
+    if (!img || !img.complete) {
+      ctx.fillStyle = "#e0d0b8";
+      ctx.beginPath(); ctx.arc(x, y - size * 0.4, size * 0.3, 0, Math.PI * 2); ctx.fill();
+      return;
+    }
+    const job = JOB_MAP[kind] ?? 0;
+    const frame = Math.floor(walkPhase * 4) % 4;
+    const idx = job * 4 + frame;
+    const col = idx % ATLAS.per_row, row = Math.floor(idx / ATLAS.per_row);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, col * ATLAS.w, row * ATLAS.h, ATLAS.w, ATLAS.h, x - size * 0.5, y - size, size, size);
+  }
+
+  // Boot game engine
+  let saved = null;
+  try { const raw = localStorage.getItem(SAVE_KEY); if (raw) saved = JSON.parse(raw); } catch (e) {}
+  const G = TowerEngine.createGame(DATA, saved);
+  window.__T = G;
+
+  let speed = 1;
+  let selHandIdx = null;
+  let selFloorIdx = 0;
+  let modalMode = null; // null | 'raid' | 'pack' | 'boss' | 'lord' | 'deck' | 'codex'
+  let pendingReplacePickIdx = null;
+  let coachDismissed = false;
+  let dragState = null;
+
+  // Visual FX arrays
+  const bubbles = [];
+  const bursts = [];
+  const crystals = [];
+  const floorFlashes = [];
+  let toastTimer = null;
+
+  function toast(msg) {
+    const el = $("toast");
+    el.textContent = msg;
+    el.classList.add("on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("on"), 2600);
+  }
+
+  function pulseMagic() {
+    const el = $("magic-pill");
+    el.classList.remove("pulse");
+    void el.offsetWidth;
+    el.classList.add("pulse");
+  }
+
+  function cardDescText(cardInst) {
+    const def = G.CARDS[cardInst.id];
+    const sc = G.lvScale(cardInst.lv);
+    let v = 1, b = 1, m = 0.4, s = def.scale_step || 1;
+    if (cardInst.id === "spikes") v = Math.round(def.harm * sc);
+    else if (cardInst.id === "torch") { v = Math.round(def.fear * sc); m = (def.mult * sc).toFixed(1); }
+    else if (cardInst.id === "chest") v = Math.round(def.base * sc);
+    else if (cardInst.id === "skeleton") { v = Math.round(def.harm * sc); b = Math.round(def.base * sc); }
+    else if (cardInst.id === "bat") { v = Math.round(def.fear * sc); m = (def.mult * sc).toFixed(1); }
+    else if (cardInst.id === "altar") { v = Math.round(def.base * sc + cardInst.bonus); s = cardInst.lv >= 3 ? 2 : 1; }
+    else if (cardInst.id === "barrel") b = Math.round(def.base * sc);
+    else if (cardInst.id === "brazier") v = Math.round(def.burn * sc);
+    else if (cardInst.id === "wisp") { v = Math.round(def.fear_per_burn * sc); m = (def.mult * sc).toFixed(1); }
+    else if (cardInst.id === "detonate") { v = Math.round(def.harm_per_burn * sc); m = (def.mult_per_burn * (0.7 + 0.3 * sc)).toFixed(1); }
+    else if (cardInst.id === "ember") { s = cardInst.lv >= 3 ? 0.18 : 0.1; }
+    else if (cardInst.id === "firebrand") v = Math.round(def.harm * sc);
+    else if (cardInst.id === "shroom") v = Math.round(def.poison * sc);
+    else if (cardInst.id === "slime") v = Math.round(def.poison_cap * (cardInst.lv >= 3 ? 2 : 1) * (0.7 + 0.3 * sc));
+    else if (cardInst.id === "coffin") { v = Math.round(def.fear * sc); m = cardInst.lv >= 3 ? "1.8" : "1.4"; }
+    else if (cardInst.id === "wraith") { v = Math.round(def.fear * sc + cardInst.bonus); s = 0.5; }
+    else if (cardInst.id === "break_will") v = Math.round(def.fear * sc);
+    return t("card_desc." + cardInst.id, { v, b, m, s, cur: (cardInst.bonus || 0).toFixed(1) });
+  }
+
+  function terrainDescText(tid, lv) {
+    const td = G.TERRAINS[tid];
+    return t("terrain_desc." + tid, {
+      fear: (td.fear || 0) * lv,
+      base: (td.base || 0) * lv,
+      pct: (td.bounty_pct || 0) * lv,
+      burn: (td.burn || 0) * lv,
+      poison: (td.poison || 0) * lv
+    });
+  }
+
+  function bossDescText(bid, lv) {
+    const bd = G.BOSSES[bid];
+    return t("boss_desc." + bid, {
+      m: bid === "shade" ? (bd.fear_mult + bd.fear_mult_lv * (lv - 1)).toFixed(2)
+        : bid === "salamander" ? (bd.fire_mult + bd.fire_mult_lv * (lv - 1)).toFixed(2)
+        : bid === "doppel" ? (bd.base_mult + bd.base_mult_lv * (lv - 1)).toFixed(2) : "1",
+      p: (bd.poison_add || 1) + (lv - 1)
+    });
+  }
+
+  // --- Geometry helpers for vertical multi-floor canvas ---
+  const cv = $("cv");
+  const ctx = cv.getContext("2d");
+  const SURFACE_H = 92;
+  const FLOOR_H = 124;
+  const PAD_X = 16;
+
+  function floorRect(fi, cssW) {
+    const y = SURFACE_H + 10 + fi * (FLOOR_H + 10);
+    return { x: PAD_X, y, w: cssW - PAD_X * 2, h: FLOOR_H };
+  }
+
+  function visitorXY(fi, progress, cssW) {
+    const r = floorRect(fi, cssW);
+    const x = r.x + 84 + progress * (r.w - 150);
+    const y = r.y + r.h - 20;
+    return [x, y];
+  }
+
+  function slotRects(fi, fl, cssW) {
+    const r = floorRect(fi, cssW);
+    const out = [];
+    const n = fl.permSlots.length;
+    const sz = 48;
+    const startX = r.x + r.w - 22 - n * (sz + 10);
+    for (let i = 0; i < n; i++) {
+      out.push({ x: startX + i * (sz + 10), y: r.y + 12, w: sz, h: sz, idx: i });
+    }
+    return out;
+  }
+
+  function resizeCanvas() {
+    const S = G.state;
+    const wrap = $("cv-wrap");
+    const cssW = Math.min(1080, wrap.clientWidth || window.innerWidth);
+    const cssH = Math.max(wrap.clientHeight || 360, SURFACE_H + 24 + S.floors.length * (FLOOR_H + 10));
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (cv.width !== Math.round(cssW * dpr) || cv.height !== Math.round(cssH * dpr)) {
+      cv.width = Math.round(cssW * dpr);
+      cv.height = Math.round(cssH * dpr);
+      cv.style.width = cssW + "px";
+      cv.style.height = cssH + "px";
+    }
+    return { cssW, cssH, dpr };
+  }
+
+  // --- Process Engine FX into Canvas Animations ---
+  function ingestFx(cssW) {
+    const now = performance.now();
+    for (const fx of G.drainFx()) {
+      if (fx.type === "reaction") {
+        const [x, y] = visitorXY(fx.floorIdx, fx.progress, cssW);
+        const fr = floorRect(fx.floorIdx, cssW);
+        const floorBubs = bubbles.filter(b => b.floorIdx === fx.floorIdx && now - b.t < 850);
+        if (floorBubs.length >= 3) {
+          const oldest = floorBubs[0];
+          const oi = bubbles.indexOf(oldest);
+          if (oi >= 0) bubbles.splice(oi, 1);
+        }
+        let by = Math.max(fr.y + 8, y - 58);
+        for (const b of bubbles) {
+          if (b.floorIdx === fx.floorIdx && now - b.t < 750 && Math.abs(b.x - x) < 96 && Math.abs(b.y - by) < 22) {
+            by = Math.max(fr.y + 6, by - 22);
+          }
+        }
+        const txt = t("reaction." + fx.rid) + (fx.mult > 0 ? ` ×+${fx.mult}` : fx.base > 0 ? ` +${fx.base}` : "");
+        bubbles.push({ floorIdx: fx.floorIdx, x, y: by, txt, color: fx.color || "#ffe08a", t: now });
+      } else if (fx.type === "settle") {
+        const [x, y] = visitorXY(fx.floorIdx, fx.progress, cssW);
+        const tag = fx.end === "dual" ? t("dual_tag") : fx.end === "dead" ? t("dead_tag") : fx.end === "fled" ? t("fled_tag") : "";
+        bursts.push({ x, y: y - 34, gained: fx.gained, tag, end: fx.end, t: now });
+        // Spawn luminous crystals flying to Magic pill
+        const rect = cv.getBoundingClientRect();
+        const mp = $("magic-pill").getBoundingClientRect();
+        const tx = mp.left + 20 - rect.left, ty = mp.top + 14 - rect.top;
+        const cnt = Math.min(8, 2 + Math.floor(Math.log10(fx.gained + 1) * 2));
+        for (let k = 0; k < cnt; k++) {
+          crystals.push({
+            x0: x + (Math.random() - 0.5) * 18,
+            y0: y - 24,
+            tx, ty,
+            cx: (x + tx) * 0.5 + (Math.random() - 0.5) * 90,
+            cy: Math.min(y, ty) - 40 - Math.random() * 40,
+            t0: now + k * 40,
+            dur: 520,
+            pulsed: false
+          });
+        }
+      } else if (fx.type === "cast") {
+        floorFlashes.push({ floorIdx: fx.floorIdx, color: "#ffd36a", t: now });
+      } else if (fx.type === "raid_win") {
+        toast(t("raid_win_t", { n: fx.tier }) + " " + t("raid_win_s", { bounty: nf(fx.bounty), map: t("map." + fx.nextMap), depth: fx.depth }));
+        openModal("boss");
+      } else if (fx.type === "raid_done") {
+        toast(t("raid_done_t") + " " + t("raid_done_s"));
+      } else if (fx.type === "raid_fail") {
+        const r = fx.report;
+        const rem = r.remH <= r.remF ? `${r.remH} ${t("hp_short")}` : `${r.remF} ${t("fear_short")}`;
+        toast(t("raid_fail_t") + "：" + t("raid_fail_s", { who: t("kind." + r.kind), rem }));
+      }
+    }
+  }
+
+  // --- Draw Canvas ---
+  function drawCanvas(now) {
+    const S = G.state;
+    const { cssW, cssH, dpr } = resizeCanvas();
+    ingestFx(cssW);
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, cssW, cssH);
+
+    // 1. Surface Town Band
+    const map = G.currentMap();
+    const grd = ctx.createLinearGradient(0, 0, 0, SURFACE_H);
+    grd.addColorStop(0, map.sky);
+    grd.addColorStop(1, "#181411");
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, cssW, SURFACE_H);
+    ctx.fillStyle = map.ground;
+    ctx.fillRect(0, SURFACE_H - 22, cssW, 22);
+    ctx.fillStyle = "#3a2f26";
+    ctx.fillRect(0, SURFACE_H - 3, cssW, 3);
+
+    // Decorative town houses scaling with tier
+    const houses = Math.min(6, 2 + S.tier);
+    for (let i = 0; i < houses; i++) {
+      const hx = 40 + i * Math.min(140, (cssW - 140) / houses);
+      const hw = 44 + (i % 2) * 14, hh = 28 + (i % 3) * 8;
+      ctx.fillStyle = "#2d2621";
+      ctx.fillRect(hx, SURFACE_H - 22 - hh, hw, hh);
+      ctx.fillStyle = S.tier >= 4 ? "#633847" : S.tier >= 3 ? "#6b472e" : "#4f3b2c";
+      ctx.beginPath();
+      ctx.moveTo(hx - 5, SURFACE_H - 22 - hh);
+      ctx.lineTo(hx + hw / 2, SURFACE_H - 22 - hh - 16);
+      ctx.lineTo(hx + hw + 5, SURFACE_H - 22 - hh);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#f2c86b";
+      ctx.fillRect(hx + 10, SURFACE_H - 22 - hh + 10, 7, 8);
+      ctx.fillRect(hx + hw - 17, SURFACE_H - 22 - hh + 10, 7, 8);
+    }
+    // Surface Label & Stairs down to B1
+    ctx.fillStyle = "#18130fdd";
+    ctx.fillRect(PAD_X, 10, 170, 26);
+    ctx.strokeStyle = "#8a7250";
+    ctx.strokeRect(PAD_X, 10, 170, 26);
+    ctx.fillStyle = "#ffe5a3";
+    ctx.font = "700 13px sans-serif";
+    ctx.fillText(t("surface_label", { map: t("map." + map.id) }), PAD_X + 10, 28);
+
+    // Stairway shaft indicator
+    ctx.fillStyle = "#5c4a39";
+    ctx.fillRect(PAD_X + 34, SURFACE_H - 18, 28, 24);
+    ctx.fillStyle = "#e8bc5c";
+    ctx.font = "700 12px sans-serif";
+    ctx.fillText("▼", PAD_X + 42, SURFACE_H - 2);
+
+    // 2. Vertical Floors
+    const hasSelCard = selHandIdx !== null && G.state.hand[selHandIdx] !== undefined;
+    for (let fi = 0; fi < S.floors.length; fi++) {
+      const fl = S.floors[fi];
+      const r = floorRect(fi, cssW);
+      const tDef = G.TERRAINS[fl.terrain];
+      const selected = fi === selFloorIdx;
+
+      // Floor body
+      ctx.fillStyle = "#211b17";
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+
+      // Terrain subtle tint strip
+      const tGrd = ctx.createLinearGradient(r.x, r.y, r.x + r.w, r.y);
+      tGrd.addColorStop(0, tDef.color + "55");
+      tGrd.addColorStop(0.5, tDef.color + "1c");
+      tGrd.addColorStop(1, "#181310aa");
+      ctx.fillStyle = tGrd;
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+
+      // Floor stone walkway
+      ctx.fillStyle = "#312822";
+      ctx.fillRect(r.x + 2, r.y + r.h - 20, r.w - 4, 18);
+
+      // Cast target glow when hand card selected
+      if (hasSelCard) {
+        const pulse = 0.45 + 0.35 * Math.sin(now / 180);
+        ctx.strokeStyle = `rgba(255,220,120,${pulse.toFixed(2)})`;
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+      } else {
+        ctx.strokeStyle = selected ? "#e8bc5c" : "#4b3e33";
+        ctx.lineWidth = selected ? 2 : 1.2;
+        ctx.strokeRect(r.x, r.y, r.w, r.h);
+      }
+
+      // Active hit flash
+      for (const ff of floorFlashes) {
+        if (ff.floorIdx === fi && now - ff.t < 320) {
+          const al = 1 - (now - ff.t) / 320;
+          ctx.fillStyle = `rgba(255,214,110,${(al * 0.25).toFixed(2)})`;
+          ctx.fillRect(r.x, r.y, r.w, r.h);
+        }
+      }
+
+      // Connector stairs to next floor
+      if (fi + 1 < S.floors.length) {
+        ctx.fillStyle = "#5c4a39";
+        ctx.fillRect(r.x + r.w - 52, r.y + r.h - 6, 26, 16);
+        ctx.fillStyle = "#e8bc5c";
+        ctx.font = "700 11px sans-serif";
+        ctx.fillText("▼", r.x + r.w - 44, r.y + r.h + 6);
+      }
+
+      // Left header: Floor label + Terrain
+      const isLord = !fl.boss;
+      ctx.fillStyle = isLord ? "#ffd97d" : "#f0e6d6";
+      ctx.font = "800 13px sans-serif";
+      ctx.fillText(isLord ? t("floor_lord", { n: fl.depth }) : t("floor_label", { n: fl.depth }), r.x + 12, r.y + 22);
+
+      // Terrain chip
+      drawItemOnCanvas(ctx, tDef.art, r.x + 12, r.y + 30, 32);
+      ctx.fillStyle = "#d9ccb8";
+      ctx.font = "700 11.5px sans-serif";
+      ctx.fillText(`${t("terrain." + fl.terrain)} ${t("lv", { n: fl.terrainLv })}`, r.x + 50, r.y + 44);
+      ctx.fillStyle = "#9d907e";
+      ctx.font = "11px sans-serif";
+      ctx.fillText(t("tag." + tDef.tag), r.x + 50, r.y + 59);
+
+      // Boss or Lord pedestal
+      const bx = r.x + Math.min(185, r.w * 0.28);
+      if (fl.boss) {
+        const bDef = G.BOSSES[fl.boss.id];
+        ctx.fillStyle = "#18130fcc";
+        ctx.fillRect(bx, r.y + 12, 46, 46);
+        ctx.strokeStyle = bDef.color;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(bx, r.y + 12, 46, 46);
+        drawItemOnCanvas(ctx, bDef.art, bx + 3, r.y + 15, 40);
+        ctx.fillStyle = "#ffe2a8";
+        ctx.font = "700 11.5px sans-serif";
+        ctx.fillText(`${t("boss." + fl.boss.id)} Lv.${fl.boss.lv}`, bx + 52, r.y + 30);
+      } else {
+        ctx.fillStyle = "#2b1c18dd";
+        ctx.fillRect(bx, r.y + 12, 46, 46);
+        ctx.strokeStyle = "#e8bc5c";
+        ctx.lineWidth = 1.8;
+        ctx.strokeRect(bx, r.y + 12, 46, 46);
+        drawItemOnCanvas(ctx, "boss-seal", bx + 5, r.y + 17, 36);
+        ctx.fillStyle = "#ffe299";
+        ctx.font = "700 11.5px sans-serif";
+        ctx.fillText(`Lv.${S.lordAuraLv + 1}`, bx + 52, r.y + 30);
+      }
+
+      // Permanent Slot Pedestals (top-right of floor)
+      const sRects = slotRects(fi, fl, cssW);
+      for (const sr of sRects) {
+        const card = fl.permSlots[sr.idx];
+        ctx.fillStyle = card ? "#2b2219" : "#18130fbb";
+        ctx.fillRect(sr.x, sr.y, sr.w, sr.h);
+        ctx.strokeStyle = card ? "#e8bc5c" : (hasSelCard ? "#ffd97d" : "#5c4d3e");
+        ctx.setLineDash(card ? [] : [4, 3]);
+        ctx.lineWidth = card ? 1.8 : 1.3;
+        ctx.strokeRect(sr.x, sr.y, sr.w, sr.h);
+        ctx.setLineDash([]);
+        if (card) {
+          const cDef = G.CARDS[card.id];
+          drawItemOnCanvas(ctx, cDef.art, sr.x + 5, sr.y + 4, 38);
+          ctx.fillStyle = "#16120ee8";
+          ctx.fillRect(sr.x + 2, sr.y + sr.h - 14, sr.w - 4, 12);
+          ctx.fillStyle = "#ffe299";
+          ctx.font = "700 10px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(`Lv.${card.lv}`, sr.x + sr.w / 2, sr.y + sr.h - 4);
+          ctx.textAlign = "left";
+        } else {
+          ctx.fillStyle = hasSelCard ? "#ffe299" : "#7c6d5c";
+          ctx.font = "700 16px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("+", sr.x + sr.w / 2, sr.y + sr.h / 2 + 6);
+          ctx.textAlign = "left";
+        }
+      }
+
+      // Active hand-cast queued pills
+      if (fl.activeBuf.length) {
+        let ax = r.x + r.w - 22;
+        for (let k = fl.activeBuf.length - 1; k >= 0; k--) {
+          const ap = fl.activeBuf[k];
+          const label = `${t("card." + ap.id)} ×${ap.left}`;
+          ctx.font = "700 10.5px sans-serif";
+          const tw = ctx.measureText(label).width + 12;
+          ax -= tw + 4;
+          ctx.fillStyle = "#3d2c15ee";
+          ctx.fillRect(ax, r.y + 66, tw, 18);
+          ctx.strokeStyle = "#e8bc5c";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(ax, r.y + 66, tw, 18);
+          ctx.fillStyle = "#fff1c8";
+          ctx.fillText(label, ax + 6, r.y + 79);
+        }
+      }
+    }
+
+    // 3. Visitors walking across floors
+    for (const v of S.visitors) {
+      if (v.done) continue;
+      const [vx, vy] = visitorXY(v.floorIdx, v.progress, cssW);
+      if (v.isRaid) {
+        ctx.strokeStyle = "#ff5b49";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(vx, vy - 2, 16, 6, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      drawVisitorSprite(ctx, v.kind, vx, vy, 38, S.time * 2.2 + v.id);
+
+      // Dual progress bars: Harm (crimson) + Fear (violet)
+      const bw = 42, bx = vx - bw / 2, by = vy - 50;
+      ctx.fillStyle = "#120e0be8";
+      ctx.fillRect(bx - 1, by - 1, bw + 2, 13);
+      // Harm bar
+      ctx.fillStyle = "#381c1a";
+      ctx.fillRect(bx, by, bw, 5);
+      ctx.fillStyle = "#e85042";
+      ctx.fillRect(bx, by, bw * Math.min(1, v.h / v.hMax), 5);
+      // Fear bar
+      ctx.fillStyle = "#261c38";
+      ctx.fillRect(bx, by + 6, bw, 5);
+      ctx.fillStyle = "#a382f0";
+      ctx.fillRect(bx, by + 6, bw * Math.min(1, v.f / v.fMax), 5);
+
+      // Live tally multiplier above bars
+      const liveMult = (1 + v.mult) * Math.pow(G.crossFloorBase(), Math.max(0, v.floorsTriggered - 1));
+      if (liveMult > 1.05 || v.base > 0) {
+        ctx.font = "800 11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ffe38f";
+        ctx.fillText(`×${liveMult.toFixed(1)}`, vx, by - 4);
+        ctx.textAlign = "left";
+      }
+
+      // Raid traits or status badges under feet
+      const badges = [];
+      if (v.st.burn > 0) badges.push(t("tag.fire") + v.st.burn);
+      if (v.st.poison > 0) badges.push(t("tag.poison") + v.st.poison);
+      if (v.st.oil) badges.push(t("tag.oil"));
+      if (v.isRaid && v.traits.length) badges.push(v.traits.map(tr => t("trait." + tr)).join("·"));
+      if (badges.length) {
+        ctx.font = "700 9.5px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = v.isRaid ? "#ffb8a8" : "#d8ccb8";
+        ctx.fillText(badges.join(" "), vx, vy + 11);
+        ctx.textAlign = "left";
+      }
+    }
+
+    // 4. Floating Reaction Bubbles
+    for (let i = bubbles.length - 1; i >= 0; i--) {
+      const b = bubbles[i];
+      const age = now - b.t;
+      if (age > 950) { bubbles.splice(i, 1); continue; }
+      const lift = age * 0.022;
+      const al = age > 650 ? 1 - (age - 650) / 300 : 1;
+      const sc = age < 90 ? 0.65 + 0.45 * (age / 90) : age < 160 ? 1.1 - 0.1 * ((age - 90) / 70) : 1;
+      ctx.save();
+      ctx.globalAlpha = al;
+      ctx.font = "800 11.5px sans-serif";
+      const tw = ctx.measureText(b.txt).width + 12;
+      const x = Math.max(10, Math.min(cssW - tw - 10, b.x - tw / 2));
+      const y = b.y - lift;
+      ctx.translate(x + tw / 2, y + 10);
+      ctx.scale(sc, sc);
+      ctx.translate(-tw / 2, -10);
+      ctx.fillStyle = "#171310ee";
+      ctx.fillRect(0, 0, tw, 20);
+      ctx.fillStyle = b.color;
+      ctx.fillRect(0, 0, 3, 20);
+      ctx.fillText(b.txt, 7, 14);
+      ctx.restore();
+    }
+
+    // 5. In-place Settlement Bursts
+    for (let i = bursts.length - 1; i >= 0; i--) {
+      const bu = bursts[i];
+      const age = now - bu.t;
+      if (age > 1100) { bursts.splice(i, 1); continue; }
+      const p = age / 1100;
+      const al = p > 0.65 ? 1 - (p - 0.65) / 0.35 : 1;
+      ctx.save();
+      ctx.globalAlpha = al;
+      if (age < 420 && bu.end !== "escaped") {
+        const rad = 10 + (age / 420) * 34;
+        ctx.strokeStyle = bu.end === "dual" ? "#ffd36a" : bu.end === "dead" ? "#ff7d6b" : "#b896ff";
+        ctx.lineWidth = 2.5 * (1 - age / 420);
+        ctx.beginPath();
+        ctx.moveTo(bu.x, bu.y - rad);
+        ctx.lineTo(bu.x + rad, bu.y);
+        ctx.lineTo(bu.x, bu.y + rad);
+        ctx.lineTo(bu.x - rad, bu.y);
+        ctx.closePath();
+        ctx.stroke();
+      }
+      ctx.textAlign = "center";
+      ctx.font = "900 16px sans-serif";
+      ctx.fillStyle = "#16120e";
+      ctx.fillText(`+${nf(bu.gained)}`, bu.x + 1, bu.y - p * 28 + 1);
+      ctx.fillStyle = bu.end === "dual" ? "#fff09c" : "#ffe184";
+      ctx.fillText(`+${nf(bu.gained)}`, bu.x, bu.y - p * 28);
+      if (bu.tag) {
+        ctx.font = "700 10.5px sans-serif";
+        ctx.fillStyle = bu.end === "fled" ? "#d5baff" : "#ffba9c";
+        ctx.fillText(bu.tag, bu.x, bu.y - p * 28 + 14);
+      }
+      ctx.textAlign = "left";
+      ctx.restore();
+    }
+
+    // 6. Flying Luminous Crystals
+    for (let i = crystals.length - 1; i >= 0; i--) {
+      const cr = crystals[i];
+      const age = now - cr.t0;
+      if (age < 0) continue;
+      const p = Math.min(1, age / cr.dur);
+      const it = 1 - p;
+      const x = it * it * cr.x0 + 2 * it * p * cr.cx + p * p * cr.tx;
+      const y = it * it * cr.y0 + 2 * it * p * cr.cy + p * p * cr.ty;
+      ctx.save();
+      ctx.fillStyle = "#9ae6ff";
+      ctx.shadowColor = "#62c2ff";
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 5); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 5); ctx.lineTo(x - 4, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      if (p >= 1) {
+        if (!cr.pulsed) { cr.pulsed = true; pulseMagic(); }
+        crystals.splice(i, 1);
+      }
+    }
+
+    // Cleanup old flashes
+    while (floorFlashes.length && now - floorFlashes[0].t > 400) floorFlashes.shift();
+
+    ctx.restore();
+  }
+
+  // --- DOM UI Render ---
+  function renderHUD() {
+    const S = G.state;
+    const map = G.currentMap();
+    $("magic-num").textContent = nf(S.magic);
+    $("mps-num").textContent = t("mps", { n: nf(G.magicPerSec()) });
+    $("infamy-pill").textContent = `${t("run_n", { n: G.meta.runs })} · ${t("infamy")} ${nf(G.meta.infamy)}`;
+
+    const rb = $("raid-btn");
+    if (S.raid) {
+      rb.className = "crimson live";
+      rb.innerHTML = t("raid_active", { left: S.raid.total - S.raid.stopped - S.raid.escaped.length, total: S.raid.total });
+      rb.disabled = true;
+    } else {
+      const est = G.estimateRaid();
+      rb.disabled = !!S.bossOffer;
+      rb.className = est.ok ? "emerald glow" : "crimson";
+      rb.innerHTML = `${t("challenge_raid", { n: map.tier })} <span class="est ${est.ok ? "ok" : "no"}">${est.ok ? t("raid_est_ok") : t("raid_est_short", { ok: est.stopped, total: est.total })}</span>`;
+    }
+
+    const canSlot = G.lordSlotCost() !== null && S.magic >= G.lordSlotCost();
+    const canRebirth = G.calcInfamy() >= 45 && S.tier >= 3;
+    $("btn-lord").textContent = t("tab_lord");
+    $("btn-lord").className = (canSlot || canRebirth) ? "gold glow" : "";
+    $("btn-deck").textContent = `${t("tab_deck")} (${S.deck.length})`;
+    $("btn-codex").textContent = t("tab_codex");
+
+    // Coach
+    const coachEl = $("coach");
+    if (coachDismissed) {
+      coachEl.classList.add("off");
+    } else {
+      let ck = null;
+      if (S.totalWalks < 3 && S.totalMagic < 60) ck = "coach_1";
+      else if (G.totalPermSlots() === 0 && G.lordSlotCost() !== null && S.magic >= G.lordSlotCost()) ck = "coach_2";
+      else if (G.totalPermSlots() > 0 && G.socketedUids().size === 0) ck = "coach_3";
+      else if (S.tier === 1 && G.estimateRaid().ok) ck = "coach_4";
+      else if (S.tier >= 3 && G.meta.runs === 1) ck = "coach_5";
+      if (ck) {
+        coachEl.classList.remove("off");
+        coachEl.innerHTML = `<span class="txt">${t(ck)}</span><button id="coach-x">×</button>`;
+        $("coach-x").onclick = () => { coachDismissed = true; coachEl.classList.add("off"); };
+      } else {
+        coachEl.classList.add("off");
+      }
+    }
+  }
+
+  function renderFloorBar() {
+    const S = G.state;
+    if (selFloorIdx >= S.floors.length) selFloorIdx = S.floors.length - 1;
+    const fl = S.floors[selFloorIdx];
+    const tc = G.terrainCost(selFloorIdx);
+    const bc = G.bossCost(selFloorIdx);
+    const hasSelCard = selHandIdx !== null && S.hand[selHandIdx] !== undefined;
+
+    let slotsHtml = "";
+    if (!fl.permSlots.length) {
+      slotsHtml = `<span class="slot-chip empty">${t("socket_locked")}</span>`;
+    } else {
+      slotsHtml = fl.permSlots.map((c, idx) => {
+        if (c) {
+          return `<span class="slot-chip"><span class="art-icon sm" style="${itemBgStyle(G.CARDS[c.id].art, 22)}"></span><b>${t("card." + c.id)}</b> Lv.${c.lv} <button data-unsock="${idx}">${t("unsocket_btn")}</button></span>`;
+        }
+        return `<span class="slot-chip empty ${hasSelCard ? "ready" : ""}" data-sock="${idx}">${t("socket_empty")}</span>`;
+      }).join("");
+    }
+
+    const floorTitle = fl.boss ? t("floor_label", { n: fl.depth }) : t("floor_lord", { n: fl.depth });
+    const fb = $("fbar");
+    fb.innerHTML = `
+      <span class="fname">${floorTitle} · ${t("terrain." + fl.terrain)} Lv.${fl.terrainLv}</span>
+      <span class="fdesc">${terrainDescText(fl.terrain, fl.terrainLv)}</span>
+      <div class="fslots">${slotsHtml}</div>
+      <div class="facts">
+        <button id="up-terrain" ${tc === null || S.magic < tc ? "disabled" : ""} class="${tc !== null && S.magic >= tc ? "gold" : ""}">${tc === null ? t("max") : t("up_terrain", { n: nf(tc) })}</button>
+        ${fl.boss ? `<button id="up-boss" ${bc === null || S.magic < bc ? "disabled" : ""} class="${bc !== null && S.magic >= bc ? "gold" : ""}">${bc === null ? t("max") : t("up_boss", { n: nf(bc) })}</button>` : ""}
+      </div>
+    `;
+
+    $("up-terrain").onclick = () => { if (G.upgradeTerrain(selFloorIdx).ok) refreshAll(); };
+    if ($("up-boss")) $("up-boss").onclick = () => { if (G.upgradeBoss(selFloorIdx).ok) refreshAll(); };
+    fb.querySelectorAll("[data-unsock]").forEach(b => b.onclick = () => {
+      const r = G.unsocketCard(selFloorIdx, +b.dataset.unsock);
+      if (r.ok) { toast(t("unsocketed_toast", { card: t("card." + r.card.id) })); refreshAll(); }
+      else if (r.err) toast(t(r.err));
+    });
+    fb.querySelectorAll("[data-sock]").forEach(el => el.onclick = () => {
+      if (!hasSelCard) return;
+      const uid = S.hand[selHandIdx];
+      const r = G.socketCard(uid, selFloorIdx, +el.dataset.sock);
+      if (r.ok) {
+        selHandIdx = null;
+        toast(t("socketed_toast", { card: t("card." + r.card.id), n: r.depth }));
+        refreshAll();
+      } else if (r.err) toast(t(r.err));
+    });
+  }
+
+  function renderDock() {
+    const S = G.state;
+    const emax = G.energyMax();
+    let orbsHtml = "";
+    for (let i = 0; i < emax; i++) {
+      const full = S.energy >= i + 1;
+      const part = !full && S.energy > i ? Math.round((S.energy - i) * 100) : 0;
+      orbsHtml += `<div class="orb ${full ? "full" : ""}">${part ? `<span class="fill" style="height:${part}%"></span>` : ""}</div>`;
+    }
+    $("orbs").innerHTML = orbsHtml;
+    $("deck-meta").textContent = t("deck_counts", { draw: S.drawPile.length, disc: S.discardPile.length, perm: G.socketedUids().size });
+
+    const acb = $("btn-autocast");
+    if (G.tLv("auto_cast") > 0) {
+      acb.style.display = "block";
+      acb.textContent = G.meta.autoCastOn ? t("auto_cast_on") : t("auto_cast_off");
+      acb.className = G.meta.autoCastOn ? "emerald" : "";
+    } else acb.style.display = "none";
+
+    // Hand cards
+    const fl = S.floors[selFloorIdx];
+    const hasEmptySlot = fl && fl.permSlots.some(x => x === null) && !S.raid;
+    const handEl = $("hand");
+    handEl.innerHTML = S.hand.map((uid, hi) => {
+      const c = G.findCard(uid);
+      if (!c) return "";
+      const def = G.CARDS[c.id];
+      const sel = selHandIdx === hi;
+      return `<div class="card ${sel ? "sel" : ""} ${S.energy < 1 ? "no-energy" : ""}" data-hi="${hi}" data-uid="${uid}">
+        <div class="ch"><span class="cname">${t("card." + c.id)}</span><span class="clv">Lv.${c.lv}</span></div>
+        <div class="cart">
+          <div class="art-icon" style="${itemBgStyle(def.art, 34)}"></div>
+          <div><span class="role-tag role-${def.role}">${t("role." + def.role)}</span> <span class="role-tag" style="background:#1c1713;color:#cfc2b0">${t("tag." + def.tag)}</span></div>
+        </div>
+        <div class="cdesc">${cardDescText(c)}</div>
+        ${hasEmptySlot ? `<div class="cact"><button data-qsock="${uid}">${t("socket_btn", { n: fl.depth })}</button></div>` : ""}
+      </div>`;
+    }).join("");
+
+    handEl.querySelectorAll(".card").forEach(el => {
+      el.addEventListener("click", e => {
+        if (e.target.closest("[data-qsock]")) return;
+        const hi = +el.dataset.hi;
+        selHandIdx = selHandIdx === hi ? null : hi;
+        if (selHandIdx !== null) {
+          const c = G.findCard(S.hand[selHandIdx]);
+          if (c) toast(t("cast_selected", { card: t("card." + c.id) }));
+        }
+        renderFloorBar(); renderDock();
+      });
+      el.addEventListener("pointerdown", e => {
+        if (e.target.closest("button") || e.button !== 0) return;
+        const hi = +el.dataset.hi;
+        dragState = { hi, uid: +el.dataset.uid, x0: e.clientX, y0: e.clientY, moved: false, ghost: null };
+      });
+    });
+    handEl.querySelectorAll("[data-qsock]").forEach(b => b.onclick = e => {
+      e.stopPropagation();
+      const uid = +b.dataset.qsock;
+      const r = G.socketCard(uid, selFloorIdx, null);
+      if (r.ok) {
+        selHandIdx = null;
+        toast(t("socketed_toast", { card: t("card." + r.card.id), n: r.depth }));
+        refreshAll();
+      } else if (r.err) toast(t(r.err));
+    });
+
+    const pc = G.packCost();
+    const pb = $("pack-btn");
+    pb.textContent = t("open_pack", { n: nf(pc) });
+    pb.disabled = S.magic < pc || !!S.offer;
+    pb.classList.toggle("glow", S.magic >= pc && !S.offer);
+  }
+
+  // Drag card directly to floor
+  window.addEventListener("pointermove", e => {
+    if (!dragState) return;
+    if (!dragState.moved) {
+      if (Math.hypot(e.clientX - dragState.x0, e.clientY - dragState.y0) < 10) return;
+      dragState.moved = true;
+      const g = document.createElement("div");
+      g.id = "ghost";
+      const src = $("hand").querySelector(`.card[data-hi="${dragState.hi}"]`);
+      if (src) g.innerHTML = src.outerHTML;
+      document.body.appendChild(g);
+      dragState.ghost = g;
+    }
+    dragState.ghost.style.left = e.clientX + "px";
+    dragState.ghost.style.top = e.clientY + "px";
+  });
+  window.addEventListener("pointerup", e => {
+    if (!dragState) return;
+    const d = dragState; dragState = null;
+    if (d.ghost) d.ghost.remove();
+    if (!d.moved) return;
+    const hit = floorAtClient(e.clientX, e.clientY);
+    if (hit) {
+      if (hit.slotIdx !== null && !G.state.raid) {
+        const r = G.socketCard(d.uid, hit.fi, hit.slotIdx);
+        if (r.ok) { selHandIdx = null; toast(t("socketed_toast", { card: t("card." + r.card.id), n: r.depth })); refreshAll(); return; }
+      }
+      const r = G.castCard(d.hi, hit.fi);
+      if (r.ok) { selHandIdx = null; selFloorIdx = hit.fi; refreshAll(); }
+      else if (r.err) toast(t(r.err));
+    }
+  });
+
+  function floorAtClient(cx, cy) {
+    const rect = cv.getBoundingClientRect();
+    if (cx < rect.left || cx > rect.right || cy < rect.top || cy > rect.bottom) return null;
+    const x = cx - rect.left, y = cy - rect.top;
+    const cssW = rect.width;
+    for (let fi = 0; fi < G.state.floors.length; fi++) {
+      const r = floorRect(fi, cssW);
+      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
+        const sRects = slotRects(fi, G.state.floors[fi], cssW);
+        let slotIdx = null;
+        for (const sr of sRects) {
+          if (x >= sr.x && x <= sr.x + sr.w && y >= sr.y && y <= sr.y + sr.h) { slotIdx = sr.idx; break; }
+        }
+        return { fi, slotIdx };
+      }
+    }
+    return null;
+  }
+
+  cv.addEventListener("click", e => {
+    const hit = floorAtClient(e.clientX, e.clientY);
+    if (!hit) return;
+    selFloorIdx = hit.fi;
+    const S = G.state;
+    if (selHandIdx !== null && S.hand[selHandIdx] !== undefined) {
+      const uid = S.hand[selHandIdx];
+      if (hit.slotIdx !== null && !S.raid && S.floors[hit.fi].permSlots[hit.slotIdx] === null) {
+        const r = G.socketCard(uid, hit.fi, hit.slotIdx);
+        if (r.ok) { selHandIdx = null; toast(t("socketed_toast", { card: t("card." + r.card.id), n: r.depth })); refreshAll(); return; }
+      }
+      const r = G.castCard(selHandIdx, hit.fi);
+      if (r.ok) { selHandIdx = null; refreshAll(); return; }
+      else if (r.err) toast(t(r.err));
+    } else if (hit.slotIdx !== null && S.floors[hit.fi].permSlots[hit.slotIdx]) {
+      const r = G.unsocketCard(hit.fi, hit.slotIdx);
+      if (r.ok) { toast(t("unsocketed_toast", { card: t("card." + r.card.id) })); refreshAll(); return; }
+      else if (r.err) toast(t(r.err));
+    }
+    renderFloorBar(); renderDock();
+  });
+
+  // --- Modals ---
+  function openModal(mode) {
+    modalMode = mode;
+    pendingReplacePickIdx = null;
+    $("modal").classList.add("on");
+    renderModal();
+  }
+  function closeModal() {
+    if (modalMode === "boss" && G.state.bossOffer) return; // must pick boss after raid win
+    modalMode = null;
+    $("modal").classList.remove("on");
+    refreshAll();
+  }
+
+  function renderModal() {
+    const box = $("mbox");
+    const S = G.state;
+    if (modalMode === "raid") {
+      const est = G.estimateRaid();
+      box.innerHTML = `
+        <div class="mhead"><h2>${t("raid_card_t", { n: est.tier, map: t("map." + est.mapId) })}</h2><button id="mclose">${t("close")}</button></div>
+        <div>${est.members.map(m => `
+          <div class="row-item">
+            <div class="ri-info">
+              <div class="ri-title">${t("kind." + m.kind)} ${m.traits.map(tr => `<span class="trait-chip" title="${t("trait_desc." + tr)}">${t("trait." + tr)}</span>`).join("")}</div>
+              <div class="ri-sub">${t("hp_short")} ${m.h}/${m.hMax} · ${t("fear_short")} ${m.f}/${m.fMax} ${m.traits.map(tr => `· ${t("trait_desc." + tr)}`).join(" ")}</div>
+              <div class="bar-mini h"><span style="width:${Math.min(100, m.h / m.hMax * 100)}%"></span></div>
+              <div class="bar-mini f"><span style="width:${Math.min(100, m.f / m.fMax * 100)}%"></span></div>
+            </div>
+            <b style="color:${m.ok ? "#8ef0a4" : "#ff9b8a"}">${m.ok ? "✓" : `-${Math.min(m.remH, m.remF)}`}</b>
+          </div>`).join("")}
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+          <button id="raid-no">${t("raid_card_no")}</button>
+          <button id="raid-go" class="${est.ok ? "emerald" : "crimson"}">${t("raid_card_go")}</button>
+        </div>
+      `;
+      $("mclose").onclick = $("raid-no").onclick = closeModal;
+      $("raid-go").onclick = () => { if (G.startRaid().ok) { closeModal(); } };
+    } else if (modalMode === "pack" && S.offer) {
+      if (pendingReplacePickIdx !== null) {
+        box.innerHTML = `
+          <div class="mhead"><h2>${t("pack_replace")}</h2><button id="pskip">${t("skip")}</button></div>
+          <div class="grid3">${S.deck.map(c => `
+            <button class="pick-card" data-rep="${c.uid}">
+              <div class="ch"><span class="cname">${t("card." + c.id)}</span><span class="clv">Lv.${c.lv}</span></div>
+              <div class="cdesc">${cardDescText(c)}</div>
+            </button>`).join("")}</div>`;
+        $("pskip").onclick = () => { G.pickPack(-1); closeModal(); };
+        box.querySelectorAll("[data-rep]").forEach(b => b.onclick = () => {
+          const r = G.pickPack(pendingReplacePickIdx, +b.dataset.rep);
+          if (r.ok && r.card) toast(t("added_card", { card: t("card." + r.card.id) }));
+          closeModal();
+        });
+      } else {
+        box.innerHTML = `
+          <div class="mhead"><h2>${t("pack_pick_t")}</h2><button id="pskip">${t("skip")}</button></div>
+          <div class="grid3">${S.offer.map((o, idx) => {
+            const def = G.CARDS[o.id];
+            const previewInst = { id: o.id, lv: o.nextLv, bonus: 0 };
+            return `<button class="pick-card" data-pick="${idx}">
+              <span class="pick-badge ${o.ownedUid ? "up" : "new"}">${o.ownedUid ? t("pack_up", { n: o.nextLv }) : t("pack_new")}</span>
+              <div style="display:flex;align-items:center;gap:8px">
+                <div class="art-icon" style="${itemBgStyle(def.art, 34)}"></div>
+                <div><div style="font-weight:800;font-size:14px">${t("card." + o.id)}</div><span class="role-tag role-${def.role}">${t("role." + def.role)}</span></div>
+              </div>
+              <div style="font-size:12px;color:#dfd2be;line-height:1.4">${cardDescText(previewInst)}</div>
+            </button>`;
+          }).join("")}</div>`;
+        $("pskip").onclick = () => { G.pickPack(-1); closeModal(); };
+        box.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => {
+          const idx = +b.dataset.pick;
+          const r = G.pickPack(idx);
+          if (r.needReplace) { pendingReplacePickIdx = idx; renderModal(); return; }
+          if (r.ok && r.upgraded) toast(t("upgraded_card", { card: t("card." + r.card.id), n: r.card.lv }));
+          else if (r.ok && r.added) toast(t("added_card", { card: t("card." + r.card.id) }));
+          closeModal();
+        });
+      }
+    } else if (modalMode === "boss" && S.bossOffer) {
+      const bo = S.bossOffer;
+      box.innerHTML = `
+        <div class="mhead"><h2>${t("boss_pick_t", { depth: bo.newDepth, prev: bo.prevDepth })}</h2></div>
+        <div class="sec-h">${t("terrain_pick_t")}</div>
+        <div class="terrain-picks">${bo.terrains.map(tid => `<button data-tp="${tid}" class="${bo.selectedTerrain === tid ? "on" : ""}">${t("terrain." + tid)} · ${terrainDescText(tid, 1)}</button>`).join("")}</div>
+        <div class="grid3">${bo.bosses.map(bid => {
+          const bd = G.BOSSES[bid];
+          const lv = G.tLv("boss_pact") > 0 ? 2 : 1;
+          return `<button class="pick-card" data-bp="${bid}">
+            <div style="display:flex;align-items:center;gap:8px">
+              <div class="art-icon" style="${itemBgStyle(bd.art, 34)}"></div>
+              <div><div style="font-weight:800;font-size:14px">${t("boss." + bid)} Lv.${lv}</div><span class="role-tag" style="background:${bd.color};color:#fff">${t("tag." + bd.tag)}</span></div>
+            </div>
+            <div style="font-size:12px;color:#dfd2be;line-height:1.4">${bossDescText(bid, lv)}</div>
+          </button>`;
+        }).join("")}</div>`;
+      box.querySelectorAll("[data-tp]").forEach(b => b.onclick = () => { bo.selectedTerrain = b.dataset.tp; renderModal(); });
+      box.querySelectorAll("[data-bp]").forEach(b => b.onclick = () => {
+        if (G.pickBoss(b.dataset.bp, bo.selectedTerrain).ok) {
+          selFloorIdx = G.state.floors.length - 1;
+          modalMode = null; $("modal").classList.remove("on");
+          refreshAll();
+        }
+      });
+    } else if (modalMode === "lord") {
+      const sc = G.lordSlotCost(), ac = G.lordAuraCost(), ec = G.lordEnergyCost();
+      const gainInf = G.calcInfamy();
+      const openTerrains = DATA.terrains.filter(tr => tr.open || G.tLv("unlock_terrains") > 0).map(tr => tr.id);
+      box.innerHTML = `
+        <div class="mhead"><h2>${t("tab_lord")} · ${t("infamy")} ${nf(G.meta.infamy)}</h2><button id="mclose">${t("close")}</button></div>
+        <div class="sec-h">${t("lord_inrun")}</div>
+        <div class="row-item">
+          <div class="ri-info"><div class="ri-title">${t("lord_slot", { cur: G.totalPermSlots(), cap: G.maxPermSlots() })}</div><div class="ri-sub">${t("lord_slot_s")}</div></div>
+          <button id="buy-slot" class="${sc !== null && S.magic >= sc ? "gold" : ""}" ${sc === null || S.magic < sc ? "disabled" : ""}>${sc === null ? t("max") : nf(sc)}</button>
+        </div>
+        <div class="row-item">
+          <div class="ri-info"><div class="ri-title">${t("lord_aura", { lv: S.lordAuraLv + 1 })}</div><div class="ri-sub">${t("lord_aura_s", { n: 2 + S.lordAuraLv * 2 })}</div></div>
+          <button id="buy-aura" class="${ac !== null && S.magic >= ac ? "gold" : ""}" ${ac === null || S.magic < ac ? "disabled" : ""}>${ac === null ? t("max") : nf(ac)}</button>
+        </div>
+        <div class="row-item">
+          <div class="ri-info"><div class="ri-title">${t("lord_energy", { lv: S.lordEnergyLv })}</div><div class="ri-sub">${t("lord_energy_s", { n: G.energyMax() })}</div></div>
+          <button id="buy-energy" class="${ec !== null && S.magic >= ec ? "gold" : ""}" ${ec === null || S.magic < ec ? "disabled" : ""}>${ec === null ? t("max") : nf(ec)}</button>
+        </div>
+        <div class="rebirth-panel">
+          <div style="flex:1;min-width:200px">
+            <div style="font-weight:800;color:#ffb8c0">${t("rebirth_box")}</div>
+            <div style="font-size:12px;color:#d6b8bc;margin-top:2px">${t("rebirth_s")}</div>
+            <div class="terrain-picks" id="rb-terrains">${openTerrains.map((tid, i) => `<button data-rbt="${tid}" class="${i === 0 ? "on" : ""}">${t("terrain." + tid)}</button>`).join("")}</div>
+          </div>
+          <button id="btn-rebirth" class="${gainInf > 0 ? "crimson glow" : ""}" ${gainInf <= 0 ? "disabled" : ""}>${t("rebirth_btn", { n: nf(gainInf) })}</button>
+        </div>
+        <div class="sec-h">${t("lord_meta")}</div>
+        <div class="talent-grid">${DATA.lord_tree.map(tl => {
+          const cur = G.tLv(tl.id);
+          const cost = G.talentCost(tl.id);
+          const locked = tl.req && G.tLv(tl.req) <= 0;
+          const maxed = cost === null;
+          return `<div class="tcard ${cur > 0 ? "owned" : ""} ${locked ? "locked" : ""}">
+            <div style="display:flex;justify-content:space-between;font-weight:700;font-size:13px"><span>${t("meta." + tl.id)}</span><span style="color:var(--gold)">${cur}/${tl.max}</span></div>
+            <div style="font-size:11.5px;color:var(--dim);flex:1">${t("meta_desc." + tl.id)}</div>
+            <button data-tl="${tl.id}" ${locked || maxed || G.meta.infamy < cost ? "disabled" : ""} class="${!locked && !maxed && G.meta.infamy >= cost ? "gold" : ""}">${maxed ? t("max") : `${t("infamy")} ${cost}`}</button>
+          </div>`;
+        }).join("")}</div>
+        <div style="margin-top:12px;text-align:right"><button id="btn-reset">${t("reset_save")}</button></div>
+      `;
+      $("mclose").onclick = closeModal;
+      $("buy-slot").onclick = () => { if (G.buyLordSlot().ok) { renderModal(); refreshAll(); } };
+      $("buy-aura").onclick = () => { if (G.buyLordAura().ok) { renderModal(); refreshAll(); } };
+      $("buy-energy").onclick = () => { if (G.buyLordEnergy().ok) { renderModal(); refreshAll(); } };
+      let chosenRbTerrain = openTerrains[0];
+      box.querySelectorAll("[data-rbt]").forEach(b => b.onclick = () => {
+        chosenRbTerrain = b.dataset.rbt;
+        box.querySelectorAll("[data-rbt]").forEach(x => x.classList.toggle("on", x === b));
+      });
+      $("btn-rebirth").onclick = () => {
+        const r = G.rebirth(chosenRbTerrain);
+        selHandIdx = null; selFloorIdx = 0;
+        toast(t("rebirth_done", { n: nf(r.gained), run: r.runs }));
+        renderModal(); refreshAll();
+      };
+      box.querySelectorAll("[data-tl]").forEach(b => b.onclick = () => {
+        if (G.buyTalent(b.dataset.tl).ok) { renderModal(); refreshAll(); }
+      });
+      $("btn-reset").onclick = () => {
+        localStorage.removeItem(SAVE_KEY);
+        location.reload();
+      };
+    } else if (modalMode === "deck") {
+      const sock = G.socketedUids();
+      const rc = G.removeCost();
+      box.innerHTML = `
+        <div class="mhead"><h2>${t("tab_deck")} (${S.deck.length}/${DATA.balance.deck_soft_cap})</h2><button id="mclose">${t("close")}</button></div>
+        ${S.deck.map(c => {
+          const def = G.CARDS[c.id];
+          return `<div class="row-item">
+            <div class="art-icon" style="${itemBgStyle(def.art, 34)}"></div>
+            <div class="ri-info">
+              <div class="ri-title">${t("card." + c.id)} Lv.${c.lv} <span class="role-tag role-${def.role}">${t("role." + def.role)}</span> ${sock.has(c.uid) ? `<span class="trait-chip">${t("socketed_tag")}</span>` : ""}</div>
+              <div class="ri-sub">${cardDescText(c)}</div>
+            </div>
+            <button data-rm="${c.uid}" ${S.deck.length <= 4 || S.magic < rc ? "disabled" : ""}>${t("remove_btn", { n: nf(rc) })}</button>
+          </div>`;
+        }).join("")}
+      `;
+      $("mclose").onclick = closeModal;
+      box.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => {
+        const r = G.removeCard(+b.dataset.rm);
+        if (r.ok) { toast(t("removed_card", { card: t("card." + r.card.id) })); renderModal(); refreshAll(); }
+      });
+    } else if (modalMode === "codex") {
+      box.innerHTML = `
+        <div class="mhead"><h2>${t("tab_codex")}</h2><button id="mclose">${t("close")}</button></div>
+        <div class="sec-h">${t("codex_reactions")} (${G.meta.seenReactions.length}/${DATA.reactions.length})</div>
+        ${DATA.reactions.map(r => {
+          const seen = G.meta.seenReactions.includes(r.id);
+          return `<div class="row-item" style="border-left:4px solid ${r.color};opacity:${seen ? 1 : 0.6}">
+            <div class="ri-info"><div class="ri-title">${t("reaction." + r.id)}</div><div class="ri-sub">${t("reaction_desc." + r.id)}</div></div>
+          </div>`;
+        }).join("")}
+        <div class="sec-h">${t("codex_cards")}</div>
+        <div class="grid3">${DATA.cards.map(c => `<div class="tcard">
+          <div style="display:flex;align-items:center;gap:6px"><div class="art-icon sm" style="${itemBgStyle(c.art, 22)}"></div><b>${t("card." + c.id)}</b><span class="role-tag role-${c.role}">${t("role." + c.role)}</span></div>
+          <div style="font-size:11.5px;color:var(--dim)">${cardDescText({ id: c.id, lv: 1, bonus: 0 })}</div>
+        </div>`).join("")}</div>
+      `;
+      $("mclose").onclick = closeModal;
+    }
+  }
+
+  function refreshAll() {
+    renderHUD();
+    renderFloorBar();
+    renderDock();
+  }
+
+  // Bind buttons
+  $("raid-btn").onclick = () => openModal("raid");
+  $("btn-lord").onclick = () => openModal("lord");
+  $("btn-deck").onclick = () => openModal("deck");
+  $("btn-codex").onclick = () => openModal("codex");
+  $("pack-btn").onclick = () => { if (G.openPack().ok) openModal("pack"); };
+  $("btn-autocast").onclick = () => { G.toggleAutoCast(); renderDock(); };
+  $("modal").onclick = e => { if (e.target.id === "modal") closeModal(); };
+  $("spd").querySelectorAll("button").forEach(b => b.onclick = () => {
+    speed = +b.dataset.s;
+    $("spd").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  });
+  window.addEventListener("keydown", e => { if (e.key === "Escape" && modalMode) closeModal(); });
+
+  // Main animation + simulation loop
+  let lastT = performance.now(), lastUi = 0, lastSave = 0;
+  function loop(now) {
+    const dt = Math.min(0.08, (now - lastT) / 1000);
+    lastT = now;
+    if (!modalMode || modalMode === "lord" || modalMode === "deck" || modalMode === "codex") {
+      G.step(dt * speed);
+    }
+    drawCanvas(now);
+    if (now - lastUi > 160) {
+      lastUi = now;
+      renderHUD();
+      // Update energy orbs & pack button smoothly without rebuilding hand DOM mid-click
+      const S = G.state;
+      const emax = G.energyMax();
+      const orbs = $("orbs").children;
+      if (orbs.length !== emax) renderDock();
+      else {
+        for (let i = 0; i < emax; i++) {
+          const full = S.energy >= i + 1;
+          orbs[i].classList.toggle("full", full);
+        }
+        const pc = G.packCost();
+        $("pack-btn").disabled = S.magic < pc || !!S.offer;
+        $("pack-btn").classList.toggle("glow", S.magic >= pc && !S.offer);
+        const tc = G.terrainCost(selFloorIdx);
+        if ($("up-terrain")) $("up-terrain").disabled = tc === null || S.magic < tc;
+        const bc = G.bossCost(selFloorIdx);
+        if ($("up-boss")) $("up-boss").disabled = bc === null || S.magic < bc;
+      }
+    }
+    if (now - lastSave > 4000) {
+      lastSave = now;
+      try { localStorage.setItem(SAVE_KEY, G.exportSave()); } catch (e) {}
+    }
+    requestAnimationFrame(loop);
+  }
+
+  refreshAll();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
