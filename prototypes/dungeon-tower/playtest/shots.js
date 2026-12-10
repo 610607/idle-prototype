@@ -17,7 +17,7 @@ const { chromium } = require('playwright');
     await p.screenshot({ path: `${out}/${name}-1.png` });
     // 开卡包
     const hasPack = await p.evaluate(() => window.__T.state.packs.length);
-    if (hasPack) { await p.click('#pack-btn'); await p.waitForTimeout(1500); await p.screenshot({ path: `${out}/${name}-pack.png` }); await p.click('#take-all'); }
+    if (hasPack) { await p.click('#shelf .pack[data-open]'); await p.waitForTimeout(1500); await p.screenshot({ path: `${out}/${name}-pack.png` }); await p.click('#take-all'); }
     if (name === 'phone') await p.evaluate(() => window.__drawer('half'));
     await p.waitForTimeout(400);
     await p.screenshot({ path: `${out}/${name}-2.png` });

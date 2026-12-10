@@ -24,8 +24,10 @@ function act() {
       if (best && (!cur || itemPower(best) > itemPower(cur) * 1.2)) g.install("item", best.uid, fi, si);
     }
   }
+  g.mergeAll();
+  for (const b of S().bosses.slice()) if (g.placeOf("boss", b.uid)) { while (g.feedBoss(b.uid).ok); }
   for (const b of S().bosses) while (g.levelBoss(b.uid).ok);
-  for (const it of S().items.slice()) if (!g.placeOf("item", it.uid)) { if (g.mergeable(it.uid).length >= 2) g.merge(it.uid); }
+  if (S().mobs.length > 14) for (const m of S().mobs.filter(m => !g.placeOf("mob", m.uid)).sort((a, c) => a.star - c.star || a.lv - c.lv).slice(0, S().mobs.length - 14)) g.scrapMob(m.uid);
   const spare = S().items.filter(i => !g.placeOf("item", i.uid));
   if (spare.length > 8) for (const it of spare.sort((a, c) => itemPower(a) - itemPower(c)).slice(0, spare.length - 8)) g.scrap(it.uid);
   for (let i = 0; i < S().slots.length; i++) if (!S().slots[i]) { const s = S().skills.find(x => !S().slots.includes(x)); if (s) g.setSkill(i, s); }

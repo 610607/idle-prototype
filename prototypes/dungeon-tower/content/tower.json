@@ -86,7 +86,13 @@
   "fireball_x": 4,
   "heal_n": 6,
   "dash_s": 6,
-  "raid_cd_s": 300
+  "raid_cd_s": 300,
+  "mob_star_step": 0.6,
+  "mob_star_max": 5,
+  "boss_lv_max": 10,
+  "boss_skill2_lv": 5,
+  "boss_feed_souls": 2,
+  "unique_chance": 0.5
  },
  "hits": {
   "blade": {
@@ -378,7 +384,13 @@
    "raid_boss": [
     "shade",
     "ratking"
-   ]
+   ],
+   "unique": "gallows",
+   "affix_w": {
+    "vs_laden": 3,
+    "add_gold": 2,
+    "add_blade": 2
+   }
   },
   {
    "id": "border",
@@ -464,7 +476,13 @@
    "raid_boss": [
     "salamander",
     "lich"
-   ]
+   ],
+   "unique": "weeping",
+   "affix_w": {
+    "vs_raid": 3,
+    "add_dark": 2,
+    "vs_hurt": 2
+   }
   },
   {
    "id": "trade",
@@ -557,7 +575,14 @@
     "manticore",
     "doppel",
     "succubus"
-   ]
+   ],
+   "unique": "scales",
+   "affix_w": {
+    "vs_laden": 3,
+    "add_oil": 2,
+    "add_gold": 2,
+    "splash": 2
+   }
   },
   {
    "id": "outpost",
@@ -637,7 +662,13 @@
    "raid_boss": [
     "lich",
     "succubus"
-   ]
+   ],
+   "unique": "maiden",
+   "affix_w": {
+    "vs_burn": 3,
+    "add_fire": 2,
+    "every": 2
+   }
   },
   {
    "id": "citadel",
@@ -714,7 +745,14 @@
     "shade",
     "salamander",
     "doppel"
-   ]
+   ],
+   "unique": "reliquary",
+   "affix_w": {
+    "vs_raid": 2,
+    "add_poison": 2,
+    "every": 2,
+    "splash": 2
+   }
   }
  ],
  "items": [
@@ -971,6 +1009,120 @@
     "on": "fled",
     "v": 0.5
    }
+  },
+  {
+   "id": "gallows",
+   "tag": "blade",
+   "art": "trap",
+   "unique": "village",
+   "innate": [
+    "remains"
+   ],
+   "fx": [
+    {
+     "hit": "blade",
+     "n": 3
+    },
+    {
+     "if": "hurt",
+     "then": [
+      {
+       "mult": 0.5
+      }
+     ],
+     "else": []
+    }
+   ]
+  },
+  {
+   "id": "weeping",
+   "tag": "dark",
+   "art": "shrine",
+   "unique": "border",
+   "innate": [
+    "aftershock"
+   ],
+   "fx": [
+    {
+     "hit": "dark",
+     "n": 3
+    },
+    {
+     "if": "hurt_prev",
+     "then": [
+      {
+       "mult": 0.5
+      }
+     ],
+     "else": []
+    }
+   ]
+  },
+  {
+   "id": "scales",
+   "tag": "gold",
+   "art": "good-amulet",
+   "unique": "trade",
+   "innate": [
+    "gilded"
+   ],
+   "fx": [
+    {
+     "hit": "gold",
+     "n": 6
+    },
+    {
+     "base_x": 1.2
+    }
+   ]
+  },
+  {
+   "id": "maiden",
+   "tag": "blade",
+   "art": "icicle",
+   "unique": "outpost",
+   "innate": [
+    "backtrack"
+   ],
+   "fx": [
+    {
+     "hit": "blade",
+     "n": 4
+    },
+    {
+     "if": "laden",
+     "then": [
+      {
+       "mult": 0.6
+      }
+     ],
+     "else": []
+    }
+   ]
+  },
+  {
+   "id": "reliquary",
+   "tag": "fire",
+   "art": "font",
+   "unique": "citadel",
+   "innate": [
+    "resonance"
+   ],
+   "fx": [
+    {
+     "hit": "fire",
+     "n": 3
+    },
+    {
+     "if": "burn",
+     "then": [
+      {
+       "mult": 0.5
+      }
+     ],
+     "else": []
+    }
+   ]
   }
  ],
  "affixes": [
@@ -1108,6 +1260,15 @@
   },
   {
    "id": "decoy"
+  },
+  {
+   "id": "backtrack"
+  },
+  {
+   "id": "selfburn"
+  },
+  {
+   "id": "mirror"
   }
  ],
  "mobs": [
@@ -1210,7 +1371,11 @@
     "cd": 6,
     "n": 6
    },
-   "enter_sp": 0.25
+   "enter_sp": 0.25,
+   "skill2": {
+    "id": "nightfall",
+    "n": 0.3
+   }
   },
   {
    "id": "salamander",
@@ -1224,6 +1389,9 @@
     "id": "blaze",
     "cd": 5,
     "n": 4
+   },
+   "skill2": {
+    "id": "kindle"
    }
   },
   {
@@ -1237,6 +1405,10 @@
    "skill": {
     "id": "raise",
     "cd": 12
+   },
+   "skill2": {
+    "id": "undying",
+    "n": 2
    }
   },
   {
@@ -1251,6 +1423,10 @@
     "id": "venom",
     "cd": 6,
     "n": 4
+   },
+   "skill2": {
+    "id": "sweep",
+    "n": 2
    }
   },
   {
@@ -1264,6 +1440,9 @@
    "skill": {
     "id": "mirror",
     "cd": 8
+   },
+   "skill2": {
+    "id": "echo_in"
    }
   },
   {
@@ -1278,6 +1457,10 @@
     "id": "charm",
     "cd": 10,
     "n": 3
+   },
+   "skill2": {
+    "id": "allure",
+    "n": 0.02
    }
   },
   {
@@ -1291,6 +1474,9 @@
    "skill": {
     "id": "summon",
     "cd": 8
+   },
+   "skill2": {
+    "id": "rally"
    }
   }
  ],
