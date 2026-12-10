@@ -20,8 +20,8 @@
     "add": "放入",
     "packs": "卡包 {n}",
     "pack_none": "没有卡包",
-    "pack_cd": "下个卡包 {s}",
-    "pack_ready": "拦下一队掉卡包",
+    "pack_cd": "{s} 后可能掉卡包",
+    "pack_ready": "拦下一队可能掉卡包",
     "pack_full": "卡包满了，先开",
     "region_btn": "{name}",
     "region_t": "选地区",
@@ -234,7 +234,17 @@
     "goal_place_mob": "把新小怪放上空位",
     "goal_place_item": "把新道具放上空位",
     "goal_place_boss": "把首领放上首领位",
-    "hint_place_touch": "点发光的空位放上去，也能按住卡拖过去"
+    "hint_place_touch": "点发光的空位放上去，也能按住卡拖过去",
+    "toast_pack_t": "掉了一个{tier}",
+    "enhance_dust": "强化 {c}尘",
+    "heat_n": "悬赏 {n}/{m}",
+    "heat_tip": "悬赏每高一级：来客强 {hp}%，赏金多 {g}%。当前最高级连拦 {n} 队开下一级。",
+    "heat_set": "悬赏调到 {n} 级",
+    "heat_open": "开放悬赏 {n} 级",
+    "goal_heat": "提高悬赏到 {n} 级",
+    "elite": "精英",
+    "toast_treasure": "来了一队携宝的冒险者，全拦下必掉银箱以上",
+    "toast_treasure_pack": "拦下携宝队，得到{tier}"
   },
   "rar": [
     "普通",
@@ -474,5 +484,11 @@
     "vs_raid": "打讨伐",
     "every": "连发",
     "splash": "溅射"
-  }
+  },
+  "tier": [
+    "木箱",
+    "铜箱",
+    "银箱",
+    "金箱"
+  ]
 }

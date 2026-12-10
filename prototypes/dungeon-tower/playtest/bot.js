@@ -7,8 +7,12 @@ const MIN = +(process.argv[2] || 30), SEED = +(process.argv[3] || 7), IDLE = pro
 const g = createGame(DATA, null, { seed: SEED });
 const S = () => g.state;
 const itemPower = it => g.itemSc(it) * (1 + it.affixes.length * 0.4);
+let lostMark = 0, heatT = 0;
 function act() {
   while (S().packs.length) g.openPack();
+  // 悬赏等级：一分钟没人逃走就往上调，有人逃走就降一级
+  if (S().partiesLost > lostMark) { g.setHeat(g.heatOf(S().region) - 1); lostMark = S().partiesLost; heatT = S().time; }
+  else if (S().time - heatT > 60 && g.heatMaxOf(S().region) > g.heatOf(S().region)) { g.setHeat(g.heatOf(S().region) + 1); heatT = S().time; }
   // 地区：开了新地区且能打就换（看最近有没有被逃）
   const last = S().open[S().open.length - 1];
   if (last !== S().region && !S().raid && S().partiesLost * 1 < S().partiesStopped * 0.15) g.setRegion(last);
@@ -52,7 +56,7 @@ for (let t = 0; t < MIN * 60 * 10; t++) {
   if (!IDLE || S().time - lastAct >= 300) { if (t % 10 === 0) { act(); lastAct = S().time; } }
   if (t % 600 === 599) {
     const s = S();
-    rows.push({ min: Math.round(s.time / 60), mps: Math.round((s.totalMagic - prevMagic) / 60), total: s.totalMagic, floors: s.floors.length, region: s.region, open: s.open.length, packs: s.packsGot, stop: s.partiesStopped, lost: s.partiesLost, esc: s.escapes, mobLv: s.mobs.map(m => m.lv).join("/"), bosses: s.bosses.map(b => b.id + b.lv).join(","), items: s.floors.map(f => f.items.filter(Boolean).length).join("+"), skills: s.slots.join(",") });
+    rows.push({ min: Math.round(s.time / 60), mps: Math.round((s.totalMagic - prevMagic) / 60), total: s.totalMagic, floors: s.floors.length, region: s.region, open: s.open.length, packs: s.packsGot, stop: s.partiesStopped, lost: s.partiesLost, esc: s.escapes, heat: g.heatOf(s.region) + "/" + g.heatMaxOf(s.region), mobLv: Math.round(s.mobs.reduce((a, m) => a + m.lv, 0) / Math.max(1, s.mobs.length)), dust: Math.round(s.dust) });
     prevMagic = s.totalMagic;
   }
 }

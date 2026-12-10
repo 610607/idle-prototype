@@ -47,6 +47,9 @@ button.sm { padding:2px 7px; font-size:11.5px; box-shadow:1px 1px 0 #000; }
 #wavebar .wt { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:#d8cbb8; }
 #goal { color:#1d150c; background:#e6bb68; border-color:#ffe3a3; font-weight:800; white-space:nowrap; max-width:46%; overflow:hidden; text-overflow:ellipsis; }
 #goal:empty { display:none; }
+#heat { display:inline-flex; align-items:center; gap:3px; white-space:nowrap; font-size:12px; color:#ffb08a; }
+#heat button { padding:0 6px; min-height:22px; box-shadow:none; }
+#heat.new b { animation:tflash .7s 3; }
 #wavebar .pk-t { font-variant-numeric:tabular-nums; color:#ffe299; font-weight:700; }
 
 /* 左侧层列表 */
@@ -108,6 +111,7 @@ button.sm { padding:2px 7px; font-size:11.5px; box-shadow:1px 1px 0 #000; }
 .pack, #shelf > button { flex:none; white-space:nowrap; }
 .pack { flex:none; display:flex; align-items:center; gap:6px; padding:5px 9px 5px 6px; background:#2b2219; border:5px solid transparent; border-image:var(--skin-stone) 7 fill / 6px stretch; image-rendering:pixelated; font-size:12px; font-weight:800; color:#fff0cf; position:relative; cursor:pointer; box-shadow:none; }
 .pack.raid { color:#ffd0c0; }
+.pack.t1 { color:#f0c890; } .pack.t2 { color:#cfe0ff; } .pack.t3 { color:#ffd36a; box-shadow:0 0 10px #f0a02088; }
 .pack.glow::after { content:""; position:absolute; inset:-5px; border:2px solid #ffe08a; pointer-events:none; animation:packglow 1.2s ease-in-out infinite; }
 @keyframes packglow { 0%, 100% { opacity:.15; } 50% { opacity:.9; } }
 .shelf-empty { font-size:11.5px; color:var(--dim); }
@@ -274,7 +278,7 @@ button.sm { padding:2px 7px; font-size:11.5px; box-shadow:1px 1px 0 #000; }
   <div id="wavebar">
     <button id="region-btn"></button>
     <button class="sm" id="goal"></button><span class="wt" id="wave-txt"></span>
-    <span class="pk-t" id="pack-t"></span>
+    <span id="heat"><button class="sm" data-heat="-1">－</button><b id="heat-n"></b><button class="sm" data-heat="1">＋</button></span><span class="pk-t" id="pack-t"></span>
   </div>
   <div id="floors"></div>
   <div id="board">
@@ -684,6 +688,7 @@ __ENGINE__
       vpos[v.id] = [sx, sy, fi];
       sprites.push({ z: wx + wy, draw: () => {
         if (v.isRaid) { ctx.strokeStyle = "#ff5b49"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(sx, sy + 2, T * 0.3, T * 0.14, 0, 0, 7); ctx.stroke(); }
+        else if (v.elite) { ctx.strokeStyle = "#ffd35a"; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(sx, sy + 2, T * 0.32, T * 0.15, 0, 0, 7); ctx.stroke(); }
         const p = lunges["v" + v.id], k = p ? Math.max(0, 1 - (now - p) / 200) : 0;
         drawGuy(ctx, v.kind, sx + k * 7, sy + 4, T * 0.72, v.state === "walk" ? now / 240 + v.id : 0);
         const bw = 40, bx = sx - bw / 2, by = sy - T * 0.84;
@@ -695,6 +700,8 @@ __ENGINE__
         if (v.st.poison > 0) bad.push(["#8fd04a", t("tag.poison") + v.st.poison]);
         if (v.st.oil) bad.push(["#c8a070", t("tag.oil")]);
         if (v.st.laden) bad.push(["#e0b02a", t("cond.laden")]);
+        if (v.treasure) { const cx2 = bx + bw + 4, cy2 = by - 2; ctx.fillStyle = "#000"; ctx.fillRect(cx2 - 1, cy2 - 1, 12, 10); ctx.fillStyle = "#c8902a"; ctx.fillRect(cx2, cy2, 10, 8); ctx.fillStyle = "#ffe07a"; ctx.fillRect(cx2, cy2 + 3, 10, 1); ctx.fillRect(cx2 + 4, cy2 + 2, 2, 3); }
+        if (v.elite) { ctx.font = "800 10px sans-serif"; ctx.fillStyle = "#ffd35a"; ctx.textAlign = "center"; ctx.fillText(t("elite"), sx, by - 3); ctx.textAlign = "left"; }
         if (bad.length) { let x = bx; for (const [c] of bad) { ctx.fillStyle = "#000"; ctx.fillRect(x - 1, by + 11, 8, 6); ctx.fillStyle = c; ctx.fillRect(x, by + 12, 6, 4); x += 8; } }
       } });
     }
@@ -761,8 +768,12 @@ __ENGINE__
       } else if (fx.type === "mob_down" || fx.type === "boss_down") {
         pop(fx.fi, mpos[fx.uid], "✕", "#ff8a78", true);
         if (fx.type === "boss_down") flashFloor(fx.fi);
+      } else if (fx.type === "party" && fx.treasure) {
+        toast(t("toast_treasure"));
+      } else if (fx.type === "heat_open") {
+        toast(t("heat_open", { n: fx.n })); bump($("heat"), "pulse");
       } else if (fx.type === "pack_drop") {
-        toast(t("toast_pack")); dirty = true;
+        toast(t(fx.treasure ? "toast_treasure_pack" : "toast_pack_t", { tier: LOC.tier[fx.tier || 0] })); dirty = true;
       } else if (fx.type === "party_lost") {
         if (fx.raid) raidResult(false); else if (now - lastEscToast > 20000) { lastEscToast = now; toast(t("toast_escaped", { n: fx.n })); }
       } else if (fx.type === "raid_win") {
@@ -1094,7 +1105,8 @@ __ENGINE__
         return `<div class="af ${sp ? "sp" : ""}">◇ ${affixText(a)}${!sp && !a.innate ? ` <button class="sm" data-dust="${G.rerollCost(o)}" data-reroll="${o.uid}:${ai}">${t("reroll", { c: G.rerollCost(o) })}</button><button class="sm" data-dust="${B.reforge_dust}" data-reforge="${o.uid}:${ai}">${t("reforge", { c: B.reforge_dust })}</button>` : ""}</div>`;
       }).join("") + (o.affixes.some(a => G.AFFIX[a.id].slot !== "special" && !a.innate) && S().dust < G.rerollCost(o) ? `<div class="st">${t("dust_short", { n: S().dust })}</div>` : "") + `<div class="st">${t("trig", { n: nf(o.trig) })} · ${t("earned", { n: nf(o.earned) })}</div>`;
       const c = G.enhCost(o), mg = G.mergeable(o.uid).length, same = st.items.filter(x => x.id === o.id && x.rar === o.rar && x !== o).length;
-      acts = (c ? `<button class="gold" data-cost="${c}" data-enh="${o.uid}">${t("enhance", { c: nf(c) })}</button>` : `<button disabled>${t("max")}</button>`) +
+      const ed = G.enhDust(o);
+      acts = (c ? `<button class="gold" data-cost="${c}" data-enh="${o.uid}">${t("enhance", { c: nf(c) })}</button>` : ed != null ? `<button class="gold" data-dust="${ed}" data-enh="${o.uid}">${t("enhance_dust", { c: ed })}</button>` : `<button disabled>${t("max")}</button>`) +
         (o.rar < 3 && !G.ITEMS[o.id].unique ? `<button data-merge="${o.uid}" ${mg >= 2 ? "" : "disabled"}>${t("merge_n", { n: Math.min(3, same + 1) })}</button>` : "") +
         `<button class="sm" data-lock="${o.uid}">${o.lock ? t("unlock") : t("lock")}</button>` +
         (placed ? `<button class="sm" data-off="item:${o.uid}">${t("remove")}</button>` : `<button class="sm" data-scrap="${o.uid}" ${o.lock ? "disabled" : ""}>${t("scrap", { n: G.scrapValue(o) })}</button>`);
@@ -1245,6 +1257,7 @@ __ENGINE__
     const mc = st.floors.flatMap(f => f.mobs).filter(Boolean).map(u => G.mobLvCost(G.findMob(u)));
     if (mc.length && st.magic >= Math.min(...mc) * 4) return ["lvmob", t("goal_lvmob")];
     if (G.raidReady() && !st.cleared.includes(st.region)) return ["raid", t("goal_raid")];
+    if (G.heatMaxOf(st.region) > G.heatOf(st.region) && !st.raid) return ["heat", t("goal_heat", { n: G.heatOf(st.region) + 1 })];
     const newer = DATA.regions.filter(r => st.open.includes(r.id) && r.bounty > G.region().bounty).pop();
     if (newer && st.cleared.includes(st.region)) return ["region", t("goal_region", { name: regionName(newer.id) })];
     const dc = G.digCost();
@@ -1258,6 +1271,7 @@ __ENGINE__
     else if (k === "merge") { tab = S().items.some(i => G.mergeable(i.uid).length >= 2) ? "item" : "mob"; dirty = true; }
     else if (k === "raid") $("raid-btn").click();
     else if (k === "region") openRegions();
+    else if (k === "heat") $("heat").querySelector('[data-heat="1"]').click();
     else if (k === "lvmob") { tab = "mob"; filter = "all"; dirty = true; if (drawerMQ.matches && drawer === "peek") setDrawer("half"); }
     else { tab = "lord"; if (drawerMQ.matches) setDrawer("half"); dirty = true; }
   });
@@ -1280,6 +1294,10 @@ __ENGINE__
   }
   function renderHUD() {
     const st = S(), R = G.region();
+    const hn = t("heat_n", { n: G.heatOf(st.region), m: G.heatMaxOf(st.region) }); if ($("heat-n").textContent !== hn) $("heat-n").textContent = hn;
+    $("heat").title = t("heat_tip", { hp: Math.round((B.heat_hp - 1) * 100), g: Math.round((B.heat_gold - 1) * 100), n: B.heat_unlock_run });
+    $("heat").querySelector('[data-heat="1"]').disabled = G.heatOf(st.region) >= G.heatMaxOf(st.region) || !!st.raid;
+    $("heat").querySelector('[data-heat="-1"]').disabled = G.heatOf(st.region) <= 0 || !!st.raid;
     const gtxt = "▶ " + nextGoal()[1]; if ($("goal").textContent !== gtxt) $("goal").textContent = gtxt;
     $("magic-num").textContent = nf(st.magic);
     $("mps-num").textContent = t("mps", { n: nf(G.magicPerSec()) });
@@ -1287,12 +1305,13 @@ __ENGINE__
     $("pause").textContent = paused ? t("resume") : t("pause"); $("pause").classList.toggle("on", paused);
     $("region-btn").textContent = regionName(st.region) + " ▾";
     const cd = st.packCd[st.region];
-    const pk = st.packs.length >= B.pack_cap ? t("pack_full") : cd > 0 ? t("pack_cd", { s: secs(cd) }) : t("pack_ready");
+    const rc = DATA.regions.find(r => r.id === st.region).pack_cd, rollAt = cd - rc * B.pack_roll_from;
+    const pk = st.packs.length >= B.pack_cap ? t("pack_full") : rollAt > 0 ? t("pack_cd", { s: secs(rollAt) }) : t("pack_ready");
     $("pack-t").textContent = pk; $("shelf-cd").textContent = pk;
     const info = G.regionInfo(st.region);
     $("wave-txt").textContent = t("wave", { kinds: info.kinds.map(k => t("kind." + k)).join("、"), scale: R.scale, bounty: R.bounty });
     $("shelf-h").textContent = t("shelf_h", { n: st.packs.length, cap: B.pack_cap });
-    const sh = st.packs.length ? (st.packs.length > 1 ? `<button class="sm gold" data-openall="1">${t("open_all", { n: st.packs.length })}</button>` : "") + st.packs.map((p, i) => `<button class="pack ${p.raid ? "raid" : ""} ${i === 0 ? "glow" : ""}" data-open="${i}">${icon(p.raid ? "pack-dark" : "pack-mixed", "sm")}${t(p.raid ? "pack_raid" : "pack_n", { region: regionName(p.region) })}</button>`).join("") : `<span class="shelf-empty">${t("shelf_empty")}</span>`;
+    const sh = st.packs.length ? (st.packs.length > 1 ? `<button class="sm gold" data-openall="1">${t("open_all", { n: st.packs.length })}</button>` : "") + st.packs.map((p, i) => `<button class="pack t${p.tier || 0} ${p.raid ? "raid" : ""} ${i === 0 ? "glow" : ""}" data-open="${i}">${icon(p.raid ? "pack-dark" : "pack-mixed", "sm")}${LOC.tier[p.tier || 0]} · ${t(p.raid ? "pack_raid" : "pack_n", { region: regionName(p.region) })}</button>`).join("") : `<span class="shelf-empty">${t("shelf_empty")}</span>`;
     if ($("shelf").dataset.h !== sh) { $("shelf").innerHTML = sh; $("shelf").dataset.h = sh; }
     const next = DATA.regions.find(r => r.unlock === st.region);
     $("bar-main").textContent = st.raid ? t("raid_live") : t("raid_t", { region: regionName(st.region) });
@@ -1305,6 +1324,7 @@ __ENGINE__
     rb.textContent = st.raid ? t("raid_live") : rcd > 0 ? t("raid_cd", { s: secs(rcd) }) : t("raid_go");
   }
   $("shelf").addEventListener("click", e => { if (e.target.closest("[data-openall]")) openPack(true); else if (e.target.closest("[data-open]")) openPack(); });
+  $("heat").addEventListener("click", e => { const b = e.target.closest("[data-heat]"); if (!b) return; if (G.setHeat(G.heatOf(S().region) + +b.dataset.heat).ok) { save(); toast(t("heat_set", { n: G.heatOf(S().region) })); } renderHUD(); });
   $("raid-btn").addEventListener("click", () => { if (G.startRaid().ok) { raidFollow = true; raidSpeed = speed; setSpeed(1); flashes.push({ fi: 0, t: performance.now(), rgb: "255,90,70" }); toast(t("raid_start")); save(); } renderHUD(); });
   $("spd").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; speed = +b.dataset.s; for (const x of $("spd").children) x.classList.toggle("on", x === b); });
   $("pause").addEventListener("click", () => { paused = !paused; renderHUD(); });
@@ -1327,7 +1347,7 @@ __ENGINE__
     save();
     for (const g of r.got) if (g.uid && g.kind !== "soul") fresh.add(g.uid);
     const cards = r.got.map(gotCard), el = $("offer");
-    el.innerHTML = `<div class="offer-panel"><div class="offer-title">${r.n ? t("pack_t_all", { n: r.n }) : t(r.raid ? "pack_t_raid" : "pack_t", { region: regionName(r.region) })}</div>
+    el.innerHTML = `<div class="offer-panel"><div class="offer-title">${r.n ? t("pack_t_all", { n: r.n }) : LOC.tier[r.tier || 0] + " · " + t(r.raid ? "pack_t_raid" : "pack_t", { region: regionName(r.region) })}</div>
       <div class="offer-cards ${cards.length > 4 ? "many" : ""}">${cards.map(c => `<div class="fc"><div class="face bk">${icon(r.raid ? "pack-dark" : "pack-mixed")}</div>
         <div class="face fr r${c.rar}"><div class="fk">${c.k}</div>${icon(c.art)}<div class="fn">${c.n}</div>${c.badge}<div class="fd">${c.d}</div></div></div>`).join("")}</div>
       <div class="row-btns"><button class="gold" id="take-all">${t("take_all")}</button>${S().packs.length ? `<button id="next-pack">${t("open_next", { n: S().packs.length })}</button>` : ""}</div></div>`;

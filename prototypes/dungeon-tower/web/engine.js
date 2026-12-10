@@ -95,17 +95,33 @@
     }
 
     // ---------- 来客 ----------
-    function makeVisitor(kindId, x, isRaid, party) {
-      const k = KINDS[kindId], R = region(), s = R.scale * (x || 1);
+    // 悬赏等级：来客更强、赏金更高。整队连拦够多就开下一级，玩家自己选刷哪级
+    const heatOf = rid => (S.heat && S.heat[rid]) || 0;
+    const heatMaxOf = rid => (S.heatMax && S.heatMax[rid]) || 0;
+    function setHeat(n) {
+      S.heat = S.heat || {};
+      const rid = S.region, v = Math.max(0, Math.min(heatMaxOf(rid), n));
+      if (v === heatOf(rid)) return { ok: false };
+      S.heat[rid] = v; S.heatRun = 0; pushFx({ type: "heat", region: rid, n: v });
+      return { ok: true };
+    }
+    function makeVisitor(kindId, x, isRaid, party, opt) {
+      opt = opt || {};
+      const k = KINDS[kindId], R = region(), h = isRaid ? 0 : heatOf(R.id);
+      // 每人属性上下浮动；少数是精英（更硬、赏金更多）；有的多带一个随机特质
+      const elite = !isRaid && rng() < B.elite_p;
+      const jit = () => 1 + (rng() * 2 - 1) * B.visitor_jitter;
+      const s = R.scale * (x || 1) * Math.pow(B.heat_hp, h) * (elite ? B.elite_hp : 1);
       const traits = (k.traits || []).slice();
-      const hp = Math.round(k.hp * s), spRaw = Math.round(k.sp * s);
+      if (!isRaid && rng() < B.extra_trait_p) { const pool = B.extra_traits.filter(t => !traits.includes(t)); if (pool.length) traits.push(pick(pool)); }
+      const hp = Math.round(k.hp * s * jit()), spRaw = Math.round(k.sp * s * jit());
       const sp = traits.includes("brave") ? Math.round(spRaw * 1.5) : spRaw;
       return {
         id: S.vidSeq++, kind: kindId, party, isRaid: !!isRaid, region: R.id,
-        hpMax: hp, hp, spMax: sp, sp, atk: Math.max(1, Math.round(k.atk * s)), aspd: k.aspd, armor: Math.round((k.armor || 0) * Math.sqrt(s)),
-        traits, skills: (k.skills || []).slice(), skillT: {}, bounty: Math.round(R.bounty * (k.bounty_x || 1) * (isRaid ? 3 : 1)),
-        st: { hurt: false, laden: !!k.laden, oil: false, dark: false, burn: 0, poison: 0, hurtPrev: false },
-        base: 0, mult: 0, trig: 0, rx: {}, rxN: 0, credit: [], resN: 0, multGot: {},
+        elite, treasure: !!opt.treasure, hpMax: hp, hp, spMax: sp, sp, atk: Math.max(1, Math.round(k.atk * s * jit())), aspd: k.aspd, armor: Math.round((k.armor || 0) * Math.sqrt(s)),
+        traits, skills: (k.skills || []).slice(), skillT: {}, bounty: Math.round(R.bounty * (k.bounty_x || 1) * (isRaid ? 3 : 1) * Math.pow(B.heat_gold, h) * (elite ? B.elite_gold : 1) * jit()),
+        st: { hurt: false, laden: !!k.laden || !!opt.treasure, oil: false, dark: false, burn: 0, poison: 0, hurtPrev: false },
+        base: 0, mult: 0, trig: 0, rx: {}, rxN: 0, rxTot: 0, credit: [], resN: 0, multGot: {},
         fi: 0, progress: 0, entered: false, state: "walk", fightT: 0, atkT: k.aspd * 0.5, tickT: B.tick_s, done: false, end: null, gained: 0
       };
     }
@@ -113,14 +129,16 @@
       const R = region();
       const members = isRaid ? R.raid.map(m => [m.kind, m.x]) :
         Array.from({ length: R.party[0] + Math.floor(rng() * (R.party[1] - R.party[0] + 1)) }, () => [pick(R.kinds), 1]);
-      const p = { id: S.pidSeq++, region: R.id, isRaid: !!isRaid, vids: [], done: false };
+      // 携宝队：整队背着宝物，全拦下必掉银箱以上
+      const treasure = !isRaid && rng() < B.treasure_p;
+      const p = { id: S.pidSeq++, region: R.id, isRaid: !!isRaid, treasure, vids: [], done: false };
       members.forEach(([k, x], i) => {
-        const v = makeVisitor(k, x, isRaid, p.id);
+        const v = makeVisitor(k, x, isRaid, p.id, { treasure });
         v.progress = -i * 0.22;
         p.vids.push(v.id); S.visitors.push(v);
       });
       S.parties.push(p);
-      pushFx({ type: "party", id: p.id, raid: !!isRaid, n: p.vids.length });
+      pushFx({ type: "party", id: p.id, raid: !!isRaid, n: p.vids.length, treasure });
       return p;
     }
 
@@ -203,7 +221,7 @@
       const fl = S.floors[ctx.fi], boss = fl && liveBoss(fl);
       if (boss && boss.id === "salamander" && (r.on === "fire")) mult += 0.3 * bossMax(boss).pow;
       if (boss && boss.id === "shade" && r.fear) mult += 0.3 * bossMax(boss).pow;
-      v.base += gold(r.base || 0); v.mult += mult; v.rxN++;
+      v.base += gold(r.base || 0); v.mult += mult; v.rxN++; v.rxTot = (v.rxTot || 0) + 1;
       if (fl) for (const uid of fl.items) { const it = uid && findItem(uid), d = it && ITEMS[it.id]; if (d && d.grow && d.grow.on === r.id) it.bonus = r2((it.bonus || 0) + d.grow.v); }
       creditTo(v, ctx.src);
       pushFx({ type: "react", fi: ctx.fi, vid: v.id, rid: r.id, mult: r2(mult) });
@@ -306,8 +324,14 @@
       v.done = true; v.end = end;
       let gained = 0;
       if (end !== "escaped") {
-        const cross = Math.pow(B.cross_floor_mult, Math.max(0, v.trig));
-        gained = Math.max(1, Math.round((v.bounty + v.base) * (1 + v.mult) * cross * fin * (1 + goalBonus(v.region))));
+        // 跨层倍率：按这人一路起过几次反应算（封顶），不按活过几层，杀得快不吃亏
+        const cross = 1 + B.cross_rx_step * Math.min(B.cross_rx_cap, v.rxTot || 0);
+        // 守层的怪越强，倒在这层的人掉得越多：小怪和首领的等级×星级换成收成
+        const gfl = S.floors[fi], guards = gfl ? gfl.mobs.filter(Boolean).map(u => findMob(u)).filter(Boolean) : [];
+        const bossG = gfl && gfl.boss ? findBoss(gfl.boss) : null;
+        const power = guards.reduce((a, m) => a + m.lv * (m.star || 1), 0) + (bossG ? bossG.lv * B.guard_boss_w : 0);
+        const guard = 1 + B.guard_bonus * power;
+        gained = Math.max(1, Math.round((v.bounty + v.base) * (1 + v.mult) * cross * fin * guard * (1 + goalBonus(v.region))));
         S.magic += gained; S.totalMagic += gained;
         S.recent.push({ t: S.time, m: gained });
         const share = v.credit.length ? gained / v.credit.length : 0;
@@ -530,20 +554,49 @@
       }
     }
 
+    // 宝箱等级：木 铜 银 金。本队有人崩解或倒在 B2 以下，银金更容易；连拦多队再加；保底
+    function rollTier(vs) {
+      const w = B.pack_tier_w.slice();
+      const good = vs.filter(v => v.end === "dual" || (v.end !== "escaped" && v.fi >= 1)).length;
+      let k = Math.min(B.pack_tier_boost_cap, Math.pow(B.pack_tier_boost, good));
+      if ((S.streak || 0) >= B.pack_streak_n) k *= B.pack_streak_boost;
+      w[2] *= k; w[3] *= k;
+      let tier = 0, r = rng() * w.reduce((a, b) => a + b, 0);
+      for (let i = 0; i < w.length; i++) { r -= w[i]; if (r <= 0) { tier = i; break; } }
+      if ((S.woodRun || 0) >= B.pack_pity_wood && tier === 0) tier = 1;
+      if ((S.noGold || 0) >= B.pack_pity_gold) tier = 3;
+      S.woodRun = tier === 0 ? (S.woodRun || 0) + 1 : 0;
+      S.noGold = tier === 3 ? 0 : (S.noGold || 0) + 1;
+      return tier;
+    }
     function finishParties() {
       for (const p of S.parties) {
         const vs = p.vids.map(id => S.visitors.find(v => v.id === id)).filter(Boolean);
         if (vs.some(v => !v.done)) continue;
         p.done = true;
         const esc = vs.filter(v => v.end === "escaped");
-        if (esc.length) { S.partiesLost++; pushFx({ type: "party_lost", id: p.id, raid: p.isRaid, n: esc.length }); }
+        if (esc.length) { S.partiesLost++; if (!p.isRaid) { S.streak = 0; S.heatRun = 0; } pushFx({ type: "party_lost", id: p.id, raid: p.isRaid, n: esc.length }); }
         else {
           S.partiesStopped++;
           pushFx({ type: "party_stop", id: p.id, raid: p.isRaid, gained: vs.reduce((a, v) => a + v.gained, 0) });
           if (p.isRaid) raidWon(p.region);
-          else if (S.packCd[p.region] <= 0 && S.packs.length < B.pack_cap) {
-            S.packs.push({ region: p.region, raid: false }); S.packCd[p.region] = REGIONS[p.region].pack_cd; S.packsGot++;
-            pushFx({ type: "pack_drop", region: p.region });
+          else {
+            S.streak = (S.streak || 0) + 1;
+            if (p.region === S.region && heatOf(p.region) === heatMaxOf(p.region)) {
+              S.heatRun = (S.heatRun || 0) + 1;
+              if (S.heatRun >= B.heat_unlock_run) { S.heatMax = S.heatMax || {}; S.heatMax[p.region] = heatMaxOf(p.region) + 1; S.heatRun = 0; pushFx({ type: "heat_open", region: p.region, n: S.heatMax[p.region] }); }
+            }
+            const C = REGIONS[p.region].pack_cd, cd = S.packCd[p.region];
+            const roll = cd <= C * (1 - B.pack_roll_from) && rng() < B.pack_roll_p, pity = cd <= -C * B.pack_pity_late;
+            if (p.treasure && S.packs.length < B.pack_cap + 2) {
+              const tier = Math.max(2, rollTier(vs));
+              S.packs.push({ region: p.region, raid: false, tier }); S.packsGot++;
+              pushFx({ type: "pack_drop", region: p.region, tier, treasure: true });
+            } else if ((roll || pity) && S.packs.length < B.pack_cap) {
+              const tier = rollTier(vs);
+              S.packs.push({ region: p.region, raid: false, tier }); S.packCd[p.region] = C; S.packsGot++;
+              pushFx({ type: "pack_drop", region: p.region, tier });
+            }
           }
         }
         if (p.isRaid) { S.raid = null; if (esc.length) S.raidCd[p.region] = B.raid_cd_s / 3; }
@@ -557,7 +610,7 @@
         const next = DATA.regions.find(r => r.unlock === rid);
         if (next && !S.open.includes(next.id)) { S.open.push(next.id); pushFx({ type: "region_open", id: next.id }); }
       }
-      if (S.packs.length < B.pack_cap + 2) { S.packs.push({ region: rid, raid: true }); S.packsGot++; }
+      if (S.packs.length < B.pack_cap + 2) { S.packs.push({ region: rid, raid: true, tier: 2 }); S.packsGot++; }
       S.raidCd[rid] = B.raid_cd_s;
       pushFx({ type: "raid_win", region: rid });
     }
@@ -570,11 +623,14 @@
       while (S.recent.length && S.time - S.recent[0].t > 30) S.recent.shift();
       const mps = magicPerSec();
       S.mpsAvg = S.time < 60 ? mps : S.mpsAvg * (1 - dt / 120) + mps * (dt / 120);
-      if (S.packCd[S.region] > 0) S.packCd[S.region] -= dt;
+      if (S.packCd[S.region] > -REGIONS[S.region].pack_cd) S.packCd[S.region] -= dt;
       for (const r in S.raidCd) if (S.raidCd[r] > 0) S.raidCd[r] -= dt;
       S.spawnT -= dt;
       const crowded = S.visitors.some(v => !v.done && v.fi === 0 && v.progress < 0.9);
-      if (S.spawnT <= 0 && !S.raid && S.parties.length < B.max_parties && !crowded) { spawnParty(false); S.spawnT = B.party_gap_s; }
+      if (S.spawnT <= 0 && !S.raid && S.parties.length < B.max_parties && !crowded) {
+        const p = spawnParty(false), cap = region().flow_cap || 120;
+        S.spawnT = Math.max(B.party_gap_s, p.vids.length * 60 / cap);
+      }
       for (let fi = S.floors.length - 1; fi >= 0; fi--) tickFloor(fi, dt);
       castSkills(dt);
       finishParties();
@@ -628,13 +684,14 @@
     function openPack() {
       const pk = S.packs.shift();
       if (!pk) return { ok: false };
-      const R = REGIONS[pk.region], got = [];
-      for (let i = 0; i < B.pack_picks; i++) {
+      const R = REGIONS[pk.region], got = [], tier = pk.tier || 0;
+      const picks = B.pack_tier_picks[tier];
+      for (let i = 0; i < picks; i++) {
         let e = wpick(R.pool);
         if (pk.raid && i === 0) e = ["boss", pick(R.raid_boss), 1];
         if (pk.raid && i === 1 && R.unique && rng() < B.unique_chance) e = ["item", R.unique, 1];
         const [kind, id] = e;
-        if (kind === "item") { const it = rollItem(id, pk.raid, pk.region); S.items.push(it); got.push({ kind, uid: it.uid, id, rar: it.rar }); }
+        if (kind === "item") { const it = rollItem(id, pk.raid || tier >= 2, pk.region); S.items.push(it); got.push({ kind, uid: it.uid, id, rar: it.rar }); }
         else if (kind === "mob") {
           const m = newMob(id); m.hp = mobMax(m).hp; S.mobs.push(m);
           got.push({ kind, uid: m.uid, id, dup: S.mobs.filter(x => x.id === id && x.star === 1).length });
@@ -649,8 +706,10 @@
           else { S.dust += 4; got.push({ kind: "dust", n: 4 }); }
         }
       }
-      pushFx({ type: "pack_open", region: pk.region, got });
-      return { ok: true, got, raid: pk.raid, region: pk.region };
+      const dust = B.pack_tier_dust[tier] * (1 + regionIdx(pk.region));
+      if (dust) { S.dust += dust; got.push({ kind: "dust", n: dust }); }
+      pushFx({ type: "pack_open", region: pk.region, got, tier });
+      return { ok: true, got, raid: pk.raid, region: pk.region, tier };
     }
 
     function install(kind, uid, fi, si) {
@@ -700,12 +759,21 @@
       pushFx({ type: "uninstall", kind, fi: p.fi, si: p.si, uid });
       return { ok: true };
     }
-    const enhCost = it => it.enh >= B.item_enh_max ? null : Math.round(B.item_enh_cost * Math.pow(B.item_enh_mult, it.enh) * (1 + it.rar * 0.5));
-    function enhance(uid) { const it = findItem(uid), c = it && enhCost(it); if (!c || S.magic < c) return { ok: false }; S.magic -= c; it.enh++; pushFx({ type: "levelup", kind: "item", uid }); return { ok: true }; }
+    const regionIdx = rid => Math.max(0, DATA.regions.findIndex(r => r.id === rid));
+    // +10 以前花魔力，之后花魔尘
+    const enhDust = it => it.enh >= B.item_enh_max ? null : it.enh >= B.item_enh_magic_max ? Math.round(B.enh_dust_base * Math.pow(B.enh_dust_mult, it.enh - B.item_enh_magic_max)) : null;
+    const enhCost = it => it.enh >= B.item_enh_magic_max ? null : Math.round(B.item_enh_cost * Math.pow(B.item_enh_mult, it.enh) * (1 + it.rar * 0.5));
+    function enhance(uid) {
+      const it = findItem(uid); if (!it) return { ok: false };
+      const d = enhDust(it), c = enhCost(it);
+      if (d != null) { if (S.dust < d) return { ok: false }; S.dust -= d; }
+      else { if (!c || S.magic < c) return { ok: false }; S.magic -= c; }
+      it.enh++; pushFx({ type: "levelup", kind: "item", uid }); return { ok: true };
+    }
     const mobLvCost = m => Math.round(B.mob_lv_cost * Math.pow(B.mob_lv_mult, m.lv - 1));
     function levelMob(uid) { const m = findMob(uid); if (!m || S.magic < mobLvCost(m)) return { ok: false }; S.magic -= mobLvCost(m); m.lv++; if (m.revive <= 0) m.hp = mobMax(m).hp; pushFx({ type: "levelup", kind: "mob", uid }); return { ok: true }; }
     function levelBoss(uid) { const b = findBoss(uid); if (!b || b.souls < bossSoulsNeed(b)) return { ok: false }; b.souls -= bossSoulsNeed(b); b.lv++; if (b.revive <= 0) b.hp = bossMax(b).hp; pushFx({ type: "levelup", kind: "boss", uid }); return { ok: true }; }
-    const scrapValue = it => B.dust_rarity[it.rar] * (1 + it.enh);
+    const scrapValue = it => B.dust_rarity[it.rar] * (1 + Math.min(it.enh, B.item_enh_magic_max)) * (1 + regionIdx(S.region));
     function scrap(uid) {
       const it = findItem(uid);
       if (!it || it.lock || placeOf("item", uid)) return { ok: false };
@@ -881,7 +949,7 @@
       liveMobs, liveBoss, floorClear, mergeable, scrapValue, mobMergeable, mergeMob, bossFood, feedBoss, feedValue, lockItem, mergeAll, scrapAll, mobSkill, boss2,
       enhCost, mobLvCost, rerollCost, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveCost, reviveMul,
       step, drainFx, magicPerSec, setRegion, startRaid, raidReady, openPack, install, uninstall,
-      enhance, levelMob, levelAll, autoFill, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill, buyRevive,
+      setHeat, heatOf, heatMaxOf, enhance, enhDust, levelMob, levelAll, autoFill, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill, buyRevive,
       exportSave, loadSave, startNew
     };
   }
