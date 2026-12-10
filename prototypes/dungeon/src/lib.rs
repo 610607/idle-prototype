@@ -76,7 +76,7 @@ struct RawTown {
     bribe_x: i64,
     bribe_for: u64,
     grow: i64,
-    bounty_per_day: i64,
+    raid_bounty: (i64, i64),
 }
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(rename_all = "snake_case")]
@@ -547,7 +547,13 @@ pub struct Town {
     pub bribe_x: i64,
     pub bribe_for: u64,
     pub grow: i64,
-    pub bounty_per_day: i64,
+    pub raid_bounty: (i64, i64),
+}
+impl Town {
+    /// 第 d 天守住讨伐的魔力赏金：底数 × (涨幅/100)^(d−1)。
+    pub fn raid_bounty(&self, day: u32) -> i64 {
+        cost(self.raid_bounty, day.saturating_sub(1))
+    }
 }
 pub struct Tier {
     pub need: Option<String>,
@@ -1260,7 +1266,7 @@ fn load(src: &str) -> Content {
                 bribe_x: t.bribe_x,
                 bribe_for: t.bribe_for,
                 grow: t.grow,
-                bounty_per_day: t.bounty_per_day,
+                raid_bounty: t.raid_bounty,
             }
         },
         meta: raw.meta.clone(),
@@ -2587,9 +2593,10 @@ impl Game {
         content().town.facilities.iter().any(|f| f.0 == id)
     }
 
-    /// 玩家在设施里的操作（传闻、买断、收买、掉包）要局外解锁。
+    /// 玩家在设施里的操作：不在局外商店里的设施（如酒馆）首局就能用，其余要局外解锁。
     pub fn op_open(&self, id: &str) -> bool {
-        self.facility_open(id) && self.meta.has(id)
+        self.facility_open(id)
+            && (!content().meta.shop.iter().any(|x| x.0 == id) || self.meta.has(id))
     }
 
     /// 这张卡局外解锁了没有（不在局外表里的卡一直算解锁）。
@@ -4710,7 +4717,7 @@ impl Game {
                 self.fx.push(result);
             } else {
                 self.held += 1;
-                let bounty = i64::from(self.day) * t.bounty_per_day;
+                let bounty = t.raid_bounty(self.day);
                 self.magic += bounty;
                 self.earned += bounty;
                 if let Some(receipt) = self.day_receipt.as_mut() {
@@ -6189,7 +6196,7 @@ fn render_view(g: &Game, since_beat: Option<u64>) -> Value {
         "adj": (0..g.rooms.len()).flat_map(|a| c.near(a).into_iter().filter(move |&b| b > a).map(move |b| (a, b))).filter(|&(a, b)| g.usable(a) && g.usable(b)).collect::<Vec<_>>(),
         "packs": (0..c.packs.len()).map(|p| json!({"id": c.packs[p].id, "price": g.pack_price(p), "rank": g.rank.get(p).copied().unwrap_or(0), "rank_cost": g.rank_cost(p), "open": g.pack_open(p), "attrs": tl(c.packs[p].attrs), "cards": g.card_pool(p).iter().map(|x| x.0.clone()).collect::<Vec<_>>()})).collect::<Vec<_>>(),
         "catalog": catalog,
-        "variety_bonus": c.variety_bonus, "bounty_per_day": c.town.bounty_per_day,
+        "variety_bonus": c.variety_bonus, "raid_bounty": c.town.raid_bounty(g.day),
         "repeat_base_limit": c.repeat_base_limit, "grave_at": c.grave_at, "end_x": [c.end_x.0, c.end_x.1, c.end_x.2], "grace_days": c.town.grace_days, "boss_cap": g.boss_cap(), "boss_used": g.boss_used(None), "boss_due": g.boss_due, "boss_pool": g.boss_pool().iter().map(|&d| c.bosses[d].id.clone()).collect::<Vec<_>>(),
         "flat": g.flat_count(), "flat_need": c.flat, "need_seen": next.as_ref().is_none_or(|n| g.seen.contains(n)),
         "beats": g.beats, "magic": g.magic, "earned": g.earned, "best": g.best, "walks": g.walks,
@@ -7141,5 +7148,38 @@ mod monster_tests {
         let (mut g, e) = setup(&["trap"]);
         let i = walk_in(&mut g, "novice", e);
         assert!(fired(&g, i).contains(&"struggle"), "{:?}", fired(&g, i));
+    }
+
+    #[test]
+    fn tavern_ops_open_on_first_run_while_smithy_and_guild_stay_locked() {
+        let mut g = Game::new(5);
+        assert!(g.op_open("tavern"));
+        assert!(!g.op_open("smithy"));
+        assert!(!g.op_open("guild"));
+        let room = (0..g.rooms.len()).find(|&r| g.usable(r)).unwrap();
+        g.magic = g.rumor_cost();
+        let gold = content().tag("gold");
+        g.plant(room, gold).unwrap();
+        assert!(g
+            .pool
+            .iter()
+            .any(|c| c.room == room && c.tag == gold && c.planted));
+    }
+
+    #[test]
+    fn raid_bounty_and_infamy_scale_with_deflated_economy() {
+        let c = content();
+        assert_eq!(c.town.raid_bounty(1), 20);
+        assert!(c.town.raid_bounty(5) >= 90 && c.town.raid_bounty(5) <= 150);
+        assert!(c.town.raid_bounty(10) >= 600 && c.town.raid_bounty(10) <= 1200);
+        let mut g = Game::new(9);
+        g.earned = 5000;
+        g.retire_now();
+        let infamy = g.over.as_ref().unwrap()["infamy"].as_i64().unwrap();
+        let cheapest = c.meta.shop.iter().map(|x| x.1).min().unwrap();
+        assert!(
+            infamy >= cheapest,
+            "5000 earned should afford first meta unlock: infamy={infamy}, cheapest={cheapest}"
+        );
     }
 }

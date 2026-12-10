@@ -165,7 +165,7 @@ function layerStackPose(layer,distance,S) {
   const w=fit.bw*S/cs, h=fit.bh*S/cs;
   const scale=Math.min(.81**distance,w*.91/((b.right-b.left)*S),h*.40/((b.bottom-b.top)*S));
   const y=Math.max(h*.14,h*(.29+.09*(distance-1))-(b.top+b.bottom)*S*scale/2);
-  return {x:0,y,scale,opacity:.50**distance};
+  return {x:0,y,scale,opacity:.28**distance};
 }
 
 const passivePictures=new Map();
@@ -182,8 +182,13 @@ function drawPassiveLayer(layer,distance,now,S,k) {
     pic={canvas:document.createElement("canvas")};
     passivePictures.set(layer,pic);
   }
-  // 背景层先合成为一张透明画布，交叠处也只混合一次。
-  if(pic.view!==V || pic.art!==mapArtRevision || (!NIGHT() && now-pic.at>=125)) {
+  const passiveAnimated=!NIGHT() && !pan?.moved && V.advs.some(a=>{
+    const [,oldY]=prev[a.id]||[a.x,a.y];
+    const onSurface=isSurfaceStep(oldY+(a.y-oldY)*k);
+    return layer==="surface"?onSurface:!onSurface;
+  });
+  // 背景层先合成为一张透明画布，交叠处也只混合一次；无背景层人物或拖图时复用缓存。
+  if(pic.view!==V || pic.art!==mapArtRevision || (passiveAnimated && now-pic.at>=125)) {
     const w=Math.ceil(width*unit),h=Math.ceil(height*unit);
     if(pic.canvas.width!==w) pic.canvas.width=w;
     if(pic.canvas.height!==h) pic.canvas.height=h;

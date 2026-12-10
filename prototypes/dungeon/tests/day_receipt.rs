@@ -50,10 +50,7 @@ fn forecast_and_receipt_include_the_visitors_own_bounty() {
                 walks.push(e.clone());
             }
             if e["held"] == true {
-                assert_eq!(
-                    e["bounty"],
-                    i64::from(game.day) * dicheng::content().town.bounty_per_day
-                );
+                assert_eq!(e["bounty"], dicheng::content().town.raid_bounty(game.day));
                 raid_bounty += e["bounty"].as_i64().unwrap();
             }
         }

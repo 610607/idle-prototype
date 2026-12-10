@@ -27,7 +27,7 @@ html,body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 "No
 #board.shk { animation:shk .28s; }
 @keyframes shk { 20% { transform:translate(-4px,2px) } 40% { transform:translate(4px,-2px) } 60% { transform:translate(-3px,-1px) } 80% { transform:translate(2px,1px) } }
 canvas { display:block; cursor:pointer; touch-action:manipulation; }
-#toast { position:absolute; left:50%; top:12px; transform:translateX(-50%); background:#000e; border:2px solid var(--gold); padding:8px 16px; font-size:15px; font-weight:700; box-shadow:4px 4px 0 #000; pointer-events:none; opacity:0; transition:opacity .2s; white-space:nowrap; z-index:3; max-width:calc(100% - 80px); }
+#toast { position:absolute; left:50%; top:58px; transform:translateX(-50%); background:#000e; border:2px solid var(--gold); padding:8px 16px; font-size:15px; font-weight:700; box-shadow:4px 4px 0 #000; pointer-events:none; opacity:0; transition:opacity .2s; white-space:nowrap; z-index:7; max-width:calc(100% - 96px); }
 #toast { white-space:normal; text-align:center; width:max-content; }
 #zones { display:flex; gap:6px; padding:0 8px 4px; align-items:center; flex-wrap:nowrap; overflow-x:auto; font-size:12px; min-height:30px; white-space:nowrap; }
 #zones button { padding:1px 8px; font-size:12px; min-height:26px; }
@@ -1580,7 +1580,10 @@ function recordLanding(o, before, after) {
 function stageReaction(f, roomOrder, now, exits, skipping) {
   const room = V.rooms[f.room], id = f.recipient;
   if (!room || id == null) return;
-  const count = chainStep[id] = (chainStep[id] || 0) + 1;
+  const baseGain = Number.isFinite(f.base_gain) ? f.base_gain : 0;
+  const mult = Number.isFinite(f.mult) ? f.mult : 1;
+  const muted = baseGain <= 0 && mult <= 1;
+  const count = muted ? 0 : (chainStep[id] = (chainStep[id] || 0) + 1);
   const tier = count >= 10 ? 3 : count >= 6 ? 2 : count >= 3 ? 1 : 0;
   const idx = roomOrder.get(f.room) || 0;
   roomOrder.set(f.room, idx + 1);
@@ -1592,18 +1595,20 @@ function stageReaction(f, roomOrder, now, exits, skipping) {
   const card = slot !== null ? room.furn[slot].id : f.slot === 99 ? room.rtype?.id : null;
   const [fx, fy] = slot === null ? [1.5, 1.5] : slotPos(slot, room.slots);
   const actor = V.advs.find(a => a.id === id), pos = f.position || (actor ? [actor.x, actor.y] : exits.get(id)?.position);
-  reactionMarks.push({ room: f.room, id, at, count, tier, lane: idx % 4, slot, card, trail: reactionTrail(f), rule: f.row,
-    score: Number.isFinite(f.base_gain) && Number.isFinite(f.mult) ? "+" + nf(f.base_gain) + " ×" + nf(f.mult) : "",
+  const score = baseGain > 0 ? "+" + nf(baseGain) + " ×" + nf(mult) : mult > 1 ? "×" + nf(mult) : "";
+  reactionMarks.push({ room: f.room, id, at, count, tier, muted, lane: idx % 4, slot, card, trail: reactionTrail(f), rule: f.row,
+    score,
     sx: room.x + fx, sy: room.y + fy, tx: pos ? pos[0] + .5 : null,
     ty: pos ? pos[1] + .5 : null,
-    ttl: fast ? 270 : 760, started: false });
-  if (!fast && !RM) focusUntil = Math.max(focusUntil, at + (tier > 0 ? 150 : 90));
+    ttl: muted ? (fast ? 180 : 460) : (fast ? 270 : 760), started: false });
+  if (!muted && !fast && !RM) focusUntil = Math.max(focusUntil, at + (tier > 0 ? 150 : 90));
 }
 function activateReactions(now) {
   reactionMarks = reactionMarks.filter(m => now < m.at + m.ttl);
   for (const m of reactionMarks) {
     if (m.started || now < m.at) continue;
     m.started = true;
+    if (m.muted) continue;
     soundCue("note", m.count);
     if (RM) continue;
     if (m.slot !== null && V.rooms[m.room]?.furn[m.slot]?.id === m.card) jolts[m.room + ":" + m.slot] = { slot: m.slot, t: now, strength: 1 + .25 * m.tier };
@@ -1643,6 +1648,16 @@ function combatLabelLayout(now, S, k) {
   }
   for (const [l,t,r,b] of isoActorHitBoxes.values())
     boxes.push({x:l*dpr+left,y:t*dpr+top,w:(r-l)*dpr,h:(b-t)*dpr});
+  const T = 2*S;
+  ctx.font = `700 ${Math.round(10*dpr)}px "Noto Sans SC",sans-serif`;
+  for (let i = 0; i < V.rooms.length; i++) {
+    const r = V.rooms[i];
+    if (!r.usable || !(T >= 33*dpr || i === selRoom || i === hoverRoom)) continue;
+    const label = ui("room_tag", { n: r.no }) + (r.rtype ? " · " + CN(r.rtype.id) + (r.rtype.lv > 1 ? " " + r.rtype.lv : "") : "");
+    const rw = ctx.measureText(label).width + 8*dpr, rh = 15*dpr;
+    const [lx, ly] = isoPoint(r.x + .29, r.y + .38, S);
+    boxes.push({ x: lx - rw/2, y: ly - .78*T - rh/2, w: rw, h: rh });
+  }
   function avoidRoute(ax,ay,bx,by) {
     const [a,b] = isoPoint(ax,ay,S), [c,d] = isoPoint(bx,by,S);
     const n = Math.max(1,Math.ceil(Math.hypot(c-a,d-b)/(.45*S)));
@@ -1709,18 +1724,19 @@ function drawReactions(now, S, visibleRoom, notes) {
     ctx.fillStyle = "#f6ecd4"; ctx.textAlign = "center"; ctx.fillText(m.text, x + w/2, y + 17*dpr);
   }
   for (const m of labels.values()) {
-    const r = V.rooms[m.room], font = (10 + m.tier) * dpr;
-    ctx.font = "bold " + Math.round(font) + "px sans-serif";
+    const r = V.rooms[m.room], font = (m.muted ? 9 : 10 + m.tier) * dpr;
+    ctx.font = (m.muted ? "600 " : "bold ") + Math.round(font) + "px sans-serif";
     const title = (m.card ? CN(m.card) + " · " : "") + RULE(m.rule);
-    const streak = [3, 6, 10].includes(m.count) ? ui("combo_count", { n: m.count }) + " " : "";
+    const streak = !m.muted && [3, 6, 10].includes(m.count) ? ui("combo_count", { n: m.count }) + " " : "";
     const text = streak + title + (m.score ? "  " + m.score : "");
-    const w = ctx.measureText(text).width + 8 * dpr, h = font + 6 * dpr;
+    const w = ctx.measureText(text).width + 8 * dpr, h = font + (m.muted ? 4 : 6) * dpr;
     const [u,v] = isoPoint(r.x+1.5,r.y+1.5,S);
     const pos = notes.place(u, v-S - (m.lane+1)*18*dpr, w, h);
     if (!pos) continue;
     const {x,y} = pos;
-    ctx.fillStyle = "#19151d"; ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = chainColors[m.tier]; ctx.fillRect(x, y, 2*dpr, h);
+    ctx.fillStyle = m.muted ? "#19151dcc" : "#19151d"; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = m.muted ? "#6b625c" : chainColors[m.tier]; ctx.fillRect(x, y, 2*dpr, h);
+    if (m.muted) ctx.fillStyle = "#b8afa3";
     ctx.textAlign = "left"; ctx.fillText(text, x + 5*dpr, y + font + dpr);
   }
   ctx.restore();
