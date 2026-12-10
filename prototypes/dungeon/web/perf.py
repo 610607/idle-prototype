@@ -51,8 +51,8 @@ window.panProbe = {
     bounds() { return camBounds()[0]; },
     selection() { return [selRoom,selKey,digArm]; },
     roomPoint() {
-        const r = V.rooms.find(r => r.usable), b = cv.getBoundingClientRect();
-        return [b.left + CX + (r.x + 1.55 - X0) * cs, b.top + CY + (r.y + 1.75) * cs];
+        const r = V.rooms.find(r => r.usable);
+        return window.__mapPoint(r.x + 1.5, r.y + 1.5);
     }
 };
 cv.addEventListener("pointermove", e => {
@@ -111,6 +111,7 @@ def pan_trials(page, cdp, device, repeat):
             page.locator('[data-z="in"]').click()
         page.wait_for_function("panProbe.ready()")
         x, y = page.evaluate("panProbe.startPoint()")
+        layer = page.evaluate("__mapLayer()")
         lo, hi = page.evaluate("panProbe.bounds()")
         selection = page.evaluate("panProbe.selection()")
         game = page.evaluate("call({op:'save_json'}).r")
@@ -120,6 +121,7 @@ def pan_trials(page, cdp, device, repeat):
             move(x + round(66 * math.sin(i * math.pi / 24)), y)
         release()
         trace = page.evaluate("panProbe.end()")
+        assert page.evaluate("__mapLayer()") == layer, "Horizontal drag switched floor"
         assert game == page.evaluate("call({op:'save_json'}).r")
         assert selection == page.evaluate("panProbe.selection()")
         # Ignore elastic overscroll: both ends must be inside the engine view's pan range.

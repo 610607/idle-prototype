@@ -462,6 +462,14 @@ html, body { height:100%; overflow:hidden; }
 #over { align-items:flex-start; padding-top:4vh; }
 #zk { position:absolute; right:8px; top:8px; z-index:4; display:flex; flex-direction:column; gap:4px; }
 #zk button { min-height:30px; min-width:30px; padding:0 6px; font-size:14px; box-shadow:2px 2px 0 #000; background:var(--panel); }
+body:has(#board[data-map-layer="surface"]) #coach { display:none; }
+#map-layers { position:absolute; left:8px; top:8px; z-index:3; display:flex; gap:2px; padding:2px; border:1px solid #807053; background:#191713f5; box-shadow:2px 2px 0 #0b0a09; }
+#map-layers button { min-width:53px; min-height:34px; padding:3px 9px; border:0; box-shadow:none; background:transparent; color:#dbcfb6; font-size:13px; font-weight:700; }
+#map-layers button[aria-pressed="true"] { background:#e6bb68; color:#281d11; }
+#map-layers button[data-layer="surface"]::before { content:"↑ "; }
+#map-layers button[data-layer="dungeon"]::before { content:"↓ "; }
+#map-layers button:focus-visible { outline:2px solid #fff1c8; outline-offset:-3px; }
+@media (pointer:coarse) { #map-layers button { min-height:40px; } }
 #board canvas { touch-action:none; position:absolute; left:0; top:0; }
 body.panning, body.panning #cv { cursor:grabbing; }
 #wres { top:auto; bottom:8px; left:auto; right:8px; transform:none; min-width:0; max-width:min(360px,calc(100% - 16px)); padding:6px 12px; box-shadow:4px 4px 0 #000; }
@@ -633,7 +641,7 @@ body.panning, body.panning #cv { cursor:grabbing; }
   <div id="stage">
     <div id="hud" class="pills"><button class="pill navb" data-t="codex"></button><span class="pill res"><span id="magic"></span></span><span class="pill"><span id="clock" class="dim"></span><span id="earned" class="dim"></span><span id="best" class="dim"></span><span id="tierl" class="dim"></span></span><span style="flex:1"></span><span class="pill round"><button id="sound-toggle"></button></span><span class="pill round"><button id="pz"></button></span><span id="spd" class="seg"><button data-s="1">×1</button><button data-s="4">×4</button><button data-s="16">×16</button></span></div>
     <div id="wavebar"><div id="wave"></div></div>
-    <div id="mid"><div id="fcwide"></div><div id="board"><canvas id="cv"></canvas><div id="toast"></div><div id="wres"></div><div id="pbadge"></div><div id="coach"></div></div></div>
+    <div id="mid"><div id="fcwide"></div><div id="board"><canvas id="cv"></canvas><div id="map-layers" role="group"><button type="button" data-layer="surface"></button><button type="button" data-layer="dungeon"></button></div><div id="toast"></div><div id="wres"></div><div id="pbadge"></div><div id="coach"></div></div></div>
     <div id="receipt-dock"></div><div id="zones"></div>
     <div id="foot"><div id="bar" title=""><div class="bh"><span class="who"></span><span class="lvl"></span></div><div class="chips"></div><div class="cause"></div><div class="sc"><span class="lb"></span><span class="b num">0</span><span class="x">×</span><span class="lb"></span><span class="m num">1</span><span class="receipt"></span><span class="t num"></span></div><div class="ex"></div></div><div id="news"></div></div>
   </div>
@@ -751,7 +759,7 @@ function call(o) {
 }
 // 引擎把名字、外观、标签放在 who 里：摊平到人身上。
 function flatWho(v) { if (!v || typeof v !== "object") return; const one = a => { if (a && a.who && typeof a.who === "object") Object.assign(a, a.who); }; (v.advs || []).forEach(one); if (v.forecast) { (v.forecast.list || []).forEach(one); (v.forecast.called || []).forEach(one); } }
-window.call = call; window.__L = L; window.__V = () => V; window.__cs = () => cs; window.__show = w => playShow(w); window.__act = o => act(o); window.__FP = () => FPOS; window.__art = () => CUT; window.__cam = () => ({ CX, CY, cs, X0, Z });
+window.call = call; window.__L = L; window.__V = () => V; window.__cs = () => cs; window.__show = w => playShow(w); window.__act = o => act(o); window.__FP = () => FPOS; window.__art = () => "iso"; window.__cam = () => ({ CX, CY, cs, X0, Z });
 const CT = __TERMS__;
 // 怪物：小怪是带生命的家具，首领占一间房、能力罩住一片房。
 const secsOf = b => Math.round(Math.abs(b) * BEAT_MS / 1000);
@@ -870,7 +878,8 @@ const IMG = {}; for (const k in SPRITES) { const i = new Image(); i.src = SPRITE
 document.documentElement.style.setProperty("--item-sheet", `url(${SPRITES.items})`);
 document.documentElement.style.setProperty("--item-size", `${ITEM_GRID.cols * 100}% ${ITEM_GRID.rows * 100}%`);
 if (SPRITES.atlas) document.documentElement.style.setProperty("--atlas", `url(${SPRITES.atlas})`);
-const cv = document.getElementById("cv"), ctx = cv.getContext("2d", { alpha: false });
+const cv = document.getElementById("cv");
+let ctx = cv.getContext("2d", { alpha: false });
 const $ = id => document.getElementById(id);
 let V = null, selRoom = null, selAdv = null, selKey = null, selEdge = null, prevw = null, tab = "codex", speed = 1, cs = 24, dpr = 1, visW = 17, swapA = null;
 let prev = {}, lastBeat = performance.now(), pops = [], flashes = {}, flashC = {}, jolts = {}, dusts = [], spreads = [], lastWalk = null, seenCards = new Set(), seenPacks = new Set(), handOrder = [], vf = "all", digArm = null;
@@ -974,6 +983,8 @@ function act(o) {
   const prior = V && V.forecast, priorLord = V && V.lord, oldRooms = V && V.rooms;
   if (o.op === "play" || o.op === "replace_furn" || o.op === "move" || o.op === "lay") recordLanding(o, V, r.r);
   V = r.r;
+  if (o.op === "new" || o.op === "load") resetMapView();
+  if (o.op === "dawn") { rumorPopClose(); peekOff(); if (mapLayer === "dungeon") selFac=null; }
   if (COACH[coachI]?.k === "c_place2" && ["play", "replace_furn", "lay", "stack", "merge"].includes(o.op)) coachShown.usedCard = true;
   const result = $("layout-result"), after = V.forecast;
   result.textContent = "";
@@ -996,7 +1007,7 @@ function act(o) {
     }
   }
   if (o.op !== "lord" && NIGHT() && priorLord != null && V.lord != null && priorLord !== V.lord && V.rooms[V.lord]) {
-    const m = ui("lord_moved", { n: V.rooms[V.lord].no });
+    const m = ui(o.op === "dig" ? "lord_moved_dig" : "lord_moved", { n: V.rooms[V.lord].no });
     result.textContent = result.textContent ? m + " · " + result.textContent : m;
     toast(m); callout(V.lord, ui("lord_here"), "#e0b02a");
   }
@@ -1047,29 +1058,9 @@ function wayTile(a, b) { const [ax, ay] = lotXY(a), [bx, by] = lotXY(b); if (ay 
 const edgeOf = (a, b) => V.edges.find(e => e.a === Math.min(a, b) && e.b === Math.max(a, b));
 function visZones() { let last = 0; V.zones.forEach((o, z) => { if (o) last = z; }); return Math.min(V.zones.length, last + 2); }
 
-function fit() {
-  if (V8()) {
-    { const xs = []; V.rooms.forEach(r => { if (r.usable || r.can_dig) xs.push(r.x); }); (V.town.facilities || []).forEach(f => xs.push(f.x)); xs.push(V.entry * 4); const lo = Math.max(0, Math.min(...xs) - 4), hi = Math.min(V.w, Math.max(...xs) + 3 + 4); X0 = lo; visW = hi - lo; }
-    // 画布就是地图区那么大；缩放和平移是镜头（CX、CY 是地图左上角在画布里的位置）。
-    const bd = $("board"), bw = Math.max(120, bd.clientWidth || 360), bh = Math.max(80, bd.clientHeight || 300); dpr = window.devicePixelRatio || 1;
-    const hv = visH8(); fit.hv = hv; fit.bw = bw; fit.bh = bh;
-    const B = Math.max(5, Math.min(44, (bw - 16) / visW, (bh - 16) / hv)); fit.base = B;
-    if (!fit.done) { fit.done = true; let x0 = 1e9, x1 = -1e9, y1 = 4; V.rooms.forEach(r => { if (r.usable) { x0 = Math.min(x0, r.x); x1 = Math.max(x1, r.x + 3); y1 = Math.max(y1, r.y + 3); } }); const ew = x1 > x0 ? x1 - x0 + 2 : visW;
-      // 开局放大到格子够看，但挖开的房都要在画面里。
-      Z = Zt = Math.max(1, Math.min(1.6, 30 / B, (bw - 16) / (ew * B), (bh - 16) / ((y1 + 1) * B))); }
-    const old = cs; cs = Math.max(5, Math.round(B * Z * dpr)) / dpr;
-    if (cv.width !== Math.round(bw * dpr) || cv.height !== Math.round(bh * dpr)) { cv.width = Math.round(bw * dpr); cv.height = Math.round(bh * dpr); cv.style.width = bw + "px"; cv.style.height = bh + "px"; }
-    if (!fit.cam) { fit.cam = true; camFocus(); } else if (old && old !== cs) { const k = cs / old; CX = bw / 2 - (bw / 2 - CX) * k; CY = bh / 2 - (bh / 2 - CY) * k; }
-    camClamp(true);
-    return;
-  }
-  visW = visZones() * V.zone_cols * 4 + 1;
-  const avail = Math.max(300, ($("board").clientWidth || 360) - 12); dpr = window.devicePixelRatio || 1;
-  const availH = Math.max(160, ($("board").clientHeight || innerHeight * .6) - 14);
-  cs = Math.max(14, Math.min(Math.floor(avail / visW), Math.floor(availH / V.h)));
-  cv.width = Math.round(cs * visW * dpr); cv.height = Math.round(cs * V.h * dpr); cv.style.height = cs * V.h + "px"; cv.style.width = cs * visW + "px";
-  fit.h = Math.max(fit.h || 0, cs * V.h + 14); $("board").style.height = fit.h + "px";
-}
+__ISO_MAP__
+__ISO_SURFACE__
+__ISO_DUNGEON__
 
 // 战场沿用卡面轮廓；槽位中心和交互命中范围由布局决定。
 function drawFurn(id, x, y, size) {
@@ -1087,81 +1078,15 @@ const KIND_LOOK = { novice: 3, hunter: 7, priest: 12, knight: 13, merchant: 3, n
 function lookOf(a) { if (a.look) return a.look; const n = ((a.id || 0) * 2654435761 >>> 0) % ATLAS.per_row; return [n, 0]; }
 function lookRect(a, fr) { const j = ATLAS.jobs.indexOf(a.kind); if (j < 0) return null; const [n, acc] = lookOf(a); return [(n * 4 + fr) * ATLAS.w, (j * 4 + (acc || 0)) * ATLAS.h + ATLAS_TOP, ATLAS.w, ATLAS.h - ATLAS_TOP - 1]; }
 const ATLAS_TOP = 8; // 图集每帧上面空着 8 像素、下面 1 像素：裁掉，脚踩在原来的位置。
-// 画法：cut = 截面剖视（设计者 12-09 选甲），old = 原来的俯视格子。
-const CUT = (LS.get("dicheng-art") || "cut") === "cut";
-// 家具位：截面里前排站地板、后排挂在后墙上。
-const FPOS = CUT ? [[.55, 2.3], [2.45, 2.3], [.55, 1.3], [2.45, 1.3], [1.5, 2.3], [1.5, 1.3]] : [[.5, .55], [2.5, .55], [.5, 1.6], [2.5, 1.6], [1.5, .55], [1.5, 1.6]];
+// 家具槽位既是地图的落脚点，也是放置和互换的命中位置。
+const hsh = (a, b, c) => { let h = (a * 374761393 + b * 668265263 + (c || 0) * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const FPOS = [[.55, 2.3], [2.45, 2.3], [.55, 1.3], [2.45, 1.3], [1.5, 2.3], [1.5, 1.3]];
 function slotPos(slot, count) {
   if (count <= FPOS.length) return FPOS[slot] || [1.5, 1.5];
   const columns = Math.ceil(count / 2);
   return [.35 + 2.3 * (slot % columns) / (columns - 1), slot < columns ? FPOS[0][1] : FPOS[2][1]];
 }
-const FSZ = CUT ? 1.25 : 1;
-// 固定种子的小随机（岩体杂点用）。
-const hsh = (a, b, c) => { let h = (a * 374761393 + b * 668265263 + (c || 0) * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-const ROCK = ["#2a211a", "#271f1a", "#241d1a", "#211b1a", "#1d1919", "#1a171a", "#17151a"];
-// 岩体缓存成一张图：按格子大小、裁出的范围重画。
-let rockC = null;
-function rockLayer(S) {
-  const hv = fit.hv || V.h, key = [S, X0, visW, hv, V.zones.map(Boolean).join("")].join(",");
-  if (rockC && rockC.key === key) return rockC;
-  const c = rockC && rockC.width === Math.ceil(visW * S) && rockC.height === Math.ceil(hv * S) ? rockC : document.createElement("canvas"); c.width = Math.ceil(visW * S); c.height = Math.ceil(hv * S); c.key = key;
-  const g = c.getContext("2d"), zr = V.zone_rows || 1, px = Math.max(1, Math.round(S / 14));
-  for (let y = 3; y < hv; y++) { const z = Math.max(0, Math.floor((y - 4) / (zr * 4))); g.fillStyle = ROCK[Math.min(ROCK.length - 1, z)]; g.fillRect(0, y * S, visW * S, S + 1); }
-  for (let y = 3; y < hv; y++) for (let x = 0; x < visW; x++) { const gx = x + X0; const n = 1 + Math.floor(hsh(gx, y) * 2.4);
-    for (let q = 0; q < n; q++) { const u = hsh(gx, y, q + 1), v = hsh(y, gx, q + 7), t = hsh(gx + q, y + q, 3); g.fillStyle = t < .45 ? "#32281f" : t < .8 ? "#141010" : t < .96 ? "#3e3226" : "#564a3e"; const w = (t > .96 ? 3 : 2) * px; g.fillRect(Math.floor((x + u) * S), Math.floor((y + v) * S), w, t > .8 && t < .93 ? px : w); } }
-  // 层与层之间的岩缝。
-  V.zones.forEach((o, z) => { if (z === 0) return; const y0 = (4 + z * zr * 4 - .5) * S; g.fillStyle = "#0c0a0a"; g.fillRect(0, Math.round(y0) - px, visW * S, 2 * px); g.fillStyle = "#3a2e2455"; g.fillRect(0, Math.round(y0) + px, visW * S, px); });
-  // 没开的层：越往下抖动的黑格越密。
-  V.zones.forEach((o, z) => { if (o) return; const y0 = 4 + z * zr * 4 - .5, d = Math.min(.85, .35 + z * .1), b = 2 * px; g.fillStyle = "#000"; for (let yy = Math.floor(y0 * S); yy < (y0 + zr * 4) * S && yy < c.height; yy += b) for (let xx = 0; xx < c.width; xx += b) if (hsh(xx, yy, 9) < d) g.fillRect(xx, yy, b, b); });
-  return rockC = c;
-}
-function brick(x, y, w, h, S, c0, c1, g = ctx) { g.fillStyle = c0; g.fillRect(x, y, w, h); const bh = Math.max(3, S / 4), bw = bh * 2; g.fillStyle = c1; for (let r = 0, yy = y; yy < y + h; r++, yy += bh) { g.fillRect(x, Math.round(yy), w, Math.max(1, dpr)); for (let xx = x + (r % 2 ? bw / 2 : 0); xx < x + w; xx += bw) g.fillRect(Math.round(xx), Math.round(yy), Math.max(1, dpr), Math.min(bh, y + h - yy)); } }
-// 拱顶嵌在后墙里，门洞、家具槽和人物仍使用原有的前景位置。
-function vaultedWall(g, x, y, S, empty) {
-  const w = 3 * S;
-  brick(x, y, w, w, S, empty ? "#302921" : "#40352e", "#211b19", g);
-  const unit = S / 16;
-  const stone = empty ? "#4c4037" : "#615044", light = empty ? "#675644" : "#816c53";
-  for (const side of [0, 1]) {
-    for (let i = 0; i < 5; i++) {
-      const width = (i === 4 ? 8 : 4) * unit;
-      const inset = i * 4 * unit;
-      const left = side ? x + w - inset - width : x + inset;
-      const top = y + [13, 9, 6, 4, 3][i] * unit;
-      g.fillStyle = "#201b1a";
-      g.fillRect(left, top, width, 4 * unit);
-      g.fillStyle = stone;
-      g.fillRect(left, top, width - unit / 2, 2.8 * unit);
-      g.fillStyle = light;
-      g.fillRect(left, top, width - unit, unit);
-    }
-  }
-}
-// 房间背板只缓存当前设备像素尺寸的两种明暗。
-const roomBricks = { tiles: new Map() };
-function drawRoomWall(x, y, S, shell) {
-  const w = 3 * S;
-  if (Z !== Zt || w > 720 || Math.abs(S - Math.round(S)) > .000001) { vaultedWall(ctx, x, y, S, shell); return; }
-  if (roomBricks.scale !== S || roomBricks.dpr !== dpr) {
-    roomBricks.tiles.clear(); roomBricks.scale = S; roomBricks.dpr = dpr;
-  }
-  let tile = roomBricks.tiles.get(shell);
-  if (!tile) {
-    tile = document.createElement("canvas"); tile.width = Math.round(w); tile.height = tile.width;
-    vaultedWall(tile.getContext("2d"), 0, 0, S, shell); roomBricks.tiles.set(shell, tile);
-  }
-  ctx.drawImage(tile, x, y);
-}
-// 冒险者的脚踩在哪：房里踩地板，横走廊踩隧道地板，竖井和楼梯照格子走，地面上踩路。
-function footY(tx, ty) {
-  if (!CUT) return ty + .5 + .6;
-  if (ty < 3) return 1.95;
-  const r = lotAt(Math.floor(tx), Math.floor(ty)); if (r >= 0 && V.rooms[r]) return V.rooms[r].y + 2.65;
-  const ry = ty - 4; if (ry >= 0 && ((ry % 4) + 4) % 4 === 1) return ty + 1.65;
-  return ty + 1;
-}
-let X0 = 0, CX = 0, CY = 0, frz = 0, frzK = 0, hits = {}, face = {}, shake = 0, coins = [], shakeOn = LS.get("dicheng-shake") !== "0";
+let X0 = 0, CX = 0, CY = 0, frz = 0, frzK = 0, hits = {}, shake = 0, coins = [], shakeOn = LS.get("dicheng-shake") !== "0";
 // 抖动量：每件事加一点，按 e^-5t 衰减，画面按正弦摆（Balatro 的做法）。
 function jig(a) { shake = Math.min(8, shake + a); }
 // 顿帧：大事先停几十毫秒再抖，走路和计时一起停。
@@ -1170,7 +1095,6 @@ function freeze(ms) { if (speed >= 16 || RM) return; const now = performance.now
 const WHITE = {};
 function whiteOf(k) { if (WHITE[k]) return WHITE[k]; const im = IMG[k]; if (!im || !im.complete || !im.width) return null; const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const g = c.getContext("2d"); g.drawImage(im, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); return WHITE[k] = c; }
 
-const FAC_C = { tavern: "#8a5a2a", smithy: "#5a5a66", guild: "#2f5a7a" };
 let relicR = null, relicT = null;
 let tierFx = 0, selFac = null, calls = [], plantR = null, plantA = null;
 function callout(r, s, c) { if (r === null || r === undefined || !V.rooms[r]) return; calls = calls.filter(x => x.r !== r); calls.push({ r, s, c: c || "#d9a441", t: performance.now() }); }
@@ -1355,7 +1279,6 @@ function fcSquads(el, F, notes) {
 // 明天每间房会起哪些反应、各几次：引擎给 rooms 就用，没给就从名单里每人的步子数。
 function fcRooms(F) { if (F.rooms) return F.rooms; const out = {}; for (const e of F.list.concat(F.called || [])) for (const st of e.steps || []) { if (st.room === null || st.room === undefined) continue; const o = out[st.room] = out[st.room] || {}; o[st.row] = (o[st.row] || 0) + 1; } return out; }
 // 夜间预测在摆放后整体替换；将逐房计数和去重后的时段标记只整理一次。
-let forecastBadges = {};
 const compactMapNumber = new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 1 });
 function signedGain(n, compact = false) {
   const amount = compact ? compactMapNumber.format(Math.abs(n)) : nf(Math.abs(n));
@@ -1377,418 +1300,35 @@ function roomBadge(label, short, cx, cy, maxWidth, bg, ink) {
   ctx.fillStyle = bg; ctx.fillRect(left, top, width, 14 * dpr);
   ctx.textAlign = "center"; ctx.fillStyle = ink; ctx.fillText(text, cx, top + 11 * dpr);
 }
-function fcDraw(now, S, visible) {
-  const F = V.forecast; if (!F || !NIGHT()) return;
-  if (forecastBadges.source !== F) {
-    const counts = Object.entries(fcRooms(F)).map(([room, rows]) =>
-      [room, Object.values(rows).reduce((sum, n) => sum + n, 0)]).filter(([, n]) => n);
-    const seen = new Set(), perRoom = new Map(), marks = [];
-    for (const mark of F.marks) {
-      const key = [mark.room, mark.tag, mark.off].join("|");
-      const slot = perRoom.get(mark.room) || 0;
-      if (slot >= 4 || seen.has(key)) continue;
-      seen.add(key); perRoom.set(mark.room, slot + 1); marks.push([mark, slot]);
-    }
-    forecastBadges = {source: F, counts, marks};
-  }
-  ctx.textAlign = "center";
-  if (!selKey && !fcHover) {
-    for (const [ri, n] of forecastBadges.counts) {
-      const r = V.rooms[ri];
-      if (!r || !r.usable || !visible(r)) continue;
-      // 普通反应签靠房间上方；城主房的左侧留给皇冠。
-      const full = ui("map_reactions", { n: nf(n) }), short = ui("map_reactions_short", { n: compactMapNumber.format(n) });
-      const lord = Number(ri) === V.lord, inspecting = Number(ri) === selRoom || Number(ri) === hoverRoom;
-      roomBadge(full, short, (r.x + (lord ? 1.95 : 1.5)) * S, (r.y + 1.04) * S,
-        (lord ? 2 : 3) * S - 4 * dpr, inspecting ? "#e0b02a" : "#302720", inspecting ? "#1c1712" : "#e0cba1");
-    }
-  }
-  // 房上：明天会失效或多出来的属性，只画一个色点（红=失效，紫=多出来），时段在悬停层里。
-  for (const [m, slot] of forecastBadges.marks) {
-    const r = V.rooms[m.room]; if (!r || !visible(r)) continue;
-      const x = r.x * S + 4 * dpr + slot * 12 * dpr, y = (r.y + 3) * S - 14 * dpr; ctx.fillStyle = "#000"; ctx.fillRect(x - dpr, y - dpr, 11 * dpr, 11 * dpr); ctx.fillStyle = ATC[m.tag] || "#888"; ctx.fillRect(x, y, 9 * dpr, 9 * dpr); ctx.strokeStyle = m.off ? "#ff6a5a" : "#d0b8f0"; ctx.lineWidth = 1.5 * dpr; if (m.off) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 9 * dpr, y + 9 * dpr); ctx.stroke(); } else ctx.strokeRect(x, y, 9 * dpr, 9 * dpr); }
-  if (fcHover?.sq) {
-    for (const member of F.list) {
-      if (member.squad === fcHover.sq.i) drawForecastRoute(member, now, S);
-    }
-  } else {
-    drawForecastRoute(fcHover, now, S);
-  }
-}
-function drawForecastRoute(e, now, S) {
-  if (!e?.path?.length) return;
-  const sx = V.entry * 4 + 1.5;
-  const pts = [[sx, 1.5]].concat(e.path.map(i => { const r = V.rooms[i]; return r ? [r.x + 1.5, r.y + 1.5] : null; }).filter(Boolean));
-  if (e.end === "home") pts.push([sx, 1.5]);
-  ctx.save(); ctx.strokeStyle = e.raid ? "#e06a5a" : "#ffd36a"; ctx.lineWidth = 3 * dpr; ctx.setLineDash([7 * dpr, 5 * dpr]); ctx.lineDashOffset = -now / 30;
-  ctx.beginPath(); pts.forEach((p, k) => { const o = (k % 3 - 1) * .18; k ? ctx.lineTo((p[0] + o) * S, (p[1] + o) * S) : ctx.moveTo(p[0] * S, p[1] * S); }); ctx.stroke(); ctx.setLineDash([]);
-  const seen = {};
-  e.path.forEach((i, k) => { const r = V.rooms[i]; if (!r) return; const q = seen[i] = (seen[i] || 0) + 1; const x = (r.x + .45 + (q - 1) * .55) * S, y = (r.y + .45) * S;
-    ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(x, y, 8 * dpr, 0, 7); ctx.fill(); ctx.fillStyle = e.raid ? "#e06a5a" : "#ffd36a"; ctx.beginPath(); ctx.arc(x, y, 7 * dpr, 0, 7); ctx.fill();
-    ctx.fillStyle = "#000"; ctx.font = `900 ${Math.round(10 * dpr)}px sans-serif`; ctx.fillText(k + 1, x, y + 3.5 * dpr); });
-  // 这人在每间房起了什么。
-  const rows = {}; for (const st of e.steps || []) (rows[st.room] = rows[st.room] || []).push(RULE(st.row));
-  for (const [ri, rs] of Object.entries(rows)) { const r = V.rooms[ri]; if (!r) continue; const s = [...new Set(rs)].join("、");
-    ctx.font = `700 ${Math.round(10 * dpr)}px "Noto Sans SC",sans-serif`; const tw = ctx.measureText(s).width + 6 * dpr; const y = (r.y + 1.9) * S;
-    ctx.fillStyle = "#000c"; ctx.fillRect((r.x + 1.5) * S - tw / 2, y, tw, 13 * dpr); ctx.fillStyle = "#efe6d8"; ctx.fillText(s, (r.x + 1.5) * S, y + 10 * dpr); }
-  ctx.restore();
-}
-function townLabels(now, S) {
-  for (const f of (V.town.facilities || [])) { if (!f.open) continue; ctx.globalAlpha = 1; ctx.font = `700 ${Math.round(12 * dpr)}px "Noto Sans SC",sans-serif`; ctx.textAlign = "center"; const s = ui("fac_" + f.id) + (f.open ? "" : " · " + ui("tier_at", { n: (f.tier || 0) + 1 })); const tw = ctx.measureText(f.open ? s : ui("fac_" + f.id)).width + 10 * dpr, x = (f.x + 1.5) * S; ctx.fillStyle = "#1a1410e8"; ctx.fillRect(x - tw / 2, .05 * S, tw, 16 * dpr); ctx.fillStyle = "#efe6d8"; ctx.fillText(ui("fac_" + f.id), x, .05 * S + 12 * dpr); ctx.globalAlpha = 1; }
-  if (digArm !== null && (!V.rooms[digArm] || V.rooms[digArm].usable || !V.rooms[digArm].can_dig)) digArm = null;
-  if (digArm !== null && V.rooms[digArm]) { const r = V.rooms[digArm], a = .6 + .4 * Math.sin(now / 120); ctx.strokeStyle = `rgba(217,164,65,${a})`; ctx.lineWidth = 3 * dpr; ctx.setLineDash([6 * dpr, 4 * dpr]); ctx.lineDashOffset = -now / 40; ctx.strokeRect(r.x * S, r.y * S, 3 * S, 3 * S); ctx.setLineDash([]); ctx.fillStyle = "#000d"; ctx.fillRect(r.x * S + 4 * dpr, (r.y + 1.2) * S, 3 * S - 8 * dpr, .7 * S); ctx.fillStyle = "#ffd36a"; ctx.font = `900 ${Math.round(12 * dpr)}px "Noto Sans SC",sans-serif`; ctx.textAlign = "center"; ctx.fillText(V.magic >= V.dig_cost ? ui("dig_click") : ui("dig_poor_s"), (r.x + 1.5) * S, (r.y + 1.65) * S); }
-}
-function drawTown(now, S) {
-  if (CUT) { drawSurface(now, S); return; }
-  // 地面三行、楼梯、分区（按深度）
-  ctx.fillStyle = "#2a3a22"; ctx.fillRect(0, 0, V.w * S, 3 * S);
-  ctx.fillStyle = "#1e2a18"; for (let x = 0; x < V.w; x += 2) ctx.fillRect(x * S, 2.6 * S, S, .4 * S);
-  ctx.fillStyle = "#3a3026"; ctx.fillRect(0, 1 * S, V.w * S, S);
-  const sx = V.entry * 4 + 1; ctx.fillStyle = "#4a4038"; ctx.fillRect(sx * S, 1 * S, S, 3 * S);
-  ctx.fillStyle = "#2a231d"; for (let q = 0; q < 4; q++) ctx.fillRect(sx * S, (2 + q * .5) * S, S, .12 * S);
-  const zr = V.zone_rows || 2;
-  V.zones.forEach((open, z) => { const y0 = 4 + z * zr * 4 - .5; if (!open) { ctx.fillStyle = "#0a090c"; ctx.fillRect(0, y0 * S, V.w * S, zr * 4 * S); } if (z > 0) { ctx.strokeStyle = "#3a3444"; ctx.setLineDash([2 * dpr, 5 * dpr]); ctx.lineWidth = dpr; ctx.beginPath(); ctx.moveTo(0, y0 * S); ctx.lineTo(V.w * S, y0 * S); ctx.stroke(); ctx.setLineDash([]); } ctx.fillStyle = "#6b6158"; ctx.font = `${Math.round(10 * dpr)}px sans-serif`; ctx.textAlign = "right"; ctx.fillText(ui("depth", { n: z + 1 }) + (open ? "" : " · " + zoneWhen(z)), (X0 + visW) * S - 4 * dpr, (y0 + .9) * S); });
-  for (const f of (V.town.facilities || [])) {
-    const x = f.x;
-    if (!f.open) { ctx.strokeStyle = "#6b615888"; ctx.setLineDash([3 * dpr, 4 * dpr]); ctx.lineWidth = dpr; ctx.strokeRect(x * S, .25 * S, 3 * S, 1.6 * S); ctx.setLineDash([]); if (f.cost === undefined && f.tier === undefined) { ctx.fillStyle = "#8a8070"; ctx.font = `${Math.round(10 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.fillText(ui("fac_" + f.id), (x + 1.5) * S, .85 * S); ctx.fillText(ui("meta_lock"), (x + 1.5) * S, 1.45 * S); } else if (f.cost !== undefined) { ctx.fillStyle = f.can_build ? "#d9a441" : "#8a8070"; ctx.font = `${Math.round(10 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.fillText(ui("fac_" + f.id), (x + 1.5) * S, .85 * S); ctx.fillText(ui("build_lot", { n: nf(f.cost) }), (x + 1.5) * S, 1.45 * S); } else if (f.tier !== undefined && f.tier !== null) { ctx.fillStyle = "#8a8070"; ctx.font = `${Math.round(10 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.fillText(ui("tier_at", { n: f.tier + 1 }), (x + 1.5) * S, 1.2 * S); } continue; }
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = FAC_C[f.id] || "#555"; ctx.fillRect(x * S, .25 * S, 3 * S, 1.6 * S);
-    ctx.fillStyle = "#1a1410"; ctx.beginPath(); ctx.moveTo((x - .2) * S, .35 * S); ctx.lineTo((x + 1.5) * S, -.2 * S); ctx.lineTo((x + 3.2) * S, .35 * S); ctx.fill();
-    ctx.fillStyle = "#2a1f18"; ctx.fillRect((x + 1.2) * S, 1.15 * S, .6 * S, .7 * S);
-    if (selFac === f.id) { ctx.strokeStyle = "#d9a441"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(x * S, .25 * S, 3 * S, 1.6 * S); }
-    ctx.globalAlpha = 1;
-  }
-  const w = V.wave; if (w && w.active && w.target !== undefined && w.target !== null && V.rooms[w.target]) { const r = V.rooms[w.target]; ctx.strokeStyle = `rgba(208,72,46,${.6 + .4 * Math.sin(now / 150)})`; ctx.lineWidth = 3 * dpr; ctx.setLineDash([5 * dpr, 3 * dpr]); ctx.strokeRect(r.x * S - 2 * dpr, r.y * S - 2 * dpr, 3 * S + 4 * dpr, 3 * S + 4 * dpr); ctx.setLineDash([]); }
-}
-// 地表建筑、草皮和梯子按原设备分辨率缓存；星光和讨伐目标继续逐帧变化。
-const scenery = {};
-document.fonts?.addEventListener("loadingdone", () => { scenery.key = null; });
-function drawSurface(now, S) {
-  const night = V.day && V.day.phase === "night", dusk = V.day && V.day.phase !== "day" && !night, L0 = X0 * S, W = visW * S;
-  if (CY + 4.2 * cs > -24 && CY < fit.bh + 24) {
-    ctx.fillStyle = night ? "#141a2a" : dusk ? "#4a3040" : "#3a4a5a"; ctx.fillRect(L0, 0, W, 2 * S);
-    if (night) { ctx.fillStyle = "#d8d0e8"; for (let q = 0; q < visW * 2; q++) { const u = hsh(q, 3, 5), v = hsh(q, 9, 2); if (hsh(q, Math.floor(now / 900), 1) > .1) ctx.fillRect(L0 + u * W, v * 1.4 * S, dpr, dpr); } }
-    const facilities = V.town.facilities;
-    if (scenery.facilities !== facilities) {
-      scenery.facilities = facilities;
-      scenery.townKey = (facilities || []).map(f => [f.id, f.x, f.open, f.cost, f.tier].join("/")).join("|");
-    }
-    const key = [S, dpr, X0, visW, V.entry, night, selFac, scenery.townKey].join(",");
-    const pad = Math.ceil(48 * dpr), width = W + 2 * pad, height = Math.ceil(4.1 * S) + 2 * pad;
-    if (Z !== Zt || width * height > 2000000) {
-      paintSurface(ctx, S, night, L0, W);
-    } else {
-      if (scenery.key !== key) {
-        const img = scenery.img || document.createElement("canvas");
-        img.width = width; img.height = height;
-        const g = img.getContext("2d"); g.translate(pad - L0, pad);
-        paintSurface(g, S, night, L0, W); scenery.img = img; scenery.key = key;
-      }
-      ctx.drawImage(scenery.img, L0 - pad, -pad);
-    }
-  }
-  const w = V.wave; if (w && w.active && w.target !== undefined && w.target !== null && V.rooms[w.target]) { const r = V.rooms[w.target]; ctx.strokeStyle = `rgba(208,72,46,${.6 + .4 * Math.sin(now / 150)})`; ctx.lineWidth = 3 * dpr; ctx.setLineDash([5 * dpr, 3 * dpr]); ctx.strokeRect(r.x * S - 2 * dpr, r.y * S - 2 * dpr, 3 * S + 4 * dpr, 3 * S + 4 * dpr); ctx.setLineDash([]); }
-}
-function paintSurface(g, S, night, L0, W) {
-  g.fillStyle = night ? "#20283a" : "#4a5a6a"; for (let x = X0; x < X0 + visW; x++) { const hh = .25 + hsh(x, 1, 4) * .35; g.fillRect(x * S, (1.15 - hh) * S, S, hh * S + 1); }
-  g.fillStyle = "#3a3026"; g.fillRect(L0, 2 * S, W, S);
-  g.fillStyle = "#2f4a24"; g.fillRect(L0, 1.92 * S, W, .2 * S); g.fillStyle = "#3f6030"; for (let x = X0; x < X0 + visW; x += .25) if (hsh(Math.round(x * 4), 2, 6) > .4) g.fillRect(x * S, 1.84 * S, .12 * S, .1 * S);
-  g.fillStyle = "#1a1410"; g.fillRect(L0, 2.95 * S, W, .05 * S);
-  const sx = V.entry * 4 + 1;
-  // 井口：木架加横梁，竖井里一架梯子通到第一层。
-  g.fillStyle = "#0e0b09"; g.fillRect(sx * S, 1.95 * S, S, 2.05 * S);
-  g.fillStyle = "#6b4a2a"; g.fillRect((sx - .12) * S, 1.2 * S, .14 * S, .8 * S); g.fillRect((sx + .98) * S, 1.2 * S, .14 * S, .8 * S); g.fillRect((sx - .2) * S, 1.12 * S, 1.4 * S, .12 * S);
-  ladder(sx + .2, 1.95, .6, 2.05, S, g);
-  for (const f of (V.town.facilities || [])) {
-    const x = f.x;
-    if (!f.open) { g.strokeStyle = "#8a807066"; g.setLineDash([3 * dpr, 4 * dpr]); g.lineWidth = dpr; g.strokeRect(x * S, .35 * S, 3 * S, 1.6 * S); g.setLineDash([]); g.fillStyle = "#a89a88"; g.font = `${Math.round(10 * dpr)}px sans-serif`; g.textAlign = "center"; g.fillText(ui("fac_" + f.id), (x + 1.5) * S, .95 * S); g.fillText(f.cost !== undefined ? ui("build_lot", { n: nf(f.cost) }) : f.tier !== undefined && f.tier !== null ? ui("tier_at", { n: f.tier + 1 }) : ui("meta_lock"), (x + 1.5) * S, 1.5 * S); continue; }
-    const c = FAC_C[f.id] || "#555";
-    brick(x * S, .55 * S, 3 * S, 1.4 * S, S, c, "#00000033", g);
-    g.fillStyle = "#1a1410"; g.beginPath(); g.moveTo((x - .25) * S, .6 * S); g.lineTo((x + 1.5) * S, -.05 * S); g.lineTo((x + 3.25) * S, .6 * S); g.fill();
-    g.fillStyle = "#2a1f18"; g.fillRect((x + 1.2) * S, 1.25 * S, .6 * S, .7 * S); g.fillStyle = night ? "#ffd36a" : "#8aa0b0"; g.fillRect((x + .35) * S, .95 * S, .45 * S, .35 * S); g.fillRect((x + 2.2) * S, .95 * S, .45 * S, .35 * S);
-    if (selFac === f.id) { g.strokeStyle = "#d9a441"; g.lineWidth = 2 * dpr; g.strokeRect(x * S, .35 * S, 3 * S, 1.6 * S); }
-  }
-}
-function ladder(x, y, w, h, S, g = ctx) { g.fillStyle = "#7a5a34"; g.fillRect(x * S, y * S, .08 * S, h * S); g.fillRect((x + w - .08) * S, y * S, .08 * S, h * S); for (let yy = y + .2; yy < y + h; yy += .3) g.fillRect(x * S, yy * S, w * S, .06 * S); }
-// 截面画法的走廊：横的是隧道（地板接到两边房里），竖的是竖井加梯子。
-function cutWay(a, b, x, y, e, S, now) {
-  const A = V.rooms[a], B = V.rooms[b], horiz = A.y === B.y;
-  if (horiz) { const top = A.y + .75, bot = A.y + 2.65; ctx.fillStyle = "#1c1612"; ctx.fillRect(x * S - .15 * S, top * S, 1.3 * S, (bot - top) * S); brick(x * S - .15 * S, top * S, 1.3 * S, (bot - top) * S, S, "#1c1612", "#0e0b0966"); ctx.fillStyle = "#3a3026"; ctx.fillRect(x * S - .15 * S, bot * S, 1.3 * S, .35 * S); ctx.fillStyle = "#6b5a45"; ctx.fillRect(x * S - .15 * S, bot * S, 1.3 * S, Math.max(1, dpr)); ctx.fillStyle = "#0e0b09"; ctx.fillRect(x * S - .15 * S, top * S, 1.3 * S, .1 * S);
-    if (e) { if (e.block) brick(x * S - .15 * S, top * S, 1.3 * S, (bot - top) * S, S, "#57525e", "#2a2730"); else { const c = ATC[e.attrs[0]] || "#888"; ctx.fillStyle = c; ctx.fillRect(x * S - .15 * S, top * S, .12 * S, (bot - top) * S); ctx.fillRect((x + 1.03) * S, top * S, .12 * S, (bot - top) * S); ctx.fillRect(x * S - .15 * S, top * S, 1.3 * S, .1 * S); ctx.fillStyle = c + "33"; ctx.fillRect(x * S, top * S, S, (bot - top) * S); ctx.fillStyle = "#ffffff66"; for (let q = 0; q < 3; q++) { const t = (now / 900 + q / 3) % 1; ctx.fillRect((x + .2 + q * .3) * S, (bot - .15 - t * .9) * S, .1 * S, .1 * S); } } }
-  } else { const top = Math.min(A.y, B.y) + 2.6, bot = Math.max(A.y, B.y) + .3; ctx.fillStyle = "#0e0b09"; ctx.fillRect((x + .1) * S, top * S, .8 * S, (bot - top) * S);
-    if (e && e.block) brick((x + .1) * S, top * S, .8 * S, (bot - top) * S, S, "#57525e", "#2a2730"); else { ladder(x + .2, top, .6, bot - top, S); if (e) { const c = ATC[e.attrs[0]] || "#888"; ctx.fillStyle = c; ctx.fillRect((x + .1) * S, top * S, .08 * S, (bot - top) * S); ctx.fillRect((x + .82) * S, top * S, .08 * S, (bot - top) * S); } } }
-  if (e && S >= 14 * dpr) {
-    // 改建通道的图章贴在门楣或井壁旁，通行区域与路线箭头留在中央。
-    const cx = (x + (horiz ? .5 : .09)) * S;
-    const cy = horiz ? (A.y + .97) * S : (y + .57) * S;
-    drawFurn(e.id, cx, cy, .56 * S);
-  }
-}
-// 截面画法的一间房：后墙砖纹、顶、地板、两侧墙（通了的一侧开门洞）。
-function cutRoom(r, i, S, now) {
-  const rx = r.x, ry = r.y, X = rx * S, Y = ry * S, W3 = 3 * S;
-  const lit = r.furn.some(f => f.id === "brazier" || f.id === "shrine") || r.on.some(o => o.tag === "fire") || V.advs.some(a => lotAt(a.x, a.y) === i);
-  const shell = !r.rtype && !r.furn.length;
-  drawRoomWall(X, Y, S, shell);
-  if (r.rtype) {
-    const c = ATC[r.attrs[0]] || "#8a7a5a";
-    ctx.fillStyle = c + "40";
-    ctx.fillRect(X + .6 * S, Y + .45 * S, .18 * S, 2 * S);
-    ctx.fillRect(X + 2.22 * S, Y + .45 * S, .18 * S, 2 * S);
-    if (S >= 14 * dpr) drawFurn(r.rtype.id, X + 1.5 * S, Y + .78 * S, .78 * S);
-  }
-  ctx.fillStyle = "#15110e"; ctx.fillRect(X, Y, W3, .25 * S); ctx.fillStyle = "#0a0807"; ctx.fillRect(X, Y + .25 * S - dpr, W3, dpr);
-  if (r.rtype) { ctx.fillStyle = ATC[r.attrs[0]] || "#8a7a5a"; ctx.fillRect(X, Y + .25 * S, W3, Math.max(2, 3 * dpr)); }
-  ctx.fillStyle = "#3a3026"; ctx.fillRect(X, Y + 2.65 * S, W3, .35 * S); ctx.fillStyle = "#6b5a45"; ctx.fillRect(X, Y + 2.65 * S, W3, Math.max(1, dpr));
-  const open = d => V.adj.some(([a, b]) => { const o = a === i ? b : b === i ? a : -1; if (o < 0) return false; const R = V.rooms[o]; const e = edgeOf(a, b); return R.y === r.y && Math.sign(R.x - r.x) === d && !(e && e.block); });
-  ctx.fillStyle = "#15110e"; if (!open(-1)) ctx.fillRect(X, Y, .15 * S, W3); else ctx.fillRect(X, Y, .15 * S, .75 * S); if (!open(1)) ctx.fillRect(X + 2.85 * S, Y, .15 * S, W3); else ctx.fillRect(X + 2.85 * S, Y, .15 * S, .75 * S);
-  if (shell) { ctx.fillStyle = "#4a3a2a"; ctx.fillRect(X + 1.42 * S, Y + .9 * S, .16 * S, .35 * S); }
-  // 光：台阶式三圈，不用渐变。
-  for (const [s, f] of r.furn.map((f, s) => [s, f])) if (f.id === "brazier" || f.id === "shrine") { const [fx, fy] = slotPos(s, r.slots), fl = .9 + .1 * Math.sin(now / 90 + i * 3 + s); ctx.save(); ctx.beginPath(); ctx.rect(X, Y, W3, 2.65 * S); ctx.clip(); [[1.3, .05], [.9, .07], [.5, .1]].forEach(([rr, a]) => { ctx.fillStyle = `rgba(255,190,90,${a * fl})`; const h = rr * S; ctx.fillRect(X + fx * S - h, Y + fy * S - h, h * 2, h * 2); }); ctx.restore(); }
-  return lit;
-}
-function cutDig(r, i, S, now) {
-  const X = r.x * S, Y = r.y * S, can = V.magic >= V.dig_cost, hov = hoverRoom === i || selRoom === i || digArm === i;
-  ctx.strokeStyle = hov ? "#e0b456" : "#5a4a3a"; ctx.lineWidth = Math.max(1, 1.5 * dpr); ctx.beginPath();
-  const pts = [[.1, .2], [.5, .05], [1.2, .15], [1.9, .05], [2.6, .2], [2.9, .8], [2.8, 1.6], [2.95, 2.4], [2.6, 2.9], [1.8, 2.8], [1.1, 2.95], [.4, 2.8], [.05, 2.2], [.15, 1.3], [.05, .7]];
-  pts.forEach(([a, b], k) => { const j = (hsh(r.x, r.y, k) - .5) * .12; k ? ctx.lineTo(X + (a + j) * S, Y + (b + j) * S) : ctx.moveTo(X + (a + j) * S, Y + (b + j) * S); }); ctx.closePath(); ctx.stroke();
-  // 一把镐。
-  ctx.save(); ctx.translate(X + 1.5 * S, Y + 1.45 * S); ctx.rotate(-.6); ctx.fillStyle = hov ? "#c9a060" : "#6b5a45"; ctx.fillRect(-.04 * S, -.35 * S, .08 * S, .7 * S); ctx.fillStyle = hov ? "#d8d0c0" : "#7a7068"; ctx.beginPath(); ctx.moveTo(-.32 * S, -.28 * S); ctx.quadraticCurveTo(0, -.48 * S, .32 * S, -.28 * S); ctx.lineTo(0, -.36 * S); ctx.fill(); ctx.restore();
-  if (can || hov) { ctx.textAlign = "center"; ctx.font = `700 ${Math.round(10 * dpr)}px sans-serif`; const s = ui("dig", { n: V.dig_cost }), tw = ctx.measureText(s).width + 8 * dpr; ctx.fillStyle = "#000c"; ctx.fillRect(X + 1.5 * S - tw / 2, Y + 2.1 * S, tw, 14 * dpr); ctx.fillStyle = can ? "#e0b456" : "#8a8290"; ctx.fillText(s, X + 1.5 * S, Y + 2.1 * S + 11 * dpr); }
-}
-// 金边和箭头只画在刚发生的选路或结算位置。暂停、减少动态效果时保持静态。
-function drawForkTraffic(now, S) {
-  const cue = placementCue;
-  if (!SHOW_NUM || cue?.kind !== "fork" || !cue.flow?.length || !NIGHT() || now >= forkTrafficUntil
-      || selKey || fcHover || drag || S < 9 * dpr) return;
-  ctx.save();
-  for (const f of cue.flow) {
-    const [x, y] = wayTile(cue.fromRoom, f.room);
-    const args = { before: f.before, after: f.after }, label = ui("fork_flow_count", args);
-    roomBadge(label, ui("fork_flow_short", args), (x + .5) * S, (y + .5) * S,
-      Math.min(3.3 * S, 70 * dpr), "#384254", "#fcf1cc");
-  }
-  ctx.restore();
-}
-function drawPlacementHighlight(mark, now, S) {
-  const r = V.rooms[mark.room], from = V.rooms[mark.fromRoom];
-  if (!r && !mark.position) return;
-  const x = r ? (r.x + 1.5) * S : (mark.position[0] + .5) * S;
-  const y = r ? (r.y + 1.5) * S : (mark.position[1] + .5) * S;
-  const progress = Math.max(0, now - mark.at) / highlightDuration;
-  const animated = !RM && !hold && !paused;
-  ctx.save();
-  ctx.globalAlpha = animated ? Math.min(1, (1 - progress) * 4) : 1;
-  ctx.strokeStyle = "#ffe095"; ctx.lineWidth = 2 * dpr;
-  if (r) ctx.strokeRect(r.x * S + dpr, r.y * S + dpr, 3 * S - 2 * dpr, 3 * S - 2 * dpr);
-  else { ctx.beginPath(); ctx.arc(x, y, .42 * S, 0, 2 * Math.PI); ctx.stroke(); }
-  if (mark.kind === "fork" && from && r) {
-    const dx = Math.sign(r.x - from.x), dy = Math.sign(r.y - from.y);
-    const startX = x - dx * 2.55 * S, startY = y - dy * 2.55 * S;
-    const t = animated ? Math.min(1, progress * 5) : 1;
-    const tipX = startX + dx * 1.35 * S * t, tipY = startY + dy * 1.35 * S * t;
-    ctx.lineWidth = 3 * dpr; ctx.beginPath(); ctx.moveTo(startX, startY); ctx.lineTo(tipX, tipY); ctx.stroke();
-    ctx.fillStyle = "#ffe095"; ctx.beginPath(); ctx.moveTo(tipX, tipY);
-    ctx.lineTo(tipX - dx * .28 * S + dy * .18 * S, tipY - dy * .28 * S - dx * .18 * S);
-    ctx.lineTo(tipX - dx * .28 * S - dy * .18 * S, tipY - dy * .28 * S + dx * .18 * S);
-    ctx.fill();
-  }
-  // 房内留给人物、反应名和倍率，实战短签贴在地板下沿。
-  const badgeY = r ? y + 1.5 * S + 8 * dpr : y - .65 * S;
-  roomBadge(mark.badge, mark.badge, x, badgeY, Math.max(3 * S, 74 * dpr), "#6d4d18", "#fff5d7");
-  ctx.restore();
-}
 function draw(now) {
   if (!V) return;
   if (placementHighlight && (placementHighlight.day !== V.day.no || now - placementHighlight.at >= highlightDuration)) placementHighlight = null;
   activateReactions(now); startFinishes(now);
   const k = now < frz ? frzK : Math.min(1, (now - lastBeat) / tickInterval());
   const S = cs * dpr;
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = "#0f0e12"; ctx.fillRect(0, 0, cv.width, cv.height); ctx.translate(Math.round(CX * dpr) - X0 * S, Math.round(CY * dpr));
+  ctx.setTransform(1, 0, 0, 1, Math.round(CX * dpr), Math.round(CY * dpr));
   { const dtf = Math.min(.05, (now - (draw.lt || now)) / 1000); draw.lt = now; shake *= Math.max(0, 1 - 5 * dtf); if (shake < .02) shake = 0;
     if (shake > 0 && shakeOn && !RM) { const a = shake * 1.6 * dpr, ts = now / 1000; ctx.translate(a * Math.sin(19.9 * ts), a * Math.sin(21.9 * ts)); } }
-  // 将镜头换算为地图格。边缘保留文字、画笔与震屏的越界像素。
-  const pad = 84 / cs + .5;
-  const left = X0 - CX / cs - pad, right = left + cv.width / S + 2 * pad;
-  const top = -CY / cs - pad, bottom = top + cv.height / S + 2 * pad;
-  const visibleRoom = r => r.x + 3 >= left && r.x <= right && r.y + 3 >= top && r.y <= bottom;
-  const sel = selCard();
-  if (V8() && CUT) {
-    // 岩层以原始像素生成，镜头缩放只改变绘制范围。
-    const base = Math.max(1, Math.round(fit.base * dpr)), rk = rockLayer(base);
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(rk, X0 * S, 0, rk.width * S / base, rk.height * S / base);
-  }
-  if (V8()) drawTown(now, S); else
-  V.zones.forEach((open, z) => { const x0 = 1 + z * V.zone_cols * 4 - .5; if (x0 > visW) return; if (!open) { ctx.fillStyle = "#0a090c"; ctx.fillRect(x0 * S, 0, V.zone_cols * 4 * S, V.h * S); } if (z > 0) { ctx.strokeStyle = "#3a3444"; ctx.setLineDash([2 * dpr, 5 * dpr]); ctx.lineWidth = dpr; ctx.beginPath(); ctx.moveTo(x0 * S, 0); ctx.lineTo(x0 * S, V.h * S); ctx.stroke(); ctx.setLineDash([]); } });
-  // 入口。
-  if (!V8()) { const ey = V.entry * 4 + 1; ctx.fillStyle = "#3a3640"; ctx.fillRect(0, ey * S, S, S); ctx.fillStyle = "#6b5320"; ctx.fillRect(0, ey * S, S * .25, S); }
-  // 走廊。
-  const passSel = sel && sel.kind === "pass";
-  for (const [a, b] of V.adj) {
-    const [x, y] = wayTile(a, b);
-    if (x + 2 < left || x - 1 > right || y + 3 < top || y - 2 > bottom) continue;
-    const e = edgeOf(a, b);
-    if (CUT) cutWay(a, b, x, y, e, S, now); else {
-    ctx.fillStyle = (x + y) % 2 ? "#3a3640" : "#36323c"; ctx.fillRect(x * S, y * S, S, S);
-    if (e) {
-      if (e.block) { ctx.fillStyle = "#57525e"; ctx.fillRect(x * S + S * .1, y * S + S * .1, S * .8, S * .8); ctx.strokeStyle = "#2a2730"; ctx.lineWidth = dpr; for (let q = 1; q < 3; q++) { ctx.beginPath(); ctx.moveTo(x * S + S * .1, y * S + q * S * .3); ctx.lineTo(x * S + S * .9, y * S + q * S * .3); ctx.stroke(); } }
-      else { const c = ATC[e.attrs[0]] || "#888"; ctx.fillStyle = c + "aa"; ctx.fillRect(x * S, y * S, S, S); ctx.fillStyle = "#ffffff66"; for (let q = 0; q < 3; q++) { const t = (now / 900 + q / 3) % 1; ctx.beginPath(); ctx.arc((x + .2 + q * .3) * S, (y + .8 - t * .6) * S, S * .07, 0, 7); ctx.fill(); } }
-    } }
-    if (passSel || (selEdge && selEdge[0] === a && selEdge[1] === b)) { ctx.strokeStyle = `rgba(255,207,90,${.6 + .4 * Math.sin(now / 200)})`; ctx.lineWidth = 2 * dpr; ctx.strokeRect(x * S + dpr, y * S + dpr, S - 2 * dpr, S - 2 * dpr); }
-  }
-  // 地块。
-  V.rooms.forEach((r, i) => {
-    const [rx, ry] = [r.x, r.y];
-    if (rx + 3 < X0 || rx > X0 + visW || !visibleRoom(r)) return;
-    if (!r.usable) {
-      if (CUT) { if (r.can_dig) cutDig(r, i, S, now); return; }
-      if (r.can_dig) {
-        ctx.strokeStyle = selRoom === i ? "#e0b456" : "#6a6274"; ctx.lineWidth = 1.5 * dpr; ctx.setLineDash([3 * dpr, 4 * dpr]); ctx.strokeRect(rx * S + dpr, ry * S + dpr, 3 * S - 2 * dpr, 3 * S - 2 * dpr); ctx.setLineDash([]);
-        ctx.textAlign = "center"; ctx.font = `${Math.round(10 * dpr)}px sans-serif`; ctx.fillStyle = V.magic >= V.dig_cost ? "#e0b456" : "#8a8290"; ctx.fillText(ui("dig", { n: V.dig_cost }), (rx + 1.5) * S, (ry + 1.65) * S);
-      } else if (V.zones[r.zone]) { ctx.fillStyle = "#16151a"; ctx.fillRect(rx * S, ry * S, 3 * S, 3 * S); }
-      return;
-    }
-    const lit = CUT ? cutRoom(r, i, S, now) : true;
-    if (!CUT) for (let dx = 0; dx < 3; dx++) for (let dy = 0; dy < 3; dy++) {
-      const x = rx + dx, y = ry + dy;
-      let col = (x + y) % 2 ? "#2e2b34" : "#2b2831";
-      if (r.rtype) { const a = r.attrs[0]; const base = a ? ATC[a] : "#5a5040"; col = (x + y) % 2 ? base + "55" : base + "44"; ctx.fillStyle = "#2a2730"; ctx.fillRect(x * S, y * S, S, S); }
-      ctx.fillStyle = col; ctx.fillRect(x * S, y * S, S, S);
-    }
-    const fl = flashes[i] ? Math.max(0, 1 - (now - flashes[i]) / 500) : 0;
-    const pv = prevw && prevw[i];
-    ctx.lineWidth = 2 * dpr;
-    const dimmed = sel && sel.kind !== "foe" && sel.kind !== "pass" && !(pv && pv.ok);
-    ctx.strokeStyle = selRoom === i ? "#e0b456" : pv && pv.ok ? `rgba(255,207,90,${.6 + .4 * Math.sin(now / 200)})` : fl > 0 ? (flashC[i] || "#ffdc78") : CUT ? "#00000000" : "#6a6274";
-    if (fl > 0) ctx.lineWidth = 3 * dpr;
-    ctx.strokeRect(rx * S + dpr, ry * S + dpr, 3 * S - 2 * dpr, 3 * S - 2 * dpr);
-    for (const o of r.on) {
-      if (o.tag === "fire") { ctx.fillStyle = `rgba(230,100,50,${.18 + .08 * Math.sin(now / 120 + i)})`; ctx.fillRect(rx * S, ry * S, 3 * S, 3 * S); for (let q = 0; q < 3; q++) { const fx = rx + .6 + q * .9, fy = ry + 2.6 - ((now / 600 + q * .3) % 1) * .6; ctx.fillStyle = "#ffb070aa"; ctx.beginPath(); ctx.arc(fx * S, fy * S, S * .1, 0, 7); ctx.fill(); } }
-      if (o.tag === "death") { ctx.fillStyle = `rgba(160,112,208,${.12 + .08 * Math.sin(now / 300)})`; ctx.fillRect(rx * S, ry * S, 3 * S, 3 * S); drawGhost((rx + 1.5) * S, (ry + 1.2) * S + Math.sin(now / 400) * S * .1, S, .55); }
-    }
-    if (fl > 0) { ctx.globalAlpha = fl * .3; ctx.fillStyle = flashC[i] || "#ffdc78"; ctx.fillRect(rx * S, ry * S, 3 * S, 3 * S); ctx.globalAlpha = 1; }
-    if (dimmed) { ctx.fillStyle = "#0005"; ctx.fillRect(rx * S, ry * S, 3 * S, 3 * S); }
-    if (hoverRoom === i) { ctx.fillStyle = "#ffffff22"; ctx.fillRect(rx * S, ry * S, 3 * S, 3 * S); ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "#fff"; ctx.strokeRect(rx * S + dpr, ry * S + dpr, 3 * S - 2 * dpr, 3 * S - 2 * dpr); }
-    if (selRoom === i) { ctx.fillStyle = "#d9a44133"; ctx.fillRect(rx * S, ry * S, 3 * S, 3 * S); ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "#d9a441"; ctx.strokeRect(rx * S + dpr, ry * S + dpr, 3 * S - 2 * dpr, 3 * S - 2 * dpr); }
-    if (CUT) { for (let q = r.furn.length; q < r.slots; q++) { const [fx, fy] = slotPos(q, r.slots); ctx.strokeStyle = "#8a7a6088"; ctx.lineWidth = dpr; ctx.setLineDash([2 * dpr, 2 * dpr]); ctx.strokeRect((rx + fx - .3) * S, (ry + fy + (fy > 2 ? .2 : -.05)) * S, .6 * S, (fy > 2 ? .15 : .3) * S); ctx.setLineDash([]); } }
-    else for (let q = 0; q < r.slots; q++) { ctx.fillStyle = q < r.furn.length ? "#d9a441" : "#00000000"; ctx.strokeStyle = "#d9a441"; ctx.lineWidth = dpr; const sx = rx * S + (4 + q * 8) * dpr, sy = ry * S + 4 * dpr; ctx.fillRect(sx, sy, 6 * dpr, 6 * dpr); ctx.strokeRect(sx, sy, 6 * dpr, 6 * dpr); }
-    r.furn.forEach((f, s) => { let [fx, fy] = slotPos(s, r.slots); const pulse = jolts[i + ":" + s], jo = pulse && now - pulse.t < 400 ? pulse : jolts[i]; const landing = landings.find(m => m.room === i && m.slot === s && m.card === f.id && now - m.at < 235);
-      if (landing && !RM && speed < 16) {
-        const t = Math.min(1, (now - landing.at) / 235);
-        fy -= t < .64 ? .7 * (1 - (t / .64) ** 2) : .11 * Math.sin((t - .64) / .36 * Math.PI);
-      } else if (!landing && !RM && jo && jo.slot === s && now - jo.t < 400) { const tt = (now - jo.t) / 1000, q = 1 - tt / .4; fy -= .28 * (jo.strength || 1) * Math.sin(50.8 * tt) * q * q * q; fx += .12 * Math.sin(40.8 * tt) * q * q; } const off = r.off.some(o => (FURN_ATTRS[f.id] || []).includes(o.tag)); ctx.globalAlpha = off ? .35 : 1; drawFurn(f.id, (rx + fx) * S, (ry + fy) * S, S * FSZ); ctx.globalAlpha = 1; if (f.lv > 1) { ctx.fillStyle = "#e0b456"; ctx.font = `600 ${Math.round(9 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.fillText(f.lv, (rx + fx + .32) * S, (ry + fy - .2) * S); } });
-    // 小怪的生命点、倒下的变灰；首领站在房中间，头上生命点和等级。
-    if (r.mobs) r.mobs.forEach((m, s) => { if (!m) return; const [fx, fy] = slotPos(s, r.slots); const mx = (rx + fx) * S, my = (ry + fy - .55 * FSZ) * S; const max = ((CT.mobs || {})[r.furn[s] && r.furn[s].id] || {}).hp || m.hp; if (m.down !== null && m.down !== undefined) { ctx.fillStyle = "#000a"; ctx.font = `700 ${Math.round(9 * dpr)}px sans-serif`; ctx.textAlign = "center"; const t = ui("mob_down", { s: secsOf(m.down) }); const tw = ctx.measureText(t).width + 6 * dpr; ctx.fillRect(mx - tw / 2, my - 10 * dpr, tw, 12 * dpr); ctx.fillStyle = "#a89a88"; ctx.fillText(t, mx, my); } else pips(mx, my - 4 * dpr, m.hp, Math.max(max, m.hp), S, "#e05a4a"); });
-    // 城主：房左上角一顶金冠；讨伐队走到这里再活着出门就算失守。
-    if (V.lord === i) { const cx = (rx + .55) * S, cy = (ry + .62) * S, k = S * .2, bob = Math.sin(now / 500) * S * .03;
-      ctx.fillStyle = "#000"; ctx.beginPath(); ctx.moveTo(cx - k * 1.15, cy + k * .75 + bob); ctx.lineTo(cx - k * 1.15, cy - k * .7 + bob); ctx.lineTo(cx - k * .5, cy - k * .05 + bob); ctx.lineTo(cx, cy - k * .95 + bob); ctx.lineTo(cx + k * .5, cy - k * .05 + bob); ctx.lineTo(cx + k * 1.15, cy - k * .7 + bob); ctx.lineTo(cx + k * 1.15, cy + k * .75 + bob); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = "#e0b02a"; ctx.beginPath(); ctx.moveTo(cx - k, cy + k * .6 + bob); ctx.lineTo(cx - k, cy - k * .5 + bob); ctx.lineTo(cx - k * .5, cy + bob); ctx.lineTo(cx, cy - k * .75 + bob); ctx.lineTo(cx + k * .5, cy + bob); ctx.lineTo(cx + k, cy - k * .5 + bob); ctx.lineTo(cx + k, cy + k * .6 + bob); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = "#c0402e"; ctx.fillRect(cx - k * .15, cy + k * .1 + bob, k * .3, k * .3);
-      ctx.font = `700 ${Math.round(10 * dpr)}px "Noto Sans SC",sans-serif`; ctx.textAlign = "center"; const t = ui("lord"), tw = ctx.measureText(t).width + 6 * dpr; ctx.fillStyle = "#1c1712e8"; ctx.fillRect(cx - tw / 2, cy + k * .85, tw, 13 * dpr); ctx.fillStyle = "#e0b02a"; ctx.fillText(t, cx, cy + k * .85 + 10 * dpr); }
-    if (r.boss) { const b = r.boss, bx = (rx + 1.5) * S, by = (ry + (CUT ? 1.95 : 1.4)) * S, down = b.down; drawBoss(b.id, bx, by, S * 1.15, down, bossHit[i], now); pips(bx, by - .95 * S, b.hp, b.max_hp, S, "#ff7a3a"); ctx.font = `900 ${Math.round(9 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.fillStyle = "#ffd36a"; ctx.fillText(ui("lv", { n: b.lv }), bx, by - 1.05 * S); if (b.quiet) { ctx.fillStyle = "#d0b8f0"; ctx.font = `900 ${Math.round(14 * dpr)}px sans-serif`; ctx.fillText("?", bx + .5 * S, by - .4 * S); } }
-    if (r.under && r.under.length) { r.under.forEach((b, q) => { const B = V.rooms[b]; if (!B || !B.boss) return; const c = BOSS_C[B.boss.id] || "#a04040"; const x = (rx + 3) * S - (9 + q * 11) * dpr, y = (ry + (CUT ? .38 : .2)) * S; ctx.fillStyle = "#000"; ctx.fillRect(x - 5 * dpr, y - 4 * dpr, 10 * dpr, 8 * dpr); ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x - 4 * dpr, y + 3 * dpr); ctx.lineTo(x - 4 * dpr, y - 3 * dpr); ctx.lineTo(x - 1.5 * dpr, y); ctx.lineTo(x, y - 3 * dpr); ctx.lineTo(x + 1.5 * dpr, y); ctx.lineTo(x + 4 * dpr, y - 3 * dpr); ctx.lineTo(x + 4 * dpr, y + 3 * dpr); ctx.fill(); }); }
-    { ctx.textAlign = "left"; const nt = ui("room_tag", { n: r.no }) + (r.rtype ? "·" + CN(r.rtype.id) + (r.rtype.lv > 1 ? r.rtype.lv : "") : "");
-      if (CUT) { ctx.font = `700 ${Math.round(9 * dpr)}px "Noto Sans SC",sans-serif`; ctx.fillStyle = "#c9b89a"; ctx.fillText(nt, rx * S + .2 * S, ry * S + .2 * S); }
-      else { ctx.font = `700 ${Math.round(11 * dpr)}px "Noto Sans SC",sans-serif`; const nw = ctx.measureText(nt).width + 6 * dpr; ctx.fillStyle = "#000c"; ctx.fillRect(rx * S + 2 * dpr, (ry + 3) * S - 17 * dpr, nw, 15 * dpr); ctx.fillStyle = "#efe6d8"; ctx.fillText(nt, rx * S + 5 * dpr, (ry + 3) * S - 5 * dpr); } }
-    r.attrs.filter(a => a !== "gold").forEach((a, q) => { ctx.fillStyle = ATC[a]; ctx.beginPath(); ctx.arc((rx + 3) * S - (6 + q * 9) * dpr, ry * S + (CUT ? 5 : 7) * dpr, 3.5 * dpr, 0, 7); ctx.fill(); });
-    if (CUT && !lit) { ctx.fillStyle = "#0000004d"; ctx.fillRect(rx * S, ry * S, 3 * S, 3 * S); }
-    if (r.stock > 0) { ctx.fillStyle = "#e0b456"; for (let q = 0; q < Math.min(r.stock, 8); q++) ctx.fillRect((rx + .3 + q * .3) * S, (ry + (CUT ? 2.78 : 2.45)) * S, S * .18, S * .14); }
-    if (r.relic) { ctx.fillStyle = "#d8cfa8"; ctx.fillRect((rx + 1.35) * S, (ry + 2.2) * S, S * .3, S * .4); }
-
-  });
-  { const src = selRoom !== null && V.rooms[selRoom] && V.rooms[selRoom].boss ? selRoom : hoverRoom !== null && V.rooms[hoverRoom] && V.rooms[hoverRoom].boss && !drag ? hoverRoom : null;
-    if (src !== null) { const b = V.rooms[src].boss, c = BOSS_C[b.id] || "#d0482e"; ctx.setLineDash([5 * dpr, 4 * dpr]); ctx.lineDashOffset = -now / 50; ctx.lineWidth = 2 * dpr; ctx.strokeStyle = c; for (const q of b.range || []) { const R = V.rooms[q]; if (!R || q === src) continue; ctx.fillStyle = c + "22"; ctx.fillRect(R.x * S, R.y * S, 3 * S, 3 * S); ctx.strokeRect(R.x * S + 3 * dpr, R.y * S + 3 * dpr, 3 * S - 6 * dpr, 3 * S - 6 * dpr); } ctx.setLineDash([]); } }
-  if (bossMove !== null && V.rooms[bossMove]) { const R = V.rooms[bossMove], a = .6 + .4 * Math.sin(now / 120); ctx.strokeStyle = `rgba(255,122,58,${a})`; ctx.lineWidth = 3 * dpr; ctx.strokeRect(R.x * S, R.y * S, 3 * S, 3 * S); }
-  const heldRoom = drag?.moved && (drag.src.kind === "map" || drag.src.kind === "hand" && selCard()?.kind === "furn") ? hoverRoom : fullRoom;
-  const full = heldRoom != null && V.rooms[heldRoom];
-  if (full && (selKey || fullSource || drag) && full.furn.length >= full.slots) {
-    const r = full;
-    ctx.strokeStyle = "#ffd36a"; ctx.lineWidth = 2 * dpr;
-    r.furn.forEach((_, slot) => {
-      const [x, y] = slotPos(slot, r.slots);
-      ctx.strokeRect((r.x + x - .40) * S, (r.y + y - .42) * S, .80 * S, .84 * S);
-    });
-  }
-  if (prevw) { const hot = prevw.map((p, i) => p.ok && p.rows.length ? i : -1).filter(i => i >= 0); ctx.strokeStyle = `rgba(255,207,90,${.5 + .3 * Math.sin(now / 200)})`; ctx.lineWidth = 3 * dpr; for (const [a, b] of V.adj) { if (!(hot.includes(a) && hot.includes(b))) continue; const A = V.rooms[a], B = V.rooms[b]; ctx.beginPath(); ctx.moveTo((A.x + 1.5) * S, (A.y + 1.5) * S); ctx.lineTo((B.x + 1.5) * S, (B.y + 1.5) * S); ctx.stroke(); } }
-  // 先画相连房间的高亮线，再画试摆标签，数字中间不会被穿线。
-  if (prevw && !fcHover) prevw.forEach((pv, i) => {
-      const room = V.rooms[i];
-      if (!pv.ok || !visibleRoom(room)) return;
-      const rx = room.x, ry = room.y;
-      const cx = (rx + 1.5) * S, cy = (ry + (i === V.lord ? 1.92 : 1.5)) * S, width = 3 * S - 4 * dpr;
-      // 改版甲：只亮放进去会起几种反应；讨伐守不守得住照旧亮出。
-      if (pv.rows.length) {
-        const n = pv.rows.length;
-        roomBadge(ui("map_new_rows", { n }), ui("map_new_short", { n }), cx, cy, width, "#413824", "#ffd36a");
-      }
-      if (SHOW_NUM && pv.gain) {
-        const d = pv.gain.delta;
-        roomBadge(ui("map_income", { n: signedGain(d) }), signedGain(d, true), cx, cy + 16 * dpr, width,
-          d > 0 ? "#8fd07a" : d < 0 ? "#a8372a" : "#514940", d > 0 ? "#1c1712" : "#fff");
-      }
-      if (pv.gain && pv.gain.held != null && pv.gain.held !== pv.gain.was) {
-        const outcome = ui(pv.gain.held ? "fc_held" : "fc_lost");
-        roomBadge(outcome, outcome, cx, cy + 32 * dpr, width, pv.gain.held ? "#2f6a2a" : "#7a2018", "#fff");
-      }
-  });
-  drawLandings(now, S);
-  drawCombatTrails(now, S, visibleRoom);
-  const sa = V.advs.find(a => a.id === selAdv);
-  if (sa) {
-    ctx.setLineDash([4 * dpr, 4 * dpr]); ctx.strokeStyle = "#e0b45699"; ctx.lineWidth = 2 * dpr;
-    for (const n of sa.next) { const B = V.rooms[n]; ctx.beginPath(); ctx.moveTo((sa.x + .5) * S, (sa.y + .5) * S); ctx.lineTo((B.x + 1.5) * S, (B.y + 1.5) * S); ctx.stroke(); }
-    ctx.setLineDash([]);
-  }
-  for (const a of V.advs) {
-    const p = prev[a.id] || [a.x, a.y];
-    const x = p[0] + (a.x - p[0]) * k, y = p[1] + (a.y - p[1]) * k;
-    // 朝向：左右看横向走，上楼回家看背面；走一格跳一下；受击闪白、往回退一点。
-    const mdx = a.x - p[0], mdy = a.y - p[1]; const fc = face[a.id] || (face[a.id] = { r: false, b: false }); if (mdx) fc.r = mdx > 0; if (mdy) fc.b = mdy < 0; else if (mdx) fc.b = false;
-    const hop = (mdx || mdy) && !RM ? Math.abs(Math.sin(Math.PI * k)) * .12 : 0;
-    let hx = 0, hy = 0, white = false; const ht = hits[a.id]; if (ht && now - ht.t < 220) { const q = (now - ht.t) / 220; const b = q < .45 ? q / .45 : 1 - (q - .45) / .55; hx = ht.dx * (.11 + .055 * (ht.tier || 0)) * b; hy = ht.dy * (.11 + .055 * (ht.tier || 0)) * b; white = now - ht.t < 80; }
-    const fy0 = footY(p[0], p[1]), fy1 = footY(a.x, a.y), fyy = fy0 + (fy1 - fy0) * k;
-    const cx = (x + .5 + hx) * S, cy = CUT ? (fyy - .6 + hy - hop) * S : (y + .5 + hy - hop) * S;
-    const fr = (fc.b ? 2 : 0) + (fc.r ? 1 : 0), lk = lookRect(a, fr), ik = lk ? "atlas" : "folk-" + (KIND_LOOK[a.kind] || 3), im = IMG[ik];
-    const h = S * 1.35, w = h * 22 / 34;
-    if (placementHighlight?.id === a.id) {
-      ctx.strokeStyle = "#ffe095"; ctx.lineWidth = 2 * dpr; ctx.beginPath();
-      ctx.ellipse(cx, cy + h * .38, w * .78, h * .22, 0, 0, 2 * Math.PI); ctx.stroke();
-    }
-    if (a.raid) { ctx.fillStyle = "#d0482e88"; ctx.beginPath(); ctx.ellipse(cx, cy + h * .38, w * .75, h * .2, 0, 0, 7); ctx.fill(); }
-    if (a.foe) { ctx.fillStyle = "#ffcf5a66"; ctx.beginPath(); ctx.ellipse(cx, cy + h * .38, w * .7, h * .18, 0, 0, 7); ctx.fill(); }
-    if (a.id === selAdv) { ctx.fillStyle = "#e0b45655"; ctx.beginPath(); ctx.ellipse(cx, cy + h * .38, w * .6, h * .16, 0, 0, 7); ctx.fill(); }
-    if (a.st.some(([t]) => t === "laden") && !fc.b) { const bs = Math.min(9, 5 + Math.floor(Math.log10(a.base + 1) * 2)) * dpr; ctx.fillStyle = "#6b4a1a"; ctx.fillRect(cx + (fc.r ? -w * .55 : w * .2), cy - h * .1, bs + 2 * dpr, bs + 2 * dpr); ctx.fillStyle = "#e0b02a"; ctx.fillRect(cx + (fc.r ? -w * .55 : w * .2) + dpr, cy - h * .1 + dpr, bs, bs); }
-    if (im && im.complete && im.width) { ctx.imageSmoothingEnabled = false; const [sx, sy, fw, fh] = lk || [fr * im.width / 4, 0, im.width / 4, im.height], ww = h * fw / fh; ctx.drawImage(im, sx, sy, fw, fh, cx - ww / 2, cy - h * .55, ww, h);
-      if (white && !RM) { ctx.globalAlpha = .32; ctx.drawImage(whiteOf(ik) || im, sx, sy, fw, fh, cx - ww / 2, cy - h * .55, ww, h); ctx.globalAlpha = 1; } if (fc.b && a.st.some(([t]) => t === "laden")) { const bs = Math.min(9, 5 + Math.floor(Math.log10(a.base + 1) * 2)) * dpr; ctx.fillStyle = "#6b4a1a"; ctx.fillRect(cx - bs / 2 - dpr, cy - h * .2, bs + 2 * dpr, bs + 2 * dpr); ctx.fillStyle = "#e0b02a"; ctx.fillRect(cx - bs / 2, cy - h * .2 + dpr, bs, bs); } }
-    else { ctx.fillStyle = "#ccc"; ctx.beginPath(); ctx.arc(cx, cy, S * .3, 0, 7); ctx.fill(); }
-    a.st.forEach(([t, n], q) => { ctx.fillStyle = ATC[t] || "#ccc"; ctx.fillRect(cx + w * .45, cy - h * .5 + q * S * .2, S * .16, S * .16); if (n > 1) { ctx.fillStyle = "#fff"; ctx.font = `600 ${Math.round(8 * dpr)}px sans-serif`; ctx.textAlign = "left"; ctx.fillText(n, cx + w * .45 + S * .18, cy - h * .5 + q * S * .2 + S * .14); } });
-    { const pt = ctx.getTransform().transformPoint(new DOMPoint(cx, cy - h * .78)); advScr[a.id] = [pt.x * cv.clientWidth / cv.width + cv.offsetLeft, pt.y * cv.clientHeight / cv.height + cv.offsetTop]; }
-    // 伤势条：头顶一格一层伤（颜色按伤的种类）；两种伤、层数够了就是重伤，条变红，旁边写“重伤”，再进伤人的房间就倒下。
-    { const hs = a.st.filter(([t]) => HARM.has(t)), lay = hs.reduce((s, [, n]) => s + n, 0);
-      if (lay > 0) { const G = V.grave_at || 4, cells = Math.max(G, lay), cw = Math.max(5 * dpr, S * .2), gw = cells * cw + (cells - 1) * dpr, gx = cx - gw / 2, gy = cy - h * .78 - (a.base > 0 ? 16 : 3) * dpr, grave = hs.length >= 2 && lay >= G;
-        ctx.fillStyle = grave ? "#ff3b2a" : "#000c"; ctx.fillRect(gx - 2 * dpr, gy - 2 * dpr, gw + 4 * dpr, 9 * dpr);
-        let k = 0; for (const [t, n] of hs) for (let j = 0; j < n; j++, k++) { ctx.fillStyle = ATC[t === "hurt" ? "blade" : t === "burning" ? "fire" : t === "poisoned" ? "poison" : t] || "#e0e0e0"; ctx.fillRect(gx + k * (cw + dpr), gy, cw, 5 * dpr); }
-        for (; k < G; k++) { ctx.fillStyle = "#3a3330"; ctx.fillRect(gx + k * (cw + dpr), gy, cw, 5 * dpr); }
-        if (grave) { ctx.font = `700 ${Math.round(10 * dpr)}px "Noto Sans SC",sans-serif`; ctx.textAlign = "left"; const tw = ctx.measureText(ui("grave_s")).width + 6 * dpr; ctx.fillStyle = "#ff3b2a"; ctx.fillRect(gx + gw + 4 * dpr, gy - 5 * dpr, tw, 13 * dpr); ctx.fillStyle = "#fff"; ctx.fillText(ui("grave_s"), gx + gw + 7 * dpr, gy + 5 * dpr); } } }
-    if (a.base > 0) { ctx.textAlign = "center"; const big = a.base * a.mult >= 20; ctx.font = `600 ${Math.round((big ? 11 : 9) * dpr)}px sans-serif`; const s = a.mult > 1 ? a.base + "×" + a.mult : "" + a.base; const tw = ctx.measureText(s).width + 6 * dpr; ctx.fillStyle = "#000a"; ctx.fillRect(cx - tw / 2, cy - h * .78, tw, 13 * dpr); ctx.fillStyle = big ? "#ffb070" : "#ffe39a"; ctx.fillText(s, cx, cy - h * .78 + 10 * dpr); }
-    if ((a.id === selAdv || a.id === hoverAdv) && advName(a)) { const s = advName(a); ctx.font = `700 ${Math.round(11 * dpr)}px "Noto Sans SC",sans-serif`; ctx.textAlign = "center"; const tw = ctx.measureText(s).width + 8 * dpr, ty = cy - h * .78 - (a.base > 0 ? 16 * dpr : 0); ctx.fillStyle = "#000c"; ctx.fillRect(cx - tw / 2, ty, tw, 14 * dpr); ctx.fillStyle = "#fff"; ctx.fillText(s, cx, ty + 11 * dpr); }
-    if (a.back) { ctx.fillStyle = "#a070d0"; ctx.fillRect(cx - w * .5 - 15 * dpr, cy - h * .62, 14 * dpr, 13 * dpr); ctx.fillStyle = "#fff"; ctx.font = `700 ${Math.round(10 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.fillText(ui("back_mark"), cx - w * .5 - 8 * dpr, cy - h * .62 + 10 * dpr); }
-  }
-  if (V.day && V.day.phase !== "day") { ctx.fillStyle = V.day.phase === "night" ? "#0a1030a0" : "#30180a50"; ctx.fillRect(0, 0, V.w * S, 3 * S); }
-  if (coachRoom !== null && coachRoom !== undefined && V.rooms[coachRoom]) { const r = V.rooms[coachRoom], a = RM ? 1 : .55 + .45 * Math.sin(now / 160); ctx.strokeStyle = `rgba(255,211,106,${a})`; ctx.lineWidth = 4 * dpr; ctx.strokeRect(r.x * S - 3 * dpr, r.y * S - 3 * dpr, 3 * S + 6 * dpr, 3 * S + 6 * dpr); ctx.fillStyle = `rgba(255,211,106,${a})`; const ax = (r.x + 1.5) * S, ay = r.y * S - 8 * dpr - (RM ? 0 : Math.abs(Math.sin(now / 200)) * 6 * dpr); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax - 8 * dpr, ay - 12 * dpr); ctx.lineTo(ax + 8 * dpr, ay - 12 * dpr); ctx.fill(); }
-  if (V8()) { townLabels(now, S); fcDraw(now, S, visibleRoom); tavernDraw(now, S); }
-  if (typeof peekRoom === "string" && !drag) { const [a, b] = peekRoom.slice(1).split("-").map(Number); if (V.rooms[a] && V.rooms[b]) { const [wx, wy] = wayTile(a, b); ctx.strokeStyle = "#efe6d888"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(wx * S + dpr, wy * S + dpr, S - 2 * dpr, S - 2 * dpr); } }
-  if (typeof peekRoom === "number" && V.rooms[peekRoom] && !drag) { const R = V.rooms[peekRoom]; ctx.strokeStyle = "#efe6d888"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(R.x * S + dpr, R.y * S + dpr, 3 * S - 2 * dpr, 3 * S - 2 * dpr); }
+  for (const id of Object.keys(advScr)) delete advScr[id];
+  isoActorHitBoxes.clear(); isoObjects.length=0;
+  drawMapLayers(now,S,k);
+  if (mapLayer === "dungeon") tavernDraw(now,S);
+  const underground = mapLayer === "dungeon";
+  const tr = ctx.getTransform();
+  const visibleRoom = r => {
+    const b = isoSquareBounds(r.x,r.y,3,S);
+    return b.right+tr.e>=-S && b.left+tr.e<=cv.width+S && b.bottom+tr.f>=-S && b.top+tr.f<=cv.height+2*S;
+  };
   calls = calls.filter(q => now - q.t < 2200);
   pops = pops.filter(p => now - p.t < 1400);
-  const notes = calls.length || pops.length || reactionMarks.length || finalMarks.length ? combatLabelLayout(now, S, k) : null;
+  const notes = underground && (calls.length || pops.length || reactionMarks.length || finalMarks.length) ? combatLabelLayout(now, S, k) : null;
   if (notes) drawReactions(now, S, visibleRoom, notes);
-  for (const q of calls) {
+  if (notes) for (const q of calls) {
     const r = V.rooms[q.r], f = (now - q.t) / 2200;
     ctx.font = `900 ${Math.round(14*dpr)}px "Noto Sans SC",sans-serif`;
     const w = ctx.measureText(q.s).width + 16*dpr, h = 24*dpr;
-    const pos = notes.place((r.x+1.5)*S, (r.y+.9)*S - Math.min(1,f*6)*6*dpr - 16*dpr, w, h);
+    const [cx,cy] = isoPoint(r.x+1.5,r.y+1.5,S);
+    const pos = notes.place(cx, cy - S - Math.min(1,f*6)*6*dpr - 16*dpr, w, h);
     if (!pos) continue;
     const {x,y} = pos;
     ctx.globalAlpha = f < .8 ? 1 : (1-f)*5; ctx.textAlign = "center";
@@ -1796,7 +1336,7 @@ function draw(now) {
     ctx.strokeRect(x,y,w,h); ctx.fillStyle = "#fff"; ctx.fillText(q.s,x+w/2,y+18*dpr); ctx.globalAlpha = 1;
   }
   ctx.textAlign = "center";
-  for (const p of pops) {
+  if (notes) for (const p of pops) {
     const f = Math.max(0, (now - p.t) / 1400); if (now < p.t) continue;
     // 数字按大小分档：越大越大，出现时砸下来（1.6 倍缩回 1 倍）。
     const ms = now - p.t, pop = !RM && ms < 120 ? 1.6 - .6 * (1 - Math.pow(1 - ms / 120, 3)) : 1;
@@ -1804,7 +1344,8 @@ function draw(now) {
     ctx.font = `900 ${Math.round(fs * pop * dpr)}px "Noto Sans SC",sans-serif`;
     const th = fs * pop * dpr + 6*dpr, tw = ctx.measureText(p.s).width + 10*dpr;
     const rise = RM ? 0 : Math.max(0, ms - 600) / 800 * S * 1.2;
-    const pos = notes.place(p.x * S, p.y * S - rise - th, tw, th);
+    const [u,v] = isoPoint(p.x,p.y,S);
+    const pos = notes.place(u, v - (p.lift || .5)*S - rise - th, tw, th);
     if (!pos) continue;
     const px = pos.x + tw/2, py = pos.y + th - 3*dpr;
     ctx.globalAlpha = ms < 900 ? 1 : 1 - (ms - 900) / 500;
@@ -1813,11 +1354,10 @@ function draw(now) {
     ctx.globalAlpha = 1;
   }
   spreads = spreads.filter(p => now - p.t < 900);
-  for (const p of spreads) { const A = V.rooms[p.a], B = V.rooms[p.b]; if (!A || !B) continue; const f = (now - p.t) / 900, ax = (A.x + 1.5) * S, ay = (A.y + 1.5) * S, bx = (B.x + 1.5) * S, by = (B.y + 1.5) * S; ctx.globalAlpha = 1 - f * .6; ctx.strokeStyle = p.c; ctx.lineWidth = 3 * dpr; ctx.setLineDash([6 * dpr, 4 * dpr]); ctx.lineDashOffset = -now / 30; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]); const k = Math.min(1, f * 1.6); ctx.fillStyle = p.c; ctx.fillRect(ax + (bx - ax) * k - 5 * dpr, ay + (by - ay) * k - 5 * dpr, 10 * dpr, 10 * dpr); ctx.globalAlpha = 1; }
+  if (underground) for (const p of spreads) { const A = V.rooms[p.a], B = V.rooms[p.b]; if (!A || !B) continue; const f = (now - p.t) / 900, [ax,ay] = isoPoint(A.x+1.5,A.y+1.5,S), [bx,by] = isoPoint(B.x+1.5,B.y+1.5,S); ctx.globalAlpha = 1 - f * .6; ctx.strokeStyle = p.c; ctx.lineWidth = 3 * dpr; ctx.setLineDash([6 * dpr, 4 * dpr]); ctx.lineDashOffset = -now / 30; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]); const k = Math.min(1, f * 1.6); ctx.fillStyle = p.c; ctx.fillRect(ax + (bx - ax) * k - 5 * dpr, ay + (by - ay) * k - 5 * dpr, 10 * dpr, 10 * dpr); ctx.globalAlpha = 1; }
   dusts = dusts.filter(d => now - d.t < 700);
-  for (const d of dusts) { const f = (now - d.t) / 700; ctx.globalAlpha = 1 - f; ctx.fillStyle = d.c; ctx.fillRect((d.x + d.dx * f) * S, (d.y + d.dy * f + f * f * .8) * S, S * .14, S * .14); ctx.globalAlpha = 1; }
-  drawForkTraffic(now, S);
-  if (placementHighlight) drawPlacementHighlight(placementHighlight, now, S);
+  if (underground) for (const d of dusts) { const f = (now - d.t) / 700; const [u,v] = isoPoint(d.x,d.y,S); ctx.globalAlpha = 1 - f; ctx.fillStyle = d.c; ctx.fillRect(u + d.dx*f*S, v + (d.dy*f + f*f*.8)*S, S * .14, S * .14); ctx.globalAlpha = 1; }
+
   // 金点画在整屏的一层上，飞出地图也看得见，一路飞到魔力上。
   coins = coins.filter(c => now - c.t < 900);
   const fx = $("fxc"), fc2 = fx.getContext("2d");
@@ -1825,8 +1365,8 @@ function draw(now) {
     const W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr); if (fx.width !== W || fx.height !== H) { fx.width = W; fx.height = H; }
     fc2.clearRect(0, 0, W, H); fx.dirty = coins.length > 0;
     const hb = $("magic").getBoundingClientRect(), cb = cv.getBoundingClientRect();
-    const tx = (hb.left + hb.width / 2) * dpr, ty = (hb.top + hb.height / 2) * dpr, ox = cb.left * dpr + Math.round(CX * dpr) - X0 * S, oy = cb.top * dpr + Math.round(CY * dpr);
-    for (const c of coins) { const f = Math.max(0, (now - c.t) / 900); if (f <= 0) continue; const e = f * f, sx = ox + c.x * S, sy = oy + c.y * S; const x = sx + (tx - sx) * e + c.dx * S * Math.sin(f * 3.14), y = sy + (ty - sy) * e - S * Math.sin(f * 3.14); const u = Math.max(dpr, Math.round(S / 24));
+    const tx = (hb.left + hb.width / 2) * dpr, ty = (hb.top + hb.height / 2) * dpr, ox = cb.left * dpr + Math.round(CX * dpr), oy = cb.top * dpr + Math.round(CY * dpr);
+    if (underground) for (const c of coins) { const f = Math.max(0, (now - c.t) / 900); if (f <= 0) continue; const e = f * f, [u0,v0] = isoPoint(c.x,c.y,S), sx = ox + u0, sy = oy + v0; const x = sx + (tx - sx) * e + c.dx * S * Math.sin(f * 3.14), y = sy + (ty - sy) * e - S * Math.sin(f * 3.14); const u = Math.max(dpr, Math.round(S / 24));
       const half = (speed >= 16 ? 2 : 1 + Math.round(2 * Math.abs(Math.cos(f * Math.PI * 3)))) * u;
       if (notes && x >= cb.left*dpr && x <= cb.right*dpr && y >= cb.top*dpr && y <= cb.bottom*dpr &&
           notes.covers(x-ox,y-oy,Math.max(half+u,3*u)+2*dpr)) continue;
@@ -1837,14 +1377,7 @@ function draw(now) {
   }
 }
 let FURN_ATTRS = {};
-function drawGhost(x, y, s, a) {
-  ctx.globalAlpha = Math.max(0, a); ctx.fillStyle = "#d8c8f0";
-  ctx.beginPath(); ctx.arc(x, y - s * .1, s * .22, Math.PI, 0); ctx.lineTo(x + s * .22, y + s * .2);
-  for (let k = 0; k < 4; k++) ctx.lineTo(x + s * .22 - (k + .5) * s * .11, y + s * (k % 2 ? .2 : .12));
-  ctx.lineTo(x - s * .22, y + s * .2); ctx.fill();
-  ctx.fillStyle = "#2a2030"; ctx.fillRect(x - s * .1, y - s * .12, s * .05, s * .07); ctx.fillRect(x + s * .05, y - s * .12, s * .05, s * .07);
-  ctx.globalAlpha = 1;
-}
+
 
 let shownMagic = null;
 function tweenMagic() {
@@ -2017,70 +1550,6 @@ function slotCorners(x, y, rx, ry, arm, unit, color) {
     ctx.fillRect(edgeX, edgeY - (dy > 0 ? arm : 0), unit, arm);
   }
 }
-function drawCombatTrails(now, S, visibleRoom) {
-  if ((!reactionMarks.length && !finalMarks.length) || (NIGHT() && fcHover)) return;
-  const unit = Math.max(dpr, Math.round(S / 19)), fast = speed >= 16;
-  ctx.save();
-  for (const m of reactionMarks) {
-    const age = now - m.at, room = V.rooms[m.room];
-    if (!m.started || age > (fast ? 115 : 275) || !room || !visibleRoom(room)) continue;
-    if (m.slot !== null && room.furn[m.slot]?.id !== m.card) continue;
-    const sx = m.sx * S, sy = m.sy * S, style = trailStyles[m.trail];
-    if (m.card) {
-      const bracket = RM ? .33 : .3 + .1 * (1 - Math.min(1, age / 120));
-      slotCorners(sx, sy, bracket * S, .29 * S, (2 + m.tier) * unit, unit, chainColors[m.tier]);
-    }
-    if (RM || !m.card || m.tx == null) continue;
-    const dx = m.tx * S - sx, dy = m.ty * S - sy, length = Math.hypot(dx, dy);
-    if (length < .35 * S) continue;
-    // 尾端停在受击者轮廓外。整层先于人物、路线标记绘制。
-    const reach = Math.max(0, 1 - .3 * S / length);
-    const t = Math.min(1, age / (fast ? 90 : 195));
-    const arch = Math.min(.72 * S, length * .5) * style.arc;
-    if (!fast && t < 1) {
-      ctx.fillStyle = style.mid;
-      for (let j = 1; j <= 8; j++) {
-        const u = t - j * .036;
-        if (u <= 0) break;
-        const x = sx + u * dx * reach, y = sy + u * dy * reach - 4 * u * (1 - u) * arch;
-        ctx.fillRect(Math.round(x / unit) * unit, Math.round(y / unit) * unit, unit * 2, unit);
-      }
-    }
-    for (let k = fast ? 1 : 3; k >= 0; k--) {
-      const u = t - k * .13;
-      if (u < 0 || (t === 1 && k > 0)) continue;
-      const x = sx + u * dx * reach, y = sy + u * dy * reach - 4 * u * (1 - u) * arch;
-      if (k === 0) trailPixel(style, x, y, unit);
-      else { ctx.fillStyle = k === 1 ? style.light : style.mid; ctx.fillRect(Math.round(x), Math.round(y), unit * (k === 1 ? 2 : 1), unit); }
-    }
-    if (!fast && t === 1) {
-      const f = Math.min(1, (age - 195) / 80), x = sx + dx * reach, y = sy + dy * reach;
-      const spread = (2 + 3 * f) * unit;
-      ctx.fillStyle = style.light;
-      ctx.fillRect(x - dy / length * spread, y + dx / length * spread, unit, unit);
-      ctx.fillRect(x + dy / length * spread, y - dx / length * spread, unit, unit);
-    }
-  }
-  for (const m of finalMarks) {
-    const age = now - m.at;
-    if (!m.started || age > 370 || RM || fast) continue;
-    const t = Math.min(1, age / 370), x = m.x * S, y = (m.y + .32) * S;
-    const width = (m.kind === "guard" ? 1 - t : t) * .55 * S + 2 * unit;
-    if (m.kind === "heavy") {
-      ctx.fillStyle = "#9ca0b0";
-      for (const d of [-1, 1]) for (let j = 1; j <= 3; j++)
-        ctx.fillRect(x + d * width * j / 2, y - Math.min(t * (1-t) * S * 2, .5*S) + (j % 2) * unit, 2 * unit, unit);
-    } else if (m.kind === "flee") {
-      ctx.fillStyle = "#b19ae0";
-      for (let j = 0; j < 3; j++) { const xx = x - width - j * 3 * unit;
-        ctx.fillRect(xx, y, unit, unit); ctx.fillRect(xx + unit, y - unit, 2 * unit, unit); ctx.fillRect(xx + unit, y + unit, 2 * unit, unit);
-      }
-    } else {
-      slotCorners(x, y - .26 * S, width, .25 * S, 3 * unit, unit, "#dcae52");
-    }
-  }
-  ctx.restore();
-}
 let landings = [];
 function recordLanding(o, before, after) {
   const moved = o.op === "move", item = moved ? before.rooms[o.from]?.furn[o.fslot] : before.hand[o.hand];
@@ -2108,30 +1577,6 @@ function recordLanding(o, before, after) {
   landings = landings.filter(m => m.x !== x || m.y !== y);
   landings.push({room, slot, card:item.id, x, y, at:performance.now()});
 }
-function drawLandings(now, S) {
-  if (!landings.length) return;
-  const quick = RM || speed >= 16, span = quick ? 280 : 520;
-  landings = landings.filter(m => now - m.at < span);
-  if (fcHover || drag?.moved) return;
-  const unit = Math.max(dpr, Math.round(S / 20));
-  ctx.save();
-  for (const m of landings) {
-    const p = Math.min(1, (now - m.at) / span), x = m.x * S, y = (m.y + .22) * S;
-    if (m.slot !== null && V.rooms[m.room]?.furn[m.slot]?.id !== m.card) continue;
-    const width = (quick ? .41 : .2 + .45 * Math.sin(p * Math.PI)) * S;
-    ctx.fillStyle = "#6b4220"; ctx.fillRect(x - width, y + unit, 2 * width, 2 * unit);
-    ctx.fillStyle = "#fbe8a0"; ctx.fillRect(x - width, y, Math.max(2*unit, width*.48), unit);
-    ctx.fillRect(x + width - Math.max(2*unit, width*.48), y, Math.max(2*unit, width*.48), unit);
-    if (quick) continue;
-    for (const sign of [-1, 1]) {
-      const xx = x + sign * (.22 + .6*p) * S, yy = y - 4*p*(1-p)*.36*S;
-      ctx.fillStyle = "#dcae52"; ctx.fillRect(xx, yy, 2*unit, unit);
-      ctx.fillStyle = "#938a8e"; ctx.fillRect(xx + sign * 2 * unit, yy + 3*unit, unit, unit);
-    }
-  }
-  ctx.restore();
-}
-
 function stageReaction(f, roomOrder, now, exits, skipping) {
   const room = V.rooms[f.room], id = f.recipient;
   if (!room || id == null) return;
@@ -2150,7 +1595,7 @@ function stageReaction(f, roomOrder, now, exits, skipping) {
   reactionMarks.push({ room: f.room, id, at, count, tier, lane: idx % 4, slot, card, trail: reactionTrail(f), rule: f.row,
     score: Number.isFinite(f.base_gain) && Number.isFinite(f.mult) ? "+" + nf(f.base_gain) + " ×" + nf(f.mult) : "",
     sx: room.x + fx, sy: room.y + fy, tx: pos ? pos[0] + .5 : null,
-    ty: pos ? CUT ? footY(pos[0], pos[1]) - .6 : pos[1] + .5 : null,
+    ty: pos ? pos[1] + .5 : null,
     ttl: fast ? 270 : 760, started: false });
   if (!fast && !RM) focusUntil = Math.max(focusUntil, at + (tier > 0 ? 150 : 90));
 }
@@ -2172,6 +1617,7 @@ function finishMark(x, y, text, kind, at) {
   finalMarks.push({ x, y, text, at, kind, started: false });
 }
 function startFinishes(now) {
+  finalMarks = finalMarks.filter(m => now - m.at < 850);
   for (const m of finalMarks) {
     if (m.started || now < m.at) continue;
     m.started = true;
@@ -2195,23 +1641,20 @@ function combatLabelLayout(now, S, k) {
   function addOverlay([l,t,r,b]) {
     boxes.push({x:left+(l-fixed.canvasX)*dpr, y:top+(t-fixed.canvasY)*dpr, w:(r-l)*dpr, h:(b-t)*dpr});
   }
-  for (const a of V.advs) {
-    const [px, py] = prev[a.id] || [a.x, a.y];
-    const x = px + (a.x - px) * k, y = py + (a.y - py) * k;
-    const foot = CUT ? footY(px, py) * (1-k) + footY(a.x, a.y) * k - .6 : y + .5;
-    boxes.push({ x: (x - .15) * S, y: (foot - .9) * S, w: 1.3 * S, h: 1.7 * S });
-    if (a.id === selAdv) for (const ri of a.next) {
-      const target = V.rooms[ri], dx = target.x + 1 - a.x, dy = target.y + 1 - a.y;
-      const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) * 3));
-      for (let i = 0; i <= steps; i++) boxes.push({
-        x: (a.x + .25 + dx*i/steps)*S, y: (a.y + .25 + dy*i/steps)*S, w: .5*S, h: .5*S
-      });
-    }
+  for (const [l,t,r,b] of isoActorHitBoxes.values())
+    boxes.push({x:l*dpr+left,y:t*dpr+top,w:(r-l)*dpr,h:(b-t)*dpr});
+  function avoidRoute(ax,ay,bx,by) {
+    const [a,b] = isoPoint(ax,ay,S), [c,d] = isoPoint(bx,by,S);
+    const n = Math.max(1,Math.ceil(Math.hypot(c-a,d-b)/(.45*S)));
+    for (let i=0;i<=n;i++) boxes.push({x:a+(c-a)*i/n-.18*S,y:b+(d-b)*i/n-.18*S,w:.36*S,h:.36*S});
+  }
+  const actor = V.advs.find(a => a.id === selAdv);
+  if (actor) for (const n of actor.next) {
+    const r = V.rooms[n]; avoidRoute(actor.x+.5,actor.y+.5,r.x+1.5,r.y+1.5);
   }
   if (placementHighlight?.kind === "fork") {
-    const a = V.rooms[placementHighlight.fromRoom], b = V.rooms[placementHighlight.room];
-    if (a && b) boxes.push({ x: (Math.min(a.x,b.x)+1.1)*S, y: (Math.min(a.y,b.y)+1.1)*S,
-      w: (Math.abs(a.x-b.x)+.8)*S, h: (Math.abs(a.y-b.y)+.8)*S });
+    const a=V.rooms[placementHighlight.fromRoom], b=V.rooms[placementHighlight.room];
+    if (a && b) avoidRoute(a.x+1.5,a.y+1.5,b.x+1.5,b.y+1.5);
   }
   // Try short vertical shifts first, then the near side of the same room before moving farther away.
   function place(cx, intended, w, h) {
@@ -2248,14 +1691,14 @@ function drawReactions(now, S, visibleRoom, notes) {
     if (m.slot !== null && room.furn[m.slot]?.id !== m.card) continue;
     labels.set(m.room + ":" + m.lane, m);
   }
-  finalMarks = finalMarks.filter(m => now - m.at < 850);
   const stamps = new Map();
   for (const m of finalMarks) if (m.started) stamps.set(m.x + ":" + m.y, m);
   const stampFont = "900 " + Math.round(17 * dpr) + "px sans-serif";
   ctx.font = stampFont;
   for (const m of stamps.values()) {
     const w = ctx.measureText(m.text).width + 24 * dpr, h = 23 * dpr;
-    const pos = notes.place(m.x*S, (m.y-.7)*S-h, w, h);
+    const [u,v] = isoPoint(m.x,m.y,S);
+    const pos = notes.place(u, v-.7*S-h, w, h);
     if (!pos) continue;
     const {x,y} = pos;
     const ink = m.kind === "guard" ? "#6b4220" : m.kind === "flee" ? "#4a3577" : "#74322a";
@@ -2272,7 +1715,8 @@ function drawReactions(now, S, visibleRoom, notes) {
     const streak = [3, 6, 10].includes(m.count) ? ui("combo_count", { n: m.count }) + " " : "";
     const text = streak + title + (m.score ? "  " + m.score : "");
     const w = ctx.measureText(text).width + 8 * dpr, h = font + 6 * dpr;
-    const pos = notes.place((r.x+1.5)*S, (r.y+.35)*S - (m.lane+1)*18*dpr, w, h);
+    const [u,v] = isoPoint(r.x+1.5,r.y+1.5,S);
+    const pos = notes.place(u, v-S - (m.lane+1)*18*dpr, w, h);
     if (!pos) continue;
     const {x,y} = pos;
     ctx.fillStyle = "#19151d"; ctx.fillRect(x, y, w, h);
@@ -2317,7 +1761,7 @@ function handleFx(skipping = false) {
         soundCue("coin");
         if (position) {
           const big = f.total >= Math.max(20, V.best / 2);
-          pops.push({ s: "+" + nf(f.total), n: f.total, x, y: y - 1.3, t: now, big });
+          pops.push({ s: "+" + nf(f.total), n: f.total, x, y, lift: 1.3, t: now, big });
           const nc = Math.min(speed >= 16 ? 4 : 16, 1 + Math.floor(Math.log10(f.total + 1) * 4));
           for (let q = 0; !RM && q < nc; q++) coins.push({ x, y, dx: (Math.random() - .5) * 3, t: now + q * 32 });
         }
@@ -2340,7 +1784,7 @@ function handleFx(skipping = false) {
       if (!f.friendly) callout(f.target, ui("wave_mark"), "#d0482e");
       activeRaidTarget = f.friendly ? null : f.target;
     }
-    if (f.night !== undefined) { setTimeout(() => { const lg = V.log.find(l => l.key === "night" && l.args.day === f.night); const e = lg && lg.args.earned !== undefined ? ui("night_earned", { n: nf(lg.args.earned) }) : ""; const up = performance.now() - tierFx < 200 ? ui("night_tier", { n: V.tier + 1 }) : ""; (performance.now() - repAt < 12000 ? (c, t) => news(t, e, 6000) : wres)("ok", ui("night_t", { n: f.night }), [e, SHOW_NUM && lg && lg.args.estimate != null ? ui("night_estimate", { n:nf(lg.args.estimate) }) : "", up, ui((V.town.facilities || []).some(x => x.id === "tavern" && x.open && x.ops !== false) ? "night_l" : "night_l0", { n: f.night + 1 })], 9000); if (up) setTimeout(() => jig(2.5), 200 + 380); }, 0); if ((V.town.facilities || []).some(x => x.id === "tavern" && x.open && x.ops !== false)) selFac = "tavern"; }
+    if (f.night !== undefined) { setTimeout(() => { const lg = V.log.find(l => l.key === "night" && l.args.day === f.night); const e = lg && lg.args.earned !== undefined ? ui("night_earned", { n: nf(lg.args.earned) }) : ""; const up = performance.now() - tierFx < 200 ? ui("night_tier", { n: V.tier + 1 }) : ""; (performance.now() - repAt < 12000 ? (c, t) => news(t, e, 6000) : wres)("ok", ui("night_t", { n: f.night }), [e, SHOW_NUM && lg && lg.args.estimate != null ? ui("night_estimate", { n:nf(lg.args.estimate) }) : "", up, ui((V.town.facilities || []).some(x => x.id === "tavern" && x.open && x.ops !== false) ? "night_l" : "night_l0", { n: f.night + 1 })], 9000); if (up) setTimeout(() => jig(2.5), 200 + 380); }, 0); if (mapLayer === "surface" && (V.town.facilities || []).some(x => x.id === "tavern" && x.open && x.ops !== false)) selFac = "tavern"; }
     if (f.mob !== undefined && f.room !== undefined && V.rooms[f.room]) { const R = V.rooms[f.room], sl = R.furn.findIndex(x => x.id === f.mob), [fx, fy] = slotPos(sl, R.slots); if (sl >= 0) jolts[f.room] = { slot: sl, t: performance.now() }; pops.push({ s: f.left > 0 ? "-1" : ui("mob_ko"), x: R.x + fx, y: R.y + fy - .5, c: "#fff", bg: "#8a1f1f", t: performance.now(), big: f.left <= 0 }); }
     if (f.boss !== undefined && f.left !== undefined && f.room !== undefined && V.rooms[f.room]) { const R = V.rooms[f.room]; bossHit[f.room] = performance.now(); jig(.8); pops.push({ s: f.left > 0 ? "-1" : ui("boss_ko"), x: R.x + 1.5, y: R.y + .6, c: "#fff", bg: "#d0482e", t: performance.now(), big: true }); }
     if (f.boss_down !== undefined && V.rooms[f.room]) { freeze(90); jig(2.2); callout(f.room, ui("boss_down_s"), "#d0482e"); }
@@ -2392,7 +1836,7 @@ function overlayBounds(now) {
   if (overlayCache && now < nextOverlayRead) return overlayCache;
   nextOverlayRead = now + 120;
   const board = $("board"), rect = board.getBoundingClientRect(), canvas = cv.getBoundingClientRect(), blocks = [];
-  for (const id of ["zk","pbadge","toast","foot","coach","wres"]) {
+  for (const id of ["zk","map-layers","pbadge","toast","foot","coach","wres"]) {
     const el = $(id);
     if (!el || !board.contains(el) || (id === "toast" && !(now < toast.until))) continue;
     const r = el.getBoundingClientRect();
@@ -2401,7 +1845,10 @@ function overlayBounds(now) {
   overlayCache = {blocks,canvasX:canvas.left-rect.left,canvasY:canvas.top-rect.top};
   return overlayCache;
 }
-new ResizeObserver(() => { nextOverlayRead = 0; }).observe($("board"));
+new ResizeObserver(() => {
+  nextOverlayRead = 0;
+  if (V && ($("board").clientWidth !== fit.bw || $("board").clientHeight !== fit.bh)) fit();
+}).observe($("board"));
 function barFollow(now) {
   requestAnimationFrame(barFollow);
   const el = $("bar"), board = $("board"), p = advScr[barFor];
@@ -2418,10 +1865,10 @@ function barFollow(now) {
   }
   const w = el.offsetWidth, h = el.offsetHeight, W = board.clientWidth, H = board.clientHeight;
   const fixed = overlayBounds(now), blocks = fixed.blocks.slice();
-  for (const r of V.rooms) {
+  if (mapLayer === "dungeon") for (const r of V.rooms) {
     if (!r.usable && !r.can_dig) continue;
-    const x = cv.offsetLeft + CX + (r.x - X0) * cs, y = cv.offsetTop + CY + r.y * cs;
-    blocks.push([x-3,y-5,x+3*cs+3,y+3*cs+3]);
+    const b=isoSquareBounds(r.x,r.y,3,cs), x=cv.offsetLeft+CX, y=cv.offsetTop+CY;
+    blocks.push([x+b.left-3,y+b.top-cs,x+b.right+3,y+b.bottom+5]);
   }
   const limit = (v, max) => Math.max(4,Math.min(max-4,v));
   const near = limit(p[0]-w/2,W-w);
@@ -2555,7 +2002,7 @@ function coinFly(from, to, n) {
 function bar() { if (!show && !lastWalk) barStatic(null); }
 function hammer(f) {
   let rect = null;
-  if (f.room !== undefined && f.room !== null) { const r = V.rooms[f.room], cb = cv.getBoundingClientRect(); rect = { left: cb.left + CX + (r.x - X0) * cs, top: cb.top + CY + r.y * cs, width: 3 * cs, height: 3 * cs }; flashes[f.room] = performance.now(); flashC[f.room] = "#d9a441"; }
+  if (f.room !== undefined && f.room !== null) { const r = V.rooms[f.room], bounds = mapClientRect(r.x,r.y,3); rect = bounds; flashes[f.room] = performance.now(); flashC[f.room] = "#d9a441"; }
   else { const el = document.querySelector(`#hand [data-k="${f.merge}:${f.lv}"]`) || $("hand"); rect = el.getBoundingClientRect(); setTimeout(() => { const e2 = document.querySelector(`#hand [data-k="${f.merge}:${f.lv}"]`); if (e2) { e2.classList.remove("squash"); void e2.offsetWidth; e2.classList.add("squash"); } }, 400); }
   jig(1.2);
   if (RM) return;
@@ -2651,7 +2098,7 @@ function overScreen() {
       const next = call({ op: "new", seed, meta: loadMeta() || meta });
       if (!next.ok) return;
       placementCue = null; $("layout-result").textContent = "";
-      V = next.r; save();
+      V = next.r; resetMapView(); save();
       $("news").innerHTML = ""; $("wres").classList.remove("on"); setHold(false);
       calls = []; show = null; queued = null; showTok++; lastWalk = null;
       selKey = null; prevw = null; selRoom = null; selEdge = null; selAdv = null; selFac = null; bossMove = null;
@@ -2704,13 +2151,16 @@ function coach() {
   const target = st.el && document.querySelector(st.el);
   if (target) {
     target.classList.add("coach-hl");
-    if ($("wbody").contains(target) && coach.revealed !== coachI && !V.offer.length && !$("offer").matches(".on:not(.closing)")) {
+    if ($("wbody").contains(target) && coach.revealed !== coachI && !V.offer.length && !$("offer").classList.contains("on")) {
       coach.revealed = coachI;
       const step = coachI;
       requestAnimationFrame(() => {
         if (coachI !== step) return;
         const current = document.querySelector(st.el);
-        if (current) current.scrollIntoView({ block: "nearest", inline: "nearest" });
+        if (!current) return;
+        const scroller=$("wbody"), clip=scroller.getBoundingClientRect(), card=current.getBoundingClientRect();
+        if (card.top<clip.top+6) scroller.scrollTop+=card.top-clip.top-6;
+        else if (card.bottom>clip.bottom-6) scroller.scrollTop+=card.bottom-clip.bottom+6;
       });
     }
   }
@@ -2872,7 +2322,7 @@ function keepCopies(key, room) {
   else prevw = null;
   refresh();
 }
-function pickKey(k) { fullRoom = null; fullSource = null; if (k && k === selKey) { cancelCard(); return; } selKey = k; fcHover = null; { const c0 = V.hand.find(x => keyOf(x) === k); if (c0) toast(ui(c0.kind === "foe" ? "sel_foe" : c0.kind === "pass" ? "sel_pass" : "sel_room")); } if (selKey) { handOrder = [k].concat(handOrder.filter(x => x !== k)); seenCards.add(k.split(":")[0]); saveSeen(); } selAdv = null; selRoom = null; selEdge = null; doPreview(); refresh(); }
+function pickKey(k) { selFac=null; fullRoom = null; fullSource = null; if (k && k === selKey) { cancelCard(); return; } selKey = k; fcHover = null; { const c0 = V.hand.find(x => keyOf(x) === k); if (c0) toast(ui(c0.kind === "foe" ? "sel_foe" : c0.kind === "pass" ? "sel_pass" : "sel_room")); } if (selKey) { handOrder = [k].concat(handOrder.filter(x => x !== k)); seenCards.add(k.split(":")[0]); saveSeen(); } selAdv = null; selRoom = null; selEdge = null; doPreview(); refresh(); }
 
 // 每个夜间局面独立缓存试摆结果。切换卡牌时只保留最新的待算任务。
 let gainWorker = null, workerUnavailable = false, runningGain = null, waitingGain = null;
@@ -3048,7 +2498,7 @@ async function showOffer() {
     if (!RM) await sleep(480);
     // 下一包可能已经打开，退出动画不能再碰选牌或手牌状态。
     if (offerKey !== closingKey) return;
-    el.classList.remove("on", "closing"); offerKey = "";
+    el.classList.remove("on", "closing"); offerKey = ""; coach();
   }
 }
 
@@ -3226,8 +2676,8 @@ function rumorPopDraw() {
   if (nt) h += `<div class="tt">${ui("rp_plant", { n: nf(cost) })}</div><div class="ats">${(V.open_attrs || []).map(a => { const real = R.attrs.includes(a); return `<button data-pa="${a}" class="${real ? "" : "fake"}" style="border-color:${ATC[a] || "#555"}" ${poor ? "disabled" : ""}>${TG(a)}${real ? "" : `<small>${ui("rp_fake")}</small>`}</button>`; }).join("")}</div>`;
   else h += `<div class="dim" style="margin-top:6px">${NIGHT() ? ui("ops_locked") : ui("rumor_day")}</div>`;
   el.innerHTML = h; el.classList.add("on");
-  const b = cv.getBoundingClientRect(), sx = b.left + CX + (R.x - X0 + 3) * cs + 8, sy = b.top + CY + R.y * cs, w = el.offsetWidth, hh = el.offsetHeight;
-  let x = sx, y = sy; if (x + w > innerWidth - 6) x = b.left + CX + (R.x - X0) * cs - w - 8; x = Math.max(6, x); y = Math.max(6, Math.min(innerHeight - hh - 6, y));
+  const b = mapClientRect(R.x,R.y,3), sx = b.right + 8, sy = b.top, w = el.offsetWidth, hh = el.offsetHeight;
+  let x = sx, y = sy; if (x + w > innerWidth - 6) x = b.left - w - 8; x = Math.max(6, x); y = Math.max(6, Math.min(innerHeight - hh - 6, y));
   el.style.left = x + "px"; el.style.top = y + "px";
   el.querySelector("#rpx").onclick = rumorPopClose;
   el.querySelectorAll("[data-hush]").forEach(q => q.onclick = () => { if (act({ op: "hush", k: +q.dataset.hush })) { toast(ui("hushed")); refresh(); rumorPopDraw(); } });
@@ -3239,10 +2689,10 @@ function tavernDraw(now, S) {
   if (selFac !== "tavern" || !V.pool) return; const nt = tavernOps(); const by = {};
   for (const c of V.pool) { if (c.room === null || c.room === undefined || c.tag === "relic") continue; const k = c.room + "|" + c.tag + "|" + (c.holds ? 1 : 0); by[k] = by[k] || { room: c.room, tag: c.tag, holds: c.holds, n: 0 }; by[k].n++; }
   const per = {};
-  V.rooms.forEach((R, i) => { if (!R.usable) return; if (nt) { ctx.setLineDash([5 * dpr, 4 * dpr]); ctx.lineDashOffset = -now / 60; ctx.strokeStyle = rpopRoom === i ? "#ffd36a" : "#8aa0d0"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(R.x * S + 2 * dpr, R.y * S + 2 * dpr, 3 * S - 4 * dpr, 3 * S - 4 * dpr); ctx.setLineDash([]); } });
+  V.rooms.forEach((R, i) => { if (!R.usable) return; if (nt) { ctx.setLineDash([5 * dpr, 4 * dpr]); ctx.lineDashOffset = -now / 60; ctx.strokeStyle = rpopRoom === i ? "#ffd36a" : "#8aa0d0"; ctx.lineWidth = 2 * dpr; isoRoomOutline(R,S); ctx.setLineDash([]); } });
   ctx.textAlign = "left";
   const cnt = {}; for (const m of Object.values(by)) cnt[m.room] = (cnt[m.room] || 0) + m.n;
-  for (const [ri, n] of Object.entries(cnt)) { const R = V.rooms[ri]; if (!R || !R.usable) continue; const s = ui("rp_n", { n }); ctx.font = `700 ${Math.round(10 * dpr)}px "Noto Sans SC",sans-serif`; const tw = ctx.measureText(s).width + 8 * dpr, x = R.x * S + 4 * dpr, y = R.y * S + 14 * dpr; ctx.fillStyle = "#2a3a5a"; ctx.fillRect(x, y, tw, 14 * dpr); ctx.fillStyle = "#d8e2ff"; ctx.fillText(s, x + 4 * dpr, y + 11 * dpr); }
+  for (const [ri, n] of Object.entries(cnt)) { const R = V.rooms[ri]; if (!R || !R.usable) continue; const s = ui("rp_n", { n }); ctx.font = `700 ${Math.round(10 * dpr)}px "Noto Sans SC",sans-serif`; const tw = ctx.measureText(s).width + 8 * dpr, [u,v] = isoPoint(R.x+1.5,R.y+1.5,S), x = u-tw/2, y = v+.62*S; ctx.fillStyle = "#2a3a5a"; ctx.fillRect(x, y, tw, 14 * dpr); ctx.fillStyle = "#d8e2ff"; ctx.fillText(s, x + 4 * dpr, y + 11 * dpr); }
 }
 function facSheet(el) {
   const f = (V.town.facilities || []).find(x => x.id === selFac); if (!f) { selFac = null; el.innerHTML = ""; return; }
@@ -3251,13 +2701,14 @@ function facSheet(el) {
   if (!f.open && f.cost !== undefined) { h += `<div class="acts"><button class="main" id="buildb" ${f.can_build ? "" : "disabled"}>${ui("build", { n: nf(f.cost) })}</button>${NIGHT() ? "" : `<span class="dim">${ui("build_night")}</span>`}</div>`; el.innerHTML = h; $("buildb").onclick = () => { if (act({ op: "build", id: f.id })) refresh(); }; return; }
   if (f.id === "tavern" && V.day) {
     const nt = NIGHT() && f.open && f.ops !== false, cost = V.rumor_cost || 0, poor = V.magic < cost;
-    h += `<div class="sub">${nt ? ui("rumor_night", { n: nf(cost) }) : ui("rumor_day")}</div>`;
+    if (ops) h += `<div class="sub">${nt ? ui("rumor_night", { n: nf(cost) }) : ui("rumor_day")}</div>`;
     h += V.pool.map((c, k) => ({ c, k })).reverse().slice(0, 14).map(({ c, k }) => `<div class="slot"><span class="chip ${c.holds ? "" : "no"}" style="background:${ATC[c.tag] || "#4a4552"}">${claimText(c)}</span>${c.planted ? `<span class="dim">${ui("planted")}</span>` : ""}${nt ? `<button data-hush="${k}" ${poor ? "disabled" : ""}>${ui("hush")}</button>` : ""}</div>`).join("");
-    h += `<div class="sub"><b>${ui("rumor_map")}</b></div>`;
+    h += mapLayer === "surface" ? `<button id="rumor-map">${ui("rumor_layer")}</button>` : `<div class="sub"><b>${ui("rumor_map")}</b></div>`;
   } else if (f.id === "tavern") h += `<div class="sub">${ui("pool")}</div>` + V.pool.slice().reverse().slice(0, 12).map(c => `<span class="chip ${c.holds ? "" : "no"}" style="margin:2px;background:${ATC[c.tag] || "#4a4552"}">${claimText(c)}</span>`).join("");
   if (f.id === "smithy" && f.open) h += (V.goods || []).map(g => `<div class="slot" title="${(L.good_text && L.good_text[g.fake ? g.fake_id : g.id]) || ""}"><b>${iconArt("good-" + g.id)}${GH(g.id)}</b>${chip(g.attr)}<span>${ui("goods_row", { n: g.stock })}</span>${g.fake ? `<span class="chip" style="background:#8a1f1f">${ui("faked")} · ${GN(g.fake_id)}</span>` : ""}${g.exposed_left ? `<span class="dim">${ui("exposed", { s: Math.ceil(g.exposed_left * BEAT_MS / 1000) })}</span>` : ""}${ops ? `<button data-g="buyout" data-a="${g.attr}" ${V.magic < g.buyout_cost ? "disabled" : ""}>${ui("buyout", { n: nf(g.buyout_cost) })}</button>${g.fake || V.town.fake_open === false ? "" : `<button data-g="fake" data-a="${g.attr}" ${V.magic < g.fake_cost ? "disabled" : ""}>${ui("fake", { n: nf(g.fake_cost) })}</button>`}` : ""}</div>`).join("");
   if (f.id === "guild" && f.open) h += (V.notices || []).map(n => `<div class="slot">${chip(n.attr)}<span>${ui("heat", { n: n.heat })}</span>${n.counter ? `<span class="dim">${ui("counter", { kind: KH(n.counter) })}</span>` : ""}${n.bribed_left ? `<span class="dim">${ui("bribed", { s: Math.ceil(n.bribed_left * BEAT_MS / 1000) })}</span>` : !ops ? "" : `<button data-g="bribe" data-a="${n.attr}" ${V.magic < V.bribe_cost ? "disabled" : ""}>${ui("bribe", { n: nf(V.bribe_cost) })}</button>`}</div>`).join("");
   el.innerHTML = h;
+  const map = $("rumor-map"); if (map) map.onclick = () => setMapLayer("dungeon");
   el.querySelectorAll("[data-g]").forEach(b => b.onclick = () => act({ op: b.dataset.g, attr: b.dataset.a }));
   el.querySelectorAll("[data-hush]").forEach(b => b.onclick = () => { if (act({ op: "hush", k: +b.dataset.hush })) { toast(ui("hushed")); refresh(); } });
 
@@ -3338,7 +2789,7 @@ function pane() {
     $("crst").onclick = () => { coachI = 0; coachShown = {}; coach.revealed = null; LS.set("dicheng-coach", 0); closeSub(); };
     $("shk").onclick = () => { shakeOn = !shakeOn; LS.set("dicheng-shake", shakeOn ? "1" : "0"); $("shk").textContent = ui(shakeOn ? "shake_on" : "shake_off"); };
     $("snd").onclick = toggleSound;
-    $("rst").onclick = () => { if (!pane.arm) { pane.arm = true; toast(ui("reset_ask")); setTimeout(() => pane.arm = false, 3000); return; } pane.arm = false; LS.del(SAVE_KEY + "-seen"); LS.del(SAVE_KEY + "-packs"); LS.del(SAVE_KEY + "-order"); seenCards = new Set(); seenPacks = new Set(); handOrder = []; show = null; queued = null; showTok++; placementCue = null; $("layout-result").textContent = ""; V = call({ op: "new", seed: Date.now() % 100000, meta: loadMeta() }).r; lastWalk = null; selKey = null; prevw = null; save(); fit(); refresh(); barStatic(null); };
+    $("rst").onclick = () => { if (!pane.arm) { pane.arm = true; toast(ui("reset_ask")); setTimeout(() => pane.arm = false, 3000); return; } pane.arm = false; LS.del(SAVE_KEY + "-seen"); LS.del(SAVE_KEY + "-packs"); LS.del(SAVE_KEY + "-order"); seenCards = new Set(); seenPacks = new Set(); handOrder = []; show = null; queued = null; showTok++; placementCue = null; $("layout-result").textContent = ""; V = call({ op: "new", seed: Date.now() % 100000, meta: loadMeta() }).r; resetMapView(); lastWalk = null; selKey = null; prevw = null; save(); fit(); refresh(); barStatic(null); };
   }
 }
 function refresh() { if (V.over) overScreen(); fcList(); if (selKey && !selCard()) { selKey = null; prevw = null; }
@@ -3349,10 +2800,11 @@ function refresh() { if (V.over) overScreen(); fcList(); if (selKey && !selCard(
 let drag = null, hoverRoom = null, noClick = false, hoverAdv = null, peekRoom = null, peekSig = "";
 // 悬停层：鼠标停在房上时，在房旁边列出这间房的状态、明天的反应、时段和传闻；地图上只留小标记。
 // 房间和通道的悬停层走词条小卡那一套（htip 栈）：停一会儿固定，可以移进去再悬停里面的标签。
-function peekRect(key) { const b = cv.getBoundingClientRect(); let x, y, w;
+function peekRect(key) { let x, y, w;
   if (typeof key === "string") { const [p, q] = key.slice(1).split("-").map(Number); if (!V.rooms[p] || !V.rooms[q]) return { left: 0, top: 0, right: 0, bottom: 0 }; [x, y] = wayTile(p, q); w = 1; }
   else { const R = V.rooms[key]; if (!R) return { left: 0, top: 0, right: 0, bottom: 0 }; x = R.x; y = R.y; w = 3; }
-  const l = b.left + CX + (x - X0) * cs, t = b.top + CY + y * cs; return { left: l, top: t, right: l + w * cs, bottom: t + w * cs, width: w * cs, height: w * cs }; }
+  return mapClientRect(x,y,w);
+}
 function peekHtml(key) {
   if (typeof key === "string") { const [a, b] = key.slice(1).split("-").map(Number), e = edgeOf(a, b);
     return `<b>${ui("way")}</b> <span class="dim">${ui("way_tip", { a: RN(a), b: RN(b) })}</span>` + (e ? `<div class="ln"><b>${CN(e.id)}</b> ${e.attrs.map(t => chip(t, "sm")).join("")}</div>${L.card_text[e.id] ? `<div class="ln">${L.card_text[e.id]}</div>` : ""}` : `<div class="ln dim">${ui("way_empty")}</div>`);
@@ -3373,30 +2825,43 @@ function peek(r) { if (drag || rpopRoom !== null) { peekOff(); return; }
   if (r === null || !V) return; if (tts[0] && tts[0].anchor.peek === r) return;
   ttOpenAt(0, { peek: r, dataset: {}, closest: () => null, getBoundingClientRect: () => peekRect(r) }); }
 function peekDraw() { const t = tts[0]; if (!t || t.anchor.peek === undefined || !t.el || tts.length > 1) return; const b = t.el.querySelector(".ttb"), h = peekHtml(t.anchor.peek); if (b && b.dataset.sig !== h) { b.dataset.sig = h; b.innerHTML = h; } }
-cv.addEventListener("pointermove", e => { if (e.buttons || !V) { hoverAdv = null; peekOff(); return; } { const t = mapTarget(e), m = e.pointerType === "mouse"; const room = t && t.r >= 0 && V.rooms[t.r] && V.rooms[t.r].usable; if (m && t && !room && t.way) peek("w" + t.way[0] + "-" + t.way[1]); else if (m && room) peek(t.r); } const t = mapTarget(e); hoverAdv = null; if (!t) return; let bd = .7; for (const a of V.advs) { const d = Math.hypot(a.x + .5 - t.x, a.y + .5 - t.y); if (d < bd) { bd = d; hoverAdv = a.id; } } });
+cv.addEventListener("pointermove", e => {
+  if (e.buttons || !V || mapLayer === "surface") { hoverAdv=null; peekOff(); return; }
+  const t=mapTarget(e); hoverAdv=actorAtEvent(e);
+  if (t && e.pointerType === "mouse") {
+    if (t.r>=0 && V.rooms[t.r].usable) peek(t.r);
+    else if (t.way) peek("w"+t.way[0]+"-"+t.way[1]);
+    else peekOff();
+  }
+});
 cv.addEventListener("pointerleave", () => { hoverAdv = null; });
 function mapTarget(e) {
   const b = cv.getBoundingClientRect(); if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) return null;
-  const x = (e.clientX - b.left - CX) / cs + X0, y = (e.clientY - b.top - CY) / cs;
+  const [x,y] = mapWorld(e.clientX,e.clientY);
+  if (mapLayer === "surface") return {r:-1, way:null, x, y};
   let way = null, wd = .9; for (const [a, bb] of V.adj) { const [wx, wy] = wayTile(a, bb); const d = Math.hypot(wx + .5 - x, wy + .5 - y); if (d < wd) { wd = d; way = [a, bb]; } }
-  return { r: lotAt(Math.floor(x), Math.floor(y)), way, x, y };
+  const u=e.clientX-b.left, v=e.clientY-b.top;
+  const object = isoObjects.findLast(o => u>=o.left && u<=o.right && v>=o.top && v<=o.bottom);
+  const floor = lotAt(Math.floor(x), Math.floor(y));
+  return {r:(!selKey && !drag && object?.room!=null ? object.room : floor), way, x, y, object};
 }
-function furnAt(t) { if (!t || t.r < 0 || !V.rooms[t.r].usable) return -1; const r = V.rooms[t.r]; let best = -1, bd = .55; r.furn.forEach((f, s) => { const [fx, fy] = slotPos(s, r.slots); const d = Math.hypot(r.x + fx - t.x, r.y + fy - t.y); if (d < bd) { bd = d; best = s; } }); return best; }
+function furnAt(t) { if (t?.object?.kind === "lord" || t?.object?.kind === "stairs") return -1; if (t?.object?.kind === "furn" && t.r === t.object.room) return t.object.slot; if (!t || t.r < 0 || !V.rooms[t.r].usable) return -1; const r = V.rooms[t.r]; let best = -1, bd = .55; r.furn.forEach((f, s) => { const [fx, fy] = slotPos(s, r.slots); const d = Math.hypot(r.x + fx - t.x, r.y + fy - t.y); if (d < bd) { bd = d; best = s; } }); return best; }
 function startDrag(e, src, html) {
-  if (e.button !== undefined && e.button !== 0) return;
+  if (drag || e.button !== undefined && e.button !== 0) return;
   e.preventDefault();
-  drag = { src, html, x0: e.clientX, y0: e.clientY, moved: false, ghost: null };
-  addEventListener("pointermove", dragMove); addEventListener("pointerup", dragEnd, { once: true }); addEventListener("pointercancel", dragAbort, { once:true });
+  drag = { src, html, pointerId:e.pointerId, pointerType:e.pointerType, x0:e.clientX, y0:e.clientY, moved:false, ghost:null };
+  addEventListener("pointermove", dragMove); addEventListener("pointerup", dragEnd); addEventListener("pointercancel", dragAbort);
 }
-function dragAbort() {
-  removeEventListener("pointerup", dragEnd); removeEventListener("pointermove", dragMove);
+function dragAbort(e) {
+  if (e && e.pointerId !== drag?.pointerId) return;
+  removeEventListener("pointercancel", dragAbort); removeEventListener("pointerup", dragEnd); removeEventListener("pointermove", dragMove);
   if (drag?.ghost) drag.ghost.remove();
   const hand = drag?.src.kind === "hand";
   drag = null; hoverRoom = null;
   if (hand) cancelCard();
 }
 function dragMove(e) {
-  if (!drag) return;
+  if (!drag || e.pointerId !== drag.pointerId) return;
   if (!drag.moved) { if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return; drag.moved = true; const g = document.createElement("div"); g.id = "ghost"; g.innerHTML = drag.html; document.body.appendChild(g); drag.ghost = g; if (drag.src.kind === "hand") { selKey = drag.src.key; selRoom = null; selAdv = null; selEdge = null; doPreview(); sheet(); } }
   { const mb = cv.getBoundingClientRect(); drag.over = e.clientX >= mb.left && e.clientX <= mb.right && e.clientY >= mb.top && e.clientY <= mb.bottom; } drag.tx = e.clientX + (drag.over ? 10 : -34); drag.ty = e.clientY + (drag.over ? -58 : -47); if (drag.gx === undefined) { drag.gx = drag.tx; drag.gy = drag.ty; ghostLoop(); }
   const t = mapTarget(e); hoverRoom = t && t.r >= 0 && V.rooms[t.r].usable ? t.r : null;
@@ -3412,7 +2877,8 @@ function ghostLoop() {
   requestAnimationFrame(ghostLoop);
 }
 function dragEnd(e) {
-  removeEventListener("pointermove", dragMove);
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  removeEventListener("pointerup", dragEnd); removeEventListener("pointermove", dragMove);
   const d = drag; drag = null; hoverRoom = null; if (!d) return;
   removeEventListener("pointercancel", dragAbort);
   if (d.ghost) d.ghost.remove();
@@ -3423,6 +2889,7 @@ function dragEnd(e) {
   if (d.src.kind === "hand") dropHand(d.src.key, t); else moveFurn(d.src, t);
 }
 function dropHand(key, t) {
+  if (mapLayer !== "dungeon") return;
   const i = V.hand.findIndex(c => keyOf(c) === key); if (i < 0) return; const c = V.hand[i];
   if (c.kind === "pass") { if (t.way && act({ op: "lay", hand: i, a: t.way[0], b: t.way[1] })) { keepCopies(key, null); if (!selKey) { selEdge = t.way; toast(CN(c.id) + " · " + ui("way_tip", { a: RN(t.way[0]), b: RN(t.way[1]) })); sheet(); } } return; }
   if (c.kind === "foe") { if (act({ op: "play", hand: i, room: 0 })) keepCopies(key, null); return; }
@@ -3459,6 +2926,14 @@ function moveFurn(src, t) {
 // 按住空处拖地图；中键、右键哪里都能拖；房间和通道要长按才拖起来，家具直接拖。
 const LP_MS = 260;
 cv.addEventListener("pointerdown", e => {
+  if (drag) {
+    if (e.pointerType === "touch" && drag.pointerType === "touch" && drag.src.kind === "map" && !drag.moved) {
+      // 两指落在家具上也能缩放，只有已经拖起的物件继续由原来的手指控制。
+      const first={pointerId:drag.pointerId,pointerType:"touch",isPrimary:true,button:0,clientX:drag.x0,clientY:drag.y0};
+      dragAbort(); panDown(first); panDown(e);
+    }
+    return;
+  }
   if (!pan) blockPanClick = false;
   if (pan && pan.ids.size) { panDown(e); return; }
   if (e.button === 1 || e.button === 2) { e.preventDefault(); panDown(e); return; }
@@ -3467,17 +2942,18 @@ cv.addEventListener("pointerdown", e => {
   if (s < 0 && V8()) {
     let src = null, html = "";
     // 夜里按住城主的金冠拖到别的房。
-    if (NIGHT() && t.r >= 0 && t.r === V.lord && t.x - V.rooms[t.r].x < 1.2 && t.y - V.rooms[t.r].y < 1.3) { src = { kind: "lord", room: t.r }; html = `<div class="lordg">${ui("lord")}</div>`; }
+    if (NIGHT() && t.object?.kind === "lord") { src = { kind: "lord", room: t.r }; html = `<div class="lordg">${ui("lord")}</div>`; }
     else if (t.r >= 0 && V.rooms[t.r].usable && V.rooms[t.r].rtype) { const rt = V.rooms[t.r].rtype; src = { kind: "room", room: t.r }; html = cardHtml({ id: rt.id, lv: rt.lv, kind: "room", rare: 0, attrs: V.rooms[t.r].attrs, slots: V.rooms[t.r].slots }, ""); }
     else if (t.way && edgeOf(t.way[0], t.way[1])) { const ed = edgeOf(t.way[0], t.way[1]); src = { kind: "edge", a: t.way[0], b: t.way[1] }; html = cardHtml({ id: ed.id, lv: ed.lv, kind: "pass", rare: 0, attrs: ed.attrs }, ""); }
     panDown(e);
-    if (src) { lp = { src, html, x: e.clientX, y: e.clientY, t: performance.now(), room: src.kind === "room" ? src.room : null, h: setTimeout(() => {
+    if (src) { lp = { src, html, pointerId:e.pointerId, pointerType:e.pointerType, x: e.clientX, y: e.clientY, t: performance.now(), room: src.kind === "room" ? src.room : null, h: setTimeout(() => {
       if (!lp || !pan || pan.moved) { lp = null; return; } const l = lp; lp = null;
       // 长按到了：从拖地图转成拖房间。
       finishPan();
       if (l.room !== null) { jolts[l.room] = { slot: 0, t: performance.now() }; flashes[l.room] = performance.now(); flashC[l.room] = "#d9a441"; }
       try { navigator.vibrate && navigator.vibrate(15); } catch (x) {}
-      startDrag({ clientX: l.x, clientY: l.y, preventDefault() {} }, l.src, l.html); drag.x0 = l.x + 100; dragMove({ clientX: l.x, clientY: l.y });
+      startDrag({ pointerId:l.pointerId, pointerType:l.pointerType, clientX:l.x, clientY:l.y, preventDefault() {} }, l.src, l.html);
+      drag.x0 = l.x + 100; dragMove({ pointerId:l.pointerId, clientX:l.x, clientY:l.y });
     }, LP_MS) }; }
     return;
   }
@@ -3491,22 +2967,40 @@ addEventListener("pointerup", () => { if (lp) { clearTimeout(lp.h); lp = null; }
 cv.onclick = e => {
   if (noClick || blockPanClick) return;
   if (fullSource) { fullSource = null; fullRoom = null; }
-  const b = cv.getBoundingClientRect(); const x = (e.clientX - b.left - CX) / cs + X0, y = (e.clientY - b.top - CY) / cs;
-  const c = selCard(), target = mapTarget(e);
+  const target = mapTarget(e);
+  if (!target) return;
+  const {x,y} = target, c = selCard();
+  if (mapLayer === "surface") {
+    const id=actorAtEvent(e);
+    if (id!==null && !isoSurfaceStairsAt(x,y)) { selFac=null; selKey=null; prevw=null; selAdv=id; refresh(); return; }
+    selAdv=null;
+    if (isoSurfaceStairsAt(x,y)) { setMapLayer("dungeon"); return; }
+    const f = V.town.facilities.find(f => f.id === isoFacilityAt(x,y));
+    if (f && !f.open && f.cost === undefined) {
+      toast(f.tier === undefined ? ui("meta_lock_t",{name:ui("fac_"+f.id)}) : f.tier !== null ? ui("fac_at",{name:ui("fac_"+f.id),when:ui("tier_at",{n:f.tier+1})}) : ui("fac_closed")); return;
+    }
+    if (f) { selKey=null; prevw=null; selFac=f.id; }
+    else selFac=null;
+    refresh(); return;
+  }
+  const [ex,ey] = isoEntrance();
+  if ((!selKey && target.object?.kind === "stairs") || (Math.abs(x-ex)<=.5 && Math.abs(y-ey)<=.5)) { setMapLayer("surface"); return; }
   if (c && c.kind !== "foe" && target &&
       (c.kind === "pass" ? target.way : target.r >= 0 && V.rooms[target.r].usable)) {
     dropHand(selKey, target);
     return;
   }
-  const r = lotAt(Math.floor(x), Math.floor(y));
+  const r = target.r;
   if (c) {
     cancelCard();
     if (r < 0 || !V.rooms[r].can_dig) return;
   }
-  // 走廊。
-  let way = null, wd = .75;
-  for (const [a, bb] of V.adj) { const [wx, wy] = wayTile(a, bb); const d = Math.hypot(wx + .5 - x, wy + .5 - y); if (d < wd) { wd = d; way = [a, bb]; } }
+  const way=target.way;
   if (bossMove !== null) { const from = bossMove; bossMove = null; if (r >= 0 && r !== from && V.rooms[r].usable) { if (act({ op: "boss_move", from, to: r })) { selRoom = r; bossHit[r] = performance.now(); jig(1.2); refresh(); } return; } sheet(); if (r === from) return; }
+  const actorId = actorAtEvent(e);
+  if (!c && actorId!==null && selFac!=="tavern") {
+    digArm=selRoom=selEdge=selFac=null; selAdv=actorId; refresh(); return;
+  }
   if (V8() && r >= 0 && !V.rooms[r].usable && !V.zones[V.rooms[r].zone]) { toast(ui("lot_locked_at", { when: zoneWhen(V.rooms[r].zone) })); }
   if (r >= 0 && !V.rooms[r].usable && V.rooms[r].can_dig) {
     if (digArm === r && V.magic >= V.dig_cost) { const rr = V.rooms[r]; if (act({ op: "dig", room: r })) { digArm = null; jig(3.2); callout(r, ui("dug_s")); flashes[r] = performance.now(); flashC[r] = "#d9a441"; for (let q = 0; !RM && q < 14; q++) dusts.push({ x: rr.x + 1.5, y: rr.y + 1.5, dx: (Math.random() - .5) * 4, dy: (Math.random() - .8) * 3, c: q % 2 ? "#6b6158" : "#a89a88", t: performance.now() }); } return; }
@@ -3514,13 +3008,9 @@ cv.onclick = e => {
   }
   digArm = null;
   if (selFac === "tavern" && r >= 0 && V.rooms[r].usable) { rumorPop(r); return; }
-  if (V8() && y < 2.2) { const f = (V.town.facilities || []).find(f => x >= f.x && x <= f.x + 3); if (f && !f.open && f.cost === undefined) { toast(f.tier === undefined ? ui("meta_lock_t", { name: ui("fac_" + f.id) }) : f.tier !== null ? ui("fac_at", { name: ui("fac_" + f.id), when: ui("tier_at", { n: f.tier + 1 }) }) : ui("fac_closed")); return; } if (f) { selFac = f.id; selKey = null; prevw = null; selEdge = null; selAdv = null; selRoom = null; refresh(); return; } }
   selFac = null;
-  let best = null, bd = .9;
-  for (const a of V.advs) { const d = Math.hypot(a.x + .5 - x, a.y + .5 - y); if (d < bd) { bd = d; best = a.id; } }
   selKey = null; prevw = null; selEdge = null; selAdv = null; selRoom = null;
-  if (best !== null) selAdv = best;
-  else if (way && (edgeOf(way[0], way[1]) || !wideSide())) selEdge = way;
+  if (way && (edgeOf(way[0], way[1]) || !wideSide())) selEdge = way;
   else if (r >= 0 && V.rooms[r].usable) selRoom = r;
   refresh();
 };
@@ -3538,16 +3028,13 @@ let timer = null;
 setTimeout(() => setHold(false), 0);
 
 
-// 地图缩放和拖动：滚轮、双指、角上的 +/−；空白处按住拖动。
+// 纵向滚轮与单指竖滑切层，双指或修饰键滚轮缩放。地图以外保留面板自己的滚动。
+function adjacentLayer(direction) { return mapLayers[mapLayers.indexOf(mapLayer) + direction]; }
 let Z = 1, Zt = 1, zA = null, pan = null, vel = null, lp = null, blockPanClick = false;
 // 地图的可拖范围：比画布小就居中，比画布大就最多露出 24 像素的边。
-function camBounds() { const bw = fit.bw || cv.clientWidth, bh = fit.bh || cv.clientHeight, mw = visW * cs, mh = (fit.hv || 1) * cs;
-  const ax = mw <= bw ? [(bw - mw) / 2, (bw - mw) / 2] : [bw - mw - 24, 24], ay = mh <= bh ? [(bh - mh) / 2, (bh - mh) / 2] : [bh - mh - 24, 24]; return [ax, ay]; }
 function camClamp(hard) { if (!hard) return; const [ax, ay] = camBounds(); CX = Math.max(ax[0], Math.min(ax[1], CX)); CY = Math.max(ay[0], Math.min(ay[1], CY)); }
 // 对准挖开的房（开局和复位用）。
-function camFocus() { const bw = fit.bw, bh = fit.bh; let x0 = 1e9, x1 = -1e9, y0 = 0, y1 = 4; V.rooms.forEach(r => { if (r.usable) { x0 = Math.min(x0, r.x); x1 = Math.max(x1, r.x + 3); y1 = Math.max(y1, r.y + 3); } }); if (x0 > x1) { x0 = X0; x1 = X0 + visW; }
-  CX = bw / 2 - ((x0 + x1) / 2 - X0) * cs; CY = bh / 2 - ((y0 + y1) / 2) * cs; camClamp(true); }
-function zoomTo(nz, cx, cy) { Zt = Math.max(1, Math.min(4, nz)); const b = cv.getBoundingClientRect(); zA = cx === undefined ? { x: b.width / 2, y: b.height / 2 } : { x: cx - b.left, y: cy - b.top }; vel = null; zkeys(); }
+function zoomTo(nz, cx, cy) { fit.pin=null; fit.layerAnchor=null; Zt = Math.max(1, Math.min(4, nz)); const b = cv.getBoundingClientRect(); zA = cx === undefined ? { x: b.width / 2, y: b.height / 2 } : { x: cx - b.left, y: cy - b.top }; vel = null; zkeys(); }
 function setZ(nz) { const old = cs; Z = nz; cs = Math.max(5, Math.round(fit.base * Z * dpr)) / dpr; if (cs !== old) { const k = cs / old, a = zA || { x: fit.bw / 2, y: fit.bh / 2 }; CX = a.x - (a.x - CX) * k; CY = a.y - (a.y - CY) * k; } camClamp(true); }
 // 每帧：缩放往目标值趋近，松手后的惯性，拖过头弹回。
 function camStep(dt) {
@@ -3562,19 +3049,24 @@ function camStep(dt) {
 }
 function zkeys() { const z = $("zk"); if (!z) return; z.querySelector("[data-z=out]").disabled = Zt <= 1; z.querySelector("[data-z=in]").disabled = Zt >= 4; z.querySelector("[data-z=fit]").style.display = Zt > 1.01 ? "" : "none"; }
 function panDown(e) {
-  if (!pan) pan = { ids: new Map(), moved: false };
+  if (!pan) pan = {
+    ids:new Map(), moved:false,
+    swipe:e.pointerType === "touch" && e.isPrimary,
+    maxSide:0, camera:{x:CX,y:CY,pin:fit.pin,anchor:fit.layerAnchor}
+  };
   pan.ids.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pan.ids.size === 1) { pan.moved = false; pan.btn = e.button; pan.x0 = e.clientX; pan.y0 = e.clientY; pan.v = { x: 0, y: 0 }; vel = null; addEventListener("pointermove", panMove); addEventListener("pointerup", panUp); addEventListener("pointercancel", cancelPan); addEventListener("blur", cancelPan); }
-  if (pan.ids.size === 2) { const [a, b] = [...pan.ids.values()]; pan.d0 = Math.hypot(a.x - b.x, a.y - b.y); pan.z0 = Z; pan.moved = true; }
+  if (pan.ids.size === 2) { pan.swipe=false; if (lp) { clearTimeout(lp.h); lp=null; } const [a, b] = [...pan.ids.values()]; pan.d0 = Math.hypot(a.x - b.x, a.y - b.y); pan.z0 = Z; pan.moved = true; }
 }
 function panMove(e) {
   if (!pan || !pan.ids.has(e.pointerId)) return;
   const o = pan.ids.get(e.pointerId); let dx = e.clientX - o.x, dy = e.clientY - o.y; o.x = e.clientX; o.y = e.clientY;
-  if (pan.ids.size >= 2) { const [a, b] = [...pan.ids.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (pan.d0 > 10) { const bb = cv.getBoundingClientRect(); zA = { x: (a.x + b.x) / 2 - bb.left, y: (a.y + b.y) / 2 - bb.top }; Zt = Math.max(1, Math.min(4, pan.z0 * d / pan.d0)); setZ(Zt); zkeys(); } return; }
+  if (pan.ids.size >= 2) { fit.pin=null; fit.layerAnchor=null; const [a, b] = [...pan.ids.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (pan.d0 > 10) { const bb = cv.getBoundingClientRect(); zA = { x: (a.x + b.x) / 2 - bb.left, y: (a.y + b.y) / 2 - bb.top }; Zt = Math.max(1, Math.min(4, pan.z0 * d / pan.d0)); setZ(Zt); zkeys(); } return; }
+  pan.maxSide = Math.max(pan.maxSide, Math.abs(e.clientX - pan.x0));
   if (!pan.moved && Math.hypot(e.clientX - pan.x0, e.clientY - pan.y0) < 6) return;
   if (!pan.moved) {
     dx = e.clientX - pan.x0; dy = e.clientY - pan.y0;
-    pan.moved = true; document.body.classList.add("panning");
+    pan.moved = true; fit.pin=null; fit.layerAnchor=null; document.body.classList.add("panning");
     cv.setPointerCapture(e.pointerId);
   }
   // 拖过头只跟三成多，松手弹回。
@@ -3599,11 +3091,39 @@ cv.addEventListener("lostpointercapture", cancelPan);
 document.addEventListener("visibilitychange", () => { if (document.hidden) cancelPan(); });
 function panUp(e) {
   if (!pan || !pan.ids.delete(e.pointerId) || pan.ids.size) return;
+  const dy=e.clientY-pan.y0, side=Math.max(pan.maxSide,Math.abs(e.clientX-pan.x0));
+  const next=pan.swipe && !drag && Math.abs(dy)>=64 && Math.abs(dy)>=1.6*side && adjacentLayer(-Math.sign(dy));
+  if (next) {
+    // 松指再确认整次手势。先把共同入口还到手势开始的位置，切换时不会被平移两次。
+    ({x:CX,y:CY,pin:fit.pin,anchor:fit.layerAnchor}=pan.camera);
+    blockPanClick=true; vel=null; finishPan(); setMapLayer(next); return;
+  }
   if (pan.moved) { blockPanClick = true; vel = e.timeStamp - pan.lastMove < 100 ? pan.v : null; }
   else if (pan.btn === 2 && selKey) cancelCard();
   finishPan();
 }
-$("board").addEventListener("wheel", e => { e.preventDefault(); const d = Math.max(-120, Math.min(120, e.deltaY * (e.deltaMode === 1 ? 16 : 1))); zoomTo(Zt * Math.exp(-d * .0015), e.clientX, e.clientY); }, { passive: false });
+let lastLayerWheel=-Infinity, wheelTravel=0, wheelConsumed=false;
+cv.addEventListener("wheel", e => {
+  if (!V || drag || pan) return;
+  const unit=e.deltaMode===1 ? 16 : e.deltaMode===2 ? cv.clientHeight : 1;
+  if (e.ctrlKey || e.metaKey) {
+    e.preventDefault();
+    lastLayerWheel=e.timeStamp; wheelTravel=0; wheelConsumed=true;
+    const dy=Math.max(-120,Math.min(120,e.deltaY*unit));
+    zoomTo(Zt*Math.exp(-dy*.0015),e.clientX,e.clientY);
+    return;
+  }
+  if (!e.deltaY || Math.abs(e.deltaY)<1.6*Math.abs(e.deltaX)) return;
+  e.preventDefault();
+  if (e.timeStamp-lastLayerWheel>220) { wheelTravel=0; wheelConsumed=false; }
+  lastLayerWheel=e.timeStamp;
+  if (wheelConsumed) return;
+  wheelTravel+=e.deltaY*unit;
+  if (Math.abs(wheelTravel)<36) return;
+  wheelConsumed=true;
+  const next=adjacentLayer(Math.sign(wheelTravel));
+  if (next) setMapLayer(next);
+}, {passive:false});
 { const z = document.createElement("div"); z.id = "zk"; z.innerHTML = `<button data-z="in">＋</button><button data-z="out">－</button><button data-z="fit"></button>`; $("board").appendChild(z);
   z.querySelector("[data-z=in]").onclick = () => zoomTo(Zt * 1.4); z.querySelector("[data-z=out]").onclick = () => zoomTo(Zt / 1.4); z.querySelector("[data-z=fit]").onclick = () => { vel = null; Z = Zt = 1; cs = Math.max(5, Math.round(fit.base * dpr)) / dpr; camFocus(); zkeys(); }; }
 // 工作栏：页签、“更多”、明天名单放哪（宽屏在地图右边，窄屏进页签）。

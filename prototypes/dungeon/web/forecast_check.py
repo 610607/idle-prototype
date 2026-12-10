@@ -87,11 +87,16 @@ def check(browser, html):
     assert not clue.is_visible()
 
     # 同一份布局刷新后仍能跟踪第一位来客（ID 为零），快进到真实结算才报实收。
+    assert page.evaluate("__act({op:'new',seed:1})")
+    if page.evaluate("__mapLayer()") != "dungeon":
+        page.locator('#map-layers [data-layer="dungeon"]').tap()
+    page.locator('#hand .card[data-cid="spikes"]').first.tap()
+    pos = page.evaluate("""() => {
+        const r = __V().rooms.find(r => r.usable);
+        return __mapPoint(r.x + 1.5, r.y + 1.5);
+    }""")
+    page.touchscreen.tap(*pos)
     expected = page.evaluate("""() => {
-        if (!__act({op:"new",seed:1})) throw Error("new");
-        const v = __V();
-        const room = v.rooms.findIndex(r => r.usable), hand = v.hand.findIndex(c => c.id === "spikes");
-        if (!__act({op:"play",hand,room})) throw Error("play");
         const line = document.querySelector('[data-placement-kind="income"]');
         const trip = __V().forecast.list.find(e => e.id === Number(line.dataset.visitorId));
         return { label: line.textContent, total: trip.total, id: trip.id };

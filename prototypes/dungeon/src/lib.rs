@@ -1451,6 +1451,30 @@ pub struct Adv {
     pub skill: Option<u8>,
 }
 
+impl Adv {
+    /// 根据路线与行进方向取朝向。等待时保持，受惊开始逆行时转身，初进城门时面向第一步。
+    fn heading(&self) -> Option<(i32, i32)> {
+        let &here = self.route.get(self.pos)?;
+        let earlier = self.route[..self.pos]
+            .iter()
+            .rev()
+            .copied()
+            .find(|p| *p != here);
+        let later = self.route[self.pos + 1..]
+            .iter()
+            .copied()
+            .find(|p| *p != here);
+        // 通常的回城路线是新接到队尾的；受惊逃跑则把同一条路线倒着走。
+        let (from, to) = if self.back && !self.home {
+            (later, earlier)
+        } else {
+            (earlier, later)
+        };
+        let (start, end) = from.map(|p| (p, here)).or_else(|| to.map(|p| (here, p)))?;
+        Some(((end.0 - start.0).signum(), (end.1 - start.1).signum()))
+    }
+}
+
 /// 跨局存下来的东西：恶名、买过的设施和门路、解锁的卡。网页另存一份，开新局时传进来。
 #[derive(Clone, Serialize, Deserialize, Debug, Default)]
 #[serde(default)]
@@ -6071,7 +6095,7 @@ fn render_view(g: &Game, since_beat: Option<u64>) -> Value {
             let a = &g.advs[i];
             let (x, y) = a.route[a.pos];
             json!({
-                "id": a.id, "kind": c.kinds[a.kind].id, "x": x, "y": y, "back": a.back,
+                "id": a.id, "kind": c.kinds[a.kind].id, "x": x, "y": y, "heading": a.heading(), "back": a.back,
                 "st": a.st.iter().map(|s| json!([tn(s.0), s.1])).collect::<Vec<_>>(),
                 "ready": tl(a.ready),
                 "beliefs": a.beliefs.iter().map(claim).collect::<Vec<_>>(),
@@ -6497,6 +6521,39 @@ mod monster_tests {
     fn kind(id: &str) -> usize {
         content().kinds.iter().position(|k| k.id == id).unwrap()
     }
+    #[test]
+    fn visitor_heading_follows_the_last_step_through_turns_waits_and_loads() {
+        let mut g = Game::new(1);
+        g.spawn(kind("novice"), false);
+        let a = &mut g.advs[0];
+        a.route = vec![(2, 1), (3, 1), (3, 2), (3, 2), (3, 1), (2, 1)];
+        for (pos, direction) in [(1, 0), (1, 0), (0, 1), (0, 1), (0, -1), (-1, 0)]
+            .into_iter()
+            .enumerate()
+        {
+            a.pos = pos;
+            assert_eq!(a.heading(), Some(direction));
+        }
+        a.back = true;
+        for (pos, direction) in [
+            (4, (1, 0)),
+            (3, (0, 1)),
+            (2, (0, 1)),
+            (1, (0, -1)),
+            (0, (-1, 0)),
+        ] {
+            a.pos = pos;
+            assert_eq!(a.heading(), Some(direction));
+        }
+        let saved = serde_json::to_string(&g).unwrap();
+        let loaded: Game = serde_json::from_str(&saved).unwrap();
+        assert_eq!(
+            render_view(&loaded, Some(0))["advs"][0]["heading"],
+            json!([-1, 0])
+        );
+        assert!(!saved.contains("\"heading\""));
+    }
+
     #[test]
     fn full_room_replacement_returns_old_card_and_preserves_other_slots() {
         let mut g = Game::new(1);

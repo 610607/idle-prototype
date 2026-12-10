@@ -23,6 +23,13 @@ if expected - paths.keys():
     raise ValueError('Missing item art: ' + ', '.join(sorted(expected - paths.keys())))
 sheet = load_sheet(paths)
 sprites['items'] = d(SHEET)
+for scene in ('dungeon', 'surface'):
+    with open(os.path.join(ROOT, f'web/iso-{scene}-art.json'), encoding='utf-8') as f:
+        for key, path in json.load(f).items():
+            sprites[key] = d(os.path.join(REPO, path))
+for script in ('iso_map', 'iso_surface', 'iso_dungeon'):
+    with open(os.path.join(ROOT, 'web', script + '.js'), encoding='utf-8') as f:
+        tpl = tpl.replace('__' + script.upper() + '__', f.read())
 art_files = {path: i for i, path in enumerate(sorted(set(paths.values())))}
 item_art = {item: art_files[path] for item, path in paths.items()}
 skins = {name: 'web/src/assets/ui/' + name + '.png' for name in ('stone', 'seal-btn')}

@@ -1,0 +1,22 @@
+{
+  "floor-flag": "art/out/town/floor-flag.png",
+  "floor-flag-2": "art/out/town/floor-flag-2.png",
+  "floor-flag-3": "art/out/town/floor-flag-3.png",
+  "floor-carpet": "art/out/town/floor-carpet.png",
+  "floor-carpet-2": "art/out/town/floor-carpet-2.png",
+  "floor-carpet-3": "art/out/town/floor-carpet-3.png",
+  "floor-plank": "art/out/town/floor-plank.png",
+  "floor-plank-2": "art/out/town/floor-plank-2.png",
+  "floor-plank-3": "art/out/town/floor-plank-3.png",
+  "floor-cobble": "art/out/town/floor-cobble.png",
+  "floor-cobble-2": "art/out/town/floor-cobble-2.png",
+  "floor-cobble-3": "art/out/town/floor-cobble-3.png",
+  "floor-water": "art/out/town/floor-water.png",
+  "floor-water-2": "art/out/town/floor-water-2.png",
+  "floor-water-3": "art/out/town/floor-water-3.png",
+  "wall-stone-n": "art/out/town/wall-stone-n.png",
+  "wall-stone-w": "art/out/town/wall-stone-w.png",
+  "mount-torch-n": "art/out/town/mount-torch-n.png",
+  "mount-torch-w": "art/out/town/mount-torch-w.png",
+  "prop-rocks": "art/out/town/prop-rocks.png"
+}
