@@ -234,6 +234,79 @@ body.dragging-card :is(#sheet) { visibility:hidden; pointer-events:none; }
   #hud { padding:4px 6px; gap:4px; }
   #meta-pill { display:none; }
 }
+
+/* === v2：地图底边手牌条（法术），右栏 机关 · 法术 · 城主 === */
+#handbar { position:absolute; left:0; right:0; bottom:0; z-index:9; display:flex; align-items:flex-end; gap:6px; padding:6px 8px 7px; background:linear-gradient(#0000, #0d0b09e8 32%); pointer-events:none; }
+#handbar > * { pointer-events:auto; }
+.pile { flex:none; width:46px; height:64px; position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; background:repeating-linear-gradient(45deg,#2b2440 0 5px,#221c33 5px 10px); border:2px solid #7a68b8; box-shadow:3px 3px 0 #000, 5px 5px 0 #15111f; font-size:10.5px; color:#cfc4f2; }
+.pile b { font-size:17px; color:#fff; font-variant-numeric:tabular-nums; }
+.pile.disc { background:#1a1622; border-style:dashed; box-shadow:2px 2px 0 #000; }
+.pile.bump { animation:pbump .3s ease-out; }
+@keyframes pbump { 40% { transform:scale(1.14); border-color:#ffe08a; } }
+#hand { flex:1 1 auto; min-width:0; display:flex; justify-content:center; gap:6px; }
+.scard { flex:0 1 118px; min-width:0; height:118px; display:flex; flex-direction:column; position:relative; padding:4px 5px 3px; background:#211c30; border:2px solid #7a68b8; box-shadow:3px 3px 0 #000; cursor:pointer; touch-action:none; transition:transform .12s, border-color .14s, box-shadow .14s; }
+.scard:hover { transform:translateY(-5px); border-color:#c9b8ff; }
+.scard.sel { transform:translateY(-9px); border-color:#ffe08a; box-shadow:0 0 0 2px #ffe08a77, 4px 7px 0 #000; }
+.scard.poor { filter:saturate(.45) brightness(.8); }
+.scard.poor .cost { background:#5a2020; border-color:#ff7b6b; }
+.scard.shake { animation:shake .32s; }
+@keyframes shake { 20% { transform:translateX(-5px); } 45% { transform:translateX(5px); } 70% { transform:translateX(-3px); } }
+.scard .cost { position:absolute; left:-7px; top:-7px; width:22px; height:22px; display:grid; place-items:center; transform:rotate(45deg); background:#2d4f9c; border:2px solid #9fd0ff; box-shadow:2px 2px 0 #000; }
+.scard .cost span { transform:rotate(-45deg); font-weight:900; font-size:12px; color:#fff; }
+.scard .sn { font-weight:800; font-size:12px; color:#efe6ff; padding-left:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.scard .slv { position:absolute; right:4px; top:3px; font-size:10px; color:var(--gold); font-weight:700; }
+.scard .sart { display:flex; align-items:center; gap:4px; margin:3px 0 2px; }
+.scard .sd { font-size:10.5px; line-height:1.3; color:#d9d0ee; flex:1; overflow:hidden; }
+.scard .sc { font-size:10px; color:#9fd0ff; font-weight:700; }
+.manabox { flex:none; display:flex; flex-direction:column; align-items:center; gap:4px; padding:4px 6px; background:#14121ce8; border:1px solid #4a4370; }
+.manabox .orbs { display:grid; grid-template-columns:repeat(3, 16px); gap:3px; }
+.manabox .mt { font-size:10.5px; color:#9fd0ff; font-weight:700; font-variant-numeric:tabular-nums; }
+.manabox.flash { animation:mflash .4s; }
+@keyframes mflash { 30% { background:#5a2020; border-color:#ff7b6b; } }
+.hb-empty { align-self:center; font-size:12px; color:var(--dim); }
+.ac-btn { padding:1px 6px; font-size:10.5px; box-shadow:none; }
+
+/* 机关卡（右栏） */
+.traps { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:6px; }
+.trap { display:flex; gap:6px; align-items:flex-start; padding:5px 6px; background:#2a2119; border:2px solid #8a6a3a; box-shadow:2px 2px 0 #000; cursor:grab; touch-action:none; position:relative; }
+.trap:hover { border-color:var(--gold); }
+.trap.sel { border-color:#ffe08a; box-shadow:0 0 0 2px #ffe08a66, 3px 3px 0 #000; background:#3a2d1c; }
+.trap.glow { animation:glow .9s ease-out; }
+@keyframes glow { 0% { box-shadow:0 0 0 3px #ffe08a, 0 0 18px #ffd36a; } 100% { box-shadow:2px 2px 0 #000; } }
+.trap .ti { flex:1; min-width:0; }
+.trap .tn { font-weight:800; font-size:12.5px; color:#fff0cf; }
+.trap .tn i { font-style:normal; color:var(--gold); font-size:10.5px; margin-left:4px; }
+.trap .tsub { font-size:11px; color:#d8cbb8; line-height:1.3; margin-top:1px; }
+.trap .tst { font-size:10.5px; color:var(--dim); margin-top:2px; }
+.trap .tst { display:flex; align-items:center; gap:4px; }
+.trap .tst span { flex:1; min-width:0; }
+.trap button { padding:0 5px; font-size:10.5px; box-shadow:none; flex:none; }
+.floor-row { display:flex; align-items:center; gap:6px; margin:4px 0 2px; font-size:11.5px; color:var(--dim); font-weight:700; }
+.empty-slot { padding:6px; border:1px dashed #6c5942; color:#8c7a66; font-size:11.5px; text-align:center; }
+.tab.flash { animation:tflash .7s; }
+@keyframes tflash { 30% { background:#5a4418; color:#fff; } }
+.tab .bd { display:inline-block; min-width:16px; padding:0 4px; margin-left:4px; font-size:10.5px; background:#5a4418; color:#ffe299; border-radius:8px; }
+.qpill { font-size:11.5px; color:var(--dim); }
+.qpill b { color:#e8dcc6; font-weight:700; }
+#wavebar .est.mid { color:#bcd6ff; border-color:#3d5a7a; }
+.mrow { display:grid; grid-template-columns:66px 1fr 1fr 86px; gap:6px; align-items:center; font-size:11px; color:var(--dim); margin-top:3px; }
+.mrow .ok { color:#8ef0a4; font-weight:800; } .mrow .no { color:#ffb08a; font-weight:700; }
+.sp-row .ri-title i { font-style:normal; color:#9fd0ff; margin-left:6px; font-size:11px; }
+.offer-cards .fc .fr.spell { background:#211c30; border-color:#9f8ae6; }
+.rep-mark { font-size:10.5px; color:#ffb08a; }
+
+@media (max-aspect-ratio:1/1) {
+  #work[data-dr="peek"] #wbody { display:none; }
+  #handbar { gap:4px; padding:4px 4px 5px; }
+  .pile { width:34px; height:54px; font-size:9.5px; }
+  .pile b { font-size:14px; }
+  .scard { height:104px; padding:3px 4px 2px; }
+  .scard .sd { font-size:10px; }
+  .manabox .orbs { grid-template-columns:repeat(2, 13px); }
+  .manabox .orb { width:13px; height:13px; }
+  .manabox { padding:3px 4px; }
+  .qpill { display:none; }
+}
 </style>
 </head>
 <body>
@@ -242,6 +315,7 @@ body.dragging-card :is(#sheet) { visibility:hidden; pointer-events:none; }
     <div id="hud">
       <button class="pill navb" id="btn-codex"></button>
       <span class="pill res" id="magic-pill"><span id="magic-num">0</span><span id="mps-num"></span></span>
+      <span class="pill qpill" id="queue-pill"></span>
       <span class="pill" id="meta-pill"></span>
       <span class="spacer"></span>
       <button class="pill navb" id="pz"></button>
@@ -253,7 +327,8 @@ body.dragging-card :is(#sheet) { visibility:hidden; pointer-events:none; }
     </div>
     <div id="wavebar">
       <span class="wtxt" id="wave-txt"></span>
-      <span class="est" id="wave-est"></span>
+      <span class="est" id="est-a"></span>
+      <span class="est" id="est-b"></span>
     </div>
     <div id="mid">
       <div id="board">
@@ -270,6 +345,7 @@ body.dragging-card :is(#sheet) { visibility:hidden; pointer-events:none; }
         <div id="toast"></div>
         <div id="pbadge"></div>
         <div id="coach"></div>
+        <div id="handbar"></div>
       </div>
     </div>
   </div>
@@ -277,28 +353,14 @@ body.dragging-card :is(#sheet) { visibility:hidden; pointer-events:none; }
   <div id="work">
     <button type="button" id="grab" aria-label="drawer"></button>
     <div class="work-tabs" id="hudnav">
-      <button class="tab on" data-w="hand"></button>
+      <button class="tab on" data-w="trap"></button>
+      <button class="tab" data-w="spell"></button>
       <button class="tab" data-w="lord"></button>
-      <button class="tab" data-w="deck"></button>
     </div>
     <div id="wbody">
-      <div class="wtab on" data-w="hand">
-        <div class="sec sec-packs">
-          <div class="sec-h"><span id="packs-t"></span></div>
-          <div id="packs"></div>
-        </div>
-        <div class="sec">
-          <div class="energy-row">
-            <div class="orbs" id="orbs"></div>
-            <div class="energy-meta" id="deck-meta"></div>
-            <button id="btn-autocast" style="display:none;padding:2px 6px;font-size:11px;box-shadow:none"></button>
-          </div>
-          <div class="sec-h"><span id="hand-t"></span><span class="dim" id="hand-sub"></span></div>
-          <div id="hand"></div>
-        </div>
-      </div>
+      <div class="wtab on" data-w="trap" id="trap-tab"></div>
+      <div class="wtab" data-w="spell" id="spell-tab"></div>
       <div class="wtab" data-w="lord" id="lord-tab"></div>
-      <div class="wtab" data-w="deck" id="deck-tab"></div>
     </div>
     <div class="actionbar">
       <div class="bar-text">
@@ -327,7 +389,7 @@ __ENGINE__
   const ITEM_GRID = __ITEM_GRID__;
   const ATLAS = __ATLAS__;
 
-  const SAVE_KEY = "dicheng-tower-v1";
+  const SAVE_KEY = "dicheng-tower-v2";
   const $ = id => document.getElementById(id);
   const RM = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
@@ -388,16 +450,14 @@ __ENGINE__
 
   // UI State
   let speed = 1, paused = false;
-  let activeTab = "hand"; // 'hand' | 'lord' | 'deck'
-  let selHandIdx = null;
+  let activeTab = "trap";
   let modalMode = null; // null | 'raid' | 'boss' | 'codex'
-  let pendingReplaceIdx = null;
   let coachDismissed = false;
   let sheetOpen = null; // { floorIdx, x, y }
   let activeLayer = "b1"; // 'surface' | 'b1' | 'b2' ...
   let layerPos = 1, layerVel = 0, layerTarget = null, layerDragging = false, layerT = 0, layerSettledAt = -1e9;
   let camX = 0, camY = 0, zoom = 1, zoomTarget = 1;
-  let hoverChamber = false, hoverSlotIdx = null;
+  let hoverChamber = false, hoverSlot = null, hoverRing = false;
   let toastTimer = null;
 
   // FX state
@@ -447,7 +507,7 @@ __ENGINE__
 
   // Drawer (mobile portrait, aligned with prototypes/dungeon)
   const drawerMQ = matchMedia("(max-aspect-ratio:1/1)");
-  let drawer = "half", drawerDrag = null, drawerPeek = 185;
+  let drawer = "peek", drawerDrag = null, drawerPeek = 120;
   function drawerH(st) { return st === "full" ? innerHeight - 46 : st === "half" ? Math.round(innerHeight * 0.52) : null; }
   function setDrawer(st, anim = true) {
     const w = $("work"); drawer = st;
@@ -463,15 +523,6 @@ __ENGINE__
     } else {
       w.dataset.dr = st;
       w.style.setProperty("--dh", drawerH(st) + "px");
-    }
-  }
-  function placeCoach() {
-    const c = $("coach");
-    if (drawerMQ.matches) {
-      const g = $("grab");
-      if (c.parentNode !== $("work") || c.nextSibling !== g) $("work").insertBefore(c, g);
-    } else {
-      if (c.parentNode !== $("board")) $("board").appendChild(c);
     }
   }
   function drawerLayout() {
@@ -528,68 +579,78 @@ __ENGINE__
     const el = $("magic-pill");
     el.classList.remove("pulse"); void el.offsetWidth; el.classList.add("pulse");
   }
-  function flyCardToHand(cardId, fromXY, uid) {
-    if (RM || !fromXY) return;
-    const target = $("hand")?.querySelector(`.card[data-uid="${uid}"]`) || $("hand");
-    if (!target) return;
-    const tr = target.getBoundingClientRect();
+  // === 卡面文字：直接从数据的 fx 生成，不按 id 写死 ===
+  const B = DATA.balance;
+  const HIT_COLOR = k => (DATA.hits[k] && DATA.hits[k].color) || "#ffe08a";
+  const mScale = sc => 1 + 0.5 * (sc - 1);
+  const r2 = x => +(+x).toFixed(2);
+  function fxText(list, sc, card) {
+    const parts = [];
+    for (const op of list || []) {
+      if (op.if) {
+        const th = fxText(op.then, sc, card), el = fxText(op.else, sc, card);
+        parts.push(t("fx.if", { cond: t("cond." + op.if) }) + th + (el ? "；" + t("fx.else") + el : ""));
+        continue;
+      }
+      if (op.pierce) parts.push(t("fx.pierce", { list: op.pierce.map(p => t("trait." + p)).join("、") }));
+      if (op.hit) {
+        let n;
+        if (op.pct) { const m = G.currentMap(); n = Math.ceil((op.hit === "dark" ? m.normal_f : m.normal_h) * op.pct * mScale(sc)); }
+        else n = Math.round(op.n * sc);
+        parts.push(t("fx.hit", { tag: t("tag." + op.hit), n }));
+      }
+      if (op.base_x) parts.push(t("fx.base_x", { n: r2(op.base_x + 0.25 * (sc - 1)) }));
+      if (op.base) parts.push(t("fx.base", { n: Math.round(op.base * sc) }));
+      if (op.mult) parts.push(t("fx.mult", { n: r2(op.mult * mScale(sc)) }));
+      if (op.bonus) parts.push(t("fx.bonus_" + op.bonus, { n: r2(card ? card.bonus || 0 : 0) }));
+      if (op.fear_per_burn) parts.push(t("fx.fear_per_burn", { n: r2(op.fear_per_burn * sc) }));
+      if (op.double_poison) parts.push(t("fx.double_poison", { n: Math.round(op.double_poison * sc) }));
+      if (op.terrain_again) parts.push(t("fx.terrain_again"));
+      if (op.traps_again) parts.push(t("fx.traps_again"));
+      if (op.detonate) parts.push(t("fx.detonate", { h: Math.round(op.harm_per * sc), m: op.mult_per }));
+    }
+    return parts.join("，");
+  }
+  function trapText(c) {
+    const def = G.TRAPS[c.id];
+    let s = fxText(def.fx, G.lvScale(c.lv), c);
+    if (def.grow) s += "。" + t("fx.grow_" + def.grow.on, { n: r2(def.grow.v * (c.lv >= 3 ? 2 : 1)) });
+    return s;
+  }
+  function spellText(c) { return fxText(G.SPELLS[c.id].fx, G.lvScale(c.lv), c); }
+  function terrainText(tid, lv) {
+    const td = G.TERRAINS[tid];
+    return t("terrain_desc." + tid, { n: Math.round(td.n * lv), base: (td.base || 0) * lv });
+  }
+  function bossText(bid, lv) {
+    const b = G.BOSSES[bid];
+    return t("boss_desc." + bid, { m: r2((b.m || 0) + (b.m_lv || 0) * (lv - 1)), n: (b.n || 0) + (b.n_lv || 0) * (lv - 1) });
+  }
+  function rxText(r) { return t("reaction_desc." + r.id, Object.assign({ fin: B.finish_dual_mult }, r)); }
+  const cname = id => t("card." + id);
+
+  // 飞牌：从一点飞到一个元素
+  function flyTo(label, art, from, toEl, cls) {
+    if (RM || !from || !toEl) return;
+    const tr = toEl.getBoundingClientRect();
     const el = document.createElement("div");
-    el.className = "fly-card";
-    el.innerHTML = `<div class="art-icon sm" style="${itemBgStyle(G.CARDS[cardId].art, 22)}"></div><span>${t("card." + cardId)}</span>`;
-    el.style.left = fromXY[0] + "px"; el.style.top = fromXY[1] + "px";
+    el.className = "fly-card " + (cls || "");
+    el.innerHTML = `${art ? `<div class="art-icon sm" style="${itemBgStyle(art, 22)}"></div>` : ""}<span>${label}</span>`;
+    el.style.left = from[0] + "px"; el.style.top = from[1] + "px";
     document.body.appendChild(el);
     requestAnimationFrame(() => {
-      el.style.transform = `translate(${tr.left + tr.width * 0.4 - fromXY[0]}px, ${tr.top + 12 - fromXY[1]}px) scale(.72)`;
-      el.style.opacity = "0";
+      el.style.transform = `translate(${tr.left + tr.width * 0.5 - from[0] - 30}px, ${tr.top + tr.height * 0.3 - from[1]}px) scale(.6)`;
+      el.style.opacity = "0.15";
     });
     setTimeout(() => el.remove(), 380);
   }
-
-  // Card / Terrain / Boss text formatters
-  function cardDescText(cardInst) {
-    const def = G.CARDS[cardInst.id], sc = G.lvScale(cardInst.lv);
-    let v = 1, b = 1, m = 0.4, s = def.scale_step || 1;
-    if (cardInst.id === "spikes") v = Math.round(def.harm * sc);
-    else if (cardInst.id === "torch") { v = Math.round(def.fear * sc); m = (def.mult * sc).toFixed(1); }
-    else if (cardInst.id === "chest") v = Math.round(def.base * sc);
-    else if (cardInst.id === "skeleton") { v = Math.round(def.harm * sc); b = Math.round(def.base * sc); }
-    else if (cardInst.id === "bat") { v = Math.round(def.fear * sc); m = (def.mult * sc).toFixed(1); }
-    else if (cardInst.id === "altar") { v = Math.round(def.base * sc + cardInst.bonus); s = cardInst.lv >= 3 ? 2 : 1; }
-    else if (cardInst.id === "barrel") b = Math.round(def.base * sc);
-    else if (cardInst.id === "brazier") v = Math.round(def.burn * sc);
-    else if (cardInst.id === "wisp") { v = Math.round(def.fear_per_burn * sc); m = (def.mult * sc).toFixed(1); }
-    else if (cardInst.id === "detonate") { v = Math.round(def.harm_per_burn * sc); m = (def.mult_per_burn * (0.7 + 0.3 * sc)).toFixed(1); }
-    else if (cardInst.id === "ember") { s = cardInst.lv >= 3 ? 0.18 : 0.1; }
-    else if (cardInst.id === "firebrand") v = Math.round(def.harm * sc);
-    else if (cardInst.id === "shroom") v = Math.round(def.poison * sc);
-    else if (cardInst.id === "slime") v = Math.round(def.poison_cap * (cardInst.lv >= 3 ? 2 : 1) * (0.7 + 0.3 * sc));
-    else if (cardInst.id === "coffin") { v = Math.round(def.fear * sc); m = cardInst.lv >= 3 ? "1.8" : "1.4"; }
-    else if (cardInst.id === "wraith") { v = Math.round(def.fear * sc + cardInst.bonus); s = 0.5; }
-    else if (cardInst.id === "break_will") v = Math.round(def.fear * sc);
-    return t("card_desc." + cardInst.id, { v, b, m, s, cur: (cardInst.bonus || 0).toFixed(1) });
-  }
-  function terrainDescText(tid, lv) {
-    const td = G.TERRAINS[tid];
-    return t("terrain_desc." + tid, {
-      fear: (td.fear || 0) * lv, base: (td.base || 0) * lv,
-      pct: (td.bounty_pct || 0) * lv, burn: (td.burn || 0) * lv, poison: (td.poison || 0) * lv
-    });
-  }
-  function bossDescText(bid, lv) {
-    const bd = G.BOSSES[bid];
-    return t("boss_desc." + bid, {
-      m: bid === "shade" ? (bd.fear_mult + bd.fear_mult_lv * (lv - 1)).toFixed(2)
-        : bid === "salamander" ? (bd.fire_mult + bd.fire_mult_lv * (lv - 1)).toFixed(2)
-        : bid === "doppel" ? (bd.base_mult + bd.base_mult_lv * (lv - 1)).toFixed(2) : "1",
-      p: (bd.poison_add || 1) + (lv - 1)
-    });
-  }
+  function bump(el, cls) { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+  function flashTab(w) { bump($("hudnav").querySelector(`.tab[data-w="${w}"]`), "flash"); }
 
   // === Isometric 2.5D Projection & Multi-Layer Renderer ===
   const cv = $("cv"), ctx = cv.getContext("2d");
   const fxc = $("fxc"), fctx = fxc.getContext("2d");
   const CHAMBER = 4; // 4x4 isometric tile chamber
-  const SLOT_COORDS = [[1.15, 2.75], [2.85, 2.75]];
 
   function baseTileSize(w, h) {
     return Math.max(30, Math.min(72, Math.min(w / 7.2, h / 5.4))) * zoom;
@@ -728,328 +789,338 @@ __ENGINE__
     if (tid === "swamp") return "floor-water" + suf;
     return "floor-cobble" + suf; // lava
   }
+  // 机关位、法阵在层里的位置（左下一排机关，右边法阵，来客走中间对角线）
+  const SLOT_COORDS = [[0.55, 1.75], [0.7, 2.75], [1.45, 3.45], [2.45, 3.6]];
+  const RING_AT = [3.4, 1.85];
+  const slotPulses = [], ringPulses = [];
+  const advPos = {};
+
+  function selTargetsFloor(fl) {
+    if (!sel) return false;
+    if (sel.kind === "spell") return true;
+    return fl.slots.length > 0;
+  }
 
   function drawChamberLayer(ctx, fi, cx, cy, T, isFront, now) {
-    const fl = G.state.floors[fi];
+    const S = G.state, fl = S.floors[fi];
     const tDef = G.TERRAINS[fl.terrain];
-    const S = G.state;
-    const hasSelCard = isFront && selHandIdx !== null && S.hand[selHandIdx] !== undefined;
+    const dragKind = drag && drag.moved ? drag.src.kind : null;
+    const holding = isFront && (sel || dragKind);
+    const wantSlot = holding && (dragKind === "trap" || dragKind === "slot" || (sel && sel.kind === "trap"));
+    const wantRing = holding && (dragKind === "spell" || (sel && sel.kind === "spell"));
 
     drawEarthenSlab(ctx, cx, cy, T, "#3a2e25", "#29201a", T * 0.56);
-
-    // 4x4 isometric stone floor
-    for (let y = 0; y < CHAMBER; y++) {
-      for (let x = 0; x < CHAMBER; x++) {
-        drawIsoTile(ctx, terrainFloorSprite(fl.terrain, x, y), x, y, cx, cy, T, "#352e29");
-      }
-    }
-
-    // Subtle terrain tint overlay
+    for (let y = 0; y < CHAMBER; y++) for (let x = 0; x < CHAMBER; x++) drawIsoTile(ctx, terrainFloorSprite(fl.terrain, x, y), x, y, cx, cy, T, "#352e29");
     drawDiamondOutline(ctx, 0, 0, CHAMBER, CHAMBER, cx, cy, T);
     ctx.fillStyle = tDef.color + (fl.terrain === "lava" ? "3a" : "24");
     ctx.fill();
-
-    // Rear isometric stone walls (along y=0 and x=0 edges)
     for (let i = 0; i < CHAMBER; i++) {
       const [wx, wy] = isoToScreen(i + 0.5, 0, cx, cy, T);
       const wn = IMGS["wall-stone-n"];
-      if (wn && wn.complete) {
-        const ww = T * 0.55, wh = ww * (wn.naturalHeight / wn.naturalWidth);
-        ctx.drawImage(wn, wx - ww * 0.5, wy - wh + T * 0.14, ww, wh);
-      }
+      if (wn && wn.complete) { const ww = T * 0.55, wh = ww * (wn.naturalHeight / wn.naturalWidth); ctx.drawImage(wn, wx - ww * 0.5, wy - wh + T * 0.14, ww, wh); }
       const [wx2, wy2] = isoToScreen(0, i + 0.5, cx, cy, T);
-      const wwImg = IMGS["wall-stone-w"];
-      if (wwImg && wwImg.complete) {
-        const ww = T * 0.55, wh = ww * (wwImg.naturalHeight / wwImg.naturalWidth);
-        ctx.drawImage(wwImg, wx2 - ww * 0.5, wy2 - wh + T * 0.14, ww, wh);
-      }
+      const ww2 = IMGS["wall-stone-w"];
+      if (ww2 && ww2.complete) { const ww = T * 0.55, wh = ww * (ww2.naturalHeight / ww2.naturalWidth); ctx.drawImage(ww2, wx2 - ww * 0.5, wy2 - wh + T * 0.14, ww, wh); }
     }
-
-    // Flickering wall torches
     const [tx1, ty1] = isoToScreen(1.4, 0.08, cx, cy, T);
     const tn = IMGS["mount-torch-n"];
     if (tn && tn.complete) ctx.drawImage(tn, tx1 - T * 0.18, ty1 - T * 0.52, T * 0.36, T * 0.52);
 
-    // Chamber highlight border when holding a card or hovering
+    // 选中/拖着牌时整层描边呼吸
     drawDiamondOutline(ctx, 0, 0, CHAMBER, CHAMBER, cx, cy, T);
-    if (hasSelCard) {
+    if (holding && (wantRing || fl.slots.length)) {
       const p = 0.55 + 0.38 * Math.sin(now / 170);
       ctx.strokeStyle = hoverChamber ? "#fff1a8" : `rgba(255,212,102,${p.toFixed(2)})`;
       ctx.lineWidth = hoverChamber ? 3.5 : 2.5;
-      ctx.stroke();
-    } else if (isFront) {
-      ctx.strokeStyle = "#8a7250aa";
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-    }
-
-    // Active cast hit-flash
+    } else { ctx.strokeStyle = "#8a7250aa"; ctx.lineWidth = 1.6; }
+    ctx.stroke();
     for (const ff of floorFlashes) {
-      if (ff.floorIdx === fi && now - ff.t < 340) {
-        const al = 1 - (now - ff.t) / 340;
+      if (ff.fi === fi && now - ff.t < 420) {
         drawDiamondOutline(ctx, 0, 0, CHAMBER, CHAMBER, cx, cy, T);
-        ctx.fillStyle = `rgba(255,218,120,${(al * 0.28).toFixed(2)})`;
+        ctx.fillStyle = `rgba(${ff.rgb || "255,218,120"},${((1 - (now - ff.t) / 420) * 0.3).toFixed(2)})`;
         ctx.fill();
       }
     }
 
-    // Upstairs / Downstairs stairs
     drawStairs(ctx, 0.75, 0.75, cx, cy, T, fi === 0 ? t("stairs_surface") : `▲ B${fi}`);
-    if (fi + 1 < S.floors.length) {
-      drawStairs(ctx, 3.35, 3.35, cx, cy, T, `▼ B${fi + 2}`);
-    }
+    if (fi + 1 < S.floors.length) drawStairs(ctx, 3.35, 3.35, cx, cy, T, `▼ B${fi + 2}`);
 
-    // Rear-center Boss or Lord Dais
-    const [bx, by] = isoToScreen(2.2, 1.15, cx, cy, T);
+    // 首领 / 城主殿
+    const [bx, by] = isoToScreen(2.2, 1.0, cx, cy, T);
     ctx.fillStyle = fl.boss ? "#1a1412cc" : "#331c16dd";
-    ctx.beginPath(); ctx.ellipse(bx, by + 4, T * 0.44, T * 0.22, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = fl.boss ? G.BOSSES[fl.boss.id].color : "#e0b02a";
-    ctx.lineWidth = 2; ctx.stroke();
-    if (fl.boss) {
-      const bDef = G.BOSSES[fl.boss.id];
-      drawItem(ctx, bDef.art, bx - T * 0.4, by - T * 0.65, T * 0.8);
-      if (isFront) {
-        const lbl = `${t("boss." + fl.boss.id)} Lv.${fl.boss.lv}`;
-        ctx.font = "800 11px sans-serif";
-        const lw = ctx.measureText(lbl).width + 10;
-        ctx.fillStyle = "#16120ee6"; ctx.fillRect(bx - lw / 2, by - T * 0.72 - 12, lw, 15);
-        ctx.textAlign = "center"; ctx.fillStyle = "#ffe5a3";
-        ctx.fillText(lbl, bx, by - T * 0.72 - 1);
-        ctx.textAlign = "left";
-      }
-    } else {
-      drawItem(ctx, "boss-seal", bx - T * 0.36, by - T * 0.58, T * 0.72);
-      if (isFront) {
-        const lbl = t("lord_dais", { n: S.lordAuraLv + 1 });
-        ctx.font = "800 11px sans-serif";
-        const lw = ctx.measureText(lbl).width + 10;
-        ctx.fillStyle = "#16120ee6"; ctx.fillRect(bx - lw / 2, by - T * 0.64 - 12, lw, 15);
-        ctx.textAlign = "center"; ctx.fillStyle = "#ffd97d";
-        ctx.fillText(lbl, bx, by - T * 0.64 - 1);
-        ctx.textAlign = "left";
-      }
+    ctx.beginPath(); ctx.ellipse(bx, by + 4, T * 0.4, T * 0.2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = fl.boss ? G.BOSSES[fl.boss.id].color : "#e0b02a"; ctx.lineWidth = 2; ctx.stroke();
+    const isLast = fi === S.floors.length - 1;
+    drawItem(ctx, fl.boss ? G.BOSSES[fl.boss.id].art : "boss-seal", bx - T * 0.36, by - T * 0.6, T * 0.72);
+    if (isFront && (fl.boss || isLast)) {
+      const lbl = fl.boss ? `${t("boss." + fl.boss.id)} Lv.${fl.boss.lv}` : t("lord_dais", { n: S.lordAura + 1 });
+      ctx.font = "800 11px sans-serif";
+      const lw = ctx.measureText(lbl).width + 10;
+      ctx.fillStyle = "#16120ee6"; ctx.fillRect(bx - lw / 2, by - T * 0.68 - 12, lw, 15);
+      ctx.textAlign = "center"; ctx.fillStyle = fl.boss ? "#ffe5a3" : "#ffd97d";
+      ctx.fillText(lbl, bx, by - T * 0.68 - 1); ctx.textAlign = "left";
     }
 
-    // Permanent Slot Pedestals
-    for (let si = 0; si < fl.permSlots.length; si++) {
-      const [wx, wy] = SLOT_COORDS[si] || [2, 2.75];
+    // 机关位
+    fl.slots.forEach((uid, si) => {
+      const [wx, wy] = SLOT_COORDS[si] || SLOT_COORDS[SLOT_COORDS.length - 1];
       const [sx, sy] = isoToScreen(wx, wy, cx, cy, T);
-      const card = fl.permSlots[si];
-      const isHov = isFront && hoverSlotIdx === si;
-      ctx.fillStyle = card ? "#261e16ee" : "#18130fcc";
-      ctx.beginPath(); ctx.ellipse(sx, sy + 3, T * 0.36, T * 0.19, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = isHov ? "#fff1a8" : card ? "#e0b02a" : (hasSelCard ? "#ffd97d" : "#705d49");
-      ctx.lineWidth = isHov ? 2.8 : 1.8;
-      if (!card) ctx.setLineDash([4, 3]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      if (card) {
-        drawItem(ctx, G.CARDS[card.id].art, sx - T * 0.34, sy - T * 0.56, T * 0.68);
+      const c = uid ? G.findTrap(uid) : null;
+      const isHov = isFront && hoverSlot === si;
+      const lifted = drag && drag.moved && drag.src.kind === "slot" && drag.src.uid === uid;
+      ctx.fillStyle = c ? "#261e16ee" : "#18130fcc";
+      ctx.beginPath(); ctx.ellipse(sx, sy + 3, T * 0.34, T * 0.17, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = isHov ? "#fff1a8" : c ? "#c99a46" : (wantSlot ? "#ffd97d" : "#705d49");
+      ctx.lineWidth = isHov ? 2.8 : (wantSlot && !c ? 2.2 : 1.6);
+      if (!c) ctx.setLineDash([4, 3]);
+      ctx.stroke(); ctx.setLineDash([]);
+      for (const sp of slotPulses) {
+        if (sp.fi !== fi || sp.si !== si) continue;
+        const age = now - sp.t, dur = sp.big ? 700 : 380;
+        if (age > dur) continue;
+        const k = age / dur;
+        ctx.strokeStyle = sp.color; ctx.globalAlpha = 1 - k; ctx.lineWidth = sp.big ? 3 : 2;
+        ctx.beginPath(); ctx.ellipse(sx, sy + 3, T * (0.34 + k * 0.22), T * (0.17 + k * 0.11), 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      if (c) {
+        ctx.globalAlpha = lifted ? 0.3 : 1;
+        const hop = slotPulses.some(sp => sp.fi === fi && sp.si === si && now - sp.t < 160) ? -4 : 0;
+        drawItem(ctx, G.TRAPS[c.id].art, sx - T * 0.32, sy - T * 0.54 + hop, T * 0.64);
+        ctx.globalAlpha = 1;
         if (isFront) {
-          ctx.font = "800 10.5px sans-serif"; ctx.textAlign = "center";
-          ctx.fillStyle = "#16120ee6";
-          ctx.fillRect(sx - 24, sy + 6, 48, 14);
-          ctx.fillStyle = "#ffe299";
-          ctx.fillText(`Lv.${card.lv}`, sx, sy + 17);
+          ctx.font = "800 10px sans-serif"; ctx.textAlign = "center";
+          ctx.fillStyle = "#16120ee6"; ctx.fillRect(sx - 20, sy + 6, 40, 13);
+          ctx.fillStyle = "#ffe299"; ctx.fillText(`Lv.${c.lv}`, sx, sy + 16);
           ctx.textAlign = "left";
         }
       } else if (isFront) {
         ctx.font = "900 15px sans-serif"; ctx.textAlign = "center";
-        ctx.fillStyle = hasSelCard ? "#ffe59c" : "#8c7a66";
-        ctx.fillText("+", sx, sy + 6);
+        ctx.fillStyle = wantSlot ? "#ffe59c" : "#8c7a66"; ctx.fillText("+", sx, sy + 6);
+        ctx.textAlign = "left";
+      }
+    });
+
+    // 法阵
+    {
+      const [rx, ry] = isoToScreen(RING_AT[0], RING_AT[1], cx, cy, T);
+      const sp = fl.spell, def = sp && G.SPELLS[sp.id];
+      const col = def ? HIT_COLOR(def.tag) : "#7a68b8";
+      const hov = isFront && hoverRing;
+      ctx.save();
+      ctx.translate(rx, ry);
+      ctx.scale(1, 0.5);
+      ctx.lineWidth = hov ? 3.5 : 2.4;
+      ctx.strokeStyle = hov ? "#fff1a8" : (wantRing ? "#c9b8ff" : col);
+      if (!sp) ctx.setLineDash([5, 4]);
+      ctx.globalAlpha = sp || wantRing ? 1 : 0.6;
+      ctx.beginPath(); ctx.arc(0, 0, T * 0.42, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      if (sp) {
+        ctx.rotate(now / 900);
+        ctx.strokeStyle = col; ctx.lineWidth = 1.5;
+        for (let i = 0; i < 5; i++) {
+          const a = i * Math.PI * 2 / 5, b = a + Math.PI * 4 / 5;
+          ctx.beginPath(); ctx.moveTo(Math.cos(a) * T * 0.36, Math.sin(a) * T * 0.36); ctx.lineTo(Math.cos(b) * T * 0.36, Math.sin(b) * T * 0.36); ctx.stroke();
+        }
+        // 剩余次数弧
+        ctx.rotate(-now / 900);
+        ctx.strokeStyle = "#fff4c8"; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.arc(0, 0, T * 0.47, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * sp.left / sp.max); ctx.stroke();
+      }
+      for (const rp of ringPulses) {
+        if (rp.fi !== fi) continue;
+        const age = now - rp.t, dur = rp.big ? 650 : 320;
+        if (age > dur) continue;
+        const k = age / dur;
+        ctx.globalAlpha = 1 - k; ctx.strokeStyle = rp.color || col; ctx.lineWidth = rp.big ? 4 : 2;
+        ctx.beginPath(); ctx.arc(0, 0, T * (0.42 + k * (rp.big ? 0.5 : 0.25)), 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+      if (sp) drawItem(ctx, def.art, rx - T * 0.26, ry - T * 0.42, T * 0.52);
+      if (isFront) {
+        const lbl = sp ? `${cname(sp.id)} ${sp.left}/${sp.max}` : t("spell_ring_empty");
+        ctx.font = "800 10.5px sans-serif"; ctx.textAlign = "center";
+        const lw = ctx.measureText(lbl).width + 10;
+        ctx.fillStyle = "#16122ae6"; ctx.fillRect(rx - lw / 2, ry + T * 0.26, lw, 15);
+        ctx.fillStyle = sp ? "#e4dcff" : "#8c84a8"; ctx.fillText(lbl, rx, ry + T * 0.26 + 11);
         ctx.textAlign = "left";
       }
     }
 
-    // Visitors on this floor
+    // 来客
     for (const v of S.visitors) {
-      if (v.done || v.floorIdx !== fi) continue;
+      if (v.done || v.fi !== fi) continue;
       const wx = 0.8 + v.progress * 2.5, wy = 0.9 + v.progress * 2.3;
       const [vx, vy] = isoToScreen(wx, wy, cx, cy, T);
-      if (isFront) advHeads[v.id] = [vx, vy - T * 0.92];
+      if (isFront) { advHeads[v.id] = [vx, vy - T * 0.92]; advPos[v.id] = [vx, vy]; }
       if (v.isRaid) {
         ctx.strokeStyle = "#ff5b49"; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.ellipse(vx, vy + 2, T * 0.28, T * 0.13, 0, 0, Math.PI * 2); ctx.stroke();
       }
       drawVisitor(ctx, v.kind, vx, vy + 4, T * 0.72, S.time * 2.4 + v.id);
-
-      if (isFront) {
-        // Dual progress bars: Harm (red) + Fear (violet)
-        const bw = 44, bx0 = vx - bw / 2, by0 = vy - T * 0.86;
-        ctx.fillStyle = "#120e0be8"; ctx.fillRect(bx0 - 1, by0 - 1, bw + 2, 13);
-        ctx.fillStyle = "#381c1a"; ctx.fillRect(bx0, by0, bw, 5);
-        ctx.fillStyle = "#e85042"; ctx.fillRect(bx0, by0, bw * Math.min(1, v.h / v.hMax), 5);
-        ctx.fillStyle = "#261c38"; ctx.fillRect(bx0, by0 + 6, bw, 5);
-        ctx.fillStyle = "#a382f0"; ctx.fillRect(bx0, by0 + 6, bw * Math.min(1, v.f / v.fMax), 5);
-
-        const liveMult = (1 + v.mult) * Math.pow(G.crossFloorBase(), Math.max(0, v.floorsTriggered - 1));
-        if (liveMult > 1.05 || v.base > 0) {
-          ctx.font = "900 12px sans-serif"; ctx.textAlign = "center";
-          ctx.fillStyle = "#ffe38f";
-          ctx.fillText(`×${liveMult.toFixed(1)}`, vx, by0 - 5);
-          ctx.textAlign = "left";
-        }
-        const badges = [];
-        if (v.st.burn > 0) badges.push(t("tag.fire") + v.st.burn);
-        if (v.st.poison > 0) badges.push(t("tag.poison") + v.st.poison);
-        if (v.st.oil) badges.push(t("tag.oil"));
-        if (v.isRaid && v.traits.length) badges.push(v.traits.map(tr => t("trait." + tr)).join("·"));
-        if (badges.length) {
-          ctx.font = "700 10px sans-serif"; ctx.textAlign = "center";
-          ctx.fillStyle = v.isRaid ? "#ffb8a8" : "#d8ccb8";
-          ctx.fillText(badges.join(" "), vx, vy + 15);
-          ctx.textAlign = "left";
-        }
+      if (!isFront) continue;
+      const bw = 44, bx0 = vx - bw / 2, by0 = vy - T * 0.86;
+      ctx.fillStyle = "#120e0be8"; ctx.fillRect(bx0 - 1, by0 - 1, bw + 2, 13);
+      ctx.fillStyle = "#381c1a"; ctx.fillRect(bx0, by0, bw, 5);
+      ctx.fillStyle = "#e85042"; ctx.fillRect(bx0, by0, bw * Math.min(1, v.h / v.hMax), 5);
+      ctx.fillStyle = "#261c38"; ctx.fillRect(bx0, by0 + 6, bw, 5);
+      ctx.fillStyle = "#a382f0"; ctx.fillRect(bx0, by0 + 6, bw * Math.min(1, v.f / v.fMax), 5);
+      const liveMult = (1 + v.mult) * Math.pow(G.crossBase(), Math.max(0, (v.trig || 0) - 1));
+      const shown = tallies[v.id] ?? 0;
+      const val = Math.round((v.bounty + v.base) * liveMult);
+      if (val > 0) {
+        const grow = Math.min(1.6, 1 + Math.log10(1 + shown) * 0.18);
+        ctx.font = `900 ${Math.round(12 * grow)}px sans-serif`; ctx.textAlign = "center";
+        ctx.fillStyle = "#14100d"; ctx.fillText(nf(val), vx + 1, by0 - 4);
+        ctx.fillStyle = liveMult > 2 ? "#fff09c" : "#ffe38f"; ctx.fillText(nf(val), vx, by0 - 5);
+        if (liveMult > 1.05) { ctx.font = "800 10px sans-serif"; ctx.fillStyle = "#ffcf73"; ctx.fillText(`×${liveMult.toFixed(1)}`, vx + 26, by0 + 4); }
+        ctx.textAlign = "left";
+      }
+      const badges = [];
+      if (v.st.burn > 0) badges.push(t("tag.fire") + v.st.burn);
+      if (v.st.poison > 0) badges.push(t("tag.poison") + v.st.poison);
+      if (v.st.oil) badges.push(t("tag.oil"));
+      if (v.st.laden) badges.push(t("cond.laden"));
+      if (v.isRaid && v.traits.length) badges.push(v.traits.map(tr => t("trait." + tr)).join("·"));
+      if (badges.length) {
+        ctx.font = "700 10px sans-serif"; ctx.textAlign = "center";
+        ctx.fillStyle = v.isRaid ? "#ffb8a8" : "#d8ccb8";
+        ctx.fillText(badges.join(" "), vx, vy + 15);
+        ctx.textAlign = "left";
       }
     }
 
-    // Active floor chrome label + queued hand buffs (140ms fade-in after snap)
     if (isFront) {
       const chromeA = RM ? 1 : Math.min(1, Math.max(0.2, (now - layerSettledAt) / 140));
-      ctx.save();
-      ctx.globalAlpha = chromeA;
+      ctx.save(); ctx.globalAlpha = chromeA;
       const [topX, topY] = isoToScreen(0, 0, cx, cy, T);
-      const title = `${fl.boss ? t("floor_label", { n: fl.depth }) : t("floor_lord", { n: fl.depth })} · ${t("terrain." + fl.terrain)} Lv.${fl.terrainLv}`;
+      const title = `${isLast ? t("floor_lord", { n: fl.depth }) : t("floor_label", { n: fl.depth })} · ${t("terrain." + fl.terrain)} Lv.${fl.terrainLv}`;
       ctx.font = "800 12.5px sans-serif";
       const tw = ctx.measureText(title).width + 16;
       ctx.fillStyle = "#18130fee"; ctx.fillRect(topX - tw / 2, topY - 46, tw, 22);
       ctx.strokeStyle = tDef.color; ctx.lineWidth = 1.5; ctx.strokeRect(topX - tw / 2, topY - 46, tw, 22);
-      ctx.fillStyle = "#ffe5a3"; ctx.textAlign = "center";
-      ctx.fillText(title, topX, topY - 31);
-
-      // Queued activeBuf pills at bottom of diamond
-      if (fl.activeBuf.length) {
-        const [botX, botY] = isoToScreen(CHAMBER, CHAMBER, cx, cy, T);
-        let totalW = 0;
-        ctx.font = "700 11px sans-serif";
-        const pills = fl.activeBuf.map(ap => {
-          const s = `${t("card." + ap.id)} ×${ap.left}`;
-          const pw = ctx.measureText(s).width + 12;
-          totalW += pw + 6;
-          return { s, pw };
-        });
-        let px = botX - (totalW - 6) / 2;
-        for (const p of pills) {
-          ctx.fillStyle = "#3b2a14f0"; ctx.fillRect(px, botY + T * 0.62, p.pw, 19);
-          ctx.strokeStyle = "#e0b02a"; ctx.lineWidth = 1; ctx.strokeRect(px, botY + T * 0.62, p.pw, 19);
-          ctx.fillStyle = "#fff1c8"; ctx.textAlign = "left";
-          ctx.fillText(p.s, px + 6, botY + T * 0.62 + 13);
-          px += p.pw + 6;
-        }
-      }
-      ctx.textAlign = "left";
-      ctx.restore();
+      ctx.fillStyle = "#ffe5a3"; ctx.textAlign = "center"; ctx.fillText(title, topX, topY - 31);
+      ctx.textAlign = "left"; ctx.restore();
     }
   }
 
+  const tallies = {};
   function ingestFx(cx, cy, T) {
     const now = performance.now();
     const curFi = activeFloorIdx();
     const bRect = cv.getBoundingClientRect();
     const mp = $("magic-pill").getBoundingClientRect();
+    const slotXY = (si) => { const c = SLOT_COORDS[si] || SLOT_COORDS[0]; return isoToScreen(c[0], c[1], cx, cy, T); };
     for (const fx of G.drainFx()) {
-      if (fx.type === "reaction" && fx.floorIdx === curFi) {
-        const wx = 0.8 + fx.progress * 2.5, wy = 0.9 + fx.progress * 2.3;
-        const [x, y] = isoToScreen(wx, wy, cx, cy, T);
-        const curBubs = bubbles.filter(b => now - b.t < 820);
-        if (curBubs.length >= 4) bubbles.shift();
-        let by = y - T * 1.05;
-        for (const b of bubbles) {
-          if (now - b.t < 700 && Math.abs(b.x - x) < 92 && Math.abs(b.y - by) < 22) by -= 22;
-        }
-        const txt = t("reaction." + fx.rid) + (fx.mult > 0 ? ` ×+${fx.mult}` : fx.base > 0 ? ` +${fx.base}` : "");
-        bubbles.push({ vid: fx.vid, x, y: by, txt, color: fx.color || "#ffe08a", t: now });
+      const here = fx.fi === curFi && !layerMoving();
+      if (fx.type === "hit") {
+        if (fx.src === "trap" && fx.si != null) slotPulses.push({ fi: fx.fi, si: fx.si, t: now, color: HIT_COLOR(fx.elem) });
+        else if (fx.src === "spell") ringPulses.push({ fi: fx.fi, t: now, color: HIT_COLOR(fx.elem) });
+      } else if (fx.type === "react" && here) {
+        const pos = advPos[fx.vid];
+        if (!pos) continue;
+        const live = bubbles.filter(b => now - b.t < 820);
+        if (live.length >= 5) bubbles.shift();
+        let by = pos[1] - T * 1.15;
+        for (const b of bubbles) if (now - b.t < 700 && Math.abs(b.x - pos[0]) < 92 && Math.abs(b.y - by) < 22) by -= 22;
+        const r = G.REACTIONS[fx.rid];
+        const txt = t("reaction." + fx.rid) + (fx.mult > 0 ? " " + t("fx.mult", { n: fx.mult }) : fx.base > 0 ? " " + t("fx.base", { n: fx.base }) : "");
+        bubbles.push({ vid: fx.vid, x: pos[0], y: by, txt, color: (r && r.color) || "#ffe08a", t: now });
+      } else if (fx.type === "skip" && here) {
+        const [x, y] = slotXY(fx.si);
+        bubbles.push({ vid: -1, x, y: y - T * 0.7, txt: t("skipped"), color: "#9aa4b8", t: now });
       } else if (fx.type === "settle") {
-        const wx = 0.8 + fx.progress * 2.5, wy = 0.9 + fx.progress * 2.3;
-        const [x, y] = isoToScreen(wx, wy, cx, cy, T);
-        if (fx.floorIdx === curFi) {
-          const tag = fx.end === "dual" ? t("dual_tag") : fx.end === "dead" ? t("dead_tag") : fx.end === "fled" ? t("fled_tag") : "";
-          bursts.push({ x, y: y - T * 0.55, gained: fx.gained, tag, end: fx.end, t: now });
+        const pos = advPos[fx.vid] || [bRect.width * 0.5, bRect.height * 0.5];
+        delete tallies[fx.vid];
+        if (here) {
+          const m = fx.end === "dual" ? B.finish_dual_mult : fx.end === "dead" ? B.finish_dead_mult : B.finish_fled_mult;
+          const tag = fx.end === "escaped" ? "" : t(fx.end === "dual" ? "dual_tag" : fx.end === "dead" ? "dead_tag" : "fled_tag", { m });
+          bursts.push({ x: pos[0], y: pos[1] - T * 0.55, gained: fx.gained, tag, end: fx.end, t: now });
         }
-        // Crystals fly across full viewport #fxc straight into #magic-pill
-        const fx0 = bRect.left + (fx.floorIdx === curFi ? x : bRect.width * 0.5);
-        const fy0 = bRect.top + (fx.floorIdx === curFi ? y - 20 : bRect.height * 0.5);
+        const fx0 = bRect.left + (here ? pos[0] : bRect.width * 0.5), fy0 = bRect.top + (here ? pos[1] - 20 : bRect.height * 0.4);
         const cnt = Math.min(7, 2 + Math.floor(Math.log10(fx.gained + 1) * 2));
         for (let k = 0; k < cnt && !RM; k++) {
-          crystals.push({
-            x0: fx0 + (Math.random() - 0.5) * 18, y0: fy0,
-            tx: mp.left + 20, ty: mp.top + 14,
-            cx: (fx0 + mp.left) * 0.5 + (Math.random() - 0.5) * 110,
-            cy: Math.min(fy0, mp.top) - 30 - Math.random() * 40,
-            t0: now + k * 36, dur: 520, pulsed: false
-          });
+          crystals.push({ x0: fx0 + (Math.random() - 0.5) * 18, y0: fy0, tx: mp.left + 20, ty: mp.top + 14,
+            cx: (fx0 + mp.left) * 0.5 + (Math.random() - 0.5) * 110, cy: Math.min(fy0, mp.top) - 30 - Math.random() * 40,
+            t0: now + k * 36, dur: 520, pulsed: false });
         }
+        delete advPos[fx.vid]; delete advHeads[fx.vid];
       } else if (fx.type === "cast") {
-        floorFlashes.push({ floorIdx: fx.floorIdx, t: now });
+        floorFlashes.push({ fi: fx.fi, t: now, rgb: "190,170,255" });
+        ringPulses.push({ fi: fx.fi, t: now, big: true, color: HIT_COLOR(G.SPELLS[fx.id].tag) });
+      } else if (fx.type === "spell_out") {
+        ringPulses.push({ fi: fx.fi, t: now, color: "#8c84a8" });
+      } else if (fx.type === "install") {
+        slotPulses.push({ fi: fx.fi, si: fx.si, t: now, color: "#ffe08a", big: true });
+      } else if (fx.type === "levelup") {
+        if (fx.place) slotPulses.push({ fi: fx.place.fi, si: fx.place.si, t: now, color: "#fff4c8", big: true });
+        pendingGlow.push(fx.uid);
+      } else if (fx.type === "newcard") {
+        flashTab(fx.kind); pendingGlow.push(fx.uid);
+      } else if (fx.type === "slot" || fx.type === "floor_up") {
+        floorFlashes.push({ fi: fx.fi, t: now });
       } else if (fx.type === "raid_win") {
-        toast(t("raid_win_t", { n: fx.tier }) + " " + t("raid_win_s", { bounty: nf(fx.bounty), map: t("map." + fx.nextMap), depth: fx.depth }));
+        toast(t("raid_win_t", { n: fx.tier }) + " · " + t("raid_win_s", { bounty: nf(fx.bounty) }));
         openModal("boss");
       } else if (fx.type === "raid_done") {
         toast(t("raid_done_t") + " " + t("raid_done_s"));
       } else if (fx.type === "raid_fail") {
-        const r = fx.report;
-        const rem = r.remH <= r.remF ? `${r.remH} ${t("hp_short")}` : `${r.remF} ${t("fear_short")}`;
-        toast(t("raid_fail_t") + "：" + t("raid_fail_s", { who: t("kind." + r.kind), rem }));
+        const e = fx.escaped[0];
+        toast(t("raid_fail_t") + (e ? " · " + t("raid_fail_who", { who: t("kind." + e.kind), h: e.h, hm: e.hMax, f: e.f, fm: e.fMax }) : ""));
+      } else if (fx.type === "raid_start") {
+        floorFlashes.push({ fi: 0, t: now, rgb: "255,90,70" });
       }
     }
+    while (slotPulses.length && now - slotPulses[0].t > 800) slotPulses.shift();
+    while (ringPulses.length && now - ringPulses[0].t > 800) ringPulses.shift();
   }
+  const pendingGlow = [];
 
   function renderCanvas(now) {
     const board = $("board");
     const w = board.clientWidth || 640, h = board.clientHeight || 420;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
-      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-    }
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     zoom += (zoomTarget - zoom) * 0.22;
     stepLayer(now);
-
-    const cx = w * 0.5 + camX, cy = h * 0.5 + camY;
-    const T = baseTileSize(w, h);
+    const co = $("coach"), hb = ($("handbar").offsetHeight || 0) + (co.classList.contains("on") && drawerMQ.matches ? co.offsetHeight + 8 : 0);
+    const cx = w * 0.5 + camX, cy = (h - hb) * 0.5 + 14 + camY;
+    const T = baseTileSize(w, h - hb);
     ingestFx(cx, cy, T);
-
-    ctx.save();
-    ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, w, h);
-
-    // Draw layers back-to-front (passive adjacent layers behind, front active layer on top)
+    ctx.save(); ctx.scale(dpr, dpr); ctx.clearRect(0, 0, w, h);
     const list = layerList();
     const frontIdx = Math.round(layerPos);
     const order = list.map((id, idx) => ({ id, idx, dist: Math.abs(idx - layerPos) })).sort((a, b) => b.dist - a.dist);
     for (const item of order) {
       if (item.dist > 1.65) continue;
-      const pose = layerPose(item.idx, w, h);
+      const pose = layerPose(item.idx, w, h - hb);
       if (pose.alpha <= 0.02) continue;
       const isFront = !layerMoving() && item.idx === frontIdx;
       ctx.save();
       ctx.globalAlpha = pose.alpha;
-      ctx.translate(cx, cy + pose.yOff);
-      ctx.scale(pose.scale, pose.scale);
-      ctx.translate(-cx, -cy);
+      ctx.translate(cx, cy + pose.yOff); ctx.scale(pose.scale, pose.scale); ctx.translate(-cx, -cy);
       if (item.id === "surface") drawSurfaceLayer(ctx, cx, cy, T, isFront);
       else drawChamberLayer(ctx, item.idx - 1, cx, cy, T, isFront, now);
       ctx.restore();
     }
-
-    // Reaction bubbles with quadratic Bezier absorption into head tally
+    // 反应先冒出来，再吸进人头顶的数字
     for (let i = bubbles.length - 1; i >= 0; i--) {
       const b = bubbles[i], age = now - b.t;
-      if (age > 920) { bubbles.splice(i, 1); continue; }
+      if (age > 920) { bubbles.splice(i, 1); if (b.vid > 0) tallies[b.vid] = (tallies[b.vid] || 0) + 1; continue; }
       const hold = 520;
       let x = b.x, y = b.y - Math.min(1, age / hold) * 6, sc = age < 90 ? 0.6 + 0.52 * (age / 90) : age < 150 ? 1.12 - 0.12 * ((age - 90) / 60) : 1, al = 1;
       const head = advHeads[b.vid];
       if (age > hold) {
         const p = (age - hold) / (920 - hold), e = p * p * (1.3 - 0.3 * p);
         if (head && !RM) {
-          const mx = (x + head[0]) * 0.5 + (x < head[0] ? -16 : 16), my = Math.min(y, head[1]) - 28;
-          const it = 1 - e;
+          const mx = (x + head[0]) * 0.5 + (x < head[0] ? -16 : 16), my = Math.min(y, head[1]) - 28, it = 1 - e;
           x = it * it * x + 2 * it * e * mx + e * e * head[0];
           y = it * it * y + 2 * it * e * my + e * e * head[1];
           sc = 1 - 0.55 * e; al = 1 - 0.45 * e;
-        } else { al = 1 - p; }
+        } else al = 1 - p;
       }
-      ctx.save();
-      ctx.globalAlpha = al;
+      ctx.save(); ctx.globalAlpha = al;
       ctx.font = "800 11.5px sans-serif";
       const tw = ctx.measureText(b.txt).width + 12;
       ctx.translate(x, y); ctx.scale(sc, sc);
@@ -1058,147 +1129,179 @@ __ENGINE__
       ctx.fillText(b.txt, -tw / 2 + 7, 4);
       ctx.restore();
     }
-
-    // In-place settlement bursts
     for (let i = bursts.length - 1; i >= 0; i--) {
       const bu = bursts[i], age = now - bu.t;
       if (age > 1050) { bursts.splice(i, 1); continue; }
       const p = age / 1050, al = p > 0.65 ? 1 - (p - 0.65) / 0.35 : 1;
-      ctx.save();
-      ctx.globalAlpha = al;
+      ctx.save(); ctx.globalAlpha = al;
       if (age < 400 && bu.end !== "escaped") {
         const rad = 10 + (age / 400) * 38;
         ctx.strokeStyle = bu.end === "dual" ? "#ffd36a" : bu.end === "dead" ? "#ff7d6b" : "#b896ff";
         ctx.lineWidth = 2.5 * (1 - age / 400);
-        ctx.beginPath();
-        ctx.moveTo(bu.x, bu.y - rad); ctx.lineTo(bu.x + rad, bu.y);
-        ctx.lineTo(bu.x, bu.y + rad); ctx.lineTo(bu.x - rad, bu.y);
-        ctx.closePath(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(bu.x, bu.y - rad); ctx.lineTo(bu.x + rad, bu.y); ctx.lineTo(bu.x, bu.y + rad); ctx.lineTo(bu.x - rad, bu.y); ctx.closePath(); ctx.stroke();
       }
-      ctx.textAlign = "center";
-      ctx.font = "900 17px sans-serif";
+      ctx.textAlign = "center"; ctx.font = "900 17px sans-serif";
       ctx.fillStyle = "#14100d"; ctx.fillText(`+${nf(bu.gained)}`, bu.x + 1, bu.y - p * 30 + 1);
       ctx.fillStyle = bu.end === "dual" ? "#fff09c" : "#ffe184"; ctx.fillText(`+${nf(bu.gained)}`, bu.x, bu.y - p * 30);
-      if (bu.tag) {
-        ctx.font = "800 11px sans-serif";
-        ctx.fillStyle = bu.end === "fled" ? "#d5baff" : "#ffba9c";
-        ctx.fillText(bu.tag, bu.x, bu.y - p * 30 + 14);
-      }
-      ctx.textAlign = "left";
-      ctx.restore();
+      if (bu.tag) { ctx.font = "800 11px sans-serif"; ctx.fillStyle = bu.end === "fled" ? "#d5baff" : "#ffba9c"; ctx.fillText(bu.tag, bu.x, bu.y - p * 30 + 14); }
+      ctx.textAlign = "left"; ctx.restore();
     }
-
-    while (floorFlashes.length && now - floorFlashes[0].t > 380) floorFlashes.shift();
+    while (floorFlashes.length && now - floorFlashes[0].t > 440) floorFlashes.shift();
     ctx.restore();
+    lastCam = { cx, cy, T };
 
-    // Overlay FX canvas #fxc (flying crystals)
-    if (fxc.width !== Math.round(innerWidth * dpr) || fxc.height !== Math.round(innerHeight * dpr)) {
-      fxc.width = Math.round(innerWidth * dpr); fxc.height = Math.round(innerHeight * dpr);
-    }
-    fctx.save();
-    fctx.scale(dpr, dpr);
-    fctx.clearRect(0, 0, innerWidth, innerHeight);
+    if (fxc.width !== Math.round(innerWidth * dpr) || fxc.height !== Math.round(innerHeight * dpr)) { fxc.width = Math.round(innerWidth * dpr); fxc.height = Math.round(innerHeight * dpr); }
+    fctx.save(); fctx.scale(dpr, dpr); fctx.clearRect(0, 0, innerWidth, innerHeight);
     for (let i = crystals.length - 1; i >= 0; i--) {
       const cr = crystals[i], age = now - cr.t0;
       if (age < 0) continue;
       const p = Math.min(1, age / cr.dur), it = 1 - p;
       const x = it * it * cr.x0 + 2 * it * p * cr.cx + p * p * cr.tx;
       const y = it * it * cr.y0 + 2 * it * p * cr.cy + p * p * cr.ty;
-      fctx.save();
-      fctx.fillStyle = "#9ae6ff"; fctx.shadowColor = "#62c2ff"; fctx.shadowBlur = 9;
-      fctx.beginPath();
-      fctx.moveTo(x, y - 6); fctx.lineTo(x + 4.5, y); fctx.lineTo(x, y + 6); fctx.lineTo(x - 4.5, y);
-      fctx.closePath(); fctx.fill();
+      fctx.save(); fctx.fillStyle = "#9ae6ff"; fctx.shadowColor = "#62c2ff"; fctx.shadowBlur = 9;
+      fctx.beginPath(); fctx.moveTo(x, y - 6); fctx.lineTo(x + 4.5, y); fctx.lineTo(x, y + 6); fctx.lineTo(x - 4.5, y); fctx.closePath(); fctx.fill();
       fctx.restore();
       if (p >= 1) { if (!cr.pulsed) { cr.pulsed = true; pulseMagic(); } crystals.splice(i, 1); }
     }
     fctx.restore();
   }
+  let lastCam = null;
 
-  // === Hit testing on active isometric layer ===
+  // === 点到了什么 ===
   function hitMap(clientX, clientY) {
     const rect = cv.getBoundingClientRect();
     if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return null;
+    if (!lastCam) return null;
     const x = clientX - rect.left, y = clientY - rect.top;
-    const cx = rect.width * 0.5 + camX, cy = rect.height * 0.5 + camY;
-    const T = baseTileSize(rect.width, rect.height);
+    const hbr = $("handbar").getBoundingClientRect();
+    if (clientY >= hbr.top + 8 && $("handbar").contains(document.elementFromPoint(clientX, clientY))) return null;
+    const { cx, cy, T } = lastCam;
     const [wx, wy] = screenToIso(x, y, cx, cy, T);
-    if (activeLayer === "surface") {
-      const nearStairs = Math.hypot(wx - 2.0, wy - 2.5) < 0.85;
-      return { layer: "surface", wx, wy, stairs: nearStairs ? "down" : null };
-    }
-    const fi = activeFloorIdx();
-    const fl = G.state.floors[fi];
-    const inChamber = wx >= -0.15 && wx <= CHAMBER + 0.15 && wy >= -0.15 && wy <= CHAMBER + 0.15;
-    if (!inChamber) return { layer: activeLayer, fi, inChamber: false, slotIdx: null, stairs: null };
-    // Check permanent slot pedestals first
-    for (let si = 0; si < fl.permSlots.length; si++) {
-      const [swx, swy] = SLOT_COORDS[si] || [2, 2.75];
+    if (activeLayer === "surface") return { layer: "surface", stairs: Math.hypot(wx - 2.0, wy - 2.5) < 0.85 ? "down" : null };
+    const fi = activeFloorIdx(), fl = G.state.floors[fi];
+    const inChamber = wx >= -0.2 && wx <= CHAMBER + 0.2 && wy >= -0.2 && wy <= CHAMBER + 0.2;
+    const out = { layer: activeLayer, fi, inChamber, slotIdx: null, ring: false, stairs: null };
+    if (!inChamber) return out;
+    for (let si = 0; si < fl.slots.length; si++) {
+      const [swx, swy] = SLOT_COORDS[si] || SLOT_COORDS[0];
       const [sx, sy] = isoToScreen(swx, swy, cx, cy, T);
-      if (Math.hypot(x - sx, y - (sy - T * 0.15)) < T * 0.45) {
-        return { layer: activeLayer, fi, inChamber: true, slotIdx: si, stairs: null, clientXY: [rect.left + sx, rect.top + sy] };
-      }
+      if (Math.hypot(x - sx, y - (sy - T * 0.15)) < T * 0.42) { out.slotIdx = si; out.clientXY = [rect.left + sx, rect.top + sy]; return out; }
     }
-    // Check upstairs / downstairs stairs
-    if (!selHandIdx && Math.hypot(wx - 0.75, wy - 0.75) < 0.65) return { layer: activeLayer, fi, inChamber: true, slotIdx: null, stairs: "up" };
-    if (!selHandIdx && fi + 1 < G.state.floors.length && Math.hypot(wx - 3.35, wy - 3.35) < 0.65) return { layer: activeLayer, fi, inChamber: true, slotIdx: null, stairs: "down" };
-    return { layer: activeLayer, fi, inChamber: true, slotIdx: null, stairs: null };
+    const [rx, ry] = isoToScreen(RING_AT[0], RING_AT[1], cx, cy, T);
+    if (Math.hypot(x - rx, (y - ry) * 1.6) < T * 0.5) { out.ring = true; return out; }
+    if (!sel && Math.hypot(wx - 0.75, wy - 0.75) < 0.6) out.stairs = "up";
+    else if (!sel && fi + 1 < G.state.floors.length && Math.hypot(wx - 3.35, wy - 3.35) < 0.6) out.stairs = "down";
+    return out;
   }
 
-  // === Pointer-anchored #sheet.near ===
-  function openSheet(fi, clientX, clientY) {
-    sheetOpen = { fi, x: clientX, y: clientY };
-    renderSheet();
-  }
-  function closeSheet() {
-    sheetOpen = null;
-    $("sheet").classList.remove("on");
-  }
+  // === 层详情：贴指针弹出 ===
+  function openSheet(fi, x, y) { sheetOpen = { fi, x, y }; renderSheet(); }
+  function closeSheet() { sheetOpen = null; $("sheet").classList.remove("on"); }
   function renderSheet() {
     const el = $("sheet");
     if (!sheetOpen) { el.classList.remove("on"); return; }
     const S = G.state, fi = sheetOpen.fi, fl = S.floors[fi];
     if (!fl) { closeSheet(); return; }
-    const tc = G.terrainCost(fi), bc = G.bossCost(fi);
-    const title = fl.boss ? t("floor_label", { n: fl.depth }) : t("floor_lord", { n: fl.depth });
-    el.innerHTML = `
-      <div class="sh-h"><b>${title}</b><button id="sh-x">×</button></div>
-      <div class="sh-row">
-        <div class="art-icon sm" style="${itemBgStyle(G.TERRAINS[fl.terrain].art, 22)}"></div>
-        <div class="info"><b>${t("terrain." + fl.terrain)} Lv.${fl.terrainLv}</b><div class="sub">${terrainDescText(fl.terrain, fl.terrainLv)}</div></div>
-        <button id="sh-ut" ${tc === null || S.magic < tc ? "disabled" : ""} class="${tc !== null && S.magic >= tc ? "gold" : ""}">${tc === null ? t("max") : t("up_terrain", { n: nf(tc) })}</button>
-      </div>
-      ${fl.boss ? `<div class="sh-row">
-        <div class="art-icon sm" style="${itemBgStyle(G.BOSSES[fl.boss.id].art, 22)}"></div>
-        <div class="info"><b>${t("boss." + fl.boss.id)} Lv.${fl.boss.lv}</b><div class="sub">${bossDescText(fl.boss.id, fl.boss.lv)}</div></div>
-        <button id="sh-ub" ${bc === null || S.magic < bc ? "disabled" : ""} class="${bc !== null && S.magic >= bc ? "gold" : ""}">${bc === null ? t("max") : t("up_boss", { n: nf(bc) })}</button>
-      </div>` : ""}
-      ${fl.permSlots.length ? fl.permSlots.map((c, idx) => c
-        ? `<div class="sh-row"><div class="art-icon sm" style="${itemBgStyle(G.CARDS[c.id].art, 22)}"></div><div class="info"><b>${t("card." + c.id)} Lv.${c.lv}</b><div class="sub">${cardDescText(c)}</div></div><button data-sh-un="${idx}">${t("unsocket_btn")}</button></div>`
-        : `<div class="sh-row"><div class="info"><span style="color:var(--dim)">${t("socket_empty")}</span></div></div>`).join("")
-        : `<div class="sh-row"><div class="info"><span style="color:var(--dim)">${t("socket_locked")}</span></div><button id="sh-go-lord">${t("tab_lord")}</button></div>`}
-    `;
+    const tc = G.terrainCost(fi), bc = G.bossCost(fi), sc = G.slotCost();
+    const isLast = fi === S.floors.length - 1;
+    const btn = (id, cost, label) => `<button id="${id}" class="${cost !== null && S.magic >= cost ? "gold" : ""}" ${cost === null || S.magic < cost ? "disabled" : ""}>${cost === null ? t("max") : label}</button>`;
+    let rows = `
+      <div class="sh-row"><div class="art-icon sm" style="${itemBgStyle(G.TERRAINS[fl.terrain].art, 22)}"></div>
+        <div class="info"><b>${t("terrain." + fl.terrain)} Lv.${fl.terrainLv}</b><div class="sub">${terrainText(fl.terrain, fl.terrainLv)}</div></div>
+        ${btn("sh-ut", tc, t("up_terrain", { n: nf(tc || 0) }))}</div>`;
+    if (fl.boss) rows += `
+      <div class="sh-row"><div class="art-icon sm" style="${itemBgStyle(G.BOSSES[fl.boss.id].art, 22)}"></div>
+        <div class="info"><b>${t("boss." + fl.boss.id)} Lv.${fl.boss.lv}</b><div class="sub">${bossText(fl.boss.id, fl.boss.lv)}</div></div>
+        ${btn("sh-ub", bc, t("up_boss", { n: nf(bc || 0) }))}</div>`;
+    else if (isLast) rows += `<div class="sh-row"><div class="info"><b>${t("lord_aura", { lv: S.lordAura + 1 })}</b><div class="sub">${t("lord_aura_s", { n: B.lord_aura_base + B.lord_aura_step * S.lordAura })}</div></div></div>`;
+    fl.slots.forEach((uid, si) => {
+      const c = uid && G.findTrap(uid);
+      if (c) {
+        const uc = G.trapUpCost(uid);
+        rows += `<div class="sh-row"><div class="art-icon sm" style="${itemBgStyle(G.TRAPS[c.id].art, 22)}"></div>
+          <div class="info"><b>${cname(c.id)} Lv.${c.lv}</b><div class="sub">${trapText(c)}</div><div class="sub">${t("trig_earned", { n: c.trig || 0, m: nf(c.earned || 0) })}</div></div>
+          <button data-sh-up="${uid}" class="${S.magic >= uc ? "gold" : ""}" ${S.magic < uc ? "disabled" : ""}>${t("up_btn", { n: nf(uc) })}</button>
+          <button data-sh-un="${uid}" ${S.raid ? "disabled" : ""}>${t("uninstall_btn")}</button></div>`;
+      } else rows += `<div class="sh-row"><div class="info"><span style="color:var(--dim)">${t("slot_empty")} · ${t("slot_hint")}</span></div></div>`;
+    });
+    if (fl.slots.length < G.slotCap()) rows += `<div class="sh-row"><div class="info"></div>${btn("sh-slot", sc, t("buy_slot", { n: nf(sc) }))}</div>`;
+    const sp = fl.spell;
+    rows += `<div class="sh-row"><div class="info"><span style="color:#cfc4f2">${sp ? t("spell_ring", { card: cname(sp.id), n: sp.left, m: sp.max }) : t("spell_ring_empty")}</span></div></div>`;
+    el.innerHTML = `<div class="sh-h"><b>${isLast ? t("floor_lord", { n: fl.depth }) : t("floor_label", { n: fl.depth })}</b><button id="sh-x">×</button></div>${rows}`;
     el.classList.add("on");
     const ew = el.offsetWidth, eh = el.offsetHeight;
-    const left = Math.max(6, Math.min(innerWidth - ew - 6, sheetOpen.x + 12));
-    const top = Math.max(6, Math.min(innerHeight - eh - 6, sheetOpen.y - 16));
-    el.style.left = left + "px"; el.style.top = top + "px";
+    el.style.left = Math.max(6, Math.min(innerWidth - ew - 6, sheetOpen.x + 12)) + "px";
+    el.style.top = Math.max(6, Math.min(innerHeight - eh - 6, sheetOpen.y - 16)) + "px";
     $("sh-x").onclick = closeSheet;
-    $("sh-ut").onclick = () => { if (G.upgradeTerrain(fi).ok) { renderSheet(); refreshAll(); } };
-    if ($("sh-ub")) $("sh-ub").onclick = () => { if (G.upgradeBoss(fi).ok) { renderSheet(); refreshAll(); } };
-    if ($("sh-go-lord")) $("sh-go-lord").onclick = () => { closeSheet(); switchTab("lord"); if (drawerMQ.matches) setDrawer("half"); };
+    const after = r => { if (r && r.ok) { refreshAll(); } else if (r && r.err) toast(t(r.err)); };
+    $("sh-ut").onclick = () => after(G.upgradeTerrain(fi));
+    if ($("sh-ub")) $("sh-ub").onclick = () => after(G.upgradeBoss(fi));
+    if ($("sh-slot")) $("sh-slot").onclick = () => after(G.buySlot(fi));
+    el.querySelectorAll("[data-sh-up]").forEach(b => b.onclick = () => after(G.upgradeTrap(+b.dataset.shUp)));
     el.querySelectorAll("[data-sh-un]").forEach(b => b.onclick = () => {
-      const r = G.unsocketCard(fi, +b.dataset.shUn);
-      if (r.ok) { toast(t("unsocketed_toast", { card: t("card." + r.card.id) })); renderSheet(); refreshAll(); }
-      else if (r.err) toast(t(r.err));
+      const r = b.getBoundingClientRect();
+      doUninstall(+b.dataset.shUn, [r.left, r.top]);
     });
   }
 
-  // === Drag-and-Drop (Hand card -> Floor cast / Slot socket; Map socketed card -> Drag out to reclaim!) ===
+  // === 选中（点选和拖走同一套目标） ===
+  let sel = null;
+  function setSel(s) {
+    sel = s;
+    clearToast();
+    if (s) {
+      if (s.kind === "spell") toast(t("cast_pick", { card: cname(G.findSpell(s.uid).id) }));
+      else toast(t("install_pick", { card: cname(G.findTrap(s.uid).id) }));
+      if (activeLayer === "surface") setLayer("b1");
+      if (drawerMQ.matches && drawer !== "peek") setDrawer("peek");
+    }
+    renderHand(true); renderWork();
+  }
+
+  function doCast(hi, fi, from) {
+    const S = G.state, uid = S.hand[hi], c = G.findSpell(uid);
+    if (!c) return;
+    const r = G.cast(hi, fi);
+    if (!r.ok) {
+      if (r.err === "no_mana") {
+        toast(t("no_mana"));
+        bump($("hand").querySelector(`.scard[data-uid="${uid}"]`), "shake");
+        bump($("handbar").querySelector(".manabox"), "flash");
+      }
+      return;
+    }
+    sel = null; clearToast();
+    const src = from || (() => { const e = $("hand").querySelector(`.scard[data-uid="${uid}"]`); if (!e) return null; const q = e.getBoundingClientRect(); return [q.left, q.top]; })();
+    renderHand(true);
+    flyTo(cname(c.id), G.SPELLS[c.id].art, src, $("pile-disc"));
+    setTimeout(() => bump($("pile-disc"), "bump"), 340);
+    refreshAll();
+  }
+  function doInstall(uid, fi, si) {
+    const c = G.findTrap(uid);
+    const r = G.install(uid, fi, si);
+    if (!r.ok) { toast(t(r.err || "slot_full")); return false; }
+    sel = null; clearToast();
+    toast(r.swapped ? t("install_swap", { card: cname(G.findTrap(r.swapped).id) }) : t("installed_t", { card: cname(c.id), n: fi + 1 }));
+    refreshAll();
+    return true;
+  }
+  function doUninstall(uid, from) {
+    const c = G.findTrap(uid);
+    const r = G.uninstall(uid);
+    if (!r.ok) { if (r.err) toast(t(r.err)); return; }
+    toast(t("uninstalled_t", { card: cname(c.id) }));
+    refreshAll();
+    const tabBtn = $("hudnav").querySelector('.tab[data-w="trap"]');
+    const target = activeTab === "trap" && !(drawerMQ.matches && drawer === "peek") ? ($("trap-tab").querySelector(`.trap[data-tuid="${uid}"]`) || tabBtn) : tabBtn;
+    flyTo(cname(c.id), G.TRAPS[c.id].art, from, target);
+    setTimeout(() => { flashTab("trap"); const e = $("trap-tab").querySelector(`.trap[data-tuid="${uid}"]`); bump(e, "glow"); }, 360);
+  }
+
+  // === 拖 ===
   let drag = null, noClick = false;
   function startDrag(e, src, html) {
     if (drag || (e.button !== undefined && e.button !== 0)) return;
-    e.preventDefault();
     drag = { src, html, pid: e.pointerId, x0: e.clientX, y0: e.clientY, moved: false, ghost: null, tip: null, gx: e.clientX, gy: e.clientY, tx: e.clientX, ty: e.clientY, vx: 0, sc: 1.05, over: false };
     window.addEventListener("pointermove", onDragMove);
     window.addEventListener("pointerup", onDragEnd);
@@ -1215,13 +1318,39 @@ __ENGINE__
     d.ghost.style.transform = `rotate(${rot.toFixed(1)}deg) scale(${d.sc.toFixed(3)})`;
     requestAnimationFrame(ghostTick);
   }
+  function dropInfo(cx, cy) {
+    const S = G.state, d = drag, hit = hitMap(cx, cy);
+    const onMap = hit && hit.layer !== "surface" && hit.inChamber;
+    if (d.src.kind === "spell") {
+      if (!(hit && hit.layer !== "surface")) return { act: null, tip: "" };
+      const c = G.findSpell(d.src.uid), fl = S.floors[hit.fi];
+      if (S.mana < G.SPELLS[c.id].cost) return { act: null, tip: t("no_mana") };
+      return { act: "cast", fi: hit.fi, tip: t("cast_to", { n: hit.fi + 1 }) + (fl.spell ? " · " + t("cast_replace", { card: cname(fl.spell.id) }) : "") };
+    }
+    if (onMap) {
+      if (S.raid) return { act: null, tip: t("raid_locked") };
+      const fl = S.floors[hit.fi];
+      if (hit.slotIdx !== null) {
+        const occ = fl.slots[hit.slotIdx];
+        if (occ === d.src.uid) return { act: null, tip: "" };
+        return { act: "install", fi: hit.fi, si: hit.slotIdx, tip: occ ? t("install_swap", { card: cname(G.findTrap(occ).id) }) : t("install_to", { n: hit.fi + 1 }) };
+      }
+      if (fl.slots.includes(null)) return { act: "install", fi: hit.fi, si: null, tip: t("install_to", { n: hit.fi + 1 }) };
+      if (d.src.kind === "slot" && d.src.fi === hit.fi) return { act: null, tip: "" };
+      return { act: null, tip: t("slot_full") };
+    }
+    if (d.src.kind === "slot" && !S.raid) return { act: "uninstall", tip: t("uninstall_drop") };
+    return { act: null, tip: "" };
+  }
   function onDragMove(e) {
     if (!drag || e.pointerId !== drag.pid) return;
     if (!drag.moved) {
       if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 7) return;
       drag.moved = true;
       document.body.classList.add("dragging-card");
+      closeSheet();
       if (drawerMQ.matches && drawer !== "peek") setDrawer("peek");
+      if (activeLayer === "surface") setLayer("b1");
       const g = document.createElement("div"); g.id = "ghost";
       g.innerHTML = drag.html + `<div class="ghost-tip"></div>`;
       document.body.appendChild(g);
@@ -1234,20 +1363,11 @@ __ENGINE__
     drag.tx = e.clientX + (drag.over ? 8 : -44); drag.ty = e.clientY + (drag.over ? -54 : -50);
     const hit = hitMap(e.clientX, e.clientY);
     hoverChamber = !!(hit && hit.inChamber);
-    hoverSlotIdx = hit && hit.slotIdx !== null ? hit.slotIdx : null;
-
-    let tip = "", reclaim = false;
-    if (drag.src.kind === "hand") {
-      if (hit && hit.layer !== "surface" && hit.inChamber) {
-        const fl = G.state.floors[hit.fi];
-        if (hit.slotIdx !== null && !G.state.raid && fl.permSlots[hit.slotIdx] === null) tip = t("drag_socket");
-        else tip = t("drag_cast", { n: fl.depth });
-      }
-    } else if (drag.src.kind === "slot") {
-      if (!hit || !hit.inChamber) { tip = t("drag_reclaim"); reclaim = true; }
-    }
-    if (drag.tip.textContent !== tip) drag.tip.textContent = tip;
-    drag.ghost.classList.toggle("reclaim", reclaim);
+    hoverSlot = hit && hit.slotIdx !== null && drag.src.kind !== "spell" ? hit.slotIdx : null;
+    hoverRing = !!(hit && hit.inChamber && drag.src.kind === "spell");
+    const info = dropInfo(e.clientX, e.clientY);
+    if (drag.tip.textContent !== info.tip) drag.tip.textContent = info.tip;
+    drag.ghost.classList.toggle("reclaim", info.act === "uninstall");
     drag.ghost.classList.toggle("over", drag.over);
   }
   function onDragAbort() {
@@ -1255,83 +1375,56 @@ __ENGINE__
     window.removeEventListener("pointerup", onDragEnd);
     window.removeEventListener("pointercancel", onDragAbort);
     document.body.classList.remove("dragging-card");
-    if (drag?.ghost) drag.ghost.remove();
-    drag = null; hoverChamber = false; hoverSlotIdx = null;
+    if (drag && drag.ghost) drag.ghost.remove();
+    drag = null; hoverChamber = false; hoverSlot = null; hoverRing = false;
   }
   function onDragEnd(e) {
     if (!drag || e.pointerId !== drag.pid) return;
+    const moved = drag.moved;
+    const info = moved ? dropInfo(e.clientX, e.clientY) : null;
     const d = drag;
     onDragAbort();
-    if (!d.moved) return;
+    if (!moved) return;
     noClick = true; setTimeout(() => noClick = false, 60);
-    const hit = hitMap(e.clientX, e.clientY);
-    if (d.src.kind === "hand") {
-      // Cancel outside chamber -> do NOT cast (matches fc1cc4a)
-      if (!hit || hit.layer === "surface" || !hit.inChamber) return;
-      const fl = G.state.floors[hit.fi];
-      if (hit.slotIdx !== null && !G.state.raid && fl.permSlots[hit.slotIdx] === null) {
-        const r = G.socketCard(d.src.uid, hit.fi, hit.slotIdx);
-        if (r.ok) { selHandIdx = null; toast(t("socketed_toast", { card: t("card." + r.card.id), n: r.depth })); refreshAll(); }
-        else if (r.err) toast(t(r.err));
-      } else {
-        const r = G.castCard(d.src.hi, hit.fi);
-        if (r.ok) { selHandIdx = null; refreshAll(); }
-        else if (r.err) toast(t(r.err));
-      }
-    } else if (d.src.kind === "slot") {
-      if (!hit || !hit.inChamber) {
-        const r = G.unsocketCard(d.src.fi, d.src.slotIdx);
-        if (r.ok) {
-          toast(t("unsocketed_toast", { card: t("card." + r.card.id) }));
-          refreshAll();
-          flyCardToHand(r.card.id, [e.clientX, e.clientY], r.card.uid);
-          const el = $("hand")?.querySelector(`.card[data-uid="${r.card.uid}"]`);
-          if (el) { el.classList.remove("just-back"); void el.offsetWidth; el.classList.add("just-back"); }
-        } else if (r.err) toast(t(r.err));
-      }
-    }
+    if (!info.act) return;
+    if (info.act === "cast") { const hi = G.state.hand.indexOf(d.src.uid); if (hi >= 0) doCast(hi, info.fi, [e.clientX - 30, e.clientY - 20]); }
+    else if (info.act === "install") doInstall(d.src.uid, info.fi, info.si);
+    else if (info.act === "uninstall") doUninstall(d.src.uid, [e.clientX - 30, e.clientY - 20]);
   }
 
-  // === Canvas Pan, Vertical Layer Swipe, Right-Click Reclaim & Tap ===
+  // === 地图手势 ===
   let pan = null, blockClick = false;
   cv.addEventListener("contextmenu", e => e.preventDefault());
   cv.addEventListener("pointerdown", e => {
     if (drag) return;
     blockClick = false;
     const hit = hitMap(e.clientX, e.clientY);
-    // Direct drag on a socketed card pedestal -> drag out to reclaim!
-    if (e.button === 0 && !selHandIdx && hit && hit.slotIdx !== null && hit.layer !== "surface") {
-      const c = G.state.floors[hit.fi]?.permSlots[hit.slotIdx];
-      if (c) { startDrag(e, { kind: "slot", fi: hit.fi, slotIdx: hit.slotIdx }, cardHtml(c, -1, false)); return; }
+    if (e.button === 0 && !sel && hit && hit.slotIdx !== null) {
+      const uid = G.state.floors[hit.fi].slots[hit.slotIdx];
+      if (uid) { startDrag(e, { kind: "slot", uid, fi: hit.fi, si: hit.slotIdx }, trapHtml(G.findTrap(uid), true)); return; }
     }
     cv.setPointerCapture(e.pointerId);
     pan = { pid: e.pointerId, btn: e.button, x0: e.clientX, y0: e.clientY, cx0: camX, cy0: camY, moved: false, mode: null, p0: layerPos, hit };
   });
   cv.addEventListener("pointermove", e => {
+    if (drag) return;
     if (!pan) {
       const hit = hitMap(e.clientX, e.clientY);
       hoverChamber = !!(hit && hit.inChamber);
-      hoverSlotIdx = hit && hit.slotIdx !== null ? hit.slotIdx : null;
+      hoverSlot = hit && hit.slotIdx !== null ? hit.slotIdx : null;
+      hoverRing = !!(hit && hit.ring);
       return;
     }
     if (e.pointerId !== pan.pid) return;
     const dx = e.clientX - pan.x0, dy = e.clientY - pan.y0;
     if (!pan.moved && Math.hypot(dx, dy) > 8) {
-      pan.moved = true;
-      blockClick = true;
-      // Vertical drag when unzoomed switches layers cleanly (matches iso_map.js)
-      if (zoom <= 1.15 && Math.abs(dy) > Math.abs(dx) * 1.25) {
-        pan.mode = "layer";
-        layerDragging = true; layerTarget = null;
-      } else {
-        pan.mode = "pan";
-        document.body.classList.add("panning");
-      }
+      pan.moved = true; blockClick = true;
+      if (zoom <= 1.15 && Math.abs(dy) > Math.abs(dx) * 1.25) { pan.mode = "layer"; layerDragging = true; layerTarget = null; }
+      else { pan.mode = "pan"; document.body.classList.add("panning"); }
     }
     if (pan.mode === "layer") {
       const maxIdx = layerList().length - 1;
-      const raw = pan.p0 - dy / 180;
-      layerPos = Math.max(-0.25, Math.min(maxIdx + 0.25, raw));
+      layerPos = Math.max(-0.25, Math.min(maxIdx + 0.25, pan.p0 - dy / 180));
     } else if (pan.mode === "pan") {
       camX = Math.max(-240, Math.min(240, pan.cx0 + dx));
       camY = Math.max(-180, Math.min(180, pan.cy0 + dy));
@@ -1344,335 +1437,303 @@ __ENGINE__
     if (p.mode === "layer") {
       layerDragging = false;
       const list = layerList();
-      const idx = Math.max(0, Math.min(list.length - 1, Math.round(layerPos)));
-      setLayer(list[idx]);
+      setLayer(list[Math.max(0, Math.min(list.length - 1, Math.round(layerPos)))]);
       return;
     }
     if (!p.moved && p.btn === 2) {
-      // Desktop right-click: cancel card or direct reclaim socketed card
-      if (selHandIdx !== null) { selHandIdx = null; clearToast(); renderWork(); return; }
-      if (p.hit && p.hit.slotIdx !== null && p.hit.layer !== "surface") {
-        const r = G.unsocketCard(p.hit.fi, p.hit.slotIdx);
-        if (r.ok) {
-          toast(t("unsocketed_toast", { card: t("card." + r.card.id) }));
-          refreshAll();
-          flyCardToHand(r.card.id, p.hit.clientXY, r.card.uid);
-        }
+      if (sel) { setSel(null); return; }
+      if (p.hit && p.hit.slotIdx !== null) {
+        const uid = G.state.floors[p.hit.fi].slots[p.hit.slotIdx];
+        if (uid) doUninstall(uid, p.hit.clientXY);
       }
     }
   }
   cv.addEventListener("pointerup", endPan);
   cv.addEventListener("pointercancel", endPan);
-
   cv.addEventListener("click", e => {
     if (noClick || blockClick) return;
     const hit = hitMap(e.clientX, e.clientY);
     if (!hit) return;
-    if (hit.layer === "surface") {
-      if (hit.stairs === "down") setLayer("b1");
-      else if (drawerMQ.matches && drawer === "half") setDrawer("peek");
-      return;
-    }
-    if (!hit.inChamber) {
-      closeSheet();
-      if (selHandIdx !== null) { selHandIdx = null; clearToast(); renderWork(); }
-      else if (drawerMQ.matches && drawer === "half") setDrawer("peek");
-      return;
-    }
-    const S = G.state, fl = S.floors[hit.fi];
-    if (selHandIdx !== null && S.hand[selHandIdx] !== undefined) {
-      const uid = S.hand[selHandIdx];
-      if (hit.slotIdx !== null && !S.raid && fl.permSlots[hit.slotIdx] === null) {
-        const r = G.socketCard(uid, hit.fi, hit.slotIdx);
-        if (r.ok) { selHandIdx = null; toast(t("socketed_toast", { card: t("card." + r.card.id), n: r.depth })); refreshAll(); return; }
-        else if (r.err) { toast(t(r.err)); return; }
-      }
-      const r = G.castCard(selHandIdx, hit.fi);
-      if (r.ok) { selHandIdx = null; clearToast(); refreshAll(); return; }
-      else if (r.err) toast(t(r.err));
+    if (hit.layer === "surface") { if (hit.stairs === "down") setLayer("b1"); return; }
+    if (sel && sel.kind === "spell") { const hi = G.state.hand.indexOf(sel.uid); if (hi >= 0) doCast(hi, hit.fi); else setSel(null); return; }
+    if (!hit.inChamber) { closeSheet(); if (sel) setSel(null); return; }
+    if (sel) {
+      if (sel.kind === "spell") { const hi = G.state.hand.indexOf(sel.uid); if (hi >= 0) doCast(hi, hit.fi); else setSel(null); }
+      else doInstall(sel.uid, hit.fi, hit.slotIdx);
       return;
     }
     if (hit.stairs === "up") { setLayer(hit.fi === 0 ? "surface" : "b" + hit.fi); return; }
     if (hit.stairs === "down") { setLayer("b" + (hit.fi + 2)); return; }
     openSheet(hit.fi, e.clientX, e.clientY);
   });
-
-  // Wheel layer switching & Ctrl+wheel zoom
   let lastWheel = 0;
   cv.addEventListener("wheel", e => {
     e.preventDefault();
-    if (e.ctrlKey || e.metaKey) {
-      zoomTarget = Math.max(0.65, Math.min(1.85, zoomTarget * Math.exp(-e.deltaY * 0.0018)));
-      return;
-    }
+    if (e.ctrlKey || e.metaKey) { zoomTarget = Math.max(0.65, Math.min(1.85, zoomTarget * Math.exp(-e.deltaY * 0.0018))); return; }
     if (e.timeStamp - lastWheel < 200 || Math.abs(e.deltaY) < 12) return;
     lastWheel = e.timeStamp;
-    const list = layerList(), cur = list.indexOf(activeLayer);
-    const next = list[cur + Math.sign(e.deltaY)];
+    const list = layerList(), next = list[list.indexOf(activeLayer) + Math.sign(e.deltaY)];
     if (next) setLayer(next);
   }, { passive: false });
 
-  // === Layer Dropdown Menu ===
   function updateLayerMenu() {
     const list = layerList();
     if (!list.includes(activeLayer)) activeLayer = list[list.length - 1];
-    const map = G.currentMap();
-    const labelOf = id => {
-      if (id === "surface") return t("surface_label", { map: t("map." + map.id) });
-      const fi = parseInt(id.slice(1), 10) - 1, fl = G.state.floors[fi];
-      return fl && !fl.boss ? t("floor_lord", { n: fl.depth }) : t("floor_label", { n: fi + 1 });
-    };
+    const map = G.currentMap(), n = G.state.floors.length;
+    const labelOf = id => id === "surface" ? t("surface_label", { map: t("map." + map.id) }) : (+id.slice(1) === n ? t("floor_lord", { n }) : t("floor_label", { n: +id.slice(1) }));
     $("layer-btn").textContent = labelOf(activeLayer);
     const menu = $("layer-menu");
     menu.innerHTML = list.map(id => `<button type="button" role="option" data-l="${id}" aria-selected="${id === activeLayer}">${labelOf(id)}</button>`).join("");
-    menu.querySelectorAll("[data-l]").forEach(b => b.onclick = () => {
-      setLayer(b.dataset.l);
-      menu.hidden = true;
-      $("layer-btn").setAttribute("aria-expanded", "false");
-    });
+    menu.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { setLayer(b.dataset.l); menu.hidden = true; $("layer-btn").setAttribute("aria-expanded", "false"); });
   }
-  $("layer-btn").onclick = e => {
-    e.stopPropagation();
-    const menu = $("layer-menu"), open = menu.hidden;
-    menu.hidden = !open;
-    $("layer-btn").setAttribute("aria-expanded", String(open));
-  };
+  $("layer-btn").onclick = e => { e.stopPropagation(); const m = $("layer-menu"), open = m.hidden; m.hidden = !open; $("layer-btn").setAttribute("aria-expanded", String(open)); };
   $("sheet").addEventListener("click", e => e.stopPropagation());
   document.addEventListener("click", e => {
     if (!e.target.closest("#map-layers")) { $("layer-menu").hidden = true; $("layer-btn").setAttribute("aria-expanded", "false"); }
     if (sheetOpen && !e.target.closest("#sheet") && e.target !== cv) closeSheet();
   });
 
-  // === Card HTML Helper ===
-  function cardHtml(c, hi, showSocketBtn) {
-    const def = G.CARDS[c.id], S = G.state;
-    const fl = G.state.floors[Math.max(0, activeFloorIdx())];
-    const sel = hi >= 0 && selHandIdx === hi;
-    return `<div class="card ${sel ? "sel" : ""} ${hi >= 0 && S.energy < 1 ? "no-energy" : ""}" data-hi="${hi}" data-uid="${c.uid}">
-      <div class="ctop"><span class="cname">${t("card." + c.id)}</span><span class="clv">Lv.${c.lv}</span></div>
-      <div class="cart-box"><div class="art-icon" style="${itemBgStyle(def.art, 34)}"></div></div>
-      <div class="cdesc">${cardDescText(c)}</div>
-      ${showSocketBtn && fl ? `<button class="cqs gold" data-qsock="${c.uid}">${t("socket_btn", { n: fl.depth })}</button>` : ""}
-      <div class="cbar tag-${def.tag}"><span>${t("tag." + def.tag)}</span><span>${t("role." + def.role)}</span></div>
+  // === 卡面 ===
+  function spellHtml(c, hi) {
+    const def = G.SPELLS[c.id], S = G.state;
+    const isSel = sel && sel.kind === "spell" && sel.uid === c.uid;
+    return `<div class="scard ${isSel ? "sel" : ""} ${hi >= 0 && S.mana < def.cost ? "poor" : ""}" data-hi="${hi}" data-uid="${c.uid}">
+      <span class="cost"><span>${def.cost}</span></span>
+      <div class="sn">${cname(c.id)}</div><span class="slv">Lv.${c.lv}</span>
+      <div class="sart"><div class="art-icon sm" style="${itemBgStyle(def.art, 22)}"></div><span class="sc">${t("fx.charges", { n: G.chargesOf(def) })}</span></div>
+      <div class="sd">${spellText(c)}</div>
+    </div>`;
+  }
+  function trapHtml(c, ghost) {
+    const def = G.TRAPS[c.id], S = G.state;
+    const isSel = sel && sel.kind === "trap" && sel.uid === c.uid;
+    const uc = G.trapUpCost(c.uid);
+    return `<div class="trap ${isSel ? "sel" : ""}" data-tuid="${c.uid}" style="border-left:4px solid ${HIT_COLOR(def.tag)}">
+      <div class="art-icon" style="${itemBgStyle(def.art, 34)}"></div>
+      <div class="ti"><div class="tn">${cname(c.id)}<i>Lv.${c.lv}</i></div>
+        <div class="tsub">${trapText(c)}</div>
+        <div class="tst"><span>${t("trig_earned", { n: c.trig || 0, m: nf(c.earned || 0) })}</span>
+      ${ghost ? "" : `<button data-up="${c.uid}" class="${S.magic >= uc ? "gold" : ""}" ${S.magic < uc ? "disabled" : ""}>${t("up_btn", { n: nf(uc) })}</button>`}</div></div>
     </div>`;
   }
 
-  // === Render HUD, Wavebar & Work Panel ===
+  // === 手牌条 ===
+  let handSig = "", prevHand = [];
+  function renderHand(force) {
+    const S = G.state, mm = G.manaMax();
+    const sig = [S.hand.join(","), S.draw.length, S.disc.length, Math.floor(S.mana), mm, sel ? sel.uid : "", S.spells.map(c => c.lv).join("")].join("|");
+    const hb = $("handbar");
+    if (!force && sig === handSig) { updateOrbs(); return; }
+    handSig = sig;
+    const ac = G.tLv ? null : null;
+    hb.innerHTML = `
+      <div class="pile" id="pile-draw"><b>${S.draw.length}</b><span>${t("draw_pile")}</span></div>
+      <div id="hand">${S.hand.length ? S.hand.map((uid, hi) => { const c = G.findSpell(uid); return c ? spellHtml(c, hi) : ""; }).join("") : `<span class="hb-empty">${t("hand_empty")}</span>`}</div>
+      <div class="pile disc" id="pile-disc"><b>${S.disc.length}</b><span>${t("disc_pile")}</span></div>
+      <div class="manabox"><div class="orbs" id="orbs"></div><span class="mt" id="mana-txt"></span></div>`;
+    updateOrbs(true);
+    // 新抽到的牌从牌堆飞出来
+    const pr = $("pile-draw").getBoundingClientRect();
+    hb.querySelectorAll(".scard").forEach(el => {
+      const uid = +el.dataset.uid;
+      if (!prevHand.includes(uid) && prevHand.length + S.hand.length > 0 && !RM && el.animate) {
+        const r = el.getBoundingClientRect();
+        el.animate([{ transform: `translate(${pr.left - r.left}px, ${pr.top - r.top}px) scale(.45)`, opacity: 0.2 }, { transform: "none", opacity: 1 }], { duration: 340, easing: "cubic-bezier(.2,.9,.3,1.1)" });
+      }
+      el.addEventListener("click", () => {
+        if (noClick) return;
+        const hi = +el.dataset.hi;
+        if (sel && sel.uid === uid) { setSel(null); return; }
+        setSel({ kind: "spell", uid, hi });
+      });
+      el.addEventListener("pointerdown", e => { const c = G.findSpell(uid); if (c) startDrag(e, { kind: "spell", uid }, spellHtml(c, -1)); });
+    });
+    prevHand = S.hand.slice();
+    placeCoach();
+  }
+  function updateOrbs(build) {
+    const S = G.state, mm = G.manaMax(), box = $("orbs");
+    if (!box) return;
+    if (build || box.children.length !== mm) box.innerHTML = Array.from({ length: mm }, () => `<div class="orb"></div>`).join("");
+    [...box.children].forEach((o, i) => {
+      const full = S.mana >= i + 1;
+      o.classList.toggle("full", full);
+      const part = !full && S.mana > i ? Math.round((S.mana - i) * 100) : 0;
+      o.innerHTML = part ? `<span class="fill" style="height:${part}%"></span>` : "";
+    });
+    $("mana-txt").textContent = `${t("mana")} ${Math.floor(S.mana)}/${mm}`;
+  }
+
+  // === HUD ===
   function renderHUD() {
     const S = G.state, map = G.currentMap();
     $("btn-codex").textContent = t("tab_codex");
     $("magic-num").textContent = nf(S.magic);
     $("mps-num").textContent = t("mps", { n: nf(G.magicPerSec()) });
     $("meta-pill").textContent = `${t("run_n", { n: G.meta.runs })} · ${t("infamy")} ${nf(G.meta.infamy)}`;
+    $("queue-pill").innerHTML = S.raid ? "" : `${t("next_up")} <b>${S.queue.slice(0, 4).map(k => t("kind." + k)).join(" ")}</b>`;
+    $("queue-pill").style.display = S.raid ? "none" : "";
     $("pz").textContent = paused ? t("resume") : t("pause");
     $("pz").classList.toggle("on", paused);
     $("pbadge").textContent = t("paused");
     $("pbadge").classList.toggle("on", paused);
     $("zfit").textContent = t("zoom_fit");
-
-    // Wavebar & Actionbar Raid button
-    const wb = $("wavebar"), rb = $("raid-go-btn");
+    const wb = $("wavebar"), rb = $("raid-go-btn"), ea = $("est-a"), eb = $("est-b");
     if (S.raid) {
       wb.classList.add("live");
-      $("wave-txt").textContent = t("raid_active", { left: S.raid.total - S.raid.stopped - S.raid.escaped.length, total: S.raid.total });
-      $("wave-est").textContent = "+50% " + t("energy");
-      $("wave-est").className = "est ok";
+      const left = S.raid.total - S.raid.stopped - S.raid.escaped.length;
+      $("wave-txt").textContent = t("raid_active", { left, total: S.raid.total });
+      ea.style.display = eb.style.display = "none";
       rb.disabled = true; rb.classList.remove("ready");
-      rb.textContent = t("raid_active", { left: S.raid.total - S.raid.stopped - S.raid.escaped.length, total: S.raid.total });
+      rb.textContent = t("raid_active", { left, total: S.raid.total });
     } else {
       wb.classList.remove("live");
-      const est = G.estimateRaid();
-      $("wave-txt").textContent = `${t("wave_line", { tier: map.tier, map: t("map." + map.id), n: est.total })} · ${t("wave_click")}`;
-      $("wave-est").textContent = est.ok ? t("raid_est_ok") : t("raid_est_short", { ok: est.stopped, total: est.total });
-      $("wave-est").className = "est " + (est.ok ? "ok" : "no");
-      rb.disabled = !!S.bossOffer;
+      if (!estCache || performance.now() - estCache.t > 700) estCache = { t: performance.now(), e: G.estimateRaid() };
+      const est = estCache.e;
+      $("wave-txt").textContent = t("wave_line", { tier: map.tier, map: t("map." + map.id), n: est.base.total });
+      ea.style.display = eb.style.display = "";
+      ea.textContent = t("est_base", { ok: est.base.stopped, n: est.base.total });
+      eb.textContent = t("est_hand", { ok: est.hand.stopped, n: est.hand.total });
+      ea.className = "est " + (est.ok ? "ok" : "no");
+      eb.className = "est " + (est.hand.stopped === est.hand.total ? "ok" : est.hand.stopped > est.base.stopped ? "mid" : "no");
+      rb.disabled = !!S.bossOffer || S.done;
       rb.textContent = t("challenge_raid", { n: map.tier });
-      rb.classList.toggle("ready", est.ok && !S.bossOffer);
+      rb.classList.toggle("ready", est.hand.stopped === est.hand.total && !S.bossOffer);
     }
-
-    const curFi = activeFloorIdx();
-    const curFl = curFi >= 0 ? S.floors[curFi] : null;
+    const fi = activeFloorIdx(), fl = fi >= 0 ? S.floors[fi] : null;
     $("bar-main").textContent = `${t("tier_badge", { n: map.tier, name: t("map." + map.id) })} · ${t("floors_n", { n: S.floors.length })}`;
-    $("bar-sub").textContent = curFl
-      ? `${t("terrain." + curFl.terrain)} Lv.${curFl.terrainLv} · ${t("floor_click_hint")}`
-      : t("surface_hint");
-
-    // Work tab labels + highlight
-    const canSlot = G.lordSlotCost() !== null && S.magic >= G.lordSlotCost();
-    const canRebirth = G.calcInfamy() >= 45 && S.tier >= 3;
+    $("bar-sub").textContent = fl ? `${t("terrain." + fl.terrain)} Lv.${fl.terrainLv} · ${fl.spell ? t("spell_ring", { card: cname(fl.spell.id), n: fl.spell.left, m: fl.spell.max }) : t("spell_ring_empty")}` : t("surface_hint");
     const tabs = $("hudnav").querySelectorAll(".tab");
-    tabs[0].textContent = t("tab_hand");
-    tabs[1].textContent = t("tab_lord") + (canSlot || canRebirth ? " !" : "");
-    tabs[2].textContent = `${t("tab_deck")} (${S.deck.length})`;
+    const idle = S.traps.filter(c => !G.trapPlace(c.uid)).length;
+    const canLord = ["aura", "mana", "hand", "lure"].some(k => { const c = G.lordCost[k](); return c != null && S.magic >= c; });
+    tabs[0].innerHTML = t("tab_trap") + (idle ? `<span class="bd">${idle}</span>` : "");
+    tabs[1].innerHTML = t("tab_spell") + `<span class="bd">${S.spells.length}</span>`;
+    tabs[2].innerHTML = t("tab_lord") + (canLord ? `<span class="bd">!</span>` : "");
+    renderCoach();
+  }
+  let estCache = null;
 
-    // Coach
-    const coachEl = $("coach");
-    if (coachDismissed) { coachEl.classList.remove("on"); return; }
-    let ck = null, stepNo = 1;
-    if (S.totalWalks < 3 && S.totalMagic < 60) { ck = "coach_1"; stepNo = 1; }
-    else if (G.totalPermSlots() === 0 && G.lordSlotCost() !== null && S.magic >= G.lordSlotCost()) { ck = "coach_2"; stepNo = 2; }
-    else if (G.totalPermSlots() > 0 && G.socketedUids().size === 0) { ck = "coach_3"; stepNo = 3; }
-    else if (S.tier === 1 && G.estimateRaid().ok) { ck = "coach_4"; stepNo = 4; }
-    else if (S.tier >= 3 && G.meta.runs === 1) { ck = "coach_5"; stepNo = 5; }
-    if (ck) {
-      coachEl.classList.add("on");
-      coachEl.innerHTML = `<div class="ch"><span>${stepNo}/5</span><button id="cx">×</button></div><div class="cx">${t(ck)}</div>`;
-      $("cx").onclick = () => { coachDismissed = true; coachEl.classList.remove("on"); };
-    } else {
-      coachEl.classList.remove("on");
+  function renderCoach() {
+    const S = G.state, el = $("coach");
+    if (coachDismissed) { el.classList.remove("on"); return; }
+    const hasIdle = S.traps.some(c => !G.trapPlace(c.uid));
+    const hasEmpty = S.floors.some(f => f.slots.includes(null));
+    let ck = null, n = 0;
+    if (S.walks < 3) { ck = "coach_1"; n = 1; }
+    else if (hasIdle && hasEmpty) { ck = "coach_2"; n = 2; }
+    else if (S.casts === 0) { ck = "coach_3"; n = 3; }
+    else if (S.tier === 1 && estCache && estCache.e.hand.stopped === estCache.e.hand.total) { ck = "coach_4"; n = 4; }
+    else if (S.tier >= 4 && G.meta.runs === 1) { ck = "coach_5"; n = 5; }
+    if (!ck) { el.classList.remove("on"); return; }
+    if (el.dataset.k !== ck) {
+      el.dataset.k = ck;
+      el.innerHTML = `<div class="ch"><span>${n}/5</span><button id="cx">×</button></div><div class="cx">${t(ck)}</div>`;
+      $("cx").onclick = () => { coachDismissed = true; el.classList.remove("on"); };
     }
+    el.classList.add("on");
+    placeCoach();
   }
 
+  // === 右栏 ===
   function renderWork() {
-    const S = G.state;
-    // Hand & Packs tab
-    $("packs-t").textContent = t("packs_t");
-    $("hand-t").textContent = t("hand_t");
-    const pc = G.packCost();
-    const unlockedPacks = DATA.packs.filter(p => S.tier >= p.unlock_tier);
-    $("packs").innerHTML = unlockedPacks.map(p => `
-      <button class="pk ${S.magic >= pc && !S.offer ? "coach-hl" : ""}" data-pack="${p.id}" ${S.magic < pc || S.offer ? "disabled" : ""} style="border-color:${p.color}">
-        <div class="art-icon" style="${itemBgStyle(p.art, 34)}"></div>
-        <div><div class="pkn">${t("pack." + p.id)}</div><div class="pkp">${t("magic")} ${nf(pc)}</div></div>
-      </button>`).join("");
-    $("packs").querySelectorAll("[data-pack]").forEach(b => b.onclick = () => {
-      if (G.openPack().ok) openOfferModal();
-    });
-
-    // Energy orbs
-    const emax = G.energyMax();
-    let orbsHtml = "";
-    for (let i = 0; i < emax; i++) {
-      const full = S.energy >= i + 1;
-      const part = !full && S.energy > i ? Math.round((S.energy - i) * 100) : 0;
-      orbsHtml += `<div class="orb ${full ? "full" : ""}">${part ? `<span class="fill" style="height:${part}%"></span>` : ""}</div>`;
-    }
-    $("orbs").innerHTML = orbsHtml;
-    $("deck-meta").textContent = t("deck_counts", { draw: S.drawPile.length, disc: S.discardPile.length, perm: G.socketedUids().size });
-    $("hand-sub").textContent = t("energy") + ` ${Math.floor(S.energy)}/${emax}`;
-
-    const acb = $("btn-autocast");
-    if (G.tLv("auto_cast") > 0) {
-      acb.style.display = "block";
-      acb.textContent = G.meta.autoCastOn ? t("auto_cast_on") : t("auto_cast_off");
-      acb.className = G.meta.autoCastOn ? "emerald" : "";
-    } else acb.style.display = "none";
-
-    // Hand cards
-    const curFi = Math.max(0, activeFloorIdx());
-    const curFl = S.floors[curFi];
-    const hasEmptySlot = !!(curFl && curFl.permSlots.some(x => x === null) && !S.raid);
-    const handEl = $("hand");
-    handEl.innerHTML = S.hand.map((uid, hi) => {
-      const c = G.findCard(uid);
-      return c ? cardHtml(c, hi, hasEmptySlot) : "";
-    }).join("");
-
-    handEl.querySelectorAll(".card").forEach(el => {
-      el.addEventListener("click", e => {
-        if (noClick || e.target.closest("[data-qsock]")) return;
-        const hi = +el.dataset.hi;
-        if (selHandIdx === hi) { selHandIdx = null; clearToast(); renderWork(); return; }
-        selHandIdx = hi;
-        const c = G.findCard(S.hand[hi]);
-        if (c) toast(t("cast_selected", { card: t("card." + c.id) }));
-        if (activeLayer === "surface") setLayer("b1");
-        if (drawerMQ.matches && drawer !== "peek") setDrawer("peek");
-        renderWork();
-      });
-      el.addEventListener("pointerdown", e => {
-        if (e.target.closest("button")) return;
-        const hi = +el.dataset.hi, uid = +el.dataset.uid, c = G.findCard(uid);
-        if (c) startDrag(e, { kind: "hand", hi, uid }, cardHtml(c, -1, false));
-      });
-    });
-    handEl.querySelectorAll("[data-qsock]").forEach(b => b.onclick = e => {
-      e.stopPropagation();
-      const uid = +b.dataset.qsock;
-      const r = G.socketCard(uid, curFi, null);
-      if (r.ok) { selHandIdx = null; toast(t("socketed_toast", { card: t("card." + r.card.id), n: r.depth })); refreshAll(); }
-      else if (r.err) toast(t(r.err));
-    });
-
-    // Lord tab (in-panel, no modal required!)
+    if (activeTab === "trap") renderTrapTab();
+    if (activeTab === "spell") renderSpellTab();
     if (activeTab === "lord") renderLordTab();
-    if (activeTab === "deck") renderDeckTab();
+    while (pendingGlow.length) { const u = pendingGlow.shift(); bump($("wbody").querySelector(`[data-tuid="${u}"],[data-suid="${u}"]`), "glow"); }
   }
-
-  let chosenRbTerrain = "crypt";
+  function bindTrapCards(root) {
+    root.querySelectorAll(".trap[data-tuid]").forEach(el => {
+      const uid = +el.dataset.tuid;
+      el.addEventListener("pointerdown", e => { if (e.target.closest("button")) return; const c = G.findTrap(uid); if (c) startDrag(e, { kind: G.trapPlace(uid) ? "slot" : "trap", uid }, trapHtml(c, true)); });
+      el.addEventListener("click", e => {
+        if (noClick || e.target.closest("button")) return;
+        if (sel && sel.uid === uid) { setSel(null); return; }
+        setSel({ kind: "trap", uid });
+      });
+    });
+    root.querySelectorAll("[data-up]").forEach(b => b.onclick = e => { e.stopPropagation(); if (G.upgradeTrap(+b.dataset.up).ok) refreshAll(); });
+  }
+  function renderTrapTab() {
+    const S = G.state, el = $("trap-tab");
+    const idle = S.traps.filter(c => !G.trapPlace(c.uid));
+    const pc = G.trapPackCost();
+    const packs = DATA.trap_packs.filter(p => S.tier >= p.unlock_tier);
+    el.innerHTML = `
+      <div class="sec"><div class="sec-h">${t("trap_storage")}<span class="dim">${idle.length}</span></div>
+        ${idle.length ? `<div class="traps">${idle.map(c => trapHtml(c)).join("")}</div>` : `<div class="empty-slot">${t("trap_storage_none")}</div>`}</div>
+      <div class="sec"><div class="sec-h">${t("trap_installed")}</div>
+        ${S.floors.map((fl, fi) => `<div class="floor-row">B${fl.depth} · ${t("terrain." + fl.terrain)}</div>
+          <div class="traps">${fl.slots.map(uid => uid ? trapHtml(G.findTrap(uid)) : `<div class="empty-slot">${t("slot_empty")}</div>`).join("")}</div>`).join("")}</div>
+      <div class="sec"><div class="sec-h">${t("trap_packs")}<span class="dim">${t("trap_pack_s")}</span></div>
+        <div id="packs">${packs.map(p => `<button class="pk" data-pack="${p.id}" ${S.magic < pc || S.offer ? "disabled" : ""} style="border-color:${p.color}">
+          <div class="art-icon" style="${itemBgStyle(p.art, 34)}"></div>
+          <div><div class="pkn">${t("pack." + p.id)}</div><div class="pkp">${t("pack_cost", { n: nf(pc) })}</div></div></button>`).join("")}</div></div>`;
+    bindTrapCards(el);
+    el.querySelectorAll("[data-pack]").forEach(b => b.onclick = () => { if (G.openPack("trap", b.dataset.pack).ok) openOffer(); });
+  }
+  function renderSpellTab() {
+    const S = G.state, el = $("spell-tab");
+    const pc = G.spellPackCost(), rc = G.removeCost();
+    const where = uid => S.hand.includes(uid) ? t("in_pile_hand") : S.disc.includes(uid) ? t("in_pile_disc") : t("in_pile_draw");
+    const auto = G.meta.talents.auto_cast > 0;
+    el.innerHTML = `
+      <div class="sec"><div class="sec-h">${t("spell_pack")}<span class="dim">${t("spell_pack_s")}</span></div>
+        <div id="packs"><button class="pk" id="spack" ${S.magic < pc || S.offer ? "disabled" : ""} style="border-color:#9f8ae6">
+          <div class="art-icon" style="${itemBgStyle("pack-dark", 34)}"></div>
+          <div><div class="pkn">${t("pack.spell")}</div><div class="pkp">${t("pack_cost", { n: nf(pc) })}</div></div></button>
+          ${auto ? `<button id="btn-autocast" class="${G.meta.autoCastOn ? "emerald" : ""}">${G.meta.autoCastOn ? t("auto_cast_on") : t("auto_cast_off")}</button>` : ""}</div></div>
+      <div class="sec"><div class="sec-h">${t("spell_deck", { n: S.spells.length, cap: B.spell_deck_cap })}</div>
+        ${S.spells.map(c => { const def = G.SPELLS[c.id]; return `<div class="row-item sp-row" data-suid="${c.uid}" style="border-left:4px solid ${HIT_COLOR(def.tag)}">
+          <div class="art-icon sm" style="${itemBgStyle(def.art, 22)}"></div>
+          <div class="ri-info"><div class="ri-title">${cname(c.id)} Lv.${c.lv}<i>${t("fx.cost", { n: def.cost })} · ${t("fx.charges", { n: G.chargesOf(def) })} · ${where(c.uid)}</i></div>
+            <div class="ri-sub">${spellText(c)}</div><div class="ri-sub">${t("casts_earned", { n: c.casts || 0, m: nf(c.earned || 0) })}</div></div>
+          <button data-rm="${c.uid}" ${S.spells.length <= B.spell_deck_min || S.magic < rc ? "disabled" : ""}>${t("remove_btn", { n: nf(rc) })}</button></div>`; }).join("")}</div>`;
+    $("spack").onclick = () => { if (G.openPack("spell").ok) openOffer(); };
+    if ($("btn-autocast")) $("btn-autocast").onclick = () => { G.toggleAutoCast(); renderWork(); };
+    el.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => {
+      const c = G.findSpell(+b.dataset.rm);
+      if (G.removeSpell(+b.dataset.rm).ok) { toast(t("removed_t", { card: cname(c.id) })); refreshAll(); renderHand(true); }
+    });
+  }
+  let rbTerrain = null;
   function renderLordTab() {
-    const S = G.state;
-    const sc = G.lordSlotCost(), ac = G.lordAuraCost(), ec = G.lordEnergyCost(), gainInf = G.calcInfamy();
-    const openTerrains = DATA.terrains.filter(tr => tr.open || G.tLv("unlock_terrains") > 0).map(tr => tr.id);
-    if (!openTerrains.includes(chosenRbTerrain)) chosenRbTerrain = openTerrains[0];
-    const el = $("lord-tab");
+    const S = G.state, el = $("lord-tab"), gain = G.calcInfamy();
+    const open = G.openTerrains();
+    if (!open.includes(rbTerrain)) rbTerrain = open[0];
+    const row = (k, title, sub) => { const c = G.lordCost[k](); return `<div class="row-item"><div class="ri-info"><div class="ri-title">${title}</div><div class="ri-sub">${sub}</div></div>
+      <button data-lord="${k}" class="${c != null && S.magic >= c ? "gold" : ""}" ${c == null || S.magic < c ? "disabled" : ""}>${c == null ? t("max") : nf(c)}</button></div>`; };
     el.innerHTML = `
       <div class="sec-h">${t("lord_inrun")}</div>
-      <div class="row-item">
-        <div class="ri-info"><div class="ri-title">${t("lord_slot", { cur: G.totalPermSlots(), cap: G.maxPermSlots() })}</div><div class="ri-sub">${t("lord_slot_s")}</div></div>
-        <button id="buy-slot" class="${sc !== null && S.magic >= sc ? "gold" : ""}" ${sc === null || S.magic < sc ? "disabled" : ""}>${sc === null ? t("max") : nf(sc)}</button>
-      </div>
-      <div class="row-item">
-        <div class="ri-info"><div class="ri-title">${t("lord_aura", { lv: S.lordAuraLv + 1 })}</div><div class="ri-sub">${t("lord_aura_s", { n: 2 + S.lordAuraLv * 2 })}</div></div>
-        <button id="buy-aura" class="${ac !== null && S.magic >= ac ? "gold" : ""}" ${ac === null || S.magic < ac ? "disabled" : ""}>${ac === null ? t("max") : nf(ac)}</button>
-      </div>
-      <div class="row-item">
-        <div class="ri-info"><div class="ri-title">${t("lord_energy", { lv: S.lordEnergyLv })}</div><div class="ri-sub">${t("lord_energy_s", { n: G.energyMax() })}</div></div>
-        <button id="buy-energy" class="${ec !== null && S.magic >= ec ? "gold" : ""}" ${ec === null || S.magic < ec ? "disabled" : ""}>${ec === null ? t("max") : nf(ec)}</button>
-      </div>
+      ${row("aura", t("lord_aura", { lv: S.lordAura + 1 }), t("lord_aura_s", { n: B.lord_aura_base + B.lord_aura_step * S.lordAura }))}
+      ${row("mana", t("lord_mana", { lv: S.lordMana }), t("lord_mana_s", { n: G.manaMax() }))}
+      ${row("hand", t("lord_hand"), t("lord_hand_s", { n: G.handSize() }))}
+      ${row("lure", t("lord_lure", { lv: S.lordLure }), t("lord_lure_s", { n: G.spawnS().toFixed(1) }))}
       <div class="rebirth-panel">
         <div style="font-weight:800;color:#ffb8c0">${t("rebirth_box")}</div>
         <div style="font-size:11.5px;color:#d6b8bc">${t("rebirth_s")}</div>
-        <div class="terrain-picks">${openTerrains.map(tid => `<button data-rbt="${tid}" class="${chosenRbTerrain === tid ? "on" : ""}">${t("terrain." + tid)}</button>`).join("")}</div>
-        <button id="btn-rebirth" class="${gainInf > 0 ? "crimson coach-hl" : ""}" ${gainInf <= 0 ? "disabled" : ""}>${t("rebirth_btn", { n: nf(gainInf) })}</button>
+        <div class="terrain-picks">${open.map(id => `<button data-rbt="${id}" class="${rbTerrain === id ? "on" : ""}">${t("terrain." + id)}</button>`).join("")}</div>
+        <button id="btn-rebirth" class="${gain > 0 ? "crimson" : ""}" ${gain <= 0 ? "disabled" : ""}>${t("rebirth_btn", { n: nf(gain) })}</button>
       </div>
       <div class="sec-h">${t("lord_meta")} · ${t("infamy")} ${nf(G.meta.infamy)}</div>
       <div class="talent-grid">${DATA.lord_tree.map(tl => {
-        const cur = G.tLv(tl.id), cost = G.talentCost(tl.id), locked = tl.req && G.tLv(tl.req) <= 0, maxed = cost === null;
+        const cur = G.meta.talents[tl.id] || 0, cost = G.talentCost(tl.id), locked = tl.req && !(G.meta.talents[tl.req] > 0), maxed = cost === null;
         return `<div class="tcard ${cur > 0 ? "owned" : ""} ${locked ? "locked" : ""}">
           <div style="display:flex;justify-content:space-between;font-weight:700;font-size:12.5px"><span>${t("meta." + tl.id)}</span><span style="color:var(--gold)">${cur}/${tl.max}</span></div>
           <div style="font-size:11px;color:var(--dim);flex:1">${t("meta_desc." + tl.id)}</div>
-          <button data-tl="${tl.id}" ${locked || maxed || G.meta.infamy < cost ? "disabled" : ""} class="${!locked && !maxed && G.meta.infamy >= cost ? "gold" : ""}">${maxed ? t("max") : `${t("infamy")} ${cost}`}</button>
-        </div>`;
+          <button data-tl="${tl.id}" ${locked || maxed || G.meta.infamy < cost ? "disabled" : ""} class="${!locked && !maxed && G.meta.infamy >= cost ? "gold" : ""}">${maxed ? t("max") : `${t("infamy")} ${cost}`}</button></div>`;
       }).join("")}</div>
-      <div style="margin-top:10px;text-align:right"><button id="btn-reset">${t("reset_save")}</button></div>
-    `;
-    $("buy-slot").onclick = () => { if (G.buyLordSlot().ok) refreshAll(); };
-    $("buy-aura").onclick = () => { if (G.buyLordAura().ok) refreshAll(); };
-    $("buy-energy").onclick = () => { if (G.buyLordEnergy().ok) refreshAll(); };
-    el.querySelectorAll("[data-rbt]").forEach(b => b.onclick = () => { chosenRbTerrain = b.dataset.rbt; renderLordTab(); });
+      <div style="margin-top:10px;text-align:right"><button id="btn-reset">${t("reset_save")}</button></div>`;
+    el.querySelectorAll("[data-lord]").forEach(b => b.onclick = () => { if (G.buyLord(b.dataset.lord).ok) { refreshAll(); renderHand(true); } });
+    el.querySelectorAll("[data-rbt]").forEach(b => b.onclick = () => { rbTerrain = b.dataset.rbt; renderLordTab(); });
     $("btn-rebirth").onclick = () => {
-      const r = G.rebirth(chosenRbTerrain);
-      selHandIdx = null; setLayer("b1");
-      toast(t("rebirth_done", { n: nf(r.gained), run: r.runs }));
-      refreshAll();
+      const r = G.rebirth(rbTerrain);
+      sel = null; prevHand = []; setLayer("b1");
+      toast(t("rebirth_done", { n: nf(r.gained), run: G.meta.runs }));
+      refreshAll(); renderHand(true);
     };
     el.querySelectorAll("[data-tl]").forEach(b => b.onclick = () => { if (G.buyTalent(b.dataset.tl).ok) refreshAll(); });
     $("btn-reset").onclick = () => { localStorage.removeItem(SAVE_KEY); location.reload(); };
   }
-
-  function renderDeckTab() {
-    const S = G.state, sock = G.socketedUids(), rc = G.removeCost();
-    $("deck-tab").innerHTML = `
-      <div class="sec-h">${t("tab_deck")} (${S.deck.length}/${DATA.balance.deck_soft_cap})</div>
-      ${S.deck.map(c => {
-        const def = G.CARDS[c.id];
-        return `<div class="row-item">
-          <div class="art-icon sm" style="${itemBgStyle(def.art, 22)}"></div>
-          <div class="ri-info">
-            <div class="ri-title">${t("card." + c.id)} Lv.${c.lv} ${sock.has(c.uid) ? `<span class="trait-chip">${t("socketed_tag")}</span>` : ""}</div>
-            <div class="ri-sub">${cardDescText(c)}</div>
-          </div>
-          <button data-rm="${c.uid}" ${S.deck.length <= 4 || S.magic < rc ? "disabled" : ""}>${t("remove_btn", { n: nf(rc) })}</button>
-        </div>`;
-      }).join("")}
-    `;
-    $("deck-tab").querySelectorAll("[data-rm]").forEach(b => b.onclick = () => {
-      const r = G.removeCard(+b.dataset.rm);
-      if (r.ok) { toast(t("removed_card", { card: t("card." + r.card.id) })); refreshAll(); }
-    });
-  }
-
   function switchTab(w) {
     activeTab = w;
     $("hudnav").querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.w === w));
@@ -1680,67 +1741,69 @@ __ENGINE__
     renderWork();
   }
   $("hudnav").querySelectorAll(".tab").forEach(b => b.onclick = () => {
-    switchTab(b.dataset.w);
     if (drawerMQ.matches && drawer === "peek") setDrawer("half");
+    else if (drawerMQ.matches && activeTab === b.dataset.w) { setDrawer("peek"); return; }
+    switchTab(b.dataset.w);
   });
 
-  // === 3D Flip-Card Offer Modal ===
-  function openOfferModal() {
-    const S = G.state, el = $("offer");
-    if (!S.offer) { el.classList.remove("on"); return; }
-    pendingReplaceIdx = null;
+  // === 开包三选一 ===
+  function openOffer() {
+    const S = G.state, el = $("offer"), o = S.offer;
+    if (!o) { el.classList.remove("on"); return; }
+    const isSpell = o.kind === "spell";
+    const full = isSpell && S.spells.length >= B.spell_deck_cap;
     el.innerHTML = `<div class="offer-panel">
-      <div class="offer-title"><span>${t("pack_pick_t")}</span><button id="off-skip">${t("skip")}</button></div>
-      <div class="offer-cards">${S.offer.map((o, idx) => {
-        const def = G.CARDS[o.id];
-        return `<button class="fc" data-oi="${idx}">
-          <span class="face bk"><div class="art-icon" style="${itemBgStyle("boss-seal", 34)}"></div></span>
-          <span class="face fr">
-            <span class="pick-badge ${o.ownedUid ? "up" : "new"}">${o.ownedUid ? t("pack_up", { n: o.nextLv }) : t("pack_new")}</span>
-            <div style="display:flex;align-items:center;gap:6px"><div class="art-icon sm" style="${itemBgStyle(def.art, 22)}"></div><b style="font-size:13px">${t("card." + o.id)}</b></div>
-            <div style="font-size:11.5px;color:#dfd2be;line-height:1.4;flex:1">${cardDescText({ id: o.id, lv: o.nextLv, bonus: 0 })}</div>
-            <div class="cbar tag-${def.tag}" style="margin:-7px;margin-top:auto"><span>${t("tag." + def.tag)}</span><span>${t("role." + def.role)}</span></div>
-          </span>
-        </button>`;
+      <div class="offer-title"><span>${t("pack_pick_t", { pack: t("pack." + o.pack) })}</span><button id="off-skip">${t("skip")}</button></div>
+      <div class="offer-cards">${o.picks.map((p, i) => {
+        const def = isSpell ? G.SPELLS[p.id] : G.TRAPS[p.id];
+        const fake = { id: p.id, lv: p.nextLv, bonus: 0 };
+        return `<button class="fc" data-oi="${i}">
+          <span class="face bk"><div class="art-icon" style="${itemBgStyle(isSpell ? "pack-dark" : "boss-seal", 34)}"></div></span>
+          <span class="face fr ${isSpell ? "spell" : ""}">
+            <span class="pick-badge ${p.ownedUid ? "up" : "new"}">${p.ownedUid ? t("pack_up", { n: p.nextLv }) : t("pack_new")}</span>
+            <div style="display:flex;align-items:center;gap:6px"><div class="art-icon sm" style="${itemBgStyle(def.art, 22)}"></div><b style="font-size:13px">${cname(p.id)}</b></div>
+            ${isSpell ? `<div style="font-size:11px;color:#9fd0ff">${t("fx.cost", { n: def.cost })} · ${t("fx.charges", { n: G.chargesOf(def) })}</div>` : ""}
+            <div style="font-size:11.5px;color:#dfd2be;line-height:1.4;flex:1">${isSpell ? spellText(fake) : trapText(fake)}</div>
+            ${full && !p.ownedUid ? `<div class="rep-mark">${t("pack_replace_mark")}</div>` : ""}
+            <div class="cbar tag-${def.tag}" style="margin:-7px;margin-top:auto;display:flex;justify-content:space-between;padding:2px 6px;font-size:10.5px;font-weight:800">${t("tag." + def.tag)}<span>${t(isSpell ? "tab_spell" : "tab_trap")}</span></div>
+          </span></button>`;
       }).join("")}</div>
-      <div id="off-hint" style="font-size:12px;color:var(--dim)"><button id="off-flip">${t("flip_all")}</button></div>
-    </div>`;
+      <div id="off-hint" style="font-size:12px;color:var(--dim)">${t("offer_touch")}</div></div>`;
     el.classList.add("on");
     const fcs = [...el.querySelectorAll(".fc")];
-    const revealAll = () => { fcs.forEach(f => f.classList.add("open")); $("off-hint").textContent = t("offer_touch"); };
-    fcs.forEach((f, i) => setTimeout(() => { f.classList.add("open"); if (i === fcs.length - 1) $("off-hint").textContent = t("offer_touch"); }, RM ? 0 : 90 + i * 110));
-    $("off-flip").onclick = revealAll;
-    $("off-skip").onclick = () => { G.pickPack(-1); el.classList.remove("on"); refreshAll(); };
+    fcs.forEach((f, i) => setTimeout(() => f.classList.add("open"), RM ? 0 : 90 + i * 110));
+    $("off-skip").onclick = () => { G.pick(-1); el.classList.remove("on"); refreshAll(); };
     fcs.forEach(f => f.onclick = () => {
-      if (!f.classList.contains("open")) { revealAll(); return; }
-      const idx = +f.dataset.oi;
-      const r = G.pickPack(idx);
-      if (r.needReplace) { showReplacePicker(idx); return; }
-      if (r.ok && r.upgraded) toast(t("upgraded_card", { card: t("card." + r.card.id), n: r.card.lv }));
-      else if (r.ok && r.added) toast(t("added_card", { card: t("card." + r.card.id) }));
-      el.classList.remove("on");
-      refreshAll();
+      if (!f.classList.contains("open")) { fcs.forEach(x => x.classList.add("open")); return; }
+      const idx = +f.dataset.oi, r = G.pick(idx);
+      if (r.needReplace) { replacePicker(idx); return; }
+      afterPick(r);
     });
   }
-  function showReplacePicker(pickIdx) {
+  function afterPick(r) {
+    $("offer").classList.remove("on");
+    if (r.ok && r.upgraded) toast(t("upgraded_t", { card: cname(r.card.id), n: r.card.lv }));
+    else if (r.ok && r.added) toast(t("added_t", { card: cname(r.card.id) }));
+    refreshAll(); renderHand(true);
+  }
+  function replacePicker(pickIdx) {
     const el = $("offer");
     el.innerHTML = `<div class="offer-panel">
-      <div class="offer-title"><span>${t("pack_replace")}</span><button id="off-skip">${t("skip")}</button></div>
-      <div class="grid3" style="width:100%">${G.state.deck.map(c => `<button class="pick-card" data-rep="${c.uid}"><b>${t("card." + c.id)} Lv.${c.lv}</b><span style="font-size:11.5px;color:var(--dim)">${cardDescText(c)}</span></button>`).join("")}</div>
-    </div>`;
-    $("off-skip").onclick = () => { G.pickPack(-1); el.classList.remove("on"); refreshAll(); };
-    el.querySelectorAll("[data-rep]").forEach(b => b.onclick = () => {
-      const r = G.pickPack(pickIdx, +b.dataset.rep);
-      if (r.ok && r.card) toast(t("added_card", { card: t("card." + r.card.id) }));
-      el.classList.remove("on"); refreshAll();
-    });
+      <div class="offer-title"><span>${t("pack_replace_t")}</span><button id="off-skip">${t("skip")}</button></div>
+      <div class="grid3" style="width:100%">${G.state.spells.map(c => `<button class="pick-card" data-rep="${c.uid}"><b>${cname(c.id)} Lv.${c.lv}</b><span style="font-size:11.5px;color:var(--dim)">${spellText(c)}</span></button>`).join("")}</div></div>`;
+    $("off-skip").onclick = () => { G.pick(-1); el.classList.remove("on"); refreshAll(); };
+    el.querySelectorAll("[data-rep]").forEach(b => b.onclick = () => afterPick(G.pick(pickIdx, +b.dataset.rep)));
   }
 
-  // === Raid / Boss / Codex Modal ===
+  // === 讨伐 / 首领 / 图鉴 ===
   function openModal(mode) { modalMode = mode; $("modal").classList.add("on"); renderModal(); }
   function closeModal() {
     if (modalMode === "boss" && G.state.bossOffer) return;
     modalMode = null; $("modal").classList.remove("on"); refreshAll();
+  }
+  let bossTerrain = null;
+  function bars(m) {
+    return `<div><div class="bar-mini h"><span style="width:${Math.min(100, m.h / m.hMax * 100)}%"></span></div><div class="bar-mini f"><span style="width:${Math.min(100, m.f / m.fMax * 100)}%"></span></div></div>`;
   }
   function renderModal() {
     const box = $("mbox"), S = G.state;
@@ -1748,114 +1811,118 @@ __ENGINE__
       const est = G.estimateRaid();
       box.innerHTML = `
         <div class="mhead"><h2>${t("raid_card_t", { n: est.tier, map: t("map." + est.mapId) })}</h2><button id="mclose">${t("close")}</button></div>
-        ${est.members.map(m => `<div class="row-item">
-          <div class="ri-info">
-            <div class="ri-title">${t("kind." + m.kind)} ${m.traits.map(tr => `<span class="trait-chip">${t("trait." + tr)}</span>`).join("")}</div>
-            <div class="ri-sub">${t("hp_short")} ${m.h}/${m.hMax} · ${t("fear_short")} ${m.f}/${m.fMax} ${m.traits.map(tr => `· ${t("trait_desc." + tr)}`).join(" ")}</div>
-            <div class="bar-mini h"><span style="width:${Math.min(100, m.h / m.hMax * 100)}%"></span></div>
-            <div class="bar-mini f"><span style="width:${Math.min(100, m.f / m.fMax * 100)}%"></span></div>
-          </div>
-          <b style="color:${m.ok ? "#8ef0a4" : "#ff9b8a"}">${m.ok ? "✓" : `-${Math.min(m.remH, m.remF)}`}</b>
-        </div>`).join("")}
+        ${est.base.members.map((m, i) => { const h2 = est.hand.members[i];
+          const res = x => x.ok ? `<span class="ok">✓</span>` : `<span class="no">${t("raid_left", { h: x.hMax - x.h, f: x.fMax - x.f })}</span>`;
+          return `<div class="row-item" style="display:block">
+            <div class="ri-title">${t("kind." + m.kind)} <span style="font-weight:400;color:var(--dim);font-size:11.5px">${t("hp_short")} ${m.hMax} · ${t("fear_short")} ${m.fMax}</span> ${m.traits.map(tr => `<span class="trait-chip" title="${t("trait_desc." + tr)}">${t("trait." + tr)}</span>`).join("")}</div>
+            ${m.traits.length ? `<div class="ri-sub">${m.traits.map(tr => t("trait_desc." + tr)).join("；")}</div>` : ""}
+            <div class="mrow"><span>${t("raid_row_base")}</span>${bars(m)}<span></span>${res(m)}</div>
+            <div class="mrow"><span>${t("raid_row_hand")}</span>${bars(h2)}<span></span>${res(h2)}</div></div>`; }).join("")}
         <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
           <button id="raid-no">${t("raid_card_no")}</button>
-          <button id="raid-go" class="${est.ok ? "emerald" : "crimson"}">${t("raid_card_go")}</button>
-        </div>`;
+          <button id="raid-go" class="${est.hand.stopped === est.hand.total ? "emerald" : "crimson"}">${t("raid_card_go")}</button></div>`;
       $("mclose").onclick = $("raid-no").onclick = closeModal;
-      $("raid-go").onclick = () => { if (G.startRaid().ok) { if (activeLayer === "surface") setLayer("b1"); closeModal(); } };
+      $("raid-go").onclick = () => { if (G.startRaid().ok) { if (activeLayer === "surface") setLayer("b1"); closeModal(); renderHand(true); } };
     } else if (modalMode === "boss" && S.bossOffer) {
       const bo = S.bossOffer;
+      if (!bo.terrains.includes(bossTerrain)) bossTerrain = bo.terrains[0];
+      const lv = (G.meta.talents.boss_pact || 0) > 0 ? 2 : 1;
       box.innerHTML = `
-        <div class="mhead"><h2>${t("boss_pick_t", { depth: bo.newDepth, prev: bo.prevDepth })}</h2></div>
+        <div class="mhead"><h2>${t("boss_pick_t", { depth: bo.depth })}</h2></div>
+        <div class="ri-sub" style="margin-bottom:6px">${t("boss_pick_s", { prev: bo.prev })}</div>
         <div class="sec-h">${t("terrain_pick_t")}</div>
-        <div class="terrain-picks">${bo.terrains.map(tid => `<button data-tp="${tid}" class="${bo.selectedTerrain === tid ? "on" : ""}">${t("terrain." + tid)} · ${terrainDescText(tid, 1)}</button>`).join("")}</div>
-        <div class="grid3">${bo.bosses.map(bid => {
-          const bd = G.BOSSES[bid], lv = G.tLv("boss_pact") > 0 ? 2 : 1;
-          return `<button class="pick-card" data-bp="${bid}">
-            <div style="display:flex;align-items:center;gap:8px"><div class="art-icon" style="${itemBgStyle(bd.art, 34)}"></div><div><b>${t("boss." + bid)} Lv.${lv}</b><div style="font-size:11px;color:var(--gold)">${t("tag." + bd.tag)}</div></div></div>
-            <div style="font-size:11.5px;color:#dfd2be;line-height:1.4">${bossDescText(bid, lv)}</div>
-          </button>`;
-        }).join("")}</div>`;
-      box.querySelectorAll("[data-tp]").forEach(b => b.onclick = () => { bo.selectedTerrain = b.dataset.tp; renderModal(); });
+        <div class="terrain-picks">${bo.terrains.map(id => `<button data-tp="${id}" class="${bossTerrain === id ? "on" : ""}">${t("terrain." + id)} · ${terrainText(id, 1)}</button>`).join("")}</div>
+        <div class="grid3">${bo.bosses.map(id => { const bd = G.BOSSES[id]; return `<button class="pick-card" data-bp="${id}">
+          <div style="display:flex;align-items:center;gap:8px"><div class="art-icon" style="${itemBgStyle(bd.art, 34)}"></div><div><b>${t("boss." + id)} Lv.${lv}</b><div style="font-size:11px;color:var(--gold)">${t("tag." + bd.tag)}</div></div></div>
+          <div style="font-size:11.5px;color:#dfd2be;line-height:1.4">${bossText(id, lv)}</div></button>`; }).join("")}</div>`;
+      box.querySelectorAll("[data-tp]").forEach(b => b.onclick = () => { bossTerrain = b.dataset.tp; renderModal(); });
       box.querySelectorAll("[data-bp]").forEach(b => b.onclick = () => {
-        if (G.pickBoss(b.dataset.bp, bo.selectedTerrain).ok) {
-          modalMode = null; $("modal").classList.remove("on");
-          setLayer("b" + G.state.floors.length);
-          refreshAll();
-        }
+        if (G.pickBoss(b.dataset.bp, bossTerrain).ok) { modalMode = null; $("modal").classList.remove("on"); setLayer("b" + G.state.floors.length); refreshAll(); }
       });
     } else if (modalMode === "codex") {
       box.innerHTML = `
         <div class="mhead"><h2>${t("tab_codex")}</h2><button id="mclose">${t("close")}</button></div>
-        <div class="sec-h">${t("codex_reactions")} (${G.meta.seenReactions.length}/${DATA.reactions.length})</div>
-        ${DATA.reactions.map(r => `<div class="row-item" style="border-left:4px solid ${r.color};opacity:${G.meta.seenReactions.includes(r.id) ? 1 : 0.6}"><div class="ri-info"><div class="ri-title">${t("reaction." + r.id)}</div><div class="ri-sub">${t("reaction_desc." + r.id)}</div></div></div>`).join("")}
-        <div class="sec-h">${t("codex_cards")}</div>
-        <div class="grid3">${DATA.cards.map(c => `<div class="tcard"><div style="display:flex;align-items:center;gap:6px"><div class="art-icon sm" style="${itemBgStyle(c.art, 22)}"></div><b>${t("card." + c.id)}</b></div><div style="font-size:11px;color:var(--dim)">${cardDescText({ id: c.id, lv: 1, bonus: 0 })}</div></div>`).join("")}</div>`;
+        <div class="sec-h">${t("codex_reactions", { n: G.meta.seenReactions.length, m: DATA.reactions.length })}</div>
+        ${DATA.reactions.map(r => `<div class="row-item" style="border-left:4px solid ${r.color};opacity:${G.meta.seenReactions.includes(r.id) ? 1 : 0.6}"><div class="ri-info"><div class="ri-title">${t("reaction." + r.id)}</div><div class="ri-sub">${rxText(r)}</div></div></div>`).join("")}
+        <div class="sec-h">${t("codex_traps")}</div>
+        <div class="grid3">${DATA.traps.map(c => `<div class="tcard"><div style="display:flex;align-items:center;gap:6px"><div class="art-icon sm" style="${itemBgStyle(c.art, 22)}"></div><b>${cname(c.id)}</b></div><div style="font-size:11px;color:var(--dim)">${trapText({ id: c.id, lv: 1, bonus: 0 })}</div></div>`).join("")}</div>
+        <div class="sec-h">${t("codex_spells")}</div>
+        <div class="grid3">${DATA.spells.map(c => `<div class="tcard"><div style="display:flex;align-items:center;gap:6px"><div class="art-icon sm" style="${itemBgStyle(c.art, 22)}"></div><b>${cname(c.id)}</b><span style="margin-left:auto;color:#9fd0ff;font-size:11px">${t("fx.cost", { n: c.cost })}</span></div><div style="font-size:11px;color:var(--dim)">${spellText({ id: c.id, lv: 1 })} · ${t("fx.charges", { n: G.chargesOf(c) })}</div></div>`).join("")}</div>`;
       $("mclose").onclick = closeModal;
     }
   }
 
+  function placeCoach() {
+    const c = $("coach");
+    if (c.parentNode !== $("board")) $("board").appendChild(c);
+    c.style.bottom = (($("handbar").offsetHeight || 0) + 8) + "px";
+  }
+
   function refreshAll() {
     updateLayerMenu();
+    estCache = null;
     renderHUD();
+    renderHand();
     renderWork();
     if (sheetOpen) renderSheet();
   }
 
-  // Bind HUD & Actionbar controls
   $("btn-codex").onclick = () => openModal("codex");
   $("wavebar").onclick = () => { if (!G.state.raid) openModal("raid"); };
   $("raid-go-btn").onclick = () => { if (!G.state.raid) openModal("raid"); };
   $("pz").onclick = () => { paused = !paused; renderHUD(); };
-  $("btn-autocast").onclick = () => { G.toggleAutoCast(); renderWork(); };
   $("modal").onclick = e => { if (e.target.id === "modal") closeModal(); };
-  $("spd").querySelectorAll("button").forEach(b => b.onclick = () => {
-    speed = +b.dataset.s;
-    $("spd").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
-  });
+  $("spd").querySelectorAll("button").forEach(b => b.onclick = () => { speed = +b.dataset.s; $("spd").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); });
   $("zk").querySelector("[data-z=in]").onclick = () => { zoomTarget = Math.min(1.85, zoomTarget * 1.25); };
   $("zk").querySelector("[data-z=out]").onclick = () => { zoomTarget = Math.max(0.65, zoomTarget / 1.25); };
   $("zk").querySelector("[data-z=fit]").onclick = () => { zoomTarget = 1; camX = 0; camY = 0; };
   window.addEventListener("keydown", e => {
-    if (e.key === "Escape") {
-      if (modalMode) closeModal();
-      else if (sheetOpen) closeSheet();
-      else if (selHandIdx !== null) { selHandIdx = null; clearToast(); renderWork(); }
-    }
+    if (e.key === "Escape") { if (modalMode) closeModal(); else if (sheetOpen) closeSheet(); else if (sel) setSel(null); }
     if (e.code === "Space" && !e.repeat) { e.preventDefault(); paused = !paused; renderHUD(); }
   });
+  window.__export = () => G.exportSave();
+  window.__import = raw => { const ok = G.loadSave(raw); if (ok) { prevHand = []; refreshAll(); renderHand(true); } return ok; };
+  window.__sel = () => sel;
 
-  // Main loop
   let lastT = performance.now(), lastUi = 0, lastSave = 0;
   function loop(now) {
     const dt = Math.min(0.08, (now - lastT) / 1000);
     lastT = now;
-    if (!paused && modalMode !== "boss" && !$("offer").classList.contains("on")) {
-      G.step(dt * speed);
-    }
+    if (!paused && modalMode !== "boss" && !$("offer").classList.contains("on")) G.step(dt * speed);
     renderCanvas(now);
-    if (now - lastUi > 180) {
+    if (now - lastUi > 200) {
       lastUi = now;
-      renderHUD();
-      const S = G.state, emax = G.energyMax(), orbs = $("orbs").children;
-      if (orbs.length === emax) {
-        for (let i = 0; i < emax; i++) orbs[i].classList.toggle("full", S.energy >= i + 1);
-      }
-      const pc = G.packCost();
-      $("packs").querySelectorAll("[data-pack]").forEach(b => {
-        b.disabled = S.magic < pc || !!S.offer;
-        b.classList.toggle("coach-hl", S.magic >= pc && !S.offer);
+      renderHUD(); renderHand();
+      // 右栏按钮的可买状态
+      $("wbody").querySelectorAll("button[data-up],button[data-lord],#spack,[data-pack]").forEach(b => {
+        const S = G.state;
+        let cost = null;
+        if (b.dataset.up) cost = G.trapUpCost(+b.dataset.up);
+        else if (b.dataset.lord) cost = G.lordCost[b.dataset.lord]();
+        else if (b.id === "spack") cost = G.spellPackCost();
+        else if (b.dataset.pack) cost = G.trapPackCost();
+        if (cost == null) return;
+        const ok = S.magic >= cost && !(b.dataset.pack || b.id === "spack") || (S.magic >= cost && !S.offer);
+        b.disabled = !ok;
+        if (b.dataset.up || b.dataset.lord) b.classList.toggle("gold", ok);
       });
+      if (sheetOpen && !drag) renderSheetCheap();
+      $("wbody").querySelectorAll(".trap[data-tuid] .tst span").forEach(sp => { const c = G.findTrap(+sp.closest(".trap").dataset.tuid); if (c) sp.textContent = t("trig_earned", { n: c.trig || 0, m: nf(c.earned || 0) }); });
     }
-    if (now - lastSave > 4000) {
-      lastSave = now;
-      try { localStorage.setItem(SAVE_KEY, G.exportSave()); } catch (e) {}
-    }
+    if (now - lastSave > 4000) { lastSave = now; try { localStorage.setItem(SAVE_KEY, G.exportSave()); } catch (e) {} }
     requestAnimationFrame(loop);
   }
+  let sheetSig = "";
+  function renderSheetCheap() {
+    const S = G.state, fl = S.floors[sheetOpen.fi];
+    const sig = fl ? [Math.floor(Math.log2(S.magic + 1) * 4), fl.slots.join(), fl.spell ? fl.spell.left : -1, fl.terrainLv, fl.boss ? fl.boss.lv : 0].join("|") : "";
+    if (sig !== sheetSig) { sheetSig = sig; renderSheet(); }
+  }
 
+  switchTab("trap");
   drawerLayout();
   refreshAll();
+  renderHand(true);
   requestAnimationFrame(loop);
 })();
 </script>

@@ -1,193 +1,962 @@
 {
-  "version": 1,
-  "balance": {
-    "start_magic": 15,
-    "base_energy_max": 3,
-    "energy_regen_s": 2.0,
-    "raid_energy_mult": 1.5,
-    "hand_base_size": 3,
-    "deck_soft_cap": 10,
-    "active_charges": 2,
-    "active_charges_frenzy": 3,
-    "cross_floor_mult": 1.30,
-    "cross_floor_step": 0.14,
-    "finish_fled_mult": 1.8,
-    "finish_dead_mult": 2.0,
-    "finish_dual_mult": 2.5,
-    "pack_base_cost": 55,
-    "pack_cost_mult": 2.05,
-    "remove_base_cost": 40,
-    "terrain_base_cost": 80,
-    "terrain_depth_mult": 2.8,
-    "terrain_lv_mult": 3.2,
-    "terrain_max_lv": 6,
-    "boss_base_cost": 320,
-    "boss_depth_mult": 3.0,
-    "boss_lv_mult": 3.4,
-    "boss_max_lv": 5,
-    "lord_slot_base_cost": 200,
-    "lord_slot_cost_mult": 6.5,
-    "lord_aura_base_cost": 100,
-    "lord_aura_cost_mult": 2.8,
-    "lord_aura_max_lv": 5,
-    "lord_energy_base_cost": 180,
-    "lord_energy_cost_mult": 3.5,
-    "lord_energy_max_lv": 2,
-    "raid_bounty_mult": 12,
-    "infamy_div": 100,
-    "infamy_exp": 0.45,
-    "infamy_clear_bonus": 0.9,
-    "lv_scale": [1.0, 1.6, 2.3, 3.2, 4.3, 5.6, 7.2, 9.0]
-  },
-  "maps": [
+ "version": 2,
+ "balance": {
+  "start_magic": 15,
+  "mana_max": 5,
+  "mana_regen_s": 10,
+  "hand_size": 3,
+  "spell_deck_cap": 12,
+  "spell_deck_min": 4,
+  "spell_charges_talent": 2,
+  "cross_floor_mult": 1.3,
+  "cross_floor_step": 0.14,
+  "finish_fled_mult": 1.8,
+  "finish_dead_mult": 2.0,
+  "finish_dual_mult": 2.5,
+  "walk_s": 1.75,
+  "raid_spawn_s": 1.6,
+  "trap_pack_cost": 40,
+  "trap_pack_mult": 1.5,
+  "spell_pack_cost": 60,
+  "spell_pack_mult": 1.9,
+  "remove_base_cost": 40,
+  "remove_cost_mult": 1.5,
+  "slot_base_cost": 60,
+  "slot_cost_mult": 2.2,
+  "slot_cap": 3,
+  "first_floor_slots": 2,
+  "new_floor_slots": 1,
+  "terrain_base_cost": 80,
+  "terrain_depth_mult": 2.8,
+  "terrain_lv_mult": 3.2,
+  "terrain_max_lv": 6,
+  "boss_base_cost": 320,
+  "boss_depth_mult": 3.0,
+  "boss_lv_mult": 3.4,
+  "boss_max_lv": 5,
+  "lord_aura_base": 2,
+  "lord_aura_step": 2,
+  "lord_aura_cost": 100,
+  "lord_aura_mult": 2.8,
+  "lord_aura_max": 5,
+  "lord_mana_cost": 150,
+  "lord_mana_mult": 3.0,
+  "lord_mana_max": 3,
+  "lord_hand_cost": 400,
+  "raid_bounty_mult": 12,
+  "infamy_div": 100,
+  "infamy_exp": 0.45,
+  "infamy_clear_bonus": 0.9,
+  "auto_cast_s": 5,
+  "lv_scale": [
+   1.0,
+   1.6,
+   2.3,
+   3.2,
+   4.3,
+   5.6,
+   7.2,
+   9.0
+  ],
+  "preview_n": 5,
+  "trap_up_cost": 30,
+  "trap_up_mult": 3.0,
+  "trap_up_depth": 1.0,
+  "lord_lure_cost": 120,
+  "lord_lure_mult": 2.7,
+  "lord_lure_max": 8,
+  "lord_lure_step": 0.85,
+  "mana_per_end": 0.1
+ },
+ "maps": [
+  {
+   "tier": 1,
+   "id": "village",
+   "bounty": 3,
+   "spawn_s": 3.0,
+   "normal_h": 3,
+   "normal_f": 2,
+   "normal_kinds": [
+    "novice",
+    "novice",
+    "hunter"
+   ],
+   "raid": [
     {
-      "tier": 1,
-      "id": "village",
-      "bounty": 3,
-      "spawn_s": 3.0,
-      "normal_h": 3,
-      "normal_f": 2,
-      "normal_kinds": ["novice", "novice", "hunter"],
-      "sky": "#242a34",
-      "ground": "#3f4f38",
-      "raid": [
-        { "kind": "novice", "h": 7, "f": 5, "traits": [] },
-        { "kind": "novice", "h": 9, "f": 7, "traits": [] },
-        { "kind": "hunter", "h": 12, "f": 9, "traits": ["wary"] }
-      ]
+     "kind": "novice",
+     "h": 7,
+     "f": 5,
+     "traits": []
     },
     {
-      "tier": 2,
-      "id": "border",
-      "bounty": 8,
-      "spawn_s": 2.8,
-      "normal_h": 7,
-      "normal_f": 5,
-      "normal_kinds": ["novice", "hunter", "torchbearer"],
-      "sky": "#2a232e",
-      "ground": "#4d4635",
-      "raid": [
-        { "kind": "hunter", "h": 18, "f": 14, "traits": ["wary"] },
-        { "kind": "torchbearer", "h": 21, "f": 16, "traits": ["res_fire"] },
-        { "kind": "knight", "h": 28, "f": 21, "traits": ["brave"] }
-      ]
+     "kind": "novice",
+     "h": 9,
+     "f": 7,
+     "traits": []
     },
     {
-      "tier": 3,
-      "id": "trade",
-      "bounty": 22,
-      "spawn_s": 2.6,
-      "normal_h": 16,
-      "normal_f": 12,
-      "normal_kinds": ["hunter", "merchant", "bounty"],
-      "sky": "#2d2123",
-      "ground": "#524136",
-      "raid": [
-        { "kind": "bounty", "h": 38, "f": 30, "traits": ["wary"] },
-        { "kind": "bounty", "h": 42, "f": 32, "traits": ["res_blade"] },
-        { "kind": "priest", "h": 38, "f": 30, "traits": ["purify"] },
-        { "kind": "knight", "h": 56, "f": 42, "traits": ["brave", "res_poison"] }
-      ]
-    },
-    {
-      "tier": 4,
-      "id": "outpost",
-      "bounty": 60,
-      "spawn_s": 2.4,
-      "normal_h": 36,
-      "normal_f": 28,
-      "normal_kinds": ["bounty", "mage", "knight"],
-      "sky": "#221a2a",
-      "ground": "#433a4a",
-      "raid": [
-        { "kind": "torchbearer", "h": 68, "f": 54, "traits": ["res_fire", "wary"] },
-        { "kind": "mage", "h": 64, "f": 50, "traits": ["res_poison"] },
-        { "kind": "priest", "h": 70, "f": 54, "traits": ["purify", "brave"] },
-        { "kind": "knight", "h": 98, "f": 76, "traits": ["brave", "res_poison", "res_fire"] }
-      ]
-    },
-    {
-      "tier": 5,
-      "id": "citadel",
-      "bounty": 160,
-      "spawn_s": 2.2,
-      "normal_h": 80,
-      "normal_f": 64,
-      "normal_kinds": ["mage", "knight", "priest"],
-      "sky": "#1b1624",
-      "ground": "#4b3e42",
-      "raid": [
-        { "kind": "bounty", "h": 150, "f": 120, "traits": ["wary", "res_blade"] },
-        { "kind": "mage", "h": 155, "f": 125, "traits": ["res_fire"] },
-        { "kind": "priest", "h": 165, "f": 130, "traits": ["purify", "brave"] },
-        { "kind": "knight", "h": 240, "f": 185, "traits": ["brave", "res_poison", "res_fire"] }
-      ]
+     "kind": "hunter",
+     "h": 12,
+     "f": 9,
+     "traits": [
+      "wary"
+     ]
     }
+   ]
+  },
+  {
+   "tier": 2,
+   "id": "border",
+   "bounty": 8,
+   "spawn_s": 2.8,
+   "normal_h": 7,
+   "normal_f": 5,
+   "normal_kinds": [
+    "novice",
+    "hunter",
+    "torchbearer"
+   ],
+   "raid": [
+    {
+     "kind": "hunter",
+     "h": 18,
+     "f": 14,
+     "traits": [
+      "wary"
+     ]
+    },
+    {
+     "kind": "torchbearer",
+     "h": 21,
+     "f": 16,
+     "traits": [
+      "res_fire"
+     ]
+    },
+    {
+     "kind": "knight",
+     "h": 28,
+     "f": 21,
+     "traits": [
+      "brave"
+     ]
+    }
+   ]
+  },
+  {
+   "tier": 3,
+   "id": "trade",
+   "bounty": 22,
+   "spawn_s": 2.6,
+   "normal_h": 16,
+   "normal_f": 12,
+   "normal_kinds": [
+    "hunter",
+    "merchant",
+    "bounty"
+   ],
+   "raid": [
+    {
+     "kind": "bounty",
+     "h": 38,
+     "f": 30,
+     "traits": [
+      "wary"
+     ]
+    },
+    {
+     "kind": "bounty",
+     "h": 42,
+     "f": 32,
+     "traits": [
+      "res_blade"
+     ]
+    },
+    {
+     "kind": "priest",
+     "h": 38,
+     "f": 30,
+     "traits": [
+      "purify"
+     ]
+    },
+    {
+     "kind": "knight",
+     "h": 56,
+     "f": 42,
+     "traits": [
+      "brave",
+      "res_poison"
+     ]
+    }
+   ]
+  },
+  {
+   "tier": 4,
+   "id": "outpost",
+   "bounty": 60,
+   "spawn_s": 2.4,
+   "normal_h": 36,
+   "normal_f": 28,
+   "normal_kinds": [
+    "bounty",
+    "mage",
+    "knight"
+   ],
+   "raid": [
+    {
+     "kind": "torchbearer",
+     "h": 122,
+     "f": 97,
+     "traits": [
+      "res_fire",
+      "wary"
+     ]
+    },
+    {
+     "kind": "mage",
+     "h": 115,
+     "f": 90,
+     "traits": [
+      "res_poison"
+     ]
+    },
+    {
+     "kind": "priest",
+     "h": 126,
+     "f": 97,
+     "traits": [
+      "purify",
+      "brave"
+     ]
+    },
+    {
+     "kind": "knight",
+     "h": 176,
+     "f": 137,
+     "traits": [
+      "brave",
+      "res_poison",
+      "res_fire"
+     ]
+    }
+   ]
+  },
+  {
+   "tier": 5,
+   "id": "citadel",
+   "bounty": 160,
+   "spawn_s": 2.2,
+   "normal_h": 80,
+   "normal_f": 64,
+   "normal_kinds": [
+    "mage",
+    "knight",
+    "priest"
+   ],
+   "raid": [
+    {
+     "kind": "bounty",
+     "h": 450,
+     "f": 360,
+     "traits": [
+      "wary",
+      "res_blade"
+     ]
+    },
+    {
+     "kind": "mage",
+     "h": 465,
+     "f": 375,
+     "traits": [
+      "res_fire"
+     ]
+    },
+    {
+     "kind": "priest",
+     "h": 495,
+     "f": 390,
+     "traits": [
+      "purify",
+      "brave"
+     ]
+    },
+    {
+     "kind": "knight",
+     "h": 720,
+     "f": 555,
+     "traits": [
+      "brave",
+      "res_poison",
+      "res_fire"
+     ]
+    }
+   ]
+  }
+ ],
+ "terrains": [
+  {
+   "id": "crypt",
+   "tag": "dark",
+   "art": "crypt",
+   "color": "#4f4375",
+   "open": true,
+   "n": 1,
+   "base": 2
+  },
+  {
+   "id": "hall",
+   "tag": "gold",
+   "art": "hall",
+   "color": "#917134",
+   "open": true,
+   "n": 3,
+   "base": 0
+  },
+  {
+   "id": "lava",
+   "tag": "fire",
+   "art": "cellar",
+   "color": "#9a3b26",
+   "open": false,
+   "n": 1,
+   "base": 2
+  },
+  {
+   "id": "swamp",
+   "tag": "poison",
+   "art": "swamp",
+   "color": "#3d7a47",
+   "open": false,
+   "n": 1,
+   "base": 2,
+   "keep_poison": true
+  }
+ ],
+ "bosses": [
+  {
+   "id": "shade",
+   "tag": "dark",
+   "art": "shade",
+   "color": "#6b54a8",
+   "mod": "fear_react",
+   "m": 0.5,
+   "m_lv": 0.35
+  },
+  {
+   "id": "salamander",
+   "tag": "fire",
+   "art": "salamander",
+   "color": "#c9532b",
+   "mod": "fire_react",
+   "m": 0.6,
+   "m_lv": 0.4
+  },
+  {
+   "id": "manticore",
+   "tag": "poison",
+   "art": "manticore",
+   "color": "#509652",
+   "mod": "blade_poison",
+   "n": 1,
+   "n_lv": 1
+  },
+  {
+   "id": "doppel",
+   "tag": "gold",
+   "art": "doppel",
+   "color": "#c99a32",
+   "mod": "first_twice",
+   "m": 0.2,
+   "m_lv": 0.2
+  }
+ ],
+ "reactions": [
+  {
+   "id": "fumble",
+   "on": "blade",
+   "need": "laden",
+   "harm": 2,
+   "base": 3,
+   "mult": 0.4,
+   "color": "#e3a23c"
+  },
+  {
+   "id": "scare",
+   "on": "dark",
+   "need": "hurt",
+   "fear": 2,
+   "base": 2,
+   "mult": 0.5,
+   "color": "#8e74d4"
+  },
+  {
+   "id": "dread_gold",
+   "on": "dark",
+   "need": "laden",
+   "fear": 2,
+   "base": 3,
+   "mult": 0.4,
+   "color": "#9d7ae0"
+  },
+  {
+   "id": "terror_break",
+   "on": "dark",
+   "need": "hurt_prev",
+   "fear": 3,
+   "base": 3,
+   "mult": 0.6,
+   "color": "#b36be8"
+  },
+  {
+   "id": "ignite",
+   "on": "fire",
+   "need": "oil",
+   "consume": "oil",
+   "harm": 2,
+   "burn": 3,
+   "base": 3,
+   "mult": 0.6,
+   "color": "#eb6734"
+  },
+  {
+   "id": "plague_blast",
+   "on": "fire",
+   "need": "poison",
+   "consume": "poison",
+   "harm_per": 2,
+   "mult_per": 0.4,
+   "base": 3,
+   "color": "#a8c938"
+  },
+  {
+   "id": "spread_fire",
+   "on": "enter",
+   "need": "burn",
+   "burn": 1,
+   "harm_burn": 1,
+   "base": 2,
+   "mult": 0.3,
+   "color": "#ff8338"
+  },
+  {
+   "id": "despair",
+   "on": "finish",
+   "need": "dual",
+   "base": 5,
+   "mult": 0.5,
+   "mana": 1,
+   "color": "#ffd36a"
+  }
+ ],
+ "hits": {
+  "blade": {
+   "color": "#b4b8c4"
+  },
+  "dark": {
+   "color": "#8e74d4"
+  },
+  "fire": {
+   "color": "#eb6734"
+  },
+  "poison": {
+   "color": "#58a85c"
+  },
+  "gold": {
+   "color": "#e0b341"
+  },
+  "oil": {
+   "color": "#8c6943"
+  }
+ },
+ "traps": [
+  {
+   "id": "spikes",
+   "pack": "gold",
+   "tag": "blade",
+   "art": "spikes",
+   "fx": [
+    {
+     "hit": "blade",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "torch",
+   "pack": "gold",
+   "tag": "dark",
+   "art": "torch",
+   "fx": [
+    {
+     "hit": "dark",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "chest",
+   "pack": "gold",
+   "tag": "gold",
+   "art": "chest",
+   "fx": [
+    {
+     "hit": "gold",
+     "n": 5
+    }
+   ]
+  },
+  {
+   "id": "skeleton",
+   "pack": "gold",
+   "tag": "blade",
+   "art": "skeleton",
+   "fx": [
+    {
+     "if": "hurt",
+     "then": [
+      {
+       "hit": "blade",
+       "n": 4
+      }
+     ],
+     "else": [
+      {
+       "hit": "blade",
+       "n": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bat",
+   "pack": "gold",
+   "tag": "dark",
+   "art": "bat",
+   "fx": [
+    {
+     "if": "hurt_prev",
+     "then": [
+      {
+       "hit": "dark",
+       "n": 3
+      },
+      {
+       "mult": 0.5
+      }
+     ],
+     "else": [
+      {
+       "hit": "dark",
+       "n": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "altar",
+   "pack": "gold",
+   "tag": "gold",
+   "art": "altar",
+   "fx": [
+    {
+     "hit": "gold",
+     "n": 3
+    },
+    {
+     "bonus": "base"
+    }
+   ],
+   "grow": {
+    "on": "dead",
+    "v": 1
+   }
+  },
+  {
+   "id": "barrel",
+   "pack": "fire",
+   "tag": "oil",
+   "art": "barrel",
+   "fx": [
+    {
+     "hit": "oil",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "brazier",
+   "pack": "fire",
+   "tag": "fire",
+   "art": "brazier",
+   "fx": [
+    {
+     "hit": "fire",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "wisp",
+   "pack": "fire",
+   "tag": "fire",
+   "art": "wisp",
+   "fx": [
+    {
+     "if": "burn",
+     "then": [
+      {
+       "fear_per_burn": 1
+      },
+      {
+       "mult": 0.4
+      }
+     ],
+     "else": [
+      {
+       "hit": "fire",
+       "n": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ember",
+   "pack": "fire",
+   "tag": "fire",
+   "art": "candle",
+   "fx": [
+    {
+     "hit": "fire",
+     "n": 1
+    },
+    {
+     "bonus": "mult"
+    }
+   ],
+   "grow": {
+    "on": "ignite",
+    "v": 0.1
+   }
+  },
+  {
+   "id": "shroom",
+   "pack": "water",
+   "tag": "poison",
+   "art": "shroom",
+   "fx": [
+    {
+     "hit": "poison",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "id": "web",
+   "pack": "water",
+   "tag": "gold",
+   "art": "web",
+   "fx": [
+    {
+     "hit": "gold",
+     "n": 2
+    },
+    {
+     "terrain_again": 1
+    }
+   ]
+  },
+  {
+   "id": "slime",
+   "pack": "water",
+   "tag": "poison",
+   "art": "slime",
+   "fx": [
+    {
+     "if": "poison",
+     "then": [
+      {
+       "double_poison": 4
+      }
+     ],
+     "else": [
+      {
+       "hit": "poison",
+       "n": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "coffin",
+   "pack": "water",
+   "tag": "dark",
+   "art": "coffin",
+   "fx": [
+    {
+     "if": "fear_half",
+     "then": [
+      {
+       "hit": "dark",
+       "n": 4
+      }
+     ],
+     "else": [
+      {
+       "hit": "dark",
+       "n": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wraith",
+   "pack": "water",
+   "tag": "dark",
+   "art": "wraith",
+   "fx": [
+    {
+     "hit": "dark",
+     "n": 1
+    },
+    {
+     "bonus": "fear"
+    }
+   ],
+   "grow": {
+    "on": "fled",
+    "v": 0.5
+   }
+  }
+ ],
+ "spells": [
+  {
+   "id": "blood_rain",
+   "tier": 1,
+   "tag": "blade",
+   "art": "spikes",
+   "cost": 1,
+   "charges": 6,
+   "fx": [
+    {
+     "hit": "blade",
+     "pct": 0.25
+    }
+   ]
+  },
+  {
+   "id": "nightmare",
+   "tier": 1,
+   "tag": "dark",
+   "art": "bat",
+   "cost": 1,
+   "charges": 6,
+   "fx": [
+    {
+     "hit": "dark",
+     "pct": 0.25
+    }
+   ]
+  },
+  {
+   "id": "gold_rain",
+   "tier": 1,
+   "tag": "gold",
+   "art": "chest",
+   "cost": 1,
+   "charges": 6,
+   "fx": [
+    {
+     "hit": "gold",
+     "n": 2
+    },
+    {
+     "base_x": 1.4
+    }
+   ]
+  },
+  {
+   "id": "feast",
+   "tier": 1,
+   "tag": "gold",
+   "art": "altar",
+   "cost": 2,
+   "charges": 6,
+   "fx": [
+    {
+     "mult": 1.2
+    }
+   ]
+  },
+  {
+   "id": "echo",
+   "tier": 1,
+   "tag": "dark",
+   "art": "good-amulet",
+   "cost": 3,
+   "charges": 3,
+   "fx": [
+    {
+     "traps_again": 1
+    }
+   ]
+  },
+  {
+   "id": "fuse",
+   "tier": 2,
+   "tag": "fire",
+   "art": "oiljar",
+   "cost": 2,
+   "charges": 3,
+   "fx": [
+    {
+     "hit": "fire",
+     "n": 2
+    },
+    {
+     "detonate": "burn",
+     "harm_per": 2,
+     "mult_per": 0.5
+    }
+   ]
+  },
+  {
+   "id": "firebrand",
+   "tier": 2,
+   "tag": "fire",
+   "art": "good-firebrand",
+   "cost": 2,
+   "charges": 3,
+   "fx": [
+    {
+     "pierce": [
+      "res_fire",
+      "wary"
+     ]
+    },
+    {
+     "hit": "fire",
+     "pct": 0.3
+    }
+   ]
+  },
+  {
+   "id": "break_will",
+   "tier": 3,
+   "tag": "dark",
+   "art": "coffin",
+   "cost": 2,
+   "charges": 3,
+   "fx": [
+    {
+     "pierce": [
+      "brave",
+      "purify"
+     ]
+    },
+    {
+     "hit": "dark",
+     "pct": 0.35
+    }
+   ]
+  }
+ ],
+ "trap_packs": [
+  {
+   "id": "gold",
+   "art": "pack-gold",
+   "color": "#b58932",
+   "unlock_tier": 1
+  },
+  {
+   "id": "fire",
+   "art": "pack-fire",
+   "color": "#b8442a",
+   "unlock_tier": 2
+  },
+  {
+   "id": "water",
+   "art": "pack-water",
+   "color": "#457d52",
+   "unlock_tier": 3
+  }
+ ],
+ "start": {
+  "slots": [
+   "spikes",
+   null
   ],
-  "terrains": [
-    { "id": "crypt", "tag": "dark", "art": "crypt", "color": "#4f4375", "open": true, "fear": 1, "base": 2 },
-    { "id": "hall", "tag": "gold", "art": "hall", "color": "#917134", "open": true, "base": 3, "bounty_pct": 15 },
-    { "id": "lava", "tag": "fire", "art": "cellar", "color": "#9a3b26", "open": false, "burn": 1, "base": 2 },
-    { "id": "swamp", "tag": "poison", "art": "swamp", "color": "#3d7a47", "open": false, "poison": 1, "base": 2 }
+  "storage": [
+   "chest",
+   "torch"
   ],
-  "bosses": [
-    { "id": "shade", "tag": "dark", "art": "shade", "color": "#6b54a8", "fear_mult": 0.5, "fear_mult_lv": 0.35, "fear_add": 1 },
-    { "id": "salamander", "tag": "fire", "art": "salamander", "color": "#c9532b", "fire_mult": 0.6, "fire_mult_lv": 0.4, "burn_add": 1 },
-    { "id": "manticore", "tag": "poison", "art": "manticore", "color": "#509652", "poison_add": 1, "dmg_pct": 20 },
-    { "id": "doppel", "tag": "gold", "art": "doppel", "color": "#c99a32", "base_mult": 1.5, "base_mult_lv": 0.35 }
-  ],
-  "reactions": [
-    { "id": "cut", "cat": "setup", "tags": ["blade"], "harm": 1, "base": 2, "mult": 0.0, "color": "#b4b8c4" },
-    { "id": "oil", "cat": "setup", "tags": ["oil"], "harm": 0, "base": 1, "mult": 0.0, "color": "#8c6943" },
-    { "id": "venom", "cat": "setup", "tags": ["poison"], "harm": 0, "base": 2, "mult": 0.0, "color": "#58a85c" },
-    { "id": "lure", "cat": "setup", "tags": ["gold"], "harm": 0, "base": 4, "mult": 0.0, "color": "#e0b341" },
-    { "id": "fumble", "cat": "combo", "tags": ["laden", "blade"], "harm": 2, "base": 3, "mult": 0.4, "color": "#e3a23c" },
-    { "id": "scare", "cat": "combo", "tags": ["hurt", "dark"], "fear": 2, "base": 2, "mult": 0.5, "color": "#8e74d4" },
-    { "id": "dread_gold", "cat": "combo", "tags": ["laden", "dark"], "fear": 2, "base": 3, "mult": 0.4, "color": "#9d7ae0" },
-    { "id": "ignite", "cat": "combo", "tags": ["oil", "fire"], "harm": 2, "burn": 3, "base": 3, "mult": 0.6, "color": "#eb6734" },
-    { "id": "plague_blast", "cat": "cross", "tags": ["poison", "fire"], "harm_per": 2, "base": 3, "mult_per": 0.4, "color": "#a8c938" },
-    { "id": "terror_break", "cat": "cross", "tags": ["hurt", "dark"], "fear": 3, "base": 3, "mult": 0.6, "color": "#b36be8" },
-    { "id": "spread_fire", "cat": "cross", "tags": ["fire"], "burn": 1, "base": 2, "mult": 0.3, "color": "#ff8338" },
-    { "id": "despair", "cat": "finish", "tags": ["hurt", "fear"], "base": 5, "mult": 0.5, "energy": 1, "color": "#ffd36a" }
-  ],
-  "packs": [
-    { "id": "gold", "art": "pack-gold", "color": "#b58932", "unlock_tier": 1, "cards": ["spikes", "torch", "chest", "skeleton", "bat", "altar"] },
-    { "id": "fire", "art": "pack-fire", "color": "#b8442a", "unlock_tier": 2, "cards": ["barrel", "brazier", "wisp", "detonate", "ember", "firebrand"] },
-    { "id": "water", "art": "pack-water", "color": "#457d52", "unlock_tier": 3, "cards": ["shroom", "web", "slime", "coffin", "wraith", "break_will"] }
-  ],
-  "starter_deck": ["spikes", "spikes", "torch", "torch", "chest", "bat"],
-  "cards": [
-    { "id": "spikes", "pack": "gold", "role": "setup", "tag": "blade", "art": "spikes", "harm": 2, "base": 2 },
-    { "id": "torch", "pack": "gold", "role": "setup", "tag": "dark", "art": "torch", "fear": 2, "mult": 0.4 },
-    { "id": "chest", "pack": "gold", "role": "setup", "tag": "gold", "art": "chest", "base": 5 },
-    { "id": "skeleton", "pack": "gold", "role": "relay", "tag": "blade", "art": "skeleton", "harm": 3, "base": 4 },
-    { "id": "bat", "pack": "gold", "role": "relay", "tag": "dark", "art": "bat", "fear": 3, "mult": 0.5 },
-    { "id": "altar", "pack": "gold", "role": "scale", "tag": "gold", "art": "altar", "base": 3, "scale_step": 1.0 },
-
-    { "id": "barrel", "pack": "fire", "role": "setup", "tag": "oil", "art": "barrel", "base": 2 },
-    { "id": "brazier", "pack": "fire", "role": "setup", "tag": "fire", "art": "brazier", "burn": 2, "base": 2 },
-    { "id": "wisp", "pack": "fire", "role": "relay", "tag": "fire", "art": "wisp", "fear_per_burn": 1, "mult": 0.4 },
-    { "id": "detonate", "pack": "fire", "role": "finish", "tag": "fire", "art": "oiljar", "harm_per_burn": 2, "mult_per_burn": 0.5 },
-    { "id": "ember", "pack": "fire", "role": "scale", "tag": "fire", "art": "candle", "base": 2, "scale_step": 0.1 },
-    { "id": "firebrand", "pack": "fire", "role": "pierce", "tag": "fire", "art": "good-firebrand", "harm": 3, "pierce": ["res_fire", "wary"] },
-
-    { "id": "shroom", "pack": "water", "role": "setup", "tag": "poison", "art": "shroom", "poison": 2, "base": 2 },
-    { "id": "web", "pack": "water", "role": "setup", "tag": "gold", "art": "web", "base": 3 },
-    { "id": "slime", "pack": "water", "role": "relay", "tag": "poison", "art": "slime", "poison_cap": 4, "base": 2 },
-    { "id": "coffin", "pack": "water", "role": "finish", "tag": "dark", "art": "coffin", "fear": 4, "flee_mult": 1.4 },
-    { "id": "wraith", "pack": "water", "role": "scale", "tag": "dark", "art": "wraith", "fear": 1, "scale_step": 0.5 },
-    { "id": "break_will", "pack": "water", "role": "pierce", "tag": "dark", "art": "good-amulet", "fear": 3, "pierce": ["brave", "purify"] }
-  ],
-  "lord_tree": [
-    { "id": "start_slot", "cost": 35, "max": 1 },
-    { "id": "dual_slot", "cost": 65, "max": 1, "req": "start_slot" },
-    { "id": "unlock_terrains", "cost": 25, "max": 1 },
-    { "id": "cross_mult", "cost": 45, "max": 3, "cost_mult": 1.8 },
-    { "id": "starter_lv", "cost": 50, "max": 2, "cost_mult": 2.0 },
-    { "id": "frenzy_hand", "cost": 55, "max": 2, "cost_mult": 2.0 },
-    { "id": "hand_size", "cost": 70, "max": 1 },
-    { "id": "auto_cast", "cost": 95, "max": 1, "req": "start_slot" },
-    { "id": "boss_pact", "cost": 80, "max": 1 },
-    { "id": "cheap_clean", "cost": 40, "max": 1 }
+  "spells": [
+   "blood_rain",
+   "blood_rain",
+   "nightmare",
+   "nightmare",
+   "gold_rain"
   ]
+ },
+ "lord_tree": [
+  {
+   "id": "start_slot",
+   "cost": 35,
+   "max": 1
+  },
+  {
+   "id": "slot_cap",
+   "cost": 65,
+   "max": 1,
+   "req": "start_slot"
+  },
+  {
+   "id": "unlock_terrains",
+   "cost": 25,
+   "max": 1
+  },
+  {
+   "id": "cross_mult",
+   "cost": 45,
+   "max": 3,
+   "cost_mult": 1.8
+  },
+  {
+   "id": "starter_lv",
+   "cost": 50,
+   "max": 2,
+   "cost_mult": 2.0
+  },
+  {
+   "id": "spell_charges",
+   "cost": 55,
+   "max": 1
+  },
+  {
+   "id": "hand_size",
+   "cost": 70,
+   "max": 1
+  },
+  {
+   "id": "auto_cast",
+   "cost": 95,
+   "max": 1,
+   "req": "start_slot"
+  },
+  {
+   "id": "boss_pact",
+   "cost": 80,
+   "max": 1
+  },
+  {
+   "id": "cheap_clean",
+   "cost": 40,
+   "max": 1
+  }
+ ]
 }
