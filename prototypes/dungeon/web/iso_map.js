@@ -2,6 +2,8 @@
 const mapLayers = ["surface", "dungeon"];
 let mapLayer = "dungeon";
 const layerZoom = new Map();
+// 这一层“没放大”时的缩放，竖拖切层按它判断放没放大。
+let layerZ0 = 1;
 const isoActorHitBoxes = new Map();
 const isoObjects = [];
 function isoPickBox(kind, room, slot, x, y, w, h) {
@@ -69,7 +71,7 @@ function fit() {
     (bh-2*marginY)/(field.bottom-field.top)));
   if (fresh) {
     CX = bw/2; CY = bh*.49;
-    Z = Zt = defaultLayerZoom(mapLayer);
+    Z = Zt = layerZ0 = defaultLayerZoom(mapLayer);
   }
   cs = Math.max(4,Math.round(fit.base*Z*dpr))/dpr;
   if (cv.width !== Math.round(bw*dpr) || cv.height !== Math.round(bh*dpr)) {
@@ -113,8 +115,16 @@ function camFocus() {
   CX=fit.bw/2-(b.left+b.right)*cs/2;
   CY=fit.bh/2-(b.top+b.bottom)*cs/2; camClamp(true);
 }
-function setMapLayer(next) {
+// 切层动效：离开的那层顺着手势方向滑走变淡，要去的那层从背景位放大到前景。
+// p 从 0 到 1；拖动中跟手，松手后按时间走到 target。
+let layerAnim = null;
+window.__layerAnim = () => layerAnim;
+const LAYER_ANIM_MS = 300, LAYER_DRAG_PX = 180;
+// 往下一层走（手指或滚轮向上）时 dir = -1，往上一层走时 dir = 1。
+const layerDir = (from,to) => mapLayers.indexOf(to) > mapLayers.indexOf(from) ? -1 : 1;
+function setMapLayer(next, opt) {
   if (!V || drag || !mapLayers.includes(next) || next === mapLayer) return;
+  const from = mapLayer, fromCs = cs;
   layerZoom.set(mapLayer,Z);
   mapLayer = next;
   vel = null; zA = null; Zt = Z;
@@ -127,10 +137,28 @@ function setMapLayer(next) {
   const rect=cv.getBoundingClientRect();
   fit.pin={x:rect.left+CX,y:rect.top+CY,width:innerWidth,height:innerHeight};
   fit.layerAnchor=[CX,CY];
-  Z=Zt=layerZoom.get(next) || defaultLayerZoom(next);
+  layerZ0=defaultLayerZoom(next);
+  Z=Zt=layerZoom.get(next) || layerZ0;
   cs=Math.max(4,Math.round(fit.base*Z*dpr))/dpr;
   zkeys();
+  layerAnim = RM ? null : {from, to:next, p:opt?.p || 0, target:1, dir:opt?.dir || layerDir(from,next), cs:opt?.cs || fromCs, drag:false, last:0};
   syncMapLayerUI(); refresh(); fit(); draw(performance.now());
+}
+// 拖动中预演：还没换层，只把两层的画面摆到 p 的位置。
+function previewLayer(next, dir, p) {
+  if (RM) return;
+  if (!layerAnim || layerAnim.to !== next || !layerAnim.drag) layerAnim = {from:mapLayer, to:next, dir, cs, drag:true, last:0};
+  layerAnim.p = layerAnim.target = Math.max(0, Math.min(1, p));
+}
+function undoLayerPreview() {
+  if (layerAnim && layerAnim.drag) { layerAnim.drag = false; layerAnim.target = 0; layerAnim.last = 0; }
+}
+// 松手：过三成（或甩得快）就换过去，否则弹回原层。
+function releaseLayer(next, dir, fling) {
+  const A = layerAnim;
+  if (A && A.drag && (A.p >= .3 || fling)) { setMapLayer(next, {p:A.p, dir, cs:A.cs}); return true; }
+  if (A && A.drag) { A.drag = false; A.target = 0; A.last = 0; }
+  return false;
 }
 function actorAtEvent(e) {
   const rect = cv.getBoundingClientRect(), x = e.clientX-rect.left, y = e.clientY-rect.top;
@@ -173,7 +201,9 @@ let mapArtRevision=0;
 for(const im of Object.values(IMG)) im.addEventListener("load",()=>mapArtRevision++);
 
 function drawPassiveLayer(layer,distance,now,S,k) {
-  const pose=layerStackPose(layer,distance,S);
+  drawLayerPicture(layer,layerStackPose(layer,distance,S),now,S,k);
+}
+function drawLayerPicture(layer,pose,now,S,k) {
   const b=layer==="surface"?isoSurfaceBounds():fit.dug;
   const width=b.right-b.left,height=b.bottom-b.top;
   const unit=Math.min(34,1100/width,800/height);
@@ -208,9 +238,31 @@ function drawPassiveLayer(layer,distance,now,S,k) {
   ctx.restore();
 }
 
+const easeLayer = t => t<.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
+function lerpPose(a,b,t) {
+  return {x:a.x+(b.x-a.x)*t, y:a.y+(b.y-a.y)*t, scale:a.scale+(b.scale-a.scale)*t, opacity:a.opacity+(b.opacity-a.opacity)*t};
+}
+function drawLayerAnim(now,S,k) {
+  const A=layerAnim;
+  if (!A.drag) {
+    const dt=A.last ? now-A.last : 16; A.last=now;
+    const step=dt/LAYER_ANIM_MS;
+    A.p = A.target>A.p ? Math.min(A.target,A.p+step) : Math.max(A.target,A.p-step);
+  }
+  const e=easeLayer(A.p), h=fit.bh*S/cs;
+  const id={x:0,y:0,scale:1,opacity:1};
+  // 离开的那层按开始时的缩放画，换层时镜头缩放变了也不跳。
+  const f=A.cs/cs;
+  const fromId={x:0,y:0,scale:f,opacity:1};
+  const away={x:0,y:A.dir*h*.42,scale:f*.86,opacity:0};
+  drawLayerPicture(A.to,lerpPose(layerStackPose(A.to,1,S),id,e),now,S,k);
+  drawLayerPicture(A.from,lerpPose(fromId,away,e),now,S,k);
+  if (!A.drag && A.p===A.target) layerAnim=null;
+}
 function drawMapLayers(now,S,k) {
   isoViewTransform=ctx.getTransform();
   drawIsoBackdrop();
+  if (layerAnim) { drawLayerAnim(now,S,k); return; }
   const active=mapLayers.indexOf(mapLayer);
   for(let distance=mapLayers.length-1;distance>0;distance--) {
     for(const index of [active-distance,active+distance]) {

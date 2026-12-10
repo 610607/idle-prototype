@@ -279,7 +279,9 @@ def run(browser, html, width, shots):
         state = page.evaluate(FIXTURE)
         page.evaluate("observeMap()")
         layers = check_stack(page, mobile, state)
-        pointer(mobile, page.locator('#map-layers [data-layer="surface"]'))
+        pointer(mobile, page.locator('#layer-btn'))
+        pointer(mobile, page.locator('#layer-menu [data-layer="surface"]'))
+        page.wait_for_function("!window.__layerAnim?.()")
         assert page.evaluate("__mapLayer()") == "surface"
         entrance = page.evaluate("[__V().entry*4+1.5,3.5]")
         tavern_hit = tap_world(page, mobile, [entrance[0]-3, entrance[1]-3])

@@ -89,7 +89,8 @@ def check(browser, html):
     # 同一份布局刷新后仍能跟踪第一位来客（ID 为零），快进到真实结算才报实收。
     assert page.evaluate("__act({op:'new',seed:1})")
     if page.evaluate("__mapLayer()") != "dungeon":
-        page.locator('#map-layers [data-layer="dungeon"]').tap()
+        page.locator('#layer-btn').tap()
+        page.locator('#layer-menu [data-layer="dungeon"]').tap()
     page.locator('#hand .card[data-cid="spikes"]').first.tap()
     pos = page.evaluate("""() => {
         const r = __V().rooms.find(r => r.usable);

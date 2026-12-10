@@ -463,11 +463,18 @@ html, body { height:100%; overflow:hidden; }
 #zk { position:absolute; right:8px; top:8px; z-index:4; display:flex; flex-direction:column; gap:4px; }
 #zk button { min-height:30px; min-width:30px; padding:0 6px; font-size:14px; box-shadow:2px 2px 0 #000; background:var(--panel); }
 body:has(#board[data-map-layer="surface"]) #coach { display:none; }
-#map-layers { position:absolute; left:8px; top:8px; z-index:3; display:flex; gap:2px; padding:2px; border:1px solid #807053; background:#191713f5; box-shadow:2px 2px 0 #0b0a09; }
-#map-layers button { min-width:53px; min-height:34px; padding:3px 9px; border:0; box-shadow:none; background:transparent; color:#dbcfb6; font-size:13px; font-weight:700; }
-#map-layers button[aria-pressed="true"] { background:#e6bb68; color:#281d11; }
-#map-layers button[data-layer="surface"]::before { content:"↑ "; }
-#map-layers button[data-layer="dungeon"]::before { content:"↓ "; }
+#map-layers { position:absolute; left:8px; top:8px; z-index:3; }
+#layer-btn { min-width:112px; min-height:34px; padding:3px 10px; display:flex; align-items:center; justify-content:space-between; gap:10px; border:1px solid #807053; background:#191713f5; box-shadow:2px 2px 0 #0b0a09; color:#f1dfb8; font-size:13px; font-weight:800; }
+#layer-btn::after { content:"▾"; color:#e6bb68; transition:transform .15s; }
+#layer-btn[aria-expanded="true"]::after { transform:rotate(180deg); }
+#layer-menu { position:absolute; left:0; top:calc(100% + 3px); min-width:100%; display:flex; flex-direction:column; padding:2px; border:1px solid #807053; background:#191713f8; box-shadow:2px 2px 0 #0b0a09; animation:layer-menu .12s ease-out; }
+#layer-menu[hidden] { display:none; }
+@keyframes layer-menu { from { opacity:0; transform:translateY(-4px); } }
+#layer-menu button { min-height:32px; padding:3px 10px; border:0; box-shadow:none; background:transparent; color:#dbcfb6; font-size:13px; font-weight:700; text-align:left; white-space:nowrap; }
+#layer-menu button:hover { background:#2f281f; }
+#layer-menu button[aria-selected="true"] { background:#e6bb68; color:#281d11; }
+#layer-menu button[aria-selected="true"]::before { content:"● "; }
+#layer-menu button[aria-selected="false"]::before { content:"○ "; color:#807053; }
 #map-layers button:focus-visible { outline:2px solid #fff1c8; outline-offset:-3px; }
 @media (pointer:coarse) { #map-layers button { min-height:40px; } }
 #board canvas { touch-action:none; position:absolute; left:0; top:0; }
@@ -641,7 +648,7 @@ body.panning, body.panning #cv { cursor:grabbing; }
   <div id="stage">
     <div id="hud" class="pills"><button class="pill navb" data-t="codex"></button><span class="pill res"><span id="magic"></span></span><span class="pill"><span id="clock" class="dim"></span><span id="earned" class="dim"></span><span id="best" class="dim"></span><span id="tierl" class="dim"></span></span><span style="flex:1"></span><span class="pill round"><button id="sound-toggle"></button></span><span class="pill round"><button id="pz"></button></span><span id="spd" class="seg"><button data-s="1">×1</button><button data-s="4">×4</button><button data-s="16">×16</button></span></div>
     <div id="wavebar"><div id="wave"></div></div>
-    <div id="mid"><div id="fcwide"></div><div id="board"><canvas id="cv"></canvas><div id="map-layers" role="group"><button type="button" data-layer="surface"></button><button type="button" data-layer="dungeon"></button></div><div id="toast"></div><div id="wres"></div><div id="pbadge"></div><div id="coach"></div></div></div>
+    <div id="mid"><div id="fcwide"></div><div id="board"><canvas id="cv"></canvas><div id="map-layers"><button type="button" id="layer-btn" aria-haspopup="listbox" aria-expanded="false"></button><div id="layer-menu" role="listbox" hidden><button type="button" role="option" data-layer="surface"></button><button type="button" role="option" data-layer="dungeon"></button></div></div><div id="toast"></div><div id="wres"></div><div id="pbadge"></div><div id="coach"></div></div></div>
     <div id="receipt-dock"></div><div id="zones"></div>
     <div id="foot"><div id="bar" title=""><div class="bh"><span class="who"></span><span class="lvl"></span></div><div class="chips"></div><div class="cause"></div><div class="sc"><span class="lb"></span><span class="b num">0</span><span class="x">×</span><span class="lb"></span><span class="m num">1</span><span class="receipt"></span><span class="t num"></span></div><div class="ex"></div></div><div id="news"></div></div>
   </div>
@@ -3046,6 +3053,12 @@ setTimeout(() => setHold(false), 0);
 
 // 纵向滚轮与单指竖滑切层，双指或修饰键滚轮缩放。地图以外保留面板自己的滚动。
 function adjacentLayer(direction) { return mapLayers[mapLayers.indexOf(mapLayer) + direction]; }
+// 没怎么放大时竖拖就是切层；放大后要先把地图拖到这一边的头，再拖才切层。
+function layerSwipeOk(dir) {
+  if (Zt <= layerZ0 * 1.2) return true;
+  const [, ay] = camBounds();
+  return dir > 0 ? CY >= ay[1] - 1 : CY <= ay[0] + 1;
+}
 let Z = 1, Zt = 1, zA = null, pan = null, vel = null, lp = null, blockPanClick = false;
 // 地图的可拖范围：比画布小就居中，比画布大就最多露出 24 像素的边。
 function camClamp(hard) { if (!hard) return; const [ax, ay] = camBounds(); CX = Math.max(ax[0], Math.min(ax[1], CX)); CY = Math.max(ay[0], Math.min(ay[1], CY)); }
@@ -3072,7 +3085,7 @@ function panDown(e) {
   };
   pan.ids.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pan.ids.size === 1) { pan.moved = false; pan.btn = e.button; pan.x0 = e.clientX; pan.y0 = e.clientY; pan.v = { x: 0, y: 0 }; vel = null; addEventListener("pointermove", panMove); addEventListener("pointerup", panUp); addEventListener("pointercancel", cancelPan); addEventListener("blur", cancelPan); }
-  if (pan.ids.size === 2) { pan.swipe=false; if (lp) { clearTimeout(lp.h); lp=null; } const [a, b] = [...pan.ids.values()]; pan.d0 = Math.hypot(a.x - b.x, a.y - b.y); pan.z0 = Z; pan.moved = true; }
+  if (pan.ids.size === 2) { pan.swipe=false; if (pan.layer) { undoLayerPreview(); pan.layer=null; } if (lp) { clearTimeout(lp.h); lp=null; } const [a, b] = [...pan.ids.values()]; pan.d0 = Math.hypot(a.x - b.x, a.y - b.y); pan.z0 = Z; pan.moved = true; }
 }
 function panMove(e) {
   if (!pan || !pan.ids.has(e.pointerId)) return;
@@ -3082,8 +3095,19 @@ function panMove(e) {
   if (!pan.moved && Math.hypot(e.clientX - pan.x0, e.clientY - pan.y0) < 6) return;
   if (!pan.moved) {
     dx = e.clientX - pan.x0; dy = e.clientY - pan.y0;
-    pan.moved = true; fit.pin=null; fit.layerAnchor=null; document.body.classList.add("panning");
+    pan.moved = true; document.body.classList.add("panning");
     cv.setPointerCapture(e.pointerId);
+    // 竖着拖、那一边还有楼层、地图在这个方向上已经拖不动了：这一下是切层，不是挪地图。
+    const dir = Math.sign(dy), next = adjacentLayer(-dir);
+    if (!drag && dir && Math.abs(dy) >= 1.6*Math.abs(dx) && next && layerSwipeOk(dir)) pan.layer = {next, dir};
+    else { fit.pin=null; fit.layerAnchor=null; }
+  }
+  if (pan.layer) {
+    const travel = (e.clientY - pan.y0) * pan.layer.dir;
+    pan.layerV = (e.clientY - (pan.layerY ?? pan.y0)) * pan.layer.dir / Math.max(1, e.timeStamp - (pan.layerT ?? e.timeStamp - 16));
+    pan.layerY = e.clientY; pan.layerT = e.timeStamp;
+    previewLayer(pan.layer.next, pan.layer.dir, travel / LAYER_DRAG_PX);
+    return;
   }
   // 拖过头只跟三成多，松手弹回。
   const [ax, ay] = camBounds(); if (CX < ax[0] || CX > ax[1]) dx *= .35; if (CY < ay[0] || CY > ay[1]) dy *= .35;
@@ -3101,18 +3125,16 @@ function finishPan() {
 }
 function cancelPan(e) {
   if (!pan || e && "pointerId" in e && !pan.ids.has(e.pointerId)) return;
+  if (pan.layer) undoLayerPreview();
   blockPanClick = true; vel = null; finishPan();
 }
 cv.addEventListener("lostpointercapture", cancelPan);
 document.addEventListener("visibilitychange", () => { if (document.hidden) cancelPan(); });
 function panUp(e) {
   if (!pan || !pan.ids.delete(e.pointerId) || pan.ids.size) return;
-  const dy=e.clientY-pan.y0, side=Math.max(pan.maxSide,Math.abs(e.clientX-pan.x0));
-  const next=pan.swipe && !drag && Math.abs(dy)>=64 && Math.abs(dy)>=1.6*side && adjacentLayer(-Math.sign(dy));
-  if (next) {
-    // 松指再确认整次手势。先把共同入口还到手势开始的位置，切换时不会被平移两次。
-    ({x:CX,y:CY,pin:fit.pin,anchor:fit.layerAnchor}=pan.camera);
-    blockPanClick=true; vel=null; finishPan(); setMapLayer(next); return;
+  if (pan.layer) {
+    const {next, dir} = pan.layer, fling = (pan.layerV || 0) > .6 && e.timeStamp - (pan.layerT || 0) < 100;
+    blockPanClick=true; vel=null; finishPan(); releaseLayer(next, dir, fling); return;
   }
   if (pan.moved) { blockPanClick = true; vel = e.timeStamp - pan.lastMove < 100 ? pan.v : null; }
   else if (pan.btn === 2 && selKey) cancelCard();

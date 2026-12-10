@@ -15,18 +15,26 @@ let surfaceScene = null;
 function isoSurfaceBounds() { return {left:-9.05,top:-8.7,right:8.1,bottom:2.9}; }
 
 function syncMapLayerUI() {
-  const group = $("map-layers");
+  const btn = $("layer-btn"), menu = $("layer-menu");
   $("board").dataset.mapLayer = mapLayer;
-  group.setAttribute("aria-label",ui("map_layers"));
   const hint=ui(matchMedia("(pointer:coarse)").matches ? "map_layer_swipe" : "map_layer_wheel");
-  for (const b of group.children) {
-    if (!b.onclick) b.onclick = () => setMapLayer(b.dataset.layer);
-    b.textContent = ui("map_"+b.dataset.layer);
-    b.setAttribute("aria-label",b.textContent);
-    b.setAttribute("aria-description",hint);
-    b.title=hint;
-    b.setAttribute("aria-pressed",String(mapLayer === b.dataset.layer));
+  menu.setAttribute("aria-label",ui("map_layers"));
+  btn.textContent = ui("map_"+mapLayer);
+  btn.title = hint; btn.setAttribute("aria-description",hint);
+  if (!btn.onclick) {
+    btn.onclick = e => { e.stopPropagation(); layerMenu(menu.hidden); };
+    document.addEventListener("pointerdown", e => { if (!menu.hidden && !$("map-layers").contains(e.target)) layerMenu(false); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && !menu.hidden) layerMenu(false); });
   }
+  for (const b of menu.children) {
+    if (!b.onclick) b.onclick = () => { layerMenu(false); setMapLayer(b.dataset.layer); };
+    b.textContent = ui("map_"+b.dataset.layer);
+    b.setAttribute("aria-selected",String(mapLayer === b.dataset.layer));
+  }
+}
+function layerMenu(open) {
+  const btn = $("layer-btn"), menu = $("layer-menu");
+  menu.hidden = !open; btn.setAttribute("aria-expanded",String(open));
 }
 function surfaceStamp(g, id, x, y, w, h) {
   const image = IMG["surface-"+id];
