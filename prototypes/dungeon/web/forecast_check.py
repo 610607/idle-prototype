@@ -11,7 +11,7 @@ def check(browser, html):
     marker = "window.__V = () => V;"
     assert html.count(marker) == 1
     html = html.replace(marker, marker + "window.readRoute = () => fcHover?.path;")
-    page = browser.new_page(viewport={"width": 1280, "height": 800}, has_touch=True, reduced_motion="reduce")
+    page = browser.new_page(viewport={"width": 1280, "height": 800}, has_touch=True, reduced_motion="no-preference")
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
@@ -30,8 +30,20 @@ def check(browser, html):
         act({op:'step',n:2000});
         if (__V().day.phase !== 'night' || __V().forecast.raid.friendly)
             throw Error('expected the night before a hostile raid');
-        act({op:'lord',room:__V().rooms.findIndex(r=>r.no===2)});
+        if (__V().offer?.length !== 3) throw Error('expected the first-night boss offer');
+        const face = document.querySelector('#offer .fc');
+        face.dispatchEvent(new PointerEvent('pointerdown', {bubbles:true}));
     }""")
+    assert str(page.evaluate("__V().day.last.earned")) in page.locator("#offer_p").inner_text()
+    # 卡背上按下，自动翻完才松手，仍只翻牌。新的点击才领取。
+    page.wait_for_selector("#offer .pick:last-child.shown")
+    first = page.locator("#offer .fc").first
+    first.dispatch_event("click", {"detail": 1})
+    assert page.evaluate("__V().offer.length") == 3
+    first.tap()
+    assert page.evaluate("__V().offer.length") == 0
+    page.emulate_media(reduced_motion="reduce")
+    assert page.evaluate("__act({op:'lord',room:__V().rooms.findIndex(r=>r.no===2)})")
     raid = page.evaluate("__V().forecast.raid")
     assert raid["held"] is False and raid["by"] is not None
     summary = clue.locator("summary")
@@ -84,7 +96,7 @@ def check(browser, html):
         const trip = __V().forecast.list.find(e => e.id === Number(line.dataset.visitorId));
         return { label: line.textContent, total: trip.total, id: trip.id };
     }""")
-    assert expected["id"] == 0
+    assert expected["id"] == 0 and "收成" in expected["label"] and "→" not in expected["label"]
     page.reload()
     line = page.locator('[data-placement-kind="income"]')
     assert line.inner_text() == expected["label"]

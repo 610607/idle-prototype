@@ -2066,13 +2066,17 @@ impl Game {
             .furn
             .iter()
             .enumerate()
-            .filter(|(_, (f, _))| c.closure(c.furniture[*f].tags) & b != 0)
+            .filter(|(_, (f, _))| !self.mob_down(r, *f) && c.closure(c.furniture[*f].tags) & b != 0)
             .map(|(k, &(_, lv))| (lv, k));
         let k = room
             .rtype
             .filter(|(x, _)| c.closure(c.room_types[*x].tags) & b != 0)
             .map(|(_, lv)| (lv, 99));
-        f.chain(k).max_by_key(|x| x.0).map(|x| x.1)
+        let (lv, slot) = f.chain(k).max_by_key(|x| x.0)?;
+        let stronger_boss = room.boss.as_ref().is_some_and(|boss| {
+            !boss.down && boss.lv > lv && c.closure(c.bosses[boss.def].tags) & b != 0
+        });
+        (!stronger_boss).then_some(slot)
     }
 
     /// 房间带的属性（不含连带）。
@@ -3162,6 +3166,21 @@ impl Game {
     fn fire(&mut self, r: usize, i: usize, q: Option<usize>, room: usize) {
         let c = content();
         let row = &c.rows[r];
+        let source = row.lvl_tag.or_else(|| {
+            if row.fear_room {
+                self.advs[i].fear
+            } else if row.love_room {
+                self.advs[i].love
+            } else if row.room.count_ones() == 1 {
+                Some(row.room.trailing_zeros() as u8)
+            } else {
+                None
+            }
+        });
+        // 通道和碰面也会在房间边触发；不把它们的功劳算给房内同属性家具。
+        let slot = source
+            .filter(|_| row.at == At::Enter)
+            .and_then(|t| self.source_slot(room, t));
         let tgt = q.unwrap_or(i);
         if tgt != i {
             let (by, me) = (self.advs[i].id, self.advs[tgt].id);
@@ -3280,8 +3299,11 @@ impl Game {
             }
         }
         let (who, other) = (self.advs[i].id, q.map(|q| self.advs[q].id));
-        let slot = row.lvl_tag.and_then(|t| self.source_slot(room, t));
         let mut event = json!({"row": row.id, "who": who, "other": other, "recipient": self.advs[tgt].id, "room": room, "slot": slot, "count": count, "base_gain": base_gain, "base": self.advs[tgt].base, "mult": self.advs[tgt].mult});
+        if self.shadow.is_none() {
+            let a = &self.advs[tgt];
+            event["position"] = json!(a.route[a.pos]);
+        }
         let recipient_status = if tgt == i {
             row.apply.or(row.take.then_some(c.t_laden))
         } else {
@@ -3941,6 +3963,10 @@ impl Game {
         self.advs[i].gone = true;
     }
 
+    fn adjacent_tags_match(row: &Row, from: u64, to: u64) -> bool {
+        from & row.room == row.room && to & row.other == row.other && to & row.other_not == 0
+    }
+
     fn adjacent(&mut self) {
         let c = content();
         for (k, row) in c.rows.iter().enumerate() {
@@ -3954,10 +3980,7 @@ impl Game {
                         continue;
                     }
                     let (ms, mt) = (self.room_mask(s), self.room_mask(t));
-                    if ms & row.room == row.room
-                        && mt & row.other == row.other
-                        && mt & row.other_not == 0
-                    {
+                    if Self::adjacent_tags_match(row, ms, mt) {
                         hits.push((s, t));
                     }
                 }
@@ -4688,7 +4711,7 @@ impl Game {
                     "wave_held",
                     json!({"wave": wave, "bounty": bounty, "drop": drop}),
                 );
-                self.fx.push(json!({"wave": wave, "held": true, "bounty": bounty, "drop": drop, "report": raid.report}));
+                self.fx.push(json!({"wave": wave, "held": true, "target": (raid.target != usize::MAX).then_some(raid.target), "friendly": raid.target == usize::MAX, "bounty": bounty, "drop": drop, "report": raid.report}));
                 if Self::big_raid(self.day) {
                     self.held_big_raid |= raid.target != usize::MAX;
                     self.boss_due += 1;
@@ -5471,6 +5494,26 @@ impl Game {
         Ok(())
     }
 
+    /// 用手牌替换指定家具。先检查全部条件，退回原件后保持槽位顺序。
+    fn replace_furniture(&mut self, h: usize, r: usize, slot: usize) -> Result<(), String> {
+        let c = content();
+        let card = self.hand.get(h).ok_or("bad")?;
+        let CardKind::Furn(f) = c.card(&card.id) else {
+            return Err("bad".into());
+        };
+        if r >= self.rooms.len() || !self.usable(r) || slot >= self.rooms[r].furn.len() {
+            return Err("bad".into());
+        }
+        let new = (f, card.lv);
+        self.take_back(r, slot)?;
+        self.hand.remove(h);
+        self.rooms[r].furn.insert(slot, new);
+        if c.furniture[f].tags & (1 << c.t_gold) != 0 {
+            self.rooms[r].stock += i64::from(new.1);
+        }
+        Ok(())
+    }
+
     /// 把房里的一件家具收回手里（slot = 99 收回房型）。
     pub fn take_back(&mut self, r: usize, slot: usize) -> Result<(), String> {
         let c = content();
@@ -5534,6 +5577,179 @@ impl Game {
             })
             .map(|row| row.id.clone())
             .collect()
+    }
+
+    fn offered_upgrade(&self, card: &Card) -> Option<u32> {
+        let c = content();
+        if let CardKind::Boss(def) = c.card(&card.id) {
+            // 和 pick 一样，首领优先升级已摆放的同名首领，不要求同级。
+            return self
+                .rooms
+                .iter()
+                .filter_map(|r| r.boss.as_ref())
+                .find(|b| b.def == def)
+                .map(|b| b.lv + 1)
+                .or_else(|| self.hand.iter().find(|h| h.id == card.id).map(|h| h.lv + 1));
+        }
+        let placed_pair = self.rooms.iter().any(|r| match c.card(&card.id) {
+            CardKind::Furn(f) => r.furn.contains(&(f, card.lv)),
+            CardKind::Room(t) => r.rtype == Some((t, card.lv)),
+            _ => false,
+        });
+        (self.hand.contains(card) || placed_pair).then_some(card.lv + 1)
+    }
+
+    /// 用同一种来客试进一间房，沿用正常通道和进房反应；不预演一整天。
+    fn offer_reactions(&self, r: usize, from: Option<usize>, kind: usize) -> Vec<usize> {
+        let mut g = self.clone();
+        g.spawn(kind, false);
+        let i = g.advs.len() - 1;
+        if let Some(from) = from {
+            g.advs[i].visited = vec![from];
+            g.advs[i].route = vec![Self::center(from)];
+            g.walk_to(i, r);
+        } else {
+            g.advs[i].visited = vec![r];
+            g.advs[i].route = vec![Self::center(r)];
+        }
+        g.advs[i].pos = g.advs[i].route.len() - 1;
+        g.advs[i].room = Some(r);
+        g.advs[i].steps = 1;
+        g.settle(i, r);
+        g.advs[i].fired.clone()
+    }
+
+    /// 只有合摆后真正触发、原布局及单放此卡均没有的反应才给角标。
+    /// 只在三选一期间调用，不改变库存、随机流或实际来客。
+    fn offer_synergy(&self, card: &Card) -> Option<(&'static str, usize)> {
+        let c = content();
+        let kind = c.card(&card.id);
+        if !matches!(
+            kind,
+            CardKind::Furn(_) | CardKind::Room(_) | CardKind::Boss(_) | CardKind::Pass(_)
+        ) {
+            return None;
+        }
+        if matches!(kind, CardKind::Boss(_)) && self.offered_upgrade(card).is_some() {
+            return None;
+        }
+        for (r, room) in self.rooms.iter().enumerate() {
+            if !self.usable(r) {
+                continue;
+            }
+            let has_cards =
+                |room: &Room| !room.furn.is_empty() || room.rtype.is_some() || room.boss.is_some();
+            let neighbors: Vec<_> = c
+                .near(r)
+                .into_iter()
+                .filter(|&n| self.open_way(r, n) && has_cards(&self.rooms[n]))
+                .collect();
+            if !has_cards(room) && neighbors.is_empty() {
+                continue;
+            }
+            let approaches = if matches!(kind, CardKind::Pass(_)) {
+                c.near(r)
+                    .into_iter()
+                    .filter(|&n| self.usable(n))
+                    .map(Some)
+                    .collect()
+            } else {
+                vec![None]
+            };
+            // 满房可换走一个槽位；同种同级的家具只需试一次。
+            let slots: Vec<_> =
+                if matches!(kind, CardKind::Furn(_)) && room.furn.len() >= self.slots(r) {
+                    room.furn
+                        .iter()
+                        .enumerate()
+                        .filter(|(slot, item)| !room.furn[..*slot].contains(item))
+                        .map(|(slot, _)| Some(slot))
+                        .collect()
+                } else {
+                    vec![None]
+                };
+            for (from, slot) in approaches
+                .into_iter()
+                .flat_map(|from| slots.iter().map(move |&slot| (from, slot)))
+            {
+                // 三组对照都先移除被换走的卡，避免把拆卡本身触发的变化算为联动。
+                let mut cleared;
+                let baseline = if let Some(slot) = slot {
+                    cleared = self.clone();
+                    if cleared.take_back(r, slot).is_err() {
+                        continue;
+                    }
+                    &cleared
+                } else {
+                    self
+                };
+                let place = |g: &mut Game| {
+                    let h = g.hand.len();
+                    g.gain(card.clone());
+                    match from {
+                        Some(n) => g.lay(h, n, r),
+                        None => g.play(h, r),
+                    }
+                };
+                let mut combined = baseline.clone();
+                if place(&mut combined).is_err() || from.is_some_and(|n| !combined.open_way(n, r)) {
+                    continue;
+                }
+                let before_mask = baseline.room_mask(r);
+                let after_mask = combined.room_mask(r);
+                for &n in &neighbors {
+                    let other = self.room_mask(n);
+                    for row in c.rows.iter().filter(|row| row.at == At::Adj) {
+                        let matches = |mask| {
+                            Self::adjacent_tags_match(row, mask, other)
+                                || Self::adjacent_tags_match(row, other, mask)
+                        };
+                        if matches(after_mask) && !matches(before_mask) {
+                            return Some((&row.id, r));
+                        }
+                    }
+                }
+                if !has_cards(room) {
+                    continue;
+                }
+                let mut solo = baseline.clone();
+                let bare = &mut solo.rooms[r];
+                bare.furn.clear();
+                bare.rtype = None;
+                bare.boss = None;
+                bare.stock = 0;
+                bare.mobs.clear();
+                solo.recover();
+                if place(&mut solo).is_err() {
+                    continue;
+                }
+                for (k, visitor) in c.kinds.iter().enumerate() {
+                    if visitor.foe.is_some()
+                        || !c.tiers[..=self.tier]
+                            .iter()
+                            .any(|t| t.kinds.contains(&visitor.id))
+                    {
+                        continue;
+                    }
+                    let after = combined.offer_reactions(r, from, k);
+                    if after.is_empty() {
+                        continue;
+                    }
+                    let before = baseline.offer_reactions(r, from, k);
+                    if after.iter().all(|row| before.contains(row)) {
+                        continue;
+                    }
+                    let alone = solo.offer_reactions(r, from, k);
+                    if let Some(&row) = after
+                        .iter()
+                        .find(|row| !before.contains(row) && !alone.contains(row))
+                    {
+                        return Some((&c.rows[row].id, r));
+                    }
+                }
+            }
+        }
+        None
     }
 
     /// 这张手牌摆进每间房，明天收成比现在多多少、讨伐守不守得住（夜里用；摆不进的房 = null）。
@@ -5996,7 +6212,12 @@ fn render_view(g: &Game, since_beat: Option<u64>) -> Value {
         "meta": g.meta.shop(),
         "expand_cost": g.expand_cost(), "expand_max": c.expand_max, "arrive_every": g.arrive_every(),
         "hand": g.hand.iter().map(card).collect::<Vec<_>>(),
-        "offer": g.offer.iter().map(card).collect::<Vec<_>>(),
+        "offer": g.offer.iter().map(|x| {
+            let mut view = card(x);
+            view["upgrade"] = json!(g.offered_upgrade(x));
+            view["synergy"] = g.offer_synergy(x).map(|(row, room)| json!({"row": row, "room": room})).unwrap_or(Value::Null);
+            view
+        }).collect::<Vec<_>>(),
         "pack_cost": g.pack_cost(), "tier": g.tier, "tiers": c.tiers.len(), "next": next, "packs_bought": g.packs,
         "relic_open": g.open("relic"), "dig_open": g.open("dig"), "relic_cost": g.relic_cost(),
         "open_attrs": tl(open),
@@ -6020,11 +6241,17 @@ thread_local! {
 
 // 浏览器以字符串传递整份存档，避免 JS Number 舍入随机状态、标签位和种子。
 fn read_snapshot(state: &Value) -> Result<Game, String> {
-    match state {
+    let g: Game = match state {
         Value::String(raw) => serde_json::from_str(raw),
         value => serde_json::from_value(value.clone()),
     }
-    .map_err(|e| e.to_string())
+    .map_err(|e| e.to_string())?;
+    // 改版前的地图尺寸和内容表下标不同；让网页保留原槽并走既有恢复流程。
+    let c = content();
+    if g.rooms.len() != (c.grid_rows * c.cols) as usize {
+        return Err("incompatible dungeon map".into());
+    }
+    Ok(g)
 }
 
 pub fn command(v: &Value) -> Value {
@@ -6118,6 +6345,7 @@ pub fn command(v: &Value) -> Value {
                 }
                 "pack" => g.buy_pack(v["pack"].as_u64().unwrap_or(0) as usize)?,
                 "merge" => g.merge(u("hand"))?,
+                "replace_furn" => g.replace_furniture(u("hand"), u("room"), u("slot"))?,
                 "stack" => g.stack(u("hand"), u("room"), u("slot"))?,
                 "lay" => g.lay(u("hand"), u("a"), u("b"))?,
                 "unlay" => {
@@ -6269,6 +6497,59 @@ mod monster_tests {
     fn kind(id: &str) -> usize {
         content().kinds.iter().position(|k| k.id == id).unwrap()
     }
+    #[test]
+    fn full_room_replacement_returns_old_card_and_preserves_other_slots() {
+        let mut g = Game::new(1);
+        let r = content().entry_lot();
+        g.rooms[r].furn = vec![(furn("chest"), 2), (furn("torch"), 1)];
+        g.rooms[r].stock = 2;
+        g.hand = vec![Card {
+            id: "spikes".into(),
+            lv: 3,
+        }];
+        let before = serde_json::to_string(&g).unwrap();
+        assert!(g.replace_furniture(0, r, 99).is_err());
+        assert_eq!(before, serde_json::to_string(&g).unwrap());
+        g.replace_furniture(0, r, 0).unwrap();
+        assert_eq!(g.rooms[r].furn, [(furn("spikes"), 3), (furn("torch"), 1)]);
+        assert_eq!(g.rooms[r].stock, 0);
+        assert_eq!(
+            g.hand,
+            [Card {
+                id: "chest".into(),
+                lv: 2
+            }]
+        );
+    }
+
+    #[test]
+    fn offer_badges_require_a_partner_and_do_not_change_the_game() {
+        let mut g = Game::new(1);
+        let r = content().entry_lot();
+        let card = Card {
+            id: "pool".into(),
+            lv: 1,
+        };
+        assert!(g.offer_synergy(&card).is_none());
+        g.rooms[r].furn = vec![(furn("barrel"), 1)];
+        let before = serde_json::to_string(&g).unwrap();
+        let (row, room) = g
+            .offer_synergy(&card)
+            .expect("water and a burnable furnishing can react");
+        assert_eq!((row, room), ("soggy", r));
+        assert_eq!(before, serde_json::to_string(&g).unwrap());
+        assert_eq!(g.offered_upgrade(&card), None);
+        let capacity = g.slots(r);
+        g.rooms[r].furn.resize(capacity, (furn("chest"), 1));
+        assert!(
+            g.offer_synergy(&card).is_some(),
+            "a swap can keep the barrel"
+        );
+        g.rooms[r].furn = vec![(furn("pool"), 1); g.slots(r)];
+        assert_eq!(g.offered_upgrade(&card), Some(2));
+        assert!(g.offer_synergy(&card).is_none());
+    }
+
     fn boss(id: &str) -> usize {
         content().bosses.iter().position(|b| b.id == id).unwrap()
     }
