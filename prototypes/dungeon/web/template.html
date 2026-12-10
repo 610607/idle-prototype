@@ -1210,7 +1210,9 @@ function importSave(text) {
   location.reload();
   return null;
 }
+let dlCap = null;
 function saveBox(out) {
+  if (!dlCap) dlCap = window.claude?.use ? window.claude.use("downloads").catch(() => null) : Promise.resolve(null);
   const d = $("savebox"), ta = $("savebox-ta");
   $("savebox-t").textContent = ui(out ? "save_export" : "save_import");
   $("savebox-h").textContent = ui(out ? "save_export_h" : "save_import_h");
@@ -1225,7 +1227,10 @@ function saveBox(out) {
     try { await navigator.clipboard.writeText(ta.value); toast(ui("save_copied")); }
     catch (e) { try { document.execCommand("copy"); toast(ui("save_copied")); } catch (_) { toast(ui("save_copy_self")); } }
   };
-  $("savebox-dl").onclick = () => {
+  $("savebox-dl").onclick = async () => {
+    // 原型页里文件只能走查看器的下载能力；本地直接打开时退回普通链接。
+    const dl = await dlCap;
+    if (dl) { try { await dl.save({ filename: name(), data: ta.value }); } catch (e) { toast(ui("save_dl_fail")); } return; }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([ta.value], { type: "application/json" }));
     a.download = name(); document.body.appendChild(a); a.click(); a.remove();
