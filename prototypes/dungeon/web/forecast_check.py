@@ -73,6 +73,29 @@ def check(browser, html):
         return new Set(new Uint32Array(g.getImageData(0,0,48,32).data.buffer)).size>8;
     }""")
     assert not clue.is_visible()
+
+    # 同一份布局刷新后仍能跟踪第一位来客（ID 为零），快进到真实结算才报实收。
+    expected = page.evaluate("""() => {
+        if (!__act({op:"new",seed:1})) throw Error("new");
+        const v = __V();
+        const room = v.rooms.findIndex(r => r.usable), hand = v.hand.findIndex(c => c.id === "spikes");
+        if (!__act({op:"play",hand,room})) throw Error("play");
+        const line = document.querySelector('[data-placement-kind="income"]');
+        const trip = __V().forecast.list.find(e => e.id === Number(line.dataset.visitorId));
+        return { label: line.textContent, total: trip.total, id: trip.id };
+    }""")
+    assert expected["id"] == 0
+    page.reload()
+    line = page.locator('[data-placement-kind="income"]')
+    assert line.inner_text() == expected["label"]
+    page.locator("#dawn").click()
+    result = page.locator("#layout-result")
+    for _ in range(20):
+        if "实收" in result.inner_text():
+            break
+        assert page.evaluate('__V().day.phase !== "night"')
+        page.locator("#advance").click()
+    assert f'实收 {expected["total"]} 魔力' in result.inner_text()
     assert not errors, errors
     page.close()
 
@@ -86,6 +109,6 @@ if __name__ == "__main__":
         browser = playwright.chromium.launch(executable_path=args.chromium)
         try:
             check(browser, args.html.read_text(encoding="utf-8"))
-            print("失守线索、搬家后的路线、讨伐队悬停和开天绘制均通过")
+            print("失守线索、讨伐路线、开天绘制及摆卡存读档与实收反馈均通过")
         finally:
             browser.close()

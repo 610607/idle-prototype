@@ -1629,6 +1629,9 @@ pub struct Game {
     pub log: Vec<Log>,
     #[serde(skip)]
     pub fx: Vec<Value>,
+    /// 仅在客户端正在推进的这批拍里，记录此人的主动转向。
+    #[serde(skip)]
+    watched_visitor: Option<u32>,
     /// 铁匠铺每件补给的库存，按补给表的顺序。
     pub shelves: Vec<Shelf>,
     /// 公会告示的热度，按标签下标。
@@ -1718,6 +1721,8 @@ pub struct Shadow {
     /// 谁的经历被前面的人改了（只记第一次）。
     pub changed: BTreeMap<u32, Value>,
     pub paths: BTreeMap<u32, Vec<usize>>,
+    /// 完成一趟时的主动选路和所在房间；回程经过的房不算改道。
+    pub exits: Option<BTreeMap<u32, (Vec<usize>, Option<usize>)>>,
     /// 讨伐队走到目标房的那个人（没扛住）。
     pub reached: Option<u32>,
     /// 当天有没有带目标的讨伐。
@@ -1817,6 +1822,7 @@ impl Game {
             fail_until: 0,
             over: None,
             shadow: None,
+            watched_visitor: None,
             cover: Vec::new(),
             boss_due: 0,
             arr_acc: Vec::new(),
@@ -3346,11 +3352,12 @@ impl Game {
     }
 
     /// 从现在的局面预演明天一整天：天亮、走到入夜（或收手）。h 是天亮就叫来的特殊冒险者卡。
-    fn rehearse(&self, h: Option<usize>) -> (Game, Vec<Value>, Option<u32>) {
+    fn rehearse(&self, h: Option<usize>, record_routes: bool) -> (Game, Vec<Value>, Option<u32>) {
         let c = content();
         let mut g = self.clone();
         let night = g.phase == Phase::Night;
         let mut sh = Shadow {
+            exits: record_routes.then(BTreeMap::new),
             start: if night { g.beats } else { g.beats - g.day_beat },
             ..Default::default()
         };
@@ -3399,7 +3406,7 @@ impl Game {
         if let Some(s) = seed {
             t.rng = Rng::new(s);
         }
-        let (g, _, _) = t.rehearse(None);
+        let (g, _, _) = t.rehearse(None, false);
         let sh = g.shadow.as_ref().unwrap();
         (g.earned - t.earned, sh.target.map(|_| sh.reached.is_none()))
     }
@@ -3407,7 +3414,7 @@ impl Game {
     /// 调数用：明天的讨伐被挡了几次（坚定挡下的吓退/倒下次数，加真被吓退、倒下的人数）。
     pub fn tomorrow_defense(&self) -> (i64, i64) {
         let c = content();
-        let (g, fx, _) = self.rehearse(None);
+        let (g, fx, _) = self.rehearse(None, false);
         let sh = g.shadow.as_ref().unwrap();
         let raiders: Vec<u32> = sh.arrive.iter().filter(|a| a.3).map(|a| a.0).collect();
         let steel = fx
@@ -3454,11 +3461,12 @@ impl Game {
                 w
             });
             let squad = g.squads.iter().position(|s| s.ids.contains(&id));
-            json!({"i": k, "squad": squad, "at": at, "kind": c.kinds[kind].id, "raid": raid, "path": sh.paths.get(&id).cloned().unwrap_or_default(),
+            let exit = sh.exits.as_ref().and_then(|routes| routes.get(&id));
+            json!({"i": k, "id": id, "outward": exit.map(|e| &e.0), "endRoom": exit.and_then(|e| e.1), "squad": squad, "at": at, "kind": c.kinds[kind].id, "raid": raid, "path": sh.paths.get(&id).cloned().unwrap_or_default(),
                 "steps": steps, "total": total, "end": end, "changed": changed,
                 "who": sh.who.get(&id).cloned().unwrap_or(Value::Null), "fired": sh.fired.get(&id).cloned().unwrap_or_default()})
         };
-        let (g, fx, _) = self.rehearse(None);
+        let (g, fx, _) = self.rehearse(None, true);
         let sh = g.shadow.as_ref().unwrap();
         let raid = fx.iter().find(|f| f.get("held").is_some()).map(|f| {
             json!({"target": sh.target, "friendly": sh.target.is_none(), "held": f["held"],
@@ -3493,7 +3501,7 @@ impl Game {
                 continue;
             }
             seen.push(&card.id);
-            let (g2, fx2, id) = self.rehearse(Some(h));
+            let (g2, fx2, id) = self.rehearse(Some(h), false);
             if let Some(id) = id {
                 let mut e = entry(&g2, &fx2, id);
                 e["hand"] = json!(h);
@@ -3770,14 +3778,17 @@ impl Game {
                 drop = f.drop.clone();
             }
         }
+        let end = if dead {
+            "dead"
+        } else if a.back && !a.home {
+            "fled"
+        } else {
+            "home"
+        };
         if let Some(shadow) = self.shadow.as_mut() {
-            let end = if dead {
-                "dead"
-            } else if a.back && !a.home {
-                "fled"
-            } else {
-                "home"
-            };
+            if let Some(routes) = &mut shadow.exits {
+                routes.insert(a.id, (a.visited.clone(), a.room));
+            }
             shadow.ends.insert(a.id, (total, end));
         }
         if let Some(receipt) = self.day_receipt.as_mut() {
@@ -3804,13 +3815,6 @@ impl Game {
             }
         }
         if a.raid {
-            let end = if dead {
-                "dead"
-            } else if a.back && !a.home {
-                "fled"
-            } else {
-                "home"
-            };
             let rooms: Vec<Value> = a.visited.iter().map(|&r| json!(self.rooms[r].no)).collect();
             let mut rows: Vec<String> = Vec::new();
             for &k in &a.fired {
@@ -3844,7 +3848,7 @@ impl Game {
         let raid = a.raid;
         let name = json!([a.name.0, a.name.1, a.name.2]);
         let ev = json!({"kind": kid, "id": id, "base": base, "mult": mult, "total": total, "bounty": bounty, "rows": rows, "dead": dead, "drop": drop, "raid": raid, "name": name});
-        self.fx.push(json!({"exit": id, "record": record, "total": total, "kind": kid, "rows": rows, "base": base, "mult": mult, "dead": dead, "bounty": bounty, "drop": drop, "raid": raid, "name": name}));
+        self.fx.push(json!({"exit": id, "end": end, "room": a.room, "position": a.route[a.pos], "record": record, "total": total, "kind": kid, "rows": rows, "base": base, "mult": mult, "dead": dead, "bounty": bounty, "drop": drop, "raid": raid, "name": name}));
         self.note("walk", ev);
         if let Some(d) = drop {
             self.gain(Card { id: d, lv: 1 });
@@ -3896,6 +3900,12 @@ impl Game {
         let steps = (x1 - x0).abs().max((y1 - y0).abs());
         for s in 1..=steps {
             self.advs[i].route.push((x0 + dx * s, y0 + dy * s));
+        }
+        if self.watched_visitor == Some(self.advs[i].id) {
+            if let Some(&from) = self.advs[i].visited.last() {
+                self.fx
+                    .push(json!({"turn": self.advs[i].id, "from": from, "to": n}));
+            }
         }
         self.advs[i].visited.push(n);
         self.advs[i].pos += 1;
@@ -4089,18 +4099,30 @@ impl Game {
     }
 
     /// 主动快进。只推进正式时钟，保留停下的这一拍供界面播放。
-    fn advance_to_event(&mut self) -> Result<(), String> {
+    fn advance_to_event(&mut self) -> Result<Vec<Value>, String> {
         if self.phase == Phase::Night || self.over.is_some() || !self.offer.is_empty() {
             return Err("bad".into());
         }
         let phase = self.phase;
         let seen = self.seen.len();
         let best = self.best;
+        let mut watched = Vec::new();
         loop {
+            // 下一拍会替换普通动效，只留下所关注来客已经发生的转向或结算。
+            if let Some(id) = self.watched_visitor.map(u64::from) {
+                watched.extend(
+                    self.fx
+                        .iter()
+                        .filter(|f| {
+                            f["turn"].as_u64() == Some(id) || f["exit"].as_u64() == Some(id)
+                        })
+                        .cloned(),
+                );
+            }
             self.fx.clear();
             self.beat();
             if self.phase != phase || self.over.is_some() || !self.offer.is_empty() {
-                return Ok(());
+                return Ok(watched);
             }
             if let Some(row) = self.seen[seen..].iter().find(|id| {
                 self.fx
@@ -4108,10 +4130,10 @@ impl Game {
                     .any(|event| event["row"].as_str() == Some(id.as_str()))
             }) {
                 self.fx.push(json!({"discovery": row}));
-                return Ok(());
+                return Ok(watched);
             }
             if self.best > best {
-                return Ok(());
+                return Ok(watched);
             }
         }
     }
@@ -5960,6 +5982,8 @@ pub fn command(v: &Value) -> Value {
             let g = cell.as_mut().ok_or("no game")?;
             let compact = op == "step" && v["compact"] == true;
             let since_beat = compact.then_some(g.beats);
+            let mut watched = Vec::new();
+            g.watched_visitor = v["watch"].as_u64().and_then(|id| u32::try_from(id).ok());
             g.fx.clear();
             match op {
                 "new" | "load" | "view" => {}
@@ -5995,7 +6019,7 @@ pub fn command(v: &Value) -> Value {
                     g.dawn()?;
                     g.dawn_estimate = FORECAST.with(|fc| fc.borrow()["earned"].as_i64());
                 }
-                "next_event" => g.advance_to_event()?,
+                "next_event" => watched = g.advance_to_event()?,
                 "expand" => g.expand(u("room"))?,
                 "rank" => g.rank_up(u("pack"))?,
                 "reroll" => g.reroll()?,
@@ -6063,8 +6087,12 @@ pub fn command(v: &Value) -> Value {
                 }
                 x => return Err(format!("unknown op {x}")),
             }
+            g.watched_visitor = None;
             g.recover();
             let mut out = render_view(g, since_beat);
+            if !watched.is_empty() {
+                out["watched_fx"] = Value::Array(watched);
+            }
             // 夜里每个命令后重算明天；白天玩家动手（不是走拍、不是看）后从当时重算今天剩下的；入夜时换成明天的。
             let fc = FORECAST.with(|f| {
                 let mut f = f.borrow_mut();
