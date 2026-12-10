@@ -117,8 +117,9 @@ function camFocus() {
 }
 // 楼层像一摞竖着排的平面：地表在最上，往下一层层排。layerPos 是镜头正对的位置，
 // 可以是小数（拖动和吸附时）；停稳时等于当前层的下标，只有这时才画可点的前景层。
-let layerPos = null, layerVel = 0, layerTarget = null, layerDragging = false, layerFix = null, layerT = 0, layerP0 = 0;
+let layerPos = null, layerVel = 0, layerTarget = null, layerDragging = false, layerFix = null, layerT = 0, layerP0 = 0, layerSettledAt = -1e9;
 window.__layerAnim = () => layerMoving() ? {pos:layerPos, target:layerTarget, drag:layerDragging} : null;
+const layerChromeAlpha = now => RM ? 1 : Math.min(1, Math.max(.18, (now - layerSettledAt) / 140));
 const LAYER_PX = 200;      // 拖多少像素走一层
 const LAYER_DAMP_PX = 36;  // 起步这一段只跟四成，防止面内拖动被当成切层
 const layerIndex = l => mapLayers.indexOf(l);
@@ -142,7 +143,7 @@ function setMapLayer(next, opt) {
   Z=Zt=layerZoom.get(next) || layerZ0;
   cs=Math.max(4,Math.round(fit.base*Z*dpr))/dpr;
   zkeys();
-  if (RM) { layerPos = null; layerTarget = null; layerDragging = false; }
+  if (RM) { layerPos = null; layerTarget = null; layerDragging = false; layerSettledAt = -1e9; }
   else {
     if (layerPos === null || (!opt?.keep && !layerMoving())) { layerPos = fromIdx; layerVel = 0; }
     layerTarget = layerIndex(next); layerT = 0;
@@ -185,14 +186,14 @@ function layerDragCancel() {
   if (!layerDragging) return;
   layerDragging = false; layerTarget = layerIndex(mapLayer); layerVel = 0; layerT = 0; layerFix = null;
 }
-// 弹簧：略欠阻尼，吸到位时轻轻回弹一下。
+// 弹簧：略欠阻尼，吸到位时轻轻回弹并柔顺淡入前景标注。
 function stepLayer(now) {
   if (layerTarget === null || layerDragging) return;
   const dt = layerT ? Math.min(32, now - layerT) : 16; layerT = now;
-  const k = 2.6e-4, c = 2 * .62 * Math.sqrt(k);
+  const k = 3.0e-4, c = 2 * .74 * Math.sqrt(k);
   layerVel += (k * (layerTarget - layerPos) - c * layerVel) * dt;
   layerPos += layerVel * dt;
-  if (Math.abs(layerTarget - layerPos) < .002 && Math.abs(layerVel) < 2e-4) { layerPos = layerTarget; layerTarget = null; layerFix = null; }
+  if (Math.abs(layerTarget - layerPos) < .003 && Math.abs(layerVel) < 2.5e-4) { layerPos = layerTarget; layerTarget = null; layerFix = null; layerSettledAt = now; }
 }
 function actorAtEvent(e) {
   const rect = cv.getBoundingClientRect(), x = e.clientX-rect.left, y = e.clientY-rect.top;

@@ -62,24 +62,44 @@ function isoPlate(text,x,y,ink,bg,px=10) {
   ctx.textAlign="center";ctx.textBaseline="alphabetic";ctx.fillStyle=ink;
   ctx.fillText(text,Math.round(x),Math.round(y+(px*.35)*dpr));
 }
-// 头顶的收成数：反应飞进来才涨，涨一下放大、发亮（设计者 12-10）。
+// 头顶的收成数：反应飞进来才涨，涨一下放大、发亮，倍率跃迁时炸出 ×N 徽章。
 const tally={}, advHead={};
+let tallySparks=[], linkArcs=[], settleBursts=[];
 function isoTally(a,now) {
-  const want=a.base*a.mult, t=tally[a.id]||(tally[a.id]={v:want,at:-1e9});
-  if(!reactionMarks.some(m=>m.id===a.id&&!m.muted&&!m.absorbed)&&t.v!==want) t.v=want;
+  const want=a.base*a.mult, t=tally[a.id]||(tally[a.id]={v:want,mult:a.mult,at:-1e9,multAt:-1e9});
+  if(!reactionMarks.some(m=>m.id===a.id&&!m.muted&&!m.absorbed)&&t.v!==want) {
+    t.v=want;
+    if(a.mult>t.mult){t.mult=a.mult;t.multAt=now;}
+  }
   return t;
+}
+function spawnTallySparks(x,y,color,n=5,now=performance.now()) {
+  if(RM)return;
+  for(let i=0;i<n;i++){
+    const ang=Math.PI*2*(i/n)+Math.random()*.5, spd=.9+Math.random()*1.4;
+    tallySparks.push({x,y,vx:Math.cos(ang)*spd,vy:Math.sin(ang)*spd-.6,c:color,t:now,ttl:280+Math.random()*120});
+  }
 }
 function tallyInk(v){return v<20?"#e0b456":v<200?"#ffc27a":v<2000?"#ff8a45":"#fff6e0";}
 function isoTallyDraw(t,x,y,now) {
-  const age=now-t.at, bump=RM?0:Math.max(0,1-age/280), fs=Math.min(26,12+4.5*Math.log10(t.v+1));
-  const px=fs*(1+.55*bump*bump)*dpr, ink=tallyInk(t.v);
+  const age=now-t.at, bump=RM?0:Math.max(0,1-age/280), fs=Math.min(27,13+4.8*Math.log10(t.v+1));
+  const px=fs*(1+.58*bump*bump)*dpr, ink=tallyInk(t.v);
   ctx.save();
   ctx.font=`900 ${Math.round(px)}px "Noto Sans SC",sans-serif`;ctx.textAlign="center";ctx.lineJoin="round";
   const s=nf(t.v), yy=Math.round(y);
-  if(t.v>=200||bump>0){ctx.shadowColor=t.v>=2000?"#ff5a2e":ink;ctx.shadowBlur=(t.v>=2000?10:t.v>=200?6:0)*dpr+bump*14*dpr;}
+  if(t.v>=200||bump>0){ctx.shadowColor=t.v>=2000?"#ff5a2e":ink;ctx.shadowBlur=(t.v>=2000?12:t.v>=200?6:0)*dpr+bump*16*dpr;}
   ctx.lineWidth=(t.v>=2000?5:4)*dpr;ctx.strokeStyle=t.v>=2000?"#b8361f":"#120d0c";ctx.strokeText(s,x,yy);
   ctx.shadowBlur=0;ctx.fillStyle=ink;ctx.fillText(s,x,yy);
-  if(bump>0){ctx.globalAlpha=bump*.8;ctx.fillStyle="#fff";ctx.fillText(s,x,yy);}
+  if(bump>0){ctx.globalAlpha=bump*.85;ctx.fillStyle="#fff";ctx.fillText(s,x,yy);}
+  const mAge=now-(t.multAt||-1e9);
+  if(t.mult>1 && mAge>=0 && mAge<650) {
+    const mp=mAge/650, msc=RM?1:(mp<.2 ? 1.45-mp*2.25 : 1), lift=mp*14*dpr;
+    ctx.globalAlpha=mp<.65 ? 1 : (1-mp)/.35;
+    ctx.font=`900 ${Math.round(12*msc*dpr)}px "Noto Sans SC",sans-serif`;
+    const ms="×"+nf(t.mult), mx=x+ctx.measureText(s).width*.5+12*dpr, my=yy-px*.42-lift;
+    ctx.lineWidth=3*dpr;ctx.strokeStyle="#2a1208";ctx.strokeText(ms,mx,my);
+    ctx.fillStyle="#ffe58f";ctx.fillText(ms,mx,my);
+  }
   ctx.restore();
   return px;
 }
@@ -473,8 +493,75 @@ function isoSoil(S) {
   }
   ctx.restore();
 }
+function drawLinkArcs(now,S) {
+  linkArcs=linkArcs.filter(a=>now-a.t<720);
+  if(!linkArcs.length)return;
+  ctx.save();
+  for(const a of linkArcs){
+    const r=V.rooms[a.room]; if(!r||!r.usable)continue;
+    const f=(now-a.t)/720, p0=isoPoint(a.ax,a.ay,S), p1=isoPoint(a.bx,a.by,S);
+    const mx=(p0[0]+p1[0])/2, my=(p0[1]+p1[1])/2-S*.55;
+    ctx.globalAlpha=f<.25 ? f/.25 : 1-(f-.25)/.75;
+    ctx.strokeStyle=a.c||"#ffd97a"; ctx.lineWidth=2.5*dpr;
+    ctx.beginPath(); ctx.moveTo(p0[0],p0[1]); ctx.quadraticCurveTo(mx,my,p1[0],p1[1]); ctx.stroke();
+    const t=Math.min(1,f*1.8), it=1-t;
+    const gx=it*it*p0[0]+2*it*t*mx+t*t*p1[0], gy=it*it*p0[1]+2*it*t*my+t*t*p1[1];
+    ctx.fillStyle="#fff6d0"; ctx.fillRect(Math.round(gx-2.5*dpr),Math.round(gy-2.5*dpr),5*dpr,5*dpr);
+  }
+  ctx.restore();
+}
+function drawTallySparks(now) {
+  tallySparks=tallySparks.filter(s=>now-s.t<s.ttl);
+  if(!tallySparks.length)return;
+  ctx.save();
+  for(const s of tallySparks){
+    const dt=(now-s.t)/16, f=(now-s.t)/s.ttl;
+    const x=s.x+s.vx*dt*dpr*2.2, y=s.y+(s.vy*dt+.06*dt*dt)*dpr*2.2;
+    const u=Math.max(dpr,(1-f)*3.2*dpr);
+    ctx.globalAlpha=1-f; ctx.fillStyle=s.c||"#ffe49c";
+    ctx.fillRect(Math.round(x-u/2),Math.round(y-u/2),Math.ceil(u),Math.ceil(u));
+  }
+  ctx.restore();
+}
+function drawSettleBursts(now,S) {
+  settleBursts=settleBursts.filter(b=>now-b.t<1250);
+  if(!settleBursts.length)return;
+  ctx.save();
+  for(const b of settleBursts){
+    const age=now-b.t, f=age/1250;
+    const [u,v]=isoPoint(b.x,b.y,S);
+    const big=b.total>=Math.max(20,(V.best||0)*.5)||b.endX>1||b.record;
+    const ink=tallyInk(b.total);
+    if(!RM && age<340) {
+      const rp=age/340, rad=S*(.35+rp*(big ? 1.25 : .8));
+      ctx.globalAlpha=(1-rp)*(big ? .8 : .45);
+      isoDiamond(ctx,u,v,rad,null,b.record?"#fff1b8":ink,(big?2.5:1.5)*dpr);
+    }
+    const pop=RM ? 1 : age<130 ? 1.7-.7*(1-Math.pow(1-age/130,3)) : 1;
+    const rise=RM ? 0 : Math.pow(f,.65)*S*1.15;
+    const fs=Math.min(34,(big ? 16 : 13)+5.2*Math.log10(b.total+1));
+    const yy=v-S*.95-rise;
+    ctx.globalAlpha=age<820 ? 1 : Math.max(0,1-(age-820)/430);
+    ctx.textAlign="center"; ctx.lineJoin="round";
+    ctx.font=`900 ${Math.round(fs*pop*dpr)}px "Noto Sans SC",sans-serif`;
+    const main="+"+nf(b.total);
+    if(big){ctx.shadowColor=b.total>=200?"#ff6835":ink;ctx.shadowBlur=12*dpr;}
+    ctx.lineWidth=(big?5:4)*dpr; ctx.strokeStyle=b.total>=2000?"#b8361f":"#120d0c";
+    ctx.strokeText(main,u,yy);
+    ctx.shadowBlur=0; ctx.fillStyle=ink; ctx.fillText(main,u,yy);
+    if(age<150 && !RM){ctx.globalAlpha*=(1-age/150)*.75;ctx.fillStyle="#fff";ctx.fillText(main,u,yy);}
+    const tag=b.record ? ui("settle_record")
+      : (b.endX>1 || b.mult>1) ? (b.endX>1 ? ui("settle_formula",{base:nf(b.base),mult:nf(b.mult),end:nf(b.endX)}) : nf(b.base)+"×"+nf(b.mult)) : "";
+    if(tag) {
+      ctx.globalAlpha=age<760 ? .95 : Math.max(0,1-(age-760)/380);
+      isoPlate(tag,u,yy-fs*pop*dpr*.92-6*dpr,b.record?"#fff4c2":"#f4dfac",b.record?"#7a311e":"#241b1a",10);
+    }
+  }
+  ctx.restore();
+}
 function drawIsoDungeon(now,S,k,passive=false) {
   const T=2*S, rooms=[], unopened=[], layer=[], feet=new Map(), doors=new Set();
+  const chromeAlpha=passive ? 1 : layerChromeAlpha(now);
   isoViewTransform=ctx.getTransform();
   ctx.save();ctx.imageSmoothingEnabled=false;
   isoSoil(S);
@@ -483,7 +570,7 @@ function drawIsoDungeon(now,S,k,passive=false) {
     const p=isoRoomPoint(r,S);if(!isoVisible(p,T))continue;
     (r.usable?rooms:unopened).push({r,i,p});
   }
-  if(!passive) for(const {r,i} of unopened)isoDigLot(r,i,S);
+  if(!passive) { ctx.save(); ctx.globalAlpha*=chromeAlpha; for(const {r,i} of unopened)isoDigLot(r,i,S); ctx.restore(); }
   const pass=selCard()?.kind==="pass";
   for(const [a,b] of V.adj) {
     const [x,y]=wayTile(a,b), p=isoPoint(x+.5,y+.5,S);
@@ -502,6 +589,7 @@ function drawIsoDungeon(now,S,k,passive=false) {
   const [ex,ey]=isoEntrance();doors.add(Math.floor(ex)+","+Math.floor(ey));
   rooms.sort((a,b)=>a.p[1]-b.p[1]);
   const sel=selCard(), held=drag?.moved ? hoverRoom : fullRoom;
+  const swapMode=sel?.kind==="furn" || fullSource || drag?.src?.kind==="map";
   const bossSrc=hoverRoom!=null&&V.rooms[hoverRoom]?.boss?hoverRoom:selRoom;
   const range=V.rooms[bossSrc]?.boss?.range||[];
   for(const {r,i,p:[x,y]} of rooms) {
@@ -509,15 +597,17 @@ function drawIsoDungeon(now,S,k,passive=false) {
     const img=isoRoomPicture(isoRoomMaterial[r.rtype?.id]||"flag",west,north,i%3);
     ctx.drawImage(img,Math.round(x-100*T/64),Math.round(y-80*T/64),Math.round(img.width*T/64),Math.round(img.height*T/64));
     let color=null,fill=null;
+    const isFull=r.furn.length>=r.slots;
     if(r.on.some(o=>o.tag==="fire"))fill="#e07f392f";
     else if(r.on.some(o=>o.tag==="death"))fill="#a589cc2f";
-    if(sel && !prevw?.[i]?.ok && sel.kind!=="foe" && sel.kind!=="pass")fill="#1a172066";
+    if(sel && !prevw?.[i]?.ok && sel.kind!=="foe" && sel.kind!=="pass" && !(sel.kind==="furn" && isFull))fill="#1a172066";
     if(flashes[i]!=null && now-flashes[i]<500)color=flashC[i]||"#ffdc78";
     if(prevw?.[i]?.ok)color="#d9ba77";
+    else if(sel?.kind==="furn" && isFull)color="#a98a54";
     if(range.includes(i))color="#b993b0";
     if(i===activeRaidTarget || i===bossMove)color="#e88865";
     if(i===selRoom || i===coachRoom || prevw?.[i]?.ok && prevw[i].rows.length)color="#e7bc6d";
-    if(i===hoverRoom || i===peekRoom)color="#f4e3bd";
+    if(i===hoverRoom || i===peekRoom || i===fullRoom)color="#f4e3bd";
     if(!passive && (color||fill))isoRoomRing(r,S,color,fill);
     for(let q=0;q<r.slots;q++){
       const [fx,fy]=slotPos(q,r.slots),foot=isoPoint(r.x+fx,r.y+fy,S);
@@ -526,8 +616,11 @@ function drawIsoDungeon(now,S,k,passive=false) {
         continue;
       }
       const f=r.furn[q];
-      if(!passive && held===i && r.furn.length>=r.slots && (selKey||fullSource||drag))
-        isoDiamond(ctx,...foot,T*.38,null,"#ffd36a",2*dpr);
+      const targetSlot=hoverRoom===i && hoverSlot===q && swapMode;
+      if(!passive && (targetSlot || ((held===i || (sel?.kind==="furn" && hoverRoom===i)) && isFull && swapMode))) {
+        const pulse=RM ? 1 : .92+.08*Math.sin(now/120);
+        isoDiamond(ctx,...foot,T*(targetSlot ? .44 : .37)*pulse,targetSlot?"#ffd36a2c":null,targetSlot?"#fff2b2":"#ffd36a",(targetSlot?2.5:1.8)*dpr);
+      }
       layer.push({y:foot[1],draw:()=>isoFurn(r,i,f,q,foot,T,now,passive)});
     }
     if(r.boss){
@@ -563,8 +656,10 @@ function drawIsoDungeon(now,S,k,passive=false) {
     if(r.stock>0){const [u,v]=isoPoint(r.x+2.6,r.y+1.15,S);for(let j=0;j<Math.min(6,r.stock);j++){ctx.fillStyle="#dfbb69";ctx.fillRect(u+j*2*dpr,v-dpr,1.5*dpr,3*dpr);}}
     const label=ui("room_tag",{n:r.no})+(r.rtype?" · "+CN(r.rtype.id)+(r.rtype.lv>1?" "+r.rtype.lv:""):"");
     if(T>=33*dpr || i===selRoom || i===hoverRoom) {
+      ctx.save(); ctx.globalAlpha*=chromeAlpha;
       const [lx,ly]=isoPoint(r.x+.29,r.y+.38,S);
       isoPlate(label,lx,ly-.78*T,"#e5d2b1","#302924",10);
+      ctx.restore();
     }
     if(i===V.lord){
       const [u,v]=isoPoint(r.x+.2,r.y+1.15,S);isoCrown(u,v-.55*T,.43*T);
@@ -572,7 +667,7 @@ function drawIsoDungeon(now,S,k,passive=false) {
     }
   }
   isoStairs(S,passive);
-  if(!passive) {isoRoutes(S,now);isoLandingMarks(now,S); }
+  if(!passive) {isoRoutes(S,now);isoLandingMarks(now,S);drawLinkArcs(now,S); }
   for(const a of V.advs){
     const [oldX,oldY]=prev[a.id]||[a.x,a.y],gx=oldX+(a.x-oldX)*k+.5,gy=oldY+(a.y-oldY)*k+.5;
     if(isSurfaceStep(gy-.5))continue;
@@ -585,9 +680,13 @@ function drawIsoDungeon(now,S,k,passive=false) {
   for(const item of layer)item.draw();
   if(!passive) {
     isoBattle(now,S,feet,true);
+    drawTallySparks(now);
+    drawSettleBursts(now,S);
     isoRouteStops(S);
+    ctx.save(); ctx.globalAlpha*=chromeAlpha;
     isoNightReadouts(now,S,rooms);
     if(placementHighlight)isoPlacementMark(placementHighlight,S,now);
+    ctx.restore();
   }
   ctx.restore();
 }

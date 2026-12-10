@@ -615,8 +615,24 @@ body.panning, body.panning #cv { cursor:grabbing; }
 .sorter button[aria-pressed=true] { color:var(--gold); border-color:var(--gold); }
 #sheet .cancel-card { flex:none; margin-left:auto; }
 #sheet:has(.full-slot) { max-height:min(42vh,65%); }
+#ghost { z-index:60; }
+#ghost .ghost-tip { position:absolute; left:50%; top:calc(100% + 4px); transform:translateX(-50%); white-space:nowrap; padding:2px 8px; font-size:12px; font-weight:700; background:#14100df2; border:1px solid var(--gold); color:#ffe9b0; box-shadow:2px 2px 0 #000; }
+#ghost.over .ghost-tip { top:calc(100% + 8px); padding:5px 14px; font-size:22px; border-width:2px; box-shadow:4px 4px 0 #000; }
+#ghost .ghost-tip:empty { display:none; }
+#ghost.reclaim .ghost-tip { border-color:#8fd07a; color:#d8ffcb; }
+#ghost.reclaim .card { filter:brightness(1.08); box-shadow:0 0 0 2px #8fd07a, 4px 6px 0 #0008; }
+.fly-card { position:fixed; z-index:65; pointer-events:none; display:flex; align-items:center; gap:4px; padding:4px 8px; background:#231d19f2; border:2px solid var(--gold); color:#fff1cc; font-size:12px; font-weight:700; box-shadow:3px 4px 0 #000a; will-change:transform,opacity; transition:transform .34s cubic-bezier(.22,.85,.35,1), opacity .34s ease-out; }
+.card.just-back { animation:card-back .48s cubic-bezier(.2,1.5,.4,1); }
+@keyframes card-back { 0% { transform:scale(.76) translateY(-10px); box-shadow:0 0 0 2px #8fd07a; } 55% { transform:scale(1.06) translateY(-4px); box-shadow:0 0 12px #ffd36a; } 100% { transform:none; } }
+#hud .pill.res.pulse { animation:res-pulse .24s ease-out; }
+@keyframes res-pulse { 0% { transform:scale(1); } 45% { transform:scale(1.08); filter:brightness(1.28); } 100% { transform:scale(1); } }
 @media (max-width:820px) and (orientation:portrait) {
-  #work.room-hand #sheet { max-height:min(50%,max(84px,calc(100% - 178px))); }
+  #work.room-hand #wbody { flex:0 0 auto; overflow:hidden; }
+  #work.room-hand #wbody .section:first-child, #work.room-hand #deckh { display:none; }
+  #work.room-hand #hand { flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden; padding:6px 6px 4px; scrollbar-width:none; }
+  #work.room-hand #hand > * { flex:none; }
+  #work.room-hand #hand .card { zoom:.8; }
+  #work.room-hand #sheet { flex:1 1 auto; max-height:none; min-height:0; overflow:auto; }
 }
 
 #sheet .full-slot { display:flex; flex-wrap:wrap; align-items:center; gap:4px; border-left:3px solid var(--gold); padding:3px 5px; background:#34291e; margin-top:4px; }
@@ -647,8 +663,8 @@ body.panning, body.panning #cv { cursor:grabbing; }
   #app { grid-template-rows:minmax(0,1fr) !important; }
   #stage { padding-bottom:var(--peek,180px); }
   #work { position:fixed; left:0; right:0; bottom:0; z-index:40; height:var(--dh,auto); max-height:calc(100% - 46px); border-top:2px solid var(--line); box-shadow:0 -6px 18px #000b; }
-  #work.anim { transition:height .24s cubic-bezier(.2,.8,.3,1.08); }
-  #grab { display:flex; flex:none; height:20px; align-items:center; justify-content:center; touch-action:none; cursor:grab; background:var(--deep); }
+  #work.anim { transition:height .22s cubic-bezier(.2,.85,.3,1.04); }
+  #grab { display:flex; flex:none; height:22px; align-items:center; justify-content:center; touch-action:none; cursor:grab; background:var(--deep); }
   #grab::before { content:""; width:46px; height:5px; background:#7a6650; box-shadow:0 2px 0 #000; }
   #work > #wavebar { padding:0 6px 4px; background:var(--deep); }
   #work > #wavebar #wave { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px; padding:2px 8px; }
@@ -657,12 +673,14 @@ body.panning, body.panning #cv { cursor:grabbing; }
   #work[data-dr="peek"] #wbody > .wtab[data-w="fc"] { display:none; }
   #work[data-dr="peek"] #wbody > .wtab[data-w="deck"] { display:block; }
   #work[data-dr="peek"] #wbody { overflow:hidden; flex:none; }
-  #work[data-dr="peek"] #hand { flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden; padding:12px 6px 4px; scrollbar-width:none; }
+  #work[data-dr="peek"] #hand { flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden; padding:10px 6px 4px; scrollbar-width:none; }
   #work[data-dr="peek"] #hand > * { flex:none; }
-  #work[data-dr="peek"] #sheet, #work[data-dr="peek"] #msheet { display:none; }
+  #work[data-dr="peek"]:not(.has-full) #sheet, #work[data-dr="peek"] #msheet { display:none; }
+  #work[data-dr="peek"].has-full #sheet { max-height:36vh; overflow:auto; }
   #work[data-dr="peek"] #hand .card { zoom:.8; }
   #work[data-dr="peek"].day #wbody { display:none; }
   #work > #coach { position:absolute; bottom:100%; left:6px; right:6px; margin:0 0 6px; z-index:2; }
+  #work[data-dr="full"] > #coach, #work.has-full > #coach { display:none; }
 }
 </style>
 </head>
@@ -920,7 +938,51 @@ motionPreference.addEventListener("change", event => { RM = event.matches; });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const nf = n => Math.round(n).toLocaleString("en-US");
 
-function toast(s) { toast.until = performance.now() + 2600; nextOverlayRead = 0; const t = $("toast"); t.textContent = s; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 2400); }
+function toast(s) { toast.until = performance.now() + 2600; nextOverlayRead = 0; const t = $("toast"); t.textContent = s; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => { t.style.opacity = 0; toast.until = 0; nextOverlayRead = 0; }, 2400); }
+function clearToast() { clearTimeout(toast.h); toast.until = 0; nextOverlayRead = 0; const t = $("toast"); if (t) t.style.opacity = 0; }
+function clearRoomCalls(room) { calls = calls.filter(q => q.r !== room); }
+function pulseMagicPill() {
+  if (RM) return;
+  const pill = $("magic")?.closest(".pill"); if (!pill) return;
+  pill.classList.remove("pulse"); void pill.offsetWidth; pill.classList.add("pulse");
+}
+function flyCardToHand(cardId, fromXY, targetKey) {
+  if (RM || !fromXY) return;
+  const handEl = $("hand"); if (!handEl) return;
+  const target = (targetKey && handEl.querySelector(`[data-k="${targetKey}"]`)) || handEl.querySelector(".card") || handEl;
+  const to = target.getBoundingClientRect();
+  const tx = to.left + Math.min(to.width / 2, 46), ty = to.top + Math.min(to.height / 2, 46);
+  const el = document.createElement("div");
+  el.className = "fly-card";
+  el.innerHTML = `${iconArt(cardId)}<span>${CN(cardId)}</span>`;
+  el.style.left = "0px"; el.style.top = "0px";
+  el.style.transform = `translate(${Math.round(fromXY[0] - 32)}px,${Math.round(fromXY[1] - 18)}px) scale(1.06)`;
+  document.body.appendChild(el);
+  el.offsetHeight;
+  el.style.transform = `translate(${Math.round(tx - 32)}px,${Math.round(ty - 18)}px) scale(.72)`;
+  el.style.opacity = ".15";
+  setTimeout(() => el.remove(), 360);
+}
+function triggerSynergyArcs(o, prior, after) {
+  const room = o.op === "move" ? o.to : o.room;
+  if (room == null || !V.rooms[room]?.usable || !prior?.night || !after?.night) return;
+  const beforeRows = fcRooms(prior)[room] || {}, afterRows = fcRooms(after)[room] || {};
+  const added = Object.keys(afterRows).filter(k => !beforeRows[k] && k !== "let_down" && k !== "tell");
+  if (!added.length) return;
+  const r = V.rooms[room], now = performance.now();
+  const landed = landings.findLast(m => m.room === room);
+  const ax = landed ? landed.x : r.x + 1.5, ay = landed ? landed.y : r.y + 1.5;
+  r.furn.forEach((f, s) => {
+    const [fx, fy] = slotPos(s, r.slots);
+    const bx = r.x + fx, by = r.y + fy;
+    if (Math.hypot(bx - ax, by - ay) < .2) return;
+    linkArcs.push({ room, ax, ay, bx, by, c: ROWC(added[0]) || "#ffd97a", t: now });
+  });
+  callout(room, ui("new_link", { row: RULE(added[0]) }), ROWC(added[0]) || "#ffd36a");
+  flashes[room] = now; flashC[room] = ROWC(added[0]) || "#ffd36a";
+  if (!RM) jig(.7);
+  soundCue("note", 3);
+}
 function news(k, s, ms) { const n = $("news"); n.innerHTML = `<span class="k">${k}</span>${s}`; n.classList.add("hot"); clearTimeout(news.h); news.h = setTimeout(() => n.classList.remove("hot"), ms || 4000); }
 const AT = b => { const t = Math.round(b * BEAT_MS / 1000); return ui("at", { m: Math.floor(t / 60), s: String(t % 60).padStart(2, "0") }); };
 const ruleText = (id, r) => fmt((L.rule[id] || ["", ""])[1], { secs: Math.round((r ? r.dur : 0) * BEAT_MS / 1000), x: r ? r.x : 2 });
@@ -1014,8 +1076,12 @@ function act(o) {
   const prior = V && V.forecast, priorLord = V && V.lord, oldRooms = V && V.rooms;
   if (o.op === "play" || o.op === "replace_furn" || o.op === "move" || o.op === "lay") recordLanding(o, V, r.r);
   V = r.r;
-  if (o.op === "new" || o.op === "load") resetMapView();
-  if (o.op === "dawn") { rumorPopClose(); peekOff(); if (mapLayer === "dungeon") selFac=null; }
+  if (o.op === "new" || o.op === "load") { clearToast(); resetMapView(); }
+  if (o.op === "dawn") { clearToast(); rumorPopClose(); peekOff(); if (mapLayer === "dungeon") selFac=null; }
+  if (o.op === "play" || o.op === "replace_furn" || o.op === "move") {
+    clearRoomCalls(o.op === "move" ? o.to : o.room);
+    triggerSynergyArcs(o, prior, V.forecast);
+  }
   if (COACH[coachI]?.k === "c_place2" && ["play", "replace_furn", "lay", "stack", "merge"].includes(o.op)) coachShown.usedCard = true;
   const result = $("layout-result"), after = V.forecast;
   result.textContent = "";
@@ -1389,22 +1455,36 @@ function draw(now) {
   dusts = dusts.filter(d => now - d.t < 700);
   if (underground) for (const d of dusts) { const f = (now - d.t) / 700; const [u,v] = isoPoint(d.x,d.y,S); ctx.globalAlpha = 1 - f; ctx.fillStyle = d.c; ctx.fillRect(u + d.dx*f*S, v + (d.dy*f + f*f*.8)*S, S * .14, S * .14); ctx.globalAlpha = 1; }
 
-  // 金点画在整屏的一层上，飞出地图也看得见，一路飞到魔力上。
-  coins = coins.filter(c => now - c.t < 900);
+  // 魔力结晶画在整屏顶层，一路飞进左上魔力匣并在到达瞬间点亮跳动。
+  let arrivedCoin = false;
+  coins = coins.filter(c => {
+    if (now - c.t < 760) return true;
+    arrivedCoin = true;
+    return false;
+  });
+  if (arrivedCoin) pulseMagicPill();
   const fx = $("fxc"), fc2 = fx.getContext("2d");
   if (coins.length || fx.dirty) {
     const W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr); if (fx.width !== W || fx.height !== H) { fx.width = W; fx.height = H; }
     fc2.clearRect(0, 0, W, H); fx.dirty = coins.length > 0;
     const hb = $("magic").getBoundingClientRect(), cb = cv.getBoundingClientRect();
     const tx = (hb.left + hb.width / 2) * dpr, ty = (hb.top + hb.height / 2) * dpr, ox = cb.left * dpr + Math.round(CX * dpr), oy = cb.top * dpr + Math.round(CY * dpr);
-    if (underground) for (const c of coins) { const f = Math.max(0, (now - c.t) / 900); if (f <= 0) continue; const e = f * f, [u0,v0] = isoPoint(c.x,c.y,S), sx = ox + u0, sy = oy + v0; const x = sx + (tx - sx) * e + c.dx * S * Math.sin(f * 3.14), y = sy + (ty - sy) * e - S * Math.sin(f * 3.14); const u = Math.max(dpr, Math.round(S / 24));
-      const half = (speed >= 16 ? 2 : 1 + Math.round(2 * Math.abs(Math.cos(f * Math.PI * 3)))) * u;
-      if (notes && x >= cb.left*dpr && x <= cb.right*dpr && y >= cb.top*dpr && y <= cb.bottom*dpr &&
-          notes.covers(x-ox,y-oy,Math.max(half+u,3*u)+2*dpr)) continue;
-      const xx = Math.round(x), yy = Math.round(y);
-      fc2.fillStyle = "#2e1d14"; fc2.fillRect(xx - half - u, yy - 2*u, 2*half + 2*u, 4*u); fc2.fillRect(xx - half, yy - 3*u, 2*half, 6*u);
-      fc2.fillStyle = "#a8742e"; fc2.fillRect(xx - half, yy - 2*u, 2*half, 4*u);
-      fc2.fillStyle = "#fbe8a0"; fc2.fillRect(xx - half, yy - 2*u, u, 2*u); fc2.fillRect(xx - half + u, yy - 2*u, half, u); }
+    if (underground) for (const c of coins) {
+      const f = Math.max(0, (now - c.t) / 760); if (f <= 0) continue;
+      const e = f * f * (1.2 - .2 * f), [u0, v0] = isoPoint(c.x, c.y, S), sx = ox + u0, sy = oy + v0;
+      const x = sx + (tx - sx) * e + c.dx * S * Math.sin(f * Math.PI), y = sy + (ty - sy) * e - S * .9 * Math.sin(f * Math.PI);
+      const r = Math.max(3 * dpr, Math.round(S / 11));
+      const p0 = Math.max(0, f - .09), e0 = p0 * p0 * (1.2 - .2 * p0);
+      const px = sx + (tx - sx) * e0 + c.dx * S * Math.sin(p0 * Math.PI), py = sy + (ty - sy) * e0 - S * .9 * Math.sin(p0 * Math.PI);
+      fc2.strokeStyle = "#ffd97a88"; fc2.lineWidth = Math.max(1.5 * dpr, r * .55);
+      fc2.beginPath(); fc2.moveTo(px, py); fc2.lineTo(x, y); fc2.stroke();
+      fc2.fillStyle = "#2b160d";
+      fc2.beginPath(); fc2.moveTo(x, y - r * 1.3); fc2.lineTo(x + r, y); fc2.lineTo(x, y + r * 1.3); fc2.lineTo(x - r, y); fc2.closePath(); fc2.fill();
+      fc2.fillStyle = c.hot ? "#ff9e52" : "#f2c35a";
+      fc2.beginPath(); fc2.moveTo(x, y - r * .95); fc2.lineTo(x + r * .72, y); fc2.lineTo(x, y + r * .95); fc2.lineTo(x - r * .72, y); fc2.closePath(); fc2.fill();
+      fc2.fillStyle = "#fff9dc";
+      fc2.fillRect(Math.round(x - r * .28), Math.round(y - r * .42), Math.max(dpr, Math.round(r * .36)), Math.max(dpr, Math.round(r * .48)));
+    }
   }
 }
 let FURN_ATTRS = {};
@@ -1619,7 +1699,7 @@ function stageReaction(f, roomOrder, now, exits, skipping) {
   const idx = roomOrder.get(f.room) || 0;
   roomOrder.set(f.room, idx + 1);
   const fast = skipping || speed >= 16;
-  const gap = fast ? 18 : 120;
+  const gap = fast ? 18 : 115;
   // 大步跳转/快进可一次交回许多拍，只保留当下的一小段演出，结算仍记录每一个真实事件。
   const at = now + (fast ? Math.min(idx * gap, 120) : idx * gap);
   const slot = Number.isInteger(f.slot) && room.furn[f.slot] ? f.slot : null;
@@ -1628,17 +1708,27 @@ function stageReaction(f, roomOrder, now, exits, skipping) {
   const actor = V.advs.find(a => a.id === id), pos = f.position || (actor ? [actor.x, actor.y] : exits.get(id)?.position);
   const score = baseGain > 0 ? "+" + nf(baseGain) + " ×" + nf(mult) : mult > 1 ? "×" + nf(mult) : "";
   reactionMarks.push({ room: f.room, id, at, count, tier, muted, lane: idx % 4, slot, card, trail: reactionTrail(f), rule: f.row,
-    score, after: (f.base || 0) * (f.mult || 1), absorb: fast ? 170 : 470,
+    score, mult, after: (f.base || 0) * (f.mult || 1), absorb: fast ? 170 : 440,
     sx: room.x + fx, sy: room.y + fy, tx: pos ? pos[0] + .5 : null,
     ty: pos ? pos[1] + .5 : null,
-    ttl: muted ? (fast ? 180 : 460) : (fast ? 270 : 760), started: false });
+    ttl: muted ? (fast ? 180 : 440) : (fast ? 270 : 720), started: false });
   if (!muted && !fast && !RM) focusUntil = Math.max(focusUntil, at + (tier > 0 ? 150 : 90));
 }
 function activateReactions(now) {
   reactionMarks = reactionMarks.filter(m => now < m.at + m.ttl);
   for (const m of reactionMarks) {
-    // 飞到头顶的那一刻，数字才涨。
-    if (!m.absorbed && now >= m.at + m.absorb) { m.absorbed = true; if (!m.muted) { const t = tally[m.id] || (tally[m.id] = { v: 0, at: 0 }); t.v = Math.max(t.v, m.after); t.at = now; } }
+    // 飞到头顶的那一刻，数字才涨并迸发火花；倍率提升时触发 ×N 脉冲。
+    if (!m.absorbed && now >= m.at + m.absorb) {
+      m.absorbed = true;
+      if (!m.muted) {
+        const t = tally[m.id] || (tally[m.id] = { v: 0, mult: 1, at: 0, multAt: -1e9 });
+        t.v = Math.max(t.v, m.after);
+        t.at = now;
+        if (m.mult > (t.mult || 1)) { t.mult = m.mult; t.multAt = now; }
+        const head = advHead[m.id];
+        if (head) spawnTallySparks(head[0], head[1], chainColors[m.tier] || "#ffe49c", 4 + m.tier * 2, now);
+      }
+    }
     if (m.started || now < m.at) continue;
     m.started = true;
     if (m.muted) continue;
@@ -1669,6 +1759,7 @@ function resetReactions() {
   reactionMarks = []; finalMarks = []; focusUntil = 0; activeRaidTarget = null;
   graveActors.clear();
   landings = []; coins = []; dusts = []; hits = {}; jolts = {};
+  tallySparks = []; linkArcs = []; settleBursts = [];
   for (const id of Object.keys(chainStep)) delete chainStep[id];
   for (const id of Object.keys(tally)) delete tally[id];
 }
@@ -1705,6 +1796,7 @@ function combatLabelLayout(now, S, k) {
     const a=V.rooms[placementHighlight.fromRoom], b=V.rooms[placementHighlight.room];
     if (a && b) avoidRoute(a.x+1.5,a.y+1.5,b.x+1.5,b.y+1.5);
   }
+  function reserve(rect) { if (rect) boxes.push(rect); }
   // Try short vertical shifts first, then the near side of the same room before moving farther away.
   function place(cx, intended, w, h) {
     if (cx < left - S || cx > left + cv.width + S || intended < top - 2*S || intended > top + cv.height + S) return null;
@@ -1727,10 +1819,11 @@ function combatLabelLayout(now, S, k) {
   function covers(x,y,r) {
     return boxes.some(b => x+r > b.x && x-r < b.x+b.w && y+r > b.y && y-r < b.y+b.h);
   }
-  return {place,covers};
+  return {place,covers,reserve};
 }
 function drawReactions(now, S, visibleRoom, notes) {
   if ((!reactionMarks.length && !finalMarks.length) || (NIGHT() && fcHover)) return;
+  ctx.save();
   const stamps = new Map();
   for (const m of finalMarks) if (m.started) stamps.set(m.x + ":" + m.y, m);
   const stampFont = "900 " + Math.round(17 * dpr) + "px sans-serif";
@@ -1748,13 +1841,18 @@ function drawReactions(now, S, visibleRoom, notes) {
     ctx.fillStyle = "#fbe8a0"; ctx.fillRect(x + 4*dpr, y + 5*dpr, 2*dpr, 2*dpr);
     ctx.fillStyle = "#f6ecd4"; ctx.textAlign = "center"; ctx.fillText(m.text, x + w/2, y + 17*dpr);
   }
-  // 反应先在家具上冒出来，停一下，再飞进冒险者头顶的数字里（设计者 12-10）。
+  // 先把还在停读区的旧气泡占位登记进本帧碰撞盒，新气泡自然错位不重叠。
+  for (const m of reactionMarks) {
+    if (!m.started || m.absorbed || !m.home) continue;
+    if (now - m.at <= m.absorb * .56) notes.reserve(m.home);
+  }
+  // 反应先在家具上弹性冒出、微微上浮停读，再沿弧线加速吸进冒险者身后的数字里。
   for (const m of reactionMarks) {
     if (!m.started || m.absorbed) continue;
     const r = V.rooms[m.room];
     if (!r || !visibleRoom(r)) continue;
     if (m.slot !== null && r.furn[m.slot]?.id !== m.card) continue;
-    const age = now - m.at, hold = m.absorb * .62;
+    const age = now - m.at, hold = m.absorb * .56;
     const font = (m.muted ? 9 : 10 + m.tier) * dpr;
     ctx.font = (m.muted ? "600 " : "bold ") + Math.round(font) + "px sans-serif";
     const streak = !m.muted && [3, 6, 10].includes(m.count) ? ui("combo_count", { n: m.count }) + " " : "";
@@ -1762,14 +1860,23 @@ function drawReactions(now, S, visibleRoom, notes) {
     const w = ctx.measureText(text).width + 8 * dpr, h = font + (m.muted ? 4 : 6) * dpr;
     if (!m.home) {
       const [u, v] = isoPoint(m.sx, m.sy, S);
-      m.home = notes.place(u, v - S * .9 - h, w, h) || { x: u - w / 2, y: v - S * .9 - h };
+      m.home = notes.place(u, v - S * .9 - h, w, h) || { x: u - w / 2, y: v - S * .9 - h, w, h };
     }
-    let x = m.home.x, y = m.home.y, sc = RM ? 1 : age < 90 ? .6 + .4 * Math.sin(Math.PI / 2 * age / 90) * 1.08 : 1, al = 1;
+    const hoverLift = RM ? 0 : Math.min(1, age / Math.max(1, hold)) * 4 * dpr;
+    let x = m.home.x, y = m.home.y - hoverLift;
+    let sc = RM ? 1 : age < 90 ? .55 + .57 * Math.sin(Math.PI / 2 * age / 90) : age < 150 ? 1.12 - .12 * (age - 90) / 60 : 1, al = 1;
     const head = advHead[m.id] || (m.tx !== null ? (([u, v]) => [u, v - 1.4 * S])(isoPoint(m.tx, m.ty, S)) : null);
     if (age > hold) {
-      const p = Math.min(1, (age - hold) / (m.absorb - hold)), e = p * p;
+      const p = Math.min(1, (age - hold) / (m.absorb - hold)), e = p * p * (1.3 - .3 * p);
       if (m.muted || !head) al = 1 - p;
-      else { x += (head[0] - w / 2 - x) * e; y += (head[1] - h / 2 - y) * e - Math.sin(Math.PI * p) * .5 * S; sc = 1 - .65 * e; al = 1 - .5 * e; }
+      else {
+        const tx = head[0] - w / 2, ty = head[1] - h / 2;
+        const cx = (x + tx) / 2 + (x < tx ? -1 : 1) * S * .22, cy = Math.min(y, ty) - S * .52;
+        const it = 1 - e;
+        x = it * it * x + 2 * it * e * cx + e * e * tx;
+        y = it * it * y + 2 * it * e * cy + e * e * ty;
+        sc = 1 - .62 * e; al = 1 - .45 * e;
+      }
     }
     ctx.save(); ctx.globalAlpha = al; ctx.translate(x + w / 2, y + h / 2); ctx.scale(sc, sc); ctx.translate(-w / 2, -h / 2);
     ctx.fillStyle = m.muted ? "#19151dcc" : "#19151d"; ctx.fillRect(0, 0, w, h);
@@ -1815,10 +1922,11 @@ function handleFx(skipping = false) {
       if (f.total > 0) {
         soundCue("coin");
         if (position) {
-          const big = f.total >= Math.max(20, V.best / 2);
-          pops.push({ s: "+" + nf(f.total), n: f.total, x, y, lift: 1.3, t: now, big });
-          const nc = Math.min(speed >= 16 ? 4 : 16, 1 + Math.floor(Math.log10(f.total + 1) * 4));
-          for (let q = 0; !RM && q < nc; q++) coins.push({ x, y, dx: (Math.random() - .5) * 3, t: now + q * 32 });
+          const big = f.total >= Math.max(20, V.best / 2) || f.end_x > 1 || f.record;
+          settleBursts.push({ x, y, total: f.total, base: f.base || 0, mult: f.mult || 1, endX: f.end_x || 1, end: f.end, record: !!f.record, t: now });
+          if (big && !RM && speed < 16) { jig(f.record ? 2.4 : 1.3); if (f.record) freeze(75); }
+          const nc = Math.min(speed >= 16 ? 5 : 16, 2 + Math.floor(Math.log10(f.total + 1) * 4));
+          for (let q = 0; !RM && q < nc; q++) coins.push({ x, y, dx: (Math.random() - .5) * 2.6, hot: big && q % 2 === 0, t: now + q * 28 });
         }
         if (f.record) news(ui("news_best"), `${KN(f.kind)} +${f.total}`, 5000);
       }
@@ -2367,6 +2475,7 @@ function hand() {
 let fullRoom = null, fullSource = null;
 function cancelCard() {
   selKey = null; prevw = null; fullRoom = null; fullSource = null; selRoom = null; selEdge = null; digArm = null;
+  clearToast();
   refresh();
 }
 function keepCopies(key, room) {
@@ -2374,10 +2483,58 @@ function keepCopies(key, room) {
   const count = V.hand.filter(c => keyOf(c) === key).length;
   selKey = count ? key : null;
   if (count) { doPreview(); toast(ui("remaining_cards", { n: count })); }
-  else prevw = null;
+  else { prevw = null; clearToast(); }
+  if (drawerMQ.matches && drawer === "peek") drawerSel = [selRoom, selAdv, selFac, selEdge, fullRoom].join("|");
   refresh();
 }
-function pickKey(k) { selFac=null; fullRoom = null; fullSource = null; if (k && k === selKey) { cancelCard(); return; } selKey = k; fcHover = null; { const c0 = V.hand.find(x => keyOf(x) === k); if (c0) toast(ui(c0.kind === "foe" ? "sel_foe" : c0.kind === "pass" ? "sel_pass" : "sel_room")); } if (selKey) { handOrder = [k].concat(handOrder.filter(x => x !== k)); seenCards.add(k.split(":")[0]); saveSeen(); } selAdv = null; selRoom = null; selEdge = null; doPreview(); refresh(); }
+function reclaimFurn(room, slot) {
+  const r = V.rooms[room];
+  const f = slot === 99 ? r?.rtype : r?.furn[slot];
+  if (!r || !f) return false;
+  const fromXY = slot === 99
+    ? mapClient(r.x + 1.5, r.y + 1.5)
+    : (() => { const [fx, fy] = slotPos(slot, r.slots); return mapClient(r.x + fx, r.y + fy); })();
+  const key = f.id + ":" + f.lv;
+  if (!act({ op: "back", room, slot })) return false;
+  clearRoomCalls(room);
+  handOrder = [key, ...handOrder.filter(x => x !== key)];
+  if (fullRoom === room) { fullRoom = null; fullSource = null; }
+  refresh();
+  flyCardToHand(f.id, fromXY, key);
+  const el = $("hand")?.querySelector(`[data-k="${key}"]`);
+  if (el) { el.classList.remove("just-back"); void el.offsetWidth; el.classList.add("just-back"); }
+  toast(ui("reclaimed", { card: CN(f.id) }));
+  return true;
+}
+function replaceFurnAt(room, handIdx, slot, key) {
+  const r = V.rooms[room], old = r?.furn[slot], c = V.hand[handIdx];
+  if (!r || !old || !c) return false;
+  const [fx, fy] = slotPos(slot, r.slots), fromXY = mapClient(r.x + fx, r.y + fy);
+  const oldKey = old.id + ":" + old.lv;
+  if (!act({ op: "replace_furn", room, hand: handIdx, slot })) return false;
+  clearRoomCalls(room);
+  handOrder = [oldKey, ...handOrder.filter(x => x !== oldKey)];
+  keepCopies(key, room);
+  flyCardToHand(old.id, fromXY, oldKey);
+  const el = $("hand")?.querySelector(`[data-k="${oldKey}"]`);
+  if (el) { el.classList.remove("just-back"); void el.offsetWidth; el.classList.add("just-back"); }
+  toast(ui("replaced", { old: CN(old.id), card: CN(c.id) }));
+  return true;
+}
+function pickKey(k) {
+  selFac = null; fullRoom = null; fullSource = null;
+  if (k && k === selKey) { cancelCard(); return; }
+  clearToast();
+  selKey = k; fcHover = null;
+  const c0 = V.hand.find(x => keyOf(x) === k);
+  if (c0) toast(ui(c0.kind === "foe" ? "sel_foe" : c0.kind === "pass" ? "sel_pass" : "sel_room"));
+  if (selKey) { handOrder = [k].concat(handOrder.filter(x => x !== k)); seenCards.add(k.split(":")[0]); saveSeen(); }
+  selAdv = null; selRoom = null; selEdge = null;
+  doPreview();
+  if (drawerMQ.matches && c0 && c0.kind !== "foe" && drawer !== "peek") setDrawer("peek");
+  else if (drawerMQ.matches && c0 && c0.kind === "foe" && drawer === "peek") setDrawer("half");
+  refresh();
+}
 
 // 每个夜间局面独立缓存试摆结果。切换卡牌时只保留最新的待算任务。
 let gainWorker = null, workerUnavailable = false, runningGain = null, waitingGain = null;
@@ -2587,11 +2744,14 @@ function revealRoomHand() {
   });
 }
 function sheet() {
-  sheetBody(); revealRoomHand(); drawerAuto();
+  sheetBody();
+  const hasFull = fullRoom !== null && (fullSource || selCard()?.kind === "furn");
+  $("work").classList.toggle("has-full", !!hasFull);
+  revealRoomHand(); drawerAuto();
   if (selCard() || fullSource || selAdv !== null || selFac || (selRoom === null && !selEdge)) return;
   const el = $("sheet");
   el.insertAdjacentHTML("afterbegin", `<button class="fx" aria-label="${ui("close")}">×</button>`);
-  el.firstChild.onclick = () => { selRoom = null; selEdge = null; refresh(); };
+  el.firstChild.onclick = () => { selRoom = null; selEdge = null; clearToast(); refresh(); };
 }
 function sheetBody() {
   const el = $("sheet");
@@ -2601,17 +2761,24 @@ function sheetBody() {
     const room = fullRoom, r = V.rooms[room], src = fullSource;
     if (r?.usable && r.furn.length >= r.slots) {
       const item = src ? V.rooms[src.room].furn[src.slot] : c;
-      el.innerHTML = `<div class="row"><span class="title">${CN(item.id)}</span><button class="cancel-card">${ui("cancel_card")}</button></div><div class="sub">${ui("full_choose", { room:RN(room) })}</div>` + r.furn.map((f, i) =>
+      el.innerHTML = `<div class="row"><span class="title">${CN(item.id)}</span><button class="cancel-card">${ui("cancel_card")}</button></div><div class="sub">${ui("full_tap_furn", { room:RN(room) })}</div>` + r.furn.map((f, i) =>
         `<div class="full-slot"><strong>${iconArt(f.id)}${CN(f.id)} · ${ui("lv", { n:f.lv })}</strong><button data-replace="${i}">${ui("replace_slot")}</button><button data-reclaim="${i}">${ui("take_back")}</button></div>`).join("");
       el.querySelector(".cancel-card").onclick = cancelCard;
       el.querySelectorAll("[data-replace], [data-reclaim]").forEach(b => b.onclick = () => {
         const slot = Number(b.dataset.replace ?? b.dataset.reclaim);
         const key = selKey;
-        let op = { op:"back", room, slot };
-        if (b.dataset.replace !== undefined) op = src
-          ? { op:"move", from:src.room, fslot:src.slot, to:room, tslot:slot }
-          : { op:"replace_furn", room, hand:c.i, slot };
-        if (act(op)) keepCopies(key, room);
+        if (b.dataset.replace !== undefined) {
+          if (src) {
+            if (act({ op:"move", from:src.room, fslot:src.slot, to:room, tslot:slot })) {
+              clearRoomCalls(room); toast(ui("swapped_card")); keepCopies(key, room);
+            }
+          } else {
+            replaceFurnAt(room, c.i, slot, key);
+          }
+        } else {
+          reclaimFurn(room, slot);
+          if (key) { selKey = key; doPreview(); refresh(); }
+        }
       });
       return;
     }
@@ -2702,7 +2869,7 @@ function sheetBody() {
         + `<div class="acts"><button class="main" id="rp" ${V.magic < V.relic_cost ? "disabled" : ""}>${ui("relic_put", { n: nf(V.relic_cost) })}</button></div>`; }
   }
   el.innerHTML = h;
-  el.querySelectorAll("[data-b]").forEach(b => b.onclick = () => act({ op: "back", room: selRoom, slot: +b.dataset.b }));
+  el.querySelectorAll("[data-b]").forEach(b => b.onclick = () => reclaimFurn(selRoom, +b.dataset.b));
   { const q = el.querySelector("#lordb"); if (q) q.onclick = () => { const rr = selRoom; if (act({ op: "lord", room: rr })) { callout(rr, ui("lord"), "#e0b02a"); flashes[rr] = performance.now(); flashC[rr] = "#e0b02a"; refresh(); } }; }
   el.querySelectorAll("[data-xp]").forEach(b => b.onclick = () => { const rr = selRoom; if (act({ op: "expand", room: rr })) { callout(rr, ui("expand_s"), "#e0b02a"); flashes[rr] = performance.now(); flashC[rr] = "#e0b02a"; refresh(); } });
   el.querySelectorAll("[data-rite]").forEach(b => b.onclick = () => { const on = b.dataset.on === "1", a = b.dataset.rite; if (act({ op: "rite", room: selRoom, attr: a, on })) { callout(selRoom, ui(on ? "rite_add" : "rite_sup", { tag: TG(a) }), ATC[a] || "#8aa0d0"); flashes[selRoom] = performance.now(); flashC[selRoom] = ATC[a] || "#8aa0d0"; } });
@@ -2852,7 +3019,7 @@ function refresh() { if (V.over) overScreen(); fcList(); if (selKey && !selCard(
   packs(); hudNums(); if (!drag) hand(); sheet(); zones(); if (paused && !busy) pane(); bar(); showOffer(); }
 
 // ---------- 拖拽 ----------
-let drag = null, hoverRoom = null, noClick = false, hoverAdv = null, peekRoom = null, peekSig = "";
+let drag = null, hoverRoom = null, hoverSlot = null, noClick = false, hoverAdv = null, peekRoom = null, peekSig = "";
 // 悬停层：鼠标停在房上时，在房旁边列出这间房的状态、明天的反应、时段和传闻；地图上只留小标记。
 // 房间和通道的悬停层走词条小卡那一套（htip 栈）：停一会儿固定，可以移进去再悬停里面的标签。
 function peekRect(key) { let x, y, w;
@@ -2881,15 +3048,20 @@ function peek(r) { if (drag || rpopRoom !== null) { peekOff(); return; }
   ttOpenAt(0, { peek: r, dataset: {}, closest: () => null, getBoundingClientRect: () => peekRect(r) }); }
 function peekDraw() { const t = tts[0]; if (!t || t.anchor.peek === undefined || !t.el || tts.length > 1) return; const b = t.el.querySelector(".ttb"), h = peekHtml(t.anchor.peek); if (b && b.dataset.sig !== h) { b.dataset.sig = h; b.innerHTML = h; } }
 cv.addEventListener("pointermove", e => {
-  if (e.buttons || !V || mapLayer === "surface") { hoverAdv=null; peekOff(); return; }
+  if (e.buttons || !V || mapLayer === "surface") { hoverAdv=null; hoverSlot=null; peekOff(); return; }
   const t=mapTarget(e); hoverAdv=actorAtEvent(e);
+  if (t && t.r >= 0 && V.rooms[t.r]?.usable) {
+    hoverRoom = t.r;
+    const s = furnAt(t);
+    hoverSlot = s >= 0 ? s : null;
+  } else { hoverRoom = null; hoverSlot = null; }
   if (t && e.pointerType === "mouse") {
     if (t.r>=0 && V.rooms[t.r].usable) peek(t.r);
     else if (t.way) peek("w"+t.way[0]+"-"+t.way[1]);
     else peekOff();
   }
 });
-cv.addEventListener("pointerleave", () => { hoverAdv = null; });
+cv.addEventListener("pointerleave", () => { hoverAdv = null; hoverRoom = null; hoverSlot = null; });
 function mapTarget(e) {
   const b = cv.getBoundingClientRect(); if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) return null;
   const [x,y] = mapWorld(e.clientX,e.clientY);
@@ -2898,7 +3070,8 @@ function mapTarget(e) {
   const u=e.clientX-b.left, v=e.clientY-b.top;
   const object = isoObjects.findLast(o => u>=o.left && u<=o.right && v>=o.top && v<=o.bottom);
   const floor = lotAt(Math.floor(x), Math.floor(y));
-  return {r:(!selKey && !drag && object?.room!=null ? object.room : floor), way, x, y, object};
+  const preferObject = object?.room != null && (object.kind === "furn" || (!selKey && !drag));
+  return {r:(preferObject ? object.room : floor), way, x, y, object};
 }
 function furnAt(t) { if (t?.object?.kind === "lord" || t?.object?.kind === "stairs") return -1; if (t?.object?.kind === "furn" && t.r === t.object.room) return t.object.slot; if (!t || t.r < 0 || !V.rooms[t.r].usable) return -1; const r = V.rooms[t.r]; let best = -1, bd = .55; r.furn.forEach((f, s) => { const [fx, fy] = slotPos(s, r.slots); const d = Math.hypot(r.x + fx - t.x, r.y + fy - t.y); if (d < bd) { bd = d; best = s; } }); return best; }
 function startDrag(e, src, html) {
@@ -2912,16 +3085,48 @@ function dragAbort(e) {
   removeEventListener("pointercancel", dragAbort); removeEventListener("pointerup", dragEnd); removeEventListener("pointermove", dragMove);
   if (drag?.ghost) drag.ghost.remove();
   const hand = drag?.src.kind === "hand";
-  drag = null; hoverRoom = null;
+  drag = null; hoverRoom = null; hoverSlot = null;
   if (hand) cancelCard();
 }
 function dragMove(e) {
   if (!drag || e.pointerId !== drag.pointerId) return;
-  if (!drag.moved) { if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return; drag.moved = true; if (drawerMQ.matches && drawer !== "peek") setDrawer("peek"); const g = document.createElement("div"); g.id = "ghost"; g.innerHTML = drag.html; document.body.appendChild(g); drag.ghost = g; if (drag.src.kind === "hand") { selKey = drag.src.key; selRoom = null; selAdv = null; selEdge = null; doPreview(); sheet(); } }
-  { const mb = cv.getBoundingClientRect(); drag.over = e.clientX >= mb.left && e.clientX <= mb.right && e.clientY >= mb.top && e.clientY <= mb.bottom; } drag.tx = e.clientX + (drag.over ? 10 : -34); drag.ty = e.clientY + (drag.over ? -58 : -47); if (drag.gx === undefined) { drag.gx = drag.tx; drag.gy = drag.ty; ghostLoop(); }
-  const t = mapTarget(e); hoverRoom = t && t.r >= 0 && V.rooms[t.r].usable ? t.r : null;
-  if (drag.src.kind === "edge") { selEdge = t ? t.way : null; hoverRoom = null; }
+  if (!drag.moved) {
+    if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return;
+    drag.moved = true;
+    if (drawerMQ.matches && drawer !== "peek") setDrawer("peek");
+    const g = document.createElement("div"); g.id = "ghost";
+    g.innerHTML = drag.html + `<div class="ghost-tip"></div>`;
+    document.body.appendChild(g); drag.ghost = g; drag.tip = g.querySelector(".ghost-tip");
+    if (drag.src.kind === "hand") { selKey = drag.src.key; selRoom = null; selAdv = null; selEdge = null; doPreview(); sheet(); }
+  }
+  { const mb = cv.getBoundingClientRect(); drag.over = e.clientX >= mb.left && e.clientX <= mb.right && e.clientY >= mb.top && e.clientY <= mb.bottom; }
+  drag.tx = e.clientX + (drag.over ? 10 : -34); drag.ty = e.clientY + (drag.over ? -58 : -47);
+  if (drag.gx === undefined) { drag.gx = drag.tx; drag.gy = drag.ty; ghostLoop(); }
+  const t = mapTarget(e);
+  hoverRoom = t && t.r >= 0 && V.rooms[t.r].usable ? t.r : null;
+  const ts = t ? furnAt(t) : -1;
+  hoverSlot = hoverRoom !== null && ts >= 0 ? ts : null;
+  if (drag.src.kind === "edge") { selEdge = t ? t.way : null; hoverRoom = null; hoverSlot = null; }
   if (drag.src.kind === "hand") { const c = selCard(); selEdge = c && c.kind === "pass" && t ? t.way : null; }
+  // 幽灵卡实时提示：拖出房间即收回，悬停满格家具即替换。
+  let tip = "", reclaim = false;
+  if (drag.src.kind === "map") {
+    const outside = hoverRoom === null;
+    if (outside) { tip = ui("drag_reclaim"); reclaim = true; }
+    else if (hoverSlot !== null && !(hoverRoom === drag.src.room && hoverSlot === drag.src.slot)) {
+      const f = V.rooms[hoverRoom]?.furn[hoverSlot];
+      if (f) tip = ui("drag_replace", { card: CN(f.id) });
+    }
+  } else if (drag.src.kind === "hand") {
+    const c = selCard();
+    if (c?.kind === "furn" && hoverRoom !== null && hoverSlot !== null && V.rooms[hoverRoom].furn.length >= V.rooms[hoverRoom].slots) {
+      const f = V.rooms[hoverRoom].furn[hoverSlot];
+      if (f) tip = ui("drag_replace", { card: CN(f.id) });
+    }
+  }
+  if (drag.tip && drag.tip.textContent !== tip) drag.tip.textContent = tip;
+  drag.ghost.classList.toggle("reclaim", reclaim);
+  drag.ghost.classList.toggle("over", !!drag.over);
 }
 // 拖着的卡用弹簧追鼠标，按横向速度歪一点，拖着放大 10%。
 function ghostLoop() {
@@ -2934,13 +3139,18 @@ function ghostLoop() {
 function dragEnd(e) {
   if (!drag || e.pointerId !== drag.pointerId) return;
   removeEventListener("pointerup", dragEnd); removeEventListener("pointermove", dragMove);
-  const d = drag; drag = null; hoverRoom = null; if (!d) return;
+  const d = drag; drag = null; hoverRoom = null; hoverSlot = null; if (!d) return;
   removeEventListener("pointercancel", dragAbort);
   if (d.ghost) d.ghost.remove();
   if (!d.moved) return;
   noClick = true; setTimeout(() => noClick = false, 50);
   const t = mapTarget(e);
-  if (!t) { if (d.src.kind === "hand") cancelCard(); else refresh(); return; }
+  if (!t) {
+    if (d.src.kind === "hand") cancelCard();
+    else if (d.src.kind === "map") reclaimFurn(d.src.room, d.src.slot);
+    else refresh();
+    return;
+  }
   if (d.src.kind === "hand") dropHand(d.src.key, t); else moveFurn(d.src, t);
 }
 function dropHand(key, t) {
@@ -2951,7 +3161,11 @@ function dropHand(key, t) {
   const r = t.r;
   if (c.kind === "util") { if (r >= 0 && V.rooms[r].usable && act({ op: "play", hand: i, room: r })) { flashes[r] = performance.now(); flashC[r] = "#e0b02a"; callout(r, CN(c.id), "#e0b02a"); keepCopies(key, r); } return; } if (r < 0 || !V.rooms[r].usable) return;
   if (c.kind === "furn" && V.rooms[r].furn.length >= V.rooms[r].slots) {
-    fullRoom = r; fullSource = null; selRoom = r; selKey = key; sheet(); $("sheet").scrollTop = 0; callout(r, ui("full_s"), "#d9a441"); return;
+    const slot = furnAt(t);
+    if (slot >= 0) { replaceFurnAt(r, i, slot, key); return; }
+    fullRoom = r; fullSource = null; selRoom = r; selKey = key;
+    clearToast(); sheet(); $("sheet").scrollTop = 0;
+    return;
   }
   if (act({ op: "play", hand: i, room: r })) keepCopies(key, r);
 }
@@ -2960,18 +3174,20 @@ function moveFurn(src, t) {
   if (src.kind === "room") { if (t.r >= 0 && t.r !== src.room && V.rooms[t.r].usable && act({ op: "swap_room", a: src.room, b: t.r })) { const t0 = performance.now(); flashes[src.room] = t0; flashes[t.r] = t0; flashC[src.room] = flashC[t.r] = "#d9a441"; jig(1.6); toast(ui("swapped", { a: RN(src.room), b: RN(t.r) })); callout(src.room, ui("swap_s")); callout(t.r, ui("swap_s")); } refresh(); return; }
   if (src.kind === "edge") { if (t.way && !(t.way[0] === src.a && t.way[1] === src.b) && act({ op: "swap_edge", a: src.a, b: src.b, c: t.way[0], d: t.way[1] })) toast(ui("edge_swapped")); refresh(); return; }
   if (V8()) {
-    const r = t.r; if (r < 0 || !V.rooms[r].usable) { refresh(); return; }
+    const r = t.r;
+    if (r < 0 || !V.rooms[r].usable) { reclaimFurn(src.room, src.slot); return; }
     const ts = furnAt(t); const tslot = ts >= 0 ? ts : V.rooms[r].furn.length;
     if (r === src.room && tslot === src.slot) return;
     if (ts < 0 && r !== src.room && V.rooms[r].furn.length >= V.rooms[r].slots) {
       fullSource = src; fullRoom = selRoom = r; selKey = null; selAdv = null; selFac = null;
-      sheet(); $("sheet").scrollTop = 0; callout(r, ui("full_s"), "#d9a441"); return;
+      clearToast(); sheet(); $("sheet").scrollTop = 0; return;
     }
     const f = V.rooms[src.room].furn[src.slot];
     if (act({ op: "move", from: src.room, fslot: src.slot, to: r, tslot })) { toast(ts >= 0 ? ui("swapped_card") : ui("moved", { card: CN(f.id), room: RN(r) })); callout(r, ts >= 0 ? ui("swap_s") : CN(f.id)); selRoom = r; refresh(); }
     return;
   }
-  const r = t.r; if (r < 0 || r === src.room || !V.rooms[r].usable) { refresh(); return; }
+  const r = t.r; if (r < 0 || !V.rooms[r].usable) { reclaimFurn(src.room, src.slot); return; }
+  if (r === src.room) { refresh(); return; }
   const f = V.rooms[src.room].furn[src.slot]; if (!f) return;
   if (V.rooms[r].furn.length >= V.rooms[r].slots) { { toast(ui("room_full", { room: RN(r), n: V.rooms[r].slots })); callout(r, ui("full_s"), "#d0482e"); } return; }
   if (!act({ op: "back", room: src.room, slot: src.slot })) return;
@@ -3021,25 +3237,36 @@ addEventListener("pointermove", e => { if (lp && Math.hypot(e.clientX - lp.x, e.
 addEventListener("pointerup", () => { if (lp) { clearTimeout(lp.h); lp = null; } });
 cv.onclick = e => {
   if (noClick || blockPanClick) return;
-  if (fullSource) { fullSource = null; fullRoom = null; }
   const target = mapTarget(e);
   if (!target) return;
+  if (fullSource && fullRoom !== null && target.r === fullRoom) {
+    const slot = furnAt(target);
+    if (slot >= 0) {
+      const src = fullSource, room = fullRoom;
+      fullSource = null; fullRoom = null;
+      if (act({ op: "move", from: src.room, fslot: src.slot, to: room, tslot: slot })) {
+        clearRoomCalls(room); toast(ui("swapped_card")); selRoom = room; refresh();
+      }
+      return;
+    }
+  }
+  if (fullSource) { fullSource = null; fullRoom = null; }
   const {x,y} = target, c = selCard();
   if (mapLayer === "surface") {
     const id=actorAtEvent(e);
-    if (id!==null && !isoSurfaceStairsAt(x,y)) { selFac=null; selKey=null; prevw=null; selAdv=id; refresh(); return; }
+    if (id!==null && !isoSurfaceStairsAt(x,y)) { clearToast(); selFac=null; selKey=null; prevw=null; selAdv=id; drawerSel=""; refresh(); return; }
     selAdv=null;
-    if (isoSurfaceStairsAt(x,y)) { setMapLayer("dungeon"); return; }
+    if (isoSurfaceStairsAt(x,y)) { clearToast(); setMapLayer("dungeon"); return; }
     const f = V.town.facilities.find(f => f.id === isoFacilityAt(x,y));
     if (f && !f.open && f.cost === undefined) {
       toast(f.tier === undefined ? ui("meta_lock_t",{name:ui("fac_"+f.id)}) : f.tier !== null ? ui("fac_at",{name:ui("fac_"+f.id),when:ui("tier_at",{n:f.tier+1})}) : ui("fac_closed")); return;
     }
-    if (f) { selKey=null; prevw=null; selFac=f.id; }
-    else selFac=null;
+    if (f) { clearToast(); selKey=null; prevw=null; selFac=f.id; drawerSel=""; }
+    else { selFac=null; if (drawerMQ.matches && drawer === "half") setDrawer("peek"); }
     refresh(); return;
   }
   const [ex,ey] = isoEntrance();
-  if ((!selKey && target.object?.kind === "stairs") || (Math.abs(x-ex)<=.5 && Math.abs(y-ey)<=.5)) { setMapLayer("surface"); return; }
+  if ((!selKey && target.object?.kind === "stairs") || (Math.abs(x-ex)<=.5 && Math.abs(y-ey)<=.5)) { clearToast(); setMapLayer("surface"); return; }
   if (c && c.kind !== "foe" && target &&
       (c.kind === "pass" ? target.way : target.r >= 0 && V.rooms[target.r].usable)) {
     dropHand(selKey, target);
@@ -3054,19 +3281,21 @@ cv.onclick = e => {
   if (bossMove !== null) { const from = bossMove; bossMove = null; if (r >= 0 && r !== from && V.rooms[r].usable) { if (act({ op: "boss_move", from, to: r })) { selRoom = r; bossHit[r] = performance.now(); jig(1.2); refresh(); } return; } sheet(); if (r === from) return; }
   const actorId = actorAtEvent(e);
   if (!c && actorId!==null && selFac!=="tavern") {
-    digArm=selRoom=selEdge=selFac=null; selAdv=actorId; refresh(); return;
+    clearToast(); digArm=selRoom=selEdge=selFac=null; selAdv=actorId; drawerSel=""; refresh(); return;
   }
   if (V8() && r >= 0 && !V.rooms[r].usable && !V.zones[V.rooms[r].zone]) { toast(ui("lot_locked_at", { when: zoneWhen(V.rooms[r].zone) })); }
   if (r >= 0 && !V.rooms[r].usable && V.rooms[r].can_dig) {
-    if (digArm === r && V.magic >= V.dig_cost) { const rr = V.rooms[r]; if (act({ op: "dig", room: r })) { digArm = null; jig(3.2); callout(r, ui("dug_s")); flashes[r] = performance.now(); flashC[r] = "#d9a441"; for (let q = 0; !RM && q < 14; q++) dusts.push({ x: rr.x + 1.5, y: rr.y + 1.5, dx: (Math.random() - .5) * 4, dy: (Math.random() - .8) * 3, c: q % 2 ? "#6b6158" : "#a89a88", t: performance.now() }); } return; }
+    if (digArm === r && V.magic >= V.dig_cost) { const rr = V.rooms[r]; if (act({ op: "dig", room: r })) { clearToast(); digArm = null; jig(3.2); callout(r, ui("dug_s")); flashes[r] = performance.now(); flashC[r] = "#d9a441"; for (let q = 0; !RM && q < 14; q++) dusts.push({ x: rr.x + 1.5, y: rr.y + 1.5, dx: (Math.random() - .5) * 4, dy: (Math.random() - .8) * 3, c: q % 2 ? "#6b6158" : "#a89a88", t: performance.now() }); } return; }
     digArm = r; selRoom = null; selKey = null; prevw = null; selEdge = null; selAdv = null; toast(V.magic >= V.dig_cost ? ui("dig_again", { n: V.dig_cost }) : ui("dig_poor", { n: V.dig_cost })); refresh(); return;
   }
   digArm = null;
-  if (selFac === "tavern" && r >= 0 && V.rooms[r].usable) { rumorPop(r); return; }
+  if (selFac === "tavern" && r >= 0 && V.rooms[r].usable) { clearToast(); rumorPop(r); return; }
+  clearToast();
   selFac = null;
   selKey = null; prevw = null; selEdge = null; selAdv = null; selRoom = null;
-  if (way && (edgeOf(way[0], way[1]) || !wideSide())) selEdge = way;
-  else if (r >= 0 && V.rooms[r].usable) selRoom = r;
+  if (way && (edgeOf(way[0], way[1]) || !wideSide())) { selEdge = way; drawerSel = ""; }
+  else if (r >= 0 && V.rooms[r].usable) { selRoom = r; drawerSel = ""; }
+  else if (drawerMQ.matches && drawer === "half") setDrawer("peek");
   refresh();
 };
 function openSub(t) { tab = t; paused = true; $("sub").classList.add("on"); $("subp").textContent = ui("paused_sub"); pane(); }
@@ -3131,17 +3360,28 @@ function panMove(e) {
     cv.setPointerCapture(e.pointerId);
     // 竖着拖、地图在这个方向上已经拖不动了：这一下是在楼层之间移动，不是挪地图。
     const dir = Math.sign(dy);
-    if (!drag && dir && Math.abs(dy) >= 1.6*Math.abs(dx) && layerSwipeOk(dir) && layerDragBegin()) pan.layer = {v:0};
+    if (!drag && dir && Math.abs(dy) >= 1.6*Math.abs(dx) && layerSwipeOk(dir) && layerDragBegin()) pan.layer = {v:0, y0:pan.y0};
     else { fit.pin=null; fit.layerAnchor=null; }
   }
   if (pan.layer) {
     const L = pan.layer, dt = Math.max(1, e.timeStamp - (L.t ?? e.timeStamp - 16));
-    L.v = L.v * .4 + (e.clientY - (L.y ?? pan.y0)) / dt * .6; L.y = e.clientY; L.t = e.timeStamp;
-    layerDragMove(e.clientY - pan.y0);
+    L.v = L.v * .4 + (e.clientY - (L.y ?? L.y0)) / dt * .6; L.y = e.clientY; L.t = e.timeStamp;
+    layerDragMove(e.clientY - L.y0);
     return;
   }
+  // 放大后拖到上下边界继续同向竖拉：不需抬手，直接接力进入楼层切换。
+  const [ax, ay] = camBounds();
+  const dir = Math.sign(dy);
+  if (!drag && dir && Math.abs(dy) >= 1.6 * Math.abs(dx) && adjacentLayer(-dir)) {
+    const past = dir > 0 ? CY - ay[1] : ay[0] - CY;
+    if (past > 14 && layerDragBegin()) {
+      CY = Math.max(ay[0], Math.min(ay[1], CY));
+      pan.layer = { v: 0, y0: e.clientY, y: e.clientY, t: e.timeStamp };
+      return;
+    }
+  }
   // 拖过头只跟三成多，松手弹回。
-  const [ax, ay] = camBounds(); if (CX < ax[0] || CX > ax[1]) dx *= .35; if (CY < ay[0] || CY > ay[1]) dy *= .35;
+  if (CX < ax[0] || CX > ax[1]) dx *= .35; if (CY < ay[0] || CY > ay[1]) dy *= .35;
   CX += dx; CY += dy;
   pan.v.x = pan.v.x * .5 + dx * .5; pan.v.y = pan.v.y * .5 + dy * .5; pan.lastMove = e.timeStamp;
 }
@@ -3168,7 +3408,13 @@ function panUp(e) {
     blockPanClick=true; vel=null; finishPan(); layerDragEnd(v); return;
   }
   if (pan.moved) { blockPanClick = true; vel = e.timeStamp - pan.lastMove < 100 ? pan.v : null; }
-  else if (pan.btn === 2 && selKey) cancelCard();
+  else if (pan.btn === 2) {
+    if (selKey) cancelCard();
+    else if (mapLayer === "dungeon") {
+      const t = mapTarget(e), s = t ? furnAt(t) : -1;
+      if (s >= 0) reclaimFurn(t.r, s);
+    }
+  }
   finishPan();
 }
 let lastLayerWheel=-Infinity, wheelTravel=0, wheelConsumed=false;
@@ -3197,8 +3443,12 @@ cv.addEventListener("wheel", e => {
   z.querySelector("[data-z=in]").onclick = () => zoomTo(Zt * 1.4); z.querySelector("[data-z=out]").onclick = () => zoomTo(Zt / 1.4); z.querySelector("[data-z=fit]").onclick = () => { vel = null; Z = Zt = 1; cs = Math.max(5, Math.round(fit.base * dpr)) / dpr; camFocus(); zkeys(); }; }
 // 工作栏：页签、“更多”、明天名单放哪（宽屏在地图右边，窄屏进页签）。
 function placeFc() { { const w = $("wres"); if (w.parentNode !== $("foot")) $("foot").appendChild(w); } const side = matchMedia("(min-width:821px) and (min-aspect-ratio:1/1)").matches, wide = side && innerHeight > 560;
-  // 矮的横屏：引导框放右栏底部，明天名单进页签，地图留得大一点。
-  { const c = $("coach"); if (side) { const ab = document.querySelector("#work > .actionbar"); if (c.parentNode !== $("work") || c.nextSibling !== ab) $("work").insertBefore(c, ab); } else if (c.parentNode !== $("foot")) $("foot").insertBefore(c, $("foot").firstChild); } // 宽屏：结算条浮在地图底部，过一会儿缩到底边，鼠标移上去再展开。
+  // 手机竖屏抽屉：引导框浮在抽屉顶上；横屏侧栏放右栏底部；其余放底部栏。
+  { const c = $("coach");
+    if (drawerMQ.matches) { const g = $("grab"); if (c.parentNode !== $("work") || c.nextSibling !== g) $("work").insertBefore(c, g); }
+    else if (side) { const ab = document.querySelector("#work > .actionbar"); if (c.parentNode !== $("work") || c.nextSibling !== ab) $("work").insertBefore(c, ab); }
+    else if (c.parentNode !== $("foot")) $("foot").insertBefore(c, $("foot").firstChild);
+  } // 宽屏：结算条浮在地图底部，过一会儿缩到底边，鼠标移上去再展开。
   { const n = $("news"); if (wide) { if (n.parentNode !== $("stage")) $("stage").appendChild(n); } else if (n.parentNode !== $("foot")) $("foot").appendChild(n); }
   placeFoot(wide);
   const fc = $("fc"), to = wide ? $("fcwide") : $("fcnarrow"); if (fc.parentNode !== to) to.appendChild(fc); if (wide && document.querySelector('.tab.on[data-w="fc"]')) wtab("deck"); }
@@ -3222,54 +3472,85 @@ new MutationObserver(() => { const f = $("foot"), b = $("bar"); if (f.parentNode
 new MutationObserver(() => footWake()).observe($("wres"), { attributes: true, attributeFilter: ["class"] });
 $("foot").addEventListener("pointerleave", () => footWake(1000));
 $("foot").addEventListener("pointerenter", () => { clearTimeout(footT); $("foot").classList.remove("tuck"); });
-// 底部抽屉：peek 只露一排手牌，half 半屏，full 全屏。拖把手跟手，松开吸到最近一档；点把手轮换。
+// 底部抽屉：peek 只露一排手牌，half 半屏，full 全屏。拖把手跟手，松开吸到最近一档；点把手在收起与半屏间切换。
 const drawerMQ = matchMedia("(max-aspect-ratio:1/1)");
-let drawer = "peek", drawerPhase = null, drawerDrag = null, drawerPeek = 0, drawerSel = "";
+let drawer = "peek", drawerPhase = null, drawerDrag = null, drawerPeek = 0, drawerSel = "", drawerHasFull = false;
 function drawerH(st) { const H = innerHeight; return st === "full" ? H - 46 : st === "half" ? Math.round(H * .54) : null; }
+function measurePeek() {
+  const w = $("work"), prevDr = w.dataset.dr, prevDh = w.style.getPropertyValue("--dh"), prevFull = w.classList.contains("has-full");
+  w.classList.remove("anim", "has-full"); w.dataset.dr = "peek"; w.style.setProperty("--dh", "auto");
+  const h = Math.ceil(w.getBoundingClientRect().height);
+  if (prevFull) w.classList.add("has-full");
+  if (prevDr) w.dataset.dr = prevDr; else w.removeAttribute("data-dr");
+  if (prevDh) w.style.setProperty("--dh", prevDh); else w.style.removeProperty("--dh");
+  if (drawerPeek !== h) { drawerPeek = h; $("app").style.setProperty("--peek", h + "px"); if (V) { fit.h = 0; fit(); } }
+  return h;
+}
 function setDrawer(st, anim = true) {
   const w = $("work"); drawer = st;
   if (!drawerMQ.matches) { w.removeAttribute("data-dr"); w.style.removeProperty("--dh"); return; }
   w.classList.toggle("anim", anim && !RM);
   if (st === "peek") {
-    // 先量出 peek 的自然高度，再从当前高度过渡过去。
     const from = w.getBoundingClientRect().height; w.dataset.dr = "peek"; w.style.setProperty("--dh", "auto");
     const h = Math.ceil(w.getBoundingClientRect().height);
-    if (drawerPeek !== h) { drawerPeek = h; $("app").style.setProperty("--peek", h + "px"); if (V) { fit.h = 0; fit(); } }
-    if (anim && !RM) { w.style.setProperty("--dh", from + "px"); w.offsetHeight; }
+    if (!w.classList.contains("has-full") && drawerPeek !== h) { drawerPeek = h; $("app").style.setProperty("--peek", h + "px"); if (V) { fit.h = 0; fit(); } }
+    if (anim && !RM && Math.abs(from - h) > 1) { w.style.setProperty("--dh", from + "px"); w.offsetHeight; }
     w.style.setProperty("--dh", h + "px");
   } else { w.dataset.dr = st; w.style.setProperty("--dh", drawerH(st) + "px"); }
 }
 function drawerLayout() {
-  const w = $("work"), wb = $("wavebar");
-  if (drawerMQ.matches) { if (wb.parentNode !== w) w.insertBefore(wb, $("hudnav")); setDrawer(drawer, false); }
-  else { if (wb.parentNode === w) $("stage").insertBefore(wb, $("mid")); setDrawer(drawer, false); }
+  const w = $("work"), wb = $("wavebar"), c = $("coach");
+  if (drawerMQ.matches) {
+    if (wb.parentNode !== w) w.insertBefore(wb, $("hudnav"));
+    if (c && c.parentNode !== w) w.insertBefore(c, $("grab"));
+    setDrawer(drawer, false);
+  } else {
+    if (wb.parentNode === w) $("stage").insertBefore(wb, $("mid"));
+    setDrawer(drawer, false);
+  }
   if (V) { fit.h = 0; fit(); }
 }
-// 白天收起，入夜拉到半屏；选中房间、冒险者等要看详情时从一排手牌拉到半屏。
+// 白天收起，入夜拉到半屏；选中房间/冒险者或触发满格对调时自动露出详情。
 function drawerAuto() {
   if (!drawerMQ.matches || !V?.day) return;
   const ph = V.day.phase;
-  const sel = [selRoom, selAdv, selFac, selEdge].join("|");
-  if (ph !== drawerPhase) { drawerPhase = ph; drawerSel = sel; $("work").classList.toggle("day", ph !== "night"); if (ph === "night") { const a = drawer; setDrawer("peek", false); if (a !== "peek") setDrawer(a, false); setDrawer("half"); } else setDrawer("peek"); return; }
-  // 只在新选中东西时拉起来，白天收起后不会被旧的选中又顶上去。
-  if (sel !== drawerSel) { drawerSel = sel; if (drawer === "peek" && !drag && $("sheet").textContent.trim() && !selKey) setDrawer("half"); }
+  const hasFull = $("work").classList.contains("has-full");
+  const sel = [selRoom, selAdv, selFac, selEdge, fullRoom].join("|");
+  if (ph !== drawerPhase) {
+    drawerPhase = ph; drawerSel = sel; drawerHasFull = hasFull;
+    $("work").classList.toggle("day", ph !== "night");
+    if (ph === "night") { measurePeek(); setDrawer("half"); } else setDrawer("peek");
+    return;
+  }
+  if (hasFull !== drawerHasFull) {
+    drawerHasFull = hasFull;
+    if (drawer === "peek") setDrawer("peek", true);
+  }
+  if (sel !== drawerSel) {
+    drawerSel = sel;
+    if (drawer === "peek" && !drag && $("sheet").textContent.trim() && (!selKey || hasFull)) {
+      if (hasFull) setDrawer("peek", true);
+      else setDrawer("half");
+    }
+  }
 }
 (() => {
   const g = $("grab"), w = $("work");
   g.addEventListener("pointerdown", e => { g.setPointerCapture(e.pointerId); drawerDrag = { y0: e.clientY, h0: w.getBoundingClientRect().height, moved: false, t: performance.now() }; w.classList.remove("anim"); });
   g.addEventListener("pointermove", e => { if (!drawerDrag) return; const dy = e.clientY - drawerDrag.y0; if (Math.abs(dy) > 5) drawerDrag.moved = true; if (!drawerDrag.moved) return;
-    const peek = parseFloat(getComputedStyle($("app")).getPropertyValue("--peek")) || 180, max = drawerH("full");
+    const peek = drawerPeek || parseFloat(getComputedStyle($("app")).getPropertyValue("--peek")) || 180, max = drawerH("full");
     let h = drawerDrag.h0 - dy; if (h < peek) h = peek - (peek - h) * .3; if (h > max) h = max + (h - max) * .3;
     w.dataset.dr = h > peek + 30 ? "half" : "peek"; w.style.setProperty("--dh", h + "px"); drawerDrag.h = h; drawerDrag.v = dy / Math.max(1, performance.now() - drawerDrag.t); });
   const end = () => { const d = drawerDrag; drawerDrag = null; if (!d) return;
-    if (!d.moved) { setDrawer(drawer === "peek" ? "half" : drawer === "half" ? "full" : "peek"); return; }
-    const peek = parseFloat(getComputedStyle($("app")).getPropertyValue("--peek")) || 180;
+    // 点把手在收起与半屏之间直接切换（全屏靠上滑拖动），不再在 half 时反拉全屏糊脸。
+    if (!d.moved) { setDrawer(drawer === "peek" ? "half" : "peek"); return; }
+    const peek = drawerPeek || parseFloat(getComputedStyle($("app")).getPropertyValue("--peek")) || 180;
     const opts = [["peek", peek], ["half", drawerH("half")], ["full", drawerH("full")]];
     const h = d.h - (d.v || 0) * 120; let best = opts[0]; for (const o of opts) if (Math.abs(o[1] - h) < Math.abs(best[1] - h)) best = o;
     setDrawer(best[0]); };
   g.addEventListener("pointerup", end); g.addEventListener("pointercancel", end);
   drawerMQ.addEventListener("change", drawerLayout);
-  addEventListener("resize", () => { if (drawerMQ.matches) setDrawer(drawer, false); });
+  addEventListener("resize", () => { if (drawerMQ.matches) { measurePeek(); setDrawer(drawer, false); } });
   drawerLayout();
 })();
 function wtab(w) { document.querySelectorAll(".work-tabs .tab").forEach(b => b.classList.toggle("on", b.dataset.w === w)); document.querySelectorAll("#wbody > .wtab").forEach(d => d.classList.toggle("on", d.dataset.w === w)); revealRoomHand(); }
