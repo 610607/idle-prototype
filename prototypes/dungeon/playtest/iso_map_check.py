@@ -88,6 +88,7 @@ window.probeChestIcon = ri => {
     };
 window.observedRosterRow = id => fcRows.findIndex(e => e.id===id && !e.sq);
 window.observedRosterPath = () => fcHover?.path;
+window.observedLinks = () => ({arcs:linkArcs.length, calls:calls.map(c=>c.s)});
 window.observeMap = () => {
     const obs = window.mapObservation = {events:[], actors:[], headings:{}, hit:null, frame:null};
     const handle = handleFx;
@@ -321,7 +322,9 @@ def run(browser, html, width, shots):
             squad = row.locator("xpath=ancestor::details[1]")
             if not squad.evaluate("el=>el.open"):
                 squad.locator("summary").first.click()
-            row.hover()
+            row.click()
+            page.mouse.move(4, 4)
+            assert row.get_attribute("aria-pressed") == "true"
             page.wait_for_function("id=>JSON.stringify(observedRosterPath())===JSON.stringify(__V().forecast.list.find(a=>a.id===id).path)", arg=ident)
         shot("fork")
 
@@ -364,6 +367,49 @@ def run(browser, html, width, shots):
         context.close()
 
 
+def check_reduced_controls(browser, html):
+    context = browser.new_context(viewport={"width":390, "height":844}, has_touch=True, reduced_motion="reduce")
+    try:
+        page = context.new_page()
+        url = "http://127.0.0.1/dungeon-motion-check"
+        page.route("https://**/*", lambda r: r.fulfill(content_type="text/css", body=""))
+        page.route(url, lambda r: r.fulfill(content_type="text/html", body=html))
+        page.goto(url)
+        page.wait_for_function("window.__V?.()")
+        page.evaluate("__act({op:'new',seed:1})")
+        handle = page.locator('#grab')
+        handle.tap()
+        assert handle.get_attribute("aria-expanded") == "false"
+        handle.press("Enter")
+        assert handle.get_attribute("aria-expanded") == "true"
+        handle.press("Space")
+        assert handle.get_attribute("aria-expanded") == "false"
+        before = page.locator("#dawn").bounding_box()["y"]
+        for card in ("chest", "spikes"):
+            page.locator(f"#hand .card[data-cid={card}]").first.tap()
+            r = page.evaluate("__V().rooms.find(r=>r.usable)")
+            tap_world(page, True, [r["x"]+1.5, r["y"]+1.5])
+            links = page.evaluate("__V().forecast.links")
+            effect = page.evaluate("observedLinks()")
+            assert effect["arcs"] == 0
+            if card == "chest":
+                assert not links and not effect["calls"], (links, effect)
+            else:
+                assert any(link["row"] == "drop" and [link["from"], link["to"]] == [0, 1] for link in links), links
+                assert effect["calls"], effect
+        after = page.locator("#dawn").bounding_box()["y"]
+        assert abs(before-after) <= 1, (before, after)
+        original = page.evaluate("call({op:'save_json'}).r")
+        for layer in ("surface", "dungeon"):
+            rect = page.locator("#cv").bounding_box()
+            gesture(page, True, [rect["x"]+rect["width"]*.7, rect["y"]+rect["height"]*.45], layer)
+            assert page.evaluate("__layerAnim()") is None
+        assert page.evaluate("call({op:'save_json'}).r") == original
+        print(json.dumps({"reducedMotion":True,"drawerKeyboard":True,"dawnY":[before,after],"links":links}), flush=True)
+    finally:
+        context.close()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--html", type=Path, default=Path(__file__).resolve().parents[1]/"dist/index.html")
@@ -378,8 +424,10 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=args.chromium)
         try:
+            observed = html.replace(marker, marker+OBSERVE)
+            check_reduced_controls(browser, observed)
             for width in (390, 1280):
-                run(browser, html.replace(marker, marker+OBSERVE), width, args.shots)
+                run(browser, observed, width, args.shots)
         finally:
             browser.close()
 

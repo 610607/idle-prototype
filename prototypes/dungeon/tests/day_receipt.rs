@@ -74,6 +74,13 @@ fn forecast_and_receipt_include_the_visitors_own_bounty() {
             .sum::<i64>()
             + raid_bounty
     );
+    let visits = receipt.visits.as_ref().unwrap();
+    assert_eq!(visits.len(), walks.len());
+    for (visit, exit) in visits.iter().zip(&walks) {
+        assert_eq!(visit.total, exit["total"]);
+        assert_eq!(visit.end.as_deref(), exit["end"].as_str());
+        assert_eq!(visit.bounty, exit["bounty"]);
+    }
     let top = receipt.top.as_ref().unwrap();
     let best = walks
         .iter()
@@ -111,6 +118,10 @@ fn mid_day_legacy_save_starts_complete_receipts_at_the_next_dawn() {
         resumed.phase == Phase::Night
     }));
     assert!(resumed.day_receipt.is_none());
+    assert_eq!(
+        dicheng::view(&resumed)["day"]["last_earned"].as_i64(),
+        resumed.rates.last().copied()
+    );
     resumed.dawn().unwrap();
     assert!((0..500).any(|_| {
         resumed.beat();

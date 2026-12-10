@@ -233,6 +233,13 @@ function isoNightReadouts(now,S,rooms) {
       const s=ui(p.gain.held?"fc_held":"fc_lost");roomBadge(s,s,x,y+1.43*S+30*dpr,width,"#514228","#fff2c9");
     }
   }
+  if(placementCue?.kind==="fork" && !fcHover && !drag && now<forkTrafficUntil) {
+    const [wx,wy]=wayTile(placementCue.fromRoom,placementCue.room), [x,y]=isoPoint(wx+.5,wy+.5,S);
+    ctx.save();
+    ctx.globalAlpha=RM ? .8 : Math.min(1,(forkTrafficUntil-now)/520);
+    isoDiamond(ctx,x,y,.85*S,null,"#dbc18a",2*dpr);
+    ctx.restore();
+  }
   if(SHOW_NUM && placementCue?.kind==="fork" && !fcHover && !selKey && !drag && now<forkTrafficUntil) {
     for(const f of placementCue.flow||[]) {
       const [wx,wy]=wayTile(placementCue.fromRoom,f.room),[x,y]=isoPoint(wx+.5,wy+.5,S);
@@ -254,7 +261,7 @@ function drawIsoActor(a,foot,T,now,k,passive=false) {
   const top=y-h-step-lift;
   const ellipse=(rx,ry,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();};
   ellipse(T*.27,T*.105,a.raid?"#904f38":a.foe?"#7d673a":"#322b2a");
-  if(!passive && (a.id===selAdv || a.id===placementHighlight?.id)) {
+  if(!passive && (a.id===selAdv || a.id===placementHighlight?.id || (fcFollow?.day===V.day.no && fcFollow.id===a.id))) {
     ctx.strokeStyle="#ffd77b";ctx.lineWidth=2*dpr;ctx.beginPath();ctx.ellipse(x,y,T*.38,T*.17,0,0,Math.PI*2);ctx.stroke();
   }
   ctx.drawImage(image,sx,sy,sw,sh,Math.round(x-w/2),Math.round(top),Math.round(w),Math.round(h));
@@ -460,38 +467,56 @@ function soilBounds() {
   return {left:Math.min(...pts.map(p=>p[0])), right:Math.max(...pts.map(p=>p[0])),
     top:Math.min(...pts.map(p=>p[1])), bottom:Math.max(...pts.map(p=>p[1]))+SOIL_DEPTH*2};
 }
+// 土的纹理只随可挖地界变化；两层、所有镜头倍率共用一张有限尺寸的底图。
+let soilPicture=null;
 function isoSoil(S) {
-  const T=2*S, d=SOIL_DEPTH*T, [x0,y0,x1,y1]=soilRect();
+  const rect=soilRect(), key=[V.entry,dpr,...rect].join(",");
+  if(soilPicture?.key!==key) {
+    const bounds=soilBounds(), w=bounds.right-bounds.left, h=bounds.bottom-bounds.top;
+    const unit=Math.min(32,1200/w,900/h), pad=Math.ceil(dpr*2);
+    const canvas=document.createElement("canvas");
+    canvas.width=Math.ceil(w*unit)+pad*2; canvas.height=Math.ceil(h*unit)+pad*2;
+    const g=canvas.getContext("2d");
+    const left=bounds.left-pad/unit, top=bounds.top-pad/unit;
+    g.translate(-left*unit,-top*unit);
+    paintSoil(g,unit,rect);
+    soilPicture={key,canvas,left,top,unit};
+  }
+  const {canvas,left,top,unit}=soilPicture;
+  ctx.drawImage(canvas,left*S,top*S,canvas.width*S/unit,canvas.height*S/unit);
+}
+function paintSoil(g,S,[x0,y0,x1,y1]) {
+  const T=2*S, d=SOIL_DEPTH*T;
   const N=isoPoint(x0,y0,S), E=isoPoint(x1,y0,S), Sx=isoPoint(x1,y1,S), W=isoPoint(x0,y1,S);
   const down=p=>[p[0],p[1]+d];
   // 两个侧面：左前（西→南）、右前（南→东），越往下越暗，画几道土层线。
-  isoPolygon(ctx,[W,Sx,down(Sx),down(W)],"#2a1f19");
-  isoPolygon(ctx,[Sx,E,down(E),down(Sx)],"#211913");
-  ctx.save(); ctx.lineWidth=Math.max(1,dpr);
+  isoPolygon(g,[W,Sx,down(Sx),down(W)],"#2a1f19");
+  isoPolygon(g,[Sx,E,down(E),down(Sx)],"#211913");
+  g.save(); g.lineWidth=Math.max(1,dpr);
   for (const [f,c] of [[.3,"#3a2b21"],[.58,"#1d1510"],[.82,"#33261d"]]) {
-    ctx.strokeStyle=c; ctx.beginPath();
-    ctx.moveTo(W[0],W[1]+d*f); ctx.lineTo(Sx[0],Sx[1]+d*f); ctx.lineTo(E[0],E[1]+d*f); ctx.stroke();
+    g.strokeStyle=c; g.beginPath();
+    g.moveTo(W[0],W[1]+d*f); g.lineTo(Sx[0],Sx[1]+d*f); g.lineTo(E[0],E[1]+d*f); g.stroke();
   }
   // 侧面上零星的石块。
   for (let i=0;i<28;i++) {
     const t=hsh(i,1,11), f=.15+.75*hsh(i,2,13), left=t<.5, a=left?W:Sx, b=left?Sx:E, u=left?t*2:(t-.5)*2;
     const x=a[0]+(b[0]-a[0])*u, y=a[1]+(b[1]-a[1])*u+d*f;
-    ctx.fillStyle=hsh(i,3,17)<.5?"#46362a":"#5a4838";
-    ctx.fillRect(Math.round(x),Math.round(y),Math.ceil(T*.07),Math.ceil(T*.035));
+    g.fillStyle=hsh(i,3,17)<.5?"#46362a":"#5a4838";
+    g.fillRect(Math.round(x),Math.round(y),Math.ceil(T*.07),Math.ceil(T*.035));
   }
-  ctx.restore();
+  g.restore();
   // 顶面：深色夯土，边上一道亮边。
-  isoPolygon(ctx,[N,E,Sx,W],"#3a2d24","#5b4533",1.5*dpr);
-  ctx.save();
+  isoPolygon(g,[N,E,Sx,W],"#3a2d24","#5b4533",1.5*dpr);
+  g.save();
   for (let x=Math.ceil(x0);x<x1;x++) for (let y=Math.ceil(y0);y<y1;y++) {
     for (let j=0;j<2;j++) {
       const h=hsh(x,y,21+j); if (h<.35) continue;
       const [px,py]=isoPoint(x+hsh(x,y,31+j),y+hsh(x,y,41+j),S);
-      ctx.fillStyle=h<.7?"#47372b":"#2f241d";
-      ctx.fillRect(Math.round(px),Math.round(py),Math.ceil(T*.06),Math.ceil(T*.03));
+      g.fillStyle=h<.7?"#47372b":"#2f241d";
+      g.fillRect(Math.round(px),Math.round(py),Math.ceil(T*.06),Math.ceil(T*.03));
     }
   }
-  ctx.restore();
+  g.restore();
 }
 function drawLinkArcs(now,S) {
   linkArcs=linkArcs.filter(a=>now-a.t<720);
@@ -559,7 +584,44 @@ function drawSettleBursts(now,S) {
   }
   ctx.restore();
 }
+// 空闲夜晚的地下层没有走动的人。连同命中框烘在同一像素比例，平移只改变投影原点。
+// 选择、预演和正在演出的帧继续直接绘制，保证遮挡、落牌及鼠标悬停与当帧一致。
+const nightPicture={canvas:document.createElement("canvas")};
+function canReuseNight(now) {
+  if(!NIGHT() || V.advs.length || shake>0 || Z!==Zt || pan?.ids.size>1 || drag || selKey || fcHover ||
+     selRoom!=null || hoverRoom!=null || peekRoom!=null || digArm!=null || selEdge || fullRoom!=null ||
+     fullSource || bossMove!=null || activeRaidTarget!=null || prevw || placementHighlight || now<forkTrafficUntil) return false;
+  if(layerChromeAlpha(now)<1 || landings.length || reactionMarks.length || linkArcs.length ||
+     settleBursts.length || tallySparks.length) return false;
+  return !Object.values(flashes).some(t=>now-t<500) && !Object.values(bossHit).some(t=>now-t<260) &&
+         !Object.values(jolts).some(hit=>now-hit.t<200);
+}
 function drawIsoDungeon(now,S,k,passive=false) {
+  if(passive || !canReuseNight(now)) {paintDungeon(now,S,k,passive);return;}
+  const pic=nightPicture, main=ctx, view=main.getTransform(), tile=pic.canvas;
+  const x=Math.round(view.e), y=Math.round(view.f);
+  // 给平移留出余量。大地图也只占一个视口加四边余量。
+  const pad=Math.ceil(Math.min(cv.width,cv.height)*.22), w=cv.width+2*pad,h=cv.height+2*pad;
+  if(w*h>4*1024*1024) {paintDungeon(now,S,k,false);return;}
+  const dx=x-pic.x, dy=y-pic.y;
+  if(pic.view!==V || pic.scale!==S || pic.dpr!==dpr || pic.art!==mapArtRevision ||
+     pic.coach!==coachRoom || w!==tile.width || h!==tile.height || Math.abs(dx)>pad || Math.abs(dy)>pad) {
+    if(tile.width!==w)tile.width=w;
+    if(tile.height!==h)tile.height=h;
+    const start=isoObjects.length;
+    try {
+      ctx=tile.getContext("2d");
+      ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,w,h);ctx.translate(x+pad,y+pad);
+      paintDungeon(now,S,k,false);
+    } finally {ctx=main;isoViewTransform=view;}
+    Object.assign(pic,{view:V,scale:S,dpr,art:mapArtRevision,coach:coachRoom,x,y,boxes:isoObjects.splice(start)});
+  }
+  const left=x-pic.x-pad, top=y-pic.y-pad;
+  main.drawImage(tile,-left,-top,cv.width,cv.height,-view.e,-view.f,cv.width,cv.height);
+  for(const box of pic.boxes) isoObjects.push({...box,left:box.left+left/dpr,right:box.right+left/dpr,
+    top:box.top+top/dpr,bottom:box.bottom+top/dpr});
+}
+function paintDungeon(now,S,k,passive) {
   const T=2*S, rooms=[], unopened=[], layer=[], feet=new Map(), doors=new Set();
   const chromeAlpha=passive ? 1 : layerChromeAlpha(now);
   isoViewTransform=ctx.getTransform();
@@ -616,7 +678,7 @@ function drawIsoDungeon(now,S,k,passive=false) {
         continue;
       }
       const f=r.furn[q];
-      const targetSlot=hoverRoom===i && hoverSlot===q && swapMode;
+      const targetSlot=(fullRoom===i && replacement?.slot===q) || (hoverRoom===i && hoverSlot===q && swapMode);
       if(!passive && (targetSlot || ((held===i || (sel?.kind==="furn" && hoverRoom===i)) && isFull && swapMode))) {
         const pulse=RM ? 1 : .92+.08*Math.sin(now/120);
         isoDiamond(ctx,...foot,T*(targetSlot ? .44 : .37)*pulse,targetSlot?"#ffd36a2c":null,targetSlot?"#fff2b2":"#ffd36a",(targetSlot?2.5:1.8)*dpr);

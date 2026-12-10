@@ -169,8 +169,24 @@ function surfaceStair(g,S) {
 function surfaceScenery() {
   const open=(V.town?.facilities||[]).filter(f=>f.open).map(f=>f.id);
   const ready=Object.keys(surfaceCrop).filter(id=>IMG["surface-"+id]?.naturalWidth).length;
-  const key=[open.join(","),ready,NIGHT()].join("/");
-  if (surfaceScene?.key===key) return surfaceScene;
+  const key=[open.join(","),ready].join("/");
+  if(surfaceScene?.key!==key) {
+    surfaceScene={key,day:{canvas:bakeSurface(open)},night:null};
+  }
+  if(!NIGHT()) return surfaceScene.day;
+  if(!surfaceScene.night) {
+    // 夜幕只给已有地块染色，透明像素继续露出后面的楼层。
+    const day=surfaceScene.day.canvas, canvas=document.createElement("canvas");
+    canvas.width=day.width;canvas.height=day.height;
+    const g=canvas.getContext("2d");
+    g.drawImage(day,0,0);
+    g.globalCompositeOperation="source-atop";g.fillStyle="rgba(40,38,66,.17)";
+    g.fillRect(0,0,canvas.width,canvas.height);
+    surfaceScene.night={canvas};
+  }
+  return surfaceScene.night;
+}
+function bakeSurface(open) {
   const S=42, b=isoSurfaceBounds(), canvas=document.createElement("canvas");
   canvas.width=Math.ceil((b.right-b.left)*S); canvas.height=Math.ceil((b.bottom-b.top)*S);
   const g=canvas.getContext("2d");g.imageSmoothingEnabled=false;g.translate(-b.left*S,-b.top*S);
@@ -186,11 +202,7 @@ function surfaceScenery() {
   }
   props.push({x:0,y:0,draw:()=>surfaceStair(g,S)});
   props.sort((a,b)=>a.x+a.y-b.x-b.y).forEach(prop=>prop.draw());
-  if(NIGHT()) {
-    g.globalCompositeOperation="source-atop";g.fillStyle="rgba(40,38,66,.17)";
-    g.fillRect(b.left*S,b.top*S,canvas.width,canvas.height);
-  }
-  surfaceScene={key,canvas};return surfaceScene;
+  return canvas;
 }
 
 function surfaceLabel(id, text, u, v, S, active) {

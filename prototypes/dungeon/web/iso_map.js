@@ -123,7 +123,7 @@ const layerChromeAlpha = now => RM ? 1 : Math.min(1, Math.max(.18, (now - layerS
 const LAYER_PX = 200;      // 拖多少像素走一层
 const LAYER_DAMP_PX = 36;  // 起步这一段只跟四成，防止面内拖动被当成切层
 const layerIndex = l => mapLayers.indexOf(l);
-const layerMoving = () => layerDragging || layerTarget !== null;
+const layerMoving = () => !RM && (layerDragging || layerTarget !== null);
 function setMapLayer(next, opt) {
   if (!V || drag || !mapLayers.includes(next) || next === mapLayer) return;
   const fromIdx = layerIndex(mapLayer), fromCs = cs;
@@ -154,7 +154,6 @@ function setMapLayer(next, opt) {
 }
 // 拖动切层：按下时记起点，拖动时整摞跟手，松手吸附。
 function layerDragBegin() {
-  if (RM) return false;
   if (!layerMoving() || layerPos === null) layerPos = layerIndex(mapLayer);
   layerDragging = true; layerTarget = null; layerVel = 0; layerFix = null; layerP0 = layerPos;
   return true;
@@ -180,11 +179,11 @@ function layerDragEnd(velocity) {
   t = Math.max(0, Math.min(max, t));
   layerVel = v; layerT = 0;
   if (t !== cur) setMapLayer(mapLayers[t], {keep:true});
-  else { layerTarget = cur; layerFix = null; }
+  else { layerTarget = RM ? null : cur; layerFix = null; }
 }
 function layerDragCancel() {
   if (!layerDragging) return;
-  layerDragging = false; layerTarget = layerIndex(mapLayer); layerVel = 0; layerT = 0; layerFix = null;
+  layerDragging = false; layerTarget = RM ? null : layerIndex(mapLayer); layerVel = 0; layerT = 0; layerFix = null;
 }
 // 弹簧：略欠阻尼，吸到位时轻轻回弹并柔顺淡入前景标注。
 function stepLayer(now) {
@@ -207,6 +206,7 @@ function isoRoomOutline(r,S) {
 }
 
 function resetMapView() {
+  fcFollow=fcHover=null;
   mapLayer="dungeon"; fit.pin=null; layerZoom.clear(); fit.bw=0; vel=zA=null;
   if (pan) finishPan();
   fit();
@@ -245,6 +245,7 @@ function layerStackPose(layer,rel,S) {
 const passivePictures=new Map();
 let mapArtRevision=0;
 for(const im of Object.values(IMG)) im.addEventListener("load",()=>mapArtRevision++);
+document.fonts?.addEventListener("loadingdone",()=>mapArtRevision++);
 
 function drawPassiveLayer(layer,rel,now,S,k,fix=1) {
   const pose=layerStackPose(layer,rel,S);
@@ -260,13 +261,15 @@ function drawLayerPicture(layer,pose,now,S,k) {
     pic={canvas:document.createElement("canvas")};
     passivePictures.set(layer,pic);
   }
-  const passiveAnimated=!NIGHT() && !pan?.moved && V.advs.some(a=>{
+  const hasActors=!NIGHT() && V.advs.some(a=>{
     const [,oldY]=prev[a.id]||[a.x,a.y];
     const onSurface=isSurfaceStep(oldY+(a.y-oldY)*k);
     return layer==="surface"?onSurface:!onSurface;
   });
-  // 背景层先合成为一张透明画布，交叠处也只混合一次；无背景层人物或拖图时复用缓存。
-  if(pic.view!==V || pic.art!==mapArtRevision || (passiveAnimated && now-pic.at>=125)) {
+  // 白天每拍都会拿到新的 V；无人经过的地表只取决于地块、昼夜和已解码的素材。
+  const scene=layer==="surface"?surfaceScenery():null;
+  const changed=pic.view!==V && (!scene || pic.scene!==scene || hasActors || pic.hasActors);
+  if(changed || pic.art!==mapArtRevision || pic.dpr!==dpr || (hasActors && !pan?.moved && now-pic.at>=125)) {
     const w=Math.ceil(width*unit),h=Math.ceil(height*unit);
     if(pic.canvas.width!==w) pic.canvas.width=w;
     if(pic.canvas.height!==h) pic.canvas.height=h;
@@ -277,7 +280,7 @@ function drawLayerPicture(layer,pose,now,S,k) {
       ctx.translate(-b.left*unit,-b.top*unit);
       if(layer==="surface") drawIsoSurface(now,unit,k,true);
       else drawIsoDungeon(now,unit,k,true);
-      pic.view=V;pic.art=mapArtRevision;pic.at=now;
+      pic.view=V;pic.scene=scene;pic.hasActors=hasActors;pic.art=mapArtRevision;pic.dpr=dpr;pic.at=now;
     } finally {ctx=main;isoViewTransform=mainTransform;}
   }
   const u=S*pose.scale;

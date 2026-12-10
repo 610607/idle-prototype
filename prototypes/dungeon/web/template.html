@@ -549,6 +549,35 @@ body.panning, body.panning #cv { cursor:grabbing; }
 #offer_t .rr { margin-left:auto; min-height:32px; font-size:12px; }
 #offer_p { margin-top:-3px; font-size:12px; color:#d7b875; }
 #offer_p:empty { display:none; }
+.day-ledger-link { min-height:30px; padding:3px 8px; color:#ffdd92; line-height:1.1; font-size:12px; }
+.day-ledger-link::after { content:" ›"; }
+#day-line { display:flex; flex-wrap:wrap; align-items:center; gap:1px 5px; }
+#day-paid[hidden] { display:none; }
+#wres .day-ledger-link { float:right; margin-left:8px; }
+@media (max-aspect-ratio:1/1) {
+  #work:has(> #wres.on) > #coach { visibility:hidden; }
+  #work > #wres { position:absolute; left:6px; right:6px; bottom:100%; top:auto; max-width:none; max-height:17vh; overflow:auto; margin:0 0 5px; transform:none; }
+  #work[data-dr="full"] > #wres { position:static; flex:none; margin:0; }
+}
+#daily-ledger { width:min(510px,calc(100% - 16px)); max-height:min(82vh,660px); max-height:min(82dvh,660px); margin:auto; padding:0; border:2px solid #8f7852; background:#221d19; color:var(--ink); box-shadow:4px 6px 0 #110e0c; }
+#daily-ledger[open] { display:flex; flex-direction:column; }
+#daily-ledger::backdrop { background:#0a0806e6; }
+.ledger-heading, .ledger-summary, .ledger-walk summary { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.ledger-heading { flex:none; padding:10px 12px; border-bottom:1px solid #67563d; }
+.ledger-heading h2 { font-size:16px; margin:0; }
+.ledger-heading button { min-height:36px; padding:3px 10px; }
+#ledger-body { padding:12px; overflow:auto; overscroll-behavior:contain; }
+.ledger-summary { flex-wrap:wrap; border-bottom:1px solid #67563d; padding-bottom:9px; }
+.ledger-summary b, .ledger-walk strong { color:#ffda85; }
+.ledger-summary b { font-size:19px; }
+.ledger-walk { border-bottom:1px solid #43392f; }
+.ledger-walk summary { min-height:43px; cursor:pointer; font-size:14px; }
+.ledger-walk summary::before { content:"▸"; color:#b4a086; }
+.ledger-walk[open] summary::before { content:"▾"; }
+.ledger-walk summary span { flex:1; }
+.ledger-walk p, .ledger-note { font-size:12px; line-height:1.5; margin:0 0 5px; color:#ccbfa9; overflow-wrap:anywhere; }
+.ledger-walk p { margin-left:16px; }
+.ledger-note { margin-top:8px; }
 .offer-seal { position:relative; display:grid; place-items:center; flex:none; width:33px; height:32px; border:1px solid #a48758; background:color-mix(in srgb,var(--pack) 62%,#1c1715); }
 .offer-seal .item-art { width:25px; height:25px; }
 .offer-seal.reward::before { display:none; }
@@ -620,6 +649,8 @@ body.panning, body.panning #cv { cursor:grabbing; }
 #ghost.over .ghost-tip { top:calc(100% + 8px); padding:5px 14px; font-size:22px; border-width:2px; box-shadow:4px 4px 0 #000; }
 #ghost .ghost-tip:empty { display:none; }
 #ghost.reclaim .ghost-tip { border-color:#8fd07a; color:#d8ffcb; }
+#reclaim-drop { position:fixed; z-index:54; left:50%; bottom:max(12px,env(safe-area-inset-bottom)); transform:translateX(-50%); padding:12px 24px; color:#eee1bc; border:2px dashed #c7ae76; background:#211a12; font-weight:700; }
+#reclaim-drop.hot { color:#e5ffda; border-color:#a4d58c; background:#284329; }
 #ghost.reclaim .card { filter:brightness(1.08); box-shadow:0 0 0 2px #8fd07a, 4px 6px 0 #0008; }
 .fly-card { position:fixed; z-index:65; pointer-events:none; display:flex; align-items:center; gap:4px; padding:4px 8px; background:#231d19f2; border:2px solid var(--gold); color:#fff1cc; font-size:12px; font-weight:700; box-shadow:3px 4px 0 #000a; will-change:transform,opacity; transition:transform .34s cubic-bezier(.22,.85,.35,1), opacity .34s ease-out; }
 .card.just-back { animation:card-back .48s cubic-bezier(.2,1.5,.4,1); }
@@ -658,13 +689,14 @@ body.panning, body.panning #cv { cursor:grabbing; }
   #hud .res::before { width:16px; height:16px; }
 }
 /* 手机竖屏：地图满屏，卡组和明天收进底部抽屉（一排手牌 / 半屏 / 全屏，设计者 12-10）。 */
+#fc [data-f].followed { box-shadow:inset 3px 0 #e6c171; }
 #grab { display:none; }
 @media (max-aspect-ratio:1/1) {
   #app { grid-template-rows:minmax(0,1fr) !important; }
   #stage { padding-bottom:var(--peek,180px); }
   #work { position:fixed; left:0; right:0; bottom:0; z-index:40; height:var(--dh,auto); max-height:calc(100% - 46px); border-top:2px solid var(--line); box-shadow:0 -6px 18px #000b; }
   #work.anim { transition:height .22s cubic-bezier(.2,.85,.3,1.04); }
-  #grab { display:flex; flex:none; height:22px; align-items:center; justify-content:center; touch-action:none; cursor:grab; background:var(--deep); }
+  #grab { display:flex; width:100%; padding:0; border:0; flex:none; min-height:24px; height:24px; align-items:center; justify-content:center; touch-action:none; cursor:grab; background:var(--deep); }
   #grab::before { content:""; width:46px; height:5px; background:#7a6650; box-shadow:0 2px 0 #000; }
   #work > #wavebar { padding:0 6px 4px; background:var(--deep); }
   #work > #wavebar #wave { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px; padding:2px 8px; }
@@ -679,12 +711,14 @@ body.panning, body.panning #cv { cursor:grabbing; }
   #work[data-dr="peek"].has-full #sheet { max-height:36vh; overflow:auto; }
   #work[data-dr="peek"] #hand .card { zoom:.8; }
   #work[data-dr="peek"].day #wbody { display:none; }
-  #work > #coach { position:absolute; bottom:100%; left:6px; right:6px; margin:0 0 6px; z-index:2; }
+  #work > #coach { position:static; margin:3px 6px; }
+  #work > .actionbar { margin-top:auto; padding-bottom:max(8px,env(safe-area-inset-bottom)); }
   #work[data-dr="full"] > #coach, #work.has-full > #coach { display:none; }
 }
 </style>
 </head>
 <body>
+<div id="reclaim-drop" hidden></div>
 <div id="app">
   <div id="stage">
     <div id="hud" class="pills"><button class="pill navb" data-t="codex"></button><span class="pill res"><span id="magic"></span></span><span class="pill"><span id="clock" class="dim"></span><span id="earned" class="dim"></span><span id="best" class="dim"></span><span id="tierl" class="dim"></span></span><span style="flex:1"></span><span class="pill round"><button id="sound-toggle"></button></span><span class="pill round"><button id="pz"></button></span><span id="spd" class="seg"><button data-s="1">×1</button><button data-s="4">×4</button><button data-s="16">×16</button></span></div>
@@ -694,7 +728,7 @@ body.panning, body.panning #cv { cursor:grabbing; }
     <div id="foot"><div id="bar" title=""><div class="bh"><span class="who"></span><span class="lvl"></span></div><div class="chips"></div><div class="cause"></div><div class="sc"><span class="lb"></span><span class="b num">0</span><span class="x">×</span><span class="lb"></span><span class="m num">1</span><span class="receipt"></span><span class="t num"></span></div><div class="ex"></div></div><div id="news"></div></div>
   </div>
   <div id="work">
-    <div id="grab" role="button" aria-label=""></div>
+    <button type="button" id="grab" aria-controls="wbody" aria-expanded="false"></button>
     <div class="work-tabs" id="hudnav"><button class="tab on" data-w="deck"></button><button class="tab" data-w="fc"></button></div>
     <div id="wbody">
       <div class="wtab on" data-w="deck">
@@ -705,12 +739,13 @@ body.panning, body.panning #cv { cursor:grabbing; }
     </div>
     <div id="sheet"></div>
     <div class="more-sheet" id="msheet"><div id="spend"></div></div>
-    <div class="actionbar"><button class="bar-plus btn" id="morek">＋</button><div class="bar-text"><div class="bar-main" id="day"></div><div class="bar-sub" id="prog"></div><div id="layout-result" role="status"></div></div><button id="advance" class="bar-go" hidden></button><button id="dawn" class="bar-go"></button></div>
+    <div class="actionbar"><button class="bar-plus btn" id="morek">＋</button><div class="bar-text"><div id="day-line"><div class="bar-main" id="day"></div><button type="button" class="day-ledger-link" id="day-paid" hidden></button></div><div class="bar-sub" id="prog"></div><div id="layout-result" role="status"></div></div><button id="advance" class="bar-go" hidden></button><button id="dawn" class="bar-go"></button></div>
   </div>
 </div>
 <canvas id="fxc"></canvas>
 <div id="tmv"><div class="tmc"><div class="tmh"></div><div class="tmb"></div></div></div>
 <div id="sub"><div class="box"><div class="subh"><div id="tabs"><button data-t="codex"></button><button data-t="gate"></button><button data-t="log"></button></div><span class="dim" id="subp"></span><button class="x" id="subx"></button></div><div id="pane"></div></div></div>
+<dialog id="daily-ledger" aria-labelledby="ledger-title"><div class="ledger-heading"><h2 id="ledger-title"></h2><button type="button" id="ledger-back"></button></div><div id="ledger-body"></div></dialog>
 <div id="narrow"></div>
 <div id="over"></div>
 <div id="ham"><svg viewBox="0 0 60 60" aria-hidden="true"><rect x="7" y="20" width="6" height="40" fill="#7a5530" stroke="#000"/><rect x="0" y="6" width="34" height="18" fill="#8b8b99" stroke="#000" stroke-width="2"/><rect x="2" y="8" width="30" height="4" fill="#c8c8d0"/></svg></div>
@@ -808,7 +843,7 @@ function call(o) {
 }
 // 引擎把名字、外观、标签放在 who 里：摊平到人身上。
 function flatWho(v) { if (!v || typeof v !== "object") return; const one = a => { if (a && a.who && typeof a.who === "object") Object.assign(a, a.who); }; (v.advs || []).forEach(one); if (v.forecast) { (v.forecast.list || []).forEach(one); (v.forecast.called || []).forEach(one); } }
-window.call = call; window.__L = L; window.__V = () => V; window.__cs = () => cs; window.__show = w => playShow(w); window.__act = o => act(o); window.__FP = () => FPOS; window.__art = () => "iso"; window.__cam = () => ({ CX, CY, cs, X0, Z }); window.__drawer = st => setDrawer(st, false); window.__marks = () => reactionMarks.filter(m => m.started && !m.absorbed && !m.muted).length;
+window.call = call; window.__L = L; window.__V = () => V; window.__cs = () => cs; window.__show = w => playShow(w); window.__act = o => act(o); window.__FP = () => FPOS; window.__art = () => "iso"; window.__cam = () => ({ CX, CY, cs, X0, Z }); window.__drawer = st => setDrawer(st, false); window.__marks = () => reactionMarks.filter(m => m.started && !m.absorbed && !m.muted && !m.grouped).length;
 const CT = __TERMS__;
 // 怪物：小怪是带生命的家具，首领占一间房、能力罩住一片房。
 const secsOf = b => Math.round(Math.abs(b) * BEAT_MS / 1000);
@@ -963,27 +998,24 @@ function flyCardToHand(cardId, fromXY, targetKey) {
   el.style.opacity = ".15";
   setTimeout(() => el.remove(), 360);
 }
-function triggerSynergyArcs(o, prior, after) {
+function triggerSynergyArcs(o, prior, after, landed) {
   const room = o.op === "move" ? o.to : o.room;
   if (room == null || !V.rooms[room]?.usable || !prior?.night || !after?.night) return;
   const beforeRows = fcRooms(prior)[room] || {}, afterRows = fcRooms(after)[room] || {};
-  const added = Object.keys(afterRows).filter(k => !beforeRows[k] && k !== "let_down" && k !== "tell");
-  if (!added.length) return;
+  const added = Object.keys(afterRows).filter(row => !beforeRows[row] && row !== "let_down" && row !== "tell");
   const r = V.rooms[room], now = performance.now();
-  const landed = landings.findLast(m => m.room === room);
-  const ax = landed ? landed.x : r.x + 1.5, ay = landed ? landed.y : r.y + 1.5;
-  r.furn.forEach((f, s) => {
-    const [fx, fy] = slotPos(s, r.slots);
-    const bx = r.x + fx, by = r.y + fy;
-    if (Math.hypot(bx - ax, by - ay) < .2) return;
-    linkArcs.push({ room, ax, ay, bx, by, c: ROWC(added[0]) || "#ffd97a", t: now });
-  });
-  callout(room, ui("new_link", { row: RULE(added[0]) }), ROWC(added[0]) || "#ffd36a");
-  flashes[room] = now; flashC[room] = ROWC(added[0]) || "#ffd36a";
-  if (!RM) jig(.7);
-  soundCue("note", 3);
+  const link = after.links?.find(l => l.room === room && landed?.slot != null &&
+    (l.from === landed.slot || l.to === landed.slot) && r.furn[l.from] && r.furn[l.to] &&
+    !prior.links?.some(p => p.room === room && p.row === l.row && p.from === l.from && p.to === l.to));
+  if (!added.length && !link) return;
+  flashes[room] = now; flashC[room] = ROWC(link?.row || added[0]) || "#ffd36a";
+  if (!link) return;
+  const [ax,ay] = slotPos(link.from,r.slots), [bx,by] = slotPos(link.to,r.slots);
+  if (!RM) linkArcs.push({room,ax:r.x+ax,ay:r.y+ay,bx:r.x+bx,by:r.y+by,c:flashC[room],t:now});
+  callout(room,ui("new_link",{row:RULE(link.row)}),flashC[room]);
+  soundCue("note",3);
 }
-function news(k, s, ms) { const n = $("news"); n.innerHTML = `<span class="k">${k}</span>${s}`; n.classList.add("hot"); clearTimeout(news.h); news.h = setTimeout(() => n.classList.remove("hot"), ms || 4000); }
+function news(k, s, ms) { const n = $("news"); delete n.dataset.dayPaid; n.innerHTML = `<span class="k">${k}</span>${s}`; n.classList.add("hot"); clearTimeout(news.h); news.h = setTimeout(() => n.classList.remove("hot"), ms || 4000); }
 const AT = b => { const t = Math.round(b * BEAT_MS / 1000); return ui("at", { m: Math.floor(t / 60), s: String(t % 60).padStart(2, "0") }); };
 const ruleText = (id, r) => fmt((L.rule[id] || ["", ""])[1], { secs: Math.round((r ? r.dur : 0) * BEAT_MS / 1000), x: r ? r.x : 2 });
 // 只跟踪刚改完布置的这一趟。开天后沿用人物 ID，和实战对照。
@@ -1069,25 +1101,25 @@ function showPlacementCue(result) {
   }
   result.append(line);
 }
-function act(o) {
+function act(o, beforeRefresh) {
   if (o.op !== "retire") retArm = false;
   const r = call(o);
   if (!r.ok) { const [k, n] = String(r.err).split(":"); toast(fmt(L.err[k] || r.err, { n })); return false; }
   const prior = V && V.forecast, priorLord = V && V.lord, oldRooms = V && V.rooms;
-  if (o.op === "play" || o.op === "replace_furn" || o.op === "move" || o.op === "lay") recordLanding(o, V, r.r);
+  const landed = ["play", "replace_furn", "move", "lay"].includes(o.op) ? recordLanding(o, V, r.r) : null;
   V = r.r;
   if (o.op === "new" || o.op === "load") { clearToast(); resetMapView(); }
   if (o.op === "dawn") { clearToast(); rumorPopClose(); peekOff(); if (mapLayer === "dungeon") selFac=null; }
   if (o.op === "play" || o.op === "replace_furn" || o.op === "move") {
     clearRoomCalls(o.op === "move" ? o.to : o.room);
-    triggerSynergyArcs(o, prior, V.forecast);
+    triggerSynergyArcs(o, prior, V.forecast, landed);
   }
   if (COACH[coachI]?.k === "c_place2" && ["play", "replace_furn", "lay", "stack", "merge"].includes(o.op)) coachShown.usedCard = true;
   const result = $("layout-result"), after = V.forecast;
   result.textContent = "";
   if (layoutOps.has(o.op)) {
     placementCue = placementChange(prior, after, oldRooms, V.rooms);
-    forkTrafficUntil = placementCue?.flow?.length ? performance.now() + 5200 : 0;
+    forkTrafficUntil = placementCue?.kind === "fork" ? performance.now() + 1600 : 0;
   } else if (placementCue && ["pack", "pick", "reroll"].includes(o.op)) {
     // 开包、选牌没有动布置；只在原先跟踪的这一趟完全没变时保留。
     const old = sameNightRoster(prior, after)?.get(placementCue.id);
@@ -1109,7 +1141,9 @@ function act(o) {
     toast(m); callout(V.lord, ui("lord_here"), "#e0b02a");
   }
   showPlacementCue(result);
-  handleFx(o.op === "next_event" || (o.op === "step" && o.n > 2)); refresh(); save(); return true;
+  handleFx(o.op === "next_event" || (o.op === "step" && o.n > 2));
+  if (beforeRefresh) beforeRefresh();
+  refresh(); save(); return true;
 }
 let lastSave = 0;
 function save() {
@@ -1193,10 +1227,10 @@ const WHITE = {};
 function whiteOf(k) { if (WHITE[k]) return WHITE[k]; const im = IMG[k]; if (!im || !im.complete || !im.width) return null; const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const g = c.getContext("2d"); g.drawImage(im, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); return WHITE[k] = c; }
 
 let relicR = null, relicT = null;
-let tierFx = 0, selFac = null, calls = [], plantR = null, plantA = null;
+let selFac = null, calls = [], plantR = null, plantA = null;
 function callout(r, s, c) { if (r === null || r === undefined || !V.rooms[r]) return; calls = calls.filter(x => x.r !== r); calls.push({ r, s, c: c || "#d9a441", t: performance.now() }); }
 // 夜里预演明天：名单、指着谁画谁的路线、被改了的标出原因、失效的属性标在房上。
-let fcHover = null, fcPrev = {}, fcFlash = {}, fcRows = [];
+let fcFollow = null, fcHover = null, fcPrev = {}, fcFlash = {}, fcRows = [];
 const fcT = b => { const t = Math.max(0, Math.round(b * BEAT_MS / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
 function fcWhy(c) {
   if (!c) return "";
@@ -1241,11 +1275,7 @@ function changedWalkHits(before, after) {
   return `<div class="fc-hits"><b>${RN(room)}</b> · ${hits.join("")}</div>${note}`;
 }
 function lastNightReceipt(F) {
-  const day = V.day && V.day.no;
-  if (!day || F.day !== day + 1) return null;
-  if (V.day.last && V.day.last.day === day) return V.day.last;
-  const night = V.log.find(entry => entry.key === "night" && entry.args.day === day && Number.isFinite(entry.args.earned));
-  return night ? { day, earned: night.args.earned } : null;
+  return F.day === V.day.no + 1 ? dailyReceipt() : null;
 }
 function nightComparison(F, last) {
   if (!last || !SHOW_NUM) return "";
@@ -1269,19 +1299,40 @@ function nightComparison(F, last) {
 function forecastRouteKey(row) {
   if (row.sq) return "squad:" + row.sq.i;
   if (row.hand !== undefined) return "card:" + row.kind;
-  return "visitor:" + row.i + ":" + row.kind;
+  return "visitor:" + row.id;
 }
 function bindForecastRoutes(el, previousKey) {
-  fcHover = previousKey ? fcRows.find(row => forecastRouteKey(row) === previousKey) || null : null;
-  el.querySelectorAll("[data-f]").forEach(node => {
-    const row = fcRows[Number(node.dataset.f)];
+  const rows = [...el.querySelectorAll("[data-f]")];
+  const pinned = () => fcRows.find(row => forecastRouteKey(row) === fcFollow?.key);
+  if (fcFollow && (fcFollow.day !== V.forecast.day || !pinned())) fcFollow = null;
+  fcHover = (previousKey && fcRows.find(row => forecastRouteKey(row) === previousKey)) || (!selKey && pinned()) || null;
+  function mark() {
+    for (const node of rows) {
+      const followed = forecastRouteKey(fcRows[+node.dataset.f]) === fcFollow?.key;
+      node.classList.toggle("followed", followed);
+      if (node.matches(".fi")) node.setAttribute("aria-pressed", String(followed));
+    }
+  }
+  for (const node of rows) {
+    const row = fcRows[+node.dataset.f];
+    if (node.matches(".fi")) {
+      node.tabIndex = 0;
+      node.setAttribute("role", "button");
+      node.onkeydown = e => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault(); e.stopPropagation(); node.click();
+      };
+    }
     node.onpointerenter = e => { if (e.pointerType === "mouse") fcHover = row; };
-    node.onpointerleave = e => { if (e.pointerType === "mouse" && fcHover === row) fcHover = null; };
-    node.onclick = e => {
-      if (e.pointerType === "mouse") fcHover = row;
-      else fcHover = fcHover === row ? null : row;
+    node.onpointerleave = e => { if (e.pointerType === "mouse" && fcHover === row) fcHover = (!selKey && pinned()) || null; };
+    node.onclick = () => {
+      const key = forecastRouteKey(row);
+      fcFollow = fcFollow?.key === key ? null : {key, day:V.forecast.day, id:row.sq || row.hand !== undefined ? null : row.id};
+      fcHover = pinned() || null;
+      mark();
     };
-  });
+  }
+  mark();
 }
 // 用这次预演的来客与反应给一条观察线索。是否守住始终取引擎结果。
 function raidClue(F, open) {
@@ -1686,7 +1737,9 @@ function recordLanding(o, before, after) {
     x = r.x + 1.5; y = r.y + 2.3;
   } else return;
   landings = landings.filter(m => m.x !== x || m.y !== y);
-  landings.push({room, slot, card:item.id, x, y, at:performance.now()});
+  const landed = {room, slot, card:item.id, x, y, at:performance.now()};
+  landings.push(landed);
+  return landed;
 }
 function stageReaction(f, roomOrder, now, exits, skipping) {
   const room = V.rooms[f.room], id = f.recipient;
@@ -1707,7 +1760,11 @@ function stageReaction(f, roomOrder, now, exits, skipping) {
   const [fx, fy] = slot === null ? [1.5, 1.5] : slotPos(slot, room.slots);
   const actor = V.advs.find(a => a.id === id), pos = f.position || (actor ? [actor.x, actor.y] : exits.get(id)?.position);
   const score = baseGain > 0 ? "+" + nf(baseGain) + " ×" + nf(mult) : mult > 1 ? "×" + nf(mult) : "";
-  reactionMarks.push({ room: f.room, id, at, count, tier, muted, lane: idx % 4, slot, card, trail: reactionTrail(f), rule: f.row,
+  // 同房同一普通反应的短促连响共享提示；每个人的分数和链数仍照常结算。
+  const prior = tier === 0 && reactionMarks.findLast(m => !m.grouped && m.tier === 0 && m.room === f.room &&
+    m.slot === slot && m.rule === f.row && m.score === score && !m.absorbed && Math.abs(at - m.at) <= (fast ? 110 : 220));
+  if (prior) prior.repeats = (prior.repeats || 1) + 1;
+  reactionMarks.push({ room: f.room, id, at, count, tier, muted, grouped:!!prior, lane: idx % 4, slot, card, trail: reactionTrail(f), rule: f.row,
     score, mult, after: (f.base || 0) * (f.mult || 1), absorb: fast ? 170 : 440,
     sx: room.x + fx, sy: room.y + fy, tx: pos ? pos[0] + .5 : null,
     ty: pos ? pos[1] + .5 : null,
@@ -1731,7 +1788,7 @@ function activateReactions(now) {
     }
     if (m.started || now < m.at) continue;
     m.started = true;
-    if (m.muted) continue;
+    if (m.muted || m.grouped) continue;
     soundCue("note", m.count);
     if (RM) continue;
     if (m.slot !== null && V.rooms[m.room]?.furn[m.slot]?.id === m.card) jolts[m.room + ":" + m.slot] = { slot: m.slot, t: now, strength: 1 + .25 * m.tier };
@@ -1848,7 +1905,7 @@ function drawReactions(now, S, visibleRoom, notes) {
   }
   // 反应先在家具上弹性冒出、微微上浮停读，再沿弧线加速吸进冒险者身后的数字里。
   for (const m of reactionMarks) {
-    if (!m.started || m.absorbed) continue;
+    if (!m.started || m.absorbed || m.grouped) continue;
     const r = V.rooms[m.room];
     if (!r || !visibleRoom(r)) continue;
     if (m.slot !== null && r.furn[m.slot]?.id !== m.card) continue;
@@ -1856,7 +1913,7 @@ function drawReactions(now, S, visibleRoom, notes) {
     const font = (m.muted ? 9 : 10 + m.tier) * dpr;
     ctx.font = (m.muted ? "600 " : "bold ") + Math.round(font) + "px sans-serif";
     const streak = !m.muted && [3, 6, 10].includes(m.count) ? ui("combo_count", { n: m.count }) + " " : "";
-    const text = streak + RULE(m.rule) + (m.score ? "  " + m.score : "");
+    const text = streak + RULE(m.rule) + (m.repeats ? ui("reaction_repeats", {n:m.repeats}) : "") + (m.score ? "  " + m.score : "");
     const w = ctx.measureText(text).width + 8 * dpr, h = font + (m.muted ? 4 : 6) * dpr;
     if (!m.home) {
       const [u, v] = isoPoint(m.sx, m.sy, S);
@@ -1935,7 +1992,7 @@ function handleFx(skipping = false) {
       delete chainStep[f.exit]; delete tally[f.exit]; delete advHead[f.exit];
     }
     if (f.discovery) toast(ui("advance_found", { rule:RULE(f.discovery) }));
-    if (f.tier !== undefined) { soundCue("unlock"); tierFx = performance.now(); const t = V.log.find(l => l.key === "tier" && l.args.tier === f.tier); if (t) news(ui("news_tier"), t.args.cards.map(CN).concat(t.args.kinds.map(KN)).join("、"), 7000); fit(); }
+    if (f.tier !== undefined) { soundCue("unlock"); const t = V.log.find(l => l.key === "tier" && l.args.tier === f.tier); if (t) news(ui("news_tier"), t.args.cards.map(CN).concat(t.args.kinds.map(KN)).join("、"), 7000); fit(); }
     if (f.merge) { const s = ui("merge_text", { card: CN(f.merge), lv: f.lv }); news(ui("news_merge"), s, 6000); hammer(f); toast(s); if (f.room !== undefined && f.room !== null) callout(f.room, ui("lv_up_s", { n: f.lv }), "#e0b02a"); }
     if (f.kept) keptIds = f.kept;
     if (f.wave !== undefined && f.start) {
@@ -1947,7 +2004,24 @@ function handleFx(skipping = false) {
       if (!f.friendly) callout(f.target, ui("wave_mark"), "#d0482e");
       activeRaidTarget = f.friendly ? null : f.target;
     }
-    if (f.night !== undefined) { setTimeout(() => { const lg = V.log.find(l => l.key === "night" && l.args.day === f.night); const e = lg && lg.args.earned !== undefined ? ui("night_earned", { n: nf(lg.args.earned) }) : ""; const up = performance.now() - tierFx < 200 ? ui("night_tier", { n: V.tier + 1 }) : ""; (performance.now() - repAt < 12000 ? (c, t) => news(t, e, 6000) : wres)("ok", ui("night_t", { n: f.night }), [e, SHOW_NUM && lg && lg.args.estimate != null ? ui("night_estimate", { n:nf(lg.args.estimate) }) : "", up, ui((V.town.facilities || []).some(x => x.id === "tavern" && x.open && x.ops !== false) ? "night_l" : "night_l0", { n: f.night + 1 })], 9000); if (up) setTimeout(() => jig(2.5), 200 + 380); }, 0); if (mapLayer === "surface" && (V.town.facilities || []).some(x => x.id === "tavern" && x.open && x.ops !== false)) selFac = "tavern"; }
+    if (f.night !== undefined) {
+      setTimeout(() => {
+        const receipt = dailyReceipt();
+        if (!receipt || receipt.day !== f.night) return;
+        const tier = V.fx.some(e => e.tier !== undefined) ? ui("night_tier", {n:V.tier + 1}) : "";
+        news(ui("night_t", {n:receipt.day}), [ui("ledger_offer", {n:nf(receipt.earned)}), tier].filter(Boolean).join(" · "), 6000);
+        $("news").dataset.dayPaid = String(receipt.day);
+        const reward = $("wres");
+        if (reward.dataset.rewardDay === String(receipt.day) && reward.classList.contains("on") && !V.offer.length) {
+          const link = document.createElement("button");
+          link.type = "button"; link.className = "day-ledger-link"; link.textContent = ui("ledger_view");
+          link.onclick = e => { e.stopPropagation(); openDailyLedger(e); };
+          reward.querySelector(".t").appendChild(link);
+          placeRewardPanel();
+        }
+      }, 0);
+      if (mapLayer === "surface" && (V.town.facilities || []).some(x => x.id === "tavern" && x.open && x.ops !== false)) selFac = "tavern";
+    }
     if (f.mob !== undefined && f.room !== undefined && V.rooms[f.room]) { const R = V.rooms[f.room], sl = R.furn.findIndex(x => x.id === f.mob), [fx, fy] = slotPos(sl, R.slots); if (sl >= 0) jolts[f.room] = { slot: sl, t: performance.now() }; pops.push({ s: f.left > 0 ? "-1" : ui("mob_ko"), x: R.x + fx, y: R.y + fy - .5, c: "#fff", bg: "#8a1f1f", t: performance.now(), big: f.left <= 0 }); }
     if (f.boss !== undefined && f.left !== undefined && f.room !== undefined && V.rooms[f.room]) { const R = V.rooms[f.room]; bossHit[f.room] = performance.now(); jig(.8); pops.push({ s: f.left > 0 ? "-1" : ui("boss_ko"), x: R.x + 1.5, y: R.y + .6, c: "#fff", bg: "#d0482e", t: performance.now(), big: true }); }
     if (f.boss_down !== undefined && V.rooms[f.room]) { freeze(90); jig(2.2); callout(f.room, ui("boss_down_s"), "#d0482e"); }
@@ -1964,12 +2038,12 @@ function handleFx(skipping = false) {
       freeze(140);
       news(ui(f.held ? "wave_ok" : f.counted ? "wave_fail" : "wres_lost_free"), "", 6000);
       const rep = raidReport(f.report);
-      if (rep.length) repAt = performance.now();
       if (f.held) {
         wres("ok", ui("wres_ok", { n: f.wave }), [ui("wres_bounty", { n: nf(f.bounty) }) + (f.drop ? ui("wres_drop", { card: CN(f.drop) }) : "")].concat(rep), rep.length ? 15000 : 7000);
       } else {
         wres("", ui("wres_lost", { n: f.wave }), [f.counted ? ui("wres_lost_c", { n: f.losses, m: V.wave.lives }) : ui("wres_lost_free")].concat(rep), rep.length ? 15000 : 7000);
       }
+      $("wres").dataset.rewardDay = String(V.day.no);
       const defendedRoom = V.rooms[f.target ?? activeRaidTarget];
       if (f.held && !f.friendly && defendedRoom) {
         const at = finalMarks.reduce((last, m) => Math.max(last, m.at), now);
@@ -1980,7 +2054,7 @@ function handleFx(skipping = false) {
   }
 }
 let keptIds = null;
-let activeRaidTarget = null, repAt = 0;
+let activeRaidTarget = null;
 // 战报：每个讨伐队员一行。
 function raidReport(rs) {
   return (rs || []).map(r => {
@@ -2079,15 +2153,19 @@ function roll(el, from, to, ms) {
   const f = now => { const k = Math.min(1, (now - t0) / ms); el.textContent = nf(from + (to - from) * k); if (k < 1) requestAnimationFrame(f); else { el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); } };
   requestAnimationFrame(f);
 }
-function settlementFormula(w) {
-  const el = $("bar").querySelector(".receipt");
-  el.parentElement.classList.toggle("settled", !!w);
-  if (!w) return;
+function payoutFormula(w) {
+  if (!Number.isFinite(w.base) || !Number.isFinite(w.mult)) return "";
   const factors = [nf(w.base), nf(w.mult)];
   if (w.end_x > 1) factors.push(nf(w.end_x));
   if (w.variety_pct > 100) factors.push(nf(w.variety_pct) + "%");
   const product = factors.join(" × ");
-  el.textContent = (w.variety_pct > 100 ? "⌊" + product + "⌋" : product) + (w.bounty ? " + " + nf(w.bounty) : "");
+  return (w.variety_pct > 100 ? "⌊" + product + "⌋" : product) + (w.bounty ? " + " + nf(w.bounty) : "");
+}
+function settlementFormula(w) {
+  const el = $("bar").querySelector(".receipt");
+  el.parentElement.classList.toggle("settled", !!w);
+  if (!w) return;
+  el.textContent = payoutFormula(w);
   el.title = ui("bar_formula");
 }
 function exLine(w) { return [w.bounty ? ui("bar_bounty", { n: w.bounty }) : "", w.dead ? ui("bar_dead") : "", w.record ? ui("news_best") : ""].filter(Boolean).join(" · "); }
@@ -2176,12 +2254,105 @@ function hammer(f) {
 let paused = false, hold = false;
 function setHold(v) { hold = v; $("pz").classList.toggle("on", hold); $("pz").textContent = hold ? ui("resume") : ui("pause"); $("pbadge").textContent = ui(matchMedia("(pointer:coarse)").matches ? "paused_short" : "paused_badge"); $("pbadge").classList.toggle("on", hold); }
 const NIGHT = () => !!(V && V.day && V.day.phase === "night");
+// 旧存档只保存了最高一笔。从当天的日志恢复其余离场，缺失的明细保留在当日总额里。
+function dailyReceipt() {
+  if (!NIGHT() || !V.day.no) return null;
+  if (V.day.last?.day === V.day.no) return V.day.last;
+  const event = V.log.find(l => l.key === "night" && l.args.day === V.day.no);
+  const earned = event?.args.earned ?? V.day.last_earned;
+  return Number.isFinite(earned) ? {day:V.day.no, earned} : null;
+}
+function oldDayWalks(receipt) {
+  const end = V.log.findIndex(l => l.key === "night" && l.args.day === receipt.day);
+  const entries = [];
+  let complete = false;
+  if (end >= 0) for (const event of V.log.slice(end + 1)) {
+    if (event.key === "dawn" || event.key === "night") {
+      complete = event.key === "dawn" && event.args.day === receipt.day;
+      break;
+    }
+    entries.push(event);
+  }
+  const visits = entries.filter(l => l.key === "walk").reverse().map(l => l.args);
+  if (receipt.top) {
+    const match = visits.findIndex(v => v.kind === receipt.top.kind && v.total === receipt.top.total &&
+      JSON.stringify(v.name) === JSON.stringify(receipt.top.name));
+    if (match >= 0) visits[match] = {...visits[match], ...receipt.top};
+    else if (!complete) visits.push(receipt.top);
+  }
+  const raid = receipt.raid_bounty ?? entries.filter(l => l.key === "wave_held").reduce((n,l) => n + l.args.bounty, 0);
+  return {visits, raid, complete};
+}
+function openDailyLedger(event) {
+  const receipt = dailyReceipt(), dialog = $("daily-ledger");
+  if (!receipt || dialog.open) return;
+  const {visits, raid, complete} = Array.isArray(receipt.visits)
+    ? {visits:receipt.visits, raid:receipt.raid_bounty, complete:true} : oldDayWalks(receipt);
+  const total = visits.reduce((n,v) => n + v.total, 0);
+  const body = $("ledger-body");
+  body.replaceChildren();
+  const append = (parent, tag, cls, text) => {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text) el.textContent = text;
+    parent.appendChild(el);
+    return el;
+  };
+  $("ledger-title").textContent = ui("ledger_title", {day:receipt.day});
+  $("ledger-back").textContent = ui($("offer").classList.contains("on") && !$("over").classList.contains("on") ? "ledger_back_offer" : "back");
+  const header = append(body, "div", "ledger-summary");
+  append(header, "b", "", ui("ledger_total", {n:nf(receipt.earned)}));
+  const balance = [ui("ledger_walks", {n:nf(total)})];
+  if (raid) balance.push(ui("ledger_raid", {n:nf(raid)}));
+  if (receipt.earned !== total + raid) balance.push(ui("ledger_remainder", {n:nf(receipt.earned - total - raid)}));
+  append(header, "span", "dim", balance.join(" + "));
+  if (!complete) append(body, "p", "ledger-note", ui("ledger_partial"));
+  const top = visits.reduce((best, v) => !best || v.total > best.total ? v : best, null);
+  for (const v of top ? [top, ...visits.filter(v => v !== top)] : []) {
+    const row = append(body, "details", "ledger-walk");
+    row.open = v === top;
+    const line = append(row, "summary");
+    const name = v.look || typeof v.name === "string" ? advName(v) : "", kind = KN(v.kind);
+    append(line, "span", "", [name, kind, v.raid ? ui("sq_raid") : ""].filter(Boolean).join(" · "));
+    append(line, "strong", "", "+" + nf(v.total));
+    const outcome = v.end ? ui(v.end === "fled" ? "rep_fled" : v.end === "dead" ? "rep_dead0" : "rep_home") : v.dead ? ui("rep_dead0") : "";
+    const hits = (v.hits || []).filter(h => h.row !== "tell");
+    const rows = hits.length ? hits.map(h => RN(h.room) + " " + RULE(h.row) + (h.n > 1 ? " ×" + h.n : ""))
+      : [...new Set(v.rows || [])].filter(id => id !== "tell").map(RULE);
+    if (rows.length || outcome) append(row, "p", "", [rows.join("、"), outcome].filter(Boolean).join(" · "));
+    const formula = v.end_x != null && v.variety_pct != null ? payoutFormula(v) : "";
+    if (formula) {
+      const factors = [ui("ledger_base", {n:nf(v.base)}), ui("ledger_mult", {n:nf(v.mult)})];
+      if (v.end_x > 1) factors.push(ui("ledger_end", {n:nf(v.end_x)}));
+      if (v.variety_pct > 100) factors.push(ui("ledger_variety", {n:nf(v.variety_pct)}));
+      if (v.bounty) factors.push(ui("bar_bounty", {n:nf(v.bounty)}));
+      append(row, "p", "", factors.join(" · "));
+      append(row, "p", "", formula + " = " + nf(v.total));
+    }
+  }
+  const reward = event?.currentTarget?.closest("#wres");
+  if (reward) {
+    clearTimeout(wres.h);
+    dialog.addEventListener("close", () => {
+      if (reward.dataset.rewardDay === String(receipt.day))
+        wres.h = setTimeout(() => reward.classList.remove("on"), 7000);
+    }, {once:true});
+  }
+  dialog.showModal();
+  body.scrollTop = 0;
+}
+$("ledger-back").onclick = () => $("daily-ledger").close();
+$("daily-ledger").addEventListener("keydown", e => e.stopPropagation());
+$("day-paid").onclick = openDailyLedger;
 function dayHud() {
   const d = V.day, el = $("day"), b = $("dawn"); if (!d) { el.innerHTML = ""; b.classList.remove("on"); return; }
-  if (dayHud.phase !== d.phase) { dayHud.phase = d.phase; placeFoot(wideSide()); }
+  if (dayHud.phase !== d.phase) { dayHud.phase = d.phase; placeFoot(wideSide()); placeRewardPanel(); }
   const ph = d.phase === "day" ? ui("ph_day", { n: d.squads_in, m: d.squads_total }) : d.phase === "dusk" ? ui("ph_dusk") : ui("ph_night");
 
   el.innerHTML = `${d.of ? ui("day_no", { n: d.no, of: d.of }) : ui("day_n", { n: d.no })} · <span style="color:${d.phase === "day" ? "var(--gold)" : "#8aa0d0"}">${ph}</span>`;
+  const receipt = dailyReceipt(), paid = $("day-paid");
+  paid.hidden = !receipt;
+  if (receipt) paid.textContent = ui("ledger_link", {n:nf(receipt.earned)});
   const can = d.phase === "night" && !V.over && (!d.of || d.no < d.of);
   b.textContent = ui("dawn", { n: d.no + 1 }); b.classList.toggle("on", can);
 }
@@ -2233,7 +2404,7 @@ function waveHud() {
   el.innerHTML = h;
   const rb = $("retb"); if (rb) rb.onclick = () => { if (!retArm) { retArm = true; rb.textContent = ui("retire_ask"); toast(ui("retire_tip")); return; } retArm = false; act({ op: "retire" }); refresh(); };
 }
-function wres(cls, t, l, ms) { const el = $("wres"); el.className = "on " + cls; el.innerHTML = `<div class="t">${t}</div><div class="l">${Array.isArray(l) ? l.filter(Boolean).map((x, i) => `<div class="ln" style="animation-delay:${200 + i * 380}ms">${x}</div>`).join("") : l}</div>`; clearTimeout(wres.h); wres.h = setTimeout(() => el.className = "", ms || 7000); el.onclick = () => el.className = ""; }
+function wres(cls, t, l, ms) { const el = $("wres"); delete el.dataset.rewardDay; el.className = "on " + cls; el.innerHTML = `<div class="t">${t}</div><div class="l">${Array.isArray(l) ? l.filter(Boolean).map((x, i) => `<div class="ln" style="animation-delay:${200 + i * 380}ms">${x}</div>`).join("") : l}</div>`; clearTimeout(wres.h); wres.h = setTimeout(() => el.className = "", ms || 7000); el.onclick = () => el.className = ""; }
 let overSaved = null;
 function overScreen() {
   const o = V.over, el = $("over"); if (!o) { el.classList.remove("on"); overSaved = null; return; }
@@ -2246,6 +2417,8 @@ function overScreen() {
   let m = meta ? call({ op: "meta", meta }).r.meta : o.meta;
   const draw = () => {
     let h = `<div class="box"><div class="title">${ui("over_t")}</div><div class="sub">${(o.days !== undefined ? ui("over_days", { days: o.days, losses: o.losses || 0 }) : "") + ui("over_line", { waves: o.waves, held: o.held, seen: o.seen, best: nf(o.best), infamy: nf(o.infamy) })}</div>`;
+    const receipt = dailyReceipt();
+    if (receipt) h += `<button type="button" class="day-ledger-link" id="over-paid">${ui("ledger_offer", {n:nf(receipt.earned)})}</button>`;
     if (o.unlocked && o.unlocked.length) h += `<div class="sub" style="margin-top:8px">${ui("over_unlocked")}</div><div class="vg">${o.unlocked.map(id => { const c = V.hand.find(x => x.id === id) || { id, lv: 1, kind: L.card_kindof && L.card_kindof[id] || "furn", rare: 0, attrs: FURN_ATTRS[id] || [] }; return cardHtml(c, ""); }).join("")}</div>`;
     if (m) {
       h += `<div class="sub" style="margin-top:10px">${ui("shop_t", { n: nf(m.infamy), runs: m.runs, best: m.best_days })}</div>`;
@@ -2256,6 +2429,7 @@ function overScreen() {
     if (o.seed != null) h += `<div class="sub">${ui("run_seed", { n: o.seed })}</div>`;
     h += `<div class="acts" style="margin-top:12px"><button class="main" id="newg">${ui("new_game")}</button>${o.seed == null ? "" : `<button id="replay">${ui("replay_seed")}</button>`}</div></div>`;
     el.innerHTML = h;
+    if ($("over-paid")) $("over-paid").onclick = openDailyLedger;
     el.querySelectorAll("[data-buy]").forEach(b => b.onclick = () => { const r = call({ op: "meta_buy", meta: loadMeta() || meta, id: b.dataset.buy }); if (!r.ok) { toast(fmt(L.err[String(r.err).split(":")[0]] || r.err, {})); return; } meta = r.r.save; saveMeta(meta); m = r.r.meta; draw(); });
     const startRun = seed => {
       const next = call({ op: "new", seed, meta: loadMeta() || meta });
@@ -2357,24 +2531,36 @@ function hudNums() {
 
 // ---------- 仓库 ----------
 const keyOf = c => c.id + ":" + c.lv;
+let handSort = "recent", sortedOrder = null;
+function stableOrder(order, groups, suffix) {
+  if (groups.size === order.length && order.every(k => groups.has(k))) return order;
+  const next = order.filter(k => groups.has(k));
+  for (const k of groups.keys()) if (!next.includes(k)) next.push(k);
+  LS.set(SAVE_KEY + suffix, JSON.stringify(next));
+  return next;
+}
 function groups() {
   const m = new Map();
   V.hand.forEach((c, i) => { const k = keyOf(c); if (!m.has(k)) m.set(k, { c, i, n: 0 }); m.get(k).n++; });
-  for (const k of m.keys()) if (!handOrder.includes(k)) handOrder.unshift(k);
-  handOrder = handOrder.filter(k => m.has(k));
-  const cards = handOrder.map(k => m.get(k));
-  if (handSort === "recent") return cards;
-  const school = g => { const i = V.packs.findIndex(p => p.id !== "mixed" && p.cards.includes(g.c.id)); return i < 0 ? V.packs.length : i; };
-  return cards.sort((a, b) => handSort === "level" ? b.c.lv - a.c.lv || school(a) - school(b) : school(a) - school(b) || b.c.lv - a.c.lv);
-
+  handOrder = stableOrder(handOrder, m, "-order");
+  if (handSort === "recent") return handOrder.map(k => m.get(k));
+  // 主动整理一次，随后领牌、取回家具都只在末尾补新牌。
+  if (sortedOrder === null) {
+    const school = g => { const i = V.packs.findIndex(p => p.id !== "mixed" && p.cards.includes(g.c.id)); return i < 0 ? V.packs.length : i; };
+    const cards = handOrder.map(k => m.get(k));
+    cards.sort((a, b) => handSort === "level" ? b.c.lv - a.c.lv || school(a) - school(b) : school(a) - school(b) || b.c.lv - a.c.lv);
+    sortedOrder = cards.map(g => keyOf(g.c));
+    LS.set(SAVE_KEY + "-sorted", JSON.stringify(sortedOrder));
+  } else sortedOrder = stableOrder(sortedOrder, m, "-sorted");
+  return sortedOrder.map(k => m.get(k));
 }
-let handSort = "recent";
 document.querySelectorAll("#deckh [data-sort]").forEach(b => {
   b.textContent = ui("sort_" + b.dataset.sort);
   b.onclick = () => {
     handSort = handSort === b.dataset.sort ? "recent" : b.dataset.sort;
+    sortedOrder = null;
     try { localStorage.setItem(SAVE_KEY + "-sort", handSort); } catch (_) {}
-    hand();
+    hand(); coach();
   };
 });
 const HAND_MAX = 8;
@@ -2463,29 +2649,34 @@ function hand() {
   const show8 = gs, rest = 0;
   { const sb = $("slotb"), on = NIGHT() && V.slot_cost != null && (V.boss_used > 0 || V.magic >= V.slot_cost); sb.style.display = on ? "" : "none"; if (on) { const t = ui("slot_s", { n: nf(V.slot_cost) }); if (sb.textContent !== t) sb.textContent = t; sb.title = ui("slot_buy", { n: nf(V.slot_cost) }); sb.disabled = V.magic < V.slot_cost; sb.classList.toggle("can", !sb.disabled); } }
   $("deckh").firstChild.textContent = ui("deck"); $("deckh").children[1].textContent = ui("deck_hint", { n: V.hand.length }) + (V.boss_cap ? " · " + ui("boss_cap", { a: V.boss_used || 0, b: V.boss_cap }) : "");
-  el.innerHTML = gs.length ? show8.map(g => cardHtml(g.c, selKey === keyOf(g.c) ? "sel" : "", g.n)).join("") + (rest > 0 ? `<button class="more" id="moreb">${ui("more_cards", { n: rest })}</button>` : "") : `<span class="dim">${ui("storage_empty")}</span>`;
+  const html = gs.length ? show8.map(g => cardHtml(g.c, selKey === keyOf(g.c) ? "sel" : "", g.n)).join("") + (rest > 0 ? `<button class="more" id="moreb">${ui("more_cards", { n: rest })}</button>` : "") : `<span class="dim">${ui("storage_empty")}</span>`;
+  if (hand.markup === html) return;
+  hand.markup = html;
+  el.innerHTML = html;
   el.querySelectorAll("[data-k]").forEach(d => {
     d.onpointerdown = e => startDrag(e, { kind: "hand", key: d.dataset.k }, d.outerHTML);
     // 等点击落在原卡上再打开详情，避免触屏的同一次点击落在新出现的词条上。
     d.onclick = () => { if (!noClick) pickKey(d.dataset.k); };
   });
   const mb = $("moreb"); if (mb) mb.onclick = () => { tab = "cards"; pane(); $("tabs").scrollIntoView({ block: "start", behavior: "smooth" }); };
-  hudNums();
 }
-let fullRoom = null, fullSource = null;
+let fullRoom = null, fullSource = null, replacement = null;
 function cancelCard() {
-  selKey = null; prevw = null; fullRoom = null; fullSource = null; selRoom = null; selEdge = null; digArm = null;
+  selKey = null; prevw = null; fullRoom = null; fullSource = null; replacement = null; selRoom = null; selEdge = null; digArm = null;
   clearToast();
   refresh();
 }
 function keepCopies(key, room) {
-  fullRoom = null; fullSource = null; selEdge = null; selRoom = room;
+  fullRoom = null; fullSource = null; replacement = null; digArm = null; selEdge = null; selRoom = room;
   const count = V.hand.filter(c => keyOf(c) === key).length;
   selKey = count ? key : null;
-  if (count) { doPreview(); toast(ui("remaining_cards", { n: count })); }
+  if (count) toast(ui("remaining_cards", { n: count }));
   else { prevw = null; clearToast(); }
   if (drawerMQ.matches && drawer === "peek") drawerSel = [selRoom, selAdv, selFac, selEdge, fullRoom].join("|");
-  refresh();
+}
+function markHandCard(key) {
+  const el = $("hand")?.querySelector(`[data-k="${key}"]`);
+  if (el) { el.classList.remove("just-back"); void el.offsetWidth; el.classList.add("just-back"); }
 }
 function reclaimFurn(room, slot) {
   const r = V.rooms[room];
@@ -2495,14 +2686,12 @@ function reclaimFurn(room, slot) {
     ? mapClient(r.x + 1.5, r.y + 1.5)
     : (() => { const [fx, fy] = slotPos(slot, r.slots); return mapClient(r.x + fx, r.y + fy); })();
   const key = f.id + ":" + f.lv;
-  if (!act({ op: "back", room, slot })) return false;
-  clearRoomCalls(room);
-  handOrder = [key, ...handOrder.filter(x => x !== key)];
-  if (fullRoom === room) { fullRoom = null; fullSource = null; }
-  refresh();
+  if (!act({ op: "back", room, slot }, () => {
+    clearRoomCalls(room);
+    if (fullRoom === room) { fullRoom = null; fullSource = null; replacement = null; }
+  })) return false;
   flyCardToHand(f.id, fromXY, key);
-  const el = $("hand")?.querySelector(`[data-k="${key}"]`);
-  if (el) { el.classList.remove("just-back"); void el.offsetWidth; el.classList.add("just-back"); }
+  markHandCard(key);
   toast(ui("reclaimed", { card: CN(f.id) }));
   return true;
 }
@@ -2511,24 +2700,20 @@ function replaceFurnAt(room, handIdx, slot, key) {
   if (!r || !old || !c) return false;
   const [fx, fy] = slotPos(slot, r.slots), fromXY = mapClient(r.x + fx, r.y + fy);
   const oldKey = old.id + ":" + old.lv;
-  if (!act({ op: "replace_furn", room, hand: handIdx, slot })) return false;
-  clearRoomCalls(room);
-  handOrder = [oldKey, ...handOrder.filter(x => x !== oldKey)];
-  keepCopies(key, room);
+  if (!act({ op: "replace_furn", room, hand: handIdx, slot }, () => keepCopies(key, room))) return false;
   flyCardToHand(old.id, fromXY, oldKey);
-  const el = $("hand")?.querySelector(`[data-k="${oldKey}"]`);
-  if (el) { el.classList.remove("just-back"); void el.offsetWidth; el.classList.add("just-back"); }
+  markHandCard(oldKey);
   toast(ui("replaced", { old: CN(old.id), card: CN(c.id) }));
   return true;
 }
 function pickKey(k) {
-  selFac = null; fullRoom = null; fullSource = null;
+  selFac = null; fullRoom = null; fullSource = null; replacement = null; digArm = null;
   if (k && k === selKey) { cancelCard(); return; }
   clearToast();
   selKey = k; fcHover = null;
   const c0 = V.hand.find(x => keyOf(x) === k);
   if (c0) toast(ui(c0.kind === "foe" ? "sel_foe" : c0.kind === "pass" ? "sel_pass" : "sel_room"));
-  if (selKey) { handOrder = [k].concat(handOrder.filter(x => x !== k)); seenCards.add(k.split(":")[0]); saveSeen(); }
+  if (selKey) { seenCards.add(k.split(":")[0]); saveSeen(); }
   selAdv = null; selRoom = null; selEdge = null;
   doPreview();
   if (drawerMQ.matches && c0 && c0.kind !== "foe" && drawer !== "peek") setDrawer("peek");
@@ -2546,7 +2731,7 @@ function gainWorkerMain() {
     try {
       if (data.module) engine = new WebAssembly.Instance(data.module, {}).exports;
       if (data.state) state = data.state;
-      self.postMessage(wasmCommand(engine, { op: "gain_snapshot", state, hand: data.hand }));
+      self.postMessage(wasmCommand(engine, { ...data.query, op: data.query.op === "gain" ? "gain_snapshot" : "slot_snapshot", state }));
     } catch (error) {
       self.postMessage({ ok: false });
     }
@@ -2559,12 +2744,21 @@ function applyGains(rows) {
   });
   sheet();
 }
+function activeGain(job) {
+  return job && job.view === V && (job.slot ? replacement?.key === job.key : selKey === job.key && fullRoom === null);
+}
 function finishGain(result) {
   const job = runningGain;
   runningGain = null;
   if (job && job.view === V && result.ok) {
     cardGains.set(job.key, result.r);
-    if (selKey === job.key) applyGains(result.r);
+    if (activeGain(job)) {
+      if (job.slot) { replacement.result = result.r; sheet(); }
+      else applyGains(result.r);
+    }
+  } else if (job?.slot && activeGain(job)) {
+    replacement.failed = true;
+    sheet();
   }
   sendGain();
 }
@@ -2573,18 +2767,17 @@ function fallbackGain() {
   if (gainWorker) gainWorker.terminate();
   gainWorker = null;
   const job = runningGain;
-  setTimeout(() => finishGain(job && job.view === V && selKey === job.key
-    ? call({ op: "gain", hand: job.hand }) : { ok: false }), 0);
+  setTimeout(() => finishGain(activeGain(job) ? call(job.query) : { ok: false }), 0);
 }
 function sendGain() {
   if (runningGain || !waitingGain) return;
   const job = waitingGain;
   waitingGain = null;
-  if (job.view !== V || job.key !== selKey) return;
+  if (!activeGain(job)) return;
   runningGain = job;
   if (workerUnavailable) { fallbackGain(); return; }
   try {
-    const message = { hand: job.hand };
+    const message = { query: job.query };
     if (!gainWorker) {
       const source = 'const enc=new TextEncoder(),dec=new TextDecoder();' + wasmCommand.toString() + '(' + gainWorkerMain.toString() + ')()';
       const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
@@ -2601,10 +2794,16 @@ function sendGain() {
   } catch (error) { fallbackGain(); }
 }
 function requestGains(card) {
+  requestPreviewJob({ view: V, key: keyOf(card), query: { op: "gain", hand: card.i } });
+}
+function requestPreviewJob(job) {
   if (gainView !== V) { gainView = V; gainState = null; cardGains.clear(); }
-  const key = keyOf(card);
-  if (cardGains.has(key)) { applyGains(cardGains.get(key)); return; }
-  waitingGain = runningGain && runningGain.view === V && runningGain.key === key ? null : { view: V, key, hand: card.i };
+  if (cardGains.has(job.key)) {
+    if (job.slot) { replacement.result = cardGains.get(job.key); sheet(); }
+    else applyGains(cardGains.get(job.key));
+    return;
+  }
+  waitingGain = runningGain && runningGain.view === V && runningGain.key === job.key ? null : job;
   if (!gainScheduled && !runningGain && waitingGain) {
     // 先画出选中的卡和落点，再复制局面交给预演线程。
     gainScheduled = true;
@@ -2616,11 +2815,43 @@ function doPreview() {
   prevw = null;
   const c = selCard(); if (!c) { selKey = null; return; }
   if (c.kind === "foe" || c.kind === "pass" || c.kind === "util") return;
+  if (c.kind === "furn" && !V.rooms.some(r => r.usable && r.furn.length < r.slots)) {
+    waitingGain = null;
+    prevw = V.rooms.map(() => ({ rows: [], ok: false }));
+    return;
+  }
   const r = call({ op: "preview", hand: c.i });
   if (!r.ok) return;
   prevw = r.r.map((rows, i) => ({ rows, ok: V.rooms[i].usable && (c.kind === "room" || V.rooms[i].furn.length < V.rooms[i].slots) }));
   // 夜里：每间房摆进去以后明天收成差多少、讨伐守不守得住（小队制引擎的 gain）。
   if (NIGHT() && V.squads) requestGains(c);
+}
+function selectReplacement(room, slot, src = null) {
+  const c = selCard();
+  if (!V.rooms[room]?.furn[slot] || (!src && !c)) return;
+  fullRoom = selRoom = room;
+  fullSource = src;
+  const query = { op: "slot_preview", room, slot };
+  if (src) { selKey = null; prevw = null; query.from = src.room; query.fslot = src.slot; }
+  else query.hand = c.i;
+  const key = JSON.stringify(query);
+  replacement = { key, slot, view: V };
+  clearToast();
+  sheet();
+  if (NIGHT()) requestPreviewJob({ key, view: V, query, slot: true });
+}
+function replacementHint(room, forecast) {
+  const before = V.forecast;
+  if (!before?.night) return "";
+  const change = Math.sign(forecast.earned - before.earned);
+  const lines = [ui(change > 0 ? "slot_income_up" : change < 0 ? "slot_income_down" : "slot_income_same")];
+  if (typeof forecast.held === "boolean" && before.raid?.held !== forecast.held)
+    lines.push(ui(forecast.held ? "layout_defended" : "layout_breached"));
+  const old = fcRooms(before)[room] || {}, next = forecast.rows;
+  const gained = Object.keys(next).filter(id => !old[id]), lost = Object.keys(old).filter(id => !next[id]);
+  if (gained.length) lines.push(ui("slot_add", { rows:gained.map(RULE).join("、") }));
+  if (lost.length) lines.push(ui("slot_lose", { rows:lost.map(RULE).join("、") }));
+  return lines.join(" · ");
 }
 let offerKey = "", offerPack = 0;
 async function showOffer() {
@@ -2642,9 +2873,15 @@ async function showOffer() {
   const tornEdge = !bo && !RM ? `<span class="foil-tip">${art}</span>` : "";
   $("offer_t").innerHTML = `<span class="offer-seal ${bo ? "reward" : "tear"}" aria-hidden="true">${art}${tornEdge}</span><span>${title}</span>`;
   if (!bo && V.reroll_cost !== undefined && V.reroll_cost !== null) { const rb = document.createElement("button"); rb.className = "rr"; rb.textContent = ui("reroll", { n: nf(V.reroll_cost) }); rb.disabled = V.magic < V.reroll_cost; rb.onclick = () => { if (act({ op: "reroll" })) { offerKey = ""; showOffer(); } }; $("offer_t").appendChild(rb); }
-  const receipt = V.day.last;
-  $("offer_p").textContent = bo && !V.offer_pack && receipt?.day === V.day.no
-    ? ui("night_earned", { n: nf(receipt.earned) }) : "";
+  const receipt = dailyReceipt();
+  $("offer_p").replaceChildren();
+  if (bo && !V.offer_pack && receipt) {
+    const link = document.createElement("button");
+    link.type = "button"; link.className = "day-ledger-link";
+    link.textContent = ui("ledger_offer", {n:nf(receipt.earned)});
+    link.onclick = openDailyLedger;
+    $("offer_p").appendChild(link);
+  }
   $("offtip").classList.remove("on");
   const links = c => {
     const reaction = c.synergy ? `<b class="synergy">${ui("offer_link", { row: RULE(c.synergy.row) })}</b>` : "";
@@ -2692,25 +2929,40 @@ async function showOffer() {
     if (offerKey !== key || !V.offer[k]) return;
     const c = V.offer[k]; tip.classList.remove("on"); ttClose(0);
     fcs.forEach((f, i) => flip(i, true));
+    const previousBoss = c.kind === "boss" && V.hand.find(h => h.id === c.id);
+    let receivedKey = keyOf(c);
     const closingKey = "closing:" + key;
     offerKey = closingKey;
-    if (!act({ op: "pick", k })) { offerKey = key; return; }
+    if (!act({ op: "pick", k }, () => {
+      seenCards.add(c.id);
+      if (previousBoss) {
+        const upgraded = V.hand.find(h => h.id === c.id && h.lv === previousBoss.lv + 1);
+        if (upgraded) {
+          const oldKey = keyOf(previousBoss);
+          receivedKey = keyOf(upgraded);
+          handOrder = handOrder.map(k => k === oldKey ? receivedKey : k);
+          if (sortedOrder) {
+            sortedOrder = sortedOrder.map(k => k === oldKey ? receivedKey : k);
+            LS.set(SAVE_KEY + "-sorted", JSON.stringify(sortedOrder));
+          }
+        }
+      }
+      selKey = null; prevw = null; fullRoom = null; fullSource = null; replacement = null;
+      selRoom = null; selEdge = null; selAdv = null; selFac = null;
+    })) { offerKey = key; return; }
+    saveSeen();
     if (keptIds && keptIds.length) toast(ui("kept", { cards: keptIds.map(CN).join("、") }));
     keptIds = null;
-    const picked = keyOf(c);
-    handOrder = [picked, ...handOrder.filter(x => x !== picked)];
-    seenCards.add(c.id); saveSeen();
-    selKey = null; prevw = null; selRoom = null; selEdge = null; selAdv = null; selFac = null;
     if (offerKey === closingKey) {
       el.inert = true;
       el.classList.add("closing");
       picks.forEach((p, i) => p.classList.add(i === k ? "take" : "keep"));
     }
-    refresh();
     if (!RM) await sleep(480);
     // 下一包可能已经打开，退出动画不能再碰选牌或手牌状态。
     if (offerKey !== closingKey) return;
     el.classList.remove("on", "closing"); offerKey = ""; coach();
+    markHandCard(receivedKey);
   }
 }
 
@@ -2759,27 +3011,31 @@ function sheetBody() {
   if (fullSource && (!V.rooms[fullSource.room]?.furn[fullSource.slot] || selRoom !== fullRoom)) fullSource = null;
   if (fullRoom !== null && (fullSource || c?.kind === "furn")) {
     const room = fullRoom, r = V.rooms[room], src = fullSource;
-    if (r?.usable && r.furn.length >= r.slots) {
+    if (r?.usable && r.furn.length && (src || r.furn.length >= r.slots)) {
+      if (replacement?.view !== V) replacement = null;
       const item = src ? V.rooms[src.room].furn[src.slot] : c;
-      el.innerHTML = `<div class="row"><span class="title">${CN(item.id)}</span><button class="cancel-card">${ui("cancel_card")}</button></div><div class="sub">${ui("full_tap_furn", { room:RN(room) })}</div>` + r.furn.map((f, i) =>
-        `<div class="full-slot"><strong>${iconArt(f.id)}${CN(f.id)} · ${ui("lv", { n:f.lv })}</strong><button data-replace="${i}">${ui("replace_slot")}</button><button data-reclaim="${i}">${ui("take_back")}</button></div>`).join("");
-      el.querySelector(".cancel-card").onclick = cancelCard;
-      el.querySelectorAll("[data-replace], [data-reclaim]").forEach(b => b.onclick = () => {
-        const slot = Number(b.dataset.replace ?? b.dataset.reclaim);
-        const key = selKey;
-        if (b.dataset.replace !== undefined) {
+      const chosen = replacement && r.furn[replacement.slot];
+      const verb = ui(src ? "swap_slot" : "replace_slot");
+      el.innerHTML = `<div class="row"><span class="title">${CN(item.id)}</span><button class="cancel-card">${ui("cancel_card")}</button></div>`;
+      if (chosen) {
+        const hint = replacement.result ? replacementHint(room, replacement.result)
+          : NIGHT() ? ui(replacement.failed ? "slot_unavailable" : "preview_wait") : "";
+        el.innerHTML += `<div class="sub">${ui(src ? "swap_target" : "replace_target", { old:CN(chosen.id), card:CN(item.id), room:RN(room) })}</div>
+          <div class="sub" role="status">${hint}</div><div class="acts"><button class="main" data-confirm-slot>${verb}</button><button data-reslot>${ui("slot_again")}</button></div>`;
+        el.querySelector("[data-confirm-slot]").onclick = () => {
+          const slot = replacement.slot;
           if (src) {
-            if (act({ op:"move", from:src.room, fslot:src.slot, to:room, tslot:slot })) {
-              clearRoomCalls(room); toast(ui("swapped_card")); keepCopies(key, room);
-            }
-          } else {
-            replaceFurnAt(room, c.i, slot, key);
-          }
-        } else {
-          reclaimFurn(room, slot);
-          if (key) { selKey = key; doPreview(); refresh(); }
-        }
-      });
+            if (act({ op:"move", from:src.room, fslot:src.slot, to:room, tslot:slot }, () => keepCopies(null, room))) toast(ui("swapped_card"));
+          } else replaceFurnAt(room, c.i, slot, selKey);
+        };
+        el.querySelector("[data-reslot]").onclick = () => { replacement = null; sheet(); };
+      } else {
+        el.innerHTML += `<div class="sub">${ui("full_tap_furn", { room:RN(room) })}</div>` + r.furn.map((f, i) =>
+          `<div class="full-slot"><strong>${iconArt(f.id)}${CN(f.id)} · ${ui("lv", { n:f.lv })}</strong><button data-replace="${i}">${ui("select_slot")}</button><button data-reclaim="${i}">${ui("take_back")}</button></div>`).join("");
+        el.querySelectorAll("[data-replace]").forEach(b => b.onclick = () => selectReplacement(room, +b.dataset.replace, src));
+        el.querySelectorAll("[data-reclaim]").forEach(b => b.onclick = () => reclaimFurn(room, +b.dataset.reclaim));
+      }
+      el.querySelector(".cancel-card").onclick = cancelCard;
       return;
     }
     fullRoom = null; fullSource = null;
@@ -2803,8 +3059,8 @@ function sheetBody() {
     if (c.n >= 2) h += `<div class="acts"><button id="mergeb">${ui("merge", { lv: c.lv + 1 })}</button></div>`;
     el.innerHTML = h;
     el.querySelector(".cancel-card").onclick = cancelCard;
-    const cb = $("callb"); if (cb) cb.onclick = () => { if (act({ op: "play", hand: c.i, room: 0 })) keepCopies(keyOf(c), null); };
-    const mb = $("mergeb"); if (mb) mb.onclick = () => { if (act({ op: "merge", hand: c.i })) { selKey = c.id + ":" + (c.lv + 1); doPreview(); refresh(); } };
+    const cb = $("callb"); if (cb) cb.onclick = () => { act({ op: "play", hand: c.i, room: 0 }, () => keepCopies(keyOf(c), null)); };
+    const mb = $("mergeb"); if (mb) mb.onclick = () => { act({ op: "merge", hand: c.i }, () => { selKey = c.id + ":" + (c.lv + 1); }); };
     return;
   }
   const a = V.advs.find(a => a.id === selAdv);
@@ -3011,12 +3267,12 @@ function pane() {
     $("crst").onclick = () => { coachI = 0; coachShown = {}; coach.revealed = null; LS.set("dicheng-coach", 0); closeSub(); };
     $("shk").onclick = () => { shakeOn = !shakeOn; LS.set("dicheng-shake", shakeOn ? "1" : "0"); $("shk").textContent = ui(shakeOn ? "shake_on" : "shake_off"); };
     $("snd").onclick = toggleSound;
-    $("rst").onclick = () => { if (!pane.arm) { pane.arm = true; toast(ui("reset_ask")); setTimeout(() => pane.arm = false, 3000); return; } pane.arm = false; LS.del(SAVE_KEY + "-seen"); LS.del(SAVE_KEY + "-packs"); LS.del(SAVE_KEY + "-order"); seenCards = new Set(); seenPacks = new Set(); handOrder = []; show = null; queued = null; showTok++; placementCue = null; $("layout-result").textContent = ""; V = call({ op: "new", seed: Date.now() % 100000, meta: loadMeta() }).r; resetMapView(); lastWalk = null; selKey = null; prevw = null; save(); fit(); refresh(); barStatic(null); };
+    $("rst").onclick = () => { if (!pane.arm) { pane.arm = true; toast(ui("reset_ask")); setTimeout(() => pane.arm = false, 3000); return; } pane.arm = false; LS.del(SAVE_KEY + "-seen"); LS.del(SAVE_KEY + "-packs"); LS.del(SAVE_KEY + "-order"); LS.del(SAVE_KEY + "-sorted"); sortedOrder = null; seenCards = new Set(); seenPacks = new Set(); handOrder = []; show = null; queued = null; showTok++; placementCue = null; $("layout-result").textContent = ""; V = call({ op: "new", seed: Date.now() % 100000, meta: loadMeta() }).r; resetMapView(); lastWalk = null; selKey = null; prevw = null; save(); fit(); refresh(); barStatic(null); };
   }
 }
-function refresh() { if (V.over) overScreen(); fcList(); if (selKey && !selCard()) { selKey = null; prevw = null; }
+function refresh() { if (V.over) overScreen(); if (selKey && !selCard()) { selKey = null; prevw = null; }
   if (selKey && previewView !== V && (NIGHT() || previewView?.day.phase === "night")) doPreview();
-  packs(); hudNums(); if (!drag) hand(); sheet(); zones(); if (paused && !busy) pane(); bar(); showOffer(); }
+  packs(); if (!drag) hand(); hudNums(); sheet(); zones(); if (paused && !busy) pane(); bar(); showOffer(); }
 
 // ---------- 拖拽 ----------
 let drag = null, hoverRoom = null, hoverSlot = null, noClick = false, hoverAdv = null, peekRoom = null, peekSig = "";
@@ -3074,6 +3330,17 @@ function mapTarget(e) {
   return {r:(preferObject ? object.room : floor), way, x, y, object};
 }
 function furnAt(t) { if (t?.object?.kind === "lord" || t?.object?.kind === "stairs") return -1; if (t?.object?.kind === "furn" && t.r === t.object.room) return t.object.slot; if (!t || t.r < 0 || !V.rooms[t.r].usable) return -1; const r = V.rooms[t.r]; let best = -1, bd = .55; r.furn.forEach((f, s) => { const [fx, fy] = slotPos(s, r.slots); const d = Math.hypot(r.x + fx - t.x, r.y + fy - t.y); if (d < bd) { bd = d; best = s; } }); return best; }
+function reclaimTarget(src, e) {
+  if (src.kind !== "map" && src.kind !== "room") return false;
+  return !!document.elementFromPoint(e.clientX, e.clientY)?.closest("#hand, #reclaim-drop");
+}
+function dragMapTarget(e) {
+  return document.elementFromPoint(e.clientX, e.clientY) === cv ? mapTarget(e) : null;
+}
+function hideReclaimTarget() {
+  $("reclaim-drop").hidden = true;
+  $("reclaim-drop").classList.remove("hot");
+}
 function startDrag(e, src, html) {
   if (drag || e.button !== undefined && e.button !== 0) return;
   e.preventDefault();
@@ -3084,6 +3351,7 @@ function dragAbort(e) {
   if (e && e.pointerId !== drag?.pointerId) return;
   removeEventListener("pointercancel", dragAbort); removeEventListener("pointerup", dragEnd); removeEventListener("pointermove", dragMove);
   if (drag?.ghost) drag.ghost.remove();
+  hideReclaimTarget();
   const hand = drag?.src.kind === "hand";
   drag = null; hoverRoom = null; hoverSlot = null;
   if (hand) cancelCard();
@@ -3097,32 +3365,32 @@ function dragMove(e) {
     const g = document.createElement("div"); g.id = "ghost";
     g.innerHTML = drag.html + `<div class="ghost-tip"></div>`;
     document.body.appendChild(g); drag.ghost = g; drag.tip = g.querySelector(".ghost-tip");
+    if (drag.src.kind === "map" || drag.src.kind === "room") {
+      $("reclaim-drop").textContent = ui("return_zone");
+      $("reclaim-drop").hidden = false;
+    }
     if (drag.src.kind === "hand") { selKey = drag.src.key; selRoom = null; selAdv = null; selEdge = null; doPreview(); sheet(); }
   }
   { const mb = cv.getBoundingClientRect(); drag.over = e.clientX >= mb.left && e.clientX <= mb.right && e.clientY >= mb.top && e.clientY <= mb.bottom; }
   drag.tx = e.clientX + (drag.over ? 10 : -34); drag.ty = e.clientY + (drag.over ? -58 : -47);
   if (drag.gx === undefined) { drag.gx = drag.tx; drag.gy = drag.ty; ghostLoop(); }
-  const t = mapTarget(e);
+  const t = dragMapTarget(e);
   hoverRoom = t && t.r >= 0 && V.rooms[t.r].usable ? t.r : null;
   const ts = t ? furnAt(t) : -1;
   hoverSlot = hoverRoom !== null && ts >= 0 ? ts : null;
   if (drag.src.kind === "edge") { selEdge = t ? t.way : null; hoverRoom = null; hoverSlot = null; }
   if (drag.src.kind === "hand") { const c = selCard(); selEdge = c && c.kind === "pass" && t ? t.way : null; }
-  // 幽灵卡实时提示：拖出房间即收回，悬停满格家具即替换。
-  let tip = "", reclaim = false;
-  if (drag.src.kind === "map") {
-    const outside = hoverRoom === null;
-    if (outside) { tip = ui("drag_reclaim"); reclaim = true; }
-    else if (hoverSlot !== null && !(hoverRoom === drag.src.room && hoverSlot === drag.src.slot)) {
-      const f = V.rooms[hoverRoom]?.furn[hoverSlot];
-      if (f) tip = ui("drag_replace", { card: CN(f.id) });
-    }
-  } else if (drag.src.kind === "hand") {
-    const c = selCard();
-    if (c?.kind === "furn" && hoverRoom !== null && hoverSlot !== null && V.rooms[hoverRoom].furn.length >= V.rooms[hoverRoom].slots) {
-      const f = V.rooms[hoverRoom].furn[hoverSlot];
-      if (f) tip = ui("drag_replace", { card: CN(f.id) });
-    }
+  const reclaim = reclaimTarget(drag.src, e);
+  $("reclaim-drop").classList.toggle("hot", reclaim);
+  let tip = "";
+  if (reclaim) tip = ui("drag_reclaim");
+  else if (drag.src.kind === "edge" ? !t?.way : !t || hoverRoom === null && !(drag.src.kind === "hand" && selCard()?.kind === "pass" && t.way)) {
+    tip = ui("drag_cancel");
+  } else if (drag.src.kind === "map" && hoverSlot !== null && !(hoverRoom === drag.src.room && hoverSlot === drag.src.slot)) {
+    const f = V.rooms[hoverRoom].furn[hoverSlot];
+    if (f) tip = ui("drag_swap", { card: CN(f.id) });
+  } else if (drag.src.kind === "hand" && selCard()?.kind === "furn" && hoverRoom !== null && hoverSlot !== null && V.rooms[hoverRoom].furn.length >= V.rooms[hoverRoom].slots) {
+    tip = ui("drag_replace", { card: CN(V.rooms[hoverRoom].furn[hoverSlot].id) });
   }
   if (drag.tip && drag.tip.textContent !== tip) drag.tip.textContent = tip;
   drag.ghost.classList.toggle("reclaim", reclaim);
@@ -3141,14 +3409,19 @@ function dragEnd(e) {
   removeEventListener("pointerup", dragEnd); removeEventListener("pointermove", dragMove);
   const d = drag; drag = null; hoverRoom = null; hoverSlot = null; if (!d) return;
   removeEventListener("pointercancel", dragAbort);
+  const reclaim = reclaimTarget(d.src, e);
+  const t = dragMapTarget(e);
   if (d.ghost) d.ghost.remove();
+  hideReclaimTarget();
   if (!d.moved) return;
   noClick = true; setTimeout(() => noClick = false, 50);
-  const t = mapTarget(e);
-  if (!t) {
+  if (reclaim) { reclaimFurn(d.src.room, d.src.kind === "room" ? 99 : d.src.slot); return; }
+  const valid = t && (d.src.kind === "edge" || d.src.kind === "hand" && selCard()?.kind === "pass"
+    ? t.way : t.r >= 0 && V.rooms[t.r].usable);
+  if (!valid) {
     if (d.src.kind === "hand") cancelCard();
-    else if (d.src.kind === "map") reclaimFurn(d.src.room, d.src.slot);
-    else refresh();
+    if (d.src.kind === "edge") { selEdge = null; sheet(); }
+    toast(ui("drop_cancelled"));
     return;
   }
   if (d.src.kind === "hand") dropHand(d.src.key, t); else moveFurn(d.src, t);
@@ -3156,43 +3429,59 @@ function dragEnd(e) {
 function dropHand(key, t) {
   if (mapLayer !== "dungeon") return;
   const i = V.hand.findIndex(c => keyOf(c) === key); if (i < 0) return; const c = V.hand[i];
-  if (c.kind === "pass") { if (t.way && act({ op: "lay", hand: i, a: t.way[0], b: t.way[1] })) { keepCopies(key, null); if (!selKey) { selEdge = t.way; toast(CN(c.id) + " · " + ui("way_tip", { a: RN(t.way[0]), b: RN(t.way[1]) })); sheet(); } } return; }
-  if (c.kind === "foe") { if (act({ op: "play", hand: i, room: 0 })) keepCopies(key, null); return; }
+  if (c.kind === "pass") {
+    if (t.way) act({ op: "lay", hand: i, a: t.way[0], b: t.way[1] }, () => {
+      keepCopies(key, null);
+      if (!selKey) { selEdge = t.way; toast(CN(c.id) + " · " + ui("way_tip", { a: RN(t.way[0]), b: RN(t.way[1]) })); }
+    });
+    return;
+  }
+  if (c.kind === "foe") { act({ op: "play", hand: i, room: 0 }, () => keepCopies(key, null)); return; }
   const r = t.r;
-  if (c.kind === "util") { if (r >= 0 && V.rooms[r].usable && act({ op: "play", hand: i, room: r })) { flashes[r] = performance.now(); flashC[r] = "#e0b02a"; callout(r, CN(c.id), "#e0b02a"); keepCopies(key, r); } return; } if (r < 0 || !V.rooms[r].usable) return;
+  if (r < 0 || !V.rooms[r].usable) return;
+  if (c.kind === "util") {
+    if (act({ op: "play", hand: i, room: r }, () => keepCopies(key, r))) {
+      flashes[r] = performance.now(); flashC[r] = "#e0b02a"; callout(r, CN(c.id), "#e0b02a");
+    }
+    return;
+  }
   if (c.kind === "furn" && V.rooms[r].furn.length >= V.rooms[r].slots) {
     const slot = furnAt(t);
-    if (slot >= 0) { replaceFurnAt(r, i, slot, key); return; }
-    fullRoom = r; fullSource = null; selRoom = r; selKey = key;
+    if (slot >= 0) { selectReplacement(r, slot); return; }
+    fullRoom = r; fullSource = null; replacement = null; selRoom = r; selKey = key;
     clearToast(); sheet(); $("sheet").scrollTop = 0;
     return;
   }
-  if (act({ op: "play", hand: i, room: r })) keepCopies(key, r);
+  act({ op: "play", hand: i, room: r }, () => keepCopies(key, r));
 }
 function moveFurn(src, t) {
-  if (src.kind === "lord") { if (t.r >= 0 && t.r !== src.room && V.rooms[t.r].usable && act({ op: "lord", room: t.r })) { callout(t.r, ui("lord"), "#e0b02a"); flashes[t.r] = performance.now(); flashC[t.r] = "#e0b02a"; } refresh(); return; }
-  if (src.kind === "room") { if (t.r >= 0 && t.r !== src.room && V.rooms[t.r].usable && act({ op: "swap_room", a: src.room, b: t.r })) { const t0 = performance.now(); flashes[src.room] = t0; flashes[t.r] = t0; flashC[src.room] = flashC[t.r] = "#d9a441"; jig(1.6); toast(ui("swapped", { a: RN(src.room), b: RN(t.r) })); callout(src.room, ui("swap_s")); callout(t.r, ui("swap_s")); } refresh(); return; }
-  if (src.kind === "edge") { if (t.way && !(t.way[0] === src.a && t.way[1] === src.b) && act({ op: "swap_edge", a: src.a, b: src.b, c: t.way[0], d: t.way[1] })) toast(ui("edge_swapped")); refresh(); return; }
+  if (src.kind === "lord") { if (t.r >= 0 && t.r !== src.room && V.rooms[t.r].usable && act({ op: "lord", room: t.r })) { callout(t.r, ui("lord"), "#e0b02a"); flashes[t.r] = performance.now(); flashC[t.r] = "#e0b02a"; } return; }
+  if (src.kind === "room") { if (t.r >= 0 && t.r !== src.room && V.rooms[t.r].usable && act({ op: "swap_room", a: src.room, b: t.r })) { const t0 = performance.now(); flashes[src.room] = t0; flashes[t.r] = t0; flashC[src.room] = flashC[t.r] = "#d9a441"; jig(1.6); toast(ui("swapped", { a: RN(src.room), b: RN(t.r) })); callout(src.room, ui("swap_s")); callout(t.r, ui("swap_s")); } return; }
+  if (src.kind === "edge") { if (t.way && !(t.way[0] === src.a && t.way[1] === src.b) && act({ op: "swap_edge", a: src.a, b: src.b, c: t.way[0], d: t.way[1] })) toast(ui("edge_swapped")); return; }
   if (V8()) {
     const r = t.r;
-    if (r < 0 || !V.rooms[r].usable) { reclaimFurn(src.room, src.slot); return; }
+    if (r < 0 || !V.rooms[r].usable) return;
     const ts = furnAt(t); const tslot = ts >= 0 ? ts : V.rooms[r].furn.length;
     if (r === src.room && tslot === src.slot) return;
+    if (ts >= 0 && r !== src.room) { selectReplacement(r, ts, src); return; }
     if (ts < 0 && r !== src.room && V.rooms[r].furn.length >= V.rooms[r].slots) {
-      fullSource = src; fullRoom = selRoom = r; selKey = null; selAdv = null; selFac = null;
+      fullSource = src; fullRoom = selRoom = r; replacement = null; selKey = null; selAdv = null; selFac = null;
       clearToast(); sheet(); $("sheet").scrollTop = 0; return;
     }
     const f = V.rooms[src.room].furn[src.slot];
-    if (act({ op: "move", from: src.room, fslot: src.slot, to: r, tslot })) { toast(ts >= 0 ? ui("swapped_card") : ui("moved", { card: CN(f.id), room: RN(r) })); callout(r, ts >= 0 ? ui("swap_s") : CN(f.id)); selRoom = r; refresh(); }
+    if (act({ op: "move", from: src.room, fslot: src.slot, to: r, tslot }, () => { selRoom = r; })) {
+      toast(ts >= 0 ? ui("swapped_card") : ui("moved", { card: CN(f.id), room: RN(r) }));
+      callout(r, ts >= 0 ? ui("swap_s") : CN(f.id));
+    }
     return;
   }
-  const r = t.r; if (r < 0 || !V.rooms[r].usable) { reclaimFurn(src.room, src.slot); return; }
-  if (r === src.room) { refresh(); return; }
+  const r = t.r; if (r < 0 || !V.rooms[r].usable) return;
+  if (r === src.room) return;
   const f = V.rooms[src.room].furn[src.slot]; if (!f) return;
   if (V.rooms[r].furn.length >= V.rooms[r].slots) { { toast(ui("room_full", { room: RN(r), n: V.rooms[r].slots })); callout(r, ui("full_s"), "#d0482e"); } return; }
-  if (!act({ op: "back", room: src.room, slot: src.slot })) return;
-  const i = V.hand.findIndex(c => c.id === f.id && c.lv === f.lv); if (i < 0) return;
-  if (act({ op: "play", hand: i, room: r })) { flashes[r] = performance.now(); flashC[r] = "#d9a441"; toast(ui("moved", { card: CN(f.id), room: RN(r) })); selRoom = r; refresh(); }
+  if (act({ op: "move", from:src.room, fslot:src.slot, to:r, tslot:V.rooms[r].furn.length }, () => { selRoom = r; })) {
+    flashes[r] = performance.now(); flashC[r] = "#d9a441"; toast(ui("moved", { card: CN(f.id), room: RN(r) }));
+  }
 }
 // 按住空处拖地图；中键、右键哪里都能拖；房间和通道要长按才拖起来，家具直接拖。
 const LP_MS = 260;
@@ -3242,15 +3531,11 @@ cv.onclick = e => {
   if (fullSource && fullRoom !== null && target.r === fullRoom) {
     const slot = furnAt(target);
     if (slot >= 0) {
-      const src = fullSource, room = fullRoom;
-      fullSource = null; fullRoom = null;
-      if (act({ op: "move", from: src.room, fslot: src.slot, to: room, tslot: slot })) {
-        clearRoomCalls(room); toast(ui("swapped_card")); selRoom = room; refresh();
-      }
+      selectReplacement(fullRoom, slot, fullSource);
       return;
     }
   }
-  if (fullSource) { fullSource = null; fullRoom = null; }
+  if (fullSource) { fullSource = null; fullRoom = null; replacement = null; }
   const {x,y} = target, c = selCard();
   if (mapLayer === "surface") {
     const id=actorAtEvent(e);
@@ -3266,17 +3551,14 @@ cv.onclick = e => {
     refresh(); return;
   }
   const [ex,ey] = isoEntrance();
-  if ((!selKey && target.object?.kind === "stairs") || (Math.abs(x-ex)<=.5 && Math.abs(y-ey)<=.5)) { clearToast(); setMapLayer("surface"); return; }
+  if (!selKey && (target.object?.kind === "stairs" || (Math.abs(x-ex)<=.5 && Math.abs(y-ey)<=.5))) { clearToast(); setMapLayer("surface"); return; }
   if (c && c.kind !== "foe" && target &&
       (c.kind === "pass" ? target.way : target.r >= 0 && V.rooms[target.r].usable)) {
     dropHand(selKey, target);
     return;
   }
   const r = target.r;
-  if (c) {
-    cancelCard();
-    if (r < 0 || !V.rooms[r].can_dig) return;
-  }
+  if (c && (r < 0 || !V.rooms[r].can_dig)) { cancelCard(); return; }
   const way=target.way;
   if (bossMove !== null) { const from = bossMove; bossMove = null; if (r >= 0 && r !== from && V.rooms[r].usable) { if (act({ op: "boss_move", from, to: r })) { selRoom = r; bossHit[r] = performance.now(); jig(1.2); refresh(); } return; } sheet(); if (r === from) return; }
   const actorId = actorAtEvent(e);
@@ -3285,8 +3567,8 @@ cv.onclick = e => {
   }
   if (V8() && r >= 0 && !V.rooms[r].usable && !V.zones[V.rooms[r].zone]) { toast(ui("lot_locked_at", { when: zoneWhen(V.rooms[r].zone) })); }
   if (r >= 0 && !V.rooms[r].usable && V.rooms[r].can_dig) {
-    if (digArm === r && V.magic >= V.dig_cost) { const rr = V.rooms[r]; if (act({ op: "dig", room: r })) { clearToast(); digArm = null; jig(3.2); callout(r, ui("dug_s")); flashes[r] = performance.now(); flashC[r] = "#d9a441"; for (let q = 0; !RM && q < 14; q++) dusts.push({ x: rr.x + 1.5, y: rr.y + 1.5, dx: (Math.random() - .5) * 4, dy: (Math.random() - .8) * 3, c: q % 2 ? "#6b6158" : "#a89a88", t: performance.now() }); } return; }
-    digArm = r; selRoom = null; selKey = null; prevw = null; selEdge = null; selAdv = null; toast(V.magic >= V.dig_cost ? ui("dig_again", { n: V.dig_cost }) : ui("dig_poor", { n: V.dig_cost })); refresh(); return;
+    if (digArm === r && V.magic >= V.dig_cost) { const rr = V.rooms[r]; if (act({ op: "dig", room: r }, () => { digArm = null; })) { if (c) toast(ui("dug_place", { card:CN(c.id) })); jig(3.2); callout(r, ui("dug_s")); flashes[r] = performance.now(); flashC[r] = "#d9a441"; for (let q = 0; !RM && q < 14; q++) dusts.push({ x: rr.x + 1.5, y: rr.y + 1.5, dx: (Math.random() - .5) * 4, dy: (Math.random() - .8) * 3, c: q % 2 ? "#6b6158" : "#a89a88", t: performance.now() }); } return; }
+    digArm = r; fullRoom = null; replacement = null; selRoom = null; selEdge = null; selAdv = null; toast(V.magic >= V.dig_cost ? ui("dig_again", { n: V.dig_cost }) : ui("dig_poor", { n: V.dig_cost })); refresh(); return;
   }
   digArm = null;
   if (selFac === "tavern" && r >= 0 && V.rooms[r].usable) { clearToast(); rumorPop(r); return; }
@@ -3301,7 +3583,7 @@ cv.onclick = e => {
 function openSub(t) { tab = t; paused = true; $("sub").classList.add("on"); $("subp").textContent = ui("paused_sub"); pane(); }
 function closeSub() { paused = false; $("sub").classList.remove("on"); refresh(); }
 document.querySelectorAll("#tabs button, #hud .navb").forEach(b => b.onclick = () => openSub(b.dataset.t));
-$("news").onclick = () => openSub("log");
+$("news").onclick = () => dailyReceipt() && $("news").dataset.dayPaid === String(V.day.no) ? openDailyLedger() : openSub("log");
 $("subx").onclick = closeSub; $("sub").onclick = e => { if (e.target.id === "sub") closeSub(); };
 $("cv").addEventListener("contextmenu", e => e.preventDefault());
 addEventListener("keydown", e => { if (e.key === "Escape" && (selKey || fullSource) && !paused) cancelCard(); if (e.key === "Escape" && paused) closeSub(); if (e.code === "Space" && !e.repeat && !(e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) { e.preventDefault(); setHold(!hold); } });
@@ -3442,7 +3724,13 @@ cv.addEventListener("wheel", e => {
 { const z = document.createElement("div"); z.id = "zk"; z.innerHTML = `<button data-z="in">＋</button><button data-z="out">－</button><button data-z="fit"></button>`; $("board").appendChild(z);
   z.querySelector("[data-z=in]").onclick = () => zoomTo(Zt * 1.4); z.querySelector("[data-z=out]").onclick = () => zoomTo(Zt / 1.4); z.querySelector("[data-z=fit]").onclick = () => { vel = null; Z = Zt = 1; cs = Math.max(5, Math.round(fit.base * dpr)) / dpr; camFocus(); zkeys(); }; }
 // 工作栏：页签、“更多”、明天名单放哪（宽屏在地图右边，窄屏进页签）。
-function placeFc() { { const w = $("wres"); if (w.parentNode !== $("foot")) $("foot").appendChild(w); } const side = matchMedia("(min-width:821px) and (min-aspect-ratio:1/1)").matches, wide = side && innerHeight > 560;
+function placeRewardPanel() {
+  const panel = $("wres");
+  const aboveDrawer = matchMedia("(max-aspect-ratio:1/1)").matches && NIGHT() && panel.classList.contains("on") && panel.querySelector(".day-ledger-link");
+  const parent = $(aboveDrawer ? "work" : "foot");
+  if (parent !== panel.parentNode) parent.insertBefore(panel, aboveDrawer ? parent.querySelector(".actionbar") : null);
+}
+function placeFc() { placeRewardPanel(); const side = matchMedia("(min-width:821px) and (min-aspect-ratio:1/1)").matches, wide = side && innerHeight > 560;
   // 手机竖屏抽屉：引导框浮在抽屉顶上；横屏侧栏放右栏底部；其余放底部栏。
   { const c = $("coach");
     if (drawerMQ.matches) { const g = $("grab"); if (c.parentNode !== $("work") || c.nextSibling !== g) $("work").insertBefore(c, g); }
@@ -3489,6 +3777,9 @@ function measurePeek() {
 function setDrawer(st, anim = true) {
   const w = $("work"); drawer = st;
   if (!drawerMQ.matches) { w.removeAttribute("data-dr"); w.style.removeProperty("--dh"); return; }
+  const grab = $("grab");
+  grab.setAttribute("aria-expanded",String(st !== "peek"));
+  grab.setAttribute("aria-label",ui(st === "peek" ? "drawer_expand" : "drawer_collapse"));
   w.classList.toggle("anim", anim && !RM);
   if (st === "peek") {
     const from = w.getBoundingClientRect().height; w.dataset.dr = "peek"; w.style.setProperty("--dh", "auto");
@@ -3536,19 +3827,25 @@ function drawerAuto() {
 }
 (() => {
   const g = $("grab"), w = $("work");
-  g.addEventListener("pointerdown", e => { g.setPointerCapture(e.pointerId); drawerDrag = { y0: e.clientY, h0: w.getBoundingClientRect().height, moved: false, t: performance.now() }; w.classList.remove("anim"); });
+  let swallowDragClick = false;
+  g.addEventListener("click", e => {
+    if (!e.detail || !swallowDragClick) setDrawer(drawer === "peek" ? "half" : "peek");
+    swallowDragClick = false;
+  });
+  g.addEventListener("keydown", e => { if (e.code === "Space") e.stopPropagation(); });
+  g.addEventListener("pointerdown", e => { if (!e.isPrimary || e.button !== 0) return; swallowDragClick = false; g.setPointerCapture(e.pointerId); drawerDrag = { y0: e.clientY, h0: w.getBoundingClientRect().height, moved: false, t: performance.now() }; w.classList.remove("anim"); });
   g.addEventListener("pointermove", e => { if (!drawerDrag) return; const dy = e.clientY - drawerDrag.y0; if (Math.abs(dy) > 5) drawerDrag.moved = true; if (!drawerDrag.moved) return;
     const peek = drawerPeek || parseFloat(getComputedStyle($("app")).getPropertyValue("--peek")) || 180, max = drawerH("full");
     let h = drawerDrag.h0 - dy; if (h < peek) h = peek - (peek - h) * .3; if (h > max) h = max + (h - max) * .3;
     w.dataset.dr = h > peek + 30 ? "half" : "peek"; w.style.setProperty("--dh", h + "px"); drawerDrag.h = h; drawerDrag.v = dy / Math.max(1, performance.now() - drawerDrag.t); });
-  const end = () => { const d = drawerDrag; drawerDrag = null; if (!d) return;
-    // 点把手在收起与半屏之间直接切换（全屏靠上滑拖动），不再在 half 时反拉全屏糊脸。
-    if (!d.moved) { setDrawer(drawer === "peek" ? "half" : "peek"); return; }
+  const end = () => { const d = drawerDrag; drawerDrag = null; if (!d?.moved) return;
+    swallowDragClick = true;
     const peek = drawerPeek || parseFloat(getComputedStyle($("app")).getPropertyValue("--peek")) || 180;
     const opts = [["peek", peek], ["half", drawerH("half")], ["full", drawerH("full")]];
     const h = d.h - (d.v || 0) * 120; let best = opts[0]; for (const o of opts) if (Math.abs(o[1] - h) < Math.abs(best[1] - h)) best = o;
     setDrawer(best[0]); };
-  g.addEventListener("pointerup", end); g.addEventListener("pointercancel", end);
+  g.addEventListener("pointerup", end);
+  g.addEventListener("pointercancel", () => { if (drawerDrag) setDrawer(drawer, false); drawerDrag = null; });
   drawerMQ.addEventListener("change", drawerLayout);
   addEventListener("resize", () => { if (drawerMQ.matches) { measurePeek(); setDrawer(drawer, false); } });
   drawerLayout();
@@ -3610,7 +3907,7 @@ function restart() {
     V = r.r;
   }
   if (source && source !== SAVE_KEY) {
-    for (const suffix of ["-seen", "-packs", "-order", "-speed"]) {
+    for (const suffix of ["-seen", "-packs", "-order", "-sort", "-sorted", "-speed"]) {
       const value = LS.get(source + suffix);
       if (value !== null) LS.set(SAVE_KEY + suffix, value);
     }
@@ -3622,7 +3919,10 @@ function restart() {
   seenCards = new Set(savedList("-seen")); seenPacks = new Set(savedList("-packs"));
   handOrder = savedList("-order");
   const sort = LS.get(SAVE_KEY + "-sort");
-  if (["pack", "level"].includes(sort)) handSort = sort;
+  if (["pack", "level"].includes(sort)) {
+    handSort = sort;
+    if (LS.get(SAVE_KEY + "-sorted") !== null) sortedOrder = savedList("-sorted");
+  }
   const savedSpeed = Number(LS.get(SAVE_KEY + "-speed"));
   speed = [1, 4, 16].includes(savedSpeed) ? savedSpeed : 1;
   if (source !== SAVE_KEY) save();

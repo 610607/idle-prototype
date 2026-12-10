@@ -9,7 +9,7 @@ use idle_engine::kernel::rng::Rng;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
 // ---------- 内容 ----------
@@ -1584,6 +1584,9 @@ pub struct DayReceipt {
     pub earned: i64,
     pub raid_bounty: i64,
     pub top: Option<VisitReceipt>,
+    /// 仅记录本日实际离场；旧档没有整日明细时由日志补足。
+    #[serde(default)]
+    pub visits: Option<Vec<VisitReceipt>>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -1601,6 +1604,8 @@ pub struct VisitReceipt {
     pub total: i64,
     pub bounty: i64,
     pub hits: Vec<ReactionCount>,
+    #[serde(default)]
+    pub end: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -1784,6 +1789,8 @@ pub struct Shadow {
     /// 谁的经历被前面的人改了（只记第一次）。
     pub changed: BTreeMap<u32, Value>,
     pub paths: BTreeMap<u32, Vec<usize>>,
+    /// 预演中实际接续的家具反应：(房、规则、给出状态的槽、用到状态的槽)。
+    links: BTreeSet<(usize, usize, usize, usize)>,
     /// 完成一趟时的主动选路和所在房间；回程经过的房不算改道。
     pub exits: Option<BTreeMap<u32, (Vec<usize>, Option<usize>)>>,
     /// 讨伐队走到目标房的那个人（没扛住）。
@@ -3194,7 +3201,7 @@ impl Game {
             .collect()
     }
 
-    fn fire(&mut self, r: usize, i: usize, q: Option<usize>, room: usize) {
+    fn fire(&mut self, r: usize, i: usize, q: Option<usize>, room: usize) -> Option<usize> {
         let c = content();
         let row = &c.rows[r];
         let source = row.lvl_tag.or_else(|| {
@@ -3345,6 +3352,7 @@ impl Game {
         }
         self.fx.push(event);
         self.saw_row(r);
+        slot
     }
 
     /// 某人眼里的房间：他有备的属性不算。
@@ -3381,6 +3389,9 @@ impl Game {
     /// 进房：每行看当时的标签按表的先后结算一遍；缠住的人再结算一遍。
     fn settle(&mut self, i: usize, r: usize) {
         let c = content();
+        let trace = self.rooms[r].furn.len() > 1
+            && self.shadow.as_ref().is_some_and(|sh| sh.exits.is_some());
+        let mut previous_grant: Option<(usize, u64)> = None;
         let mut pass = 0;
         loop {
             let mut again = false;
@@ -3399,7 +3410,23 @@ impl Game {
                     continue;
                 }
                 if self.row_ok(row, i, self.room_for(r, i), r) {
-                    self.fire(k, i, None, r);
+                    // 只在同一人同次进房时取证。若下一行需要的属性在上一件触发前还不存在，
+                    // 且两行都归属于确定的家具槽，才记录这条连接。
+                    let before = (trace && (row.apply.is_some() || row.take))
+                        .then(|| self.adv_mask_at(i, r));
+                    let slot = self
+                        .fire(k, i, None, r)
+                        .filter(|&s| s < self.rooms[r].furn.len());
+                    if let (Some((source, mask)), Some(target)) = (previous_grant, slot) {
+                        if source != target && row.who & !mask != 0 {
+                            self.shadow
+                                .as_mut()
+                                .unwrap()
+                                .links
+                                .insert((r, k, source, target));
+                        }
+                    }
+                    previous_grant = slot.zip(before);
                     if row.again {
                         again = true;
                         self.advs[i].agained.push(r);
@@ -3616,7 +3643,8 @@ impl Game {
         json!({"day": self.day + u32::from(night), "night": night, "from": if night { 0 } else { self.day_beat }, "list": list, "marks": marks,
             "raid": raid, "called": called, "earned": g.earned - self.earned,
             "squads": squads_json(&g, Some(&sh.ends)),
-            "rooms": rooms})
+            "rooms": rooms, "links": sh.links.iter().map(|&(room, row, from, to)|
+                json!({"room":room,"row":c.rows[row].id,"from":from,"to":to})).collect::<Vec<_>>()})
     }
 
     fn enter(&mut self, i: usize, r: usize) {
@@ -3928,28 +3956,33 @@ impl Game {
             shadow.ends.insert(a.id, (total, end));
         }
         if let Some(receipt) = self.day_receipt.as_mut() {
+            let visit = VisitReceipt {
+                name: a.name,
+                look: a.look,
+                kind: kind.id.clone(),
+                raid: a.raid,
+                base: a.base,
+                mult: a.mult,
+                end_x: Some(end_x),
+                variety_pct: Some(variety_pct),
+                total,
+                bounty,
+                hits: a
+                    .reaction_hits
+                    .iter()
+                    .map(|&(room, row, n)| ReactionCount {
+                        room,
+                        row: c.rows[row].id.clone(),
+                        n,
+                    })
+                    .collect(),
+                end: Some(end.to_owned()),
+            };
             if receipt.top.as_ref().is_none_or(|top| total > top.total) {
-                receipt.top = Some(VisitReceipt {
-                    name: a.name,
-                    look: a.look,
-                    kind: kind.id.clone(),
-                    raid: a.raid,
-                    base: a.base,
-                    mult: a.mult,
-                    end_x: Some(end_x),
-                    variety_pct: Some(variety_pct),
-                    total,
-                    bounty,
-                    hits: a
-                        .reaction_hits
-                        .iter()
-                        .map(|&(room, row, n)| ReactionCount {
-                            room,
-                            row: c.rows[row].id.clone(),
-                            n,
-                        })
-                        .collect(),
-                });
+                receipt.top = Some(visit.clone());
+            }
+            if let Some(visits) = &mut receipt.visits {
+                visits.push(visit);
             }
         }
         if a.raid {
@@ -4533,6 +4566,7 @@ impl Game {
         self.day += 1;
         self.day_receipt = self.shadow.is_none().then(|| DayReceipt {
             day: self.day,
+            visits: Some(Vec::new()),
             ..DayReceipt::default()
         });
         self.day_beat = 0;
@@ -5794,10 +5828,11 @@ impl Game {
         if self.phase != Phase::Night || h >= self.hand.len() {
             return vec![];
         }
-        let (now, held) = self.tomorrow(None);
+        let furniture = matches!(content().card(&self.hand[h].id), CardKind::Furn(_));
+        let mut baseline = None;
         (0..self.rooms.len())
             .map(|r| {
-                if !self.usable(r) {
+                if !self.usable(r) || (furniture && self.rooms[r].furn.len() >= self.slots(r)) {
                     return Value::Null;
                 }
                 let mut t = self.clone();
@@ -5806,6 +5841,7 @@ impl Game {
                     return Value::Null;
                 }
                 t.recover();
+                let (now, held) = *baseline.get_or_insert_with(|| self.tomorrow(None));
                 let (v, hd) = t.tomorrow(None);
                 json!({"delta": v - now, "held": hd, "was": held})
             })
@@ -6241,6 +6277,7 @@ fn render_view(g: &Game, since_beat: Option<u64>) -> Value {
         "can_retire": g.phase == Phase::Night && g.over.is_none() && g.day > 0,
         "next_squad": squads.iter().find(|s| s.state == 0).map(|s| json!({"raid": s.raid, "kinds": kinds(s)})),
         "day": {"no": g.day, "last": g.day_receipt.as_ref().filter(|_| g.phase == Phase::Night),
+            "last_earned": g.rates.last().filter(|_| g.phase == Phase::Night && g.day_receipt.is_none()),
             "squads_in": g.squads.iter().filter(|s| !s.raid && s.state != 0).count(),
             "squads_total": g.squads.iter().filter(|s| !s.raid).count(),
             "phase": match g.phase { Phase::Day => "day", Phase::Dusk => "dusk", Phase::Night => "night" }},
@@ -6344,6 +6381,50 @@ pub fn command(v: &Value) -> Value {
                     let mut g: Game = read_snapshot(&v["state"])?;
                     g.recover();
                     return Ok(json!(g.gain_map(u("hand"))));
+                }
+                "slot_preview" | "slot_snapshot" => {
+                    let mut trial = if op == "slot_snapshot" {
+                        read_snapshot(&v["state"])?
+                    } else {
+                        cell.as_ref().ok_or("no game")?.clone()
+                    };
+                    trial.recover();
+                    let r = u("room");
+                    let slot = u("slot");
+                    if trial.phase != Phase::Night
+                        || trial.rooms.get(r).and_then(|r| r.furn.get(slot)).is_none()
+                    {
+                        return Err("bad".into());
+                    }
+                    if let Some(from) = v["from"].as_u64() {
+                        let from = from as usize;
+                        if trial
+                            .rooms
+                            .get(from)
+                            .and_then(|r| r.furn.get(u("fslot")))
+                            .is_none()
+                        {
+                            return Err("bad".into());
+                        }
+                        trial.move_card(from, u("fslot"), r, slot)?;
+                    } else {
+                        trial.replace_furniture(u("hand"), r, slot)?;
+                    }
+                    trial.recover();
+                    // 重放指定替换后的一天，只返回这一间的实际反应、总收成与讨伐结果。
+                    let (end, events, _) = trial.rehearse(None, false);
+                    let mut rows = BTreeMap::<&str, usize>::new();
+                    for event in &events {
+                        if event["room"].as_u64() == Some(r as u64) {
+                            if let Some(row) = event["row"].as_str() {
+                                *rows.entry(row).or_default() += 1;
+                            }
+                        }
+                    }
+                    let held = events.iter().find_map(|event| event["held"].as_bool());
+                    return Ok(
+                        json!({"earned": end.earned - trial.earned, "held": held, "rows": rows}),
+                    );
                 }
                 "preview" => {
                     let g = cell.as_ref().ok_or("no game")?;
