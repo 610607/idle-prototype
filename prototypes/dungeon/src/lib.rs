@@ -5926,7 +5926,7 @@ fn render_view(g: &Game, since_beat: Option<u64>) -> Value {
         "adj": (0..g.rooms.len()).flat_map(|a| c.near(a).into_iter().filter(move |&b| b > a).map(move |b| (a, b))).filter(|&(a, b)| g.usable(a) && g.usable(b)).collect::<Vec<_>>(),
         "packs": (0..c.packs.len()).map(|p| json!({"id": c.packs[p].id, "price": g.pack_price(p), "rank": g.rank.get(p).copied().unwrap_or(0), "rank_cost": g.rank_cost(p), "open": g.pack_open(p), "attrs": tl(c.packs[p].attrs), "cards": g.card_pool(p).iter().map(|x| x.0.clone()).collect::<Vec<_>>()})).collect::<Vec<_>>(),
         "catalog": catalog,
-        "repeat_base_limit": c.repeat_base_limit, "grace_days": c.town.grace_days, "boss_cap": g.boss_cap(), "boss_used": g.boss_used(None), "boss_due": g.boss_due, "boss_pool": g.boss_pool().iter().map(|&d| c.bosses[d].id.clone()).collect::<Vec<_>>(),
+        "repeat_base_limit": c.repeat_base_limit, "grave_at": c.grave_at, "end_x": [c.end_x.0, c.end_x.1, c.end_x.2], "grace_days": c.town.grace_days, "boss_cap": g.boss_cap(), "boss_used": g.boss_used(None), "boss_due": g.boss_due, "boss_pool": g.boss_pool().iter().map(|&d| c.bosses[d].id.clone()).collect::<Vec<_>>(),
         "flat": g.flat_count(), "flat_need": c.flat, "need_seen": next.as_ref().is_none_or(|n| g.seen.contains(n)),
         "beats": g.beats, "magic": g.magic, "earned": g.earned, "best": g.best, "walks": g.walks,
         "rooms": rooms, "advs": advs,
