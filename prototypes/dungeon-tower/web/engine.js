@@ -672,6 +672,26 @@
       pushFx({ type: "install", kind, fi, si, uid });
       return { ok: true, swapped: occ };
     }
+    // 自动补位：空位放背包里最好的；背包里有比场上更好的就换上
+    function autoFill(kind) {
+      const arr = kind === "item" ? "items" : "mobs", pool = kind === "item" ? S.items : S.mobs;
+      const val = o => kind === "item" ? o.rar * 1000 + o.enh * 10 + (ITEMS[o.id].unique ? 500 : 0) : (o.star || 1) * 1000 + o.lv;
+      let n = 0;
+      for (let guard = 0; guard < 200; guard++) {
+        const bag = pool.filter(o => !placeOf(kind, o.uid)).sort((a, b) => val(b) - val(a));
+        if (!bag.length) break;
+        let spot = null;
+        for (let fi = 0; fi < S.floors.length && !spot; fi++) { const si = S.floors[fi][arr].indexOf(null); if (si >= 0) spot = [fi, si]; }
+        if (!spot) {
+          let worst = null;
+          S.floors.forEach((f, fi) => f[arr].forEach((u, si) => { const o = u && (kind === "item" ? findItem(u) : findMob(u)); if (o && (!worst || val(o) < worst.v)) worst = { v: val(o), fi, si }; }));
+          if (!worst || val(bag[0]) <= worst.v) break;
+          spot = [worst.fi, worst.si];
+        }
+        install(kind, bag[0].uid, spot[0], spot[1]); n++;
+      }
+      return { ok: n > 0, n };
+    }
     function uninstall(kind, uid) {
       const p = placeOf(kind, uid);
       if (!p) return { ok: false };
@@ -861,7 +881,7 @@
       liveMobs, liveBoss, floorClear, mergeable, scrapValue, mobMergeable, mergeMob, bossFood, feedBoss, feedValue, lockItem, mergeAll, scrapAll, mobSkill, boss2,
       enhCost, mobLvCost, rerollCost, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveCost, reviveMul,
       step, drainFx, magicPerSec, setRegion, startRaid, raidReady, openPack, install, uninstall,
-      enhance, levelMob, levelAll, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill, buyRevive,
+      enhance, levelMob, levelAll, autoFill, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill, buyRevive,
       exportSave, loadSave, startNew
     };
   }
