@@ -7,6 +7,8 @@
 <meta name="claude:search" content="地城：地下城经营增量原型。花魔力挖掘房间、购买卡包，三选一获得家具、房间、通道和稀客。冒险者带着状态穿过房间，属性互相反应，离场时结算底数、倍率、花样和结局加成。">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <style>
+:root { __SKINS__ }
+.item-art { display:inline-block; flex:none; width:24px; height:24px; vertical-align:middle; background-image:var(--item-sheet); background-size:var(--item-size); background-position:var(--item-pos); background-repeat:no-repeat; image-rendering:pixelated; pointer-events:none; }
 /* 地城主人的牌桌：煤黑石台、黄铜、朱砂；像素硬边，不用圆角 */
 :root { --bg:#13110f; --panel:#1e1915; --deep:#0d0b09; --line:#3a322b; --ink:#efe6d8; --dim:#a89a88; --gold:#d9a441; --red:#d0482e; --blue:#3b8fc4; }
 * { box-sizing:border-box; min-width:0; }
@@ -74,29 +76,64 @@ canvas { display:block; cursor:pointer; touch-action:manipulation; }
 .up:disabled { opacity:.75; cursor:default; }
 @keyframes upg { 50% { box-shadow:2px 2px 0 #000, 0 0 8px #e0b02aaa; } }
 #deckh #slotb { margin-left:auto; }
-.pk { flex:none; border:2px solid #0008; color:#fff; font-weight:700; font-size:13px; line-height:1.35; padding:5px 10px; text-align:left; position:relative; box-shadow:2px 2px 0 #000; }
-.pk small { display:block; font:400 12px Silkscreen,monospace; opacity:.9; }
-.pk em { position:absolute; top:-1px; right:-1px; background:var(--gold); color:#000; font:700 10px "Noto Sans SC"; padding:0 4px; font-style:normal; }
-.pk:disabled { filter:saturate(.3) brightness(.7); }
+/* 卡包上下是压纹封口，左边的包印与打开后的牌背相同。 */
+.pk {
+  --foil:color-mix(in srgb,var(--pack) 62%,#bca371);
+  position:relative; display:flex; align-items:center; gap:6px; flex:none;
+  min-width:92px; min-height:55px; padding:9px 7px 10px;
+  border:1px solid #19140f; color:#fff0d3; text-align:start; cursor:pointer;
+  background:linear-gradient(115deg,#ffffff09 23%,transparent 23% 68%,#ffffff11 69% 71%,transparent 72%),
+    linear-gradient(90deg,color-mix(in srgb,var(--pack) 72%,#201b19),color-mix(in srgb,var(--pack) 64%,#322920) 58%,color-mix(in srgb,var(--pack) 45%,#1d1713));
+  box-shadow:inset 2px 0 0 #fff2,inset -2px 0 0 #130e0990,2px 3px 0 #0a0807;
+}
+.pk::before, .pk::after, .offer-seal::before {
+  content:""; position:absolute; left:0; right:0; height:5px; pointer-events:none;
+  background:repeating-linear-gradient(90deg,#211b174b 0 1px,transparent 1px 3px,#ffffdf3d 3px 4px),var(--foil);
+}
+.pk::before { top:0; border-bottom:1px solid #1a151199; }
+.pk::after { bottom:0; height:4px; border-top:1px solid #1a151199; }
+.pk .item-art { display:block; width:30px; height:30px; flex:none; image-rendering:pixelated; }
+.pk .pack-label { display:flex; flex-direction:column; align-items:flex-start; line-height:1.2; gap:3px; }
+.pk .pack-name { font-size:13px; font-weight:900; white-space:nowrap; text-shadow:0 1px #130e0d; }
+.pk small { padding:1px 4px; color:#fbe2a3; background:#1c1712cc; font-family:inherit; line-height:1.25; font-size:11px; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.pk em { position:absolute; top:-6px; right:3px; padding:0 3px; border:1px solid #2a2018; background:#f1c777; color:#261b10; font-family:inherit; line-height:1.25; font-size:10px; font-style:normal; font-weight:700; }
+.pk:disabled { filter:saturate(.45); color:#c5b8a6; cursor:default; }
+.pk:disabled .pack-name, .pk:disabled small { color:#c3b5a2; }
+.pk:not(:disabled):active { transform:translateY(2px); box-shadow:inset 0 1px #fff3,1px 1px #0c0907; }
+.pkw { align-items:stretch; }
+.pkw .up { align-self:stretch; display:grid; place-items:center; gap:1px; padding:3px 2px; min-height:36px; line-height:1.2; white-space:normal; overflow-wrap:anywhere; }
+.pkw .up i { margin:0; font-size:10px; line-height:1; letter-spacing:1px; }
 #prog { padding:4px 10px 0; font-size:12px; color:var(--dim); height:22px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 #prog b { color:var(--ink); font-weight:700; }
 #hand { display:flex; gap:8px; padding:16px 8px 10px; overflow-x:auto; align-items:flex-end; min-height:124px; }
-.card { flex:none; width:68px; height:94px; border:3px solid var(--rf,#6b6158); background:#2a231d; padding:3px 4px; font-size:12px; position:relative; cursor:pointer; display:flex; flex-direction:column; gap:1px; transition:transform .12s; box-shadow:2px 2px 0 #000; }
-.card .nm { font-weight:700; font-size:13px; line-height:1.2; padding-right:12px; }
-.card .kd { font-size:10.5px; color:var(--dim); }
-.card .th { position:absolute; right:3px; top:4px; width:10px; height:10px; background:var(--t,#efe6d8); transform:rotate(45deg); border:1px solid #000; }
-.card .pp { position:absolute; right:4px; bottom:19px; font:900 10px "Noto Sans SC",sans-serif; color:var(--gold); letter-spacing:1px; }
-.card .n { position:absolute; left:-6px; top:-14px; background:var(--gold); color:#000; font:700 11px Silkscreen,monospace; padding:0 4px; border:1px solid #000; }
-.card .at { position:absolute; left:0; right:0; bottom:0; height:16px; display:flex; }
-.card .at b { flex:1; color:#fff; font-size:10.5px; font-weight:700; padding-left:3px; overflow:hidden; white-space:nowrap; }
-.card .pl { position:absolute; left:4px; bottom:19px; font-size:10px; color:var(--dim); }
-.card.room { background:#2f2a22; }
-.card.foe { background:#33232a; }
-.card.pass { background:#22302e; }
+/* 牌名、画框和属性条在所有尺寸上保持同一阅读顺序。 */
+.card {
+  --face-ink:#f4e8ce; --card-trim:color-mix(in srgb,var(--rf,#746652) 57%,#8e795c);
+  flex:none; width:76px; min-height:98px; position:relative; display:flex; flex-direction:column; gap:3px;
+  padding:4px 5px 19px; border:2px solid var(--card-trim); color:var(--face-ink); cursor:pointer; font-size:12px;
+  background:linear-gradient(150deg,#383027,#211c18 72%); box-shadow:inset 0 0 0 1px #dac19930,1px 2px 0 #14100e,2px 3px 0 #080705;
+  transition:transform .12s;
+}
+.card .nm { display:block; font-weight:900; line-height:1.18; font-size:13px; }
+.card .card-meta { display:flex; align-items:baseline; justify-content:space-between; gap:2px; color:#cbbda6; font-size:10px; line-height:1.2; }
+.card .kd { min-width:0; white-space:nowrap; }
+.card .pp { color:#e1bb73; font-size:10px; font-weight:700; white-space:nowrap; flex:none; }
+.card .portrait {
+  position:relative; display:grid; place-items:center; overflow:hidden; min-height:35px; flex:1;
+  background:radial-gradient(ellipse at 50% 72%,color-mix(in srgb,var(--t) 20%,#2d2823),#171512 88%);
+  box-shadow:inset 0 0 0 1px #b3a08045,inset 0 0 0 3px #161310;
+}
+.card .portrait::after { content:""; position:absolute; inset:2px; border-top:1px solid #d0b67c25; border-bottom:1px solid #090806; pointer-events:none; }
+.card .portrait .item-art { display:block; width:34px; height:34px; image-rendering:pixelated; }
+.card .n { position:absolute; left:-5px; top:-11px; background:#e7c782; color:#251c11; font:700 11px/1.3 monospace; padding:0 3px; border:1px solid #221a13; }
+.card .new { right:-3px; top:-9px; line-height:1.25; padding:0 3px; }
+.card .at { position:absolute; left:0; right:0; bottom:0; height:15px; display:flex; overflow:hidden; }
+.card .at b { min-width:0; flex:1; padding:0 2px; color:white; text-shadow:0 1px 1px #110e0b; font-size:10.5px; font-weight:700; white-space:nowrap; overflow:hidden; }
+.card .at b:empty { opacity:.35; }
+.card .pl { position:absolute; bottom:18px; left:4px; padding:0 3px; background:#17130ee8; font-size:10px; color:var(--ink); }
 .r0 { --rf:#6b6158; } .r1 { --rf:#3b8fc4; } .r2 { --rf:#b06bd0; } .r3 { --rf:#e0b02a; }
 .card.sel { transform:translateY(-10px); box-shadow:0 0 0 2px var(--gold), 3px 5px 0 #000; }
-.card.big { width:104px; height:144px; font-size:13px; padding:6px; }
-.card.big .nm { font-size:16px; } .card.big .at { height:22px; } .card.big .at b { font-size:13px; } .card.big .pp { bottom:26px; font-size:12px; } .card.big .th { width:14px; height:14px; }
+.card.big { width:100%; height:100%; }
 .card.miss { background:#1a1613; border-style:dashed; color:#6b6158; box-shadow:none; opacity:.75; cursor:default; }
 .card.miss .at b { background:#2a231d !important; color:#6b6158; }
 .more { flex:none; width:68px; height:94px; border:2px dashed var(--line); background:none; color:var(--dim); font-size:12px; }
@@ -481,40 +518,114 @@ body.panning, body.panning #cv { cursor:grabbing; }
 #board > #bar .ex { height:auto; white-space:nowrap; font-size:10px; } #board > #bar .ex:empty { display:none; }
 #board > #bar.t3 { background:color-mix(in srgb, var(--tc,var(--red)) 30%, rgba(20,16,13,.62)); }
 #board > #bar.gone, #board > #bar.idle { opacity:0; pointer-events:none; }
-/* 三选一卡把效果和联动印在正面。翻牌时整个牌位都能点。 */
-#offer { overflow:auto; }
-#offer .cards { width:min(100%,540px); gap:clamp(5px,1.5vw,12px); align-items:stretch; }
-#offer .pick { flex:1 1 0; min-width:0; width:auto; }
-#offer .fc { display:block; width:100%; height:clamp(178px,28vh,206px); padding:0; border:0; background:none; color:inherit; text-align:left; }
-#offer .face.fr .card { width:100%; height:100%; }
-#offer .card.big .core, .card.boss .core { display:block; font-size:12px; line-height:1.35; color:#f6ebd7; }
-#offer .card.big .core { margin-top:4px; }
-#offer .offer-links { position:absolute; left:4px; right:4px; bottom:39px; display:grid; justify-items:start; gap:2px; }
-#offer .offer-links b { padding:1px 4px; background:#3f5038; color:#edf4d6; border-left:2px solid #abc47b; font-size:11px; line-height:1.25; }
-#offer .offer-links .upgrade { background:#563d23; color:#ffe4aa; border-color:var(--gold); }
+/* 三选一共用一块牌垫；拆封和翻面都不拦截下一次选择。 */
+#offer { padding:clamp(5px,2vw,20px); overflow:auto; background:#090807df; }
+#offer.closing { background:transparent; }
+.offer-panel {
+  --foil:color-mix(in srgb,var(--pack,#866e43) 54%,#cfaf74);
+  position:relative; flex:none; margin:auto; width:min(100%,650px); display:grid; gap:10px;
+  border:4px solid #927d57; border-image:var(--skin-stone) 5 / 4px stretch; padding:clamp(12px,2vw,22px);
+  background:linear-gradient(135deg,#352c25,#211d1a 48%,#1e1a18);
+  box-shadow:inset 0 0 0 3px #171411,inset 0 0 0 4px #76644977,0 12px 42px #000a;
+}
+#offer.closing .offer-panel { background:none; border-color:transparent; border-image:none; box-shadow:none; }
+#offer.closing #offer_p { visibility:hidden; }
+#offer_t { display:flex; align-items:center; gap:9px; min-height:34px; border-bottom:1px solid #74614077; padding-bottom:8px; font-weight:900; color:#f3dfba; letter-spacing:.04em; }
+#offer_t .rr { margin-left:auto; min-height:32px; font-size:12px; }
+#offer_p { margin-top:-3px; font-size:12px; color:#d7b875; }
+#offer_p:empty { display:none; }
+.offer-seal { position:relative; display:grid; place-items:center; flex:none; width:33px; height:32px; border:1px solid #a48758; background:color-mix(in srgb,var(--pack) 62%,#1c1715); }
+.offer-seal .item-art { width:25px; height:25px; }
+.offer-seal.reward::before { display:none; }
+.offer-seal .foil-tip { position:absolute; inset:0; display:grid; place-items:center; clip-path:polygon(0 0,100% 0,100% 39%,65% 33%,30% 39%,0 33%); animation:unseal .38s ease-out forwards; }
+.offer-seal.tear > .item-art { clip-path:polygon(0 30%,30% 36%,65% 29%,100% 37%,100% 100%,0 100%); }
+.offer-seal::before { left:-1px; right:-1px; top:-1px; transform-origin:left; animation:unseal .38s ease-out forwards; }
+@keyframes unseal { 0%,12% { transform:translateY(0); } 65% { transform:translate(3px,-7px) rotate(-12deg); opacity:1; } 100% { transform:translate(8px,-10px) rotate(-18deg); opacity:0; } }
+#offer .cards { width:100%; display:grid; grid-auto-columns:minmax(0,1fr); grid-auto-flow:column; gap:clamp(5px,1.3vw,12px); align-items:stretch; }
+#offer .pick { display:block; min-width:0; width:auto; }
+#offer .fc { display:block; width:100%; height:clamp(238px,36vh,300px); padding:0; border:0; background:none; color:inherit; text-align:left; }
+#offer .fc .fr { padding:0; }
+#offer .fc .bk { border-color:var(--card-back,#ad936a); color:#d8c193; background:repeating-linear-gradient(48deg,#dac29309 0 2px,transparent 2px 10px),linear-gradient(145deg,#4a3730,#26211e); box-shadow:inset 0 0 0 3px #2a221e,inset 0 0 0 4px #90764e; }
+#offer .bk .item-art { display:block; width:min(58px,52%); height:auto; aspect-ratio:1; opacity:.87; }
+#offer .card.big { min-height:0; width:100%; height:100%; border-width:2px; padding:8px 8px 25px; gap:6px; }
+#offer .card.big .nm { font-size:clamp(14px,2.2vw,18px); }
+#offer .card-meta { font-size:11px; }
+#offer .card-meta .pp { font-size:11px; }
+#offer .portrait { min-height:44px; max-height:140px; }
+#offer .portrait .item-art { width:auto; height:min(82%,90px); max-width:90%; aspect-ratio:1; }
+#offer .core, .card.boss .core { color:#f2e7d0; font-size:12px; line-height:1.42; }
+#offer .core { flex:none; min-height:2.84em; }
+#offer .offer-links { margin-top:auto; display:flex; flex-wrap:wrap; align-items:center; align-content:end; gap:3px; }
+#offer .offer-links:empty { display:none; }
+#offer .offer-links b { color:#e0edca; background:#34432d; border-left:2px solid #a5bf7b; padding:1px 4px; font-size:11px; line-height:1.25; }
+#offer .offer-links .upgrade { background:#4d3723; color:#ffe1a3; border-color:#d5a45e; }
+#offer .card.big .at { height:18px; }
+#offer .card.big .at b { font-size:11px; }
+#offer .card.big .rare { height:auto; margin:0; font-size:10px; font-weight:700; line-height:1.1; }
+#offer .card-rank { margin-top:auto; display:flex; align-items:center; justify-content:space-between; gap:4px; }
+#offer .offer-links:not(:empty) + .card-rank { margin-top:0; }
+#offer_a { display:flex; justify-content:center; min-height:32px; align-items:center; color:#c7b99e; font-size:12px; }
 #offer .skip-flip { min-height:32px; }
-#offer .fc:focus-visible { outline:2px solid var(--gold); }
-.card.boss:not(.big):not(.miss) { width:114px; min-height:132px; }
+#offer .fc:focus-visible { outline:2px solid #ffe09b; outline-offset:3px; }
+#offer .pick.shown .fc:hover { translate:none; }
+@media (hover:hover) and (pointer:fine) {
+  #offer .pick.shown:hover .card { box-shadow:inset 0 0 0 1px #fff4,0 0 0 1px #e5c591,2px 4px 0 #080705; }
+}
+.card.boss:not(.big):not(.miss) { width:112px; min-height:138px; }
+.card.boss:not(.big) .portrait { min-height:30px; }
+.card.boss:not(.big) .core { font-size:11px; line-height:1.3; }
+#hand { align-items:flex-start; }
+#packs { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,86px),1fr)); gap:8px 6px; }
+#packs .pk { min-width:0; justify-content:center; padding-inline:5px; gap:4px; }
+@media (max-width:560px) {
+  #offer { padding:5px; }
+  .offer-panel { padding:12px 7px 7px; gap:8px; }
+  #offer_t { padding:0 3px 6px; }
+  #offer .card.big { padding:6px 5px 22px; gap:4px; }
+  #offer .cards:has(.pick:nth-child(4)) { grid-auto-flow:row; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #offer .cards:has(.pick:nth-child(4)) .fc { height:clamp(214px,29vh,229px); }
+  #offer .cards:has(.pick:nth-child(4)) .card.big { gap:3px; }
+  #offer .cards:has(.pick:nth-child(4)) .portrait { min-height:32px; }
+  #packs { grid-template-columns:repeat(auto-fill,minmax(min(100%,78px),1fr)); }
+  .pk .item-art { width:25px; height:25px; }
+}
+@media (max-height:500px) {
+  #offer .fc { height:202px; }
+  #offer .portrait { min-height:26px; }
+}
+@media (prefers-reduced-motion:reduce) { .offer-seal::before { animation:none; } }
 #deckh { flex-wrap:wrap; }
 #deckh .sorter { display:inline-flex; gap:3px; margin-left:auto; }
 .sorter button { min-height:28px; padding:2px 6px; font-size:12px; }
 .sorter button[aria-pressed=true] { color:var(--gold); border-color:var(--gold); }
 #sheet .cancel-card { flex:none; margin-left:auto; }
 #sheet:has(.full-slot) { max-height:min(42vh,65%); }
+@media (max-width:820px) and (orientation:portrait) {
+  #work.room-hand #sheet { max-height:min(50%,max(84px,calc(100% - 178px))); }
+}
+
 #sheet .full-slot { display:flex; flex-wrap:wrap; align-items:center; gap:4px; border-left:3px solid var(--gold); padding:3px 5px; background:#34291e; margin-top:4px; }
 #sheet .full-slot strong { margin-right:auto; }
 #sheet .full-slot button { min-height:32px; }
 #cv { -webkit-tap-highlight-color:transparent; }
-@media (max-width:560px) {
-  #offer .cards:has(.pick:nth-child(4)) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); max-width:335px; }
-  #offer .cards:has(.pick:nth-child(4)) .fc { height:154px; }
-}
 #receipt-dock { flex:none; }
 #receipt-dock > #bar { margin:0 6px; padding:2px 6px; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
 #receipt-dock .bh, #receipt-dock .cause, #receipt-dock .help, #receipt-dock .ex { display:none; }
 #receipt-dock .sc { margin:0; }
 #receipt-dock .chips { flex:1; line-height:1.2; }
 #receipt-dock > #bar:is(.gone,.idle) { display:none; }
+/* 资源匣、结算条和行动封印使用主游戏的同套像素九宫格。 */
+#hud .pill.res, #bar:not(.idle), #wres.on { border:5px solid transparent; border-image:var(--skin-stone) 7 fill / 6px stretch; image-rendering:pixelated; }
+#hud .res { gap:3px; padding:0 5px; }
+#hud .res::before { content:""; width:18px; height:18px; background:var(--skin-magic) center / contain no-repeat; flex:none; }
+@media (max-width:820px), (max-aspect-ratio:1/1) { #hud .pill:has(#clock) { display:none; } }
+.actionbar .bar-go:not(:disabled) { border:5px solid transparent; border-image:var(--skin-seal-btn) 5 fill / 7px stretch; image-rendering:pixelated; color:#fff3dd; }
+#sheet .slot .item-art, #sheet .full-slot .item-art { margin-inline-end:4px; }
+#board #bar.t2, #board #bar.t3, #receipt-dock #bar.t2, #receipt-dock #bar.t3 { border-image:none; border:2px solid var(--tc,var(--gold)); }
+@media (max-width:540px) {
+  #hud .pill.res { padding:0 1px; }
+  #hud .res::before { width:16px; height:16px; }
+}
 </style>
 </head>
 <body>
@@ -551,6 +662,16 @@ body.panning, body.panning #cv { cursor:grabbing; }
 {
 const WASM_B64 = "__WASM__";
 const SPRITES = __SPRITES__;
+const ITEM_ART = __ITEM_ART__;
+const ITEM_GRID = __ITEM_GRID__;
+function iconArt(id) {
+  const index = ITEM_ART[id];
+  if (index === undefined) return "";
+  const { cols, rows } = ITEM_GRID;
+  const x = index % cols * 100 / Math.max(1, cols - 1);
+  const y = Math.floor(index / cols) * 100 / Math.max(1, rows - 1);
+  return `<span class="item-art" aria-hidden="true" style="--item-pos:${x}% ${y}%"></span>`;
+}
 const ATLAS = __ATLAS__;
 const L = __LOCALE__;
 // 只有不兼容的存档格式才换版本。读不进的槽原样留下，新局另存。
@@ -637,16 +758,13 @@ const secsOf = b => Math.round(Math.abs(b) * BEAT_MS / 1000);
 function bossText(id, b) { const d = (CT.bosses || {})[id] || {}, r = d.range || {}, ch = d.change || {}; return fmt(L.card_text[id] || "", { steps: r.steps || "", secs: ch.revive ? secsOf(ch.revive) : "", a: b && b.tell ? TG(b.tell[0]) : ui("boss_any"), b: b && b.tell ? TG(b.tell[1]) : ui("boss_any") }); }
 function monText(id, kind) { if (kind === "boss" || (CT.bosses || {})[id]) { const d = CT.bosses[id] || {}; return fmt(L.card_text.boss || "", { hp: d.hp }) + bossText(id); } const m = (CT.mobs || {})[id]; return m ? fmt(L.card_text.mob || "", { hp: m.hp, secs: m.revive ? secsOf(m.revive) : "" }) : ""; }
 const BOSS_C = { shade: "#4a3f7a", manticore: "#8a5a2a", salamander: "#c8452c", ratking: "#6e8f2a", wraith: "#3f6a55", doppel: "#c9a400", succubus: "#a0407a", lich: "#5a4a8a" };
-// 首领的样子：代码画的占位剪影，颜色按首领。
-function drawBoss(id, x, y, s, down, hitT, now) {
-  const c = BOSS_C[id] || "#6a3a3a"; ctx.save(); ctx.translate(x, y);
-  if (down) { ctx.globalAlpha = .45; ctx.rotate(Math.PI / 2); }
-  const j = hitT && now - hitT < 260 ? Math.sin((now - hitT) / 18) * .05 * s : 0; ctx.translate(j, 0);
-  ctx.fillStyle = "#0008"; ctx.beginPath(); ctx.ellipse(0, .55 * s, .5 * s, .1 * s, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-.45 * s, .55 * s); ctx.lineTo(-.38 * s, -.1 * s); ctx.quadraticCurveTo(0, -.75 * s, .38 * s, -.1 * s); ctx.lineTo(.45 * s, .55 * s); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = "#00000055"; ctx.fillRect(-.45 * s, .3 * s, .9 * s, .25 * s);
-  ctx.fillStyle = "#1a1410"; ctx.beginPath(); ctx.moveTo(-.3 * s, -.35 * s); ctx.lineTo(-.42 * s, -.62 * s); ctx.lineTo(-.18 * s, -.42 * s); ctx.fill(); ctx.beginPath(); ctx.moveTo(.3 * s, -.35 * s); ctx.lineTo(.42 * s, -.62 * s); ctx.lineTo(.18 * s, -.42 * s); ctx.fill();
-  const blink = Math.sin(now / 700 + x) > .96; ctx.fillStyle = hitT && now - hitT < 80 ? "#fff" : "#ffd36a"; if (!blink && !down) { ctx.fillRect(-.17 * s, -.22 * s, .1 * s, .07 * s); ctx.fillRect(.07 * s, -.22 * s, .1 * s, .07 * s); }
+function drawBoss(id, x, y, size, down, hitT, now) {
+  const age = now - hitT;
+  const recoil = !RM && hitT && age < 260 ? Math.sin(age / 18) * .05 * size : 0;
+  ctx.save();
+  ctx.translate(x + recoil, y);
+  if (down) { ctx.globalAlpha *= .45; ctx.rotate(Math.PI / 2); }
+  drawFurn(id, 0, 0, size * 1.15);
   ctx.restore();
 }
 function pips(x, y, n, max, S, c) { const w = Math.max(3, S * .12), g = Math.max(1, S * .03); const tw = max * (w + g) - g; for (let q = 0; q < max; q++) { ctx.fillStyle = "#000"; ctx.fillRect(x - tw / 2 + q * (w + g) - 1, y - 1, w + 2, w * .7 + 2); ctx.fillStyle = q < n ? c : "#3a3030"; ctx.fillRect(x - tw / 2 + q * (w + g), y, w, w * .7); } }
@@ -749,6 +867,8 @@ if (ttHover) {
 addEventListener("keydown", e => { if (e.key === "Escape" && tts.length) { ttClose(0); } }, true);
 addEventListener("keydown", e => { if (e.key === "Escape" && tmTrail.length) { tmOpen([]); e.stopImmediatePropagation(); } }, true);
 const IMG = {}; for (const k in SPRITES) { const i = new Image(); i.src = SPRITES[k]; IMG[k] = i; }
+document.documentElement.style.setProperty("--item-sheet", `url(${SPRITES.items})`);
+document.documentElement.style.setProperty("--item-size", `${ITEM_GRID.cols * 100}% ${ITEM_GRID.rows * 100}%`);
 if (SPRITES.atlas) document.documentElement.style.setProperty("--atlas", `url(${SPRITES.atlas})`);
 const cv = document.getElementById("cv"), ctx = cv.getContext("2d", { alpha: false });
 const $ = id => document.getElementById(id);
@@ -760,7 +880,7 @@ motionPreference.addEventListener("change", event => { RM = event.matches; });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const nf = n => Math.round(n).toLocaleString("en-US");
 
-function toast(s) { const t = $("toast"); t.textContent = s; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 2400); }
+function toast(s) { toast.until = performance.now() + 2600; nextOverlayRead = 0; const t = $("toast"); t.textContent = s; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 2400); }
 function news(k, s, ms) { const n = $("news"); n.innerHTML = `<span class="k">${k}</span>${s}`; n.classList.add("hot"); clearTimeout(news.h); news.h = setTimeout(() => n.classList.remove("hot"), ms || 4000); }
 const AT = b => { const t = Math.round(b * BEAT_MS / 1000); return ui("at", { m: Math.floor(t / 60), s: String(t % 60).padStart(2, "0") }); };
 const ruleText = (id, r) => fmt((L.rule[id] || ["", ""])[1], { secs: Math.round((r ? r.dur : 0) * BEAT_MS / 1000), x: r ? r.x : 2 });
@@ -852,7 +972,9 @@ function act(o) {
   const r = call(o);
   if (!r.ok) { const [k, n] = String(r.err).split(":"); toast(fmt(L.err[k] || r.err, { n })); return false; }
   const prior = V && V.forecast, priorLord = V && V.lord, oldRooms = V && V.rooms;
+  if (o.op === "play" || o.op === "replace_furn" || o.op === "move" || o.op === "lay") recordLanding(o, V, r.r);
   V = r.r;
+  if (COACH[coachI]?.k === "c_place2" && ["play", "replace_furn", "lay", "stack", "merge"].includes(o.op)) coachShown.usedCard = true;
   const result = $("layout-result"), after = V.forecast;
   result.textContent = "";
   if (layoutOps.has(o.op)) {
@@ -949,24 +1071,16 @@ function fit() {
   fit.h = Math.max(fit.h || 0, cs * V.h + 14); $("board").style.height = fit.h + "px";
 }
 
-// 家具：代码画的占位图。
-function drawFurn(id, x, y, s) {
-  ctx.save(); ctx.translate(x, y);
-  const R = (c, a, b, w, h) => { ctx.fillStyle = c; ctx.fillRect(a * s, b * s, w * s, h * s); };
-  const C = (c, a, b, r) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(a * s, b * s, r * s, 0, 7); ctx.fill(); };
-  if (id === "chest") { R("#7a4a20", -.35, -.2, .7, .45); R("#e0b456", -.35, -.05, .7, .08); R("#e0b456", -.06, -.08, .12, .14); }
-  if (id === "spikes") { R("#555", -.38, .12, .76, .12); ctx.fillStyle = "#ddd"; for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo((k * .15 - .06) * s, .12 * s); ctx.lineTo(k * .15 * s, -.25 * s); ctx.lineTo((k * .15 + .06) * s, .12 * s); ctx.fill(); } }
-  if (id === "torch") { R("#5a3a20", -.05, -.1, .1, .4); C("#333", 0, -.15, .12); }
-  if (id === "coffin") { ctx.fillStyle = "#4a3a2a"; ctx.beginPath(); ctx.moveTo(-.12 * s, -.38 * s); ctx.lineTo(.12 * s, -.38 * s); ctx.lineTo(.2 * s, -.18 * s); ctx.lineTo(.12 * s, .35 * s); ctx.lineTo(-.12 * s, .35 * s); ctx.lineTo(-.2 * s, -.18 * s); ctx.fill(); R("#8a7a5a", -.02, -.25, .04, .3); R("#8a7a5a", -.1, -.15, .2, .04); }
-  if (id === "brazier") { R("#555", -.22, .05, .44, .12); R("#444", -.05, .15, .1, .2); C("#e06a3a", 0, -.05, .16); C("#ffd36a", 0, -.02, .08); }
-  if (id === "barrel") { R("#7a5530", -.2, -.25, .4, .55); R("#3a2a1a", -.2, -.12, .4, .04); R("#3a2a1a", -.2, .12, .4, .04); }
-  if (id === "pool") { ctx.fillStyle = "#2f6f9a"; ctx.beginPath(); ctx.ellipse(0, .1 * s, .36 * s, .2 * s, 0, 0, 7); ctx.fill(); ctx.fillStyle = "#7ac0f0"; ctx.beginPath(); ctx.ellipse(-.08 * s, .05 * s, .12 * s, .05 * s, 0, 0, 7); ctx.fill(); }
-  if (id === "shroom") { R("#d8cfa8", -.05, -.05, .1, .3); ctx.fillStyle = "#6e8f2a"; ctx.beginPath(); ctx.arc(0, -.05 * s, .22 * s, Math.PI, 0); ctx.fill(); C("#d0e890", -.08, -.15, .04); C("#d0e890", .08, -.12, .03); }
-  if (id === "web") { ctx.strokeStyle = "#d8d0e8"; ctx.lineWidth = Math.max(1, s * .03); for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(k * .8 + .3) * .38 * s, Math.sin(k * .8 + .3) * .38 * s - .1 * s); ctx.stroke(); } ctx.beginPath(); ctx.arc(0, 0, .18 * s, 0, 3); ctx.stroke(); }
-  if (id === "shrine") { R("#888", -.18, .2, .36, .1); R("#c9c0a0", -.08, -.25, .16, .45); C("#f0e090", 0, -.3, .1); }
-  ctx.restore();
+// 战场沿用卡面轮廓；槽位中心和交互命中范围由布局决定。
+function drawFurn(id, x, y, size) {
+  const image = IMG.items, index = ITEM_ART[id];
+  if (index === undefined || !image.naturalWidth) return;
+  const { cols, cell } = ITEM_GRID;
+  const edge = Math.max(1, Math.round(size));
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(image, index % cols * cell, Math.floor(index / cols) * cell, cell, cell,
+    Math.round(x - edge / 2), Math.round(y - edge / 2), edge, edge);
 }
-
 
 const KIND_LOOK = { novice: 3, hunter: 7, priest: 12, knight: 13, merchant: 3, noble: 12, bounty: 7 };
 // 外观图集：行 = 来客序号 × 4 + 挂件序号，第 n 种外观 x = n × 4 帧。引擎没给 look 时按编号散列挑一种。
@@ -1003,18 +1117,39 @@ function rockLayer(S) {
   return rockC = c;
 }
 function brick(x, y, w, h, S, c0, c1, g = ctx) { g.fillStyle = c0; g.fillRect(x, y, w, h); const bh = Math.max(3, S / 4), bw = bh * 2; g.fillStyle = c1; for (let r = 0, yy = y; yy < y + h; r++, yy += bh) { g.fillRect(x, Math.round(yy), w, Math.max(1, dpr)); for (let xx = x + (r % 2 ? bw / 2 : 0); xx < x + w; xx += bw) g.fillRect(Math.round(xx), Math.round(yy), Math.max(1, dpr), Math.min(bh, y + h - yy)); } }
-// 房间砖墙没有时间依赖；只缓存当前设备像素尺寸的两种底色。
+// 拱顶嵌在后墙里，门洞、家具槽和人物仍使用原有的前景位置。
+function vaultedWall(g, x, y, S, empty) {
+  const w = 3 * S;
+  brick(x, y, w, w, S, empty ? "#302921" : "#40352e", "#211b19", g);
+  const unit = S / 16;
+  const stone = empty ? "#4c4037" : "#615044", light = empty ? "#675644" : "#816c53";
+  for (const side of [0, 1]) {
+    for (let i = 0; i < 5; i++) {
+      const width = (i === 4 ? 8 : 4) * unit;
+      const inset = i * 4 * unit;
+      const left = side ? x + w - inset - width : x + inset;
+      const top = y + [13, 9, 6, 4, 3][i] * unit;
+      g.fillStyle = "#201b1a";
+      g.fillRect(left, top, width, 4 * unit);
+      g.fillStyle = stone;
+      g.fillRect(left, top, width - unit / 2, 2.8 * unit);
+      g.fillStyle = light;
+      g.fillRect(left, top, width - unit, unit);
+    }
+  }
+}
+// 房间背板只缓存当前设备像素尺寸的两种明暗。
 const roomBricks = { tiles: new Map() };
 function drawRoomWall(x, y, S, shell) {
-  const w = 3 * S, color = shell ? "#1c1714" : "#241d18";
-  if (Z !== Zt || w > 720 || Math.abs(S - Math.round(S)) > .000001) { brick(x, y, w, w, S, color, "#120e0c"); return; }
+  const w = 3 * S;
+  if (Z !== Zt || w > 720 || Math.abs(S - Math.round(S)) > .000001) { vaultedWall(ctx, x, y, S, shell); return; }
   if (roomBricks.scale !== S || roomBricks.dpr !== dpr) {
     roomBricks.tiles.clear(); roomBricks.scale = S; roomBricks.dpr = dpr;
   }
-  let tile = roomBricks.tiles.get(color);
+  let tile = roomBricks.tiles.get(shell);
   if (!tile) {
     tile = document.createElement("canvas"); tile.width = Math.round(w); tile.height = tile.width;
-    brick(0, 0, w, w, S, color, "#120e0c", tile.getContext("2d")); roomBricks.tiles.set(color, tile);
+    vaultedWall(tile.getContext("2d"), 0, 0, S, shell); roomBricks.tiles.set(shell, tile);
   }
   ctx.drawImage(tile, x, y);
 }
@@ -1026,7 +1161,7 @@ function footY(tx, ty) {
   const ry = ty - 4; if (ry >= 0 && ((ry % 4) + 4) % 4 === 1) return ty + 1.65;
   return ty + 1;
 }
-let X0 = 0, CX = 0, CY = 0, frz = 0, frzK = 0, hits = {}, rings = [], face = {}, shake = 0, coins = [], ghosts = [], shakeOn = LS.get("dicheng-shake") !== "0";
+let X0 = 0, CX = 0, CY = 0, frz = 0, frzK = 0, hits = {}, face = {}, shake = 0, coins = [], shakeOn = LS.get("dicheng-shake") !== "0";
 // 抖动量：每件事加一点，按 e^-5t 衰减，画面按正弦摆（Balatro 的做法）。
 function jig(a) { shake = Math.min(8, shake + a); }
 // 顿帧：大事先停几十毫秒再抖，走路和计时一起停。
@@ -1263,9 +1398,9 @@ function fcDraw(now, S, visible) {
       if (!r || !r.usable || !visible(r)) continue;
       // 普通反应签靠房间上方；城主房的左侧留给皇冠。
       const full = ui("map_reactions", { n: nf(n) }), short = ui("map_reactions_short", { n: compactMapNumber.format(n) });
-      const lord = Number(ri) === V.lord;
+      const lord = Number(ri) === V.lord, inspecting = Number(ri) === selRoom || Number(ri) === hoverRoom;
       roomBadge(full, short, (r.x + (lord ? 1.95 : 1.5)) * S, (r.y + 1.04) * S,
-        (lord ? 2 : 3) * S - 4 * dpr, "#e0b02a", "#1c1712");
+        (lord ? 2 : 3) * S - 4 * dpr, inspecting ? "#e0b02a" : "#302720", inspecting ? "#1c1712" : "#e0cba1");
     }
   }
   // 房上：明天会失效或多出来的属性，只画一个色点（红=失效，紫=多出来），时段在悬停层里。
@@ -1382,6 +1517,12 @@ function cutWay(a, b, x, y, e, S, now) {
     if (e) { if (e.block) brick(x * S - .15 * S, top * S, 1.3 * S, (bot - top) * S, S, "#57525e", "#2a2730"); else { const c = ATC[e.attrs[0]] || "#888"; ctx.fillStyle = c; ctx.fillRect(x * S - .15 * S, top * S, .12 * S, (bot - top) * S); ctx.fillRect((x + 1.03) * S, top * S, .12 * S, (bot - top) * S); ctx.fillRect(x * S - .15 * S, top * S, 1.3 * S, .1 * S); ctx.fillStyle = c + "33"; ctx.fillRect(x * S, top * S, S, (bot - top) * S); ctx.fillStyle = "#ffffff66"; for (let q = 0; q < 3; q++) { const t = (now / 900 + q / 3) % 1; ctx.fillRect((x + .2 + q * .3) * S, (bot - .15 - t * .9) * S, .1 * S, .1 * S); } } }
   } else { const top = Math.min(A.y, B.y) + 2.6, bot = Math.max(A.y, B.y) + .3; ctx.fillStyle = "#0e0b09"; ctx.fillRect((x + .1) * S, top * S, .8 * S, (bot - top) * S);
     if (e && e.block) brick((x + .1) * S, top * S, .8 * S, (bot - top) * S, S, "#57525e", "#2a2730"); else { ladder(x + .2, top, .6, bot - top, S); if (e) { const c = ATC[e.attrs[0]] || "#888"; ctx.fillStyle = c; ctx.fillRect((x + .1) * S, top * S, .08 * S, (bot - top) * S); ctx.fillRect((x + .82) * S, top * S, .08 * S, (bot - top) * S); } } }
+  if (e && S >= 14 * dpr) {
+    // 改建通道的图章贴在门楣或井壁旁，通行区域与路线箭头留在中央。
+    const cx = (x + (horiz ? .5 : .09)) * S;
+    const cy = horiz ? (A.y + .97) * S : (y + .57) * S;
+    drawFurn(e.id, cx, cy, .56 * S);
+  }
 }
 // 截面画法的一间房：后墙砖纹、顶、地板、两侧墙（通了的一侧开门洞）。
 function cutRoom(r, i, S, now) {
@@ -1389,7 +1530,13 @@ function cutRoom(r, i, S, now) {
   const lit = r.furn.some(f => f.id === "brazier" || f.id === "shrine") || r.on.some(o => o.tag === "fire") || V.advs.some(a => lotAt(a.x, a.y) === i);
   const shell = !r.rtype && !r.furn.length;
   drawRoomWall(X, Y, S, shell);
-  if (r.rtype) { const c = ATC[r.attrs[0]] || "#8a7a5a"; ctx.fillStyle = c + "40"; ctx.fillRect(X + .6 * S, Y + .45 * S, .18 * S, 2 * S); ctx.fillRect(X + 2.22 * S, Y + .45 * S, .18 * S, 2 * S); ctx.fillStyle = c + "66"; ctx.fillRect(X + 1.2 * S, Y + .4 * S, .6 * S, .7 * S); ctx.beginPath(); ctx.moveTo(X + 1.2 * S, Y + 1.1 * S); ctx.lineTo(X + 1.5 * S, Y + .95 * S); ctx.lineTo(X + 1.8 * S, Y + 1.1 * S); ctx.fill(); }
+  if (r.rtype) {
+    const c = ATC[r.attrs[0]] || "#8a7a5a";
+    ctx.fillStyle = c + "40";
+    ctx.fillRect(X + .6 * S, Y + .45 * S, .18 * S, 2 * S);
+    ctx.fillRect(X + 2.22 * S, Y + .45 * S, .18 * S, 2 * S);
+    if (S >= 14 * dpr) drawFurn(r.rtype.id, X + 1.5 * S, Y + .78 * S, .78 * S);
+  }
   ctx.fillStyle = "#15110e"; ctx.fillRect(X, Y, W3, .25 * S); ctx.fillStyle = "#0a0807"; ctx.fillRect(X, Y + .25 * S - dpr, W3, dpr);
   if (r.rtype) { ctx.fillStyle = ATC[r.attrs[0]] || "#8a7a5a"; ctx.fillRect(X, Y + .25 * S, W3, Math.max(2, 3 * dpr)); }
   ctx.fillStyle = "#3a3026"; ctx.fillRect(X, Y + 2.65 * S, W3, .35 * S); ctx.fillStyle = "#6b5a45"; ctx.fillRect(X, Y + 2.65 * S, W3, Math.max(1, dpr));
@@ -1526,7 +1673,11 @@ function draw(now) {
     if (selRoom === i) { ctx.fillStyle = "#d9a44133"; ctx.fillRect(rx * S, ry * S, 3 * S, 3 * S); ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "#d9a441"; ctx.strokeRect(rx * S + dpr, ry * S + dpr, 3 * S - 2 * dpr, 3 * S - 2 * dpr); }
     if (CUT) { for (let q = r.furn.length; q < r.slots; q++) { const [fx, fy] = slotPos(q, r.slots); ctx.strokeStyle = "#8a7a6088"; ctx.lineWidth = dpr; ctx.setLineDash([2 * dpr, 2 * dpr]); ctx.strokeRect((rx + fx - .3) * S, (ry + fy + (fy > 2 ? .2 : -.05)) * S, .6 * S, (fy > 2 ? .15 : .3) * S); ctx.setLineDash([]); } }
     else for (let q = 0; q < r.slots; q++) { ctx.fillStyle = q < r.furn.length ? "#d9a441" : "#00000000"; ctx.strokeStyle = "#d9a441"; ctx.lineWidth = dpr; const sx = rx * S + (4 + q * 8) * dpr, sy = ry * S + 4 * dpr; ctx.fillRect(sx, sy, 6 * dpr, 6 * dpr); ctx.strokeRect(sx, sy, 6 * dpr, 6 * dpr); }
-    r.furn.forEach((f, s) => { let [fx, fy] = slotPos(s, r.slots); const pulse = jolts[i + ":" + s], jo = pulse && now - pulse.t < 400 ? pulse : jolts[i]; if (!RM && jo && jo.slot === s && now - jo.t < 400) { const tt = (now - jo.t) / 1000, q = 1 - tt / .4; fy -= .28 * (jo.strength || 1) * Math.sin(50.8 * tt) * q * q * q; fx += .12 * Math.sin(40.8 * tt) * q * q; } const off = r.off.some(o => (FURN_ATTRS[f.id] || []).includes(o.tag)); ctx.globalAlpha = off ? .35 : 1; drawFurn(f.id, (rx + fx) * S, (ry + fy) * S, S * FSZ); ctx.globalAlpha = 1; if (f.lv > 1) { ctx.fillStyle = "#e0b456"; ctx.font = `600 ${Math.round(9 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.fillText(f.lv, (rx + fx + .32) * S, (ry + fy - .2) * S); } });
+    r.furn.forEach((f, s) => { let [fx, fy] = slotPos(s, r.slots); const pulse = jolts[i + ":" + s], jo = pulse && now - pulse.t < 400 ? pulse : jolts[i]; const landing = landings.find(m => m.room === i && m.slot === s && m.card === f.id && now - m.at < 235);
+      if (landing && !RM && speed < 16) {
+        const t = Math.min(1, (now - landing.at) / 235);
+        fy -= t < .64 ? .7 * (1 - (t / .64) ** 2) : .11 * Math.sin((t - .64) / .36 * Math.PI);
+      } else if (!landing && !RM && jo && jo.slot === s && now - jo.t < 400) { const tt = (now - jo.t) / 1000, q = 1 - tt / .4; fy -= .28 * (jo.strength || 1) * Math.sin(50.8 * tt) * q * q * q; fx += .12 * Math.sin(40.8 * tt) * q * q; } const off = r.off.some(o => (FURN_ATTRS[f.id] || []).includes(o.tag)); ctx.globalAlpha = off ? .35 : 1; drawFurn(f.id, (rx + fx) * S, (ry + fy) * S, S * FSZ); ctx.globalAlpha = 1; if (f.lv > 1) { ctx.fillStyle = "#e0b456"; ctx.font = `600 ${Math.round(9 * dpr)}px sans-serif`; ctx.textAlign = "center"; ctx.fillText(f.lv, (rx + fx + .32) * S, (ry + fy - .2) * S); } });
     // 小怪的生命点、倒下的变灰；首领站在房中间，头上生命点和等级。
     if (r.mobs) r.mobs.forEach((m, s) => { if (!m) return; const [fx, fy] = slotPos(s, r.slots); const mx = (rx + fx) * S, my = (ry + fy - .55 * FSZ) * S; const max = ((CT.mobs || {})[r.furn[s] && r.furn[s].id] || {}).hp || m.hp; if (m.down !== null && m.down !== undefined) { ctx.fillStyle = "#000a"; ctx.font = `700 ${Math.round(9 * dpr)}px sans-serif`; ctx.textAlign = "center"; const t = ui("mob_down", { s: secsOf(m.down) }); const tw = ctx.measureText(t).width + 6 * dpr; ctx.fillRect(mx - tw / 2, my - 10 * dpr, tw, 12 * dpr); ctx.fillStyle = "#a89a88"; ctx.fillText(t, mx, my); } else pips(mx, my - 4 * dpr, m.hp, Math.max(max, m.hp), S, "#e05a4a"); });
     // 城主：房左上角一顶金冠；讨伐队走到这里再活着出门就算失守。
@@ -1581,6 +1732,8 @@ function draw(now) {
         roomBadge(outcome, outcome, cx, cy + 32 * dpr, width, pv.gain.held ? "#2f6a2a" : "#7a2018", "#fff");
       }
   });
+  drawLandings(now, S);
+  drawCombatTrails(now, S, visibleRoom);
   const sa = V.advs.find(a => a.id === selAdv);
   if (sa) {
     ctx.setLineDash([4 * dpr, 4 * dpr]); ctx.strokeStyle = "#e0b45699"; ctx.lineWidth = 2 * dpr;
@@ -1606,7 +1759,8 @@ function draw(now) {
     if (a.foe) { ctx.fillStyle = "#ffcf5a66"; ctx.beginPath(); ctx.ellipse(cx, cy + h * .38, w * .7, h * .18, 0, 0, 7); ctx.fill(); }
     if (a.id === selAdv) { ctx.fillStyle = "#e0b45655"; ctx.beginPath(); ctx.ellipse(cx, cy + h * .38, w * .6, h * .16, 0, 0, 7); ctx.fill(); }
     if (a.st.some(([t]) => t === "laden") && !fc.b) { const bs = Math.min(9, 5 + Math.floor(Math.log10(a.base + 1) * 2)) * dpr; ctx.fillStyle = "#6b4a1a"; ctx.fillRect(cx + (fc.r ? -w * .55 : w * .2), cy - h * .1, bs + 2 * dpr, bs + 2 * dpr); ctx.fillStyle = "#e0b02a"; ctx.fillRect(cx + (fc.r ? -w * .55 : w * .2) + dpr, cy - h * .1 + dpr, bs, bs); }
-    if (im && im.complete && im.width) { ctx.imageSmoothingEnabled = false; const [sx, sy, fw, fh] = lk || [fr * im.width / 4, 0, im.width / 4, im.height], ww = h * fw / fh; ctx.drawImage(white ? (whiteOf(ik) || im) : im, sx, sy, fw, fh, cx - ww / 2, cy - h * .55, ww, h); if (fc.b && a.st.some(([t]) => t === "laden")) { const bs = Math.min(9, 5 + Math.floor(Math.log10(a.base + 1) * 2)) * dpr; ctx.fillStyle = "#6b4a1a"; ctx.fillRect(cx - bs / 2 - dpr, cy - h * .2, bs + 2 * dpr, bs + 2 * dpr); ctx.fillStyle = "#e0b02a"; ctx.fillRect(cx - bs / 2, cy - h * .2 + dpr, bs, bs); } }
+    if (im && im.complete && im.width) { ctx.imageSmoothingEnabled = false; const [sx, sy, fw, fh] = lk || [fr * im.width / 4, 0, im.width / 4, im.height], ww = h * fw / fh; ctx.drawImage(im, sx, sy, fw, fh, cx - ww / 2, cy - h * .55, ww, h);
+      if (white && !RM) { ctx.globalAlpha = .32; ctx.drawImage(whiteOf(ik) || im, sx, sy, fw, fh, cx - ww / 2, cy - h * .55, ww, h); ctx.globalAlpha = 1; } if (fc.b && a.st.some(([t]) => t === "laden")) { const bs = Math.min(9, 5 + Math.floor(Math.log10(a.base + 1) * 2)) * dpr; ctx.fillStyle = "#6b4a1a"; ctx.fillRect(cx - bs / 2 - dpr, cy - h * .2, bs + 2 * dpr, bs + 2 * dpr); ctx.fillStyle = "#e0b02a"; ctx.fillRect(cx - bs / 2, cy - h * .2 + dpr, bs, bs); } }
     else { ctx.fillStyle = "#ccc"; ctx.beginPath(); ctx.arc(cx, cy, S * .3, 0, 7); ctx.fill(); }
     a.st.forEach(([t, n], q) => { ctx.fillStyle = ATC[t] || "#ccc"; ctx.fillRect(cx + w * .45, cy - h * .5 + q * S * .2, S * .16, S * .16); if (n > 1) { ctx.fillStyle = "#fff"; ctx.font = `600 ${Math.round(8 * dpr)}px sans-serif`; ctx.textAlign = "left"; ctx.fillText(n, cx + w * .45 + S * .18, cy - h * .5 + q * S * .2 + S * .14); } });
     { const pt = ctx.getTransform().transformPoint(new DOMPoint(cx, cy - h * .78)); advScr[a.id] = [pt.x * cv.clientWidth / cv.width + cv.offsetLeft, pt.y * cv.clientHeight / cv.height + cv.offsetTop]; }
@@ -1627,31 +1781,41 @@ function draw(now) {
   if (typeof peekRoom === "string" && !drag) { const [a, b] = peekRoom.slice(1).split("-").map(Number); if (V.rooms[a] && V.rooms[b]) { const [wx, wy] = wayTile(a, b); ctx.strokeStyle = "#efe6d888"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(wx * S + dpr, wy * S + dpr, S - 2 * dpr, S - 2 * dpr); } }
   if (typeof peekRoom === "number" && V.rooms[peekRoom] && !drag) { const R = V.rooms[peekRoom]; ctx.strokeStyle = "#efe6d888"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(R.x * S + dpr, R.y * S + dpr, 3 * S - 2 * dpr, 3 * S - 2 * dpr); }
   calls = calls.filter(q => now - q.t < 2200);
-  for (const q of calls) { const R = V.rooms[q.r], f = (now - q.t) / 2200; ctx.globalAlpha = f < .8 ? 1 : (1 - f) * 5; ctx.font = `900 ${Math.round(14 * dpr)}px "Noto Sans SC",sans-serif`; ctx.textAlign = "center"; const tw = ctx.measureText(q.s).width + 16 * dpr, x = (R.x + 1.5) * S, y = (R.y + .9) * S - Math.min(1, f * 6) * 6 * dpr; ctx.fillStyle = "#000e"; ctx.fillRect(x - tw / 2, y - 16 * dpr, tw, 24 * dpr); ctx.strokeStyle = q.c; ctx.lineWidth = 2 * dpr; ctx.strokeRect(x - tw / 2, y - 16 * dpr, tw, 24 * dpr); ctx.fillStyle = "#fff"; ctx.fillText(q.s, x, y + 2 * dpr); ctx.globalAlpha = 1; }
-  ctx.textAlign = "center";
   pops = pops.filter(p => now - p.t < 1400);
-  rings = rings.filter(r => now - r.t < 200);
-  for (const r of rings) { const f = (now - r.t) / 200, e = 1 - Math.pow(1 - f, 3), half = (.35 + .85 * e) * S; ctx.globalAlpha = 1 - f; ctx.strokeStyle = r.c; ctx.lineWidth = (3 - 2 * f) * dpr; ctx.strokeRect(r.x * S - half, r.y * S - half, half * 2, half * 2); ctx.globalAlpha = 1; }
-  if (now < frz) { ctx.fillStyle = "#ffffff1f"; ctx.fillRect(X0 * S, 0, visW * S, (fit.hv || V.h) * S); }
+  const notes = calls.length || pops.length || reactionMarks.length || finalMarks.length ? combatLabelLayout(now, S, k) : null;
+  if (notes) drawReactions(now, S, visibleRoom, notes);
+  for (const q of calls) {
+    const r = V.rooms[q.r], f = (now - q.t) / 2200;
+    ctx.font = `900 ${Math.round(14*dpr)}px "Noto Sans SC",sans-serif`;
+    const w = ctx.measureText(q.s).width + 16*dpr, h = 24*dpr;
+    const pos = notes.place((r.x+1.5)*S, (r.y+.9)*S - Math.min(1,f*6)*6*dpr - 16*dpr, w, h);
+    if (!pos) continue;
+    const {x,y} = pos;
+    ctx.globalAlpha = f < .8 ? 1 : (1-f)*5; ctx.textAlign = "center";
+    ctx.fillStyle = "#000e"; ctx.fillRect(x,y,w,h); ctx.strokeStyle = q.c; ctx.lineWidth = 2*dpr;
+    ctx.strokeRect(x,y,w,h); ctx.fillStyle = "#fff"; ctx.fillText(q.s,x+w/2,y+18*dpr); ctx.globalAlpha = 1;
+  }
+  ctx.textAlign = "center";
   for (const p of pops) {
     const f = Math.max(0, (now - p.t) / 1400); if (now < p.t) continue;
     // 数字按大小分档：越大越大，出现时砸下来（1.6 倍缩回 1 倍）。
     const ms = now - p.t, pop = !RM && ms < 120 ? 1.6 - .6 * (1 - Math.pow(1 - ms / 120, 3)) : 1;
     const fs = p.n !== undefined ? Math.min(30, 11 + 5 * Math.log10(p.n + 1)) : (p.big ? 14 : 12);
     ctx.font = `900 ${Math.round(fs * pop * dpr)}px "Noto Sans SC",sans-serif`;
+    const th = fs * pop * dpr + 6*dpr, tw = ctx.measureText(p.s).width + 10*dpr;
+    const rise = RM ? 0 : Math.max(0, ms - 600) / 800 * S * 1.2;
+    const pos = notes.place(p.x * S, p.y * S - rise - th, tw, th);
+    if (!pos) continue;
+    const px = pos.x + tw/2, py = pos.y + th - 3*dpr;
     ctx.globalAlpha = ms < 900 ? 1 : 1 - (ms - 900) / 500;
-    const py = p.y * S - (RM ? 0 : Math.max(0, ms - 600) / 800 * S * 1.2);
-    if (p.n !== undefined) { const c = p.n < 20 ? "#e0b456" : p.n < 200 ? "#ffb070" : p.n < 2000 ? "#ff7a3a" : "#fff"; ctx.lineJoin = "round"; ctx.lineWidth = (p.n >= 2000 ? 5 : 4) * dpr; ctx.strokeStyle = p.n >= 2000 ? "#d0482e" : "#000"; ctx.strokeText(p.s, p.x * S, py); ctx.fillStyle = c; ctx.fillText(p.s, p.x * S, py); }
-    else { const tw = ctx.measureText(p.s).width + 10 * dpr, th = fs * pop * dpr + 6 * dpr; ctx.fillStyle = "#000"; ctx.fillRect(p.x * S - tw / 2 - 2 * dpr, py - th + 2 * dpr, tw + 4 * dpr, th + 4 * dpr); ctx.fillStyle = (p.bg || "#000a").slice(0, 7); ctx.fillRect(p.x * S - tw / 2, py - th + 4 * dpr, tw, th); ctx.fillStyle = p.c; ctx.fillText(p.s, p.x * S, py); }
+    if (p.n !== undefined) { const c = p.n < 20 ? "#e0b456" : p.n < 200 ? "#ffb070" : p.n < 2000 ? "#ff7a3a" : "#fff"; ctx.lineJoin = "round"; ctx.lineWidth = (p.n >= 2000 ? 5 : 4) * dpr; ctx.strokeStyle = p.n >= 2000 ? "#d0482e" : "#000"; ctx.strokeText(p.s, px, py); ctx.fillStyle = c; ctx.fillText(p.s, px, py); }
+    else { ctx.fillStyle = "#000"; ctx.fillRect(pos.x,pos.y,tw,th); ctx.fillStyle = (p.bg || "#000a").slice(0,7); ctx.fillRect(pos.x+2*dpr,pos.y+2*dpr,tw-4*dpr,th-4*dpr); ctx.fillStyle = p.c; ctx.fillText(p.s,px,py); }
     ctx.globalAlpha = 1;
   }
-  ghosts = ghosts.filter(g => now - g.t < 1800);
-  for (const g of ghosts) { const f = (now - g.t) / 1800; drawGhost(g.x * S, (g.y - f * 1.5) * S, S * 1.2, 1 - f); }
   spreads = spreads.filter(p => now - p.t < 900);
   for (const p of spreads) { const A = V.rooms[p.a], B = V.rooms[p.b]; if (!A || !B) continue; const f = (now - p.t) / 900, ax = (A.x + 1.5) * S, ay = (A.y + 1.5) * S, bx = (B.x + 1.5) * S, by = (B.y + 1.5) * S; ctx.globalAlpha = 1 - f * .6; ctx.strokeStyle = p.c; ctx.lineWidth = 3 * dpr; ctx.setLineDash([6 * dpr, 4 * dpr]); ctx.lineDashOffset = -now / 30; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]); const k = Math.min(1, f * 1.6); ctx.fillStyle = p.c; ctx.fillRect(ax + (bx - ax) * k - 5 * dpr, ay + (by - ay) * k - 5 * dpr, 10 * dpr, 10 * dpr); ctx.globalAlpha = 1; }
   dusts = dusts.filter(d => now - d.t < 700);
   for (const d of dusts) { const f = (now - d.t) / 700; ctx.globalAlpha = 1 - f; ctx.fillStyle = d.c; ctx.fillRect((d.x + d.dx * f) * S, (d.y + d.dy * f + f * f * .8) * S, S * .14, S * .14); ctx.globalAlpha = 1; }
-  drawReactions(now, S, visibleRoom);
   drawForkTraffic(now, S);
   if (placementHighlight) drawPlacementHighlight(placementHighlight, now, S);
   // 金点画在整屏的一层上，飞出地图也看得见，一路飞到魔力上。
@@ -1662,8 +1826,14 @@ function draw(now) {
     fc2.clearRect(0, 0, W, H); fx.dirty = coins.length > 0;
     const hb = $("magic").getBoundingClientRect(), cb = cv.getBoundingClientRect();
     const tx = (hb.left + hb.width / 2) * dpr, ty = (hb.top + hb.height / 2) * dpr, ox = cb.left * dpr + Math.round(CX * dpr) - X0 * S, oy = cb.top * dpr + Math.round(CY * dpr);
-    fc2.fillStyle = "#ffd36a";
-    for (const c of coins) { const f = Math.max(0, (now - c.t) / 900); if (f <= 0) continue; const e = f * f, sx = ox + c.x * S, sy = oy + c.y * S; const x = sx + (tx - sx) * e + c.dx * S * Math.sin(f * 3.14), y = sy + (ty - sy) * e - S * Math.sin(f * 3.14); fc2.beginPath(); fc2.arc(x, y, Math.max(2 * dpr, S * .09), 0, 7); fc2.fill(); }
+    for (const c of coins) { const f = Math.max(0, (now - c.t) / 900); if (f <= 0) continue; const e = f * f, sx = ox + c.x * S, sy = oy + c.y * S; const x = sx + (tx - sx) * e + c.dx * S * Math.sin(f * 3.14), y = sy + (ty - sy) * e - S * Math.sin(f * 3.14); const u = Math.max(dpr, Math.round(S / 24));
+      const half = (speed >= 16 ? 2 : 1 + Math.round(2 * Math.abs(Math.cos(f * Math.PI * 3)))) * u;
+      if (notes && x >= cb.left*dpr && x <= cb.right*dpr && y >= cb.top*dpr && y <= cb.bottom*dpr &&
+          notes.covers(x-ox,y-oy,Math.max(half+u,3*u)+2*dpr)) continue;
+      const xx = Math.round(x), yy = Math.round(y);
+      fc2.fillStyle = "#2e1d14"; fc2.fillRect(xx - half - u, yy - 2*u, 2*half + 2*u, 4*u); fc2.fillRect(xx - half, yy - 3*u, 2*half, 6*u);
+      fc2.fillStyle = "#a8742e"; fc2.fillRect(xx - half, yy - 2*u, 2*half, 4*u);
+      fc2.fillStyle = "#fbe8a0"; fc2.fillRect(xx - half, yy - 2*u, u, 2*u); fc2.fillRect(xx - half + u, yy - 2*u, half, u); }
   }
 }
 let FURN_ATTRS = {};
@@ -1808,6 +1978,160 @@ function soundCue(kind, count = 1) {
 const chainStep = {}, chainColors = ["#fff2c9", "#ffd465", "#ff925b", "#e0adff"];
 let reactionMarks = [], finalMarks = [], focusUntil = 0;
 const graveActors = new Set();
+// 延用 art/palette.txt 的钢、火、雾青和紫晶色阶。色形指向真实的反应，连击阶数另由文字和源头刻度表示。
+const trailStyles = {
+  relay: { mid: "#6b4220", light: "#dcae52", pixel: [".2.", "121", ".1."], arc: .18 },
+  blade: { mid: "#63677a", light: "#e2e4ec", pixel: ["...2", "..21", ".21.", "11.."], arc: .07 },
+  fire: { mid: "#e04434", light: "#ffd060", pixel: [".1..", ".12.", "1121", ".21."], arc: .65 },
+  water: { mid: "#3a7e96", light: "#d0f0e8", pixel: ["..2.", ".21.", "2111", ".11."], arc: .42 },
+  poison: { mid: "#857a46", light: "#c6d88c", pixel: [".11.", "1221", "1211", ".11."], arc: .3 },
+  dread: { mid: "#7b62b4", light: "#ece0ff", pixel: ["..2.", ".21.", "11.2", ".11."], arc: .46 },
+  gold: { mid: "#a8742e", light: "#fbe8a0", pixel: [".22.", "1211", ".11."], arc: .25 }
+};
+const traitTrail = { hurt:"blade", burning:"fire", wet:"water", poisoned:"poison", fear:"dread", death:"dread", dark:"dread", laden:"gold", slay:"dread", fall:"dread", scare:"dread", ignite:"fire", bloodbath:"water", take:"gold", drop:"gold" };
+function reactionTrail(f) {
+  for (const part of [f.status, ...f.row.split("_")]) {
+    if (trailStyles[part]) return part;
+    if (traitTrail[part]) return traitTrail[part];
+  }
+  return "relay";
+}
+function trailPixel(style, x, y, unit) {
+  const left = Math.round(x / unit - 2) * unit, top = Math.round(y / unit - 2) * unit;
+  ctx.fillStyle = "#0b0910";
+  for (let j = 0; j < style.pixel.length; j++) for (let i = 0; i < style.pixel[j].length; i++)
+    if (style.pixel[j][i] !== ".") ctx.fillRect(left + i * unit, top + (j + 1) * unit, 2 * unit, unit);
+  for (let j = 0; j < style.pixel.length; j++) {
+    for (let i = 0; i < style.pixel[j].length; i++) {
+      const bit = style.pixel[j][i]; if (bit === ".") continue;
+      ctx.fillStyle = bit === "2" ? style.light : style.mid;
+      ctx.fillRect(left + i * unit, top + j * unit, unit, unit);
+    }
+  }
+}
+function slotCorners(x, y, rx, ry, arm, unit, color) {
+  ctx.fillStyle = color;
+  for (const dx of [-1, 1]) for (const dy of [-1, 1]) {
+    const edgeX = Math.round(x + dx * rx), edgeY = Math.round(y + dy * ry);
+    ctx.fillRect(edgeX - (dx > 0 ? arm : 0), edgeY, arm, unit);
+    ctx.fillRect(edgeX, edgeY - (dy > 0 ? arm : 0), unit, arm);
+  }
+}
+function drawCombatTrails(now, S, visibleRoom) {
+  if ((!reactionMarks.length && !finalMarks.length) || (NIGHT() && fcHover)) return;
+  const unit = Math.max(dpr, Math.round(S / 19)), fast = speed >= 16;
+  ctx.save();
+  for (const m of reactionMarks) {
+    const age = now - m.at, room = V.rooms[m.room];
+    if (!m.started || age > (fast ? 115 : 275) || !room || !visibleRoom(room)) continue;
+    if (m.slot !== null && room.furn[m.slot]?.id !== m.card) continue;
+    const sx = m.sx * S, sy = m.sy * S, style = trailStyles[m.trail];
+    if (m.card) {
+      const bracket = RM ? .33 : .3 + .1 * (1 - Math.min(1, age / 120));
+      slotCorners(sx, sy, bracket * S, .29 * S, (2 + m.tier) * unit, unit, chainColors[m.tier]);
+    }
+    if (RM || !m.card || m.tx == null) continue;
+    const dx = m.tx * S - sx, dy = m.ty * S - sy, length = Math.hypot(dx, dy);
+    if (length < .35 * S) continue;
+    // 尾端停在受击者轮廓外。整层先于人物、路线标记绘制。
+    const reach = Math.max(0, 1 - .3 * S / length);
+    const t = Math.min(1, age / (fast ? 90 : 195));
+    const arch = Math.min(.72 * S, length * .5) * style.arc;
+    if (!fast && t < 1) {
+      ctx.fillStyle = style.mid;
+      for (let j = 1; j <= 8; j++) {
+        const u = t - j * .036;
+        if (u <= 0) break;
+        const x = sx + u * dx * reach, y = sy + u * dy * reach - 4 * u * (1 - u) * arch;
+        ctx.fillRect(Math.round(x / unit) * unit, Math.round(y / unit) * unit, unit * 2, unit);
+      }
+    }
+    for (let k = fast ? 1 : 3; k >= 0; k--) {
+      const u = t - k * .13;
+      if (u < 0 || (t === 1 && k > 0)) continue;
+      const x = sx + u * dx * reach, y = sy + u * dy * reach - 4 * u * (1 - u) * arch;
+      if (k === 0) trailPixel(style, x, y, unit);
+      else { ctx.fillStyle = k === 1 ? style.light : style.mid; ctx.fillRect(Math.round(x), Math.round(y), unit * (k === 1 ? 2 : 1), unit); }
+    }
+    if (!fast && t === 1) {
+      const f = Math.min(1, (age - 195) / 80), x = sx + dx * reach, y = sy + dy * reach;
+      const spread = (2 + 3 * f) * unit;
+      ctx.fillStyle = style.light;
+      ctx.fillRect(x - dy / length * spread, y + dx / length * spread, unit, unit);
+      ctx.fillRect(x + dy / length * spread, y - dx / length * spread, unit, unit);
+    }
+  }
+  for (const m of finalMarks) {
+    const age = now - m.at;
+    if (!m.started || age > 370 || RM || fast) continue;
+    const t = Math.min(1, age / 370), x = m.x * S, y = (m.y + .32) * S;
+    const width = (m.kind === "guard" ? 1 - t : t) * .55 * S + 2 * unit;
+    if (m.kind === "heavy") {
+      ctx.fillStyle = "#9ca0b0";
+      for (const d of [-1, 1]) for (let j = 1; j <= 3; j++)
+        ctx.fillRect(x + d * width * j / 2, y - Math.min(t * (1-t) * S * 2, .5*S) + (j % 2) * unit, 2 * unit, unit);
+    } else if (m.kind === "flee") {
+      ctx.fillStyle = "#b19ae0";
+      for (let j = 0; j < 3; j++) { const xx = x - width - j * 3 * unit;
+        ctx.fillRect(xx, y, unit, unit); ctx.fillRect(xx + unit, y - unit, 2 * unit, unit); ctx.fillRect(xx + unit, y + unit, 2 * unit, unit);
+      }
+    } else {
+      slotCorners(x, y - .26 * S, width, .25 * S, 3 * unit, unit, "#dcae52");
+    }
+  }
+  ctx.restore();
+}
+let landings = [];
+function recordLanding(o, before, after) {
+  const moved = o.op === "move", item = moved ? before.rooms[o.from]?.furn[o.fslot] : before.hand[o.hand];
+  if (!item) return;
+  const room = moved ? o.to : o.room, r = after.rooms[room], kind = moved ? "furn" : item.kind;
+  let x, y, slot = null;
+  if (kind === "furn" && r) {
+    slot = moved ? Math.min(o.tslot, r.furn.length - 1) : o.op === "replace_furn" ? o.slot : r.furn.length - 1;
+    if (r.furn[slot]?.id !== item.id) return;
+    const pos = slotPos(slot, r.slots); x = r.x + pos[0]; y = r.y + pos[1];
+  } else if (o.op === "lay") {
+    const pos = wayTile(o.a, o.b); x = pos[0] + .5; y = pos[1] + .5;
+  } else if (r && kind === "util") {
+    const old = before.rooms[room];
+    const upgraded = r.furn.findIndex((f, i) => f.id === old.furn[i]?.id && f.lv > old.furn[i].lv);
+    const at = r.slots > old.slots ? r.slots - 1 : upgraded;
+    if (at >= 0) {
+      const pos = slotPos(at, r.slots); x = r.x + pos[0]; y = r.y + pos[1];
+    } else if (r.rtype && r.rtype.lv > old.rtype?.lv) {
+      x = r.x + 1.5; y = r.y + 2.3;
+    } else return;
+  } else if (r && (kind === "room" || kind === "boss")) {
+    x = r.x + 1.5; y = r.y + 2.3;
+  } else return;
+  landings = landings.filter(m => m.x !== x || m.y !== y);
+  landings.push({room, slot, card:item.id, x, y, at:performance.now()});
+}
+function drawLandings(now, S) {
+  if (!landings.length) return;
+  const quick = RM || speed >= 16, span = quick ? 280 : 520;
+  landings = landings.filter(m => now - m.at < span);
+  if (fcHover || drag?.moved) return;
+  const unit = Math.max(dpr, Math.round(S / 20));
+  ctx.save();
+  for (const m of landings) {
+    const p = Math.min(1, (now - m.at) / span), x = m.x * S, y = (m.y + .22) * S;
+    if (m.slot !== null && V.rooms[m.room]?.furn[m.slot]?.id !== m.card) continue;
+    const width = (quick ? .41 : .2 + .45 * Math.sin(p * Math.PI)) * S;
+    ctx.fillStyle = "#6b4220"; ctx.fillRect(x - width, y + unit, 2 * width, 2 * unit);
+    ctx.fillStyle = "#fbe8a0"; ctx.fillRect(x - width, y, Math.max(2*unit, width*.48), unit);
+    ctx.fillRect(x + width - Math.max(2*unit, width*.48), y, Math.max(2*unit, width*.48), unit);
+    if (quick) continue;
+    for (const sign of [-1, 1]) {
+      const xx = x + sign * (.22 + .6*p) * S, yy = y - 4*p*(1-p)*.36*S;
+      ctx.fillStyle = "#dcae52"; ctx.fillRect(xx, yy, 2*unit, unit);
+      ctx.fillStyle = "#938a8e"; ctx.fillRect(xx + sign * 2 * unit, yy + 3*unit, unit, unit);
+    }
+  }
+  ctx.restore();
+}
+
 function stageReaction(f, roomOrder, now, exits, skipping) {
   const room = V.rooms[f.room], id = f.recipient;
   if (!room || id == null) return;
@@ -1823,7 +2147,7 @@ function stageReaction(f, roomOrder, now, exits, skipping) {
   const card = slot !== null ? room.furn[slot].id : f.slot === 99 ? room.rtype?.id : null;
   const [fx, fy] = slot === null ? [1.5, 1.5] : slotPos(slot, room.slots);
   const actor = V.advs.find(a => a.id === id), pos = f.position || (actor ? [actor.x, actor.y] : exits.get(id)?.position);
-  reactionMarks.push({ room: f.room, id, at, count, tier, lane: idx % 4, slot, card, rule: f.row,
+  reactionMarks.push({ room: f.room, id, at, count, tier, lane: idx % 4, slot, card, trail: reactionTrail(f), rule: f.row,
     score: Number.isFinite(f.base_gain) && Number.isFinite(f.mult) ? "+" + nf(f.base_gain) + " ×" + nf(f.mult) : "",
     sx: room.x + fx, sy: room.y + fy, tx: pos ? pos[0] + .5 : null,
     ty: pos ? CUT ? footY(pos[0], pos[1]) - .6 : pos[1] + .5 : null,
@@ -1840,7 +2164,6 @@ function activateReactions(now) {
     if (m.slot !== null && V.rooms[m.room]?.furn[m.slot]?.id === m.card) jolts[m.room + ":" + m.slot] = { slot: m.slot, t: now, strength: 1 + .25 * m.tier };
     if ([3, 6, 10].includes(m.count)) {
       jig([0, .45, .95, 1.6][m.tier]);
-      rings.push({ x: m.sx, y: m.sy, c: chainColors[m.tier], t: now });
     }
     if (m.tx !== null) hits[m.id] = { t: now, tier: m.tier, dx: Math.sign(m.tx - m.sx), dy: Math.sign(m.ty - m.sy) };
   }
@@ -1856,21 +2179,67 @@ function startFinishes(now) {
     if (RM) continue;
     freeze(m.kind === "flee" ? 65 : 95);
     jig(m.kind === "flee" ? 1.5 : 2.6);
-    if (m.kind === "heavy") ghosts.push({ x: m.x, y: m.y, t: now });
-    for (let i = 0; i < (speed >= 16 ? 5 : 12); i++) {
-      const a = Math.PI * (1.12 + .76 * i / 11);
-      dusts.push({ x: m.x, y: m.y, dx: Math.cos(a) * 3, dy: Math.sin(a) * 4, t: now, c: i % 2 ? "#fff4b2" : "#ffab42" });
-    }
   }
 }
 function resetReactions() {
   reactionMarks = []; finalMarks = []; focusUntil = 0; activeRaidTarget = null;
   graveActors.clear();
-  rings = []; ghosts = []; coins = []; dusts = []; hits = {}; jolts = {};
+  landings = []; coins = []; dusts = []; hits = {}; jolts = {};
   for (const id of Object.keys(chainStep)) delete chainStep[id];
 }
-function drawReactions(now, S, visibleRoom) {
-  const labels = new Map(), boxes = [];
+function combatLabelLayout(now, S, k) {
+  const fixed = overlayBounds(now), tr = ctx.getTransform(), left = -tr.e, top = -tr.f;
+  const boxes = [], pad = 3*dpr;
+  for (const rect of fixed.blocks) addOverlay(rect);
+  if (barBox && now - barBox.time < 420) addOverlay(barBox.rect);
+  function addOverlay([l,t,r,b]) {
+    boxes.push({x:left+(l-fixed.canvasX)*dpr, y:top+(t-fixed.canvasY)*dpr, w:(r-l)*dpr, h:(b-t)*dpr});
+  }
+  for (const a of V.advs) {
+    const [px, py] = prev[a.id] || [a.x, a.y];
+    const x = px + (a.x - px) * k, y = py + (a.y - py) * k;
+    const foot = CUT ? footY(px, py) * (1-k) + footY(a.x, a.y) * k - .6 : y + .5;
+    boxes.push({ x: (x - .15) * S, y: (foot - .9) * S, w: 1.3 * S, h: 1.7 * S });
+    if (a.id === selAdv) for (const ri of a.next) {
+      const target = V.rooms[ri], dx = target.x + 1 - a.x, dy = target.y + 1 - a.y;
+      const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) * 3));
+      for (let i = 0; i <= steps; i++) boxes.push({
+        x: (a.x + .25 + dx*i/steps)*S, y: (a.y + .25 + dy*i/steps)*S, w: .5*S, h: .5*S
+      });
+    }
+  }
+  if (placementHighlight?.kind === "fork") {
+    const a = V.rooms[placementHighlight.fromRoom], b = V.rooms[placementHighlight.room];
+    if (a && b) boxes.push({ x: (Math.min(a.x,b.x)+1.1)*S, y: (Math.min(a.y,b.y)+1.1)*S,
+      w: (Math.abs(a.x-b.x)+.8)*S, h: (Math.abs(a.y-b.y)+.8)*S });
+  }
+  // Try short vertical shifts first, then the near side of the same room before moving farther away.
+  function place(cx, intended, w, h) {
+    if (cx < left - S || cx > left + cv.width + S || intended < top - 2*S || intended > top + cv.height + S) return null;
+    const step = h + pad*2, maxShift = w/2 + 2*S + 32*dpr;
+    const center = Math.max(left+pad, Math.min(cx-w/2, left+cv.width-w-pad));
+    for (const shelf of [0,-1,1,-2,2,-3,3,-4,4]) {
+      const y = Math.max(top+pad, Math.min(intended+shelf*step, top+cv.height-h-pad));
+      const row = boxes.filter(b => y-pad < b.y+b.h && y+h+pad > b.y);
+      const offsets = [center];
+      for (const b of row) offsets.push(b.x-pad-w, b.x+b.w+pad);
+      offsets.sort((a,b) => Math.abs(a-center)-Math.abs(b-center));
+      for (const x of offsets) {
+        if (x < left+pad || x+w > left+cv.width-pad || Math.abs(x-center)>maxShift) continue;
+        if (row.some(b => x-pad < b.x+b.w && x+w+pad > b.x)) continue;
+        const rect = {x,y,w,h}; boxes.push(rect); return rect;
+      }
+    }
+    return null;
+  }
+  function covers(x,y,r) {
+    return boxes.some(b => x+r > b.x && x-r < b.x+b.w && y+r > b.y && y-r < b.y+b.h);
+  }
+  return {place,covers};
+}
+function drawReactions(now, S, visibleRoom, notes) {
+  if ((!reactionMarks.length && !finalMarks.length) || (NIGHT() && fcHover)) return;
+  const labels = new Map();
   ctx.save();
   for (const m of reactionMarks) {
     if (!m.started) continue;
@@ -1878,35 +2247,23 @@ function drawReactions(now, S, visibleRoom) {
     if (!room || !visibleRoom(room)) continue;
     if (m.slot !== null && room.furn[m.slot]?.id !== m.card) continue;
     labels.set(m.room + ":" + m.lane, m);
-    const age = now - m.at;
-    if (age > 175) continue;
-    const col = chainColors[m.tier];
-    ctx.strokeStyle = col;
-    ctx.lineWidth = (1.4 + m.tier * .35) * dpr;
-    if (!RM && m.tx !== null && m.card) {
-      ctx.beginPath(); ctx.moveTo(m.sx * S, m.sy * S); ctx.lineTo(m.tx * S, m.ty * S); ctx.stroke();
-    }
-    ctx.strokeRect((m.sx - .31) * S, (m.sy - .3) * S, .62 * S, .6 * S);
-    if (!RM && [3, 6, 10].includes(m.count)) {
-      ctx.globalAlpha = .55 * (1 - age / 175);
-      ctx.strokeRect(room.x * S + dpr, room.y * S + dpr, 3 * S - 2*dpr, 3 * S - 2*dpr);
-      ctx.globalAlpha = 1;
-    }
   }
-  const left = X0 * S - CX * dpr, top = -CY * dpr;
   finalMarks = finalMarks.filter(m => now - m.at < 850);
   const stamps = new Map();
   for (const m of finalMarks) if (m.started) stamps.set(m.x + ":" + m.y, m);
   const stampFont = "900 " + Math.round(17 * dpr) + "px sans-serif";
   ctx.font = stampFont;
   for (const m of stamps.values()) {
-    const w = ctx.measureText(m.text).width + 14 * dpr, h = 23 * dpr;
-    const x = Math.min(left + cv.width - w - dpr, Math.max(left + dpr, m.x * S - w / 2));
-    const y = Math.min(top + cv.height - h - dpr, Math.max(top + dpr, (m.y - .65) * S - h));
-    ctx.fillStyle = "#24131a"; ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = "#ffd680"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(x, y, w, h);
-    ctx.fillStyle = "#fff0b8"; ctx.textAlign = "center"; ctx.fillText(m.text, x + w / 2, y + 17 * dpr);
-    boxes.push({ x: x - dpr, y: y - dpr, w: w + 2 * dpr, h: h + 2 * dpr });
+    const w = ctx.measureText(m.text).width + 24 * dpr, h = 23 * dpr;
+    const pos = notes.place(m.x*S, (m.y-.7)*S-h, w, h);
+    if (!pos) continue;
+    const {x,y} = pos;
+    const ink = m.kind === "guard" ? "#6b4220" : m.kind === "flee" ? "#4a3577" : "#74322a";
+    ctx.fillStyle = "#0b0910"; ctx.fillRect(x, y + 2*dpr, w, h);
+    ctx.fillStyle = ink; ctx.fillRect(x + dpr, y + dpr, w - 2*dpr, h - 2*dpr);
+    slotCorners(x+w/2, y+h/2, w/2-dpr, h/2-dpr, 5*dpr, dpr, "#dcae52");
+    ctx.fillStyle = "#fbe8a0"; ctx.fillRect(x + 4*dpr, y + 5*dpr, 2*dpr, 2*dpr);
+    ctx.fillStyle = "#f6ecd4"; ctx.textAlign = "center"; ctx.fillText(m.text, x + w/2, y + 17*dpr);
   }
   for (const m of labels.values()) {
     const r = V.rooms[m.room], font = (10 + m.tier) * dpr;
@@ -1915,15 +2272,9 @@ function drawReactions(now, S, visibleRoom) {
     const streak = [3, 6, 10].includes(m.count) ? ui("combo_count", { n: m.count }) + " " : "";
     const text = streak + title + (m.score ? "  " + m.score : "");
     const w = ctx.measureText(text).width + 8 * dpr, h = font + 6 * dpr;
-    const x = Math.max(left + 2*dpr, Math.min((r.x + 1.5)*S - w/2, left + cv.width - w - 2*dpr));
-    const preferred = (r.y + .35)*S - (m.lane + 1)*18*dpr;
-    let y, open = false;
-    for (const offset of [0,-1,1,-2,2,-3,3,-4,4]) {
-      y = Math.max(top + dpr, Math.min(preferred + offset * 18*dpr, top + cv.height - h));
-      if (!boxes.some(b => x < b.x+b.w && x+w > b.x && y < b.y+b.h && y+h > b.y)) { open = true; break; }
-    }
-    if (!open) continue;
-    boxes.push({x,y,w,h});
+    const pos = notes.place((r.x+1.5)*S, (r.y+.35)*S - (m.lane+1)*18*dpr, w, h);
+    if (!pos) continue;
+    const {x,y} = pos;
     ctx.fillStyle = "#19151d"; ctx.fillRect(x, y, w, h);
     ctx.fillStyle = chainColors[m.tier]; ctx.fillRect(x, y, 2*dpr, h);
     ctx.textAlign = "left"; ctx.fillText(text, x + 5*dpr, y + font + dpr);
@@ -1993,7 +2344,10 @@ function handleFx(skipping = false) {
     if (f.mob !== undefined && f.room !== undefined && V.rooms[f.room]) { const R = V.rooms[f.room], sl = R.furn.findIndex(x => x.id === f.mob), [fx, fy] = slotPos(sl, R.slots); if (sl >= 0) jolts[f.room] = { slot: sl, t: performance.now() }; pops.push({ s: f.left > 0 ? "-1" : ui("mob_ko"), x: R.x + fx, y: R.y + fy - .5, c: "#fff", bg: "#8a1f1f", t: performance.now(), big: f.left <= 0 }); }
     if (f.boss !== undefined && f.left !== undefined && f.room !== undefined && V.rooms[f.room]) { const R = V.rooms[f.room]; bossHit[f.room] = performance.now(); jig(.8); pops.push({ s: f.left > 0 ? "-1" : ui("boss_ko"), x: R.x + 1.5, y: R.y + .6, c: "#fff", bg: "#d0482e", t: performance.now(), big: true }); }
     if (f.boss_down !== undefined && V.rooms[f.room]) { freeze(90); jig(2.2); callout(f.room, ui("boss_down_s"), "#d0482e"); }
-    if (f.echo !== undefined && V.rooms[f.room]) callout(f.room, ui("echo_s"), "#c9a400");
+    if (f.echo !== undefined && V.rooms[f.room]) {
+      const source = V.rooms[f.room].under.map(i => V.rooms[i].boss?.id).find(id => CT.bosses[id]?.change?.again);
+      callout(f.room, source ? ui("echo_source", { boss: CN(source) }) : ui("echo_s"), "#c9a400");
+    }
     if (f.boss_exposed !== undefined && V.rooms[f.room]) { callout(f.room, ui("boss_exposed_s"), "#a070d0"); news(ui("boss_exposed_n", { boss: CN(f.boss_exposed) }), "", 5000); }
     if (f.boss_placed !== undefined && V.rooms[f.room]) { bossHit[f.room] = performance.now(); jig(1.6); flashes[f.room] = performance.now(); flashC[f.room] = BOSS_C[f.boss_placed] || "#d0482e"; }
     if (f.steel !== undefined) { const a = V.advs.find(x => x.id === f.steel); if (a) pops.push({ x: a.x + .5, y: a.y - .2, s: ui("steel"), c: "#fff", bg: "#8a1f1f", big: true, t: performance.now() }); else if (f.room !== undefined && V.rooms[f.room]) pops.push({ x: V.rooms[f.room].x + 1.5, y: V.rooms[f.room].y + .5, s: ui("steel"), c: "#fff", bg: "#8a1f1f", big: true, t: performance.now() }); }
@@ -2033,13 +2387,28 @@ function raidReport(rs) {
 // ---------- 结算条：一趟一趟地演 ----------
 const advScr = {}; let barFor = null;
 // 优先贴近来客，避开能点的房间、挖掘点和控件。放不下时这一趟停靠在地图外。
-let dockedVisit = null, nextBarLayout = 0;
+let dockedVisit = null, nextBarLayout = 0, barBox = null, nextOverlayRead = 0, overlayCache;
+function overlayBounds(now) {
+  if (overlayCache && now < nextOverlayRead) return overlayCache;
+  nextOverlayRead = now + 120;
+  const board = $("board"), rect = board.getBoundingClientRect(), canvas = cv.getBoundingClientRect(), blocks = [];
+  for (const id of ["zk","pbadge","toast","foot","coach","wres"]) {
+    const el = $(id);
+    if (!el || !board.contains(el) || (id === "toast" && !(now < toast.until))) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width && r.height) blocks.push([r.left-rect.left-3,r.top-rect.top-3,r.right-rect.left+4,r.bottom-rect.top+4]);
+  }
+  overlayCache = {blocks,canvasX:canvas.left-rect.left,canvasY:canvas.top-rect.top};
+  return overlayCache;
+}
+new ResizeObserver(() => { nextOverlayRead = 0; }).observe($("board"));
 function barFollow(now) {
   requestAnimationFrame(barFollow);
   const el = $("bar"), board = $("board"), p = advScr[barFor];
   if (!V || now < nextBarLayout || el.classList.contains("gone") || el.classList.contains("idle")) return;
   nextBarLayout = now + 60;
   if (!p) {
+    barBox = null;
     if (el.parentNode === board) { el.style.transform = ""; $("receipt-dock").appendChild(el); }
     return;
   }
@@ -2048,17 +2417,11 @@ function barFollow(now) {
     board.appendChild(el);
   }
   const w = el.offsetWidth, h = el.offsetHeight, W = board.clientWidth, H = board.clientHeight;
-  const rect = board.getBoundingClientRect(), blocks = [];
+  const fixed = overlayBounds(now), blocks = fixed.blocks.slice();
   for (const r of V.rooms) {
     if (!r.usable && !r.can_dig) continue;
     const x = cv.offsetLeft + CX + (r.x - X0) * cs, y = cv.offsetTop + CY + r.y * cs;
     blocks.push([x-3,y-5,x+3*cs+3,y+3*cs+3]);
-  }
-  for (const id of ["zk","pbadge","toast","foot","coach","wres"]) {
-    const n = $(id);
-    if (!n || !board.contains(n) || !n.offsetHeight || id === "toast" && n.style.opacity !== "1") continue;
-    const r = n.getBoundingClientRect();
-    blocks.push([r.left-rect.left-3,r.top-rect.top-3,r.right-rect.left+3,r.bottom-rect.top+3]);
   }
   const limit = (v, max) => Math.max(4,Math.min(max-4,v));
   const near = limit(p[0]-w/2,W-w);
@@ -2070,9 +2433,13 @@ function barFollow(now) {
     ys.sort((a,b) => Math.abs(a+h-p[1])-Math.abs(b+h-p[1]));
     const y = ys.find(y => x>=0 && x+w<=W && y>=3 && y+h<=H-3 &&
       blocks.every(([l,t,r,b]) => x+w<=l || x>=r || y+h<=t || y>=b));
-    if (y !== undefined) { el.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`; return; }
+    if (y !== undefined) {
+      const bx = Math.round(x), by = Math.round(y);
+      el.style.transform = `translate(${bx}px,${by}px)`;
+      barBox = {rect:[bx-4,by-4,bx+w+4,by+h+4],time:now}; return;
+    }
   }
-  dockedVisit = barFor; el.style.transform = ""; $("receipt-dock").appendChild(el);
+  barBox = null; dockedVisit = barFor; el.style.transform = ""; $("receipt-dock").appendChild(el);
 }
 requestAnimationFrame(barFollow);
 const stepBuf = {}; let shownAny = false, show = null, queued = null, showTok = 0;
@@ -2317,7 +2684,7 @@ const COACH = [
   { k: "c_dawn", el: "#dawn", done: () => !V.day || V.day.no >= 1 },
   { k: "c_watch", el: "#bar", done: () => (V.walks || 0) >= 2 },
   { k: () => { const p = V.packs.find(p => p.open && p.cards.length); return p && V.magic < p.price ? ["c_save", { n: nf(p.price) }] : ["c_pack"]; }, el: ".pk", done: () => (V.packs_bought || 0) >= 1 },
-  { k: "c_place2", el: "#hand .card", done: () => furnN() >= 2 },
+  { k: "c_place2", el: "#hand .card", done: () => coachShown.usedCard || furnN() >= 2 || V.rooms.some(r => r.rtype) },
   { k: () => V.magic < V.dig_cost ? ["c_dig_save", { n: nf(V.dig_cost) }] : ["c_dig"], room: () => { const o = V.rooms.findIndex(r => r.can_dig && !r.usable); return o < 0 ? null : o; }, done: () => usable().length >= 2 },
   { k: "c_raid", el: "#wavebar", wait: () => V.day && (V.day.phase !== "day" || (V.wave && V.wave.active)), done: () => V.day && V.day.phase === "night" && V.day.no >= 1 && coachShown.c_raid },
   { k: () => ["c_night", { day: V.grace_days + 1, lives: V.wave.lives }], el: "#dawn", done: () => !V.day || V.day.no >= 2 },
@@ -2442,13 +2809,35 @@ function coreEffect(c) {
   return tags.join(ui("effect_join"));
 }
 function cardHtml(c, cls, n, extra) {
-  const lv = c.lv || 1;
-  return `<div class="card ${c.kind} r${c.rare || 0} ${cls || ""}" data-k="${keyOf(c)}" data-cid="${c.id}" data-ck="${c.kind}" data-cr="${c.rare || 0}" data-at="${(c.attrs || []).join(",")}" style="--t:${themeOf(c.id)}">${seenCards.has(c.id) || cls === "big" ? "" : `<span class="new">${ui("new")}</span>`}<span class="nm">${CN(c.id)}</span><span class="kd">${L.card_kind[c.kind]}${c.kind === "room" ? " · " + ui("slots", { n: c.slots }) : ""}</span><i class="th"></i>${cls === "big" || c.kind === "boss" && cls !== "miss" ? `<span class="core">${coreEffect(c)}</span>` : ""}<span class="pp">${ui("lv", { n: lv })}</span>${extra || ""}<span class="at">${c.attrs.map(t => `<b style="background:${ATC[t] || "#4a4552"}">${TG(t)}</b>`).join("") || `<b style="background:#3a322b"></b>`}</span>${n > 1 ? `<span class="n">×${n}</span>` : ""}</div>`;
+  const lv = c.lv || 1, large = cls === "big", kind = L.card_kind[c.kind];
+  const capacity = c.kind === "room" && c.slots != null ? " " + ui("slots", { n:c.slots }) : "";
+  const level = `<span class="pp">${ui("lv", { n:lv })}</span>`;
+  const rarity = `<span class="rare" style="color:color-mix(in srgb,${RARE_C[c.rare] || "#a59683"} 56%,#ffead0)">${L.rare[c.rare || 0]}</span>`;
+  const tags = (c.attrs || []).map(t => `<b style="background:${ATC[t] || "#4a4552"}">${TG(t)}</b>`).join("");
+  return `<div class="card ${c.kind} r${c.rare || 0} ${cls || ""}" data-k="${keyOf(c)}" data-cid="${c.id}" data-ck="${c.kind}" data-cr="${c.rare || 0}" data-at="${(c.attrs || []).join(",")}" style="--t:${themeOf(c.id)}">
+    ${seenCards.has(c.id) || large ? "" : `<span class="new">${ui("new")}</span>`}
+    <span class="nm">${CN(c.id)}</span><span class="card-meta"><span class="kd">${kind}${capacity}</span>${large ? "" : level}</span>
+    <span class="portrait">${iconArt(c.id)}</span>
+    ${large || c.kind === "boss" && cls !== "miss" ? `<span class="core">${coreEffect(c)}</span>` : ""}
+    ${extra || ""}${large ? `<span class="card-rank">${rarity}${level}</span>` : ""}
+    <span class="at">${tags || `<b></b>`}</span>${n > 1 ? `<span class="n">×${n}</span>` : ""}
+  </div>`;
 }
 
 function packs() {
   const pkey = V.packs.map(p => p.open && p.cards.length ? p.id + p.price + "|" + (p.rank || 0) + "|" + p.rank_cost + "|" + (p.rank > 0 || Math.max(V.earned, V.magic) >= p.rank_cost) + (seenPacks.has(p.id) ? 1 : 0) : "").join(",");
-  if (pkey !== packs.key) { packs.key = pkey; $("packs").innerHTML = V.packs.map((p, i) => p.open && p.cards.length ? `<div class="pkw"><button class="pk" data-p="${i}" style="background:${PACK_C[p.id] || "#555"}">${L.pack[p.id] || p.id}<small>${nf(p.price)}</small>${seenPacks.has(p.id) ? "" : `<em>${ui("new")}</em>`}</button>${(p.rank > 0 || Math.max(V.earned, V.magic) >= p.rank_cost) ? `<button class="up" data-rank="${i}" title="${ui("rank_tip")}"><i>${"◆".repeat(p.rank || 0)}${"◇".repeat(3 - (p.rank || 0))}</i>${p.rank >= 3 ? "" : ui("rank_s", { n: nf(p.rank_cost) })}</button>` : ""}</div>` : "").join("");
+  if (pkey !== packs.key) { packs.key = pkey;
+    $("packs").innerHTML = V.packs.map((p, i) => {
+      if (!p.open || !p.cards.length) return "";
+      const rank = p.rank || 0;
+      const rankButton = rank > 0 || Math.max(V.earned, V.magic) >= p.rank_cost
+        ? `<button class="up" data-rank="${i}" title="${ui("rank_tip")}"><i>${"◆".repeat(rank)}${"◇".repeat(3-rank)}</i>${rank >= 3 ? "" : ui("rank_s", { n:nf(p.rank_cost) })}</button>` : "";
+      const name = L.pack[p.id] || p.id, price = ui("magic", { n:nf(p.price) });
+      return `<div class="pkw"><button class="pk" data-p="${i}" style="--pack:${PACK_C[p.id] || "#655342"}">
+        ${iconArt("pack-" + p.id)}<span class="pack-label"><span class="pack-name">${name}</span><small>${price}</small></span>
+        ${seenPacks.has(p.id) ? "" : `<em>${ui("new")}</em>`}
+      </button>${rankButton}</div>`;
+    }).join("");
   document.querySelectorAll("#packs [data-rank]").forEach(b => b.onclick = () => { if (act({ op: "rank", pack: +b.dataset.rank })) { toast(ui("ranked")); packs.key = null; packs(); } });
   document.querySelectorAll(".pk").forEach(b => b.onclick = () => { offerPack = +b.dataset.p; const id = V.packs[offerPack].id; if (act({ op: "pack", pack: offerPack })) { seenPacks.add(id); saveSeen(); packs.key = null; packs(); } }); }
   document.querySelectorAll("#packs [data-rank]").forEach(b => { const p = V.packs[+b.dataset.rank]; b.disabled = p.rank >= 3 || V.magic < p.rank_cost; b.classList.toggle("can", !b.disabled); });
@@ -2578,8 +2967,18 @@ async function showOffer() {
   const key = V.packs_bought + ":" + V.offer.map(c => c.id).join(",");
   if (key === offerKey) return;
   offerKey = key; el.inert = false; el.classList.remove("closing"); $("wres").classList.remove("on");
-  const pk = V.packs[offerPack] || V.packs[0], bo = V.offer[0] && V.offer[0].kind === "boss";
-  $("offer_t").textContent = bo ? ui(V.offer.length === 4 ? "boss_offer_four" : "boss_offer_t") : (L.pack[V.offer_pack] || L.pack[pk.id] || "") + " · " + ui("offer_title");
+  const pk = V.packs.find(p => p.id === V.offer_pack) || V.packs[offerPack] || V.packs[0];
+  const bo = V.offer[0]?.kind === "boss", emblem = bo ? "boss-seal" : "pack-" + pk.id;
+  let panel = el.querySelector(".offer-panel");
+  if (!panel) {
+    panel = document.createElement("div"); panel.className = "offer-panel";
+    el.prepend(panel); panel.append($("offer_t"), $("offer_p"), $("offer_c"), $("offer_a"));
+  }
+  panel.style.setProperty("--pack", bo ? "#937238" : PACK_C[pk.id] || "#655342");
+  const title = bo ? ui(V.offer.length === 4 ? "boss_offer_four" : "boss_offer_t") : (L.pack[pk.id] || "") + " · " + ui("offer_title");
+  const art = iconArt(emblem);
+  const tornEdge = !bo && !RM ? `<span class="foil-tip">${art}</span>` : "";
+  $("offer_t").innerHTML = `<span class="offer-seal ${bo ? "reward" : "tear"}" aria-hidden="true">${art}${tornEdge}</span><span>${title}</span>`;
   if (!bo && V.reroll_cost !== undefined && V.reroll_cost !== null) { const rb = document.createElement("button"); rb.className = "rr"; rb.textContent = ui("reroll", { n: nf(V.reroll_cost) }); rb.disabled = V.magic < V.reroll_cost; rb.onclick = () => { if (act({ op: "reroll" })) { offerKey = ""; showOffer(); } }; $("offer_t").appendChild(rb); }
   const receipt = V.day.last;
   $("offer_p").textContent = bo && !V.offer_pack && receipt?.day === V.day.no
@@ -2590,7 +2989,7 @@ async function showOffer() {
     const level = c.upgrade ? `<b class="upgrade">${ui("offer_upgrade", { lv: c.upgrade })}</b>` : "";
     return `<span class="offer-links">${reaction}${level}</span>`;
   };
-  $("offer_c").innerHTML = V.offer.map((c, i) => `<div class="pick"><button class="fc r${c.rare || 0}" data-f="${i}" data-o="${i}" aria-labelledby="offer-face-${i}"><span class="face bk" aria-hidden="true">◆</span><span class="face fr" id="offer-face-${i}">${cardHtml(c, "big", 1, links(c))}</span></button><span class="rare" style="color:${c.rare ? RARE_C[c.rare] : "#a89a88"}">${L.rare[c.rare || 0]}</span></div>`).join("");
+  $("offer_c").innerHTML = V.offer.map((c, i) => `<div class="pick"><button class="fc r${c.rare || 0}" data-f="${i}" data-o="${i}" aria-labelledby="offer-face-${i}"><span class="face bk" aria-hidden="true">${iconArt(emblem)}</span><span class="face fr" id="offer-face-${i}">${cardHtml(c, "big", 1, links(c))}</span></button></div>`).join("");
   const picks = [...el.querySelectorAll(".pick")], fcs = [...el.querySelectorAll(".fc")];
   const hint = $("offer_a"), tip = $("offtip");
   hint.innerHTML = `<button class="skip-flip">${ui("flip_all")}</button>`;
@@ -2658,8 +3057,32 @@ function saveSeen() { try { localStorage.setItem(SAVE_KEY + "-seen", JSON.string
 function claimText(c) { return c.tag === "relic" ? ui("claim_relic") : ui(c.holds ? "claim_yes" : "claim_no", { room: RN(c.room), tag: TG(c.tag) }); }
 
 const wideSide = () => matchMedia("(min-width:821px) and (min-aspect-ratio:1/1)").matches && innerHeight > 560;
+let roomHandView = "";
+function revealRoomHand() {
+  const open = matchMedia("(max-width:820px) and (orientation:portrait)").matches &&
+    selRoom !== null && V?.rooms[selRoom]?.usable && (fullRoom === selRoom || !selKey) &&
+    document.querySelector('#wbody > .wtab.on[data-w="deck"]');
+  const key = open ? selRoom + ":" + (fullRoom === selRoom) : "";
+  $("work").classList.toggle("room-hand", !!open);
+  if (roomHandView === key) return;
+  roomHandView = key;
+  if (!open) return;
+  // 只在打开详情或换房时让出手牌；之后两个面板仍可独立滚动。
+  requestAnimationFrame(() => {
+    if (roomHandView !== key) return;
+    const list = $("hand"), scroller = $("wbody"), clip = scroller.getBoundingClientRect();
+    const visible = Array.from(list.children).some(card => {
+      const r = card.getBoundingClientRect();
+      return card.matches(".card") && Math.min(r.bottom, clip.bottom) - Math.max(r.top, clip.top) >= Math.min(52,clip.height-4);
+    });
+    if (!visible && list.querySelector(".card")) {
+      const margin = clip.height < 60 ? 0 : 8;
+      scroller.scrollTop += list.firstElementChild.getBoundingClientRect().top - clip.top - margin;
+    }
+  });
+}
 function sheet() {
-  sheetBody();
+  sheetBody(); revealRoomHand();
   if (selCard() || fullSource || selAdv !== null || selFac || (selRoom === null && !selEdge)) return;
   const el = $("sheet");
   el.insertAdjacentHTML("afterbegin", `<button class="fx" aria-label="${ui("close")}">×</button>`);
@@ -2674,7 +3097,7 @@ function sheetBody() {
     if (r?.usable && r.furn.length >= r.slots) {
       const item = src ? V.rooms[src.room].furn[src.slot] : c;
       el.innerHTML = `<div class="row"><span class="title">${CN(item.id)}</span><button class="cancel-card">${ui("cancel_card")}</button></div><div class="sub">${ui("full_choose", { room:RN(room) })}</div>` + r.furn.map((f, i) =>
-        `<div class="full-slot"><strong>${CN(f.id)} · ${ui("lv", { n:f.lv })}</strong><button data-replace="${i}">${ui("replace_slot")}</button><button data-reclaim="${i}">${ui("take_back")}</button></div>`).join("");
+        `<div class="full-slot"><strong>${iconArt(f.id)}${CN(f.id)} · ${ui("lv", { n:f.lv })}</strong><button data-replace="${i}">${ui("replace_slot")}</button><button data-reclaim="${i}">${ui("take_back")}</button></div>`).join("");
       el.querySelector(".cancel-card").onclick = cancelCard;
       el.querySelectorAll("[data-replace], [data-reclaim]").forEach(b => b.onclick = () => {
         const slot = Number(b.dataset.replace ?? b.dataset.reclaim);
@@ -2745,9 +3168,9 @@ function sheetBody() {
   let h = `<div class="row"><span class="title">${RN(selRoom)}</span>${r.attrs.length ? r.attrs.map(t => chip(t)).join("") : `<span class="dim">${ui("no_attrs")}</span>`}${r.cap || r.stock ? `<span class="dim">${r.stock > r.cap ? ui("stock_drop", { n: r.stock, d: r.stock - r.cap }) : ui("stock", { n: r.stock, m: r.cap })}</span>` : ""}</div>`;
   h += lordB;
   h += `<div class="slot"><span class="k">${r.rtype ? CH(r.rtype.id) : ui("bare")}</span>${r.rtype && r.rtype.lv > 1 ? `<span class="dim">${ui("lv", { n: r.rtype.lv })}</span>` : ""}<span class="dim">${ui("slots", { n: r.slots })}</span>${r.usable && V.expand_cost !== undefined ? ((r.extra || 0) >= (V.expand_max || 2) ? `<span class="dim">${ui("expand_max_s")}</span>` : `<button class="up" data-xp="1" ${V.magic < V.expand_cost ? "disabled" : ""} title="${ui("expand_tip")}">${ui("expand_s2", { n: nf(V.expand_cost) })}</button>`) : ""}${r.rtype ? stackBtn(r.rtype.id, r.rtype.lv, 99) + `<button data-b="99">${ui("take_back")}</button>` : ""}</div>`;
-  r.furn.forEach((f, s) => { h += `<div class="slot"><span class="k">${CH(f.id)}</span>${f.lv > 1 ? `<span class="dim">${ui("lv", { n: f.lv })}</span>` : ""}${(FURN_ATTRS[f.id] || []).map(t => chip(t, "sm")).join("")}${r.mobs && r.mobs[s] ? `<span class="dim">${r.mobs[s].down !== null && r.mobs[s].down !== undefined ? ui("mob_down", { s: secsOf(r.mobs[s].down) }) : ui("hp", { n: r.mobs[s].hp })}</span>` : ""}${stackBtn(f.id, f.lv, s)}<button data-b="${s}">${ui("take_back")}</button></div>`; });
+  r.furn.forEach((f, s) => { h += `<div class="slot"><span class="k">${iconArt(f.id)}${CH(f.id)}</span>${f.lv > 1 ? `<span class="dim">${ui("lv", { n: f.lv })}</span>` : ""}${(FURN_ATTRS[f.id] || []).map(t => chip(t, "sm")).join("")}${r.mobs && r.mobs[s] ? `<span class="dim">${r.mobs[s].down !== null && r.mobs[s].down !== undefined ? ui("mob_down", { s: secsOf(r.mobs[s].down) }) : ui("hp", { n: r.mobs[s].hp })}</span>` : ""}${stackBtn(f.id, f.lv, s)}<button data-b="${s}">${ui("take_back")}</button></div>`; });
   if (r.boss) { const b = r.boss, dn = b.down;
-    h += `<div class="slot"><span class="k">${CH(b.id)}</span><span class="dim">${ui("lv", { n: b.lv })} · ${dn ? ui("boss_is_down") : ui("hp", { n: b.hp })}</span>${b.attrs.map(t => chip(t, "sm")).join("")}${NIGHT() && r.feed_cost !== undefined && r.feed_cost !== null ? `<button id="feedb" ${V.magic < r.feed_cost ? "disabled" : ""}>${ui("feed", { n: nf(r.feed_cost) })}</button>` : ""}<button id="bmv">${ui(bossMove === selRoom ? "boss_moving" : "boss_move")}</button><button id="bbk">${ui("take_back")}</button></div>`;
+    h += `<div class="slot"><span class="k">${iconArt(b.id)}${CH(b.id)}</span><span class="dim">${ui("lv", { n: b.lv })} · ${dn ? ui("boss_is_down") : ui("hp", { n: b.hp })}</span>${b.attrs.map(t => chip(t, "sm")).join("")}${NIGHT() && r.feed_cost !== undefined && r.feed_cost !== null ? `<button id="feedb" ${V.magic < r.feed_cost ? "disabled" : ""}>${ui("feed", { n: nf(r.feed_cost) })}</button>` : ""}<button id="bmv">${ui(bossMove === selRoom ? "boss_moving" : "boss_move")}</button><button id="bbk">${ui("take_back")}</button></div>`;
     if (!wideSide()) h += `<div class="sub">${bossText(b.id, b)}${b.quiet ? " " + ui("boss_quiet") : ""}</div><div class="sub">${ui("boss_range", { rooms: (b.range || []).filter(q => V.rooms[q]).map(q => RN(q)).join("、") || "—" })}</div>`;
     if (b.id === "succubus" && NIGHT()) { const at = V.open_attrs || []; h += `<div class="acts"><span class="dim">${ui("charm_t")}</span><select id="cha">${at.map(t => `<option value="${t}" ${b.tell && b.tell[0] === t ? "selected" : ""}>${TG(t)}</option>`).join("")}</select>→<select id="chb">${at.map(t => `<option value="${t}" ${b.tell && b.tell[1] === t ? "selected" : ""}>${TG(t)}</option>`).join("")}</select><button id="chg" class="main">${ui("charm")}</button></div>`; } }
   else if (r.under && r.under.length && !wideSide()) h += `<div class="sub">${ui("under", { bosses: r.under.filter(q => V.rooms[q] && V.rooms[q].boss).map(q => CH(V.rooms[q].boss.id) + "（" + RN(q) + "）").join("、") })}</div>`;
@@ -2832,7 +3255,7 @@ function facSheet(el) {
     h += V.pool.map((c, k) => ({ c, k })).reverse().slice(0, 14).map(({ c, k }) => `<div class="slot"><span class="chip ${c.holds ? "" : "no"}" style="background:${ATC[c.tag] || "#4a4552"}">${claimText(c)}</span>${c.planted ? `<span class="dim">${ui("planted")}</span>` : ""}${nt ? `<button data-hush="${k}" ${poor ? "disabled" : ""}>${ui("hush")}</button>` : ""}</div>`).join("");
     h += `<div class="sub"><b>${ui("rumor_map")}</b></div>`;
   } else if (f.id === "tavern") h += `<div class="sub">${ui("pool")}</div>` + V.pool.slice().reverse().slice(0, 12).map(c => `<span class="chip ${c.holds ? "" : "no"}" style="margin:2px;background:${ATC[c.tag] || "#4a4552"}">${claimText(c)}</span>`).join("");
-  if (f.id === "smithy" && f.open) h += (V.goods || []).map(g => `<div class="slot" title="${(L.good_text && L.good_text[g.fake ? g.fake_id : g.id]) || ""}"><b>${GH(g.id)}</b>${chip(g.attr)}<span>${ui("goods_row", { n: g.stock })}</span>${g.fake ? `<span class="chip" style="background:#8a1f1f">${ui("faked")} · ${GN(g.fake_id)}</span>` : ""}${g.exposed_left ? `<span class="dim">${ui("exposed", { s: Math.ceil(g.exposed_left * BEAT_MS / 1000) })}</span>` : ""}${ops ? `<button data-g="buyout" data-a="${g.attr}" ${V.magic < g.buyout_cost ? "disabled" : ""}>${ui("buyout", { n: nf(g.buyout_cost) })}</button>${g.fake || V.town.fake_open === false ? "" : `<button data-g="fake" data-a="${g.attr}" ${V.magic < g.fake_cost ? "disabled" : ""}>${ui("fake", { n: nf(g.fake_cost) })}</button>`}` : ""}</div>`).join("");
+  if (f.id === "smithy" && f.open) h += (V.goods || []).map(g => `<div class="slot" title="${(L.good_text && L.good_text[g.fake ? g.fake_id : g.id]) || ""}"><b>${iconArt("good-" + g.id)}${GH(g.id)}</b>${chip(g.attr)}<span>${ui("goods_row", { n: g.stock })}</span>${g.fake ? `<span class="chip" style="background:#8a1f1f">${ui("faked")} · ${GN(g.fake_id)}</span>` : ""}${g.exposed_left ? `<span class="dim">${ui("exposed", { s: Math.ceil(g.exposed_left * BEAT_MS / 1000) })}</span>` : ""}${ops ? `<button data-g="buyout" data-a="${g.attr}" ${V.magic < g.buyout_cost ? "disabled" : ""}>${ui("buyout", { n: nf(g.buyout_cost) })}</button>${g.fake || V.town.fake_open === false ? "" : `<button data-g="fake" data-a="${g.attr}" ${V.magic < g.fake_cost ? "disabled" : ""}>${ui("fake", { n: nf(g.fake_cost) })}</button>`}` : ""}</div>`).join("");
   if (f.id === "guild" && f.open) h += (V.notices || []).map(n => `<div class="slot">${chip(n.attr)}<span>${ui("heat", { n: n.heat })}</span>${n.counter ? `<span class="dim">${ui("counter", { kind: KH(n.counter) })}</span>` : ""}${n.bribed_left ? `<span class="dim">${ui("bribed", { s: Math.ceil(n.bribed_left * BEAT_MS / 1000) })}</span>` : !ops ? "" : `<button data-g="bribe" data-a="${n.attr}" ${V.magic < V.bribe_cost ? "disabled" : ""}>${ui("bribe", { n: nf(V.bribe_cost) })}</button>`}</div>`).join("");
   el.innerHTML = h;
   el.querySelectorAll("[data-g]").forEach(b => b.onclick = () => act({ op: b.dataset.g, attr: b.dataset.a }));
@@ -3008,7 +3431,7 @@ function dropHand(key, t) {
   if (c.kind === "furn" && V.rooms[r].furn.length >= V.rooms[r].slots) {
     fullRoom = r; fullSource = null; selRoom = r; selKey = key; sheet(); $("sheet").scrollTop = 0; callout(r, ui("full_s"), "#d9a441"); return;
   }
-  if (act({ op: "play", hand: i, room: r })) { flashes[r] = performance.now(); flashC[r] = "#d9a441"; jolts[r] = { slot: V.rooms[r].furn.length - 1, t: performance.now() }; keepCopies(key, r); }
+  if (act({ op: "play", hand: i, room: r })) keepCopies(key, r);
 }
 function moveFurn(src, t) {
   if (src.kind === "lord") { if (t.r >= 0 && t.r !== src.room && V.rooms[t.r].usable && act({ op: "lord", room: t.r })) { callout(t.r, ui("lord"), "#e0b02a"); flashes[t.r] = performance.now(); flashC[t.r] = "#e0b02a"; } refresh(); return; }
@@ -3023,7 +3446,7 @@ function moveFurn(src, t) {
       sheet(); $("sheet").scrollTop = 0; callout(r, ui("full_s"), "#d9a441"); return;
     }
     const f = V.rooms[src.room].furn[src.slot];
-    if (act({ op: "move", from: src.room, fslot: src.slot, to: r, tslot })) { flashes[r] = performance.now(); flashC[r] = "#d9a441"; jolts[r] = { slot: Math.min(tslot, V.rooms[r].furn.length - 1), t: performance.now() }; toast(ts >= 0 ? ui("swapped_card") : ui("moved", { card: CN(f.id), room: RN(r) })); callout(r, ts >= 0 ? ui("swap_s") : CN(f.id)); selRoom = r; refresh(); }
+    if (act({ op: "move", from: src.room, fslot: src.slot, to: r, tslot })) { toast(ts >= 0 ? ui("swapped_card") : ui("moved", { card: CN(f.id), room: RN(r) })); callout(r, ts >= 0 ? ui("swap_s") : CN(f.id)); selRoom = r; refresh(); }
     return;
   }
   const r = t.r; if (r < 0 || r === src.room || !V.rooms[r].usable) { refresh(); return; }
@@ -3210,7 +3633,7 @@ new MutationObserver(() => { const f = $("foot"), b = $("bar"); if (f.parentNode
 new MutationObserver(() => footWake()).observe($("wres"), { attributes: true, attributeFilter: ["class"] });
 $("foot").addEventListener("pointerleave", () => footWake(1000));
 $("foot").addEventListener("pointerenter", () => { clearTimeout(footT); $("foot").classList.remove("tuck"); });
-function wtab(w) { document.querySelectorAll(".work-tabs .tab").forEach(b => b.classList.toggle("on", b.dataset.w === w)); document.querySelectorAll("#wbody > .wtab").forEach(d => d.classList.toggle("on", d.dataset.w === w)); }
+function wtab(w) { document.querySelectorAll(".work-tabs .tab").forEach(b => b.classList.toggle("on", b.dataset.w === w)); document.querySelectorAll("#wbody > .wtab").forEach(d => d.classList.toggle("on", d.dataset.w === w)); revealRoomHand(); }
 document.querySelectorAll(".work-tabs .tab[data-w]").forEach(b => b.onclick = () => wtab(b.dataset.w));
 $("slotb").onclick = () => { if (act({ op: "buy_slot" })) { toast(ui("slot_ok")); refresh(); } };
 $("morek").onclick = () => { const m = $("msheet"), on = !m.classList.contains("on"); m.classList.toggle("on", on); $("morek").classList.toggle("on", on); $("morek").firstChild.textContent = on ? "×" : "＋"; };

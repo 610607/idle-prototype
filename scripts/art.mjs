@@ -20,6 +20,7 @@ const KINDS = {
   bust: { dir: 'art/out/board-busts', ext: '.png', spec: pngSize, recipe: true },
   figure: { dir: 'art/out/figures', ext: '.png', spec: pngSize, recipe: true },
   seal: { dir: 'art/out/terrain', ext: '.png', prefix: 'tok-', spec: pngSize },
+  'dungeon-item': { dir: 'art/out/dungeon-items', ext: '.png', spec: pngSize, recipe: true },
   reaction: { dir: 'art/out/reactions', ext: '.png', spec: pngSize },
   // 爽点演出的特效小图（docs/art-style.md 第九节）。还没有文件，现在由代码画（web/src/ui/Fx.tsx）。
   fx: {},
