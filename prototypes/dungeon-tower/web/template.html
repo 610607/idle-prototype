@@ -44,6 +44,8 @@ button.sm { padding:2px 7px; font-size:11.5px; box-shadow:1px 1px 0 #000; }
 #pause.on { background:var(--red); color:#fff; border-color:#e86a58; }
 #region-btn { font-weight:800; color:#ffe5a3; min-height:26px; padding:0 9px; }
 #wavebar .wt { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:#d8cbb8; }
+#goal { color:#1d150c; background:#e6bb68; border-color:#ffe3a3; font-weight:800; white-space:nowrap; max-width:46%; overflow:hidden; text-overflow:ellipsis; }
+#goal:empty { display:none; }
 #wavebar .pk-t { font-variant-numeric:tabular-nums; color:#ffe299; font-weight:700; }
 
 /* 左侧层列表 */
@@ -111,7 +113,7 @@ button.sm { padding:2px 7px; font-size:11.5px; box-shadow:1px 1px 0 #000; }
 #tools { flex:none; display:flex; gap:5px; padding:6px 10px 0; flex-wrap:wrap; }
 #tools:empty { display:none; }
 #tools .seg button.on { background:#453218; border-color:var(--gold); color:#fff1c8; }
-#grid { flex:1 1 auto; min-height:0; overflow-y:auto; padding:8px 10px; display:grid; grid-template-columns:repeat(auto-fill, minmax(82px, 1fr)); gap:8px; align-content:start; }
+#grid { flex:1 1 auto; min-height:0; overflow-y:auto; padding:12px 10px 8px; display:grid; grid-template-columns:repeat(auto-fill, minmax(82px, 1fr)); gap:8px; align-content:start; }
 #grid.lord { display:block; }
 .card { display:flex; flex-direction:column; background:#27201a; border:2px solid var(--r0); box-shadow:3px 3px 0 #000; cursor:pointer; position:relative; touch-action:none; transition:transform .12s, box-shadow .14s; min-height:112px; }
 .card.r1 { border-color:var(--r1); } .card.r2 { border-color:var(--r2); } .card.r3 { border-color:var(--r3); }
@@ -126,7 +128,7 @@ button.sm { padding:2px 7px; font-size:11.5px; box-shadow:1px 1px 0 #000; }
 .card .ck { padding:0 5px; font-size:10px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .card .ca { margin:2px 5px; height:40px; background:#16120f; border:1px solid #3f342a; display:grid; place-items:center; }
 .card .cb { margin-top:auto; padding:1px 5px; font-size:10.5px; font-weight:800; color:#fff; display:flex; justify-content:space-between; }
-.card .bdg { position:absolute; right:-5px; top:-8px; font-size:10px; font-weight:800; padding:0 4px; border:1px solid #000; background:#c84838; color:#fff; }
+.card .bdg { position:absolute; right:2px; top:-7px; font-size:10px; font-weight:800; padding:0 4px; border:1px solid #000; background:#c84838; color:#fff; }
 .card .bdg.m { background:#2e7a45; }
 .card .stars { color:#ffd36a; font-size:9px; letter-spacing:-1px; }
 .tag-blade { background:#596070; } .tag-dark { background:#4b3b75; } .tag-gold { background:#8a6a24; }
@@ -181,6 +183,8 @@ button.sm { padding:2px 7px; font-size:11.5px; box-shadow:1px 1px 0 #000; }
 .offer-panel { width:min(560px, 96vw); background:#1d1713; border:2px solid var(--gold); box-shadow:8px 8px 0 #000; padding:16px 18px; display:flex; flex-direction:column; align-items:center; gap:12px; }
 .offer-title { font-size:16px; font-weight:900; color:#ffe39e; }
 .offer-cards { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; perspective:800px; }
+.offer-cards.many .fc { width:112px; height:160px; } .offer-cards.many .fd { display:none; }
+.offer-panel { max-height:94vh; overflow-y:auto; }
 .fc { width:150px; height:200px; position:relative; transform-style:preserve-3d; transition:transform .42s cubic-bezier(.2,.9,.3,1.08); }
 .fc.open { transform:rotateY(180deg); }
 .fc > .face { position:absolute; inset:0; backface-visibility:hidden; display:flex; flex-direction:column; }
@@ -213,7 +217,7 @@ button.sm { padding:2px 7px; font-size:11.5px; box-shadow:1px 1px 0 #000; }
   #app { grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr); }
   #hud, #wavebar { grid-column:1; }
   #floors { display:none; }
-  #board { grid-column:1; margin-bottom:var(--peek, 190px); }
+  #board { grid-column:1; margin-bottom:var(--peek, 190px); transition:margin-bottom .22s; }
   #work { position:fixed; left:0; right:0; bottom:0; z-index:40; height:var(--dh, auto); max-height:calc(100% - 44px); border-left:0; border-top:2px solid var(--line); box-shadow:0 -6px 18px #000b; }
   #work.anim { transition:height .22s cubic-bezier(.2,.85,.3,1.04); }
   #grab { display:flex; width:100%; padding:0; border:0; box-shadow:none; flex:none; height:22px; align-items:center; justify-content:center; touch-action:none; cursor:grab; background:var(--deep); }
@@ -235,7 +239,7 @@ button.sm { padding:2px 7px; font-size:11.5px; box-shadow:1px 1px 0 #000; }
 <body>
 <div id="app">
   <div id="hud">
-    <span class="pill res" id="magic-pill"><span id="magic-num">0</span><span id="mps-num"></span></span>
+    <span class="pill res" id="magic-pill" title=""><span id="magic-num">0</span><span id="mps-num"></span></span>
     <span class="pill" id="dust-pill"></span>
     <span class="spacer"></span>
     <button class="pill" id="pause"></button>
@@ -243,7 +247,7 @@ button.sm { padding:2px 7px; font-size:11.5px; box-shadow:1px 1px 0 #000; }
   </div>
   <div id="wavebar">
     <button id="region-btn"></button>
-    <span class="wt" id="wave-txt"></span>
+    <button class="sm" id="goal"></button><span class="wt" id="wave-txt"></span>
     <span class="pk-t" id="pack-t"></span>
   </div>
   <div id="floors"></div>
@@ -421,7 +425,7 @@ __ENGINE__
       w.dataset.dr = "peek"; w.style.setProperty("--dh", "auto");
       const h = Math.ceil(w.getBoundingClientRect().height);
       drawerPeek = h; $("app").style.setProperty("--peek", h + "px");
-    } else { w.dataset.dr = st; w.style.setProperty("--dh", drawerH(st) + "px"); }
+    } else { w.dataset.dr = st; w.style.setProperty("--dh", drawerH(st) + "px"); if (st === "half") $("app").style.setProperty("--peek", drawerH("half") + "px"); }
   }
   window.__drawer = st => setDrawer(st, false);
   (() => {
@@ -446,7 +450,7 @@ __ENGINE__
     g.addEventListener("pointerup", end); g.addEventListener("pointercancel", end);
     drawerMQ.addEventListener("change", () => setDrawer(drawer, false));
     addEventListener("resize", () => setDrawer(drawer, false));
-    new ResizeObserver(() => { if (drawer === "peek" && !drawerDrag && drawerMQ.matches) { const h = Math.ceil(w.getBoundingClientRect().height); if (h !== drawerPeek) { drawerPeek = h; $("app").style.setProperty("--peek", h + "px"); } } }).observe(w);
+    new ResizeObserver(() => { if (drawer === "peek" && !drawerDrag && drawerMQ.matches) { const h = Math.ceil(w.getBoundingClientRect().height); if (h !== drawerPeek || true) { drawerPeek = h; $("app").style.setProperty("--peek", h + "px"); } } }).observe(w);
   })();
 
   // ---------- 层：地表 + 每层一间石室，上下叠着，当前层在前 ----------
@@ -507,7 +511,7 @@ __ENGINE__
   const FLOOR_KEY = ["floor-flag", "floor-cobble", "floor-plank", "floor-carpet", "floor-water"];
   let lastCam = null, hitList = [];
   const vpos = {}, mpos = {}, ipos = {};
-  const pops = [], bursts = [], crystals = [], flashes = [], lunges = {}, banners = [];
+  const popGate = {}, pops = [], bursts = [], crystals = [], flashes = [], lunges = {}, banners = [];
 
   function drawSurface(cx, cy, T, front) {
     slab(cx, cy, T, "#362b22", "#261e18", T * 0.42);
@@ -557,7 +561,7 @@ __ENGINE__
       sprites.push({ z: ax + ay, draw: () => {
         ctx.fillStyle = it ? "#261e16ee" : "#18130fcc"; ctx.beginPath(); ctx.ellipse(sx, sy + 3, T * 0.32, T * 0.16, 0, 0, 7); ctx.fill();
         ctx.strokeStyle = want === "item" ? `rgba(255,212,102,${pulse.toFixed(2)})` : it ? ["#8c8070", "#5aa0e0", "#c07ae8", "#f0a020"][it.rar] : "#705d49";
-        ctx.lineWidth = want === "item" ? 3 : 2; if (!it) ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
+        ctx.lineWidth = want === "item" ? 4 : 2; if (want === "item" && !it) { ctx.fillStyle = `rgba(255,212,102,${(pulse * 0.35).toFixed(2)})`; ctx.fill(); } if (!it) ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
         if (it) {
           const p = lunges["i" + uid], k = p ? Math.max(0, 1 - (now - p) / 280) : 0;
           drawArt(ctx, G.ITEMS[it.id].art, sx, sy + 2 - k * 6, T * 0.6);
@@ -570,8 +574,9 @@ __ENGINE__
       const [ax, ay] = MOB_AT[si] || MOB_AT[0], [sx, sy] = isoToScreen(ax, ay, cx, cy, T), m = uid && G.findMob(uid);
       hitList.push({ kind: "mob", fi, si, x: sx, y: sy - T * 0.3, r: T * 0.38 });
       sprites.push({ z: ax + ay, draw: () => {
-        ctx.strokeStyle = want === "mob" ? `rgba(255,212,102,${pulse.toFixed(2)})` : "#6a5a7a"; ctx.lineWidth = want === "mob" ? 3 : 1.5;
+        ctx.strokeStyle = want === "mob" ? `rgba(255,212,102,${pulse.toFixed(2)})` : "#6a5a7a"; ctx.lineWidth = want === "mob" ? 4 : 1.5;
         ctx.beginPath(); ctx.ellipse(sx, sy + 3, T * 0.3, T * 0.15, 0, 0, 7);
+        if (want === "mob" && !m) { ctx.fillStyle = `rgba(255,212,102,${(pulse * 0.35).toFixed(2)})`; ctx.fill(); }
         if (!m) { ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]); ctx.font = "900 15px sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = want === "mob" ? "#ffe59c" : "#7a6a8a"; ctx.fillText("+", sx, sy + 6); ctx.textAlign = "left"; return; }
         if (want === "mob") ctx.stroke();
         const dead = m.revive > 0, p = lunges["m" + uid], k = p ? Math.max(0, 1 - (now - p) / 220) : 0;
@@ -604,7 +609,7 @@ __ENGINE__
     for (const v of here) {
       let wx, wy;
       if (v.state === "walk") { const p = Math.min(1, v.progress); wx = ENTRY[0] + (FIGHT[0] - ENTRY[0]) * p; wy = ENTRY[1] + (FIGHT[1] - ENTRY[1]) * p; }
-      else { wx = FIGHT[0] - (q % 3) * 0.32 + Math.floor(q / 3) * 0.25; wy = FIGHT[1] + (q % 3) * 0.28 - Math.floor(q / 3) * 0.32; q++; }
+      else { const SP = [[0, 0], [-0.55, 0.5], [0.45, -0.5], [-0.5, -0.45], [0.35, 0.6], [-1.0, 0.05], [0.05, 1.05], [-0.95, 1.0]][q % 8]; wx = FIGHT[0] + SP[0]; wy = FIGHT[1] + SP[1]; q++; }
       const [sx0, sy0] = isoToScreen(wx, wy, cx, cy, T), pv = vpos[v.id];
       const sx = pv && pv[2] === fi ? pv[0] + (sx0 - pv[0]) * 0.2 : sx0, sy = pv && pv[2] === fi ? pv[1] + (sy0 - pv[1]) * 0.2 : sy0;
       vpos[v.id] = [sx, sy, fi];
@@ -637,18 +642,25 @@ __ENGINE__
   function ingestFx() {
     const now = performance.now(), f = curFi(), front = !layerMoving();
     const mp = $("magic-pill").getBoundingClientRect(), br = cv.getBoundingClientRect();
-    const pop = (fi, pos, txt, col, big) => { if (fi !== f || !front || !pos) return; if (pops.length > 50) pops.shift(); pops.push({ x: pos[0] + (Math.random() - 0.5) * 14, y: pos[1], txt, col, big, t: now }); };
+    const pop = (fi, pos, txt, col, big, key) => {
+      if (fi !== f || !front || !pos) return;
+      if (!big) { if (speed > 3) return; if (key != null) { if (now - (popGate[key] || 0) < 260) return; popGate[key] = now; } }
+      else if (key != null) { if (now - (popGate["b" + key] || 0) < 500) return; popGate["b" + key] = now; }
+      if (pops.length > 24) pops.shift();
+      const stack = pops.filter(p => Math.abs(p.x - pos[0]) < 30 && now - p.t < 400).length;
+      pops.push({ x: pos[0] + (Math.random() - 0.5) * 18, y: pos[1] - stack * 13, txt, col, big, t: now });
+    };
     for (const fx of G.drainFx()) {
       if (fx.type === "hit") {
         if (fx.src === "item") lunges["i" + fx.uid] = now;
         if (fx.src === "mob") lunges["m" + fx.uid] = now;
         if (fx.src === "boss") lunges["b" + fx.uid] = now;
-        if (fx.n > 0) pop(fx.fi, vpos[fx.vid], (fx.elem === "gold" || fx.elem === "oil" ? "+" : "") + nf(fx.n), HIT_COLOR(fx.elem));
+        if (fx.n > 0) pop(fx.fi, vpos[fx.vid], (fx.elem === "gold" || fx.elem === "oil" ? "+" : "") + nf(fx.n), HIT_COLOR(fx.elem), false, fx.vid);
       } else if (fx.type === "v_atk") {
-        lunges["v" + fx.vid] = now; pop(fx.fi, mpos[fx.uid], nf(fx.n), "#f0e6d6");
+        lunges["v" + fx.vid] = now; pop(fx.fi, mpos[fx.uid], nf(fx.n), "#f0e6d6", false, "u" + fx.uid);
       } else if (fx.type === "react") {
         const r = G.REACTIONS[fx.rid], p = vpos[fx.vid];
-        pop(fx.fi, p && [p[0], p[1] - 34], t("reaction." + fx.rid) + (fx.mult ? " " + t("fx.mult", { n: fx.mult }) : ""), (r && r.color) || "#ffe08a", true);
+        pop(fx.fi, p && [p[0], p[1] - 34], t("reaction." + fx.rid) + (fx.mult ? " " + t("fx.mult", { n: fx.mult }) : ""), (r && r.color) || "#ffe08a", true, "r" + fx.fi + fx.rid);
       } else if (fx.type === "settle") {
         const pos = vpos[fx.vid];
         if (fx.end !== "escaped") {
@@ -681,9 +693,9 @@ __ENGINE__
       } else if (fx.type === "pack_drop") {
         toast(t("toast_pack")); dirty = true;
       } else if (fx.type === "party_lost") {
-        toast(fx.raid ? t("toast_raid_lost") : t("toast_escaped", { n: fx.n }));
+        if (fx.raid) raidResult(false); else toast(t("toast_escaped", { n: fx.n }));
       } else if (fx.type === "raid_win") {
-        toast(t("toast_raid_win")); dirty = true;
+        raidResult(true, fx.region); dirty = true;
       } else if (fx.type === "region_open") {
         setTimeout(() => toast(t("toast_region", { name: regionName(fx.id) })), 1800);
       } else if (fx.type === "goal") {
@@ -849,13 +861,14 @@ __ENGINE__
       const b = fl.boss && G.findBoss(fl.boss);
       const bp = b ? `<i class="boss ${b.revive > 0 ? "dead" : ""}"></i>` : "";
       const clear = G.floorClear(fl);
+      const bare = !fl.mobs.some(Boolean) && !fl.boss;
       const want = sel && (sel.kind === "boss" ? true : (sel.kind === "item" ? fl.items : fl.mobs).includes(null));
       const bossLine = b ? `${t("boss." + b.id)}${b.revive > 0 ? " · " + t("reviving", { s: secs(b.revive) }) : ""}` : t("no_boss");
       const last = fi === st.floors.length - 1;
       return `<button class="fl-row ${fi === curFi() ? "on" : ""} ${want ? "want" : ""}" data-f="${fi + 1}">
         <div class="fh">${last ? t("floor_lord", { n: fl.depth }) : t("floor", { n: fl.depth })}<span class="n">${vs ? t("fl_vis", { n: vs }) : ""}</span></div>
         <div class="fl-pips">${ms}${bp}</div>
-        <div class="fs">${bossLine}<br>${clear ? `<span class="open">${t("open_floor")}</span>` : `<span class="ok">${t("blocked")}</span>`} · ${t("fl_items", { n: fl.items.filter(Boolean).length, m: fl.items.length })}</div></button>`;
+        <div class="fs">${bossLine}<br>${bare ? `<span class="open">${t("bare_floor")}</span>` : clear ? `<span class="open">${t("open_floor")}</span>` : `<span class="ok">${t("blocked")}</span>`} · ${t("fl_items", { n: fl.items.filter(Boolean).length, m: fl.items.length })}</div></button>`;
     }).join("");
     if (html !== floorsHtml) { $("floors").innerHTML = html; floorsHtml = html; }
   }
@@ -882,6 +895,7 @@ __ENGINE__
     e.stopPropagation();
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.x) return closeSheet();
+    if (b.dataset.sk) { G.setSkill(sheetCtx.skill, b.dataset.sk); save(); dirty = true; closeSheet(); return; }
     if (b.dataset.put) { place(sheetCtx.kind, +b.dataset.put, sheetCtx.fi, sheetCtx.si); closeSheet(); }
   });
 
@@ -897,7 +911,7 @@ __ENGINE__
     sel = s; dirty = true;
     if (s) fresh.delete(s.uid);
     const hint = $("hint");
-    if (s && !G.placeOf(s.kind, s.uid)) { hint.innerHTML = t("hint_place") + `<button class="sm" data-cancel="1">${t("cancel")}</button>`; hint.classList.add("on"); if (activeLayer === 0) setLayer(1); }
+    if (s && !G.placeOf(s.kind, s.uid)) { const full = !S().floors.some(f => s.kind === "boss" ? !f.boss : (s.kind === "item" ? f.items : f.mobs).includes(null)); hint.innerHTML = (full ? t("hint_full") : t("hint_place")) + `<button class="sm" data-cancel="1">${t("cancel")}</button>`; hint.classList.add("on"); if (activeLayer === 0) setLayer(1); }
     else hint.classList.remove("on");
     renderFloors();
   }
@@ -947,7 +961,7 @@ __ENGINE__
     const st = S(), dc = G.digCost(), sc = G.skillSlotCost(), rc = G.reviveCost();
     let h = `<div class="lsec"><div class="lsec-h">${t("skill_t")}</div>`;
     st.slots.forEach((id, i) => {
-      h += `<div class="small" style="margin:6px 0 3px">${t("skill_pick", { n: i + 1 })}</div><div class="row-btns">` + st.skills.map(s => `<button class="sm ${s === id ? "gold" : ""}" data-setsk="${i}:${s}">${t("skill." + s)}</button>`).join("") + `</div>`;
+      h += `<div class="small" style="margin:6px 0 3px">${t("skill_pick", { n: i + 1 })}${id ? "" : " · " + t("skill_pick_tip")}</div><div class="row-btns">` + st.skills.map(s => `<button class="sm ${s === id ? "gold" : ""}" data-setsk="${i}:${s}">${t("skill." + s)}</button>`).join("") + `</div>`;
       if (id) h += `<div class="small" style="color:#d8ccff;margin-top:3px">${skillText(id)}</div>`;
     });
     if (sc != null) h += `<div style="margin-top:8px"><button class="sm" data-cost="${sc}" data-sslot="1">${t("skill_slot", { c: nf(sc) })}</button></div>`;
@@ -1094,14 +1108,48 @@ __ENGINE__
       if (m && id) m.style.height = Math.max(0, Math.min(1, st.skillCd[i] / G.SKILLS[id].cd)) * 100 + "%";
     });
   }
-  $("skillbar").addEventListener("click", e => { if (e.target.closest(".sk")) { tab = "lord"; if (drawerMQ.matches) setDrawer("half"); dirty = true; } });
+  $("skillbar").addEventListener("click", e => {
+    const b = e.target.closest(".sk"); if (!b) return;
+    const i = +b.dataset.i, st = S();
+    if (i >= st.slots.length) { tab = "lord"; if (drawerMQ.matches) setDrawer("half"); dirty = true; return; }
+    const r = b.getBoundingClientRect(), el = $("sheet");
+    sheetCtx = { skill: i };
+    el.innerHTML = `<div class="sh-h"><b>${t("skill_pick", { n: i + 1 })}</b><button class="sm" data-x="1">✕</button></div>` + st.skills.map(id => `<button class="pick" data-sk="${id}">${icon(G.SKILLS[id].art, "sm")}<div><div class="pn">${t("skill." + id)}${st.slots[i] === id ? " ✓" : ""}</div><div class="ps">${skillText(id)}</div></div></button>`).join("");
+    el.classList.add("on");
+    const h = el.getBoundingClientRect().height;
+    el.style.left = Math.max(6, Math.min(innerWidth - el.offsetWidth - 6, r.left)) + "px"; el.style.top = Math.max(6, r.top - h - 8) + "px";
+    e.stopPropagation();
+  });
 
   // ---------- 顶栏、卡包货架、讨伐条 ----------
+  function nextGoal() {
+    const st = S();
+    if (st.packs.length) return ["pack", t("goal_pack")];
+    const fl = st.floors;
+    const emptyItem = fl.some(f => f.items.includes(null)) && st.items.some(i => !G.placeOf("item", i.uid));
+    const emptyMob = fl.some(f => f.mobs.includes(null)) && st.mobs.some(m => !G.placeOf("mob", m.uid));
+    const emptyBoss = fl.some(f => !f.boss) && st.bosses.some(b => !G.placeOf("boss", b.uid));
+    if (emptyItem || emptyMob || emptyBoss) return ["place", t("goal_place")];
+    if (st.items.some(i => G.mergeable(i.uid).length >= 2) || st.mobs.some(m => G.mobMergeable(m.uid).length >= 2)) return ["merge", t("goal_merge")];
+    if (G.raidReady() && !st.cleared.includes(st.region)) return ["raid", t("goal_raid")];
+    const dc = G.digCost();
+    if (dc != null) return ["dig", st.magic >= dc ? t("goal_dig_now") : t("goal_dig", { c: nf(dc) })];
+    return ["lord", t("goal_lord")];
+  }
+  $("goal").addEventListener("click", () => {
+    const [k] = nextGoal();
+    if (k === "pack") openPack();
+    else if (k === "place") { const st = S(); for (const kind of ["mob", "item", "boss"]) { const o = st[kindOf[kind]].find(x => !G.placeOf(kind, x.uid)); if (o) { tab = kind; select(kind, o.uid); break; } } }
+    else if (k === "merge") { tab = S().items.some(i => G.mergeable(i.uid).length >= 2) ? "item" : "mob"; dirty = true; }
+    else if (k === "raid") $("raid-btn").click();
+    else { tab = "lord"; if (drawerMQ.matches) setDrawer("half"); dirty = true; }
+  });
   function renderHUD() {
     const st = S(), R = G.region();
+    const gtxt = "▶ " + nextGoal()[1]; if ($("goal").textContent !== gtxt) $("goal").textContent = gtxt;
     $("magic-num").textContent = nf(st.magic);
     $("mps-num").textContent = t("mps", { n: nf(G.magicPerSec()) });
-    $("dust-pill").textContent = t("dust", { n: nf(st.dust) });
+    $("dust-pill").textContent = t("dust", { n: nf(st.dust) }); $("dust-pill").title = t("dust_tip"); $("magic-pill").title = t("magic_tip");
     $("pause").textContent = paused ? t("resume") : t("pause"); $("pause").classList.toggle("on", paused);
     $("region-btn").textContent = regionName(st.region) + " ▾";
     const cd = st.packCd[st.region];
@@ -1110,7 +1158,7 @@ __ENGINE__
     const info = G.regionInfo(st.region);
     $("wave-txt").textContent = t("wave", { kinds: info.kinds.map(k => t("kind." + k)).join("、"), scale: R.scale, bounty: R.bounty });
     $("shelf-h").textContent = t("shelf_h", { n: st.packs.length, cap: B.pack_cap });
-    const sh = st.packs.length ? st.packs.map((p, i) => `<button class="pack ${p.raid ? "raid" : ""} ${i === 0 ? "glow" : ""}" data-open="${i}">${icon(p.raid ? "pack-dark" : "pack-mixed", "sm")}${t(p.raid ? "pack_raid" : "pack_n", { region: regionName(p.region) })}</button>`).join("") : `<span class="shelf-empty">${t("shelf_empty")}</span>`;
+    const sh = st.packs.length ? (st.packs.length > 1 ? `<button class="sm gold" data-openall="1">${t("open_all", { n: st.packs.length })}</button>` : "") + st.packs.map((p, i) => `<button class="pack ${p.raid ? "raid" : ""} ${i === 0 ? "glow" : ""}" data-open="${i}">${icon(p.raid ? "pack-dark" : "pack-mixed", "sm")}${t(p.raid ? "pack_raid" : "pack_n", { region: regionName(p.region) })}</button>`).join("") : `<span class="shelf-empty">${t("shelf_empty")}</span>`;
     if ($("shelf").dataset.h !== sh) { $("shelf").innerHTML = sh; $("shelf").dataset.h = sh; }
     const next = DATA.regions.find(r => r.unlock === st.region);
     $("bar-main").textContent = st.raid ? t("raid_live") : t("raid_t", { region: regionName(st.region) });
@@ -1119,12 +1167,12 @@ __ENGINE__
     rb.disabled = !G.raidReady();
     rb.textContent = st.raid ? t("raid_live") : rcd > 0 ? t("raid_cd", { s: secs(rcd) }) : t("raid_go");
   }
-  $("shelf").addEventListener("click", e => { if (e.target.closest("[data-open]")) openPack(); });
+  $("shelf").addEventListener("click", e => { if (e.target.closest("[data-openall]")) openPack(true); else if (e.target.closest("[data-open]")) openPack(); });
   $("raid-btn").addEventListener("click", () => { if (G.startRaid().ok) { flashes.push({ fi: 0, t: performance.now(), rgb: "255,90,70" }); toast(t("raid_start")); save(); } renderHUD(); });
   $("spd").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; speed = +b.dataset.s; for (const x of $("spd").children) x.classList.toggle("on", x === b); });
   $("pause").addEventListener("click", () => { paused = !paused; renderHUD(); });
   addEventListener("keydown", e => { if (e.code === "Space") { e.preventDefault(); paused = !paused; renderHUD(); } if (e.key === "Escape") { setSel(null); closeSheet(); } });
-  window.__speed = s => { speed = s; };
+  window.__speed = s => { speed = s; for (const x of $("spd").children) x.classList.toggle("on", +x.dataset.s === s); };
 
   // ---------- 卡包：翻牌，全部收下 ----------
   function gotCard(g) {
@@ -1135,18 +1183,19 @@ __ENGINE__
     if (g.kind === "skill") return { art: G.SKILLS[g.id].art, k: t("skill_t"), n: t("skill." + g.id), rar: 2, d: skillText(g.id), badge: `<span class="pb">${t("got_skill")}</span>` };
     return { art: "upgrade", k: "", n: t("got_dust", { n: g.n }), rar: 0, d: "", badge: "" };
   }
-  function openPack() {
-    const r = G.openPack();
+  function openPack(all) {
+    let r = G.openPack();
     if (!r.ok) return;
+    if (all) { let n = 1; for (;;) { const r2 = G.openPack(); if (!r2.ok) break; r.got = r.got.concat(r2.got); r.raid = r.raid || r2.raid; n++; } r.n = n; }
     save();
     for (const g of r.got) if (g.uid && g.kind !== "soul") fresh.add(g.uid);
     const cards = r.got.map(gotCard), el = $("offer");
-    el.innerHTML = `<div class="offer-panel"><div class="offer-title">${t(r.raid ? "pack_t_raid" : "pack_t", { region: regionName(r.region) })}</div>
-      <div class="offer-cards">${cards.map(c => `<div class="fc"><div class="face bk">${icon(r.raid ? "pack-dark" : "pack-mixed")}</div>
+    el.innerHTML = `<div class="offer-panel"><div class="offer-title">${r.n ? t("pack_t_all", { n: r.n }) : t(r.raid ? "pack_t_raid" : "pack_t", { region: regionName(r.region) })}</div>
+      <div class="offer-cards ${cards.length > 4 ? "many" : ""}">${cards.map(c => `<div class="fc"><div class="face bk">${icon(r.raid ? "pack-dark" : "pack-mixed")}</div>
         <div class="face fr r${c.rar}"><div class="fk">${c.k}</div>${icon(c.art)}<div class="fn">${c.n}</div>${c.badge}<div class="fd">${c.d}</div></div></div>`).join("")}</div>
       <div class="row-btns"><button class="gold" id="take-all">${t("take_all")}</button>${S().packs.length ? `<button id="next-pack">${t("open_next", { n: S().packs.length })}</button>` : ""}</div></div>`;
     el.classList.add("on"); paused = true;
-    [...el.querySelectorAll(".fc")].forEach((c, i) => setTimeout(() => c.classList.add("open"), RM ? 0 : 160 + i * 240));
+    [...el.querySelectorAll(".fc")].forEach((c, i) => setTimeout(() => c.classList.add("open"), RM ? 0 : 160 + i * (cards.length > 4 ? 90 : 240)));
     const close = () => {
       el.classList.remove("on"); paused = false;
       const first = r.got.find(g => g.kind === "item" || g.kind === "mob" || g.kind === "boss");
@@ -1184,6 +1233,13 @@ __ENGINE__
     if (e.target === $("modal") || (b && b.dataset.close)) { $("modal").classList.remove("on"); return; }
     if (b && b.dataset.go) { G.setRegion(b.dataset.go); save(); $("modal").classList.remove("on"); toast(t("region_now", { name: regionName(b.dataset.go) })); dirty = true; }
   });
+  function raidResult(win, rid) {
+    const st = S(), next = DATA.regions.find(r => r.unlock === (rid || st.region));
+    const empty = st.floors.filter(f => !f.mobs.some(Boolean) && !f.boss).map(f => "B" + f.depth);
+    const body = win ? t("raid_win_s", { next: next ? regionName(next.id) : "—" }) : t("raid_lost_s") + (empty.length ? "<br>" + t("raid_lost_empty", { list: empty.join("、") }) : "");
+    $("mbox").innerHTML = `<div class="mhead"><h2>${win ? t("toast_raid_win") : t("toast_raid_lost")}</h2></div><div style="font-size:14px;margin:8px 0 14px;line-height:1.6">${body}</div><button class="gold" data-close="1">${t("ok")}</button>`;
+    $("modal").classList.add("on");
+  }
   function showOffline() {
     const o = S().offline; if (!o) return;
     const hh = Math.floor(o.secs / 3600), mm = Math.floor(o.secs % 3600 / 60);
