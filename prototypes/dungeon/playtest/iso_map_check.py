@@ -300,7 +300,8 @@ def run(browser, html, width, shots):
         # Wait beyond the camera transition and compare the same shared ground tile in CSS pixels.
         page.wait_for_function("!window.__layerAnim?.()", timeout=3000)
         after = page.evaluate("xy=>__mapPoint(...xy)", entrance)
-        shift = math.dist([before["x"], before["y"]], after)
+        # 各层按自身中心横向对齐（设计者 12-10），楼梯只会横移，竖直方向不跳。
+        shift = abs(before["y"] - after[1])
         assert shift <= 1, (name, "stair shift after transition", before, after, shift)
         chest = tap_chest_icon(page, mobile, state["entrance"])
 

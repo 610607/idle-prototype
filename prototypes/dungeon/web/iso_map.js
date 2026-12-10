@@ -146,6 +146,8 @@ function setMapLayer(next, opt) {
   layerZ0=defaultLayerZoom(next);
   Z=Zt=layerZoom.get(next) || layerZ0;
   cs=Math.max(4,Math.round(fit.base*Z*dpr))/dpr;
+  // 两层中心对齐：新层的中心落在旧层中心原来的位置。
+  { const shift=layerCx(mapLayers[fromIdx])*fromCs-layerCx(next)*cs; CX+=shift; fit.pin.x+=shift; fit.layerAnchor=[CX,CY]; }
   zkeys();
   if (RM) { layerPos = null; layerTarget = null; layerDragging = false; layerSettledAt = -1e9; }
   else {
@@ -227,7 +229,7 @@ function isoActorFrame(a) {
 
 // 两层共用同一个入口点。楼层像楼板一样上下紧挨着叠：下一层的上沿贴着上一层的下沿，
 // 中间只留一条窄缝。rel = 这一层的下标 − 镜头位置：负的在上面，正的在下面。
-const LAYER_GAP_U = .15, LAYER_S1 = .9, LAYER_FADE = .3;
+const LAYER_GAP_U = -.6, LAYER_S1 = .9, LAYER_FADE = .3;
 // 地下层的外框连土层一起算（土层比挖开的房大）。
 function dungeonBounds() { const a=fit.dug, b=soilBounds(); return {left:Math.min(a.left,b.left), top:Math.min(a.top,b.top), right:Math.max(a.right,b.right), bottom:Math.max(a.bottom,b.bottom)}; }
 const layerBounds = l => l==="surface" ? isoSurfaceBounds() : dungeonBounds();
@@ -251,9 +253,12 @@ let mapArtRevision=0;
 for(const im of Object.values(IMG)) im.addEventListener("load",()=>mapArtRevision++);
 document.fonts?.addEventListener("loadingdone",()=>mapArtRevision++);
 
+// 各层横向按自身范围的中心对齐到当前层的中心（设计者 12-10）。
+const layerCx = l => { const b=layerBounds(l); return (b.left+b.right)/2; };
 function drawPassiveLayer(layer,rel,now,S,k,fix=1) {
   const pose=layerStackPose(layer,rel,S);
   if(fix!==1) { pose.scale*=fix; pose.y*=fix; }
+  pose.x=layerCx(mapLayer)*S-layerCx(layer)*S*pose.scale;
   drawLayerPicture(layer,pose,now,S,k);
 }
 function drawLayerPicture(layer,pose,now,S,k) {
