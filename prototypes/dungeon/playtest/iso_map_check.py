@@ -214,6 +214,8 @@ mapLayers = ["surface", "dungeon"]
 
 def check_stack(page, mobile, state):
     page.evaluate("observeLayerStack()")
+    # 竖屏夜里抽屉拉到半屏会盖住地图下半；收成一排手牌再取样。
+    page.evaluate("window.__drawer?.('peek')")
     original = page.evaluate("call({op:'save_json'}).r")
     card = page.locator("#hand .card[data-cid=spikes]").first
     pointer(mobile, card)

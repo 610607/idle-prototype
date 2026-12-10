@@ -641,6 +641,29 @@ body.panning, body.panning #cv { cursor:grabbing; }
   #hud .pill.res { padding:0 1px; }
   #hud .res::before { width:16px; height:16px; }
 }
+/* 手机竖屏：地图满屏，卡组和明天收进底部抽屉（一排手牌 / 半屏 / 全屏，设计者 12-10）。 */
+#grab { display:none; }
+@media (max-aspect-ratio:1/1) {
+  #app { grid-template-rows:minmax(0,1fr) !important; }
+  #stage { padding-bottom:var(--peek,180px); }
+  #work { position:fixed; left:0; right:0; bottom:0; z-index:40; height:var(--dh,auto); max-height:calc(100% - 46px); border-top:2px solid var(--line); box-shadow:0 -6px 18px #000b; }
+  #work.anim { transition:height .24s cubic-bezier(.2,.8,.3,1.08); }
+  #grab { display:flex; flex:none; height:20px; align-items:center; justify-content:center; touch-action:none; cursor:grab; background:var(--deep); }
+  #grab::before { content:""; width:46px; height:5px; background:#7a6650; box-shadow:0 2px 0 #000; }
+  #work > #wavebar { padding:0 6px 4px; background:var(--deep); }
+  #work > #wavebar #wave { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px; padding:2px 8px; }
+  #wbody { flex:1; min-height:0; overflow:auto; }
+  #work[data-dr="peek"] .work-tabs, #work[data-dr="peek"] #wbody .section:first-child, #work[data-dr="peek"] #deckh { display:none; }
+  #work[data-dr="peek"] #wbody > .wtab[data-w="fc"] { display:none; }
+  #work[data-dr="peek"] #wbody > .wtab[data-w="deck"] { display:block; }
+  #work[data-dr="peek"] #wbody { overflow:hidden; flex:none; }
+  #work[data-dr="peek"] #hand { flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden; padding:12px 6px 4px; scrollbar-width:none; }
+  #work[data-dr="peek"] #hand > * { flex:none; }
+  #work[data-dr="peek"] #sheet, #work[data-dr="peek"] #msheet { display:none; }
+  #work[data-dr="peek"] #hand .card { zoom:.8; }
+  #work[data-dr="peek"].day #wbody { display:none; }
+  #work > #coach { position:absolute; bottom:100%; left:6px; right:6px; margin:0 0 6px; z-index:2; }
+}
 </style>
 </head>
 <body>
@@ -653,6 +676,7 @@ body.panning, body.panning #cv { cursor:grabbing; }
     <div id="foot"><div id="bar" title=""><div class="bh"><span class="who"></span><span class="lvl"></span></div><div class="chips"></div><div class="cause"></div><div class="sc"><span class="lb"></span><span class="b num">0</span><span class="x">×</span><span class="lb"></span><span class="m num">1</span><span class="receipt"></span><span class="t num"></span></div><div class="ex"></div></div><div id="news"></div></div>
   </div>
   <div id="work">
+    <div id="grab" role="button" aria-label=""></div>
     <div class="work-tabs" id="hudnav"><button class="tab on" data-w="deck"></button><button class="tab" data-w="fc"></button></div>
     <div id="wbody">
       <div class="wtab on" data-w="deck">
@@ -766,7 +790,7 @@ function call(o) {
 }
 // 引擎把名字、外观、标签放在 who 里：摊平到人身上。
 function flatWho(v) { if (!v || typeof v !== "object") return; const one = a => { if (a && a.who && typeof a.who === "object") Object.assign(a, a.who); }; (v.advs || []).forEach(one); if (v.forecast) { (v.forecast.list || []).forEach(one); (v.forecast.called || []).forEach(one); } }
-window.call = call; window.__L = L; window.__V = () => V; window.__cs = () => cs; window.__show = w => playShow(w); window.__act = o => act(o); window.__FP = () => FPOS; window.__art = () => "iso"; window.__cam = () => ({ CX, CY, cs, X0, Z }); window.__marks = () => reactionMarks.filter(m => m.started && !m.absorbed && !m.muted).length;
+window.call = call; window.__L = L; window.__V = () => V; window.__cs = () => cs; window.__show = w => playShow(w); window.__act = o => act(o); window.__FP = () => FPOS; window.__art = () => "iso"; window.__cam = () => ({ CX, CY, cs, X0, Z }); window.__drawer = st => setDrawer(st, false); window.__marks = () => reactionMarks.filter(m => m.started && !m.absorbed && !m.muted).length;
 const CT = __TERMS__;
 // 怪物：小怪是带生命的家具，首领占一间房、能力罩住一片房。
 const secsOf = b => Math.round(Math.abs(b) * BEAT_MS / 1000);
@@ -2563,7 +2587,7 @@ function revealRoomHand() {
   });
 }
 function sheet() {
-  sheetBody(); revealRoomHand();
+  sheetBody(); revealRoomHand(); drawerAuto();
   if (selCard() || fullSource || selAdv !== null || selFac || (selRoom === null && !selEdge)) return;
   const el = $("sheet");
   el.insertAdjacentHTML("afterbegin", `<button class="fx" aria-label="${ui("close")}">×</button>`);
@@ -2893,7 +2917,7 @@ function dragAbort(e) {
 }
 function dragMove(e) {
   if (!drag || e.pointerId !== drag.pointerId) return;
-  if (!drag.moved) { if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return; drag.moved = true; const g = document.createElement("div"); g.id = "ghost"; g.innerHTML = drag.html; document.body.appendChild(g); drag.ghost = g; if (drag.src.kind === "hand") { selKey = drag.src.key; selRoom = null; selAdv = null; selEdge = null; doPreview(); sheet(); } }
+  if (!drag.moved) { if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return; drag.moved = true; if (drawerMQ.matches && drawer !== "peek") setDrawer("peek"); const g = document.createElement("div"); g.id = "ghost"; g.innerHTML = drag.html; document.body.appendChild(g); drag.ghost = g; if (drag.src.kind === "hand") { selKey = drag.src.key; selRoom = null; selAdv = null; selEdge = null; doPreview(); sheet(); } }
   { const mb = cv.getBoundingClientRect(); drag.over = e.clientX >= mb.left && e.clientX <= mb.right && e.clientY >= mb.top && e.clientY <= mb.bottom; } drag.tx = e.clientX + (drag.over ? 10 : -34); drag.ty = e.clientY + (drag.over ? -58 : -47); if (drag.gx === undefined) { drag.gx = drag.tx; drag.gy = drag.ty; ghostLoop(); }
   const t = mapTarget(e); hoverRoom = t && t.r >= 0 && V.rooms[t.r].usable ? t.r : null;
   if (drag.src.kind === "edge") { selEdge = t ? t.way : null; hoverRoom = null; }
@@ -3198,6 +3222,56 @@ new MutationObserver(() => { const f = $("foot"), b = $("bar"); if (f.parentNode
 new MutationObserver(() => footWake()).observe($("wres"), { attributes: true, attributeFilter: ["class"] });
 $("foot").addEventListener("pointerleave", () => footWake(1000));
 $("foot").addEventListener("pointerenter", () => { clearTimeout(footT); $("foot").classList.remove("tuck"); });
+// 底部抽屉：peek 只露一排手牌，half 半屏，full 全屏。拖把手跟手，松开吸到最近一档；点把手轮换。
+const drawerMQ = matchMedia("(max-aspect-ratio:1/1)");
+let drawer = "peek", drawerPhase = null, drawerDrag = null, drawerPeek = 0, drawerSel = "";
+function drawerH(st) { const H = innerHeight; return st === "full" ? H - 46 : st === "half" ? Math.round(H * .54) : null; }
+function setDrawer(st, anim = true) {
+  const w = $("work"); drawer = st;
+  if (!drawerMQ.matches) { w.removeAttribute("data-dr"); w.style.removeProperty("--dh"); return; }
+  w.classList.toggle("anim", anim && !RM);
+  if (st === "peek") {
+    // 先量出 peek 的自然高度，再从当前高度过渡过去。
+    const from = w.getBoundingClientRect().height; w.dataset.dr = "peek"; w.style.setProperty("--dh", "auto");
+    const h = Math.ceil(w.getBoundingClientRect().height);
+    if (drawerPeek !== h) { drawerPeek = h; $("app").style.setProperty("--peek", h + "px"); if (V) { fit.h = 0; fit(); } }
+    if (anim && !RM) { w.style.setProperty("--dh", from + "px"); w.offsetHeight; }
+    w.style.setProperty("--dh", h + "px");
+  } else { w.dataset.dr = st; w.style.setProperty("--dh", drawerH(st) + "px"); }
+}
+function drawerLayout() {
+  const w = $("work"), wb = $("wavebar");
+  if (drawerMQ.matches) { if (wb.parentNode !== w) w.insertBefore(wb, $("hudnav")); setDrawer(drawer, false); }
+  else { if (wb.parentNode === w) $("stage").insertBefore(wb, $("mid")); setDrawer(drawer, false); }
+  if (V) { fit.h = 0; fit(); }
+}
+// 白天收起，入夜拉到半屏；选中房间、冒险者等要看详情时从一排手牌拉到半屏。
+function drawerAuto() {
+  if (!drawerMQ.matches || !V?.day) return;
+  const ph = V.day.phase;
+  const sel = [selRoom, selAdv, selFac, selEdge].join("|");
+  if (ph !== drawerPhase) { drawerPhase = ph; drawerSel = sel; $("work").classList.toggle("day", ph !== "night"); if (ph === "night") { const a = drawer; setDrawer("peek", false); if (a !== "peek") setDrawer(a, false); setDrawer("half"); } else setDrawer("peek"); return; }
+  // 只在新选中东西时拉起来，白天收起后不会被旧的选中又顶上去。
+  if (sel !== drawerSel) { drawerSel = sel; if (drawer === "peek" && !drag && $("sheet").textContent.trim() && !selKey) setDrawer("half"); }
+}
+(() => {
+  const g = $("grab"), w = $("work");
+  g.addEventListener("pointerdown", e => { g.setPointerCapture(e.pointerId); drawerDrag = { y0: e.clientY, h0: w.getBoundingClientRect().height, moved: false, t: performance.now() }; w.classList.remove("anim"); });
+  g.addEventListener("pointermove", e => { if (!drawerDrag) return; const dy = e.clientY - drawerDrag.y0; if (Math.abs(dy) > 5) drawerDrag.moved = true; if (!drawerDrag.moved) return;
+    const peek = parseFloat(getComputedStyle($("app")).getPropertyValue("--peek")) || 180, max = drawerH("full");
+    let h = drawerDrag.h0 - dy; if (h < peek) h = peek - (peek - h) * .3; if (h > max) h = max + (h - max) * .3;
+    w.dataset.dr = h > peek + 30 ? "half" : "peek"; w.style.setProperty("--dh", h + "px"); drawerDrag.h = h; drawerDrag.v = dy / Math.max(1, performance.now() - drawerDrag.t); });
+  const end = () => { const d = drawerDrag; drawerDrag = null; if (!d) return;
+    if (!d.moved) { setDrawer(drawer === "peek" ? "half" : drawer === "half" ? "full" : "peek"); return; }
+    const peek = parseFloat(getComputedStyle($("app")).getPropertyValue("--peek")) || 180;
+    const opts = [["peek", peek], ["half", drawerH("half")], ["full", drawerH("full")]];
+    const h = d.h - (d.v || 0) * 120; let best = opts[0]; for (const o of opts) if (Math.abs(o[1] - h) < Math.abs(best[1] - h)) best = o;
+    setDrawer(best[0]); };
+  g.addEventListener("pointerup", end); g.addEventListener("pointercancel", end);
+  drawerMQ.addEventListener("change", drawerLayout);
+  addEventListener("resize", () => { if (drawerMQ.matches) setDrawer(drawer, false); });
+  drawerLayout();
+})();
 function wtab(w) { document.querySelectorAll(".work-tabs .tab").forEach(b => b.classList.toggle("on", b.dataset.w === w)); document.querySelectorAll("#wbody > .wtab").forEach(d => d.classList.toggle("on", d.dataset.w === w)); revealRoomHand(); }
 document.querySelectorAll(".work-tabs .tab[data-w]").forEach(b => b.onclick = () => wtab(b.dataset.w));
 $("slotb").onclick = () => { if (act({ op: "buy_slot" })) { toast(ui("slot_ok")); refresh(); } };
