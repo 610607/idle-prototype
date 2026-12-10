@@ -696,14 +696,15 @@
     function scrapMob(uid) {
       const m = findMob(uid);
       if (!m || placeOf("mob", uid)) return { ok: false };
-      S.mobs = S.mobs.filter(x => x !== m); S.dust += m.lv;
-      return { ok: true, dust: m.lv };
+      const d = 2 * m.lv * (m.star || 1); S.mobs = S.mobs.filter(x => x !== m); S.dust += d;
+      return { ok: true, dust: d };
     }
     // 合成：同底版同品质三件 → 高一档（保留第一件的强化和词缀，加一条新词缀）
-    function mergeable(uid) { const it = findItem(uid); return it && it.rar < 3 && !ITEMS[it.id].unique ? S.items.filter(x => x.id === it.id && x.rar === it.rar && x !== it && !x.lock && !placeOf("item", x.uid)).sort((a, b) => a.enh - b.enh).slice(0, 2) : []; }
+    function mergeable(uid) { const it = findItem(uid); return it && it.rar < 3 && !ITEMS[it.id].unique ? S.items.filter(x => x.id === it.id && x.rar === it.rar && x !== it && !x.lock).sort((a, b) => (placeOf("item", a.uid) ? 1 : 0) - (placeOf("item", b.uid) ? 1 : 0) || a.enh - b.enh).slice(0, 2) : []; }
     function merge(uid) {
       const it = findItem(uid), others = mergeable(uid);
       if (!it || others.length < 2) return { ok: false };
+      takeSlot("item", it, others);
       S.items = S.items.filter(x => !others.includes(x));
       it.rar++;
       it.enh = Math.max(it.enh, ...others.map(o => o.enh));
@@ -713,11 +714,20 @@
       pushFx({ type: "levelup", kind: "item", uid });
       return { ok: true };
     }
+    // 合成吃掉场上的那只时，合成结果接它的位置
+    function takeSlot(kind, main, others) {
+      for (const o of others) {
+        const p = placeOf(kind, o.uid); if (!p) continue;
+        const arr = S.floors[p.fi][kind === "item" ? "items" : "mobs"];
+        arr[p.si] = placeOf(kind, main.uid) ? null : main.uid;
+      }
+    }
     // 小怪：三只同名同星合成，升一星（等级取最高）
-    function mobMergeable(uid) { const m = findMob(uid); return m && m.star < B.mob_star_max ? S.mobs.filter(x => x.id === m.id && x.star === m.star && x !== m && !placeOf("mob", x.uid)).sort((a, b) => a.lv - b.lv).slice(0, 2) : []; }
+    function mobMergeable(uid) { const m = findMob(uid); return m && m.star < B.mob_star_max ? S.mobs.filter(x => x.id === m.id && x.star === m.star && x !== m).sort((a, b) => (placeOf("mob", a.uid) ? 1 : 0) - (placeOf("mob", b.uid) ? 1 : 0) || a.lv - b.lv).slice(0, 2) : []; }
     function mergeMob(uid) {
       const m = findMob(uid), others = mobMergeable(uid);
       if (!m || others.length < 2) return { ok: false };
+      takeSlot("mob", m, others);
       S.mobs = S.mobs.filter(x => !others.includes(x));
       m.star++; m.lv = Math.max(m.lv, ...others.map(o => o.lv));
       if (m.revive <= 0) m.hp = mobMax(m).hp;
@@ -740,9 +750,23 @@
     function mergeAll() {
       let n = 0;
       for (let guard = 0; guard < 200; guard++) {
-        const it = S.items.find(i => mergeable(i.uid).length >= 2 && (placeOf("item", i.uid) || true));
-        const m = S.mobs.find(x => mobMergeable(x.uid).length >= 2);
+        const byPlaced = (kind, arr) => arr.slice().sort((a, b) => (placeOf(kind, b.uid) ? 1 : 0) - (placeOf(kind, a.uid) ? 1 : 0));
+        const it = byPlaced("item", S.items).find(i => mergeable(i.uid).length >= 2);
+        const m = byPlaced("mob", S.mobs).find(x => mobMergeable(x.uid).length >= 2);
         if (it) { merge(it.uid); n++; } else if (m) { mergeMob(m.uid); n++; } else break;
+      }
+      return { ok: n > 0, n };
+    }
+    // 一键升级：场上的小怪（或道具）挑最便宜的升，直到魔力不够
+    function levelAll(kind) {
+      let n = 0;
+      for (let guard = 0; guard < 2000; guard++) {
+        const list = S.floors.flatMap(f => kind === "item" ? f.items : f.mobs).filter(Boolean).map(u => kind === "item" ? findItem(u) : findMob(u)).filter(Boolean);
+        const cost = o => kind === "item" ? enhCost(o) : mobLvCost(o);
+        const best = list.filter(o => cost(o) != null).sort((a, b) => cost(a) - cost(b))[0];
+        if (!best || S.magic < cost(best)) break;
+        if (!(kind === "item" ? enhance(best.uid) : levelMob(best.uid)).ok) break;
+        n++;
       }
       return { ok: n > 0, n };
     }
@@ -837,7 +861,7 @@
       liveMobs, liveBoss, floorClear, mergeable, scrapValue, mobMergeable, mergeMob, bossFood, feedBoss, feedValue, lockItem, mergeAll, scrapAll, mobSkill, boss2,
       enhCost, mobLvCost, rerollCost, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveCost, reviveMul,
       step, drainFx, magicPerSec, setRegion, startRaid, raidReady, openPack, install, uninstall,
-      enhance, levelMob, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill, buyRevive,
+      enhance, levelMob, levelAll, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill, buyRevive,
       exportSave, loadSave, startNew
     };
   }
