@@ -33,9 +33,27 @@ fn forecast_and_receipt_include_the_visitors_own_bounty() {
                 *hits.entry((id, room, row.into())).or_default() += 1;
             }
             if e["exit"].is_number() {
+                let distinct: std::collections::BTreeSet<_> = e["rows"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .collect();
+                let variety = 100 + 10 * distinct.len().saturating_sub(1).min(5) as i64;
+                assert_eq!(e["variety_pct"], variety);
+                let score = e["base"].as_i64().unwrap()
+                    * e["mult"].as_i64().unwrap()
+                    * e["end_x"].as_i64().unwrap()
+                    * variety
+                    / 100;
+                assert_eq!(e["total"], score + e["bounty"].as_i64().unwrap());
                 walks.push(e.clone());
             }
             if e["held"] == true {
+                assert_eq!(
+                    e["bounty"],
+                    i64::from(game.day) * dicheng::content().town.bounty_per_day
+                );
                 raid_bounty += e["bounty"].as_i64().unwrap();
             }
         }
@@ -67,7 +85,12 @@ fn forecast_and_receipt_include_the_visitors_own_bounty() {
         .unwrap();
     let leader = walks.iter().find(|w| w["total"] == best).unwrap();
     assert_eq!(top.total, best);
-    assert_eq!(top.total, top.base * top.mult + top.bounty);
+    assert_eq!(top.end_x, leader["end_x"].as_i64());
+    assert_eq!(top.variety_pct, leader["variety_pct"].as_i64());
+    assert_eq!(
+        top.total,
+        top.base * top.mult * top.end_x.unwrap() * top.variety_pct.unwrap() / 100 + top.bounty
+    );
     let id = leader["exit"].as_u64().unwrap();
     let mut recorded = BTreeMap::new();
     for hit in &top.hits {

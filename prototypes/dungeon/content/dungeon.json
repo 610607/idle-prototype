@@ -707,7 +707,6 @@
    "die": true,
    "haunt": "death",
    "for": 100,
-   "mult_x": 3,
    "base": 1
   },
   {
@@ -755,7 +754,6 @@
    "die": true,
    "haunt": "death",
    "for": 100,
-   "mult_x": 3,
    "base": 1
   },
   {
@@ -787,7 +785,6 @@
    ],
    "apply": "fear",
    "flee": true,
-   "mult_x": 2,
    "base": 1
   },
   {
@@ -868,7 +865,6 @@
    ],
    "apply": "fear",
    "flee": true,
-   "mult_x": 2,
    "base": 1
   },
   {
@@ -888,7 +884,6 @@
    ],
    "apply": "fear",
    "flee": true,
-   "mult_x": 2,
    "base": 1
   },
   {
@@ -907,7 +902,6 @@
    ],
    "apply": "fear",
    "flee": true,
-   "mult_x": 2,
    "base": 1
   },
   {
@@ -1151,9 +1145,13 @@
  "end_x": [
   2,
   3,
-  2
+  1
  ],
- "boss_gift_day": 2,
+ "variety_bonus": [
+  10,
+  50
+ ],
+ "boss_gift_day": 1,
  "grid": {
   "cols": 5,
   "rows": 3,
@@ -1167,7 +1165,7 @@
   ],
   "dig_cost": [
    15,
-   300
+   200
   ]
  },
  "plateau": {
@@ -1218,7 +1216,7 @@
    ],
    "open": "pack_gold",
    "cost": [
-    40,
+    25,
     125
    ],
    "last_rare": true
@@ -1231,7 +1229,7 @@
    ],
    "open": "pack_dark",
    "cost": [
-    40,
+    25,
     125
    ],
    "last_rare": true
@@ -1245,7 +1243,7 @@
    ],
    "open": "pack_fire",
    "cost": [
-    40,
+    25,
     125
    ],
    "last_rare": true
@@ -1259,7 +1257,7 @@
    ],
    "open": "pack_water",
    "cost": [
-    40,
+    25,
     125
    ],
    "last_rare": true
@@ -1331,7 +1329,6 @@
   "bribe_x": 200,
   "bribe_for": 300,
   "grow": 130,
-  "bounty_x": 2,
   "heat_cap": 20,
   "day_len": 225,
   "raid_every": 3,
@@ -1354,7 +1351,8 @@
    2,
    4
   ],
-  "raid_steps": 3
+  "raid_steps": 3,
+  "bounty_per_day": 12
  },
  "goods": [
   {

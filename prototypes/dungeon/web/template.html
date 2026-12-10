@@ -634,7 +634,7 @@ function tmBody(k, id) {
       + `<div>${c.kind === "foe" ? L.kind_text[id] || "" : monText(id, c.kind) || L.card_text[id] || at.filter(t => L.tag_text[t]).map(t => L.tag_text[t]).join("")}</div>` + sec(ui("tm_packs"), ps) }; }
   if (k === "pack") { const p = (V.packs || []).find(x => x.id === id) || { cards: [] }; return { name: L.pack[id] || id, kind: ui("tk_pack"), c: PACK_C[id], h: `<div>${ui("c_pack_s")}</div>` + sec(ui("tm_inpack"), cards(c => p.cards.includes(c.id))) }; }
   if (k === "good") return { name: GN(id), kind: ui("tk_good"), h: `<div>${(L.good_text && L.good_text[id]) || ""}</div>` };
-  if (k === "word") return { name: ui("tw_" + id), kind: ui("tk_word"), h: `<div>${ui("tt_" + id, { day: V.grace_days + 1, lives: V.wave.lives, limit: V.repeat_base_limit })}</div>` };
+  if (k === "word") return { name: ui("tw_" + id), kind: ui("tk_word"), h: `<div>${ui("tt_" + id, { day: V.grace_days + 1, lives: V.wave.lives, limit: V.repeat_base_limit, per: V.variety_bonus[0], cap: V.variety_bonus[1] })}</div>` };
   const grp = g => (L.group && L.group[g]) || "";
   if (k === "fear") return { name: fearN(id), kind: grp("like"), c: "#9a2f24", h: `<div>${fmt(L.fear_text || "", { attr: TG(id) })}</div>` + sec(ui("tm_tags"), chip(id)) };
   if (k === "love") return { name: loveN(id), kind: grp("like"), c: "#2f7a3a", h: `<div>${fmt(L.love_text || "", { attr: TG(id) })}</div>` + sec(ui("tm_tags"), chip(id)) };
@@ -2468,7 +2468,7 @@ function pane() {
   document.querySelectorAll("#tabs button, #hud .navb").forEach(b => { b.classList.toggle("on", b.dataset.t === tab && b.closest("#tabs")); b.textContent = ui("tab_" + b.dataset.t); }); $("subx").textContent = ui("back");
   if (tab === "codex") {
     const seen = V.codex.filter(r => r.seen).length;
-    let h = `<div class="item"><span class="k">${ui("codex_count", { a: seen, b: V.codex.length })}</span><div class="sub">${ui("help_bar")}</div><div class="sub">${ui("depth_hint", { limit: V.repeat_base_limit })}</div><div class="sub">${ui("codex_hint")}</div></div>`;
+    let h = `<div class="item"><span class="k">${ui("codex_count", { a: seen, b: V.codex.length })}</span><div class="sub">${ui("help_bar", { fled: V.end_x[0], dead: V.end_x[1] })}</div><div class="sub">${ui("depth_hint", { limit: V.repeat_base_limit, per: V.variety_bonus[0], cap: V.variety_bonus[1] })}</div><div class="sub">${ui("codex_hint")}</div></div>`;
     const order = V.log.filter(l => l.key === "rule").map(l => l.args.rule);
     const codex = V.codex.slice().sort((a, b) => (b.seen - a.seen) || (order.indexOf(a.id) - order.indexOf(b.id)));
     h += codex.map(r => r.seen ? `<div class="item">${rchip(r.id)} ${ruleText(r.id, r)}</div>` : `<div class="item off">${r.attrs.map(t => chip(t, "sm")).join("")} ${ui("unknown")}</div>`).join("");

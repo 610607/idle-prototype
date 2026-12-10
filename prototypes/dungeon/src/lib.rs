@@ -76,7 +76,7 @@ struct RawTown {
     bribe_x: i64,
     bribe_for: u64,
     grow: i64,
-    bounty_x: i64,
+    bounty_per_day: i64,
 }
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(rename_all = "snake_case")]
@@ -314,6 +314,8 @@ struct Raw {
     /// 结局倍率（改版甲）：(吓跑, 倒下, 拦下讨伐队员再乘)。
     #[serde(default)]
     end_x: (i64, i64, i64),
+    /// (每多一种反应的加成百分比, 单趟加成上限百分比)。
+    variety_bonus: (i64, i64),
     /// 第几天夜里保底送一次首领三选一（0 = 不送）。
     #[serde(default)]
     boss_gift_day: u32,
@@ -545,7 +547,7 @@ pub struct Town {
     pub bribe_x: i64,
     pub bribe_for: u64,
     pub grow: i64,
-    pub bounty_x: i64,
+    pub bounty_per_day: i64,
 }
 pub struct Tier {
     pub need: Option<String>,
@@ -586,6 +588,7 @@ pub struct Content {
     pub repeat_base_limit: u32,
     pub grave_at: i64,
     pub end_x: (i64, i64, i64),
+    pub variety_bonus: (i64, i64),
     pub boss_gift_day: u32,
     pub adj_every: u64,
     pub pack_cost: (i64, i64),
@@ -1111,6 +1114,7 @@ fn load(src: &str) -> Content {
         } else {
             (1, 1, 1)
         },
+        variety_bonus: raw.variety_bonus,
         boss_gift_day: raw.boss_gift_day,
         adj_every: raw.adj_every,
         pack_cost: raw.pack_cost,
@@ -1256,7 +1260,7 @@ fn load(src: &str) -> Content {
                 bribe_x: t.bribe_x,
                 bribe_for: t.bribe_for,
                 grow: t.grow,
-                bounty_x: t.bounty_x,
+                bounty_per_day: t.bounty_per_day,
             }
         },
         meta: raw.meta.clone(),
@@ -1560,6 +1564,10 @@ pub struct VisitReceipt {
     pub raid: bool,
     pub base: i64,
     pub mult: i64,
+    #[serde(default)]
+    pub end_x: Option<i64>,
+    #[serde(default)]
+    pub variety_pct: Option<i64>,
     pub total: i64,
     pub bounty: i64,
     pub hits: Vec<ReactionCount>,
@@ -2477,7 +2485,7 @@ impl Game {
         self.advs[i].st.iter().find(|s| s.0 == t).map_or(0, |s| s.1)
     }
 
-    /// 施加状态：已有就叠一层（到上限为止），倍率加上层数。
+    /// 施加状态：成功叠一层加一点倍率，叠到上限后不再加。
     fn apply(&mut self, i: usize, t: u8, cap: i64) {
         let c = content();
         let flee = c.flee_rooms
@@ -2488,7 +2496,7 @@ impl Game {
         if let Some(s) = a.st.iter_mut().find(|s| s.0 == t) {
             if s.1 < cap {
                 s.1 += 1;
-                a.mult += s.1;
+                a.mult += 1;
             }
         } else if t == c.t_flee {
             // 吓坏：顺着来路退几间房，退到门外就离开。
@@ -3040,20 +3048,6 @@ impl Game {
         }
     }
 
-    /// 这一趟起过几种不同的反应（算上正要起的这一种）。
-    pub fn variety(&self, i: usize, row: usize) -> usize {
-        let f = &self.advs[i].fired;
-        let mut n = f
-            .iter()
-            .enumerate()
-            .filter(|(k, x)| !f[..*k].contains(x))
-            .count();
-        if !f.contains(&row) {
-            n += 1;
-        }
-        n.max(1)
-    }
-
     /// 这一趟走过几间不同的房。
     pub fn distinct(&self, i: usize) -> usize {
         let v = &self.advs[i].visited;
@@ -3196,11 +3190,11 @@ impl Game {
             self.advs[tgt].mult *= row.mult_x;
             self.advs[tgt].doubled = true;
         }
-        // 底数：乘卡的等级，再乘这一趟起过几种不同的反应（改版甲：奖励链的花样，不奖励路长）。
+        // 逐行只记卡牌等级对应的底数，花样加成整趟只算一次。
         let base_gain = if self.advs[tgt].limit_repeat_base && count > c.repeat_base_limit {
             0
         } else {
-            row.base * lv * self.variety(tgt, r) as i64
+            row.base * lv
         };
         self.advs[tgt].base += base_gain;
         if let Some(t) = row.consume {
@@ -3227,9 +3221,8 @@ impl Game {
             }
         }
         if row.drop {
-            // 失手：掉回一件财宝，倍率加上负重层数。
-            let n = self.layers(i, c.t_laden);
-            self.advs[i].mult += n * lv;
+            // 失手只掉一件，每次加一点倍率。
+            self.advs[i].mult += 1;
             self.rooms[room].stock += 1;
             let lt = c.t_laden;
             let a = &mut self.advs[i];
@@ -3836,7 +3829,7 @@ impl Game {
             }
         }
         let a = &self.advs[i];
-        // 结局倍率（改版甲）：活着出门 ×1，吓跑 ×2，倒下 ×3；拦下讨伐队员再 ×2。
+        // 结局倍率只在离场计入，同一次吓跑或倒下不在反应行内另计。
         let fled = !dead && a.back && !a.home;
         let mut end_x = if dead {
             c.end_x.1
@@ -3848,7 +3841,16 @@ impl Game {
         if a.raid && (dead || fled) {
             end_x *= c.end_x.2;
         }
-        let mut total = a.base * a.mult * end_x;
+        // 同一种反应即使从不同房触发，整趟的花样加成也只算一种。
+        let kinds = a
+            .fired
+            .iter()
+            .copied()
+            .collect::<std::collections::BTreeSet<_>>()
+            .len();
+        let (per_kind, cap) = c.variety_bonus;
+        let variety_pct = 100 + (kinds.saturating_sub(1) as i64 * per_kind).min(cap);
+        let mut total = a.base * a.mult * end_x * variety_pct / 100;
         let kind = &c.kinds[a.kind];
         let mut bounty = 0;
         let mut drop = None;
@@ -3881,6 +3883,8 @@ impl Game {
                     raid: a.raid,
                     base: a.base,
                     mult: a.mult,
+                    end_x: Some(end_x),
+                    variety_pct: Some(variety_pct),
                     total,
                     bounty,
                     hits: a
@@ -3928,8 +3932,8 @@ impl Game {
         let (kid, id, base, mult) = (kind.id.clone(), a.id, a.base, a.mult);
         let raid = a.raid;
         let name = json!([a.name.0, a.name.1, a.name.2]);
-        let ev = json!({"kind": kid, "id": id, "base": base, "mult": mult, "total": total, "bounty": bounty, "rows": rows, "dead": dead, "drop": drop, "raid": raid, "name": name});
-        self.fx.push(json!({"exit": id, "end": end, "room": a.room, "position": a.route[a.pos], "record": record, "total": total, "kind": kid, "rows": rows, "base": base, "mult": mult, "end_x": end_x, "dead": dead, "bounty": bounty, "drop": drop, "raid": raid, "name": name}));
+        let ev = json!({"kind": kid, "id": id, "base": base, "mult": mult, "end_x": end_x, "variety_pct": variety_pct, "total": total, "bounty": bounty, "rows": rows, "dead": dead, "drop": drop, "raid": raid, "name": name});
+        self.fx.push(json!({"exit": id, "end": end, "room": a.room, "position": a.route[a.pos], "record": record, "total": total, "kind": kid, "rows": rows, "base": base, "mult": mult, "end_x": end_x, "variety_pct": variety_pct, "dead": dead, "bounty": bounty, "drop": drop, "raid": raid, "name": name}));
         self.note("walk", ev);
         if let Some(d) = drop {
             self.gain(Card { id: d, lv: 1 });
@@ -4311,6 +4315,13 @@ impl Game {
             let (x, y) = self.advs[i].route[self.advs[i].pos];
             let r = self.room_at(x, y);
             if r != self.advs[i].room {
+                let a = &mut self.advs[i];
+                // 首次受惊退房后还会折返，原陷阱届时应再次生效。
+                if a.raid && a.back && !a.home && !a.shaken {
+                    if let Some(left) = a.room {
+                        a.settled.retain(|&room| room != left);
+                    }
+                }
                 self.advs[i].room = r;
                 if let Some(r) = r {
                     self.advs[i].steps += 1;
@@ -4652,7 +4663,7 @@ impl Game {
                 self.fx.push(result);
             } else {
                 self.held += 1;
-                let bounty = raid.earned * (t.bounty_x - 1);
+                let bounty = i64::from(self.day) * t.bounty_per_day;
                 self.magic += bounty;
                 self.earned += bounty;
                 if let Some(receipt) = self.day_receipt.as_mut() {
@@ -4871,9 +4882,19 @@ impl Game {
         )
     }
 
+    // 第一夜即可试用初始流派包和第二档的入门卡；下一档卡仍按天开放。
+    fn starter_theme(&self, p: usize) -> bool {
+        let c = content();
+        let pack = &c.packs[p];
+        pack.attrs != 0
+            && c.meta.start_packs.contains(&pack.id)
+            && (self.day > 1 || self.day == 1 && self.phase == Phase::Night)
+    }
+
     pub fn pack_open(&self, p: usize) -> bool {
         self.pack_owned(p)
-            && (self.pack_bought(p)
+            && (self.starter_theme(p)
+                || self.pack_bought(p)
                 || content().packs[p]
                     .open
                     .as_deref()
@@ -4938,6 +4959,8 @@ impl Game {
         let mut v = Vec::new();
         let all = if self.pack_bought(p) {
             c.tiers.len()
+        } else if self.starter_theme(p) {
+            (self.tier + 1).max(2).min(c.tiers.len())
         } else {
             self.tier + 1
         };
@@ -5873,7 +5896,7 @@ fn render_view(g: &Game, since_beat: Option<u64>) -> Value {
         .filter(|r| matches!(r.at, At::Enter | At::Meet | At::Adj | At::Pass))
         .filter(|r| r.attrs & !open == 0 && (r.attrs != 0 || g.seen.contains(&r.id)))
         .filter(|r| r.at != At::Pass || c.passes.iter().any(|p| g.open(&p.id) && c.closure(p.tags) & r.room == r.room))
-        .map(|r| json!({"id": r.id, "seen": g.seen.contains(&r.id), "attrs": tl(r.attrs), "dur": r.dur, "x": r.mult_x}))
+        .map(|r| json!({"id": r.id, "seen": g.seen.contains(&r.id), "attrs": tl(r.attrs), "dur": r.dur, "x": if r.die {c.end_x.1} else if r.flee {c.end_x.0} else {r.mult_x}}))
         .collect();
     let card = |x: &Card| {
         let kind = match c.card(&x.id) {
@@ -5926,6 +5949,7 @@ fn render_view(g: &Game, since_beat: Option<u64>) -> Value {
         "adj": (0..g.rooms.len()).flat_map(|a| c.near(a).into_iter().filter(move |&b| b > a).map(move |b| (a, b))).filter(|&(a, b)| g.usable(a) && g.usable(b)).collect::<Vec<_>>(),
         "packs": (0..c.packs.len()).map(|p| json!({"id": c.packs[p].id, "price": g.pack_price(p), "rank": g.rank.get(p).copied().unwrap_or(0), "rank_cost": g.rank_cost(p), "open": g.pack_open(p), "attrs": tl(c.packs[p].attrs), "cards": g.card_pool(p).iter().map(|x| x.0.clone()).collect::<Vec<_>>()})).collect::<Vec<_>>(),
         "catalog": catalog,
+        "variety_bonus": c.variety_bonus, "bounty_per_day": c.town.bounty_per_day,
         "repeat_base_limit": c.repeat_base_limit, "grave_at": c.grave_at, "end_x": [c.end_x.0, c.end_x.1, c.end_x.2], "grace_days": c.town.grace_days, "boss_cap": g.boss_cap(), "boss_used": g.boss_used(None), "boss_due": g.boss_due, "boss_pool": g.boss_pool().iter().map(|&d| c.bosses[d].id.clone()).collect::<Vec<_>>(),
         "flat": g.flat_count(), "flat_need": c.flat, "need_seen": next.as_ref().is_none_or(|n| g.seen.contains(n)),
         "beats": g.beats, "magic": g.magic, "earned": g.earned, "best": g.best, "walks": g.walks,
@@ -6402,6 +6426,78 @@ mod monster_tests {
             2,
             "{f:?}"
         );
+    }
+
+    #[test]
+    fn first_night_has_a_boss_choice_and_affordable_starter_themes() {
+        let c = content();
+        let mut g = Game::new(17);
+        let themes: Vec<_> = ["fire", "water"]
+            .iter()
+            .map(|id| c.packs.iter().position(|p| p.id == *id).unwrap())
+            .collect();
+        assert!(themes.iter().all(|&p| !g.pack_open(p)));
+        g.dawn().unwrap();
+        assert!(themes.iter().all(|&p| !g.pack_open(p)));
+        while g.phase != Phase::Night {
+            g.beat();
+        }
+        assert_eq!(g.day, 1);
+        assert_eq!(g.offer.len(), 3);
+        assert!(g
+            .offer
+            .iter()
+            .all(|x| matches!(c.card(&x.id), CardKind::Boss(_))));
+        g.pick(0).unwrap();
+        for p in themes {
+            let mut trial = g.clone();
+            assert_eq!(trial.pack_price(p), 25);
+            assert!(trial.pack_open(p));
+            trial.buy_pack(p).unwrap();
+            assert!(!trial.offer.is_empty());
+        }
+    }
+
+    #[test]
+    fn raid_retreat_rearms_the_room_that_caused_the_first_scare() {
+        let (mut g, entrance) = setup(&[]);
+        let trap = entrance + 1;
+        g.dig(trap).unwrap();
+        g.rooms[trap].furn = vec![(furn("spikes"), 1)];
+        g.phase = Phase::Dusk;
+        g.day = 1;
+        g.spawn(kind("novice"), true);
+        let a = g.advs.last_mut().unwrap();
+        let id = a.id;
+        let (x, y) = Game::center(entrance);
+        a.route = (x..=Game::center(trap).0).map(|x| (x, y)).collect();
+        a.pos = a.route.len() - 1;
+        a.room = Some(trap);
+        a.visited = vec![entrance, trap];
+        a.settled = vec![entrance, trap];
+        a.back = true;
+        a.ready = 0;
+        a.traits = 0;
+        a.st = vec![(content().t_flee, 1)];
+        let mut reentered = false;
+        for _ in 0..12 {
+            g.fx.clear();
+            g.beat();
+            if g.fx
+                .iter()
+                .any(|f| f["recipient"] == id && f["room"] == trap && f.get("row").is_some())
+            {
+                reentered = true;
+                break;
+            }
+        }
+        assert!(
+            reentered,
+            "the returning raider must trigger the spikes again"
+        );
+        let a = g.advs.iter().find(|a| a.id == id).unwrap();
+        assert!(a.shaken);
+        assert!(a.settled.contains(&entrance) && a.settled.contains(&trap));
     }
 
     #[test]

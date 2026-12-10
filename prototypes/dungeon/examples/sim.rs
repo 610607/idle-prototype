@@ -65,6 +65,23 @@ fn smart_room(g: &Game, h: usize) -> Option<(usize, i64)> {
     best
 }
 
+// 只在 CURVE 请求时测量当晚的购买力；在副本上按最低报价连续买包。
+fn affordable_packs(game: &Game) -> u32 {
+    let mut g = game.clone();
+    let start = g.packs;
+    loop {
+        if !g.offer.is_empty() {
+            g.pick(0).unwrap();
+        }
+        let cheapest = (0..content().packs.len())
+            .filter(|&p| g.pack_open(p) && !g.card_pool(p).is_empty())
+            .min_by_key(|&p| g.pack_price(p));
+        if cheapest.is_none_or(|p| g.buy_pack(p).is_err()) {
+            return g.packs - start;
+        }
+    }
+}
+
 fn main() {
     let mins: u64 = std::env::args()
         .nth(1)
@@ -86,6 +103,7 @@ fn main() {
         }
         g.meta.cards = c.meta.cards.iter().map(|card| card.id.clone()).collect();
     }
+    let curve = std::env::var_os("CURVE").is_some();
     let beats_per_min = 150;
     let mut seen_cards: Vec<String> = Vec::new();
     let mut chains: BTreeMap<String, (u32, i64)> = BTreeMap::new();
@@ -242,6 +260,16 @@ fn main() {
             }
         }
         g.beat();
+        // 此刻已真实入夜，包括触发退休的末日。数值观测不影响机器人或随机流。
+        if curve && g.phase == dicheng::Phase::Night {
+            let row = serde_json::json!({
+                "day": g.day, "earned": g.rates.last(), "held": g.held, "waves": g.wave_no,
+                "packs": g.packs, "affordable": (g.day == 4).then(|| affordable_packs(&g)),
+                "raid_bounty": g.day_receipt.as_ref().map(|r| r.raid_bounty),
+                "retired": g.over.is_some()
+            });
+            println!("CURVE {row}");
+        }
         for f in &g.fx {
             if f.get("exit").is_some() && f["raid"] == true {
                 *raid_ends
