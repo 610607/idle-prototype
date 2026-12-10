@@ -6,189 +6,313 @@
 <title>深渊城主 · 多层增量原型</title>
 <style>
 :root {
-  --bg:#15110e; --panel:#201a16; --panel2:#2b231d; --line:#574839; --ink:#f0e6d6; --dim:#a99b88;
-  --gold:#e8bc5c; --red:#d95343; --fear:#9b7be6; --green:#62bd76; --blue:#62a8e8;
+  --bg:#161311; --deep:#120f0d; --panel:#201a16; --panel2:#2b231d; --line:#574839;
+  --ink:#f0e6d6; --dim:#a99b88; --gold:#e0b02a; --red:#c84838; --fear:#9b7be6; --green:#5eb872;
   __SKINS__
 }
 * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
 html,body { height:100%; overflow:hidden; background:var(--bg); color:var(--ink); font-family:"Noto Sans CJK SC","Noto Sans SC",system-ui,sans-serif; user-select:none; -webkit-user-select:none; }
-button { font:inherit; color:var(--ink); background:var(--panel2); border:1px solid var(--line); padding:5px 10px; cursor:pointer; border-radius:3px; transition:filter .12s, transform .08s, border-color .15s; }
+button { font:inherit; color:var(--ink); background:var(--panel2); border:1px solid var(--line); padding:4px 9px; cursor:pointer; box-shadow:2px 2px 0 #000; transition:filter .1s, border-color .14s; }
 button:hover:not(:disabled) { filter:brightness(1.12); border-color:var(--gold); }
-button:active:not(:disabled) { transform:translateY(1px); }
-button:disabled { opacity:.45; cursor:default; }
+button:active:not(:disabled) { transform:translate(1px,1px); box-shadow:1px 1px 0 #000; }
+button:disabled { opacity:.42; cursor:default; box-shadow:none; }
 button.gold { background:#453218; border-color:var(--gold); color:#fff1c8; font-weight:700; }
 button.crimson { background:#59201a; border-color:#e86a58; color:#ffece8; font-weight:700; }
 button.emerald { background:#1d4229; border-color:var(--green); color:#dcffe4; font-weight:700; }
-button.glow { box-shadow:0 0 0 1px var(--gold), 0 0 12px #e8bc5c66; animation:btnglow 1.5s ease-in-out infinite; }
-@keyframes btnglow { 50% { box-shadow:0 0 0 2px #ffe194, 0 0 18px #e8bc5caa; } }
+.coach-hl { outline:2px solid #ffd36a !important; outline-offset:2px; animation:chl 1.1s ease-in-out infinite; }
+@keyframes chl { 50% { outline-color:#ffd36a33; } }
 
-#app { height:100%; display:flex; flex-direction:column; min-height:0; }
+/* === PC 两栏布局（对齐 prototypes/dungeon）：左舞台，右工作栏 === */
+#app { height:100%; display:grid; grid-template-columns:minmax(0,1.55fr) minmax(380px,1fr); grid-template-rows:minmax(0,1fr); min-height:0; }
+#stage { grid-column:1; display:flex; flex-direction:column; min-height:0; min-width:0; border-right:2px solid var(--line); position:relative; }
+#work { grid-column:2; display:flex; flex-direction:column; min-height:0; min-width:0; background:var(--panel); position:relative; }
 
-/* Top HUD */
-#hud { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:6px 10px; background:#1b1612; border-bottom:2px solid var(--line); z-index:10; }
-.pill { display:inline-flex; align-items:center; gap:6px; padding:3px 10px; background:#251e18; border:1px solid var(--line); border-radius:3px; font-size:13px; white-space:nowrap; }
-.pill.res { border:4px solid transparent; border-image:var(--skin-stone) 7 fill / 5px stretch; image-rendering:pixelated; padding:2px 8px; }
+/* 顶栏 HUD（胶囊风 + 九宫格魔力石匣） */
+#hud { flex:none; display:flex; align-items:center; gap:5px; flex-wrap:wrap; padding:5px 8px; background:var(--deep); border-bottom:2px solid var(--line); z-index:8; }
+.pill { display:inline-flex; align-items:center; gap:5px; min-height:28px; padding:0 8px; background:#231d17; border:1px solid var(--line); box-shadow:2px 2px 0 #000; font-size:12.5px; white-space:nowrap; }
+.pill.navb { cursor:pointer; font-weight:700; }
+.pill.res { border:5px solid transparent; border-image:var(--skin-stone) 7 fill / 6px stretch; image-rendering:pixelated; padding:0 6px; box-shadow:none; }
 .pill.res::before { content:""; width:17px; height:17px; background:var(--skin-magic) center / contain no-repeat; flex:none; }
 .pill.res.pulse { animation:respulse .24s ease-out; }
 @keyframes respulse { 45% { transform:scale(1.08); filter:brightness(1.28); } }
-#magic-num { font-size:17px; font-weight:800; color:#ffe299; font-variant-numeric:tabular-nums; }
+#magic-num { font-size:16px; font-weight:900; color:#ffe299; font-variant-numeric:tabular-nums; }
 #mps-num { font-size:11px; color:var(--dim); font-variant-numeric:tabular-nums; }
-#infamy-pill { color:#d8b8ff; border-color:#69508c; }
-#raid-btn { display:inline-flex; align-items:center; gap:6px; padding:5px 11px; font-size:13px; }
-#raid-btn .est { font-size:11px; padding:1px 6px; border-radius:2px; background:#0006; }
-#raid-btn .est.ok { color:#8ef0a4; }
-#raid-btn .est.no { color:#ffc478; }
-#raid-btn.live { background:#7a2118; border-color:#ff7b66; animation:btnglow 1s infinite; }
-.hud-right { margin-left:auto; display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
-.spd-group { display:inline-flex; gap:2px; }
-.spd-group button { padding:4px 7px; font-size:12px; }
-.spd-group button.on { background:#59271e; border-color:#e86a58; color:#fff; font-weight:700; }
+#meta-pill { color:#d8c4f2; font-size:12px; }
+#hud .spacer { flex:1; }
+.seg { display:inline-flex; }
+.seg button { min-height:26px; padding:0 7px; font-size:12px; box-shadow:none; border-right:0; }
+.seg button:last-child { border-right:1px solid var(--line); }
+.seg button.on { background:var(--red); border-color:#e86a58; color:#fff; font-weight:800; }
+#pz.on { background:var(--red); color:#fff; border-color:#e86a58; }
 
-/* Stage */
-#stage { flex:1 1 auto; min-height:0; position:relative; overflow-y:auto; overflow-x:hidden; background:#120f0d; }
-#cv-wrap { position:relative; width:100%; min-height:100%; display:flex; justify-content:center; }
-#cv { display:block; width:100%; max-width:1080px; touch-action:pan-y; cursor:pointer; }
+/* 讨伐预告细条 */
+#wavebar { flex:none; display:flex; align-items:center; gap:8px; padding:4px 10px; background:#1b1512; border-bottom:1px solid #3c3228; font-size:12.5px; cursor:pointer; }
+#wavebar:hover { background:#251d17; }
+#wavebar .wtxt { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#wavebar .est { font-size:11.5px; padding:1px 7px; font-weight:700; border:1px solid var(--line); background:#14100d; }
+#wavebar .est.ok { color:#8ef0a4; border-color:#3d7a47; }
+#wavebar .est.no { color:#ffc478; border-color:#7a5628; }
+#wavebar.live { background:#3b1613; border-bottom-color:#c84838; }
 
-/* Floating banners & toast */
-#coach { position:sticky; top:6px; z-index:8; margin:6px auto 0; max-width:680px; width:calc(100% - 16px); display:flex; align-items:center; gap:8px; padding:6px 10px; background:#1c1611ee; border:1px solid var(--gold); box-shadow:0 4px 14px #000a; font-size:12.5px; color:#ffefc4; border-radius:3px; }
-#coach:empty, #coach.off { display:none; }
-#coach .txt { flex:1; }
-#coach button { padding:2px 7px; font-size:11px; }
-#toast { position:fixed; left:50%; top:58px; transform:translateX(-50%); z-index:40; padding:7px 14px; background:#191410f5; border:2px solid var(--gold); color:#fff2cc; font-size:13px; font-weight:700; box-shadow:0 6px 20px #000c; border-radius:3px; pointer-events:none; opacity:0; transition:opacity .2s; max-width:92vw; text-align:center; }
+/* 地图区 #board */
+#mid { flex:1 1 auto; min-height:0; display:flex; position:relative; }
+#board { flex:1 1 auto; min-height:0; position:relative; overflow:hidden; background:#18141a; }
+#cv { position:absolute; left:0; top:0; width:100%; height:100%; touch-action:none; cursor:grab; }
+body.panning #cv { cursor:grabbing; }
+
+/* 左上切层下拉菜单（对齐 prototypes/dungeon） */
+#map-layers { position:absolute; left:8px; top:8px; z-index:6; }
+#layer-btn { min-width:128px; min-height:34px; padding:3px 10px; display:flex; align-items:center; justify-content:space-between; gap:10px; border:1px solid #807053; background:#191713f5; box-shadow:2px 2px 0 #0b0a09; color:#f1dfb8; font-size:13px; font-weight:800; }
+#layer-btn::after { content:"▾"; color:#e6bb68; transition:transform .15s; }
+#layer-btn[aria-expanded="true"]::after { transform:rotate(180deg); }
+#layer-menu { position:absolute; left:0; top:calc(100% + 3px); min-width:100%; display:flex; flex-direction:column; padding:2px; border:1px solid #807053; background:#191713fa; box-shadow:3px 3px 0 #0b0a09; }
+#layer-menu[hidden] { display:none; }
+#layer-menu button { min-height:30px; padding:3px 10px; border:0; box-shadow:none; background:transparent; color:#dbcfb6; font-size:12.5px; font-weight:700; text-align:left; white-space:nowrap; }
+#layer-menu button:hover { background:#2f281f; }
+#layer-menu button[aria-selected="true"] { background:#e6bb68; color:#281d11; }
+#layer-menu button[aria-selected="true"]::before { content:"● "; }
+#layer-menu button[aria-selected="false"]::before { content:"○ "; color:#807053; }
+
+/* 右上缩放按钮 */
+#zk { position:absolute; right:8px; top:8px; z-index:6; display:flex; flex-direction:column; gap:4px; }
+#zk button { min-height:28px; min-width:30px; padding:0 6px; font-size:13px; background:var(--panel); }
+
+/* 地图内浮动 Toast、暂停徽章与引导 #coach */
+#toast { position:absolute; left:50%; top:48px; transform:translateX(-50%); z-index:12; padding:6px 14px; background:#18130ff5; border:2px solid var(--gold); color:#fff2cc; font-size:12.5px; font-weight:700; box-shadow:3px 3px 0 #000; pointer-events:none; opacity:0; transition:opacity .18s; max-width:min(380px, calc(100% - 20px)); text-align:center; }
 #toast.on { opacity:1; }
+#pbadge { position:absolute; right:52px; top:10px; z-index:7; background:var(--red); color:#fff; font-weight:900; padding:3px 10px; font-size:12px; display:none; box-shadow:2px 2px 0 #000; }
+#pbadge.on { display:block; }
+#coach { background:#1d1712f5; border:2px solid #ffd36a; box-shadow:4px 4px 0 #000; padding:7px 10px; font-size:12.5px; color:#ffefc4; display:none; }
+#coach.on { display:block; }
+#coach .ch { display:flex; align-items:center; justify-content:space-between; gap:8px; color:var(--gold); font-size:11.5px; font-weight:700; }
+#coach .ch button { padding:1px 6px; font-size:11px; box-shadow:none; }
+#coach .cx { margin-top:3px; line-height:1.45; font-weight:700; }
+#stage #board > #coach { position:absolute; left:8px; bottom:8px; z-index:7; max-width:min(420px, calc(100% - 16px)); }
 
-/* Floor Quick Bar */
-#fbar { flex:none; display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:6px 10px; background:#1f1914; border-top:1px solid var(--line); font-size:12.5px; }
-#fbar .fname { font-weight:800; color:var(--gold); }
-#fbar .fdesc { color:var(--dim); font-size:12px; }
-#fbar .fslots { display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
-.slot-chip { display:inline-flex; align-items:center; gap:5px; padding:3px 7px; background:#2c231c; border:1px solid var(--line); border-radius:3px; font-size:12px; }
-.slot-chip.empty { border-style:dashed; color:var(--dim); }
-.slot-chip.empty.ready { border-color:var(--gold); color:#ffe49c; cursor:pointer; background:#3a2c18; }
-.slot-chip button { padding:1px 6px; font-size:11px; }
-#fbar .facts { margin-left:auto; display:flex; gap:6px; flex-wrap:wrap; }
+/* 贴着指针弹出的层详情浮层 #sheet.near（对齐 d329080） */
+#sheet { display:none; position:fixed; z-index:55; width:min(320px, calc(100vw - 14px)); max-height:min(58vh, 420px); overflow:auto; background:#1e1814f8; border:2px solid #967c52; box-shadow:5px 5px 0 #000; padding:9px 11px; font-size:12.5px; }
+#sheet.on { display:block; }
+#sheet .sh-h { display:flex; align-items:center; gap:6px; margin-bottom:6px; padding-bottom:5px; border-bottom:1px solid #3f342a; }
+#sheet .sh-h b { font-size:14.5px; color:#ffe4a3; flex:1; }
+#sheet .sh-h button { padding:1px 7px; font-size:13px; box-shadow:none; }
+#sheet .sh-row { display:flex; align-items:center; gap:6px; padding:5px 6px; background:#282019; border:1px solid #44382c; margin-top:5px; flex-wrap:wrap; }
+#sheet .sh-row .info { flex:1; min-width:130px; }
+#sheet .sh-row .sub { font-size:11.5px; color:var(--dim); margin-top:1px; }
+body.dragging-card :is(#sheet) { visibility:hidden; pointer-events:none; }
 
-/* Bottom Hand Dock */
-#dock { flex:none; display:flex; align-items:stretch; gap:8px; padding:8px 10px; background:#191410; border-top:2px solid var(--line); z-index:10; }
-#energy-box { flex:none; width:112px; display:flex; flex-direction:column; justify-content:center; gap:5px; padding:6px 8px; background:#231c16; border:1px solid var(--line); border-radius:3px; }
-.orbs { display:flex; gap:5px; align-items:center; flex-wrap:wrap; }
-.orb { width:16px; height:16px; border-radius:50%; border:2px solid #486485; background:#151d29; position:relative; overflow:hidden; }
-.orb.full { border-color:#8fd3ff; background:radial-gradient(circle at 35% 30%, #d8f4ff, #4299e1 65%, #1d4e89); box-shadow:0 0 8px #63b3edaa; }
+/* === 右侧工作栏 #work（手机变三档底抽屉） === */
+#grab { display:none; }
+.work-tabs { flex:none; display:flex; background:var(--deep); border-bottom:2px solid var(--line); }
+.work-tabs .tab { flex:1; min-height:36px; border:0; border-bottom:3px solid transparent; box-shadow:none; background:transparent; color:var(--dim); font-size:13px; font-weight:800; }
+.work-tabs .tab.on { color:#ffe299; border-bottom-color:var(--gold); background:#201a16; }
+#wbody { flex:1 1 auto; min-height:0; overflow-y:auto; padding:8px 10px; }
+.wtab { display:none; }
+.wtab.on { display:block; }
+
+.sec { margin-bottom:12px; }
+.sec-h { display:flex; align-items:center; gap:6px; font-size:12.5px; font-weight:800; color:var(--gold); margin-bottom:6px; }
+.sec-h::before { content:"◆"; font-size:10px; }
+.sec-h .dim { color:var(--dim); font-weight:400; font-size:11.5px; margin-left:auto; }
+
+/* 魔能条 + 卡包行 */
+.energy-row { display:flex; align-items:center; gap:8px; padding:6px 8px; background:#1a1511; border:1px solid #44382c; margin-bottom:8px; }
+.orbs { display:flex; gap:5px; align-items:center; }
+.orb { width:16px; height:16px; border-radius:50%; border:2px solid #486485; background:#141b26; position:relative; overflow:hidden; }
+.orb.full { border-color:#98dcff; background:radial-gradient(circle at 35% 30%, #e4f8ff, #4299e1 65%, #1d4e89); box-shadow:0 0 8px #63b3edaa; }
 .orb .fill { position:absolute; left:0; right:0; bottom:0; background:#3c7ab8; }
-.deck-meta { font-size:11px; color:var(--dim); line-height:1.35; }
-#hand { flex:1 1 auto; min-width:0; display:flex; gap:8px; overflow-x:auto; padding:2px 2px 4px; align-items:stretch; }
-.card { flex:0 0 156px; display:flex; flex-direction:column; gap:4px; padding:6px 8px; background:#27201a; border:2px solid var(--line); border-radius:4px; cursor:pointer; position:relative; transition:transform .12s, border-color .15s, box-shadow .15s; }
+.energy-meta { font-size:11.5px; color:var(--dim); flex:1; }
+
+#packs { display:flex; gap:8px; flex-wrap:wrap; }
+.pk { display:flex; align-items:center; gap:8px; padding:6px 10px; background:#272019; border:2px solid #6c5942; box-shadow:3px 3px 0 #000; text-align:left; min-width:130px; }
+.pk .pkn { font-weight:800; font-size:13px; color:#fff0cf; }
+.pk .pkp { font-size:11.5px; color:var(--gold); font-weight:700; margin-top:2px; }
+
+/* 像素风卡牌（对齐 prototypes/dungeon） */
+#hand { display:grid; grid-template-columns:repeat(auto-fill, minmax(112px, 1fr)); gap:8px; padding:4px 2px 6px; }
+.card { display:flex; flex-direction:column; background:#27201a; border:2px solid #635342; box-shadow:3px 3px 0 #000; cursor:pointer; position:relative; touch-action:none; transition:transform .12s, border-color .14s, box-shadow .14s; }
 .card:hover { transform:translateY(-3px); border-color:var(--gold); }
-.card.sel { transform:translateY(-6px); border-color:#ffe08a; box-shadow:0 0 0 2px #ffe08a66, 0 8px 18px #000a; background:#33281d; }
-.card.no-energy { opacity:.65; }
-.card .ch { display:flex; align-items:center; gap:5px; }
-.card .cname { font-weight:800; font-size:13px; color:#fff2d6; }
-.card .clv { margin-left:auto; font-size:11px; padding:1px 5px; background:#15110d; border:1px solid #6b5842; color:var(--gold); border-radius:2px; font-weight:700; }
-.card .cart { display:flex; align-items:center; gap:6px; }
-.art-icon { width:34px; height:34px; flex:none; image-rendering:pixelated; background-repeat:no-repeat; border:1px solid #3f342a; background-color:#171310; border-radius:2px; }
+.card.sel { transform:translateY(-5px); border-color:#ffe08a; box-shadow:0 0 0 2px #ffe08a66, 4px 6px 0 #000; background:#34291e; }
+.card.no-energy { opacity:.68; }
+.card.just-back { animation:cback .46s cubic-bezier(.2,1.5,.4,1); }
+@keyframes cback { 0% { transform:scale(.78) translateY(-10px); box-shadow:0 0 0 2px #8fd07a; } 55% { transform:scale(1.06) translateY(-3px); box-shadow:0 0 12px #ffd36a; } }
+.card .ctop { display:flex; align-items:center; justify-content:space-between; padding:4px 6px 2px; }
+.card .cname { font-weight:800; font-size:12.5px; color:#fff2d6; }
+.card .clv { font-size:10.5px; color:var(--gold); font-weight:700; }
+.card .cart-box { margin:2px 6px; height:44px; background:#16120f; border:1px solid #3f342a; display:grid; place-items:center; }
+.art-icon { width:34px; height:34px; image-rendering:pixelated; background-repeat:no-repeat; flex:none; }
 .art-icon.sm { width:22px; height:22px; }
-.role-tag { font-size:10.5px; padding:1px 5px; border-radius:2px; font-weight:700; }
-.role-setup { background:#3c3528; color:#e6cfa0; }
-.role-relay { background:#2a3752; color:#a8c8ff; }
-.role-finish { background:#592822; color:#ffb4a8; }
-.role-scale { background:#24452e; color:#9df2b0; }
-.role-pierce { background:#4b2b5c; color:#e6b8ff; }
-.card .cdesc { font-size:11.5px; line-height:1.35; color:#d8cbb8; flex:1; }
-.card .cact { display:flex; gap:4px; margin-top:2px; }
-.card .cact button { flex:1; padding:3px 4px; font-size:11px; }
+.card .cdesc { padding:3px 6px 4px; font-size:11px; line-height:1.35; color:#d8cbb8; flex:1; }
+.card .cbar { display:flex; align-items:center; justify-content:space-between; padding:2px 6px; font-size:10.5px; font-weight:800; color:#fff; }
+.card .cqs { margin:3px 5px 5px; padding:2px 4px; font-size:11px; box-shadow:none; }
+.tag-blade { background:#596070; } .tag-dark { background:#4b3b75; } .tag-gold { background:#8a6a24; }
+.tag-fire { background:#993c24; } .tag-oil { background:#6e5232; } .tag-poison { background:#3a7043; }
 
-#dock-right { flex:none; width:136px; display:flex; flex-direction:column; gap:6px; justify-content:center; }
-#pack-btn { padding:10px 8px; font-size:13px; border:4px solid transparent; border-image:var(--skin-seal-btn) 5 fill / 6px stretch; image-rendering:pixelated; color:#fff3dd; font-weight:800; }
-#pack-btn:disabled { border-image:none; border:1px solid var(--line); background:#251f1a; }
+/* 城主与卡组列表 */
+.row-item { display:flex; align-items:center; gap:8px; padding:6px 8px; background:#261f19; border:1px solid #44382c; margin-bottom:6px; flex-wrap:wrap; }
+.row-item .ri-info { flex:1; min-width:140px; }
+.row-item .ri-title { font-weight:700; font-size:13px; color:#fff0cf; }
+.row-item .ri-sub { font-size:11.5px; color:var(--dim); margin-top:2px; }
+.trait-chip { display:inline-block; font-size:10.5px; padding:1px 5px; background:#3c2c24; border:1px solid #6b4e3f; color:#ffd7ba; margin-right:3px; }
+.rebirth-panel { padding:8px 10px; background:#2c1b1d; border:1px solid #a84852; margin:8px 0; display:flex; flex-direction:column; gap:7px; }
+.terrain-picks { display:flex; gap:5px; flex-wrap:wrap; }
+.terrain-picks button { font-size:11.5px; padding:3px 7px; }
+.terrain-picks button.on { border-color:var(--gold); background:#473419; color:#fff0c2; font-weight:700; }
+.talent-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(165px, 1fr)); gap:6px; }
+.tcard { padding:7px 8px; background:#251e18; border:1px solid var(--line); display:flex; flex-direction:column; gap:4px; }
+.tcard.owned { border-color:var(--green); background:#1f2d22; }
+.tcard.locked { opacity:.5; }
 
-/* Modals */
-.modal { position:fixed; inset:0; background:#090706d8; z-index:50; display:none; align-items:center; justify-content:center; padding:12px; }
-.modal.on { display:flex; }
-.mbox { width:min(760px, 96vw); max-height:90vh; overflow-y:auto; background:#1e1814; border:2px solid var(--gold); box-shadow:0 14px 40px #000e; padding:14px 16px; border-radius:4px; }
-.mhead { display:flex; align-items:center; gap:10px; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--line); }
-.mhead h2 { font-size:17px; color:#ffe39e; flex:1; }
-.grid3 { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px; margin:10px 0; }
-.pick-card { display:flex; flex-direction:column; gap:6px; padding:10px; background:#29211b; border:2px solid var(--line); border-radius:4px; cursor:pointer; transition:transform .12s, border-color .15s; text-align:left; }
-.pick-card:hover { transform:translateY(-3px); border-color:var(--gold); background:#33281f; }
-.pick-badge { align-self:flex-start; font-size:11px; font-weight:800; padding:2px 6px; border-radius:2px; }
+/* 底部行动条 .actionbar（对齐 prototypes/dungeon 像素封印按钮） */
+.actionbar { flex:none; display:flex; align-items:center; gap:8px; padding:7px 10px; background:var(--deep); border-top:2px solid var(--line); }
+.actionbar .bar-text { flex:1; min-width:0; }
+.actionbar .bar-main { font-weight:800; font-size:13px; color:#f2e5cd; }
+.actionbar .bar-sub { font-size:11.5px; color:var(--dim); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bar-go { min-height:38px; padding:4px 14px; font-size:14px; font-weight:900; border:5px solid transparent; border-image:var(--skin-seal-btn) 5 fill / 7px stretch; image-rendering:pixelated; color:#fff3dd; box-shadow:none; }
+.bar-go:disabled { border-image:none; border:1px solid var(--line); background:#2a221c; color:var(--dim); }
+.bar-go.ready { outline:2px solid #ffd36a; outline-offset:2px; }
+
+/* 拖拽幽灵卡 + 缩放补偿提示（对齐 29d9bb2） */
+#ghost { position:fixed; z-index:65; pointer-events:none; width:126px; }
+#ghost .ghost-tip { position:absolute; left:50%; top:calc(100% + 4px); transform:translateX(-50%); white-space:nowrap; padding:3px 9px; font-size:12px; font-weight:800; background:#14100df5; border:1px solid var(--gold); color:#ffe9b0; box-shadow:2px 2px 0 #000; }
+#ghost.over .ghost-tip { top:calc(100% + 8px); padding:5px 14px; font-size:20px; border-width:2px; box-shadow:4px 4px 0 #000; }
+#ghost .ghost-tip:empty { display:none; }
+#ghost.reclaim .ghost-tip { border-color:#8fd07a; color:#d8ffcb; }
+#ghost.reclaim .card { box-shadow:0 0 0 2px #8fd07a, 4px 6px 0 #0008; }
+.fly-card { position:fixed; z-index:70; pointer-events:none; display:flex; align-items:center; gap:5px; padding:4px 8px; background:#231d19f5; border:2px solid var(--gold); color:#fff1cc; font-size:12px; font-weight:700; box-shadow:3px 4px 0 #000a; transition:transform .34s cubic-bezier(.22,.85,.35,1), opacity .34s ease-out; }
+
+/* 3D 翻牌开包层 #offer（对齐 prototypes/dungeon） */
+#offer { position:fixed; inset:0; z-index:45; background:#090807df; display:none; align-items:center; justify-content:center; padding:12px; }
+#offer.on { display:flex; }
+.offer-panel { width:min(540px, 96vw); background:#1d1713; border:2px solid var(--gold); box-shadow:8px 8px 0 #000; padding:16px 18px; display:flex; flex-direction:column; align-items:center; gap:12px; }
+.offer-title { font-size:16px; font-weight:900; color:#ffe39e; display:flex; align-items:center; gap:10px; width:100%; justify-content:space-between; }
+.offer-cards { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; perspective:800px; }
+.fc { width:142px; height:188px; position:relative; transform-style:preserve-3d; transition:transform .38s cubic-bezier(.2,.9,.3,1.08); cursor:pointer; background:none; border:0; padding:0; box-shadow:none; }
+.fc.open { transform:rotateY(180deg); }
+.fc > .face { position:absolute; inset:0; backface-visibility:hidden; display:flex; flex-direction:column; }
+.fc .bk { background:repeating-linear-gradient(45deg,#3a2a20 0 6px,#2a1f18 6px 12px); border:3px solid var(--gold); display:grid; place-items:center; box-shadow:3px 3px 0 #000; }
+.fc .fr { transform:rotateY(180deg); background:#28201a; border:2px solid var(--gold); box-shadow:3px 3px 0 #000; padding:7px; text-align:left; gap:5px; }
+.fc .fr:hover { background:#352a20; }
+.pick-badge { align-self:flex-start; font-size:10.5px; font-weight:800; padding:1px 6px; }
 .pick-badge.new { background:#274a31; color:#a4f5b8; }
 .pick-badge.up { background:#594015; color:#ffe38f; }
-.row-item { display:flex; align-items:center; gap:8px; padding:7px 9px; background:#261f19; border:1px solid #44382c; border-radius:3px; margin-bottom:6px; flex-wrap:wrap; }
-.row-item .ri-info { flex:1; min-width:160px; }
-.row-item .ri-title { font-weight:700; font-size:13.5px; color:#fff0cf; }
-.row-item .ri-sub { font-size:12px; color:var(--dim); margin-top:2px; }
-.trait-chip { display:inline-block; font-size:11px; padding:1px 5px; border-radius:2px; background:#3c2c24; border:1px solid #6b4e3f; color:#ffd7ba; margin-right:4px; }
-.bar-mini { height:7px; background:#14100d; border:1px solid #493b2f; border-radius:2px; overflow:hidden; margin-top:3px; }
+
+/* 通用弹层（讨伐体检卡 / 首领选择 / 图鉴） */
+.modal { position:fixed; inset:0; z-index:48; background:#090706d8; display:none; align-items:center; justify-content:center; padding:12px; }
+.modal.on { display:flex; }
+.mbox { width:min(680px, 96vw); max-height:88vh; overflow-y:auto; background:#1e1814; border:2px solid var(--gold); box-shadow:8px 8px 0 #000; padding:14px 16px; }
+.mhead { display:flex; align-items:center; gap:8px; margin-bottom:10px; padding-bottom:7px; border-bottom:1px solid var(--line); }
+.mhead h2 { font-size:16px; color:#ffe39e; flex:1; }
+.grid3 { display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:8px; margin:8px 0; }
+.pick-card { display:flex; flex-direction:column; gap:5px; padding:9px; background:#29211b; border:2px solid var(--line); text-align:left; }
+.pick-card:hover { border-color:var(--gold); background:#342920; }
+.bar-mini { height:7px; background:#14100d; border:1px solid #493b2f; overflow:hidden; margin-top:3px; }
 .bar-mini > span { display:block; height:100%; }
 .bar-mini.h > span { background:var(--red); }
 .bar-mini.f > span { background:var(--fear); }
-.rebirth-panel { padding:10px 12px; background:#2c1b1d; border:1px solid #a84852; border-radius:4px; margin:10px 0; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-.talent-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:8px; margin-top:8px; }
-.tcard { padding:8px 10px; background:#251e18; border:1px solid var(--line); border-radius:4px; display:flex; flex-direction:column; gap:4px; }
-.tcard.owned { border-color:var(--green); background:#1f2d22; }
-.tcard.locked { opacity:.55; }
-.sec-h { font-size:13.5px; font-weight:800; color:var(--gold); margin:12px 0 6px; }
-.terrain-picks { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0; }
-.terrain-picks button.on { border-color:var(--gold); background:#473419; color:#fff0c2; font-weight:700; }
 
-/* Ghost drag */
-#ghost { position:fixed; z-index:70; pointer-events:none; width:146px; transform:translate(-50%, -65%) scale(.92); opacity:.92; }
+#fxc { position:fixed; inset:0; z-index:42; pointer-events:none; }
 
-/* Mobile Portrait */
-@media (max-width:760px) {
-  #hud { padding:5px 6px; gap:4px; }
-  .pill { padding:2px 6px; font-size:12px; }
-  #magic-num { font-size:15px; }
-  #raid-btn { padding:4px 8px; font-size:12px; }
-  #fbar { padding:5px 6px; gap:5px; font-size:11.5px; }
-  #dock { flex-wrap:wrap; padding:6px; gap:6px; }
-  #energy-box { width:100%; flex-direction:row; align-items:center; justify-content:space-between; padding:4px 8px; }
-  #hand { width:100%; gap:6px; }
-  .card { flex:0 0 138px; padding:5px 6px; }
-  #dock-right { width:100%; flex-direction:row; }
-  #dock-right button { flex:1; padding:7px 6px; }
+/* === 手机竖屏：地图满屏 + 底部三档抽屉（对齐 prototypes/dungeon cf28ea7 & 29d9bb2） === */
+@media (max-aspect-ratio:1/1) {
+  #app { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+  #stage { border-right:0; padding-bottom:var(--peek, 185px); }
+  #work { position:fixed; left:0; right:0; bottom:0; z-index:40; height:var(--dh, auto); max-height:calc(100% - 44px); border-top:2px solid var(--line); box-shadow:0 -6px 18px #000b; }
+  #work.anim { transition:height .22s cubic-bezier(.2,.85,.3,1.04); }
+  #grab { display:flex; width:100%; padding:0; border:0; box-shadow:none; flex:none; min-height:24px; height:24px; align-items:center; justify-content:center; touch-action:none; cursor:grab; background:var(--deep); }
+  #grab::before { content:""; width:46px; height:5px; background:#7a6650; box-shadow:0 2px 0 #000; }
+  #work > #coach { position:absolute; bottom:100%; left:6px; right:6px; margin:0 0 6px; z-index:2; }
+  #work[data-dr="full"] > #coach { display:none; }
+  #work[data-dr="peek"] .work-tabs, #work[data-dr="peek"] .sec-packs, #work[data-dr="peek"] .sec-h { display:none; }
+  #work[data-dr="peek"] .wtab { display:none; }
+  #work[data-dr="peek"] .wtab[data-w="hand"] { display:block; }
+  #work[data-dr="peek"] #wbody { overflow:hidden; flex:none; padding:4px 6px; }
+  #work[data-dr="peek"] #hand { display:flex; flex-wrap:nowrap; overflow-x:auto; gap:6px; padding:2px 2px 4px; scrollbar-width:none; }
+  #work[data-dr="peek"] #hand .card { flex:0 0 118px; }
+  #work[data-dr="peek"] #hand .card .cdesc { display:none; }
+  #work[data-dr="peek"] .energy-row { margin-bottom:4px; padding:4px 6px; }
+  .actionbar { padding:6px 8px max(8px, env(safe-area-inset-bottom)); }
+  #hud { padding:4px 6px; gap:4px; }
+  #meta-pill { display:none; }
 }
 </style>
 </head>
 <body>
 <div id="app">
-  <header id="hud">
-    <div class="pill res" id="magic-pill"><span id="magic-num">0</span><span id="mps-num">0/s</span></div>
-    <div class="pill" id="infamy-pill"></div>
-    <button id="raid-btn" class="crimson"></button>
-    <div class="hud-right">
-      <button id="btn-lord"></button>
-      <button id="btn-deck"></button>
-      <button id="btn-codex"></button>
-      <div class="spd-group" id="spd">
+  <div id="stage">
+    <div id="hud">
+      <button class="pill navb" id="btn-codex"></button>
+      <span class="pill res" id="magic-pill"><span id="magic-num">0</span><span id="mps-num"></span></span>
+      <span class="pill" id="meta-pill"></span>
+      <span class="spacer"></span>
+      <button class="pill navb" id="pz"></button>
+      <div class="seg" id="spd">
         <button data-s="1" class="on">×1</button>
         <button data-s="2">×2</button>
         <button data-s="4">×4</button>
       </div>
     </div>
-  </header>
-
-  <main id="stage">
-    <div id="coach"></div>
-    <div id="cv-wrap"><canvas id="cv"></canvas></div>
-  </main>
-
-  <section id="fbar"></section>
-
-  <footer id="dock">
-    <div id="energy-box">
-      <div class="orbs" id="orbs"></div>
-      <div class="deck-meta" id="deck-meta"></div>
-      <button id="btn-autocast" style="display:none;padding:2px 6px;font-size:11px"></button>
+    <div id="wavebar">
+      <span class="wtxt" id="wave-txt"></span>
+      <span class="est" id="wave-est"></span>
     </div>
-    <div id="hand"></div>
-    <div id="dock-right">
-      <button id="pack-btn"></button>
+    <div id="mid">
+      <div id="board">
+        <canvas id="cv"></canvas>
+        <div id="map-layers">
+          <button type="button" id="layer-btn" aria-haspopup="listbox" aria-expanded="false"></button>
+          <div id="layer-menu" role="listbox" hidden></div>
+        </div>
+        <div id="zk">
+          <button data-z="in">＋</button>
+          <button data-z="out">－</button>
+          <button data-z="fit" id="zfit"></button>
+        </div>
+        <div id="toast"></div>
+        <div id="pbadge"></div>
+        <div id="coach"></div>
+      </div>
     </div>
-  </footer>
+  </div>
+
+  <div id="work">
+    <button type="button" id="grab" aria-label="drawer"></button>
+    <div class="work-tabs" id="hudnav">
+      <button class="tab on" data-w="hand"></button>
+      <button class="tab" data-w="lord"></button>
+      <button class="tab" data-w="deck"></button>
+    </div>
+    <div id="wbody">
+      <div class="wtab on" data-w="hand">
+        <div class="sec sec-packs">
+          <div class="sec-h"><span id="packs-t"></span></div>
+          <div id="packs"></div>
+        </div>
+        <div class="sec">
+          <div class="energy-row">
+            <div class="orbs" id="orbs"></div>
+            <div class="energy-meta" id="deck-meta"></div>
+            <button id="btn-autocast" style="display:none;padding:2px 6px;font-size:11px;box-shadow:none"></button>
+          </div>
+          <div class="sec-h"><span id="hand-t"></span><span class="dim" id="hand-sub"></span></div>
+          <div id="hand"></div>
+        </div>
+      </div>
+      <div class="wtab" data-w="lord" id="lord-tab"></div>
+      <div class="wtab" data-w="deck" id="deck-tab"></div>
+    </div>
+    <div class="actionbar">
+      <div class="bar-text">
+        <div class="bar-main" id="bar-main"></div>
+        <div class="bar-sub" id="bar-sub"></div>
+      </div>
+      <button id="raid-go-btn" class="bar-go"></button>
+    </div>
+  </div>
 </div>
 
-<div id="toast"></div>
+<canvas id="fxc"></canvas>
+<div id="sheet"></div>
+<div id="offer"></div>
 <div class="modal" id="modal"><div class="mbox" id="mbox"></div></div>
 
 <script>
@@ -205,6 +329,7 @@ __ENGINE__
 
   const SAVE_KEY = "dicheng-tower-v1";
   const $ = id => document.getElementById(id);
+  const RM = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
   function fmt(s, args) {
     if (!s) return "";
@@ -221,7 +346,7 @@ __ENGINE__
     return String(n);
   }
 
-  // Load images
+  // Load sprites
   const IMGS = {};
   for (const [k, src] of Object.entries(SPRITES)) {
     const img = new Image();
@@ -238,72 +363,191 @@ __ENGINE__
     const bgH = ITEM_GRID.rows * ITEM_GRID.cell * scale;
     return `background-image:url(${SPRITES.items});background-size:${bgW}px ${bgH}px;background-position:${-col * sizePx}px ${-row * sizePx}px;`;
   }
-
-  function drawItemOnCanvas(ctx, artKey, x, y, size) {
-    const img = IMGS.items;
-    const idx = ITEM_ART[artKey];
+  function drawItem(ctx, artKey, x, y, size) {
+    const img = IMGS.items, idx = ITEM_ART[artKey];
     if (!img || !img.complete || idx === undefined) return;
-    const col = idx % ITEM_GRID.cols, row = Math.floor(idx / ITEM_GRID.cols);
-    const c = ITEM_GRID.cell;
+    const col = idx % ITEM_GRID.cols, row = Math.floor(idx / ITEM_GRID.cols), c = ITEM_GRID.cell;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(img, col * c, row * c, c, c, x, y, size, size);
   }
-
   const JOB_MAP = { novice: 0, hunter: 1, torchbearer: 2, merchant: 3, bounty: 1, mage: 4, priest: 5, knight: 6 };
-  function drawVisitorSprite(ctx, kind, x, y, size, walkPhase) {
+  function drawVisitor(ctx, kind, x, y, size, phase) {
     const img = IMGS.atlas;
-    if (!img || !img.complete) {
-      ctx.fillStyle = "#e0d0b8";
-      ctx.beginPath(); ctx.arc(x, y - size * 0.4, size * 0.3, 0, Math.PI * 2); ctx.fill();
-      return;
-    }
-    const job = JOB_MAP[kind] ?? 0;
-    const frame = Math.floor(walkPhase * 4) % 4;
-    const idx = job * 4 + frame;
-    const col = idx % ATLAS.per_row, row = Math.floor(idx / ATLAS.per_row);
+    if (!img || !img.complete) return;
+    const job = JOB_MAP[kind] ?? 0, frame = Math.floor(phase * 4) % 4;
+    const idx = job * 4 + frame, col = idx % ATLAS.per_row, row = Math.floor(idx / ATLAS.per_row);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(img, col * ATLAS.w, row * ATLAS.h, ATLAS.w, ATLAS.h, x - size * 0.5, y - size, size, size);
   }
 
-  // Boot game engine
+  // Boot Engine
   let saved = null;
   try { const raw = localStorage.getItem(SAVE_KEY); if (raw) saved = JSON.parse(raw); } catch (e) {}
   const G = TowerEngine.createGame(DATA, saved);
   window.__T = G;
 
-  let speed = 1;
+  // UI State
+  let speed = 1, paused = false;
+  let activeTab = "hand"; // 'hand' | 'lord' | 'deck'
   let selHandIdx = null;
-  let selFloorIdx = 0;
-  let modalMode = null; // null | 'raid' | 'pack' | 'boss' | 'lord' | 'deck' | 'codex'
-  let pendingReplacePickIdx = null;
+  let modalMode = null; // null | 'raid' | 'boss' | 'codex'
+  let pendingReplaceIdx = null;
   let coachDismissed = false;
-  let dragState = null;
+  let sheetOpen = null; // { floorIdx, x, y }
+  let activeLayer = "b1"; // 'surface' | 'b1' | 'b2' ...
+  let layerPos = 1, layerVel = 0, layerTarget = null, layerDragging = false, layerT = 0, layerSettledAt = -1e9;
+  let camX = 0, camY = 0, zoom = 1, zoomTarget = 1;
+  let hoverChamber = false, hoverSlotIdx = null;
+  let toastTimer = null;
 
-  // Visual FX arrays
+  // FX state
   const bubbles = [];
   const bursts = [];
   const crystals = [];
   const floorFlashes = [];
-  let toastTimer = null;
+  const advHeads = {};
+
+  function layerList() {
+    return ["surface", ...G.state.floors.map(f => "b" + f.depth)];
+  }
+  function layerIndexOf(id) {
+    const list = layerList();
+    const i = list.indexOf(id);
+    return i < 0 ? 1 : i;
+  }
+  function activeFloorIdx() {
+    if (activeLayer === "surface") return -1;
+    const d = parseInt(activeLayer.slice(1), 10) - 1;
+    return Math.max(0, Math.min(G.state.floors.length - 1, isNaN(d) ? 0 : d));
+  }
+  function setLayer(nextId) {
+    const list = layerList();
+    if (!list.includes(nextId)) return;
+    activeLayer = nextId;
+    const idx = list.indexOf(nextId);
+    if (RM) { layerPos = idx; layerTarget = null; layerVel = 0; layerSettledAt = -1e9; }
+    else { layerTarget = idx; layerT = 0; }
+    closeSheet();
+    updateLayerMenu();
+    renderWork();
+  }
+  function layerMoving() { return layerDragging || layerTarget !== null; }
+  function stepLayer(now) {
+    if (layerTarget === null || layerDragging) return;
+    const dt = layerT ? Math.min(32, now - layerT) : 16; layerT = now;
+    const k = 3.0e-4, c = 2 * 0.74 * Math.sqrt(k);
+    layerVel += (k * (layerTarget - layerPos) - c * layerVel) * dt;
+    layerPos += layerVel * dt;
+    if (Math.abs(layerTarget - layerPos) < 0.003 && Math.abs(layerVel) < 2.5e-4) {
+      layerPos = layerTarget; layerTarget = null; layerVel = 0; layerSettledAt = now;
+    }
+  }
+  window.__layer = () => activeLayer;
+  window.__setLayer = setLayer;
+
+  // Drawer (mobile portrait, aligned with prototypes/dungeon)
+  const drawerMQ = matchMedia("(max-aspect-ratio:1/1)");
+  let drawer = "half", drawerDrag = null, drawerPeek = 185;
+  function drawerH(st) { return st === "full" ? innerHeight - 46 : st === "half" ? Math.round(innerHeight * 0.52) : null; }
+  function setDrawer(st, anim = true) {
+    const w = $("work"); drawer = st;
+    if (!drawerMQ.matches) { w.removeAttribute("data-dr"); w.style.removeProperty("--dh"); return; }
+    w.classList.toggle("anim", anim && !RM);
+    if (st === "peek") {
+      const from = w.getBoundingClientRect().height;
+      w.dataset.dr = "peek"; w.style.setProperty("--dh", "auto");
+      const h = Math.ceil(w.getBoundingClientRect().height);
+      if (drawerPeek !== h) { drawerPeek = h; $("app").style.setProperty("--peek", h + "px"); }
+      if (anim && !RM && Math.abs(from - h) > 1) { w.style.setProperty("--dh", from + "px"); void w.offsetHeight; }
+      w.style.setProperty("--dh", h + "px");
+    } else {
+      w.dataset.dr = st;
+      w.style.setProperty("--dh", drawerH(st) + "px");
+    }
+  }
+  function placeCoach() {
+    const c = $("coach");
+    if (drawerMQ.matches) {
+      const g = $("grab");
+      if (c.parentNode !== $("work") || c.nextSibling !== g) $("work").insertBefore(c, g);
+    } else {
+      if (c.parentNode !== $("board")) $("board").appendChild(c);
+    }
+  }
+  function drawerLayout() {
+    placeCoach();
+    setDrawer(drawerMQ.matches ? drawer : "half", false);
+  }
+  window.__drawer = st => setDrawer(st, false);
+
+  (() => {
+    const g = $("grab"), w = $("work");
+    g.addEventListener("pointerdown", e => {
+      g.setPointerCapture(e.pointerId);
+      drawerDrag = { y0: e.clientY, h0: w.getBoundingClientRect().height, moved: false, t: performance.now() };
+      w.classList.remove("anim");
+    });
+    g.addEventListener("pointermove", e => {
+      if (!drawerDrag) return;
+      const dy = e.clientY - drawerDrag.y0;
+      if (Math.abs(dy) > 5) drawerDrag.moved = true;
+      if (!drawerDrag.moved) return;
+      const max = drawerH("full"), peek = drawerPeek || 180;
+      let h = drawerDrag.h0 - dy;
+      if (h < peek) h = peek - (peek - h) * 0.3;
+      if (h > max) h = max + (h - max) * 0.3;
+      w.dataset.dr = h > peek + 30 ? "half" : "peek";
+      w.style.setProperty("--dh", h + "px");
+      drawerDrag.h = h;
+      drawerDrag.v = dy / Math.max(1, performance.now() - drawerDrag.t);
+    });
+    const end = () => {
+      const d = drawerDrag; drawerDrag = null; if (!d) return;
+      if (!d.moved) { setDrawer(drawer === "peek" ? "half" : "peek"); return; }
+      const opts = [["peek", drawerPeek || 180], ["half", drawerH("half")], ["full", drawerH("full")]];
+      const h = d.h - (d.v || 0) * 120;
+      let best = opts[0];
+      for (const o of opts) if (Math.abs(o[1] - h) < Math.abs(best[1] - h)) best = o;
+      setDrawer(best[0]);
+    };
+    g.addEventListener("pointerup", end);
+    g.addEventListener("pointercancel", end);
+    drawerMQ.addEventListener("change", drawerLayout);
+    window.addEventListener("resize", drawerLayout);
+  })();
 
   function toast(msg) {
     const el = $("toast");
     el.textContent = msg;
     el.classList.add("on");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove("on"), 2600);
+    toastTimer = setTimeout(() => el.classList.remove("on"), 2400);
   }
-
+  function clearToast() { clearTimeout(toastTimer); $("toast").classList.remove("on"); }
   function pulseMagic() {
     const el = $("magic-pill");
-    el.classList.remove("pulse");
-    void el.offsetWidth;
-    el.classList.add("pulse");
+    el.classList.remove("pulse"); void el.offsetWidth; el.classList.add("pulse");
+  }
+  function flyCardToHand(cardId, fromXY, uid) {
+    if (RM || !fromXY) return;
+    const target = $("hand")?.querySelector(`.card[data-uid="${uid}"]`) || $("hand");
+    if (!target) return;
+    const tr = target.getBoundingClientRect();
+    const el = document.createElement("div");
+    el.className = "fly-card";
+    el.innerHTML = `<div class="art-icon sm" style="${itemBgStyle(G.CARDS[cardId].art, 22)}"></div><span>${t("card." + cardId)}</span>`;
+    el.style.left = fromXY[0] + "px"; el.style.top = fromXY[1] + "px";
+    document.body.appendChild(el);
+    requestAnimationFrame(() => {
+      el.style.transform = `translate(${tr.left + tr.width * 0.4 - fromXY[0]}px, ${tr.top + 12 - fromXY[1]}px) scale(.72)`;
+      el.style.opacity = "0";
+    });
+    setTimeout(() => el.remove(), 380);
   }
 
+  // Card / Terrain / Boss text formatters
   function cardDescText(cardInst) {
-    const def = G.CARDS[cardInst.id];
-    const sc = G.lvScale(cardInst.lv);
+    const def = G.CARDS[cardInst.id], sc = G.lvScale(cardInst.lv);
     let v = 1, b = 1, m = 0.4, s = def.scale_step || 1;
     if (cardInst.id === "spikes") v = Math.round(def.harm * sc);
     else if (cardInst.id === "torch") { v = Math.round(def.fear * sc); m = (def.mult * sc).toFixed(1); }
@@ -324,18 +568,13 @@ __ENGINE__
     else if (cardInst.id === "break_will") v = Math.round(def.fear * sc);
     return t("card_desc." + cardInst.id, { v, b, m, s, cur: (cardInst.bonus || 0).toFixed(1) });
   }
-
   function terrainDescText(tid, lv) {
     const td = G.TERRAINS[tid];
     return t("terrain_desc." + tid, {
-      fear: (td.fear || 0) * lv,
-      base: (td.base || 0) * lv,
-      pct: (td.bounty_pct || 0) * lv,
-      burn: (td.burn || 0) * lv,
-      poison: (td.poison || 0) * lv
+      fear: (td.fear || 0) * lv, base: (td.base || 0) * lv,
+      pct: (td.bounty_pct || 0) * lv, burn: (td.burn || 0) * lv, poison: (td.poison || 0) * lv
     });
   }
-
   function bossDescText(bid, lv) {
     const bd = G.BOSSES[bid];
     return t("boss_desc." + bid, {
@@ -346,96 +585,402 @@ __ENGINE__
     });
   }
 
-  // --- Geometry helpers for vertical multi-floor canvas ---
-  const cv = $("cv");
-  const ctx = cv.getContext("2d");
-  const SURFACE_H = 92;
-  const FLOOR_H = 124;
-  const PAD_X = 16;
+  // === Isometric 2.5D Projection & Multi-Layer Renderer ===
+  const cv = $("cv"), ctx = cv.getContext("2d");
+  const fxc = $("fxc"), fctx = fxc.getContext("2d");
+  const CHAMBER = 4; // 4x4 isometric tile chamber
+  const SLOT_COORDS = [[1.15, 2.75], [2.85, 2.75]];
 
-  function floorRect(fi, cssW) {
-    const y = SURFACE_H + 10 + fi * (FLOOR_H + 10);
-    return { x: PAD_X, y, w: cssW - PAD_X * 2, h: FLOOR_H };
+  function baseTileSize(w, h) {
+    return Math.max(30, Math.min(72, Math.min(w / 7.2, h / 5.4))) * zoom;
+  }
+  function isoToScreen(wx, wy, cx, cy, T) {
+    const dx = wx - CHAMBER / 2, dy = wy - CHAMBER / 2;
+    return [cx + (dx - dy) * (T * 0.5), cy + (dx + dy) * (T * 0.25)];
+  }
+  function screenToIso(sx, sy, cx, cy, T) {
+    const a = (sx - cx) / (T * 0.5), b = (sy - cy) / (T * 0.25);
+    return [(a + b) * 0.5 + CHAMBER / 2, (b - a) * 0.5 + CHAMBER / 2];
   }
 
-  function visitorXY(fi, progress, cssW) {
-    const r = floorRect(fi, cssW);
-    const x = r.x + 84 + progress * (r.w - 150);
-    const y = r.y + r.h - 20;
-    return [x, y];
+  function layerPose(lIdx, w, h) {
+    const d = lIdx - layerPos;
+    const gap = Math.min(265, h * 0.44);
+    const yOff = d * gap;
+    const scale = Math.max(0.76, 1 - Math.abs(d) * 0.11);
+    const alpha = Math.abs(d) < 0.01 ? 1 : Math.max(0, 0.32 - Math.max(0, Math.abs(d) - 1) * 0.25);
+    return { yOff, scale, alpha, d };
   }
 
-  function slotRects(fi, fl, cssW) {
-    const r = floorRect(fi, cssW);
-    const out = [];
-    const n = fl.permSlots.length;
-    const sz = 48;
-    const startX = r.x + r.w - 22 - n * (sz + 10);
-    for (let i = 0; i < n; i++) {
-      out.push({ x: startX + i * (sz + 10), y: r.y + 12, w: sz, h: sz, idx: i });
+  function drawIsoTile(ctx, spriteKey, wx, wy, cx, cy, T, fallbackColor) {
+    const [px, py] = isoToScreen(wx, wy, cx, cy, T);
+    const img = IMGS[spriteKey];
+    if (img && img.complete && img.naturalWidth) {
+      ctx.imageSmoothingEnabled = false;
+      const drawW = T * 1.02, drawH = drawW * (img.naturalHeight / img.naturalWidth);
+      ctx.drawImage(img, px - drawW * 0.5, py - drawH * 0.5 + T * 0.24, drawW, drawH);
+    } else {
+      ctx.fillStyle = fallbackColor || "#3c342e";
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px + T * 0.5, py + T * 0.25);
+      ctx.lineTo(px, py + T * 0.5);
+      ctx.lineTo(px - T * 0.5, py + T * 0.25);
+      ctx.closePath();
+      ctx.fill();
     }
-    return out;
   }
 
-  function resizeCanvas() {
+  function drawDiamondOutline(ctx, x0, y0, x1, y1, cx, cy, T) {
+    const p0 = isoToScreen(x0, y0, cx, cy, T);
+    const p1 = isoToScreen(x1, y0, cx, cy, T);
+    const p2 = isoToScreen(x1, y1, cx, cy, T);
+    const p3 = isoToScreen(x0, y1, cx, cy, T);
+    ctx.beginPath();
+    ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.lineTo(p3[0], p3[1]);
+    ctx.closePath();
+  }
+
+  function drawEarthenSlab(ctx, cx, cy, T, sideColorA, sideColorB, depthPx) {
+    const pW = isoToScreen(0, CHAMBER, cx, cy, T);
+    const pS = isoToScreen(CHAMBER, CHAMBER, cx, cy, T);
+    const pE = isoToScreen(CHAMBER, 0, cx, cy, T);
+    // Left cut face
+    ctx.fillStyle = sideColorA;
+    ctx.beginPath();
+    ctx.moveTo(pW[0], pW[1]); ctx.lineTo(pS[0], pS[1]); ctx.lineTo(pS[0], pS[1] + depthPx); ctx.lineTo(pW[0], pW[1] + depthPx);
+    ctx.closePath(); ctx.fill();
+    // Right cut face
+    ctx.fillStyle = sideColorB;
+    ctx.beginPath();
+    ctx.moveTo(pS[0], pS[1]); ctx.lineTo(pE[0], pE[1]); ctx.lineTo(pE[0], pE[1] + depthPx); ctx.lineTo(pS[0], pS[1] + depthPx);
+    ctx.closePath(); ctx.fill();
+    // Strata line
+    ctx.strokeStyle = "#00000044"; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(pW[0], pW[1] + depthPx * 0.45); ctx.lineTo(pS[0], pS[1] + depthPx * 0.45); ctx.lineTo(pE[0], pE[1] + depthPx * 0.45);
+    ctx.stroke();
+  }
+
+  function drawStairs(ctx, wx, wy, cx, cy, T, label) {
+    const [sx, sy] = isoToScreen(wx, wy, cx, cy, T);
+    ctx.fillStyle = "#4d433a";
+    ctx.strokeStyle = "#e0b02a";
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 4; i++) {
+      ctx.fillRect(sx - T * 0.22 + i * 2, sy - 6 + i * 4, T * 0.44 - i * 4, 4);
+    }
+    ctx.strokeRect(sx - T * 0.24, sy - 8, T * 0.48, 18);
+    ctx.fillStyle = "#ffe5a3";
+    ctx.font = "800 10.5px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(label, sx, sy - 11);
+    ctx.textAlign = "left";
+  }
+
+  function drawSurfaceLayer(ctx, cx, cy, T, isFront) {
+    const map = G.currentMap();
+    drawEarthenSlab(ctx, cx, cy, T, "#362b22", "#261e18", T * 0.42);
+    for (let y = 0; y < CHAMBER; y++) {
+      for (let x = 0; x < CHAMBER; x++) {
+        const road = (x === 1 || x === 2) && y >= 1;
+        const key = road ? "surface-cobble" : ((x + y) % 2 === 0 ? "surface-grass" : "surface-meadow");
+        drawIsoTile(ctx, key, x, y, cx, cy, T, map.ground);
+      }
+    }
+    // Trees & props around town
+    const props = [["surface-oak", 0.3, 0.3], ["surface-pine", 3.3, 0.3], ["surface-lantern", 0.5, 2.5], ["surface-keg", 3.2, 2.2]];
+    for (const [pk, px, py] of props) {
+      const [u, v] = isoToScreen(px, py, cx, cy, T);
+      const img = IMGS[pk];
+      if (img && img.complete) {
+        const sz = T * 0.72;
+        ctx.drawImage(img, u - sz * 0.5, v - sz * 0.8, sz, sz);
+      }
+    }
+    // Downstairs entrance to B1
+    drawStairs(ctx, 2.0, 2.5, cx, cy, T, "▼ B1");
+
+    if (isFront) {
+      const [lx, ly] = isoToScreen(2, 0.15, cx, cy, T);
+      ctx.font = "800 13px sans-serif";
+      const txt = t("surface_label", { map: t("map." + map.id) });
+      const tw = ctx.measureText(txt).width + 18;
+      ctx.fillStyle = "#18130fee";
+      ctx.fillRect(lx - tw / 2, ly - 32, tw, 24);
+      ctx.strokeStyle = "#8a7250";
+      ctx.strokeRect(lx - tw / 2, ly - 32, tw, 24);
+      ctx.fillStyle = "#ffe5a3";
+      ctx.textAlign = "center";
+      ctx.fillText(txt, lx, ly - 15);
+      ctx.font = "11.5px sans-serif";
+      ctx.fillStyle = "#cfc2b0";
+      ctx.fillText(t("surface_hint"), cx, cy + T * 1.48);
+      ctx.textAlign = "left";
+    }
+  }
+
+  function terrainFloorSprite(tid, x, y) {
+    const v = (x * 7 + y * 13) % 3;
+    const suf = v === 0 ? "" : "-" + (v + 1);
+    if (tid === "crypt") return "floor-flag" + suf;
+    if (tid === "hall") return "floor-carpet" + suf;
+    if (tid === "swamp") return "floor-water" + suf;
+    return "floor-cobble" + suf; // lava
+  }
+
+  function drawChamberLayer(ctx, fi, cx, cy, T, isFront, now) {
+    const fl = G.state.floors[fi];
+    const tDef = G.TERRAINS[fl.terrain];
     const S = G.state;
-    const wrap = $("cv-wrap");
-    const cssW = Math.min(1080, wrap.clientWidth || window.innerWidth);
-    const cssH = Math.max(wrap.clientHeight || 360, SURFACE_H + 24 + S.floors.length * (FLOOR_H + 10));
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    if (cv.width !== Math.round(cssW * dpr) || cv.height !== Math.round(cssH * dpr)) {
-      cv.width = Math.round(cssW * dpr);
-      cv.height = Math.round(cssH * dpr);
-      cv.style.width = cssW + "px";
-      cv.style.height = cssH + "px";
+    const hasSelCard = isFront && selHandIdx !== null && S.hand[selHandIdx] !== undefined;
+
+    drawEarthenSlab(ctx, cx, cy, T, "#3a2e25", "#29201a", T * 0.56);
+
+    // 4x4 isometric stone floor
+    for (let y = 0; y < CHAMBER; y++) {
+      for (let x = 0; x < CHAMBER; x++) {
+        drawIsoTile(ctx, terrainFloorSprite(fl.terrain, x, y), x, y, cx, cy, T, "#352e29");
+      }
     }
-    return { cssW, cssH, dpr };
+
+    // Subtle terrain tint overlay
+    drawDiamondOutline(ctx, 0, 0, CHAMBER, CHAMBER, cx, cy, T);
+    ctx.fillStyle = tDef.color + (fl.terrain === "lava" ? "3a" : "24");
+    ctx.fill();
+
+    // Rear isometric stone walls (along y=0 and x=0 edges)
+    for (let i = 0; i < CHAMBER; i++) {
+      const [wx, wy] = isoToScreen(i + 0.5, 0, cx, cy, T);
+      const wn = IMGS["wall-stone-n"];
+      if (wn && wn.complete) {
+        const ww = T * 0.55, wh = ww * (wn.naturalHeight / wn.naturalWidth);
+        ctx.drawImage(wn, wx - ww * 0.5, wy - wh + T * 0.14, ww, wh);
+      }
+      const [wx2, wy2] = isoToScreen(0, i + 0.5, cx, cy, T);
+      const wwImg = IMGS["wall-stone-w"];
+      if (wwImg && wwImg.complete) {
+        const ww = T * 0.55, wh = ww * (wwImg.naturalHeight / wwImg.naturalWidth);
+        ctx.drawImage(wwImg, wx2 - ww * 0.5, wy2 - wh + T * 0.14, ww, wh);
+      }
+    }
+
+    // Flickering wall torches
+    const [tx1, ty1] = isoToScreen(1.4, 0.08, cx, cy, T);
+    const tn = IMGS["mount-torch-n"];
+    if (tn && tn.complete) ctx.drawImage(tn, tx1 - T * 0.18, ty1 - T * 0.52, T * 0.36, T * 0.52);
+
+    // Chamber highlight border when holding a card or hovering
+    drawDiamondOutline(ctx, 0, 0, CHAMBER, CHAMBER, cx, cy, T);
+    if (hasSelCard) {
+      const p = 0.55 + 0.38 * Math.sin(now / 170);
+      ctx.strokeStyle = hoverChamber ? "#fff1a8" : `rgba(255,212,102,${p.toFixed(2)})`;
+      ctx.lineWidth = hoverChamber ? 3.5 : 2.5;
+      ctx.stroke();
+    } else if (isFront) {
+      ctx.strokeStyle = "#8a7250aa";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+
+    // Active cast hit-flash
+    for (const ff of floorFlashes) {
+      if (ff.floorIdx === fi && now - ff.t < 340) {
+        const al = 1 - (now - ff.t) / 340;
+        drawDiamondOutline(ctx, 0, 0, CHAMBER, CHAMBER, cx, cy, T);
+        ctx.fillStyle = `rgba(255,218,120,${(al * 0.28).toFixed(2)})`;
+        ctx.fill();
+      }
+    }
+
+    // Upstairs / Downstairs stairs
+    drawStairs(ctx, 0.75, 0.75, cx, cy, T, fi === 0 ? t("stairs_surface") : `▲ B${fi}`);
+    if (fi + 1 < S.floors.length) {
+      drawStairs(ctx, 3.35, 3.35, cx, cy, T, `▼ B${fi + 2}`);
+    }
+
+    // Rear-center Boss or Lord Dais
+    const [bx, by] = isoToScreen(2.2, 1.15, cx, cy, T);
+    ctx.fillStyle = fl.boss ? "#1a1412cc" : "#331c16dd";
+    ctx.beginPath(); ctx.ellipse(bx, by + 4, T * 0.44, T * 0.22, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = fl.boss ? G.BOSSES[fl.boss.id].color : "#e0b02a";
+    ctx.lineWidth = 2; ctx.stroke();
+    if (fl.boss) {
+      const bDef = G.BOSSES[fl.boss.id];
+      drawItem(ctx, bDef.art, bx - T * 0.4, by - T * 0.65, T * 0.8);
+      if (isFront) {
+        const lbl = `${t("boss." + fl.boss.id)} Lv.${fl.boss.lv}`;
+        ctx.font = "800 11px sans-serif";
+        const lw = ctx.measureText(lbl).width + 10;
+        ctx.fillStyle = "#16120ee6"; ctx.fillRect(bx - lw / 2, by - T * 0.72 - 12, lw, 15);
+        ctx.textAlign = "center"; ctx.fillStyle = "#ffe5a3";
+        ctx.fillText(lbl, bx, by - T * 0.72 - 1);
+        ctx.textAlign = "left";
+      }
+    } else {
+      drawItem(ctx, "boss-seal", bx - T * 0.36, by - T * 0.58, T * 0.72);
+      if (isFront) {
+        const lbl = t("lord_dais", { n: S.lordAuraLv + 1 });
+        ctx.font = "800 11px sans-serif";
+        const lw = ctx.measureText(lbl).width + 10;
+        ctx.fillStyle = "#16120ee6"; ctx.fillRect(bx - lw / 2, by - T * 0.64 - 12, lw, 15);
+        ctx.textAlign = "center"; ctx.fillStyle = "#ffd97d";
+        ctx.fillText(lbl, bx, by - T * 0.64 - 1);
+        ctx.textAlign = "left";
+      }
+    }
+
+    // Permanent Slot Pedestals
+    for (let si = 0; si < fl.permSlots.length; si++) {
+      const [wx, wy] = SLOT_COORDS[si] || [2, 2.75];
+      const [sx, sy] = isoToScreen(wx, wy, cx, cy, T);
+      const card = fl.permSlots[si];
+      const isHov = isFront && hoverSlotIdx === si;
+      ctx.fillStyle = card ? "#261e16ee" : "#18130fcc";
+      ctx.beginPath(); ctx.ellipse(sx, sy + 3, T * 0.36, T * 0.19, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = isHov ? "#fff1a8" : card ? "#e0b02a" : (hasSelCard ? "#ffd97d" : "#705d49");
+      ctx.lineWidth = isHov ? 2.8 : 1.8;
+      if (!card) ctx.setLineDash([4, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (card) {
+        drawItem(ctx, G.CARDS[card.id].art, sx - T * 0.34, sy - T * 0.56, T * 0.68);
+        if (isFront) {
+          ctx.font = "800 10.5px sans-serif"; ctx.textAlign = "center";
+          ctx.fillStyle = "#16120ee6";
+          ctx.fillRect(sx - 24, sy + 6, 48, 14);
+          ctx.fillStyle = "#ffe299";
+          ctx.fillText(`Lv.${card.lv}`, sx, sy + 17);
+          ctx.textAlign = "left";
+        }
+      } else if (isFront) {
+        ctx.font = "900 15px sans-serif"; ctx.textAlign = "center";
+        ctx.fillStyle = hasSelCard ? "#ffe59c" : "#8c7a66";
+        ctx.fillText("+", sx, sy + 6);
+        ctx.textAlign = "left";
+      }
+    }
+
+    // Visitors on this floor
+    for (const v of S.visitors) {
+      if (v.done || v.floorIdx !== fi) continue;
+      const wx = 0.8 + v.progress * 2.5, wy = 0.9 + v.progress * 2.3;
+      const [vx, vy] = isoToScreen(wx, wy, cx, cy, T);
+      if (isFront) advHeads[v.id] = [vx, vy - T * 0.92];
+      if (v.isRaid) {
+        ctx.strokeStyle = "#ff5b49"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(vx, vy + 2, T * 0.28, T * 0.13, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      drawVisitor(ctx, v.kind, vx, vy + 4, T * 0.72, S.time * 2.4 + v.id);
+
+      if (isFront) {
+        // Dual progress bars: Harm (red) + Fear (violet)
+        const bw = 44, bx0 = vx - bw / 2, by0 = vy - T * 0.86;
+        ctx.fillStyle = "#120e0be8"; ctx.fillRect(bx0 - 1, by0 - 1, bw + 2, 13);
+        ctx.fillStyle = "#381c1a"; ctx.fillRect(bx0, by0, bw, 5);
+        ctx.fillStyle = "#e85042"; ctx.fillRect(bx0, by0, bw * Math.min(1, v.h / v.hMax), 5);
+        ctx.fillStyle = "#261c38"; ctx.fillRect(bx0, by0 + 6, bw, 5);
+        ctx.fillStyle = "#a382f0"; ctx.fillRect(bx0, by0 + 6, bw * Math.min(1, v.f / v.fMax), 5);
+
+        const liveMult = (1 + v.mult) * Math.pow(G.crossFloorBase(), Math.max(0, v.floorsTriggered - 1));
+        if (liveMult > 1.05 || v.base > 0) {
+          ctx.font = "900 12px sans-serif"; ctx.textAlign = "center";
+          ctx.fillStyle = "#ffe38f";
+          ctx.fillText(`×${liveMult.toFixed(1)}`, vx, by0 - 5);
+          ctx.textAlign = "left";
+        }
+        const badges = [];
+        if (v.st.burn > 0) badges.push(t("tag.fire") + v.st.burn);
+        if (v.st.poison > 0) badges.push(t("tag.poison") + v.st.poison);
+        if (v.st.oil) badges.push(t("tag.oil"));
+        if (v.isRaid && v.traits.length) badges.push(v.traits.map(tr => t("trait." + tr)).join("·"));
+        if (badges.length) {
+          ctx.font = "700 10px sans-serif"; ctx.textAlign = "center";
+          ctx.fillStyle = v.isRaid ? "#ffb8a8" : "#d8ccb8";
+          ctx.fillText(badges.join(" "), vx, vy + 15);
+          ctx.textAlign = "left";
+        }
+      }
+    }
+
+    // Active floor chrome label + queued hand buffs (140ms fade-in after snap)
+    if (isFront) {
+      const chromeA = RM ? 1 : Math.min(1, Math.max(0.2, (now - layerSettledAt) / 140));
+      ctx.save();
+      ctx.globalAlpha = chromeA;
+      const [topX, topY] = isoToScreen(0, 0, cx, cy, T);
+      const title = `${fl.boss ? t("floor_label", { n: fl.depth }) : t("floor_lord", { n: fl.depth })} · ${t("terrain." + fl.terrain)} Lv.${fl.terrainLv}`;
+      ctx.font = "800 12.5px sans-serif";
+      const tw = ctx.measureText(title).width + 16;
+      ctx.fillStyle = "#18130fee"; ctx.fillRect(topX - tw / 2, topY - 46, tw, 22);
+      ctx.strokeStyle = tDef.color; ctx.lineWidth = 1.5; ctx.strokeRect(topX - tw / 2, topY - 46, tw, 22);
+      ctx.fillStyle = "#ffe5a3"; ctx.textAlign = "center";
+      ctx.fillText(title, topX, topY - 31);
+
+      // Queued activeBuf pills at bottom of diamond
+      if (fl.activeBuf.length) {
+        const [botX, botY] = isoToScreen(CHAMBER, CHAMBER, cx, cy, T);
+        let totalW = 0;
+        ctx.font = "700 11px sans-serif";
+        const pills = fl.activeBuf.map(ap => {
+          const s = `${t("card." + ap.id)} ×${ap.left}`;
+          const pw = ctx.measureText(s).width + 12;
+          totalW += pw + 6;
+          return { s, pw };
+        });
+        let px = botX - (totalW - 6) / 2;
+        for (const p of pills) {
+          ctx.fillStyle = "#3b2a14f0"; ctx.fillRect(px, botY + T * 0.62, p.pw, 19);
+          ctx.strokeStyle = "#e0b02a"; ctx.lineWidth = 1; ctx.strokeRect(px, botY + T * 0.62, p.pw, 19);
+          ctx.fillStyle = "#fff1c8"; ctx.textAlign = "left";
+          ctx.fillText(p.s, px + 6, botY + T * 0.62 + 13);
+          px += p.pw + 6;
+        }
+      }
+      ctx.textAlign = "left";
+      ctx.restore();
+    }
   }
 
-  // --- Process Engine FX into Canvas Animations ---
-  function ingestFx(cssW) {
+  function ingestFx(cx, cy, T) {
     const now = performance.now();
+    const curFi = activeFloorIdx();
+    const bRect = cv.getBoundingClientRect();
+    const mp = $("magic-pill").getBoundingClientRect();
     for (const fx of G.drainFx()) {
-      if (fx.type === "reaction") {
-        const [x, y] = visitorXY(fx.floorIdx, fx.progress, cssW);
-        const fr = floorRect(fx.floorIdx, cssW);
-        const floorBubs = bubbles.filter(b => b.floorIdx === fx.floorIdx && now - b.t < 850);
-        if (floorBubs.length >= 3) {
-          const oldest = floorBubs[0];
-          const oi = bubbles.indexOf(oldest);
-          if (oi >= 0) bubbles.splice(oi, 1);
-        }
-        let by = Math.max(fr.y + 8, y - 58);
+      if (fx.type === "reaction" && fx.floorIdx === curFi) {
+        const wx = 0.8 + fx.progress * 2.5, wy = 0.9 + fx.progress * 2.3;
+        const [x, y] = isoToScreen(wx, wy, cx, cy, T);
+        const curBubs = bubbles.filter(b => now - b.t < 820);
+        if (curBubs.length >= 4) bubbles.shift();
+        let by = y - T * 1.05;
         for (const b of bubbles) {
-          if (b.floorIdx === fx.floorIdx && now - b.t < 750 && Math.abs(b.x - x) < 96 && Math.abs(b.y - by) < 22) {
-            by = Math.max(fr.y + 6, by - 22);
-          }
+          if (now - b.t < 700 && Math.abs(b.x - x) < 92 && Math.abs(b.y - by) < 22) by -= 22;
         }
         const txt = t("reaction." + fx.rid) + (fx.mult > 0 ? ` ×+${fx.mult}` : fx.base > 0 ? ` +${fx.base}` : "");
-        bubbles.push({ floorIdx: fx.floorIdx, x, y: by, txt, color: fx.color || "#ffe08a", t: now });
+        bubbles.push({ vid: fx.vid, x, y: by, txt, color: fx.color || "#ffe08a", t: now });
       } else if (fx.type === "settle") {
-        const [x, y] = visitorXY(fx.floorIdx, fx.progress, cssW);
-        const tag = fx.end === "dual" ? t("dual_tag") : fx.end === "dead" ? t("dead_tag") : fx.end === "fled" ? t("fled_tag") : "";
-        bursts.push({ x, y: y - 34, gained: fx.gained, tag, end: fx.end, t: now });
-        // Spawn luminous crystals flying to Magic pill
-        const rect = cv.getBoundingClientRect();
-        const mp = $("magic-pill").getBoundingClientRect();
-        const tx = mp.left + 20 - rect.left, ty = mp.top + 14 - rect.top;
-        const cnt = Math.min(8, 2 + Math.floor(Math.log10(fx.gained + 1) * 2));
-        for (let k = 0; k < cnt; k++) {
+        const wx = 0.8 + fx.progress * 2.5, wy = 0.9 + fx.progress * 2.3;
+        const [x, y] = isoToScreen(wx, wy, cx, cy, T);
+        if (fx.floorIdx === curFi) {
+          const tag = fx.end === "dual" ? t("dual_tag") : fx.end === "dead" ? t("dead_tag") : fx.end === "fled" ? t("fled_tag") : "";
+          bursts.push({ x, y: y - T * 0.55, gained: fx.gained, tag, end: fx.end, t: now });
+        }
+        // Crystals fly across full viewport #fxc straight into #magic-pill
+        const fx0 = bRect.left + (fx.floorIdx === curFi ? x : bRect.width * 0.5);
+        const fy0 = bRect.top + (fx.floorIdx === curFi ? y - 20 : bRect.height * 0.5);
+        const cnt = Math.min(7, 2 + Math.floor(Math.log10(fx.gained + 1) * 2));
+        for (let k = 0; k < cnt && !RM; k++) {
           crystals.push({
-            x0: x + (Math.random() - 0.5) * 18,
-            y0: y - 24,
-            tx, ty,
-            cx: (x + tx) * 0.5 + (Math.random() - 0.5) * 90,
-            cy: Math.min(y, ty) - 40 - Math.random() * 40,
-            t0: now + k * 40,
-            dur: 520,
-            pulsed: false
+            x0: fx0 + (Math.random() - 0.5) * 18, y0: fy0,
+            tx: mp.left + 20, ty: mp.top + 14,
+            cx: (fx0 + mp.left) * 0.5 + (Math.random() - 0.5) * 110,
+            cy: Math.min(fy0, mp.top) - 30 - Math.random() * 40,
+            t0: now + k * 36, dur: 520, pulsed: false
           });
         }
       } else if (fx.type === "cast") {
-        floorFlashes.push({ floorIdx: fx.floorIdx, color: "#ffd36a", t: now });
+        floorFlashes.push({ floorIdx: fx.floorIdx, t: now });
       } else if (fx.type === "raid_win") {
         toast(t("raid_win_t", { n: fx.tier }) + " " + t("raid_win_s", { bounty: nf(fx.bounty), map: t("map." + fx.nextMap), depth: fx.depth }));
         openModal("boss");
@@ -449,451 +994,552 @@ __ENGINE__
     }
   }
 
-  // --- Draw Canvas ---
-  function drawCanvas(now) {
-    const S = G.state;
-    const { cssW, cssH, dpr } = resizeCanvas();
-    ingestFx(cssW);
+  function renderCanvas(now) {
+    const board = $("board");
+    const w = board.clientWidth || 640, h = board.clientHeight || 420;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    }
+    zoom += (zoomTarget - zoom) * 0.22;
+    stepLayer(now);
+
+    const cx = w * 0.5 + camX, cy = h * 0.5 + camY;
+    const T = baseTileSize(w, h);
+    ingestFx(cx, cy, T);
 
     ctx.save();
     ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, cssW, cssH);
+    ctx.clearRect(0, 0, w, h);
 
-    // 1. Surface Town Band
-    const map = G.currentMap();
-    const grd = ctx.createLinearGradient(0, 0, 0, SURFACE_H);
-    grd.addColorStop(0, map.sky);
-    grd.addColorStop(1, "#181411");
-    ctx.fillStyle = grd;
-    ctx.fillRect(0, 0, cssW, SURFACE_H);
-    ctx.fillStyle = map.ground;
-    ctx.fillRect(0, SURFACE_H - 22, cssW, 22);
-    ctx.fillStyle = "#3a2f26";
-    ctx.fillRect(0, SURFACE_H - 3, cssW, 3);
-
-    // Decorative town houses scaling with tier
-    const houses = Math.min(6, 2 + S.tier);
-    for (let i = 0; i < houses; i++) {
-      const hx = 40 + i * Math.min(140, (cssW - 140) / houses);
-      const hw = 44 + (i % 2) * 14, hh = 28 + (i % 3) * 8;
-      ctx.fillStyle = "#2d2621";
-      ctx.fillRect(hx, SURFACE_H - 22 - hh, hw, hh);
-      ctx.fillStyle = S.tier >= 4 ? "#633847" : S.tier >= 3 ? "#6b472e" : "#4f3b2c";
-      ctx.beginPath();
-      ctx.moveTo(hx - 5, SURFACE_H - 22 - hh);
-      ctx.lineTo(hx + hw / 2, SURFACE_H - 22 - hh - 16);
-      ctx.lineTo(hx + hw + 5, SURFACE_H - 22 - hh);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = "#f2c86b";
-      ctx.fillRect(hx + 10, SURFACE_H - 22 - hh + 10, 7, 8);
-      ctx.fillRect(hx + hw - 17, SURFACE_H - 22 - hh + 10, 7, 8);
-    }
-    // Surface Label & Stairs down to B1
-    ctx.fillStyle = "#18130fdd";
-    ctx.fillRect(PAD_X, 10, 170, 26);
-    ctx.strokeStyle = "#8a7250";
-    ctx.strokeRect(PAD_X, 10, 170, 26);
-    ctx.fillStyle = "#ffe5a3";
-    ctx.font = "700 13px sans-serif";
-    ctx.fillText(t("surface_label", { map: t("map." + map.id) }), PAD_X + 10, 28);
-
-    // Stairway shaft indicator
-    ctx.fillStyle = "#5c4a39";
-    ctx.fillRect(PAD_X + 34, SURFACE_H - 18, 28, 24);
-    ctx.fillStyle = "#e8bc5c";
-    ctx.font = "700 12px sans-serif";
-    ctx.fillText("▼", PAD_X + 42, SURFACE_H - 2);
-
-    // 2. Vertical Floors
-    const hasSelCard = selHandIdx !== null && G.state.hand[selHandIdx] !== undefined;
-    for (let fi = 0; fi < S.floors.length; fi++) {
-      const fl = S.floors[fi];
-      const r = floorRect(fi, cssW);
-      const tDef = G.TERRAINS[fl.terrain];
-      const selected = fi === selFloorIdx;
-
-      // Floor body
-      ctx.fillStyle = "#211b17";
-      ctx.fillRect(r.x, r.y, r.w, r.h);
-
-      // Terrain subtle tint strip
-      const tGrd = ctx.createLinearGradient(r.x, r.y, r.x + r.w, r.y);
-      tGrd.addColorStop(0, tDef.color + "55");
-      tGrd.addColorStop(0.5, tDef.color + "1c");
-      tGrd.addColorStop(1, "#181310aa");
-      ctx.fillStyle = tGrd;
-      ctx.fillRect(r.x, r.y, r.w, r.h);
-
-      // Floor stone walkway
-      ctx.fillStyle = "#312822";
-      ctx.fillRect(r.x + 2, r.y + r.h - 20, r.w - 4, 18);
-
-      // Cast target glow when hand card selected
-      if (hasSelCard) {
-        const pulse = 0.45 + 0.35 * Math.sin(now / 180);
-        ctx.strokeStyle = `rgba(255,220,120,${pulse.toFixed(2)})`;
-        ctx.lineWidth = 2.5;
-        ctx.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
-      } else {
-        ctx.strokeStyle = selected ? "#e8bc5c" : "#4b3e33";
-        ctx.lineWidth = selected ? 2 : 1.2;
-        ctx.strokeRect(r.x, r.y, r.w, r.h);
-      }
-
-      // Active hit flash
-      for (const ff of floorFlashes) {
-        if (ff.floorIdx === fi && now - ff.t < 320) {
-          const al = 1 - (now - ff.t) / 320;
-          ctx.fillStyle = `rgba(255,214,110,${(al * 0.25).toFixed(2)})`;
-          ctx.fillRect(r.x, r.y, r.w, r.h);
-        }
-      }
-
-      // Connector stairs to next floor
-      if (fi + 1 < S.floors.length) {
-        ctx.fillStyle = "#5c4a39";
-        ctx.fillRect(r.x + r.w - 52, r.y + r.h - 6, 26, 16);
-        ctx.fillStyle = "#e8bc5c";
-        ctx.font = "700 11px sans-serif";
-        ctx.fillText("▼", r.x + r.w - 44, r.y + r.h + 6);
-      }
-
-      // Left header: Floor label + Terrain
-      const isLord = !fl.boss;
-      ctx.fillStyle = isLord ? "#ffd97d" : "#f0e6d6";
-      ctx.font = "800 13px sans-serif";
-      ctx.fillText(isLord ? t("floor_lord", { n: fl.depth }) : t("floor_label", { n: fl.depth }), r.x + 12, r.y + 22);
-
-      // Terrain chip
-      drawItemOnCanvas(ctx, tDef.art, r.x + 12, r.y + 30, 32);
-      ctx.fillStyle = "#d9ccb8";
-      ctx.font = "700 11.5px sans-serif";
-      ctx.fillText(`${t("terrain." + fl.terrain)} ${t("lv", { n: fl.terrainLv })}`, r.x + 50, r.y + 44);
-      ctx.fillStyle = "#9d907e";
-      ctx.font = "11px sans-serif";
-      ctx.fillText(t("tag." + tDef.tag), r.x + 50, r.y + 59);
-
-      // Boss or Lord pedestal
-      const bx = r.x + Math.min(185, r.w * 0.28);
-      if (fl.boss) {
-        const bDef = G.BOSSES[fl.boss.id];
-        ctx.fillStyle = "#18130fcc";
-        ctx.fillRect(bx, r.y + 12, 46, 46);
-        ctx.strokeStyle = bDef.color;
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(bx, r.y + 12, 46, 46);
-        drawItemOnCanvas(ctx, bDef.art, bx + 3, r.y + 15, 40);
-        ctx.fillStyle = "#ffe2a8";
-        ctx.font = "700 11.5px sans-serif";
-        ctx.fillText(`${t("boss." + fl.boss.id)} Lv.${fl.boss.lv}`, bx + 52, r.y + 30);
-      } else {
-        ctx.fillStyle = "#2b1c18dd";
-        ctx.fillRect(bx, r.y + 12, 46, 46);
-        ctx.strokeStyle = "#e8bc5c";
-        ctx.lineWidth = 1.8;
-        ctx.strokeRect(bx, r.y + 12, 46, 46);
-        drawItemOnCanvas(ctx, "boss-seal", bx + 5, r.y + 17, 36);
-        ctx.fillStyle = "#ffe299";
-        ctx.font = "700 11.5px sans-serif";
-        ctx.fillText(`Lv.${S.lordAuraLv + 1}`, bx + 52, r.y + 30);
-      }
-
-      // Permanent Slot Pedestals (top-right of floor)
-      const sRects = slotRects(fi, fl, cssW);
-      for (const sr of sRects) {
-        const card = fl.permSlots[sr.idx];
-        ctx.fillStyle = card ? "#2b2219" : "#18130fbb";
-        ctx.fillRect(sr.x, sr.y, sr.w, sr.h);
-        ctx.strokeStyle = card ? "#e8bc5c" : (hasSelCard ? "#ffd97d" : "#5c4d3e");
-        ctx.setLineDash(card ? [] : [4, 3]);
-        ctx.lineWidth = card ? 1.8 : 1.3;
-        ctx.strokeRect(sr.x, sr.y, sr.w, sr.h);
-        ctx.setLineDash([]);
-        if (card) {
-          const cDef = G.CARDS[card.id];
-          drawItemOnCanvas(ctx, cDef.art, sr.x + 5, sr.y + 4, 38);
-          ctx.fillStyle = "#16120ee8";
-          ctx.fillRect(sr.x + 2, sr.y + sr.h - 14, sr.w - 4, 12);
-          ctx.fillStyle = "#ffe299";
-          ctx.font = "700 10px sans-serif";
-          ctx.textAlign = "center";
-          ctx.fillText(`Lv.${card.lv}`, sr.x + sr.w / 2, sr.y + sr.h - 4);
-          ctx.textAlign = "left";
-        } else {
-          ctx.fillStyle = hasSelCard ? "#ffe299" : "#7c6d5c";
-          ctx.font = "700 16px sans-serif";
-          ctx.textAlign = "center";
-          ctx.fillText("+", sr.x + sr.w / 2, sr.y + sr.h / 2 + 6);
-          ctx.textAlign = "left";
-        }
-      }
-
-      // Active hand-cast queued pills
-      if (fl.activeBuf.length) {
-        let ax = r.x + r.w - 22;
-        for (let k = fl.activeBuf.length - 1; k >= 0; k--) {
-          const ap = fl.activeBuf[k];
-          const label = `${t("card." + ap.id)} ×${ap.left}`;
-          ctx.font = "700 10.5px sans-serif";
-          const tw = ctx.measureText(label).width + 12;
-          ax -= tw + 4;
-          ctx.fillStyle = "#3d2c15ee";
-          ctx.fillRect(ax, r.y + 66, tw, 18);
-          ctx.strokeStyle = "#e8bc5c";
-          ctx.lineWidth = 1;
-          ctx.strokeRect(ax, r.y + 66, tw, 18);
-          ctx.fillStyle = "#fff1c8";
-          ctx.fillText(label, ax + 6, r.y + 79);
-        }
-      }
+    // Draw layers back-to-front (passive adjacent layers behind, front active layer on top)
+    const list = layerList();
+    const frontIdx = Math.round(layerPos);
+    const order = list.map((id, idx) => ({ id, idx, dist: Math.abs(idx - layerPos) })).sort((a, b) => b.dist - a.dist);
+    for (const item of order) {
+      if (item.dist > 1.65) continue;
+      const pose = layerPose(item.idx, w, h);
+      if (pose.alpha <= 0.02) continue;
+      const isFront = !layerMoving() && item.idx === frontIdx;
+      ctx.save();
+      ctx.globalAlpha = pose.alpha;
+      ctx.translate(cx, cy + pose.yOff);
+      ctx.scale(pose.scale, pose.scale);
+      ctx.translate(-cx, -cy);
+      if (item.id === "surface") drawSurfaceLayer(ctx, cx, cy, T, isFront);
+      else drawChamberLayer(ctx, item.idx - 1, cx, cy, T, isFront, now);
+      ctx.restore();
     }
 
-    // 3. Visitors walking across floors
-    for (const v of S.visitors) {
-      if (v.done) continue;
-      const [vx, vy] = visitorXY(v.floorIdx, v.progress, cssW);
-      if (v.isRaid) {
-        ctx.strokeStyle = "#ff5b49";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.ellipse(vx, vy - 2, 16, 6, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      drawVisitorSprite(ctx, v.kind, vx, vy, 38, S.time * 2.2 + v.id);
-
-      // Dual progress bars: Harm (crimson) + Fear (violet)
-      const bw = 42, bx = vx - bw / 2, by = vy - 50;
-      ctx.fillStyle = "#120e0be8";
-      ctx.fillRect(bx - 1, by - 1, bw + 2, 13);
-      // Harm bar
-      ctx.fillStyle = "#381c1a";
-      ctx.fillRect(bx, by, bw, 5);
-      ctx.fillStyle = "#e85042";
-      ctx.fillRect(bx, by, bw * Math.min(1, v.h / v.hMax), 5);
-      // Fear bar
-      ctx.fillStyle = "#261c38";
-      ctx.fillRect(bx, by + 6, bw, 5);
-      ctx.fillStyle = "#a382f0";
-      ctx.fillRect(bx, by + 6, bw * Math.min(1, v.f / v.fMax), 5);
-
-      // Live tally multiplier above bars
-      const liveMult = (1 + v.mult) * Math.pow(G.crossFloorBase(), Math.max(0, v.floorsTriggered - 1));
-      if (liveMult > 1.05 || v.base > 0) {
-        ctx.font = "800 11px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillStyle = "#ffe38f";
-        ctx.fillText(`×${liveMult.toFixed(1)}`, vx, by - 4);
-        ctx.textAlign = "left";
-      }
-
-      // Raid traits or status badges under feet
-      const badges = [];
-      if (v.st.burn > 0) badges.push(t("tag.fire") + v.st.burn);
-      if (v.st.poison > 0) badges.push(t("tag.poison") + v.st.poison);
-      if (v.st.oil) badges.push(t("tag.oil"));
-      if (v.isRaid && v.traits.length) badges.push(v.traits.map(tr => t("trait." + tr)).join("·"));
-      if (badges.length) {
-        ctx.font = "700 9.5px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillStyle = v.isRaid ? "#ffb8a8" : "#d8ccb8";
-        ctx.fillText(badges.join(" "), vx, vy + 11);
-        ctx.textAlign = "left";
-      }
-    }
-
-    // 4. Floating Reaction Bubbles
+    // Reaction bubbles with quadratic Bezier absorption into head tally
     for (let i = bubbles.length - 1; i >= 0; i--) {
-      const b = bubbles[i];
-      const age = now - b.t;
-      if (age > 950) { bubbles.splice(i, 1); continue; }
-      const lift = age * 0.022;
-      const al = age > 650 ? 1 - (age - 650) / 300 : 1;
-      const sc = age < 90 ? 0.65 + 0.45 * (age / 90) : age < 160 ? 1.1 - 0.1 * ((age - 90) / 70) : 1;
+      const b = bubbles[i], age = now - b.t;
+      if (age > 920) { bubbles.splice(i, 1); continue; }
+      const hold = 520;
+      let x = b.x, y = b.y - Math.min(1, age / hold) * 6, sc = age < 90 ? 0.6 + 0.52 * (age / 90) : age < 150 ? 1.12 - 0.12 * ((age - 90) / 60) : 1, al = 1;
+      const head = advHeads[b.vid];
+      if (age > hold) {
+        const p = (age - hold) / (920 - hold), e = p * p * (1.3 - 0.3 * p);
+        if (head && !RM) {
+          const mx = (x + head[0]) * 0.5 + (x < head[0] ? -16 : 16), my = Math.min(y, head[1]) - 28;
+          const it = 1 - e;
+          x = it * it * x + 2 * it * e * mx + e * e * head[0];
+          y = it * it * y + 2 * it * e * my + e * e * head[1];
+          sc = 1 - 0.55 * e; al = 1 - 0.45 * e;
+        } else { al = 1 - p; }
+      }
       ctx.save();
       ctx.globalAlpha = al;
       ctx.font = "800 11.5px sans-serif";
       const tw = ctx.measureText(b.txt).width + 12;
-      const x = Math.max(10, Math.min(cssW - tw - 10, b.x - tw / 2));
-      const y = b.y - lift;
-      ctx.translate(x + tw / 2, y + 10);
-      ctx.scale(sc, sc);
-      ctx.translate(-tw / 2, -10);
-      ctx.fillStyle = "#171310ee";
-      ctx.fillRect(0, 0, tw, 20);
-      ctx.fillStyle = b.color;
-      ctx.fillRect(0, 0, 3, 20);
-      ctx.fillText(b.txt, 7, 14);
+      ctx.translate(x, y); ctx.scale(sc, sc);
+      ctx.fillStyle = "#171310f0"; ctx.fillRect(-tw / 2, -10, tw, 20);
+      ctx.fillStyle = b.color; ctx.fillRect(-tw / 2, -10, 3, 20);
+      ctx.fillText(b.txt, -tw / 2 + 7, 4);
       ctx.restore();
     }
 
-    // 5. In-place Settlement Bursts
+    // In-place settlement bursts
     for (let i = bursts.length - 1; i >= 0; i--) {
-      const bu = bursts[i];
-      const age = now - bu.t;
-      if (age > 1100) { bursts.splice(i, 1); continue; }
-      const p = age / 1100;
-      const al = p > 0.65 ? 1 - (p - 0.65) / 0.35 : 1;
+      const bu = bursts[i], age = now - bu.t;
+      if (age > 1050) { bursts.splice(i, 1); continue; }
+      const p = age / 1050, al = p > 0.65 ? 1 - (p - 0.65) / 0.35 : 1;
       ctx.save();
       ctx.globalAlpha = al;
-      if (age < 420 && bu.end !== "escaped") {
-        const rad = 10 + (age / 420) * 34;
+      if (age < 400 && bu.end !== "escaped") {
+        const rad = 10 + (age / 400) * 38;
         ctx.strokeStyle = bu.end === "dual" ? "#ffd36a" : bu.end === "dead" ? "#ff7d6b" : "#b896ff";
-        ctx.lineWidth = 2.5 * (1 - age / 420);
+        ctx.lineWidth = 2.5 * (1 - age / 400);
         ctx.beginPath();
-        ctx.moveTo(bu.x, bu.y - rad);
-        ctx.lineTo(bu.x + rad, bu.y);
-        ctx.lineTo(bu.x, bu.y + rad);
-        ctx.lineTo(bu.x - rad, bu.y);
-        ctx.closePath();
-        ctx.stroke();
+        ctx.moveTo(bu.x, bu.y - rad); ctx.lineTo(bu.x + rad, bu.y);
+        ctx.lineTo(bu.x, bu.y + rad); ctx.lineTo(bu.x - rad, bu.y);
+        ctx.closePath(); ctx.stroke();
       }
       ctx.textAlign = "center";
-      ctx.font = "900 16px sans-serif";
-      ctx.fillStyle = "#16120e";
-      ctx.fillText(`+${nf(bu.gained)}`, bu.x + 1, bu.y - p * 28 + 1);
-      ctx.fillStyle = bu.end === "dual" ? "#fff09c" : "#ffe184";
-      ctx.fillText(`+${nf(bu.gained)}`, bu.x, bu.y - p * 28);
+      ctx.font = "900 17px sans-serif";
+      ctx.fillStyle = "#14100d"; ctx.fillText(`+${nf(bu.gained)}`, bu.x + 1, bu.y - p * 30 + 1);
+      ctx.fillStyle = bu.end === "dual" ? "#fff09c" : "#ffe184"; ctx.fillText(`+${nf(bu.gained)}`, bu.x, bu.y - p * 30);
       if (bu.tag) {
-        ctx.font = "700 10.5px sans-serif";
+        ctx.font = "800 11px sans-serif";
         ctx.fillStyle = bu.end === "fled" ? "#d5baff" : "#ffba9c";
-        ctx.fillText(bu.tag, bu.x, bu.y - p * 28 + 14);
+        ctx.fillText(bu.tag, bu.x, bu.y - p * 30 + 14);
       }
       ctx.textAlign = "left";
       ctx.restore();
     }
 
-    // 6. Flying Luminous Crystals
+    while (floorFlashes.length && now - floorFlashes[0].t > 380) floorFlashes.shift();
+    ctx.restore();
+
+    // Overlay FX canvas #fxc (flying crystals)
+    if (fxc.width !== Math.round(innerWidth * dpr) || fxc.height !== Math.round(innerHeight * dpr)) {
+      fxc.width = Math.round(innerWidth * dpr); fxc.height = Math.round(innerHeight * dpr);
+    }
+    fctx.save();
+    fctx.scale(dpr, dpr);
+    fctx.clearRect(0, 0, innerWidth, innerHeight);
     for (let i = crystals.length - 1; i >= 0; i--) {
-      const cr = crystals[i];
-      const age = now - cr.t0;
+      const cr = crystals[i], age = now - cr.t0;
       if (age < 0) continue;
-      const p = Math.min(1, age / cr.dur);
-      const it = 1 - p;
+      const p = Math.min(1, age / cr.dur), it = 1 - p;
       const x = it * it * cr.x0 + 2 * it * p * cr.cx + p * p * cr.tx;
       const y = it * it * cr.y0 + 2 * it * p * cr.cy + p * p * cr.ty;
-      ctx.save();
-      ctx.fillStyle = "#9ae6ff";
-      ctx.shadowColor = "#62c2ff";
-      ctx.shadowBlur = 8;
-      ctx.beginPath();
-      ctx.moveTo(x, y - 5); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 5); ctx.lineTo(x - 4, y);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-      if (p >= 1) {
-        if (!cr.pulsed) { cr.pulsed = true; pulseMagic(); }
-        crystals.splice(i, 1);
-      }
+      fctx.save();
+      fctx.fillStyle = "#9ae6ff"; fctx.shadowColor = "#62c2ff"; fctx.shadowBlur = 9;
+      fctx.beginPath();
+      fctx.moveTo(x, y - 6); fctx.lineTo(x + 4.5, y); fctx.lineTo(x, y + 6); fctx.lineTo(x - 4.5, y);
+      fctx.closePath(); fctx.fill();
+      fctx.restore();
+      if (p >= 1) { if (!cr.pulsed) { cr.pulsed = true; pulseMagic(); } crystals.splice(i, 1); }
     }
-
-    // Cleanup old flashes
-    while (floorFlashes.length && now - floorFlashes[0].t > 400) floorFlashes.shift();
-
-    ctx.restore();
+    fctx.restore();
   }
 
-  // --- DOM UI Render ---
-  function renderHUD() {
-    const S = G.state;
+  // === Hit testing on active isometric layer ===
+  function hitMap(clientX, clientY) {
+    const rect = cv.getBoundingClientRect();
+    if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return null;
+    const x = clientX - rect.left, y = clientY - rect.top;
+    const cx = rect.width * 0.5 + camX, cy = rect.height * 0.5 + camY;
+    const T = baseTileSize(rect.width, rect.height);
+    const [wx, wy] = screenToIso(x, y, cx, cy, T);
+    if (activeLayer === "surface") {
+      const nearStairs = Math.hypot(wx - 2.0, wy - 2.5) < 0.85;
+      return { layer: "surface", wx, wy, stairs: nearStairs ? "down" : null };
+    }
+    const fi = activeFloorIdx();
+    const fl = G.state.floors[fi];
+    const inChamber = wx >= -0.15 && wx <= CHAMBER + 0.15 && wy >= -0.15 && wy <= CHAMBER + 0.15;
+    if (!inChamber) return { layer: activeLayer, fi, inChamber: false, slotIdx: null, stairs: null };
+    // Check permanent slot pedestals first
+    for (let si = 0; si < fl.permSlots.length; si++) {
+      const [swx, swy] = SLOT_COORDS[si] || [2, 2.75];
+      const [sx, sy] = isoToScreen(swx, swy, cx, cy, T);
+      if (Math.hypot(x - sx, y - (sy - T * 0.15)) < T * 0.45) {
+        return { layer: activeLayer, fi, inChamber: true, slotIdx: si, stairs: null, clientXY: [rect.left + sx, rect.top + sy] };
+      }
+    }
+    // Check upstairs / downstairs stairs
+    if (!selHandIdx && Math.hypot(wx - 0.75, wy - 0.75) < 0.65) return { layer: activeLayer, fi, inChamber: true, slotIdx: null, stairs: "up" };
+    if (!selHandIdx && fi + 1 < G.state.floors.length && Math.hypot(wx - 3.35, wy - 3.35) < 0.65) return { layer: activeLayer, fi, inChamber: true, slotIdx: null, stairs: "down" };
+    return { layer: activeLayer, fi, inChamber: true, slotIdx: null, stairs: null };
+  }
+
+  // === Pointer-anchored #sheet.near ===
+  function openSheet(fi, clientX, clientY) {
+    sheetOpen = { fi, x: clientX, y: clientY };
+    renderSheet();
+  }
+  function closeSheet() {
+    sheetOpen = null;
+    $("sheet").classList.remove("on");
+  }
+  function renderSheet() {
+    const el = $("sheet");
+    if (!sheetOpen) { el.classList.remove("on"); return; }
+    const S = G.state, fi = sheetOpen.fi, fl = S.floors[fi];
+    if (!fl) { closeSheet(); return; }
+    const tc = G.terrainCost(fi), bc = G.bossCost(fi);
+    const title = fl.boss ? t("floor_label", { n: fl.depth }) : t("floor_lord", { n: fl.depth });
+    el.innerHTML = `
+      <div class="sh-h"><b>${title}</b><button id="sh-x">×</button></div>
+      <div class="sh-row">
+        <div class="art-icon sm" style="${itemBgStyle(G.TERRAINS[fl.terrain].art, 22)}"></div>
+        <div class="info"><b>${t("terrain." + fl.terrain)} Lv.${fl.terrainLv}</b><div class="sub">${terrainDescText(fl.terrain, fl.terrainLv)}</div></div>
+        <button id="sh-ut" ${tc === null || S.magic < tc ? "disabled" : ""} class="${tc !== null && S.magic >= tc ? "gold" : ""}">${tc === null ? t("max") : t("up_terrain", { n: nf(tc) })}</button>
+      </div>
+      ${fl.boss ? `<div class="sh-row">
+        <div class="art-icon sm" style="${itemBgStyle(G.BOSSES[fl.boss.id].art, 22)}"></div>
+        <div class="info"><b>${t("boss." + fl.boss.id)} Lv.${fl.boss.lv}</b><div class="sub">${bossDescText(fl.boss.id, fl.boss.lv)}</div></div>
+        <button id="sh-ub" ${bc === null || S.magic < bc ? "disabled" : ""} class="${bc !== null && S.magic >= bc ? "gold" : ""}">${bc === null ? t("max") : t("up_boss", { n: nf(bc) })}</button>
+      </div>` : ""}
+      ${fl.permSlots.length ? fl.permSlots.map((c, idx) => c
+        ? `<div class="sh-row"><div class="art-icon sm" style="${itemBgStyle(G.CARDS[c.id].art, 22)}"></div><div class="info"><b>${t("card." + c.id)} Lv.${c.lv}</b><div class="sub">${cardDescText(c)}</div></div><button data-sh-un="${idx}">${t("unsocket_btn")}</button></div>`
+        : `<div class="sh-row"><div class="info"><span style="color:var(--dim)">${t("socket_empty")}</span></div></div>`).join("")
+        : `<div class="sh-row"><div class="info"><span style="color:var(--dim)">${t("socket_locked")}</span></div><button id="sh-go-lord">${t("tab_lord")}</button></div>`}
+    `;
+    el.classList.add("on");
+    const ew = el.offsetWidth, eh = el.offsetHeight;
+    const left = Math.max(6, Math.min(innerWidth - ew - 6, sheetOpen.x + 12));
+    const top = Math.max(6, Math.min(innerHeight - eh - 6, sheetOpen.y - 16));
+    el.style.left = left + "px"; el.style.top = top + "px";
+    $("sh-x").onclick = closeSheet;
+    $("sh-ut").onclick = () => { if (G.upgradeTerrain(fi).ok) { renderSheet(); refreshAll(); } };
+    if ($("sh-ub")) $("sh-ub").onclick = () => { if (G.upgradeBoss(fi).ok) { renderSheet(); refreshAll(); } };
+    if ($("sh-go-lord")) $("sh-go-lord").onclick = () => { closeSheet(); switchTab("lord"); if (drawerMQ.matches) setDrawer("half"); };
+    el.querySelectorAll("[data-sh-un]").forEach(b => b.onclick = () => {
+      const r = G.unsocketCard(fi, +b.dataset.shUn);
+      if (r.ok) { toast(t("unsocketed_toast", { card: t("card." + r.card.id) })); renderSheet(); refreshAll(); }
+      else if (r.err) toast(t(r.err));
+    });
+  }
+
+  // === Drag-and-Drop (Hand card -> Floor cast / Slot socket; Map socketed card -> Drag out to reclaim!) ===
+  let drag = null, noClick = false;
+  function startDrag(e, src, html) {
+    if (drag || (e.button !== undefined && e.button !== 0)) return;
+    e.preventDefault();
+    drag = { src, html, pid: e.pointerId, x0: e.clientX, y0: e.clientY, moved: false, ghost: null, tip: null, gx: e.clientX, gy: e.clientY, tx: e.clientX, ty: e.clientY, vx: 0, sc: 1.05, over: false };
+    window.addEventListener("pointermove", onDragMove);
+    window.addEventListener("pointerup", onDragEnd);
+    window.addEventListener("pointercancel", onDragAbort);
+  }
+  function ghostTick() {
+    const d = drag; if (!d || !d.ghost) return;
+    const px = d.gx; d.gx += (d.tx - d.gx) * 0.35; d.gy += (d.ty - d.gy) * 0.35;
+    d.vx = d.vx * 0.6 + (d.gx - px) * 0.4;
+    const rot = Math.max(-15, Math.min(15, d.vx * 1.1));
+    d.sc += ((d.over ? 0.62 : 1.05) - d.sc) * 0.28;
+    d.ghost.style.left = d.gx + "px"; d.ghost.style.top = d.gy + "px";
+    d.ghost.style.transformOrigin = "0 100%";
+    d.ghost.style.transform = `rotate(${rot.toFixed(1)}deg) scale(${d.sc.toFixed(3)})`;
+    requestAnimationFrame(ghostTick);
+  }
+  function onDragMove(e) {
+    if (!drag || e.pointerId !== drag.pid) return;
+    if (!drag.moved) {
+      if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 7) return;
+      drag.moved = true;
+      document.body.classList.add("dragging-card");
+      if (drawerMQ.matches && drawer !== "peek") setDrawer("peek");
+      const g = document.createElement("div"); g.id = "ghost";
+      g.innerHTML = drag.html + `<div class="ghost-tip"></div>`;
+      document.body.appendChild(g);
+      drag.ghost = g; drag.tip = g.querySelector(".ghost-tip");
+      drag.gx = e.clientX; drag.gy = e.clientY;
+      ghostTick();
+    }
+    const mb = cv.getBoundingClientRect();
+    drag.over = e.clientX >= mb.left && e.clientX <= mb.right && e.clientY >= mb.top && e.clientY <= mb.bottom;
+    drag.tx = e.clientX + (drag.over ? 8 : -44); drag.ty = e.clientY + (drag.over ? -54 : -50);
+    const hit = hitMap(e.clientX, e.clientY);
+    hoverChamber = !!(hit && hit.inChamber);
+    hoverSlotIdx = hit && hit.slotIdx !== null ? hit.slotIdx : null;
+
+    let tip = "", reclaim = false;
+    if (drag.src.kind === "hand") {
+      if (hit && hit.layer !== "surface" && hit.inChamber) {
+        const fl = G.state.floors[hit.fi];
+        if (hit.slotIdx !== null && !G.state.raid && fl.permSlots[hit.slotIdx] === null) tip = t("drag_socket");
+        else tip = t("drag_cast", { n: fl.depth });
+      }
+    } else if (drag.src.kind === "slot") {
+      if (!hit || !hit.inChamber) { tip = t("drag_reclaim"); reclaim = true; }
+    }
+    if (drag.tip.textContent !== tip) drag.tip.textContent = tip;
+    drag.ghost.classList.toggle("reclaim", reclaim);
+    drag.ghost.classList.toggle("over", drag.over);
+  }
+  function onDragAbort() {
+    window.removeEventListener("pointermove", onDragMove);
+    window.removeEventListener("pointerup", onDragEnd);
+    window.removeEventListener("pointercancel", onDragAbort);
+    document.body.classList.remove("dragging-card");
+    if (drag?.ghost) drag.ghost.remove();
+    drag = null; hoverChamber = false; hoverSlotIdx = null;
+  }
+  function onDragEnd(e) {
+    if (!drag || e.pointerId !== drag.pid) return;
+    const d = drag;
+    onDragAbort();
+    if (!d.moved) return;
+    noClick = true; setTimeout(() => noClick = false, 60);
+    const hit = hitMap(e.clientX, e.clientY);
+    if (d.src.kind === "hand") {
+      // Cancel outside chamber -> do NOT cast (matches fc1cc4a)
+      if (!hit || hit.layer === "surface" || !hit.inChamber) return;
+      const fl = G.state.floors[hit.fi];
+      if (hit.slotIdx !== null && !G.state.raid && fl.permSlots[hit.slotIdx] === null) {
+        const r = G.socketCard(d.src.uid, hit.fi, hit.slotIdx);
+        if (r.ok) { selHandIdx = null; toast(t("socketed_toast", { card: t("card." + r.card.id), n: r.depth })); refreshAll(); }
+        else if (r.err) toast(t(r.err));
+      } else {
+        const r = G.castCard(d.src.hi, hit.fi);
+        if (r.ok) { selHandIdx = null; refreshAll(); }
+        else if (r.err) toast(t(r.err));
+      }
+    } else if (d.src.kind === "slot") {
+      if (!hit || !hit.inChamber) {
+        const r = G.unsocketCard(d.src.fi, d.src.slotIdx);
+        if (r.ok) {
+          toast(t("unsocketed_toast", { card: t("card." + r.card.id) }));
+          refreshAll();
+          flyCardToHand(r.card.id, [e.clientX, e.clientY], r.card.uid);
+          const el = $("hand")?.querySelector(`.card[data-uid="${r.card.uid}"]`);
+          if (el) { el.classList.remove("just-back"); void el.offsetWidth; el.classList.add("just-back"); }
+        } else if (r.err) toast(t(r.err));
+      }
+    }
+  }
+
+  // === Canvas Pan, Vertical Layer Swipe, Right-Click Reclaim & Tap ===
+  let pan = null, blockClick = false;
+  cv.addEventListener("contextmenu", e => e.preventDefault());
+  cv.addEventListener("pointerdown", e => {
+    if (drag) return;
+    blockClick = false;
+    const hit = hitMap(e.clientX, e.clientY);
+    // Direct drag on a socketed card pedestal -> drag out to reclaim!
+    if (e.button === 0 && !selHandIdx && hit && hit.slotIdx !== null && hit.layer !== "surface") {
+      const c = G.state.floors[hit.fi]?.permSlots[hit.slotIdx];
+      if (c) { startDrag(e, { kind: "slot", fi: hit.fi, slotIdx: hit.slotIdx }, cardHtml(c, -1, false)); return; }
+    }
+    cv.setPointerCapture(e.pointerId);
+    pan = { pid: e.pointerId, btn: e.button, x0: e.clientX, y0: e.clientY, cx0: camX, cy0: camY, moved: false, mode: null, p0: layerPos, hit };
+  });
+  cv.addEventListener("pointermove", e => {
+    if (!pan) {
+      const hit = hitMap(e.clientX, e.clientY);
+      hoverChamber = !!(hit && hit.inChamber);
+      hoverSlotIdx = hit && hit.slotIdx !== null ? hit.slotIdx : null;
+      return;
+    }
+    if (e.pointerId !== pan.pid) return;
+    const dx = e.clientX - pan.x0, dy = e.clientY - pan.y0;
+    if (!pan.moved && Math.hypot(dx, dy) > 8) {
+      pan.moved = true;
+      blockClick = true;
+      // Vertical drag when unzoomed switches layers cleanly (matches iso_map.js)
+      if (zoom <= 1.15 && Math.abs(dy) > Math.abs(dx) * 1.25) {
+        pan.mode = "layer";
+        layerDragging = true; layerTarget = null;
+      } else {
+        pan.mode = "pan";
+        document.body.classList.add("panning");
+      }
+    }
+    if (pan.mode === "layer") {
+      const maxIdx = layerList().length - 1;
+      const raw = pan.p0 - dy / 180;
+      layerPos = Math.max(-0.25, Math.min(maxIdx + 0.25, raw));
+    } else if (pan.mode === "pan") {
+      camX = Math.max(-240, Math.min(240, pan.cx0 + dx));
+      camY = Math.max(-180, Math.min(180, pan.cy0 + dy));
+    }
+  });
+  function endPan(e) {
+    if (!pan || e.pointerId !== pan.pid) return;
+    const p = pan; pan = null;
+    document.body.classList.remove("panning");
+    if (p.mode === "layer") {
+      layerDragging = false;
+      const list = layerList();
+      const idx = Math.max(0, Math.min(list.length - 1, Math.round(layerPos)));
+      setLayer(list[idx]);
+      return;
+    }
+    if (!p.moved && p.btn === 2) {
+      // Desktop right-click: cancel card or direct reclaim socketed card
+      if (selHandIdx !== null) { selHandIdx = null; clearToast(); renderWork(); return; }
+      if (p.hit && p.hit.slotIdx !== null && p.hit.layer !== "surface") {
+        const r = G.unsocketCard(p.hit.fi, p.hit.slotIdx);
+        if (r.ok) {
+          toast(t("unsocketed_toast", { card: t("card." + r.card.id) }));
+          refreshAll();
+          flyCardToHand(r.card.id, p.hit.clientXY, r.card.uid);
+        }
+      }
+    }
+  }
+  cv.addEventListener("pointerup", endPan);
+  cv.addEventListener("pointercancel", endPan);
+
+  cv.addEventListener("click", e => {
+    if (noClick || blockClick) return;
+    const hit = hitMap(e.clientX, e.clientY);
+    if (!hit) return;
+    if (hit.layer === "surface") {
+      if (hit.stairs === "down") setLayer("b1");
+      else if (drawerMQ.matches && drawer === "half") setDrawer("peek");
+      return;
+    }
+    if (!hit.inChamber) {
+      closeSheet();
+      if (selHandIdx !== null) { selHandIdx = null; clearToast(); renderWork(); }
+      else if (drawerMQ.matches && drawer === "half") setDrawer("peek");
+      return;
+    }
+    const S = G.state, fl = S.floors[hit.fi];
+    if (selHandIdx !== null && S.hand[selHandIdx] !== undefined) {
+      const uid = S.hand[selHandIdx];
+      if (hit.slotIdx !== null && !S.raid && fl.permSlots[hit.slotIdx] === null) {
+        const r = G.socketCard(uid, hit.fi, hit.slotIdx);
+        if (r.ok) { selHandIdx = null; toast(t("socketed_toast", { card: t("card." + r.card.id), n: r.depth })); refreshAll(); return; }
+        else if (r.err) { toast(t(r.err)); return; }
+      }
+      const r = G.castCard(selHandIdx, hit.fi);
+      if (r.ok) { selHandIdx = null; clearToast(); refreshAll(); return; }
+      else if (r.err) toast(t(r.err));
+      return;
+    }
+    if (hit.stairs === "up") { setLayer(hit.fi === 0 ? "surface" : "b" + hit.fi); return; }
+    if (hit.stairs === "down") { setLayer("b" + (hit.fi + 2)); return; }
+    openSheet(hit.fi, e.clientX, e.clientY);
+  });
+
+  // Wheel layer switching & Ctrl+wheel zoom
+  let lastWheel = 0;
+  cv.addEventListener("wheel", e => {
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey) {
+      zoomTarget = Math.max(0.65, Math.min(1.85, zoomTarget * Math.exp(-e.deltaY * 0.0018)));
+      return;
+    }
+    if (e.timeStamp - lastWheel < 200 || Math.abs(e.deltaY) < 12) return;
+    lastWheel = e.timeStamp;
+    const list = layerList(), cur = list.indexOf(activeLayer);
+    const next = list[cur + Math.sign(e.deltaY)];
+    if (next) setLayer(next);
+  }, { passive: false });
+
+  // === Layer Dropdown Menu ===
+  function updateLayerMenu() {
+    const list = layerList();
+    if (!list.includes(activeLayer)) activeLayer = list[list.length - 1];
     const map = G.currentMap();
+    const labelOf = id => {
+      if (id === "surface") return t("surface_label", { map: t("map." + map.id) });
+      const fi = parseInt(id.slice(1), 10) - 1, fl = G.state.floors[fi];
+      return fl && !fl.boss ? t("floor_lord", { n: fl.depth }) : t("floor_label", { n: fi + 1 });
+    };
+    $("layer-btn").textContent = labelOf(activeLayer);
+    const menu = $("layer-menu");
+    menu.innerHTML = list.map(id => `<button type="button" role="option" data-l="${id}" aria-selected="${id === activeLayer}">${labelOf(id)}</button>`).join("");
+    menu.querySelectorAll("[data-l]").forEach(b => b.onclick = () => {
+      setLayer(b.dataset.l);
+      menu.hidden = true;
+      $("layer-btn").setAttribute("aria-expanded", "false");
+    });
+  }
+  $("layer-btn").onclick = e => {
+    e.stopPropagation();
+    const menu = $("layer-menu"), open = menu.hidden;
+    menu.hidden = !open;
+    $("layer-btn").setAttribute("aria-expanded", String(open));
+  };
+  $("sheet").addEventListener("click", e => e.stopPropagation());
+  document.addEventListener("click", e => {
+    if (!e.target.closest("#map-layers")) { $("layer-menu").hidden = true; $("layer-btn").setAttribute("aria-expanded", "false"); }
+    if (sheetOpen && !e.target.closest("#sheet") && e.target !== cv) closeSheet();
+  });
+
+  // === Card HTML Helper ===
+  function cardHtml(c, hi, showSocketBtn) {
+    const def = G.CARDS[c.id], S = G.state;
+    const fl = G.state.floors[Math.max(0, activeFloorIdx())];
+    const sel = hi >= 0 && selHandIdx === hi;
+    return `<div class="card ${sel ? "sel" : ""} ${hi >= 0 && S.energy < 1 ? "no-energy" : ""}" data-hi="${hi}" data-uid="${c.uid}">
+      <div class="ctop"><span class="cname">${t("card." + c.id)}</span><span class="clv">Lv.${c.lv}</span></div>
+      <div class="cart-box"><div class="art-icon" style="${itemBgStyle(def.art, 34)}"></div></div>
+      <div class="cdesc">${cardDescText(c)}</div>
+      ${showSocketBtn && fl ? `<button class="cqs gold" data-qsock="${c.uid}">${t("socket_btn", { n: fl.depth })}</button>` : ""}
+      <div class="cbar tag-${def.tag}"><span>${t("tag." + def.tag)}</span><span>${t("role." + def.role)}</span></div>
+    </div>`;
+  }
+
+  // === Render HUD, Wavebar & Work Panel ===
+  function renderHUD() {
+    const S = G.state, map = G.currentMap();
+    $("btn-codex").textContent = t("tab_codex");
     $("magic-num").textContent = nf(S.magic);
     $("mps-num").textContent = t("mps", { n: nf(G.magicPerSec()) });
-    $("infamy-pill").textContent = `${t("run_n", { n: G.meta.runs })} · ${t("infamy")} ${nf(G.meta.infamy)}`;
+    $("meta-pill").textContent = `${t("run_n", { n: G.meta.runs })} · ${t("infamy")} ${nf(G.meta.infamy)}`;
+    $("pz").textContent = paused ? t("resume") : t("pause");
+    $("pz").classList.toggle("on", paused);
+    $("pbadge").textContent = t("paused");
+    $("pbadge").classList.toggle("on", paused);
+    $("zfit").textContent = t("zoom_fit");
 
-    const rb = $("raid-btn");
+    // Wavebar & Actionbar Raid button
+    const wb = $("wavebar"), rb = $("raid-go-btn");
     if (S.raid) {
-      rb.className = "crimson live";
-      rb.innerHTML = t("raid_active", { left: S.raid.total - S.raid.stopped - S.raid.escaped.length, total: S.raid.total });
-      rb.disabled = true;
+      wb.classList.add("live");
+      $("wave-txt").textContent = t("raid_active", { left: S.raid.total - S.raid.stopped - S.raid.escaped.length, total: S.raid.total });
+      $("wave-est").textContent = "+50% " + t("energy");
+      $("wave-est").className = "est ok";
+      rb.disabled = true; rb.classList.remove("ready");
+      rb.textContent = t("raid_active", { left: S.raid.total - S.raid.stopped - S.raid.escaped.length, total: S.raid.total });
     } else {
+      wb.classList.remove("live");
       const est = G.estimateRaid();
+      $("wave-txt").textContent = `${t("wave_line", { tier: map.tier, map: t("map." + map.id), n: est.total })} · ${t("wave_click")}`;
+      $("wave-est").textContent = est.ok ? t("raid_est_ok") : t("raid_est_short", { ok: est.stopped, total: est.total });
+      $("wave-est").className = "est " + (est.ok ? "ok" : "no");
       rb.disabled = !!S.bossOffer;
-      rb.className = est.ok ? "emerald glow" : "crimson";
-      rb.innerHTML = `${t("challenge_raid", { n: map.tier })} <span class="est ${est.ok ? "ok" : "no"}">${est.ok ? t("raid_est_ok") : t("raid_est_short", { ok: est.stopped, total: est.total })}</span>`;
+      rb.textContent = t("challenge_raid", { n: map.tier });
+      rb.classList.toggle("ready", est.ok && !S.bossOffer);
     }
 
+    const curFi = activeFloorIdx();
+    const curFl = curFi >= 0 ? S.floors[curFi] : null;
+    $("bar-main").textContent = `${t("tier_badge", { n: map.tier, name: t("map." + map.id) })} · ${t("floors_n", { n: S.floors.length })}`;
+    $("bar-sub").textContent = curFl
+      ? `${t("terrain." + curFl.terrain)} Lv.${curFl.terrainLv} · ${t("floor_click_hint")}`
+      : t("surface_hint");
+
+    // Work tab labels + highlight
     const canSlot = G.lordSlotCost() !== null && S.magic >= G.lordSlotCost();
     const canRebirth = G.calcInfamy() >= 45 && S.tier >= 3;
-    $("btn-lord").textContent = t("tab_lord");
-    $("btn-lord").className = (canSlot || canRebirth) ? "gold glow" : "";
-    $("btn-deck").textContent = `${t("tab_deck")} (${S.deck.length})`;
-    $("btn-codex").textContent = t("tab_codex");
+    const tabs = $("hudnav").querySelectorAll(".tab");
+    tabs[0].textContent = t("tab_hand");
+    tabs[1].textContent = t("tab_lord") + (canSlot || canRebirth ? " !" : "");
+    tabs[2].textContent = `${t("tab_deck")} (${S.deck.length})`;
 
     // Coach
     const coachEl = $("coach");
-    if (coachDismissed) {
-      coachEl.classList.add("off");
+    if (coachDismissed) { coachEl.classList.remove("on"); return; }
+    let ck = null, stepNo = 1;
+    if (S.totalWalks < 3 && S.totalMagic < 60) { ck = "coach_1"; stepNo = 1; }
+    else if (G.totalPermSlots() === 0 && G.lordSlotCost() !== null && S.magic >= G.lordSlotCost()) { ck = "coach_2"; stepNo = 2; }
+    else if (G.totalPermSlots() > 0 && G.socketedUids().size === 0) { ck = "coach_3"; stepNo = 3; }
+    else if (S.tier === 1 && G.estimateRaid().ok) { ck = "coach_4"; stepNo = 4; }
+    else if (S.tier >= 3 && G.meta.runs === 1) { ck = "coach_5"; stepNo = 5; }
+    if (ck) {
+      coachEl.classList.add("on");
+      coachEl.innerHTML = `<div class="ch"><span>${stepNo}/5</span><button id="cx">×</button></div><div class="cx">${t(ck)}</div>`;
+      $("cx").onclick = () => { coachDismissed = true; coachEl.classList.remove("on"); };
     } else {
-      let ck = null;
-      if (S.totalWalks < 3 && S.totalMagic < 60) ck = "coach_1";
-      else if (G.totalPermSlots() === 0 && G.lordSlotCost() !== null && S.magic >= G.lordSlotCost()) ck = "coach_2";
-      else if (G.totalPermSlots() > 0 && G.socketedUids().size === 0) ck = "coach_3";
-      else if (S.tier === 1 && G.estimateRaid().ok) ck = "coach_4";
-      else if (S.tier >= 3 && G.meta.runs === 1) ck = "coach_5";
-      if (ck) {
-        coachEl.classList.remove("off");
-        coachEl.innerHTML = `<span class="txt">${t(ck)}</span><button id="coach-x">×</button>`;
-        $("coach-x").onclick = () => { coachDismissed = true; coachEl.classList.add("off"); };
-      } else {
-        coachEl.classList.add("off");
-      }
+      coachEl.classList.remove("on");
     }
   }
 
-  function renderFloorBar() {
+  function renderWork() {
     const S = G.state;
-    if (selFloorIdx >= S.floors.length) selFloorIdx = S.floors.length - 1;
-    const fl = S.floors[selFloorIdx];
-    const tc = G.terrainCost(selFloorIdx);
-    const bc = G.bossCost(selFloorIdx);
-    const hasSelCard = selHandIdx !== null && S.hand[selHandIdx] !== undefined;
-
-    let slotsHtml = "";
-    if (!fl.permSlots.length) {
-      slotsHtml = `<span class="slot-chip empty">${t("socket_locked")}</span>`;
-    } else {
-      slotsHtml = fl.permSlots.map((c, idx) => {
-        if (c) {
-          return `<span class="slot-chip"><span class="art-icon sm" style="${itemBgStyle(G.CARDS[c.id].art, 22)}"></span><b>${t("card." + c.id)}</b> Lv.${c.lv} <button data-unsock="${idx}">${t("unsocket_btn")}</button></span>`;
-        }
-        return `<span class="slot-chip empty ${hasSelCard ? "ready" : ""}" data-sock="${idx}">${t("socket_empty")}</span>`;
-      }).join("");
-    }
-
-    const floorTitle = fl.boss ? t("floor_label", { n: fl.depth }) : t("floor_lord", { n: fl.depth });
-    const fb = $("fbar");
-    fb.innerHTML = `
-      <span class="fname">${floorTitle} · ${t("terrain." + fl.terrain)} Lv.${fl.terrainLv}</span>
-      <span class="fdesc">${terrainDescText(fl.terrain, fl.terrainLv)}</span>
-      <div class="fslots">${slotsHtml}</div>
-      <div class="facts">
-        <button id="up-terrain" ${tc === null || S.magic < tc ? "disabled" : ""} class="${tc !== null && S.magic >= tc ? "gold" : ""}">${tc === null ? t("max") : t("up_terrain", { n: nf(tc) })}</button>
-        ${fl.boss ? `<button id="up-boss" ${bc === null || S.magic < bc ? "disabled" : ""} class="${bc !== null && S.magic >= bc ? "gold" : ""}">${bc === null ? t("max") : t("up_boss", { n: nf(bc) })}</button>` : ""}
-      </div>
-    `;
-
-    $("up-terrain").onclick = () => { if (G.upgradeTerrain(selFloorIdx).ok) refreshAll(); };
-    if ($("up-boss")) $("up-boss").onclick = () => { if (G.upgradeBoss(selFloorIdx).ok) refreshAll(); };
-    fb.querySelectorAll("[data-unsock]").forEach(b => b.onclick = () => {
-      const r = G.unsocketCard(selFloorIdx, +b.dataset.unsock);
-      if (r.ok) { toast(t("unsocketed_toast", { card: t("card." + r.card.id) })); refreshAll(); }
-      else if (r.err) toast(t(r.err));
+    // Hand & Packs tab
+    $("packs-t").textContent = t("packs_t");
+    $("hand-t").textContent = t("hand_t");
+    const pc = G.packCost();
+    const unlockedPacks = DATA.packs.filter(p => S.tier >= p.unlock_tier);
+    $("packs").innerHTML = unlockedPacks.map(p => `
+      <button class="pk ${S.magic >= pc && !S.offer ? "coach-hl" : ""}" data-pack="${p.id}" ${S.magic < pc || S.offer ? "disabled" : ""} style="border-color:${p.color}">
+        <div class="art-icon" style="${itemBgStyle(p.art, 34)}"></div>
+        <div><div class="pkn">${t("pack." + p.id)}</div><div class="pkp">${t("magic")} ${nf(pc)}</div></div>
+      </button>`).join("");
+    $("packs").querySelectorAll("[data-pack]").forEach(b => b.onclick = () => {
+      if (G.openPack().ok) openOfferModal();
     });
-    fb.querySelectorAll("[data-sock]").forEach(el => el.onclick = () => {
-      if (!hasSelCard) return;
-      const uid = S.hand[selHandIdx];
-      const r = G.socketCard(uid, selFloorIdx, +el.dataset.sock);
-      if (r.ok) {
-        selHandIdx = null;
-        toast(t("socketed_toast", { card: t("card." + r.card.id), n: r.depth }));
-        refreshAll();
-      } else if (r.err) toast(t(r.err));
-    });
-  }
 
-  function renderDock() {
-    const S = G.state;
+    // Energy orbs
     const emax = G.energyMax();
     let orbsHtml = "";
     for (let i = 0; i < emax; i++) {
@@ -903,6 +1549,7 @@ __ENGINE__
     }
     $("orbs").innerHTML = orbsHtml;
     $("deck-meta").textContent = t("deck_counts", { draw: S.drawPile.length, disc: S.discardPile.length, perm: G.socketedUids().size });
+    $("hand-sub").textContent = t("energy") + ` ${Math.floor(S.energy)}/${emax}`;
 
     const acb = $("btn-autocast");
     if (G.tLv("auto_cast") > 0) {
@@ -912,213 +1559,210 @@ __ENGINE__
     } else acb.style.display = "none";
 
     // Hand cards
-    const fl = S.floors[selFloorIdx];
-    const hasEmptySlot = fl && fl.permSlots.some(x => x === null) && !S.raid;
+    const curFi = Math.max(0, activeFloorIdx());
+    const curFl = S.floors[curFi];
+    const hasEmptySlot = !!(curFl && curFl.permSlots.some(x => x === null) && !S.raid);
     const handEl = $("hand");
     handEl.innerHTML = S.hand.map((uid, hi) => {
       const c = G.findCard(uid);
-      if (!c) return "";
-      const def = G.CARDS[c.id];
-      const sel = selHandIdx === hi;
-      return `<div class="card ${sel ? "sel" : ""} ${S.energy < 1 ? "no-energy" : ""}" data-hi="${hi}" data-uid="${uid}">
-        <div class="ch"><span class="cname">${t("card." + c.id)}</span><span class="clv">Lv.${c.lv}</span></div>
-        <div class="cart">
-          <div class="art-icon" style="${itemBgStyle(def.art, 34)}"></div>
-          <div><span class="role-tag role-${def.role}">${t("role." + def.role)}</span> <span class="role-tag" style="background:#1c1713;color:#cfc2b0">${t("tag." + def.tag)}</span></div>
-        </div>
-        <div class="cdesc">${cardDescText(c)}</div>
-        ${hasEmptySlot ? `<div class="cact"><button data-qsock="${uid}">${t("socket_btn", { n: fl.depth })}</button></div>` : ""}
-      </div>`;
+      return c ? cardHtml(c, hi, hasEmptySlot) : "";
     }).join("");
 
     handEl.querySelectorAll(".card").forEach(el => {
       el.addEventListener("click", e => {
-        if (e.target.closest("[data-qsock]")) return;
+        if (noClick || e.target.closest("[data-qsock]")) return;
         const hi = +el.dataset.hi;
-        selHandIdx = selHandIdx === hi ? null : hi;
-        if (selHandIdx !== null) {
-          const c = G.findCard(S.hand[selHandIdx]);
-          if (c) toast(t("cast_selected", { card: t("card." + c.id) }));
-        }
-        renderFloorBar(); renderDock();
+        if (selHandIdx === hi) { selHandIdx = null; clearToast(); renderWork(); return; }
+        selHandIdx = hi;
+        const c = G.findCard(S.hand[hi]);
+        if (c) toast(t("cast_selected", { card: t("card." + c.id) }));
+        if (activeLayer === "surface") setLayer("b1");
+        if (drawerMQ.matches && drawer !== "peek") setDrawer("peek");
+        renderWork();
       });
       el.addEventListener("pointerdown", e => {
-        if (e.target.closest("button") || e.button !== 0) return;
-        const hi = +el.dataset.hi;
-        dragState = { hi, uid: +el.dataset.uid, x0: e.clientX, y0: e.clientY, moved: false, ghost: null };
+        if (e.target.closest("button")) return;
+        const hi = +el.dataset.hi, uid = +el.dataset.uid, c = G.findCard(uid);
+        if (c) startDrag(e, { kind: "hand", hi, uid }, cardHtml(c, -1, false));
       });
     });
     handEl.querySelectorAll("[data-qsock]").forEach(b => b.onclick = e => {
       e.stopPropagation();
       const uid = +b.dataset.qsock;
-      const r = G.socketCard(uid, selFloorIdx, null);
-      if (r.ok) {
-        selHandIdx = null;
-        toast(t("socketed_toast", { card: t("card." + r.card.id), n: r.depth }));
-        refreshAll();
-      } else if (r.err) toast(t(r.err));
+      const r = G.socketCard(uid, curFi, null);
+      if (r.ok) { selHandIdx = null; toast(t("socketed_toast", { card: t("card." + r.card.id), n: r.depth })); refreshAll(); }
+      else if (r.err) toast(t(r.err));
     });
 
-    const pc = G.packCost();
-    const pb = $("pack-btn");
-    pb.textContent = t("open_pack", { n: nf(pc) });
-    pb.disabled = S.magic < pc || !!S.offer;
-    pb.classList.toggle("glow", S.magic >= pc && !S.offer);
+    // Lord tab (in-panel, no modal required!)
+    if (activeTab === "lord") renderLordTab();
+    if (activeTab === "deck") renderDeckTab();
   }
 
-  // Drag card directly to floor
-  window.addEventListener("pointermove", e => {
-    if (!dragState) return;
-    if (!dragState.moved) {
-      if (Math.hypot(e.clientX - dragState.x0, e.clientY - dragState.y0) < 10) return;
-      dragState.moved = true;
-      const g = document.createElement("div");
-      g.id = "ghost";
-      const src = $("hand").querySelector(`.card[data-hi="${dragState.hi}"]`);
-      if (src) g.innerHTML = src.outerHTML;
-      document.body.appendChild(g);
-      dragState.ghost = g;
-    }
-    dragState.ghost.style.left = e.clientX + "px";
-    dragState.ghost.style.top = e.clientY + "px";
-  });
-  window.addEventListener("pointerup", e => {
-    if (!dragState) return;
-    const d = dragState; dragState = null;
-    if (d.ghost) d.ghost.remove();
-    if (!d.moved) return;
-    const hit = floorAtClient(e.clientX, e.clientY);
-    if (hit) {
-      if (hit.slotIdx !== null && !G.state.raid) {
-        const r = G.socketCard(d.uid, hit.fi, hit.slotIdx);
-        if (r.ok) { selHandIdx = null; toast(t("socketed_toast", { card: t("card." + r.card.id), n: r.depth })); refreshAll(); return; }
-      }
-      const r = G.castCard(d.hi, hit.fi);
-      if (r.ok) { selHandIdx = null; selFloorIdx = hit.fi; refreshAll(); }
-      else if (r.err) toast(t(r.err));
-    }
-  });
-
-  function floorAtClient(cx, cy) {
-    const rect = cv.getBoundingClientRect();
-    if (cx < rect.left || cx > rect.right || cy < rect.top || cy > rect.bottom) return null;
-    const x = cx - rect.left, y = cy - rect.top;
-    const cssW = rect.width;
-    for (let fi = 0; fi < G.state.floors.length; fi++) {
-      const r = floorRect(fi, cssW);
-      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
-        const sRects = slotRects(fi, G.state.floors[fi], cssW);
-        let slotIdx = null;
-        for (const sr of sRects) {
-          if (x >= sr.x && x <= sr.x + sr.w && y >= sr.y && y <= sr.y + sr.h) { slotIdx = sr.idx; break; }
-        }
-        return { fi, slotIdx };
-      }
-    }
-    return null;
-  }
-
-  cv.addEventListener("click", e => {
-    const hit = floorAtClient(e.clientX, e.clientY);
-    if (!hit) return;
-    selFloorIdx = hit.fi;
+  let chosenRbTerrain = "crypt";
+  function renderLordTab() {
     const S = G.state;
-    if (selHandIdx !== null && S.hand[selHandIdx] !== undefined) {
-      const uid = S.hand[selHandIdx];
-      if (hit.slotIdx !== null && !S.raid && S.floors[hit.fi].permSlots[hit.slotIdx] === null) {
-        const r = G.socketCard(uid, hit.fi, hit.slotIdx);
-        if (r.ok) { selHandIdx = null; toast(t("socketed_toast", { card: t("card." + r.card.id), n: r.depth })); refreshAll(); return; }
-      }
-      const r = G.castCard(selHandIdx, hit.fi);
-      if (r.ok) { selHandIdx = null; refreshAll(); return; }
-      else if (r.err) toast(t(r.err));
-    } else if (hit.slotIdx !== null && S.floors[hit.fi].permSlots[hit.slotIdx]) {
-      const r = G.unsocketCard(hit.fi, hit.slotIdx);
-      if (r.ok) { toast(t("unsocketed_toast", { card: t("card." + r.card.id) })); refreshAll(); return; }
-      else if (r.err) toast(t(r.err));
-    }
-    renderFloorBar(); renderDock();
+    const sc = G.lordSlotCost(), ac = G.lordAuraCost(), ec = G.lordEnergyCost(), gainInf = G.calcInfamy();
+    const openTerrains = DATA.terrains.filter(tr => tr.open || G.tLv("unlock_terrains") > 0).map(tr => tr.id);
+    if (!openTerrains.includes(chosenRbTerrain)) chosenRbTerrain = openTerrains[0];
+    const el = $("lord-tab");
+    el.innerHTML = `
+      <div class="sec-h">${t("lord_inrun")}</div>
+      <div class="row-item">
+        <div class="ri-info"><div class="ri-title">${t("lord_slot", { cur: G.totalPermSlots(), cap: G.maxPermSlots() })}</div><div class="ri-sub">${t("lord_slot_s")}</div></div>
+        <button id="buy-slot" class="${sc !== null && S.magic >= sc ? "gold" : ""}" ${sc === null || S.magic < sc ? "disabled" : ""}>${sc === null ? t("max") : nf(sc)}</button>
+      </div>
+      <div class="row-item">
+        <div class="ri-info"><div class="ri-title">${t("lord_aura", { lv: S.lordAuraLv + 1 })}</div><div class="ri-sub">${t("lord_aura_s", { n: 2 + S.lordAuraLv * 2 })}</div></div>
+        <button id="buy-aura" class="${ac !== null && S.magic >= ac ? "gold" : ""}" ${ac === null || S.magic < ac ? "disabled" : ""}>${ac === null ? t("max") : nf(ac)}</button>
+      </div>
+      <div class="row-item">
+        <div class="ri-info"><div class="ri-title">${t("lord_energy", { lv: S.lordEnergyLv })}</div><div class="ri-sub">${t("lord_energy_s", { n: G.energyMax() })}</div></div>
+        <button id="buy-energy" class="${ec !== null && S.magic >= ec ? "gold" : ""}" ${ec === null || S.magic < ec ? "disabled" : ""}>${ec === null ? t("max") : nf(ec)}</button>
+      </div>
+      <div class="rebirth-panel">
+        <div style="font-weight:800;color:#ffb8c0">${t("rebirth_box")}</div>
+        <div style="font-size:11.5px;color:#d6b8bc">${t("rebirth_s")}</div>
+        <div class="terrain-picks">${openTerrains.map(tid => `<button data-rbt="${tid}" class="${chosenRbTerrain === tid ? "on" : ""}">${t("terrain." + tid)}</button>`).join("")}</div>
+        <button id="btn-rebirth" class="${gainInf > 0 ? "crimson coach-hl" : ""}" ${gainInf <= 0 ? "disabled" : ""}>${t("rebirth_btn", { n: nf(gainInf) })}</button>
+      </div>
+      <div class="sec-h">${t("lord_meta")} · ${t("infamy")} ${nf(G.meta.infamy)}</div>
+      <div class="talent-grid">${DATA.lord_tree.map(tl => {
+        const cur = G.tLv(tl.id), cost = G.talentCost(tl.id), locked = tl.req && G.tLv(tl.req) <= 0, maxed = cost === null;
+        return `<div class="tcard ${cur > 0 ? "owned" : ""} ${locked ? "locked" : ""}">
+          <div style="display:flex;justify-content:space-between;font-weight:700;font-size:12.5px"><span>${t("meta." + tl.id)}</span><span style="color:var(--gold)">${cur}/${tl.max}</span></div>
+          <div style="font-size:11px;color:var(--dim);flex:1">${t("meta_desc." + tl.id)}</div>
+          <button data-tl="${tl.id}" ${locked || maxed || G.meta.infamy < cost ? "disabled" : ""} class="${!locked && !maxed && G.meta.infamy >= cost ? "gold" : ""}">${maxed ? t("max") : `${t("infamy")} ${cost}`}</button>
+        </div>`;
+      }).join("")}</div>
+      <div style="margin-top:10px;text-align:right"><button id="btn-reset">${t("reset_save")}</button></div>
+    `;
+    $("buy-slot").onclick = () => { if (G.buyLordSlot().ok) refreshAll(); };
+    $("buy-aura").onclick = () => { if (G.buyLordAura().ok) refreshAll(); };
+    $("buy-energy").onclick = () => { if (G.buyLordEnergy().ok) refreshAll(); };
+    el.querySelectorAll("[data-rbt]").forEach(b => b.onclick = () => { chosenRbTerrain = b.dataset.rbt; renderLordTab(); });
+    $("btn-rebirth").onclick = () => {
+      const r = G.rebirth(chosenRbTerrain);
+      selHandIdx = null; setLayer("b1");
+      toast(t("rebirth_done", { n: nf(r.gained), run: r.runs }));
+      refreshAll();
+    };
+    el.querySelectorAll("[data-tl]").forEach(b => b.onclick = () => { if (G.buyTalent(b.dataset.tl).ok) refreshAll(); });
+    $("btn-reset").onclick = () => { localStorage.removeItem(SAVE_KEY); location.reload(); };
+  }
+
+  function renderDeckTab() {
+    const S = G.state, sock = G.socketedUids(), rc = G.removeCost();
+    $("deck-tab").innerHTML = `
+      <div class="sec-h">${t("tab_deck")} (${S.deck.length}/${DATA.balance.deck_soft_cap})</div>
+      ${S.deck.map(c => {
+        const def = G.CARDS[c.id];
+        return `<div class="row-item">
+          <div class="art-icon sm" style="${itemBgStyle(def.art, 22)}"></div>
+          <div class="ri-info">
+            <div class="ri-title">${t("card." + c.id)} Lv.${c.lv} ${sock.has(c.uid) ? `<span class="trait-chip">${t("socketed_tag")}</span>` : ""}</div>
+            <div class="ri-sub">${cardDescText(c)}</div>
+          </div>
+          <button data-rm="${c.uid}" ${S.deck.length <= 4 || S.magic < rc ? "disabled" : ""}>${t("remove_btn", { n: nf(rc) })}</button>
+        </div>`;
+      }).join("")}
+    `;
+    $("deck-tab").querySelectorAll("[data-rm]").forEach(b => b.onclick = () => {
+      const r = G.removeCard(+b.dataset.rm);
+      if (r.ok) { toast(t("removed_card", { card: t("card." + r.card.id) })); refreshAll(); }
+    });
+  }
+
+  function switchTab(w) {
+    activeTab = w;
+    $("hudnav").querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.w === w));
+    $("wbody").querySelectorAll(".wtab").forEach(d => d.classList.toggle("on", d.dataset.w === w));
+    renderWork();
+  }
+  $("hudnav").querySelectorAll(".tab").forEach(b => b.onclick = () => {
+    switchTab(b.dataset.w);
+    if (drawerMQ.matches && drawer === "peek") setDrawer("half");
   });
 
-  // --- Modals ---
-  function openModal(mode) {
-    modalMode = mode;
-    pendingReplacePickIdx = null;
-    $("modal").classList.add("on");
-    renderModal();
+  // === 3D Flip-Card Offer Modal ===
+  function openOfferModal() {
+    const S = G.state, el = $("offer");
+    if (!S.offer) { el.classList.remove("on"); return; }
+    pendingReplaceIdx = null;
+    el.innerHTML = `<div class="offer-panel">
+      <div class="offer-title"><span>${t("pack_pick_t")}</span><button id="off-skip">${t("skip")}</button></div>
+      <div class="offer-cards">${S.offer.map((o, idx) => {
+        const def = G.CARDS[o.id];
+        return `<button class="fc" data-oi="${idx}">
+          <span class="face bk"><div class="art-icon" style="${itemBgStyle("boss-seal", 34)}"></div></span>
+          <span class="face fr">
+            <span class="pick-badge ${o.ownedUid ? "up" : "new"}">${o.ownedUid ? t("pack_up", { n: o.nextLv }) : t("pack_new")}</span>
+            <div style="display:flex;align-items:center;gap:6px"><div class="art-icon sm" style="${itemBgStyle(def.art, 22)}"></div><b style="font-size:13px">${t("card." + o.id)}</b></div>
+            <div style="font-size:11.5px;color:#dfd2be;line-height:1.4;flex:1">${cardDescText({ id: o.id, lv: o.nextLv, bonus: 0 })}</div>
+            <div class="cbar tag-${def.tag}" style="margin:-7px;margin-top:auto"><span>${t("tag." + def.tag)}</span><span>${t("role." + def.role)}</span></div>
+          </span>
+        </button>`;
+      }).join("")}</div>
+      <div id="off-hint" style="font-size:12px;color:var(--dim)"><button id="off-flip">${t("flip_all")}</button></div>
+    </div>`;
+    el.classList.add("on");
+    const fcs = [...el.querySelectorAll(".fc")];
+    const revealAll = () => { fcs.forEach(f => f.classList.add("open")); $("off-hint").textContent = t("offer_touch"); };
+    fcs.forEach((f, i) => setTimeout(() => { f.classList.add("open"); if (i === fcs.length - 1) $("off-hint").textContent = t("offer_touch"); }, RM ? 0 : 90 + i * 110));
+    $("off-flip").onclick = revealAll;
+    $("off-skip").onclick = () => { G.pickPack(-1); el.classList.remove("on"); refreshAll(); };
+    fcs.forEach(f => f.onclick = () => {
+      if (!f.classList.contains("open")) { revealAll(); return; }
+      const idx = +f.dataset.oi;
+      const r = G.pickPack(idx);
+      if (r.needReplace) { showReplacePicker(idx); return; }
+      if (r.ok && r.upgraded) toast(t("upgraded_card", { card: t("card." + r.card.id), n: r.card.lv }));
+      else if (r.ok && r.added) toast(t("added_card", { card: t("card." + r.card.id) }));
+      el.classList.remove("on");
+      refreshAll();
+    });
   }
+  function showReplacePicker(pickIdx) {
+    const el = $("offer");
+    el.innerHTML = `<div class="offer-panel">
+      <div class="offer-title"><span>${t("pack_replace")}</span><button id="off-skip">${t("skip")}</button></div>
+      <div class="grid3" style="width:100%">${G.state.deck.map(c => `<button class="pick-card" data-rep="${c.uid}"><b>${t("card." + c.id)} Lv.${c.lv}</b><span style="font-size:11.5px;color:var(--dim)">${cardDescText(c)}</span></button>`).join("")}</div>
+    </div>`;
+    $("off-skip").onclick = () => { G.pickPack(-1); el.classList.remove("on"); refreshAll(); };
+    el.querySelectorAll("[data-rep]").forEach(b => b.onclick = () => {
+      const r = G.pickPack(pickIdx, +b.dataset.rep);
+      if (r.ok && r.card) toast(t("added_card", { card: t("card." + r.card.id) }));
+      el.classList.remove("on"); refreshAll();
+    });
+  }
+
+  // === Raid / Boss / Codex Modal ===
+  function openModal(mode) { modalMode = mode; $("modal").classList.add("on"); renderModal(); }
   function closeModal() {
-    if (modalMode === "boss" && G.state.bossOffer) return; // must pick boss after raid win
-    modalMode = null;
-    $("modal").classList.remove("on");
-    refreshAll();
+    if (modalMode === "boss" && G.state.bossOffer) return;
+    modalMode = null; $("modal").classList.remove("on"); refreshAll();
   }
-
   function renderModal() {
-    const box = $("mbox");
-    const S = G.state;
+    const box = $("mbox"), S = G.state;
     if (modalMode === "raid") {
       const est = G.estimateRaid();
       box.innerHTML = `
         <div class="mhead"><h2>${t("raid_card_t", { n: est.tier, map: t("map." + est.mapId) })}</h2><button id="mclose">${t("close")}</button></div>
-        <div>${est.members.map(m => `
-          <div class="row-item">
-            <div class="ri-info">
-              <div class="ri-title">${t("kind." + m.kind)} ${m.traits.map(tr => `<span class="trait-chip" title="${t("trait_desc." + tr)}">${t("trait." + tr)}</span>`).join("")}</div>
-              <div class="ri-sub">${t("hp_short")} ${m.h}/${m.hMax} · ${t("fear_short")} ${m.f}/${m.fMax} ${m.traits.map(tr => `· ${t("trait_desc." + tr)}`).join(" ")}</div>
-              <div class="bar-mini h"><span style="width:${Math.min(100, m.h / m.hMax * 100)}%"></span></div>
-              <div class="bar-mini f"><span style="width:${Math.min(100, m.f / m.fMax * 100)}%"></span></div>
-            </div>
-            <b style="color:${m.ok ? "#8ef0a4" : "#ff9b8a"}">${m.ok ? "✓" : `-${Math.min(m.remH, m.remF)}`}</b>
-          </div>`).join("")}
-        </div>
+        ${est.members.map(m => `<div class="row-item">
+          <div class="ri-info">
+            <div class="ri-title">${t("kind." + m.kind)} ${m.traits.map(tr => `<span class="trait-chip">${t("trait." + tr)}</span>`).join("")}</div>
+            <div class="ri-sub">${t("hp_short")} ${m.h}/${m.hMax} · ${t("fear_short")} ${m.f}/${m.fMax} ${m.traits.map(tr => `· ${t("trait_desc." + tr)}`).join(" ")}</div>
+            <div class="bar-mini h"><span style="width:${Math.min(100, m.h / m.hMax * 100)}%"></span></div>
+            <div class="bar-mini f"><span style="width:${Math.min(100, m.f / m.fMax * 100)}%"></span></div>
+          </div>
+          <b style="color:${m.ok ? "#8ef0a4" : "#ff9b8a"}">${m.ok ? "✓" : `-${Math.min(m.remH, m.remF)}`}</b>
+        </div>`).join("")}
         <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
           <button id="raid-no">${t("raid_card_no")}</button>
           <button id="raid-go" class="${est.ok ? "emerald" : "crimson"}">${t("raid_card_go")}</button>
-        </div>
-      `;
+        </div>`;
       $("mclose").onclick = $("raid-no").onclick = closeModal;
-      $("raid-go").onclick = () => { if (G.startRaid().ok) { closeModal(); } };
-    } else if (modalMode === "pack" && S.offer) {
-      if (pendingReplacePickIdx !== null) {
-        box.innerHTML = `
-          <div class="mhead"><h2>${t("pack_replace")}</h2><button id="pskip">${t("skip")}</button></div>
-          <div class="grid3">${S.deck.map(c => `
-            <button class="pick-card" data-rep="${c.uid}">
-              <div class="ch"><span class="cname">${t("card." + c.id)}</span><span class="clv">Lv.${c.lv}</span></div>
-              <div class="cdesc">${cardDescText(c)}</div>
-            </button>`).join("")}</div>`;
-        $("pskip").onclick = () => { G.pickPack(-1); closeModal(); };
-        box.querySelectorAll("[data-rep]").forEach(b => b.onclick = () => {
-          const r = G.pickPack(pendingReplacePickIdx, +b.dataset.rep);
-          if (r.ok && r.card) toast(t("added_card", { card: t("card." + r.card.id) }));
-          closeModal();
-        });
-      } else {
-        box.innerHTML = `
-          <div class="mhead"><h2>${t("pack_pick_t")}</h2><button id="pskip">${t("skip")}</button></div>
-          <div class="grid3">${S.offer.map((o, idx) => {
-            const def = G.CARDS[o.id];
-            const previewInst = { id: o.id, lv: o.nextLv, bonus: 0 };
-            return `<button class="pick-card" data-pick="${idx}">
-              <span class="pick-badge ${o.ownedUid ? "up" : "new"}">${o.ownedUid ? t("pack_up", { n: o.nextLv }) : t("pack_new")}</span>
-              <div style="display:flex;align-items:center;gap:8px">
-                <div class="art-icon" style="${itemBgStyle(def.art, 34)}"></div>
-                <div><div style="font-weight:800;font-size:14px">${t("card." + o.id)}</div><span class="role-tag role-${def.role}">${t("role." + def.role)}</span></div>
-              </div>
-              <div style="font-size:12px;color:#dfd2be;line-height:1.4">${cardDescText(previewInst)}</div>
-            </button>`;
-          }).join("")}</div>`;
-        $("pskip").onclick = () => { G.pickPack(-1); closeModal(); };
-        box.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => {
-          const idx = +b.dataset.pick;
-          const r = G.pickPack(idx);
-          if (r.needReplace) { pendingReplacePickIdx = idx; renderModal(); return; }
-          if (r.ok && r.upgraded) toast(t("upgraded_card", { card: t("card." + r.card.id), n: r.card.lv }));
-          else if (r.ok && r.added) toast(t("added_card", { card: t("card." + r.card.id) }));
-          closeModal();
-        });
-      }
+      $("raid-go").onclick = () => { if (G.startRaid().ok) { if (activeLayer === "surface") setLayer("b1"); closeModal(); } };
     } else if (modalMode === "boss" && S.bossOffer) {
       const bo = S.bossOffer;
       box.innerHTML = `
@@ -1126,179 +1770,82 @@ __ENGINE__
         <div class="sec-h">${t("terrain_pick_t")}</div>
         <div class="terrain-picks">${bo.terrains.map(tid => `<button data-tp="${tid}" class="${bo.selectedTerrain === tid ? "on" : ""}">${t("terrain." + tid)} · ${terrainDescText(tid, 1)}</button>`).join("")}</div>
         <div class="grid3">${bo.bosses.map(bid => {
-          const bd = G.BOSSES[bid];
-          const lv = G.tLv("boss_pact") > 0 ? 2 : 1;
+          const bd = G.BOSSES[bid], lv = G.tLv("boss_pact") > 0 ? 2 : 1;
           return `<button class="pick-card" data-bp="${bid}">
-            <div style="display:flex;align-items:center;gap:8px">
-              <div class="art-icon" style="${itemBgStyle(bd.art, 34)}"></div>
-              <div><div style="font-weight:800;font-size:14px">${t("boss." + bid)} Lv.${lv}</div><span class="role-tag" style="background:${bd.color};color:#fff">${t("tag." + bd.tag)}</span></div>
-            </div>
-            <div style="font-size:12px;color:#dfd2be;line-height:1.4">${bossDescText(bid, lv)}</div>
+            <div style="display:flex;align-items:center;gap:8px"><div class="art-icon" style="${itemBgStyle(bd.art, 34)}"></div><div><b>${t("boss." + bid)} Lv.${lv}</b><div style="font-size:11px;color:var(--gold)">${t("tag." + bd.tag)}</div></div></div>
+            <div style="font-size:11.5px;color:#dfd2be;line-height:1.4">${bossDescText(bid, lv)}</div>
           </button>`;
         }).join("")}</div>`;
       box.querySelectorAll("[data-tp]").forEach(b => b.onclick = () => { bo.selectedTerrain = b.dataset.tp; renderModal(); });
       box.querySelectorAll("[data-bp]").forEach(b => b.onclick = () => {
         if (G.pickBoss(b.dataset.bp, bo.selectedTerrain).ok) {
-          selFloorIdx = G.state.floors.length - 1;
           modalMode = null; $("modal").classList.remove("on");
+          setLayer("b" + G.state.floors.length);
           refreshAll();
         }
-      });
-    } else if (modalMode === "lord") {
-      const sc = G.lordSlotCost(), ac = G.lordAuraCost(), ec = G.lordEnergyCost();
-      const gainInf = G.calcInfamy();
-      const openTerrains = DATA.terrains.filter(tr => tr.open || G.tLv("unlock_terrains") > 0).map(tr => tr.id);
-      box.innerHTML = `
-        <div class="mhead"><h2>${t("tab_lord")} · ${t("infamy")} ${nf(G.meta.infamy)}</h2><button id="mclose">${t("close")}</button></div>
-        <div class="sec-h">${t("lord_inrun")}</div>
-        <div class="row-item">
-          <div class="ri-info"><div class="ri-title">${t("lord_slot", { cur: G.totalPermSlots(), cap: G.maxPermSlots() })}</div><div class="ri-sub">${t("lord_slot_s")}</div></div>
-          <button id="buy-slot" class="${sc !== null && S.magic >= sc ? "gold" : ""}" ${sc === null || S.magic < sc ? "disabled" : ""}>${sc === null ? t("max") : nf(sc)}</button>
-        </div>
-        <div class="row-item">
-          <div class="ri-info"><div class="ri-title">${t("lord_aura", { lv: S.lordAuraLv + 1 })}</div><div class="ri-sub">${t("lord_aura_s", { n: 2 + S.lordAuraLv * 2 })}</div></div>
-          <button id="buy-aura" class="${ac !== null && S.magic >= ac ? "gold" : ""}" ${ac === null || S.magic < ac ? "disabled" : ""}>${ac === null ? t("max") : nf(ac)}</button>
-        </div>
-        <div class="row-item">
-          <div class="ri-info"><div class="ri-title">${t("lord_energy", { lv: S.lordEnergyLv })}</div><div class="ri-sub">${t("lord_energy_s", { n: G.energyMax() })}</div></div>
-          <button id="buy-energy" class="${ec !== null && S.magic >= ec ? "gold" : ""}" ${ec === null || S.magic < ec ? "disabled" : ""}>${ec === null ? t("max") : nf(ec)}</button>
-        </div>
-        <div class="rebirth-panel">
-          <div style="flex:1;min-width:200px">
-            <div style="font-weight:800;color:#ffb8c0">${t("rebirth_box")}</div>
-            <div style="font-size:12px;color:#d6b8bc;margin-top:2px">${t("rebirth_s")}</div>
-            <div class="terrain-picks" id="rb-terrains">${openTerrains.map((tid, i) => `<button data-rbt="${tid}" class="${i === 0 ? "on" : ""}">${t("terrain." + tid)}</button>`).join("")}</div>
-          </div>
-          <button id="btn-rebirth" class="${gainInf > 0 ? "crimson glow" : ""}" ${gainInf <= 0 ? "disabled" : ""}>${t("rebirth_btn", { n: nf(gainInf) })}</button>
-        </div>
-        <div class="sec-h">${t("lord_meta")}</div>
-        <div class="talent-grid">${DATA.lord_tree.map(tl => {
-          const cur = G.tLv(tl.id);
-          const cost = G.talentCost(tl.id);
-          const locked = tl.req && G.tLv(tl.req) <= 0;
-          const maxed = cost === null;
-          return `<div class="tcard ${cur > 0 ? "owned" : ""} ${locked ? "locked" : ""}">
-            <div style="display:flex;justify-content:space-between;font-weight:700;font-size:13px"><span>${t("meta." + tl.id)}</span><span style="color:var(--gold)">${cur}/${tl.max}</span></div>
-            <div style="font-size:11.5px;color:var(--dim);flex:1">${t("meta_desc." + tl.id)}</div>
-            <button data-tl="${tl.id}" ${locked || maxed || G.meta.infamy < cost ? "disabled" : ""} class="${!locked && !maxed && G.meta.infamy >= cost ? "gold" : ""}">${maxed ? t("max") : `${t("infamy")} ${cost}`}</button>
-          </div>`;
-        }).join("")}</div>
-        <div style="margin-top:12px;text-align:right"><button id="btn-reset">${t("reset_save")}</button></div>
-      `;
-      $("mclose").onclick = closeModal;
-      $("buy-slot").onclick = () => { if (G.buyLordSlot().ok) { renderModal(); refreshAll(); } };
-      $("buy-aura").onclick = () => { if (G.buyLordAura().ok) { renderModal(); refreshAll(); } };
-      $("buy-energy").onclick = () => { if (G.buyLordEnergy().ok) { renderModal(); refreshAll(); } };
-      let chosenRbTerrain = openTerrains[0];
-      box.querySelectorAll("[data-rbt]").forEach(b => b.onclick = () => {
-        chosenRbTerrain = b.dataset.rbt;
-        box.querySelectorAll("[data-rbt]").forEach(x => x.classList.toggle("on", x === b));
-      });
-      $("btn-rebirth").onclick = () => {
-        const r = G.rebirth(chosenRbTerrain);
-        selHandIdx = null; selFloorIdx = 0;
-        toast(t("rebirth_done", { n: nf(r.gained), run: r.runs }));
-        renderModal(); refreshAll();
-      };
-      box.querySelectorAll("[data-tl]").forEach(b => b.onclick = () => {
-        if (G.buyTalent(b.dataset.tl).ok) { renderModal(); refreshAll(); }
-      });
-      $("btn-reset").onclick = () => {
-        localStorage.removeItem(SAVE_KEY);
-        location.reload();
-      };
-    } else if (modalMode === "deck") {
-      const sock = G.socketedUids();
-      const rc = G.removeCost();
-      box.innerHTML = `
-        <div class="mhead"><h2>${t("tab_deck")} (${S.deck.length}/${DATA.balance.deck_soft_cap})</h2><button id="mclose">${t("close")}</button></div>
-        ${S.deck.map(c => {
-          const def = G.CARDS[c.id];
-          return `<div class="row-item">
-            <div class="art-icon" style="${itemBgStyle(def.art, 34)}"></div>
-            <div class="ri-info">
-              <div class="ri-title">${t("card." + c.id)} Lv.${c.lv} <span class="role-tag role-${def.role}">${t("role." + def.role)}</span> ${sock.has(c.uid) ? `<span class="trait-chip">${t("socketed_tag")}</span>` : ""}</div>
-              <div class="ri-sub">${cardDescText(c)}</div>
-            </div>
-            <button data-rm="${c.uid}" ${S.deck.length <= 4 || S.magic < rc ? "disabled" : ""}>${t("remove_btn", { n: nf(rc) })}</button>
-          </div>`;
-        }).join("")}
-      `;
-      $("mclose").onclick = closeModal;
-      box.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => {
-        const r = G.removeCard(+b.dataset.rm);
-        if (r.ok) { toast(t("removed_card", { card: t("card." + r.card.id) })); renderModal(); refreshAll(); }
       });
     } else if (modalMode === "codex") {
       box.innerHTML = `
         <div class="mhead"><h2>${t("tab_codex")}</h2><button id="mclose">${t("close")}</button></div>
         <div class="sec-h">${t("codex_reactions")} (${G.meta.seenReactions.length}/${DATA.reactions.length})</div>
-        ${DATA.reactions.map(r => {
-          const seen = G.meta.seenReactions.includes(r.id);
-          return `<div class="row-item" style="border-left:4px solid ${r.color};opacity:${seen ? 1 : 0.6}">
-            <div class="ri-info"><div class="ri-title">${t("reaction." + r.id)}</div><div class="ri-sub">${t("reaction_desc." + r.id)}</div></div>
-          </div>`;
-        }).join("")}
+        ${DATA.reactions.map(r => `<div class="row-item" style="border-left:4px solid ${r.color};opacity:${G.meta.seenReactions.includes(r.id) ? 1 : 0.6}"><div class="ri-info"><div class="ri-title">${t("reaction." + r.id)}</div><div class="ri-sub">${t("reaction_desc." + r.id)}</div></div></div>`).join("")}
         <div class="sec-h">${t("codex_cards")}</div>
-        <div class="grid3">${DATA.cards.map(c => `<div class="tcard">
-          <div style="display:flex;align-items:center;gap:6px"><div class="art-icon sm" style="${itemBgStyle(c.art, 22)}"></div><b>${t("card." + c.id)}</b><span class="role-tag role-${c.role}">${t("role." + c.role)}</span></div>
-          <div style="font-size:11.5px;color:var(--dim)">${cardDescText({ id: c.id, lv: 1, bonus: 0 })}</div>
-        </div>`).join("")}</div>
-      `;
+        <div class="grid3">${DATA.cards.map(c => `<div class="tcard"><div style="display:flex;align-items:center;gap:6px"><div class="art-icon sm" style="${itemBgStyle(c.art, 22)}"></div><b>${t("card." + c.id)}</b></div><div style="font-size:11px;color:var(--dim)">${cardDescText({ id: c.id, lv: 1, bonus: 0 })}</div></div>`).join("")}</div>`;
       $("mclose").onclick = closeModal;
     }
   }
 
   function refreshAll() {
+    updateLayerMenu();
     renderHUD();
-    renderFloorBar();
-    renderDock();
+    renderWork();
+    if (sheetOpen) renderSheet();
   }
 
-  // Bind buttons
-  $("raid-btn").onclick = () => openModal("raid");
-  $("btn-lord").onclick = () => openModal("lord");
-  $("btn-deck").onclick = () => openModal("deck");
+  // Bind HUD & Actionbar controls
   $("btn-codex").onclick = () => openModal("codex");
-  $("pack-btn").onclick = () => { if (G.openPack().ok) openModal("pack"); };
-  $("btn-autocast").onclick = () => { G.toggleAutoCast(); renderDock(); };
+  $("wavebar").onclick = () => { if (!G.state.raid) openModal("raid"); };
+  $("raid-go-btn").onclick = () => { if (!G.state.raid) openModal("raid"); };
+  $("pz").onclick = () => { paused = !paused; renderHUD(); };
+  $("btn-autocast").onclick = () => { G.toggleAutoCast(); renderWork(); };
   $("modal").onclick = e => { if (e.target.id === "modal") closeModal(); };
   $("spd").querySelectorAll("button").forEach(b => b.onclick = () => {
     speed = +b.dataset.s;
     $("spd").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
   });
-  window.addEventListener("keydown", e => { if (e.key === "Escape" && modalMode) closeModal(); });
+  $("zk").querySelector("[data-z=in]").onclick = () => { zoomTarget = Math.min(1.85, zoomTarget * 1.25); };
+  $("zk").querySelector("[data-z=out]").onclick = () => { zoomTarget = Math.max(0.65, zoomTarget / 1.25); };
+  $("zk").querySelector("[data-z=fit]").onclick = () => { zoomTarget = 1; camX = 0; camY = 0; };
+  window.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      if (modalMode) closeModal();
+      else if (sheetOpen) closeSheet();
+      else if (selHandIdx !== null) { selHandIdx = null; clearToast(); renderWork(); }
+    }
+    if (e.code === "Space" && !e.repeat) { e.preventDefault(); paused = !paused; renderHUD(); }
+  });
 
-  // Main animation + simulation loop
+  // Main loop
   let lastT = performance.now(), lastUi = 0, lastSave = 0;
   function loop(now) {
     const dt = Math.min(0.08, (now - lastT) / 1000);
     lastT = now;
-    if (!modalMode || modalMode === "lord" || modalMode === "deck" || modalMode === "codex") {
+    if (!paused && modalMode !== "boss" && !$("offer").classList.contains("on")) {
       G.step(dt * speed);
     }
-    drawCanvas(now);
-    if (now - lastUi > 160) {
+    renderCanvas(now);
+    if (now - lastUi > 180) {
       lastUi = now;
       renderHUD();
-      // Update energy orbs & pack button smoothly without rebuilding hand DOM mid-click
-      const S = G.state;
-      const emax = G.energyMax();
-      const orbs = $("orbs").children;
-      if (orbs.length !== emax) renderDock();
-      else {
-        for (let i = 0; i < emax; i++) {
-          const full = S.energy >= i + 1;
-          orbs[i].classList.toggle("full", full);
-        }
-        const pc = G.packCost();
-        $("pack-btn").disabled = S.magic < pc || !!S.offer;
-        $("pack-btn").classList.toggle("glow", S.magic >= pc && !S.offer);
-        const tc = G.terrainCost(selFloorIdx);
-        if ($("up-terrain")) $("up-terrain").disabled = tc === null || S.magic < tc;
-        const bc = G.bossCost(selFloorIdx);
-        if ($("up-boss")) $("up-boss").disabled = bc === null || S.magic < bc;
+      const S = G.state, emax = G.energyMax(), orbs = $("orbs").children;
+      if (orbs.length === emax) {
+        for (let i = 0; i < emax; i++) orbs[i].classList.toggle("full", S.energy >= i + 1);
       }
+      const pc = G.packCost();
+      $("packs").querySelectorAll("[data-pack]").forEach(b => {
+        b.disabled = S.magic < pc || !!S.offer;
+        b.classList.toggle("coach-hl", S.magic >= pc && !S.offer);
+      });
     }
     if (now - lastSave > 4000) {
       lastSave = now;
@@ -1307,6 +1854,7 @@ __ENGINE__
     requestAnimationFrame(loop);
   }
 
+  drawerLayout();
   refreshAll();
   requestAnimationFrame(loop);
 })();

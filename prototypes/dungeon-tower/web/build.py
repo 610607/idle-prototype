@@ -8,7 +8,7 @@ def data_uri(path):
     with open(path, "rb") as f:
         return "data:image/png;base64," + base64.b64encode(f.read()).decode()
 
-# Reuse prototypes/dungeon pixel art sheet & character atlas directly
+# Reuse prototypes/dungeon pixel art sheet, character atlas, and isometric floor/wall/surface tiles
 with open(os.path.join(DNG, "web/item-art.json"), encoding="utf-8") as f:
     item_paths = json.load(f)
 art_files = {path: i for i, path in enumerate(sorted(set(item_paths.values())))}
@@ -26,6 +26,11 @@ sprites = {
     "items": data_uri(os.path.join(DNG, "web/atlas/items.png")),
     "atlas": data_uri(os.path.join(DNG, "web/atlas/atlas.png")),
 }
+for scene in ("dungeon", "surface"):
+    with open(os.path.join(DNG, f"web/iso-{scene}-art.json"), encoding="utf-8") as f:
+        for key, rel in json.load(f).items():
+            sprites[key] = data_uri(os.path.join(REPO, rel))
+
 skins = {
     "stone": os.path.join(REPO, "web/src/assets/ui/stone.png"),
     "seal-btn": os.path.join(REPO, "web/src/assets/ui/seal-btn.png"),
