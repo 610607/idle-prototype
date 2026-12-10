@@ -50,7 +50,7 @@ window.observeLayerStack = () => {
         const b=cv.getBoundingClientRect(), surfaceActive=__mapLayer()==="surface";
         const ent=isoEntrance(), anchor=__mapPoint(...ent);
         const located=surfaceActive ? V.rooms.filter(r=>r.usable).map(r=>[r.x+1.5,r.y+1.5])
-                                    : [[ent[0]-3,ent[1]-3]];
+                                    : [[ent[0]-1,ent[1]-1],[ent[0]-3,ent[1]-3]];
         if (behind && before) {
             const {x,y,scale}=trace.pose;
             const points=located.map(world=>{
@@ -206,7 +206,10 @@ def gesture(page, mobile, point, toward):
         page.mouse.move(x, y)
         page.mouse.wheel(0, 128 if toward == "dungeon" else -128)
     page.wait_for_function("layer=>__mapLayer()===layer", arg=toward, timeout=3500)
-    page.wait_for_timeout(420)
+    page.wait_for_function("!window.__layerAnim?.()", timeout=3000)
+
+
+mapLayers = ["surface", "dungeon"]
 
 
 def check_stack(page, mobile, state):
@@ -228,7 +231,9 @@ def check_stack(page, mobile, state):
         sample = page.evaluate("sampleLayerStack()")
         assert sample["order"] == ["passive:" + back, "active:" + front], sample
         pose = sample["pose"]
-        assert 0 < pose["opacity"] < 1 and pose["scale"] > 0 and pose["y"] > 0, sample
+        # 楼层竖着排：地表在上。看地下时地表露在上方，看地表时地下露在下方。
+        above = mapLayers.index(back) < mapLayers.index(front)
+        assert 0 < pose["opacity"] < 1 and pose["scale"] > 0 and (pose["y"] < 0 if above else pose["y"] > 0), sample
         assert any(0 < x < 1 for x in sample["alphas"]), sample
         # Count pixels altered by the back floor that survive the completed front floor,
         # then click an actual on-screen back-floor pixel near a real room or tavern.
@@ -281,7 +286,7 @@ def run(browser, html, width, shots):
         layers = check_stack(page, mobile, state)
         pointer(mobile, page.locator('#layer-btn'))
         pointer(mobile, page.locator('#layer-menu [data-layer="surface"]'))
-        page.wait_for_function("!window.__layerAnim?.()")
+        page.wait_for_function("!window.__layerAnim?.()", timeout=3000)
         assert page.evaluate("__mapLayer()") == "surface"
         entrance = page.evaluate("[__V().entry*4+1.5,3.5]")
         tavern_hit = tap_world(page, mobile, [entrance[0]-3, entrance[1]-3])
@@ -290,7 +295,7 @@ def run(browser, html, width, shots):
         before = tap_world(page, mobile, entrance)
         assert page.evaluate("__mapLayer()") == "dungeon"
         # Wait beyond the camera transition and compare the same shared ground tile in CSS pixels.
-        page.wait_for_timeout(420)
+        page.wait_for_function("!window.__layerAnim?.()", timeout=3000)
         after = page.evaluate("xy=>__mapPoint(...xy)", entrance)
         shift = math.dist([before["x"], before["y"]], after)
         assert shift <= 1, (name, "stair shift after transition", before, after, shift)

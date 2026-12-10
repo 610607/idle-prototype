@@ -3085,7 +3085,7 @@ function panDown(e) {
   };
   pan.ids.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pan.ids.size === 1) { pan.moved = false; pan.btn = e.button; pan.x0 = e.clientX; pan.y0 = e.clientY; pan.v = { x: 0, y: 0 }; vel = null; addEventListener("pointermove", panMove); addEventListener("pointerup", panUp); addEventListener("pointercancel", cancelPan); addEventListener("blur", cancelPan); }
-  if (pan.ids.size === 2) { pan.swipe=false; if (pan.layer) { undoLayerPreview(); pan.layer=null; } if (lp) { clearTimeout(lp.h); lp=null; } const [a, b] = [...pan.ids.values()]; pan.d0 = Math.hypot(a.x - b.x, a.y - b.y); pan.z0 = Z; pan.moved = true; }
+  if (pan.ids.size === 2) { pan.swipe=false; if (pan.layer) { layerDragCancel(); pan.layer=null; } if (lp) { clearTimeout(lp.h); lp=null; } const [a, b] = [...pan.ids.values()]; pan.d0 = Math.hypot(a.x - b.x, a.y - b.y); pan.z0 = Z; pan.moved = true; }
 }
 function panMove(e) {
   if (!pan || !pan.ids.has(e.pointerId)) return;
@@ -3097,16 +3097,15 @@ function panMove(e) {
     dx = e.clientX - pan.x0; dy = e.clientY - pan.y0;
     pan.moved = true; document.body.classList.add("panning");
     cv.setPointerCapture(e.pointerId);
-    // 竖着拖、那一边还有楼层、地图在这个方向上已经拖不动了：这一下是切层，不是挪地图。
-    const dir = Math.sign(dy), next = adjacentLayer(-dir);
-    if (!drag && dir && Math.abs(dy) >= 1.6*Math.abs(dx) && next && layerSwipeOk(dir)) pan.layer = {next, dir};
+    // 竖着拖、地图在这个方向上已经拖不动了：这一下是在楼层之间移动，不是挪地图。
+    const dir = Math.sign(dy);
+    if (!drag && dir && Math.abs(dy) >= 1.6*Math.abs(dx) && layerSwipeOk(dir) && layerDragBegin()) pan.layer = {v:0};
     else { fit.pin=null; fit.layerAnchor=null; }
   }
   if (pan.layer) {
-    const travel = (e.clientY - pan.y0) * pan.layer.dir;
-    pan.layerV = (e.clientY - (pan.layerY ?? pan.y0)) * pan.layer.dir / Math.max(1, e.timeStamp - (pan.layerT ?? e.timeStamp - 16));
-    pan.layerY = e.clientY; pan.layerT = e.timeStamp;
-    previewLayer(pan.layer.next, pan.layer.dir, travel / LAYER_DRAG_PX);
+    const L = pan.layer, dt = Math.max(1, e.timeStamp - (L.t ?? e.timeStamp - 16));
+    L.v = L.v * .4 + (e.clientY - (L.y ?? pan.y0)) / dt * .6; L.y = e.clientY; L.t = e.timeStamp;
+    layerDragMove(e.clientY - pan.y0);
     return;
   }
   // 拖过头只跟三成多，松手弹回。
@@ -3125,7 +3124,7 @@ function finishPan() {
 }
 function cancelPan(e) {
   if (!pan || e && "pointerId" in e && !pan.ids.has(e.pointerId)) return;
-  if (pan.layer) undoLayerPreview();
+  if (pan.layer) layerDragCancel();
   blockPanClick = true; vel = null; finishPan();
 }
 cv.addEventListener("lostpointercapture", cancelPan);
@@ -3133,8 +3132,8 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) cance
 function panUp(e) {
   if (!pan || !pan.ids.delete(e.pointerId) || pan.ids.size) return;
   if (pan.layer) {
-    const {next, dir} = pan.layer, fling = (pan.layerV || 0) > .6 && e.timeStamp - (pan.layerT || 0) < 100;
-    blockPanClick=true; vel=null; finishPan(); releaseLayer(next, dir, fling); return;
+    const L = pan.layer, v = e.timeStamp - (L.t || 0) < 100 ? L.v : 0;
+    blockPanClick=true; vel=null; finishPan(); layerDragEnd(v); return;
   }
   if (pan.moved) { blockPanClick = true; vel = e.timeStamp - pan.lastMove < 100 ? pan.v : null; }
   else if (pan.btn === 2 && selKey) cancelCard();

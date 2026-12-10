@@ -115,16 +115,17 @@ function camFocus() {
   CX=fit.bw/2-(b.left+b.right)*cs/2;
   CY=fit.bh/2-(b.top+b.bottom)*cs/2; camClamp(true);
 }
-// 切层动效：离开的那层顺着手势方向滑走变淡，要去的那层从背景位放大到前景。
-// p 从 0 到 1；拖动中跟手，松手后按时间走到 target。
-let layerAnim = null;
-window.__layerAnim = () => layerAnim;
-const LAYER_ANIM_MS = 300, LAYER_DRAG_PX = 180;
-// 往下一层走（手指或滚轮向上）时 dir = -1，往上一层走时 dir = 1。
-const layerDir = (from,to) => mapLayers.indexOf(to) > mapLayers.indexOf(from) ? -1 : 1;
+// 楼层像一摞竖着排的平面：地表在最上，往下一层层排。layerPos 是镜头正对的位置，
+// 可以是小数（拖动和吸附时）；停稳时等于当前层的下标，只有这时才画可点的前景层。
+let layerPos = null, layerVel = 0, layerTarget = null, layerDragging = false, layerFix = null, layerT = 0, layerP0 = 0;
+window.__layerAnim = () => layerMoving() ? {pos:layerPos, target:layerTarget, drag:layerDragging} : null;
+const LAYER_PX = 200;      // 拖多少像素走一层
+const LAYER_DAMP_PX = 36;  // 起步这一段只跟四成，防止面内拖动被当成切层
+const layerIndex = l => mapLayers.indexOf(l);
+const layerMoving = () => layerDragging || layerTarget !== null;
 function setMapLayer(next, opt) {
   if (!V || drag || !mapLayers.includes(next) || next === mapLayer) return;
-  const from = mapLayer, fromCs = cs;
+  const fromIdx = layerIndex(mapLayer), fromCs = cs;
   layerZoom.set(mapLayer,Z);
   mapLayer = next;
   vel = null; zA = null; Zt = Z;
@@ -141,24 +142,57 @@ function setMapLayer(next, opt) {
   Z=Zt=layerZoom.get(next) || layerZ0;
   cs=Math.max(4,Math.round(fit.base*Z*dpr))/dpr;
   zkeys();
-  layerAnim = RM ? null : {from, to:next, p:opt?.p || 0, target:1, dir:opt?.dir || layerDir(from,next), cs:opt?.cs || fromCs, drag:false, last:0};
+  if (RM) { layerPos = null; layerTarget = null; layerDragging = false; }
+  else {
+    if (layerPos === null || (!opt?.keep && !layerMoving())) { layerPos = fromIdx; layerVel = 0; }
+    layerTarget = layerIndex(next); layerT = 0;
+    // 两层的镜头缩放不同：吸附途中从旧缩放过渡到新缩放，画面不跳。
+    layerFix = {f0:fromCs/cs, d0:Math.max(.001, Math.abs(layerPos - layerTarget))};
+  }
   syncMapLayerUI(); refresh(); fit(); draw(performance.now());
 }
-// 拖动中预演：还没换层，只把两层的画面摆到 p 的位置。
-function previewLayer(next, dir, p) {
-  if (RM) return;
-  if (!layerAnim || layerAnim.to !== next || !layerAnim.drag) layerAnim = {from:mapLayer, to:next, dir, cs, drag:true, last:0};
-  layerAnim.p = layerAnim.target = Math.max(0, Math.min(1, p));
+// 拖动切层：按下时记起点，拖动时整摞跟手，松手吸附。
+function layerDragBegin() {
+  if (RM) return false;
+  if (!layerMoving() || layerPos === null) layerPos = layerIndex(mapLayer);
+  layerDragging = true; layerTarget = null; layerVel = 0; layerFix = null; layerP0 = layerPos;
+  return true;
 }
-function undoLayerPreview() {
-  if (layerAnim && layerAnim.drag) { layerAnim.drag = false; layerAnim.target = 0; layerAnim.last = 0; }
+// travel：手指往下为正。起步阻尼，到头再拖有橡皮筋。
+function layerDragMove(travel) {
+  const a = Math.abs(travel), d = LAYER_DAMP_PX;
+  const eff = Math.sign(travel) * (a < d ? a * .4 : d * .4 + (a - d));
+  let p = layerP0 - eff / LAYER_PX;
+  const max = mapLayers.length - 1, band = x => .35 * x / (1 + x);
+  if (p < 0) p = -band(-p); else if (p > max) p = max + band(p - max);
+  layerPos = p;
 }
-// 松手：过三成（或甩得快）就换过去，否则弹回原层。
-function releaseLayer(next, dir, fling) {
-  const A = layerAnim;
-  if (A && A.drag && (A.p >= .3 || fling)) { setMapLayer(next, {p:A.p, dir, cs:A.cs}); return true; }
-  if (A && A.drag) { A.drag = false; A.target = 0; A.last = 0; }
-  return false;
+// 松手：按位置加上甩的惯性挑一层。离起点不到三成又没甩，就弹回原层。
+function layerDragEnd(velocity) {
+  if (!layerDragging) return;
+  layerDragging = false;
+  const v = -(velocity || 0) / LAYER_PX, cur = layerIndex(mapLayer), max = mapLayers.length - 1;
+  // 往拖的方向偏两成：从起点拖过三成就算到下一层。
+  const go = layerPos + v * 160 - layerP0;
+  let t = Math.round(layerPos + v * 160 + Math.sign(go) * .2);
+  if (Math.abs(go) < .3 && Math.abs(v) < .0025) t = cur;
+  t = Math.max(0, Math.min(max, t));
+  layerVel = v; layerT = 0;
+  if (t !== cur) setMapLayer(mapLayers[t], {keep:true});
+  else { layerTarget = cur; layerFix = null; }
+}
+function layerDragCancel() {
+  if (!layerDragging) return;
+  layerDragging = false; layerTarget = layerIndex(mapLayer); layerVel = 0; layerT = 0; layerFix = null;
+}
+// 弹簧：略欠阻尼，吸到位时轻轻回弹一下。
+function stepLayer(now) {
+  if (layerTarget === null || layerDragging) return;
+  const dt = layerT ? Math.min(32, now - layerT) : 16; layerT = now;
+  const k = 2.6e-4, c = 2 * .62 * Math.sqrt(k);
+  layerVel += (k * (layerTarget - layerPos) - c * layerVel) * dt;
+  layerPos += layerVel * dt;
+  if (Math.abs(layerTarget - layerPos) < .002 && Math.abs(layerVel) < 2e-4) { layerPos = layerTarget; layerTarget = null; layerFix = null; }
 }
 function actorAtEvent(e) {
   const rect = cv.getBoundingClientRect(), x = e.clientX-rect.left, y = e.clientY-rect.top;
@@ -186,22 +220,27 @@ function isoActorFrame(a) {
   return dy > 0 ? 0 : 3;          // +y → lower left,  −y → upper right
 }
 
-// 两个入口共用水平坐标。背景层沿竖向展开，同层距共用同一衰减曲线。
-function layerStackPose(layer,distance,S) {
-  if(!distance) return {x:0,y:0,scale:1,opacity:1};
+// 两层共用同一个入口点。rel = 这一层的下标 − 镜头位置：负的在上面，正的在下面。
+// 相邻一层只在屏幕上沿或下沿露出一截，离得越远越小越淡。
+function layerStackPose(layer,rel,S) {
+  const a=Math.abs(rel);
+  if(a<1e-4) return {x:0,y:0,scale:1,opacity:1};
   const b=layer==="surface"?isoSurfaceBounds():fit.dug;
-  const w=fit.bw*S/cs, h=fit.bh*S/cs;
-  const scale=Math.min(.81**distance,w*.91/((b.right-b.left)*S),h*.40/((b.bottom-b.top)*S));
-  const y=Math.max(h*.14,h*(.29+.09*(distance-1))-(b.top+b.bottom)*S*scale/2);
-  return {x:0,y,scale,opacity:.28**distance};
+  const h=fit.bh*S/cs, cy=CY*S/cs, s1=.81;
+  // 相邻层摆到朝向当前层的那条边离屏幕边 18%。
+  const y1=rel<0 ? h*.18-cy-b.bottom*S*s1 : h*.82-cy-b.top*S*s1;
+  const scale=s1**a;
+  return {x:0, y:a<=1 ? y1*a : y1*a, scale:a<=1 ? 1-(1-s1)*a : scale, opacity:a<=1 ? 1-.72*a : .28**a};
 }
 
 const passivePictures=new Map();
 let mapArtRevision=0;
 for(const im of Object.values(IMG)) im.addEventListener("load",()=>mapArtRevision++);
 
-function drawPassiveLayer(layer,distance,now,S,k) {
-  drawLayerPicture(layer,layerStackPose(layer,distance,S),now,S,k);
+function drawPassiveLayer(layer,rel,now,S,k,fix=1) {
+  const pose=layerStackPose(layer,rel,S);
+  if(fix!==1) { pose.scale*=fix; pose.y*=fix; }
+  drawLayerPicture(layer,pose,now,S,k);
 }
 function drawLayerPicture(layer,pose,now,S,k) {
   const b=layer==="surface"?isoSurfaceBounds():fit.dug;
@@ -238,37 +277,19 @@ function drawLayerPicture(layer,pose,now,S,k) {
   ctx.restore();
 }
 
-const easeLayer = t => t<.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
-function lerpPose(a,b,t) {
-  return {x:a.x+(b.x-a.x)*t, y:a.y+(b.y-a.y)*t, scale:a.scale+(b.scale-a.scale)*t, opacity:a.opacity+(b.opacity-a.opacity)*t};
-}
-function drawLayerAnim(now,S,k) {
-  const A=layerAnim;
-  if (!A.drag) {
-    const dt=A.last ? now-A.last : 16; A.last=now;
-    const step=dt/LAYER_ANIM_MS;
-    A.p = A.target>A.p ? Math.min(A.target,A.p+step) : Math.max(A.target,A.p-step);
-  }
-  const e=easeLayer(A.p), h=fit.bh*S/cs;
-  const id={x:0,y:0,scale:1,opacity:1};
-  // 离开的那层按开始时的缩放画，换层时镜头缩放变了也不跳。
-  const f=A.cs/cs;
-  const fromId={x:0,y:0,scale:f,opacity:1};
-  const away={x:0,y:A.dir*h*.42,scale:f*.86,opacity:0};
-  drawLayerPicture(A.to,lerpPose(layerStackPose(A.to,1,S),id,e),now,S,k);
-  drawLayerPicture(A.from,lerpPose(fromId,away,e),now,S,k);
-  if (!A.drag && A.p===A.target) layerAnim=null;
-}
 function drawMapLayers(now,S,k) {
   isoViewTransform=ctx.getTransform();
   drawIsoBackdrop();
-  if (layerAnim) { drawLayerAnim(now,S,k); return; }
-  const active=mapLayers.indexOf(mapLayer);
-  for(let distance=mapLayers.length-1;distance>0;distance--) {
-    for(const index of [active-distance,active+distance]) {
-      if(mapLayers[index]) drawPassiveLayer(mapLayers[index],distance,now,S,k);
-    }
+  stepLayer(now);
+  const moving=layerMoving(), pos=moving ? layerPos : layerIndex(mapLayer);
+  const fix=moving && layerFix && layerTarget!==null ? 1+(layerFix.f0-1)*Math.min(1,Math.abs(layerPos-layerTarget)/layerFix.d0) : 1;
+  // 远的先画，近的后画；停稳时当前层不走缓存，画成可点的前景。
+  const order=mapLayers.map((l,i)=>[l,i-pos]).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+  for(const [layer,rel] of order) {
+    if(!moving && layer===mapLayer) continue;
+    drawPassiveLayer(layer,rel,now,S,k,fix);
   }
+  if(moving) return;
   if(mapLayer==="surface") drawIsoSurface(now,S,k);
   else drawIsoDungeon(now,S,k);
 }
