@@ -766,7 +766,7 @@ function call(o) {
 }
 // 引擎把名字、外观、标签放在 who 里：摊平到人身上。
 function flatWho(v) { if (!v || typeof v !== "object") return; const one = a => { if (a && a.who && typeof a.who === "object") Object.assign(a, a.who); }; (v.advs || []).forEach(one); if (v.forecast) { (v.forecast.list || []).forEach(one); (v.forecast.called || []).forEach(one); } }
-window.call = call; window.__L = L; window.__V = () => V; window.__cs = () => cs; window.__show = w => playShow(w); window.__act = o => act(o); window.__FP = () => FPOS; window.__art = () => "iso"; window.__cam = () => ({ CX, CY, cs, X0, Z });
+window.call = call; window.__L = L; window.__V = () => V; window.__cs = () => cs; window.__show = w => playShow(w); window.__act = o => act(o); window.__FP = () => FPOS; window.__art = () => "iso"; window.__cam = () => ({ CX, CY, cs, X0, Z }); window.__marks = () => reactionMarks.filter(m => m.started && !m.absorbed && !m.muted).length;
 const CT = __TERMS__;
 // 怪物：小怪是带生命的家具，首领占一间房、能力罩住一片房。
 const secsOf = b => Math.round(Math.abs(b) * BEAT_MS / 1000);
@@ -1595,7 +1595,7 @@ function stageReaction(f, roomOrder, now, exits, skipping) {
   const idx = roomOrder.get(f.room) || 0;
   roomOrder.set(f.room, idx + 1);
   const fast = skipping || speed >= 16;
-  const gap = fast ? 18 : 70;
+  const gap = fast ? 18 : 120;
   // 大步跳转/快进可一次交回许多拍，只保留当下的一小段演出，结算仍记录每一个真实事件。
   const at = now + (fast ? Math.min(idx * gap, 120) : idx * gap);
   const slot = Number.isInteger(f.slot) && room.furn[f.slot] ? f.slot : null;
@@ -1604,7 +1604,7 @@ function stageReaction(f, roomOrder, now, exits, skipping) {
   const actor = V.advs.find(a => a.id === id), pos = f.position || (actor ? [actor.x, actor.y] : exits.get(id)?.position);
   const score = baseGain > 0 ? "+" + nf(baseGain) + " ×" + nf(mult) : mult > 1 ? "×" + nf(mult) : "";
   reactionMarks.push({ room: f.room, id, at, count, tier, muted, lane: idx % 4, slot, card, trail: reactionTrail(f), rule: f.row,
-    score,
+    score, after: (f.base || 0) * (f.mult || 1), absorb: fast ? 170 : 470,
     sx: room.x + fx, sy: room.y + fy, tx: pos ? pos[0] + .5 : null,
     ty: pos ? pos[1] + .5 : null,
     ttl: muted ? (fast ? 180 : 460) : (fast ? 270 : 760), started: false });
@@ -1613,6 +1613,8 @@ function stageReaction(f, roomOrder, now, exits, skipping) {
 function activateReactions(now) {
   reactionMarks = reactionMarks.filter(m => now < m.at + m.ttl);
   for (const m of reactionMarks) {
+    // 飞到头顶的那一刻，数字才涨。
+    if (!m.absorbed && now >= m.at + m.absorb) { m.absorbed = true; if (!m.muted) { const t = tally[m.id] || (tally[m.id] = { v: 0, at: 0 }); t.v = Math.max(t.v, m.after); t.at = now; } }
     if (m.started || now < m.at) continue;
     m.started = true;
     if (m.muted) continue;
@@ -1644,6 +1646,7 @@ function resetReactions() {
   graveActors.clear();
   landings = []; coins = []; dusts = []; hits = {}; jolts = {};
   for (const id of Object.keys(chainStep)) delete chainStep[id];
+  for (const id of Object.keys(tally)) delete tally[id];
 }
 function combatLabelLayout(now, S, k) {
   const fixed = overlayBounds(now), tr = ctx.getTransform(), left = -tr.e, top = -tr.f;
@@ -1704,15 +1707,6 @@ function combatLabelLayout(now, S, k) {
 }
 function drawReactions(now, S, visibleRoom, notes) {
   if ((!reactionMarks.length && !finalMarks.length) || (NIGHT() && fcHover)) return;
-  const labels = new Map();
-  ctx.save();
-  for (const m of reactionMarks) {
-    if (!m.started) continue;
-    const room = V.rooms[m.room];
-    if (!room || !visibleRoom(room)) continue;
-    if (m.slot !== null && room.furn[m.slot]?.id !== m.card) continue;
-    labels.set(m.room + ":" + m.lane, m);
-  }
   const stamps = new Map();
   for (const m of finalMarks) if (m.started) stamps.set(m.x + ":" + m.y, m);
   const stampFont = "900 " + Math.round(17 * dpr) + "px sans-serif";
@@ -1730,21 +1724,35 @@ function drawReactions(now, S, visibleRoom, notes) {
     ctx.fillStyle = "#fbe8a0"; ctx.fillRect(x + 4*dpr, y + 5*dpr, 2*dpr, 2*dpr);
     ctx.fillStyle = "#f6ecd4"; ctx.textAlign = "center"; ctx.fillText(m.text, x + w/2, y + 17*dpr);
   }
-  for (const m of labels.values()) {
-    const r = V.rooms[m.room], font = (m.muted ? 9 : 10 + m.tier) * dpr;
+  // 反应先在家具上冒出来，停一下，再飞进冒险者头顶的数字里（设计者 12-10）。
+  for (const m of reactionMarks) {
+    if (!m.started || m.absorbed) continue;
+    const r = V.rooms[m.room];
+    if (!r || !visibleRoom(r)) continue;
+    if (m.slot !== null && r.furn[m.slot]?.id !== m.card) continue;
+    const age = now - m.at, hold = m.absorb * .62;
+    const font = (m.muted ? 9 : 10 + m.tier) * dpr;
     ctx.font = (m.muted ? "600 " : "bold ") + Math.round(font) + "px sans-serif";
-    const title = (m.card ? CN(m.card) + " · " : "") + RULE(m.rule);
     const streak = !m.muted && [3, 6, 10].includes(m.count) ? ui("combo_count", { n: m.count }) + " " : "";
-    const text = streak + title + (m.score ? "  " + m.score : "");
+    const text = streak + RULE(m.rule) + (m.score ? "  " + m.score : "");
     const w = ctx.measureText(text).width + 8 * dpr, h = font + (m.muted ? 4 : 6) * dpr;
-    const [u,v] = isoPoint(r.x+1.5,r.y+1.5,S);
-    const pos = notes.place(u, v-S - (m.lane+1)*18*dpr, w, h);
-    if (!pos) continue;
-    const {x,y} = pos;
-    ctx.fillStyle = m.muted ? "#19151dcc" : "#19151d"; ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = m.muted ? "#6b625c" : chainColors[m.tier]; ctx.fillRect(x, y, 2*dpr, h);
-    if (m.muted) ctx.fillStyle = "#b8afa3";
-    ctx.textAlign = "left"; ctx.fillText(text, x + 5*dpr, y + font + dpr);
+    if (!m.home) {
+      const [u, v] = isoPoint(m.sx, m.sy, S);
+      m.home = notes.place(u, v - S * .9 - h, w, h) || { x: u - w / 2, y: v - S * .9 - h };
+    }
+    let x = m.home.x, y = m.home.y, sc = RM ? 1 : age < 90 ? .6 + .4 * Math.sin(Math.PI / 2 * age / 90) * 1.08 : 1, al = 1;
+    const head = advHead[m.id] || (m.tx !== null ? (([u, v]) => [u, v - 1.4 * S])(isoPoint(m.tx, m.ty, S)) : null);
+    if (age > hold) {
+      const p = Math.min(1, (age - hold) / (m.absorb - hold)), e = p * p;
+      if (m.muted || !head) al = 1 - p;
+      else { x += (head[0] - w / 2 - x) * e; y += (head[1] - h / 2 - y) * e - Math.sin(Math.PI * p) * .5 * S; sc = 1 - .65 * e; al = 1 - .5 * e; }
+    }
+    ctx.save(); ctx.globalAlpha = al; ctx.translate(x + w / 2, y + h / 2); ctx.scale(sc, sc); ctx.translate(-w / 2, -h / 2);
+    ctx.fillStyle = m.muted ? "#19151dcc" : "#19151d"; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = m.muted ? "#6b625c" : chainColors[m.tier]; ctx.fillRect(0, 0, 2 * dpr, h);
+    ctx.fillStyle = m.muted ? "#b8afa3" : chainColors[m.tier];
+    ctx.textAlign = "left"; ctx.fillText(text, 5 * dpr, font + dpr);
+    ctx.restore();
   }
   ctx.restore();
 }
@@ -1792,7 +1800,7 @@ function handleFx(skipping = false) {
       }
       graveActors.delete(f.exit);
       onWalk(f);
-      delete chainStep[f.exit];
+      delete chainStep[f.exit]; delete tally[f.exit]; delete advHead[f.exit];
     }
     if (f.discovery) toast(ui("advance_found", { rule:RULE(f.discovery) }));
     if (f.tier !== undefined) { soundCue("unlock"); tierFx = performance.now(); const t = V.log.find(l => l.key === "tier" && l.args.tier === f.tier); if (t) news(ui("news_tier"), t.args.cards.map(CN).concat(t.args.kinds.map(KN)).join("、"), 7000); fit(); }

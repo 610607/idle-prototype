@@ -62,6 +62,27 @@ function isoPlate(text,x,y,ink,bg,px=10) {
   ctx.textAlign="center";ctx.textBaseline="alphabetic";ctx.fillStyle=ink;
   ctx.fillText(text,Math.round(x),Math.round(y+(px*.35)*dpr));
 }
+// 头顶的收成数：反应飞进来才涨，涨一下放大、发亮（设计者 12-10）。
+const tally={}, advHead={};
+function isoTally(a,now) {
+  const want=a.base*a.mult, t=tally[a.id]||(tally[a.id]={v:want,at:-1e9});
+  if(!reactionMarks.some(m=>m.id===a.id&&!m.muted&&!m.absorbed)&&t.v!==want) t.v=want;
+  return t;
+}
+function tallyInk(v){return v<20?"#e0b456":v<200?"#ffc27a":v<2000?"#ff8a45":"#fff6e0";}
+function isoTallyDraw(t,x,y,now) {
+  const age=now-t.at, bump=RM?0:Math.max(0,1-age/280), fs=Math.min(26,12+4.5*Math.log10(t.v+1));
+  const px=fs*(1+.55*bump*bump)*dpr, ink=tallyInk(t.v);
+  ctx.save();
+  ctx.font=`900 ${Math.round(px)}px "Noto Sans SC",sans-serif`;ctx.textAlign="center";ctx.lineJoin="round";
+  const s=nf(t.v), yy=Math.round(y);
+  if(t.v>=200||bump>0){ctx.shadowColor=t.v>=2000?"#ff5a2e":ink;ctx.shadowBlur=(t.v>=2000?10:t.v>=200?6:0)*dpr+bump*14*dpr;}
+  ctx.lineWidth=(t.v>=2000?5:4)*dpr;ctx.strokeStyle=t.v>=2000?"#b8361f":"#120d0c";ctx.strokeText(s,x,yy);
+  ctx.shadowBlur=0;ctx.fillStyle=ink;ctx.fillText(s,x,yy);
+  if(bump>0){ctx.globalAlpha=bump*.8;ctx.fillStyle="#fff";ctx.fillText(s,x,yy);}
+  ctx.restore();
+  return px;
+}
 function isoStairs(S,passive=false) {
   const [x,y]=isoEntrance(),T=2*S;
   const left=x-.48,right=x+.48;
@@ -230,9 +251,16 @@ function drawIsoActor(a,foot,T,now,k,passive=false) {
   const grave=harm.length>=2&&layers>=V.grave_at;
   const inspecting=selected||a.id===barFor;
   let badgeTop=top-8*dpr;
-  if(a.base>0) {
-    isoPlate(a.mult>1?a.base+"×"+a.mult:String(a.base),x,badgeTop,"#ffd699","#302626",10);
-    badgeTop-=14*dpr;
+  {
+    // 数字尾随在人身后（设计者 12-10）：目标点在走向的反方向，带一点拖拽。
+    const tl=isoTally(a,now), S1=T/2;
+    if(dx||dy){const ux=dx-dy,uy=(dx+dy)/2,n=Math.hypot(ux,uy)||1;tl.dir=[ux/n,uy/n];}
+    const d=tl.dir||[.7,.35], gx=(x-d[0]*T*.62)/S1, gy=(y-d[1]*T*.62-h*.82)/S1;
+    const dt=Math.min(100,now-(tl.lt||now));tl.lt=now;
+    if(!tl.p||RM)tl.p=[gx,gy];else{const q=1-Math.exp(-dt/140);tl.p[0]+=(gx-tl.p[0])*q;tl.p[1]+=(gy-tl.p[1])*q;}
+    const px=tl.p[0]*S1,py=tl.p[1]*S1;
+    if(tl.v>0)isoTallyDraw(tl,px,py,now);
+    advHead[a.id]=[px,py-6*dpr];
   }
   if(grave) {
     isoPlate(ui("grave_s"),x,badgeTop,"#ffe5d9","#852f29",10);
@@ -397,10 +425,59 @@ function drawIsoBackdrop() {
   }
   ctx.fillStyle=drawIsoBackdrop.pattern;ctx.fillRect(left,top,cv.width,cv.height);
 }
+// 土层：挖开的房和能挖的地块连成一块有厚度的土方，房间和通道挖在里面；挖得越多土方越大。
+const SOIL_DEPTH = 1.15; // 侧面厚度，以格宽 T 计
+function soilRect() {
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  for (const r of V.rooms) { if (!r.usable && !r.can_dig) continue; x0=Math.min(x0,r.x); y0=Math.min(y0,r.y); x1=Math.max(x1,r.x+3); y1=Math.max(y1,r.y+3); }
+  const [ex,ey]=isoEntrance();
+  x0=Math.min(x0,ex-1); y0=Math.min(y0,ey-.5);
+  return [x0-.7,y0-.4,x1+.7,y1+.7];
+}
+// 以菱形半宽为单位的外框，给镜头和背景层缓存用。
+function soilBounds() {
+  const [x0,y0,x1,y1]=soilRect(), pts=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]].map(([x,y])=>isoPoint(x,y,1));
+  return {left:Math.min(...pts.map(p=>p[0])), right:Math.max(...pts.map(p=>p[0])),
+    top:Math.min(...pts.map(p=>p[1])), bottom:Math.max(...pts.map(p=>p[1]))+SOIL_DEPTH*2};
+}
+function isoSoil(S) {
+  const T=2*S, d=SOIL_DEPTH*T, [x0,y0,x1,y1]=soilRect();
+  const N=isoPoint(x0,y0,S), E=isoPoint(x1,y0,S), Sx=isoPoint(x1,y1,S), W=isoPoint(x0,y1,S);
+  const down=p=>[p[0],p[1]+d];
+  // 两个侧面：左前（西→南）、右前（南→东），越往下越暗，画几道土层线。
+  isoPolygon(ctx,[W,Sx,down(Sx),down(W)],"#2a1f19");
+  isoPolygon(ctx,[Sx,E,down(E),down(Sx)],"#211913");
+  ctx.save(); ctx.lineWidth=Math.max(1,dpr);
+  for (const [f,c] of [[.3,"#3a2b21"],[.58,"#1d1510"],[.82,"#33261d"]]) {
+    ctx.strokeStyle=c; ctx.beginPath();
+    ctx.moveTo(W[0],W[1]+d*f); ctx.lineTo(Sx[0],Sx[1]+d*f); ctx.lineTo(E[0],E[1]+d*f); ctx.stroke();
+  }
+  // 侧面上零星的石块。
+  for (let i=0;i<28;i++) {
+    const t=hsh(i,1,11), f=.15+.75*hsh(i,2,13), left=t<.5, a=left?W:Sx, b=left?Sx:E, u=left?t*2:(t-.5)*2;
+    const x=a[0]+(b[0]-a[0])*u, y=a[1]+(b[1]-a[1])*u+d*f;
+    ctx.fillStyle=hsh(i,3,17)<.5?"#46362a":"#5a4838";
+    ctx.fillRect(Math.round(x),Math.round(y),Math.ceil(T*.07),Math.ceil(T*.035));
+  }
+  ctx.restore();
+  // 顶面：深色夯土，边上一道亮边。
+  isoPolygon(ctx,[N,E,Sx,W],"#3a2d24","#5b4533",1.5*dpr);
+  ctx.save();
+  for (let x=Math.ceil(x0);x<x1;x++) for (let y=Math.ceil(y0);y<y1;y++) {
+    for (let j=0;j<2;j++) {
+      const h=hsh(x,y,21+j); if (h<.35) continue;
+      const [px,py]=isoPoint(x+hsh(x,y,31+j),y+hsh(x,y,41+j),S);
+      ctx.fillStyle=h<.7?"#47372b":"#2f241d";
+      ctx.fillRect(Math.round(px),Math.round(py),Math.ceil(T*.06),Math.ceil(T*.03));
+    }
+  }
+  ctx.restore();
+}
 function drawIsoDungeon(now,S,k,passive=false) {
   const T=2*S, rooms=[], unopened=[], layer=[], feet=new Map(), doors=new Set();
   isoViewTransform=ctx.getTransform();
   ctx.save();ctx.imageSmoothingEnabled=false;
+  isoSoil(S);
   for(let i=0;i<V.rooms.length;i++){
     const r=V.rooms[i];if(!r.usable&&!r.can_dig)continue;
     const p=isoRoomPoint(r,S);if(!isoVisible(p,T))continue;

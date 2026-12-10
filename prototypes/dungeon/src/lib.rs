@@ -4366,6 +4366,12 @@ impl Game {
                     self.walk_to(i, n);
                 }
             }
+            // 往外走的人踏上楼梯就结算（设计者 12-10：结算演出留在地下层）。
+            let a = &self.advs[i];
+            if (a.home || a.back) && a.route[a.pos].1 <= 3 {
+                self.exit(i);
+                continue;
+            }
             let (x, y) = self.advs[i].route[self.advs[i].pos];
             let r = self.room_at(x, y);
             if r != self.advs[i].room {

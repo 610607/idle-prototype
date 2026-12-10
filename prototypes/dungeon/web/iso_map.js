@@ -220,17 +220,25 @@ function isoActorFrame(a) {
   return dy > 0 ? 0 : 3;          // +y → lower left,  −y → upper right
 }
 
-// 两层共用同一个入口点。rel = 这一层的下标 − 镜头位置：负的在上面，正的在下面。
-// 相邻一层只在屏幕上沿或下沿露出一截，离得越远越小越淡。
+// 两层共用同一个入口点。楼层像楼板一样上下紧挨着叠：下一层的上沿贴着上一层的下沿，
+// 中间只留一条窄缝。rel = 这一层的下标 − 镜头位置：负的在上面，正的在下面。
+const LAYER_GAP_U = .9, LAYER_S1 = .9, LAYER_FADE = .3;
+// 地下层的外框连土层一起算（土层比挖开的房大）。
+function dungeonBounds() { const a=fit.dug, b=soilBounds(); return {left:Math.min(a.left,b.left), top:Math.min(a.top,b.top), right:Math.max(a.right,b.right), bottom:Math.max(a.bottom,b.bottom)}; }
+const layerBounds = l => l==="surface" ? isoSurfaceBounds() : dungeonBounds();
+// 每层在竖直方向上的位置（以菱形半宽为单位），第 0 层（地表）为 0。
+function layerY(i) {
+  let y = 0;
+  for (let j = 0; j < i; j++) y += layerBounds(mapLayers[j]).bottom - layerBounds(mapLayers[j+1]).top + LAYER_GAP_U;
+  return y;
+}
 function layerStackPose(layer,rel,S) {
   const a=Math.abs(rel);
   if(a<1e-4) return {x:0,y:0,scale:1,opacity:1};
-  const b=layer==="surface"?isoSurfaceBounds():fit.dug;
-  const h=fit.bh*S/cs, cy=CY*S/cs, s1=.81;
-  // 相邻层摆到朝向当前层的那条边离屏幕边 18%。
-  const y1=rel<0 ? h*.18-cy-b.bottom*S*s1 : h*.82-cy-b.top*S*s1;
-  const scale=s1**a;
-  return {x:0, y:a<=1 ? y1*a : y1*a, scale:a<=1 ? 1-(1-s1)*a : scale, opacity:a<=1 ? 1-.72*a : .28**a};
+  const i=layerIndex(layer), pos=i-rel, lo=Math.floor(pos), f=pos-lo;
+  const yp=layerY(Math.max(0,lo))+(lo+1<mapLayers.length ? (layerY(lo+1)-layerY(Math.max(0,lo)))*f : 0);
+  const scale=a<=1 ? 1-(1-LAYER_S1)*a : LAYER_S1**a;
+  return {x:0, y:(layerY(i)-yp)*S*scale, scale, opacity:a<=1 ? 1-(1-LAYER_FADE)*a : LAYER_FADE**a};
 }
 
 const passivePictures=new Map();
@@ -243,7 +251,7 @@ function drawPassiveLayer(layer,rel,now,S,k,fix=1) {
   drawLayerPicture(layer,pose,now,S,k);
 }
 function drawLayerPicture(layer,pose,now,S,k) {
-  const b=layer==="surface"?isoSurfaceBounds():fit.dug;
+  const b=layerBounds(layer);
   const width=b.right-b.left,height=b.bottom-b.top;
   const unit=Math.min(34,1100/width,800/height);
   let pic=passivePictures.get(layer);

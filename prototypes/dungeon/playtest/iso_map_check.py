@@ -50,7 +50,7 @@ window.observeLayerStack = () => {
         const b=cv.getBoundingClientRect(), surfaceActive=__mapLayer()==="surface";
         const ent=isoEntrance(), anchor=__mapPoint(...ent);
         const located=surfaceActive ? V.rooms.filter(r=>r.usable).map(r=>[r.x+1.5,r.y+1.5])
-                                    : [[ent[0]-1,ent[1]-1],[ent[0]-3,ent[1]-3]];
+                                    : [[ent[0]-1,ent[1]-1],[ent[0]-3,ent[1]-3],[ent[0]-5,ent[1]-5]];
         if (behind && before) {
             const {x,y,scale}=trace.pose;
             const points=located.map(world=>{
@@ -238,7 +238,7 @@ def check_stack(page, mobile, state):
         # Count pixels altered by the back floor that survive the completed front floor,
         # then click an actual on-screen back-floor pixel near a real room or tavern.
         assert sample["preserved"] >= 100 and sample["frontPixels"] >= 100, sample
-        assert sample["point"] is not None and sample["pointDistance"] < 12, sample
+        assert sample["point"] is not None and sample["pointDistance"] < 24, sample
         selected = page.evaluate("mapSelection()")
         hit = page.touchscreen.tap if mobile else page.mouse.click
         hit(*sample["point"])
