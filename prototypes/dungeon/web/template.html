@@ -740,6 +740,8 @@ body.panning, body.panning #cv { cursor:grabbing; }
 @media (min-width:821px) and (min-aspect-ratio:1/1) and (min-height:561px) { #fcfold { display:block; } body.fc-off #fcfold { width:22px; min-height:76px; } body.fc-off #fcwide { display:none; } #mid:not(:has(#fcwide #fc.on)) #fcfold { display:none; } }
 #sheet.near, #layout-result.near { position:fixed; z-index:60; width:auto; max-width:min(340px,calc(100vw - 12px)); background:var(--panel); border:2px solid #8f7852; box-shadow:4px 4px 0 #000; }
 #sheet.near { max-height:min(60vh,520px); overflow:auto; }
+body.dragging-card :is(#sheet,#layout-result,.htip) { visibility:hidden; pointer-events:none; }
+body.dragging-card #hand .coach-hl:not(.sel) { outline:none !important; animation:none; }
 #layout-result.near { padding:6px 10px; font-size:13px; pointer-events:none; transition:opacity .4s; }
 #layout-result.near.fade { opacity:0; }
 </style>
@@ -1135,7 +1137,7 @@ function act(o, beforeRefresh) {
   const r = call(o);
   if (!r.ok) { const [k, n] = String(r.err).split(":"); toast(fmt(L.err[k] || r.err, { n })); return false; }
   const prior = V && V.forecast, priorLord = V && V.lord, oldRooms = V && V.rooms;
-  const landed = ["play", "replace_furn", "move", "lay"].includes(o.op) ? recordLanding(o, V, r.r) : null;
+  const landed = ["play", "replace_furn", "move", "lay", "stack"].includes(o.op) ? recordLanding(o, V, r.r) : null;
   V = r.r;
   if (o.op === "new" || o.op === "load") { clearToast(); resetMapView(); }
   if (o.op === "dawn") { clearToast(); rumorPopClose(); peekOff(); if (mapLayer === "dungeon") selFac=null; }
@@ -1803,7 +1805,7 @@ function recordLanding(o, before, after) {
   const room = moved ? o.to : o.room, r = after.rooms[room], kind = moved ? "furn" : item.kind;
   let x, y, slot = null;
   if (kind === "furn" && r) {
-    slot = moved ? Math.min(o.tslot, r.furn.length - 1) : o.op === "replace_furn" ? o.slot : r.furn.length - 1;
+    slot = moved ? Math.min(o.tslot, r.furn.length - 1) : Number.isInteger(o.slot) ? o.slot : r.furn.length - 1;
     if (r.furn[slot]?.id !== item.id) return;
     const pos = slotPos(slot, r.slots); x = r.x + pos[0]; y = r.y + pos[1];
   } else if (o.op === "lay") {
@@ -1822,6 +1824,10 @@ function recordLanding(o, before, after) {
   } else return;
   landings = landings.filter(m => m.x !== x || m.y !== y);
   const landed = {room, slot, card:item.id, x, y, at:performance.now()};
+  if (o.op === "stack") {
+    landed.upgrade = (slot === null ? r.rtype : r.furn[slot]).lv;
+    if (slot !== null) jolts[room + ":" + slot] = { slot, t:landed.at };
+  }
   landings.push(landed);
   return landed;
 }
@@ -2077,7 +2083,7 @@ function handleFx(skipping = false) {
     }
     if (f.discovery) toast(ui("advance_found", { rule:RULE(f.discovery) }));
     if (f.tier !== undefined) { soundCue("unlock"); const t = V.log.find(l => l.key === "tier" && l.args.tier === f.tier); if (t) news(ui("news_tier"), t.args.cards.map(CN).concat(t.args.kinds.map(KN)).join("、"), 7000); fit(); }
-    if (f.merge) { const s = ui("merge_text", { card: CN(f.merge), lv: f.lv }); news(ui("news_merge"), s, 6000); hammer(f); toast(s); if (f.room !== undefined && f.room !== null) callout(f.room, ui("lv_up_s", { n: f.lv }), "#e0b02a"); }
+    if (f.merge) { const s = ui("merge_text", { card: CN(f.merge), lv: f.lv }); news(ui("news_merge"), s, 6000); toast(s); if (f.room == null) hammer(f); }
     if (f.kept) keptIds = f.kept;
     if (f.wave !== undefined && f.start) {
       const title = ui("wave_on", { n: f.wave });
@@ -2758,12 +2764,17 @@ function hand() {
   el.querySelectorAll("[data-k]").forEach(d => {
     d.onpointerdown = e => startDrag(e, { kind: "hand", key: d.dataset.k }, d.outerHTML);
     // 等点击落在原卡上再打开详情，避免触屏的同一次点击落在新出现的词条上。
-    d.onclick = () => { if (!noClick) pickKey(d.dataset.k); };
+    d.onclick = () => pickKey(d.dataset.k);
   });
   const mb = $("moreb"); if (mb) mb.onclick = () => { tab = "cards"; pane(); $("tabs").scrollIntoView({ block: "start", behavior: "smooth" }); };
 }
 let fullRoom = null, fullSource = null, replacement = null;
 function cancelCard() {
+  if (drag) {
+    consumedDragPointer = drag.pointerId;
+    releaseDrag();
+    busy = false;
+  }
   selKey = null; prevw = null; fullRoom = null; fullSource = null; replacement = null; selRoom = null; selEdge = null; digArm = null;
   clearToast();
   refresh();
@@ -2796,6 +2807,23 @@ function reclaimFurn(room, slot) {
   markHandCard(key);
   toast(ui("reclaimed", { card: CN(f.id) }));
   return true;
+}
+function stackPair(card, placed) {
+  return !!placed && placed.id === card.id && placed.lv === card.lv;
+}
+function handPlacement(card, room, slot) {
+  if (!card || !room?.usable) return null;
+  if (card.kind === "room") return stackPair(card, room.rtype) ? "stack" : "play";
+  if (card.kind !== "furn") return null;
+  if (slot != null && slot >= 0 && room.furn[slot]) return stackPair(card, room.furn[slot]) ? "stack" : "replace";
+  return room.furn.length >= room.slots ? "choose" : "play";
+}
+function stackHand(card, room, slot) {
+  const key = keyOf(card);
+  if (!act({ op:"stack", hand:card.i, room, slot }, () => keepCopies(key, room))) return;
+  const result = ui("merge_text", { card:CN(card.id), lv:card.lv + 1 });
+  const left = selCard();
+  toast(left ? result + " · " + ui("remaining_cards", { n:left.n }) : result);
 }
 function replaceFurnAt(room, handIdx, slot, key) {
   const r = V.rooms[room], old = r?.furn[slot], c = V.hand[handIdx];
@@ -2930,7 +2958,9 @@ function doPreview() {
 }
 function selectReplacement(room, slot, src = null) {
   const c = selCard();
-  if (!V.rooms[room]?.furn[slot] || (!src && !c)) return;
+  const placed = V.rooms[room]?.furn[slot];
+  if (!placed || (!src && !c)) return;
+  if (!src && stackPair(c, placed)) { stackHand(c, room, slot); return; }
   fullRoom = selRoom = room;
   fullSource = src;
   const query = { op: "slot_preview", room, slot };
@@ -3133,7 +3163,7 @@ function sheetBody() {
   if (fullSource && (!V.rooms[fullSource.room]?.furn[fullSource.slot] || selRoom !== fullRoom)) fullSource = null;
   if (fullRoom !== null && (fullSource || c?.kind === "furn")) {
     const room = fullRoom, r = V.rooms[room], src = fullSource;
-    if (r?.usable && r.furn.length && (src || r.furn.length >= r.slots)) {
+    if (r?.usable && r.furn.length) {
       if (replacement?.view !== V) replacement = null;
       const item = src ? V.rooms[src.room].furn[src.slot] : c;
       const chosen = replacement && r.furn[replacement.slot];
@@ -3153,7 +3183,7 @@ function sheetBody() {
         el.querySelector("[data-reslot]").onclick = () => { replacement = null; sheet(); };
       } else {
         el.innerHTML += `<div class="sub">${ui("full_tap_furn", { room:RN(room) })}</div>` + r.furn.map((f, i) =>
-          `<div class="full-slot"><strong>${iconArt(f.id)}${CN(f.id)} · ${ui("lv", { n:f.lv })}</strong><button data-replace="${i}">${ui("select_slot")}</button><button data-reclaim="${i}">${ui("take_back")}</button></div>`).join("");
+          `<div class="full-slot"><strong>${iconArt(f.id)}${CN(f.id)} · ${ui("lv", { n:f.lv })}</strong><button data-replace="${i}">${!src && stackPair(c, f) ? ui("stack_levels", { from:f.lv, to:f.lv + 1 }) : ui("select_slot")}</button><button data-reclaim="${i}">${ui("take_back")}</button></div>`).join("");
         el.querySelectorAll("[data-replace]").forEach(b => b.onclick = () => selectReplacement(room, +b.dataset.replace, src));
         el.querySelectorAll("[data-reclaim]").forEach(b => b.onclick = () => reclaimFurn(room, +b.dataset.reclaim));
       }
@@ -3399,7 +3429,7 @@ function refresh() { if (V.over) overScreen(); if (selKey && !selCard()) { selKe
   packs(); if (!drag) hand(); hudNums(); sheet(); zones(); if (paused && !busy) pane(); bar(); showOffer(); }
 
 // ---------- 拖拽 ----------
-let drag = null, hoverRoom = null, hoverSlot = null, noClick = false, hoverAdv = null, peekRoom = null, peekSig = "";
+let drag = null, hoverRoom = null, hoverSlot = null, hoverAdv = null, peekRoom = null, peekSig = "";
 // 悬停层：鼠标停在房上时，在房旁边列出这间房的状态、明天的反应、时段和传闻；地图上只留小标记。
 // 房间和通道的悬停层走词条小卡那一套（htip 栈）：停一会儿固定，可以移进去再悬停里面的标签。
 function peekRect(key) { let x, y, w;
@@ -3465,26 +3495,46 @@ function hideReclaimTarget() {
   $("reclaim-drop").hidden = true;
   $("reclaim-drop").classList.remove("hot");
 }
+// 一次拖拽只结束一次。取消后一直拦到该指针松开，下一次按下可以立即正常点击。
+let consumedDragPointer = null;
+addEventListener("pointerdown", e => { if (e.isPrimary) consumedDragPointer = null; }, true);
+for (const type of ["pointerup", "click", "auxclick"]) {
+  addEventListener(type, e => {
+    if (consumedDragPointer === null || e.detail === 0 && type !== "pointerup") return;
+    if (e.pointerId !== undefined && e.pointerId !== consumedDragPointer) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
+}
 function startDrag(e, src, html) {
   if (drag || e.button !== undefined && e.button !== 0) return;
   e.preventDefault();
   drag = { src, html, pointerId:e.pointerId, pointerType:e.pointerType, x0:e.clientX, y0:e.clientY, moved:false, ghost:null };
   addEventListener("pointermove", dragMove); addEventListener("pointerup", dragEnd); addEventListener("pointercancel", dragAbort);
 }
-function dragAbort(e) {
-  if (e && e.pointerId !== drag?.pointerId) return;
+function releaseDrag() {
   removeEventListener("pointercancel", dragAbort); removeEventListener("pointerup", dragEnd); removeEventListener("pointermove", dragMove);
-  if (drag?.ghost) drag.ghost.remove();
+  drag.ghost?.remove();
+  document.body.classList.remove("dragging-card");
   hideReclaimTarget();
-  const hand = drag?.src.kind === "hand";
   drag = null; hoverRoom = null; hoverSlot = null;
-  if (hand) cancelCard();
 }
+function dragAbort(e) {
+  if (drag && (e.pointerId === undefined || e.pointerId === drag.pointerId)) cancelCard();
+}
+addEventListener("blur", dragAbort);
+document.addEventListener("visibilitychange", () => { if (document.hidden && drag) cancelCard(); });
 function dragMove(e) {
   if (!drag || e.pointerId !== drag.pointerId) return;
   if (!drag.moved) {
     if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return;
     drag.moved = true;
+    document.body.classList.add("dragging-card");
+    fullRoom = fullSource = replacement = digArm = selRoom = selAdv = selEdge = selFac = fcHover = null;
+    selKey = drag.src.kind === "hand" ? drag.src.key : null;
+    clearToast(); ttClose(0);
+    // 触屏隐式捕获起拖的节点。原位切换金框，松手后再重绘卡组。
+    for (const card of $("hand").querySelectorAll("[data-k]")) card.classList.toggle("sel", card.dataset.k === selKey);
+    hand.markup = null;
     if (drawerMQ.matches && drawer !== "peek") setDrawer("peek");
     const g = document.createElement("div"); g.id = "ghost";
     g.innerHTML = drag.html + `<div class="ghost-tip"></div>`;
@@ -3493,11 +3543,12 @@ function dragMove(e) {
       $("reclaim-drop").textContent = ui("return_zone");
       $("reclaim-drop").hidden = false;
     }
-    if (drag.src.kind === "hand") { selKey = drag.src.key; selRoom = null; selAdv = null; selEdge = null; doPreview(); sheet(); }
+    doPreview();
+    sheet();
   }
   { const mb = cv.getBoundingClientRect(); drag.over = e.clientX >= mb.left && e.clientX <= mb.right && e.clientY >= mb.top && e.clientY <= mb.bottom; }
   drag.tx = e.clientX + (drag.over ? 10 : -34); drag.ty = e.clientY + (drag.over ? -58 : -47);
-  if (drag.gx === undefined) { drag.gx = drag.tx; drag.gy = drag.ty; ghostLoop(); }
+  if (drag.gx === undefined) { drag.gx = drag.tx; drag.gy = drag.ty; ghostLoop(drag); }
   const t = dragMapTarget(e);
   hoverRoom = t && t.r >= 0 && V.rooms[t.r].usable ? t.r : null;
   const ts = t ? furnAt(t) : -1;
@@ -3513,32 +3564,32 @@ function dragMove(e) {
   } else if (drag.src.kind === "map" && hoverSlot !== null && !(hoverRoom === drag.src.room && hoverSlot === drag.src.slot)) {
     const f = V.rooms[hoverRoom].furn[hoverSlot];
     if (f) tip = ui("drag_swap", { card: CN(f.id) });
-  } else if (drag.src.kind === "hand" && selCard()?.kind === "furn" && hoverRoom !== null && hoverSlot !== null && V.rooms[hoverRoom].furn.length >= V.rooms[hoverRoom].slots) {
-    tip = ui("drag_replace", { card: CN(V.rooms[hoverRoom].furn[hoverSlot].id) });
+  } else if (drag.src.kind === "hand" && hoverRoom !== null) {
+    const card = selCard(), room = V.rooms[hoverRoom];
+    const action = handPlacement(card, room, hoverSlot);
+    if (action === "stack") tip = ui("drag_stack", { from:card.lv, to:card.lv + 1 });
+    if (action === "replace") tip = ui("drag_replace", { card:CN(room.furn[hoverSlot].id) });
+    if (action === "choose") tip = ui("drag_choose_slot");
   }
   if (drag.tip && drag.tip.textContent !== tip) drag.tip.textContent = tip;
   drag.ghost.classList.toggle("reclaim", reclaim);
   drag.ghost.classList.toggle("over", !!drag.over);
 }
 // 拖着的卡用弹簧追鼠标，按横向速度歪一点，拖着放大 10%。
-function ghostLoop() {
-  const d = drag; if (!d || !d.ghost) return;
+function ghostLoop(d) {
+  if (d !== drag || !d.ghost) return;
   const px = d.gx; d.gx += (d.tx - d.gx) * .35; d.gy += (d.ty - d.gy) * .35;
   d.vx = (d.vx || 0) * .6 + (d.gx - px) * .4; const r = Math.max(-16, Math.min(16, d.vx * 1.2));
   d.ghost.style.left = d.gx + "px"; d.ghost.style.top = d.gy + "px"; d.sc = (d.sc || 1.1) + ((d.over ? .5 : 1.1) - (d.sc || 1.1)) * .3; d.ghost.style.transformOrigin = "0 100%"; d.ghost.style.transform = `rotate(${r.toFixed(1)}deg) scale(${d.sc.toFixed(3)})`;
-  requestAnimationFrame(ghostLoop);
+  requestAnimationFrame(() => ghostLoop(d));
 }
 function dragEnd(e) {
   if (!drag || e.pointerId !== drag.pointerId) return;
-  removeEventListener("pointerup", dragEnd); removeEventListener("pointermove", dragMove);
-  const d = drag; drag = null; hoverRoom = null; hoverSlot = null; if (!d) return;
-  removeEventListener("pointercancel", dragAbort);
-  const reclaim = reclaimTarget(d.src, e);
-  const t = dragMapTarget(e);
-  if (d.ghost) d.ghost.remove();
-  hideReclaimTarget();
+  const d = drag;
+  const reclaim = reclaimTarget(d.src, e), t = dragMapTarget(e);
+  releaseDrag();
   if (!d.moved) return;
-  noClick = true; setTimeout(() => noClick = false, 50);
+  consumedDragPointer = d.pointerId;
   if (reclaim) { reclaimFurn(d.src.room, d.src.kind === "room" ? 99 : d.src.slot); return; }
   const valid = t && (d.src.kind === "edge" || d.src.kind === "hand" && selCard()?.kind === "pass"
     ? t.way : t.r >= 0 && V.rooms[t.r].usable);
@@ -3569,9 +3620,11 @@ function dropHand(key, t) {
     }
     return;
   }
-  if (c.kind === "furn" && V.rooms[r].furn.length >= V.rooms[r].slots) {
-    const slot = furnAt(t);
-    if (slot >= 0) { selectReplacement(r, slot); return; }
+  const slot = c.kind === "room" ? 99 : furnAt(t);
+  const action = handPlacement(c, V.rooms[r], slot);
+  if (action === "stack") { stackHand({ ...c, i }, r, slot); return; }
+  if (action === "replace") { selectReplacement(r, slot); return; }
+  if (action === "choose") {
     fullRoom = r; fullSource = null; replacement = null; selRoom = r; selKey = key;
     clearToast(); sheet(); $("sheet").scrollTop = 0;
     return;
@@ -3614,15 +3667,16 @@ cv.addEventListener("pointerdown", e => {
     if (e.pointerType === "touch" && drag.pointerType === "touch" && drag.src.kind === "map" && !drag.moved) {
       // 两指落在家具上也能缩放，只有已经拖起的物件继续由原来的手指控制。
       const first={pointerId:drag.pointerId,pointerType:"touch",isPrimary:true,button:0,clientX:drag.x0,clientY:drag.y0};
-      dragAbort(); panDown(first); panDown(e);
+      releaseDrag(); panDown(first); panDown(e);
     }
     return;
   }
   if (!pan) blockPanClick = false;
   if (pan && pan.ids.size) { panDown(e); return; }
   if (e.button === 1 || e.button === 2) { e.preventDefault(); panDown(e); return; }
-  if (selKey) { panDown(e); return; }
   const t = mapTarget(e); if (!t) return; const s = furnAt(t);
+  // 触屏选牌或确认对调时，从家具起手也能竖滑切层；轻点仍可选槽。
+  if ((e.pointerType === "touch" && (selKey || fullSource)) || (selKey && s < 0)) { panDown(e); return; }
   if (s < 0 && V8()) {
     let src = null, html = "";
     // 夜里按住城主的金冠拖到别的房。
@@ -3649,7 +3703,7 @@ cv.addEventListener("pointerdown", e => {
 addEventListener("pointermove", e => { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 6) { clearTimeout(lp.h); lp = null; } });
 addEventListener("pointerup", () => { if (lp) { clearTimeout(lp.h); lp = null; } });
 cv.onclick = e => {
-  if (noClick || blockPanClick) return;
+  if (blockPanClick) return;
   const target = mapTarget(e);
   if (!target) return;
   if (fullSource && fullRoom !== null && target.r === fullRoom) {
@@ -3709,8 +3763,18 @@ function closeSub() { paused = false; $("sub").classList.remove("on"); refresh()
 document.querySelectorAll("#tabs button, #hud .navb").forEach(b => b.onclick = () => openSub(b.dataset.t));
 $("news").onclick = () => dailyReceipt() && $("news").dataset.dayPaid === String(V.day.no) ? openDailyLedger() : openSub("log");
 $("subx").onclick = closeSub; $("sub").onclick = e => { if (e.target.id === "sub") closeSub(); };
-$("cv").addEventListener("contextmenu", e => e.preventDefault());
-addEventListener("keydown", e => { if (e.key === "Escape" && (selKey || fullSource) && !paused) cancelCard(); if (e.key === "Escape" && paused) closeSub(); if (e.code === "Space" && !e.repeat && !(e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) { e.preventDefault(); setHold(!hold); } });
+// 多键鼠标在主键仍按住时不再发 pointerdown，右键的 mousedown 仍会送达。
+addEventListener("mousedown", e => { if (e.button === 2 && drag) { e.preventDefault(); cancelCard(); } }, true);
+addEventListener("contextmenu", e => {
+  if (e.target === cv || consumedDragPointer !== null) e.preventDefault();
+  if (!pan && !paused && (selKey || fullSource || drag) && e.target.closest?.("#app")) {
+    e.preventDefault(); cancelCard();
+  }
+});
+addEventListener("keydown", e => { if (e.key === "Escape" && (drag || selKey || fullSource || lp) && !paused) {
+    if (pan) cancelPan();
+    cancelCard();
+  } if (e.key === "Escape" && paused) closeSub(); if (e.code === "Space" && !e.repeat && !(e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) { e.preventDefault(); setHold(!hold); } });
 $("pz").onclick = () => setHold(!hold);
 $("bar").onclick = () => skipShow();
 let timer = null;
@@ -3815,7 +3879,7 @@ function panUp(e) {
   }
   if (pan.moved) { blockPanClick = true; vel = e.timeStamp - pan.lastMove < 100 ? pan.v : null; }
   else if (pan.btn === 2) {
-    if (selKey) cancelCard();
+    if (selKey || fullSource) cancelCard();
     else if (mapLayer === "dungeon") {
       const t = mapTarget(e), s = t ? furnAt(t) : -1;
       if (s >= 0) reclaimFurn(t.r, s);

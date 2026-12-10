@@ -19,12 +19,16 @@
 ```mermaid
 flowchart TD
     A[点选手牌] --> B{点到哪里}
-    B -->|空房或空槽| C[放下手牌]
+    B -->|有空槽的房间地面| C[放下手牌]
+    B -->|同名同级的家具| U[消耗手牌，原槽升一级]
+    U --> H
     B -->|可挖地块| D[查看挖掘费用]
     D -->|再点同一地块| E[开房并继续拿着牌]
     E -->|点新房| C
-    B -->|满房| F[点要换出的家具]
-    F --> G[查看该槽位的变化]
+    B -->|满房地面| F[选一个具体槽位]
+    F -->|同名同级| U
+    B -->|其他已有家具| G
+    F -->|其他物件| G[查看该槽位的变化]
     G -->|决定替换| C
     G -->|另选一件| F
     C --> H[在地图上观察变化]
@@ -38,7 +42,9 @@ flowchart TD
     N -->|选牌前也可回看| M
 ```
 
-触屏实测中，拿着宝箱挖房后点新房即可放置。六房已满时，点手牌不会请求空槽预演；点中现有家具，才预演该次替换。拖家具到空地会回原位，只有放进取回区才回到手牌。[指定槽位的替换预演](phone-slot-preview.png)
+触屏实测中，拿着宝箱挖房后点新房即可放置。六房已满时，点手牌会跳过空槽预演。点中同名同级家具，原槽升级；点中其他家具，可以先看该槽的替换结果。拖家具到空地会回原位，只有放进取回区才回到手牌。[指定槽位的替换预演](phone-slot-preview.png)
+
+390×844 满房里，拿 1 级宝箱指向同级宝箱，原槽升至 2 级，旁边的钉板仍在原槽。还有同级副本时可以接着摆。[手机原槽升级](phone-upgrade-slot.png)
 
 种子 1 的第一夜，单放宝箱没有联动提示。同房再放钉板后，预演记录同一来客先从宝箱携宝、随后失手，光弧从第一个槽连到第二个槽。开启系统的「减少动态效果」后仍有文字反馈，竖滑松手即可切层。390×844 视口摆牌前后，开天按钮的顶部均在 796 像素处。
 
@@ -65,5 +71,7 @@ flowchart TD
 cargo build --release --target wasm32-unknown-unknown --manifest-path prototypes/dungeon/Cargo.toml
 python3 prototypes/dungeon/web/build.py
 python3 prototypes/dungeon/playtest/iso_map_check.py
+python3 prototypes/dungeon/playtest/drag_check.py
+python3 prototypes/dungeon/playtest/stack_placement_check.py
 python3 prototypes/dungeon/web/forecast_check.py
 ```

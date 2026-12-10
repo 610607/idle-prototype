@@ -135,7 +135,7 @@ function setMapLayer(next, opt) {
   mapLayer = next;
   vel = null; zA = null; Zt = Z;
   if (pan) finishPan();
-  selRoom = selEdge = selAdv = hoverRoom = hoverAdv = peekRoom = digArm = bossMove = fullRoom = fullSource = null;
+  selRoom = selEdge = selAdv = hoverRoom = hoverAdv = peekRoom = digArm = bossMove = fullRoom = fullSource = replacement = null;
   if (next === "surface" || selFac !== "tavern") selFac = null;
   peekOff(); rumorPopClose(); dockedVisit = null; barBox = null; nextOverlayRead = 0;
   // 入口仍在屏内就保持同一屏幕坐标。远处探图后切层则回到入口附近。

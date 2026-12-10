@@ -5634,6 +5634,7 @@ impl Game {
             CardKind::Foe(_) | CardKind::Pass(_) | CardKind::Util(_) => return vec![],
             CardKind::Boss(d) => c.bosses[d].tags,
             CardKind::Furn(f) => c.furniture[f].tags,
+            CardKind::Room(t) if self.rooms[r].rtype == Some((t, card.lv)) => return vec![],
             CardKind::Room(t) => c.room_types[t].tags,
         };
         let before = self.room_mask(r);
@@ -5828,7 +5829,9 @@ impl Game {
         if self.phase != Phase::Night || h >= self.hand.len() {
             return vec![];
         }
-        let furniture = matches!(content().card(&self.hand[h].id), CardKind::Furn(_));
+        let card = &self.hand[h];
+        let kind = content().card(&card.id);
+        let furniture = matches!(kind, CardKind::Furn(_));
         let mut baseline = None;
         (0..self.rooms.len())
             .map(|r| {
@@ -5837,7 +5840,13 @@ impl Game {
                 }
                 let mut t = self.clone();
                 t.fx.clear();
-                if t.play(h, r).is_err() {
+                let placed = match kind {
+                    CardKind::Room(id) if t.rooms[r].rtype == Some((id, card.lv)) => {
+                        t.stack(h, r, 99)
+                    }
+                    _ => t.play(h, r),
+                };
+                if placed.is_err() {
                     return Value::Null;
                 }
                 t.recover();

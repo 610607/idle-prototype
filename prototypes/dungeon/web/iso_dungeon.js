@@ -174,7 +174,7 @@ function isoRouteStops(S) {
     isoPlate(steps,x+1.48*S,y+.44*S,ink,"#292325",11);
   }
 }
-function isoNightReadouts(now,S,rooms) {
+function isoNightReadouts(now,S,rooms,selectedCard) {
   const F=NIGHT()&&V.forecast;
   if(!F)return;
   // The route list already identifies the selected person. Label only their actual room reactions.
@@ -226,6 +226,8 @@ function isoNightReadouts(now,S,rooms) {
   }
   if (prevw && !fcHover) for(const {i,r} of rooms) {
     const p=prevw[i];if(!p?.ok)continue;
+    // 这组数字只预演往空位加家具；指向已有家具时，实际动作是升级或试换。
+    if(selectedCard?.kind==="furn" && (fullRoom===i || hoverRoom===i && hoverSlot!=null))continue;
     const [x,y]=isoRoomPoint(r,S),width=4.8*S;
     if(p.rows.length)roomBadge(ui("map_new_rows",{n:p.rows.length}),ui("map_new_short",{n:p.rows.length}),x,y+1.43*S,width,"#413824","#ffd36a");
     if(SHOW_NUM&&p.gain)roomBadge(ui("map_income",{n:signedGain(p.gain.delta)}),signedGain(p.gain.delta,true),x,y+1.43*S+15*dpr,width,"#353a32","#e3dcbc");
@@ -332,7 +334,7 @@ function isoFurn(room,ri,f,slot,foot,T,now,passive=false) {
   const slotHit=jolts[ri+":"+slot],roomHit=jolts[ri];
   const hitAt=Math.max(slotHit?.t??-Infinity,roomHit?.slot===slot?roomHit.t:-Infinity);
   const age=now-hitAt;
-  const fall=landing && !RM && speed<16 ? Math.max(0,1-(now-landing.at)/200)**2*T*.65:0;
+  const fall=landing && !landing.upgrade && !RM && speed<16 ? Math.max(0,1-(now-landing.at)/200)**2*T*.65:0;
   const active=!RM && age>=0 && age<200?Math.sin(Math.PI*age/200):0;
   const size=(f.id==="spikes" ? .81 : .86)*T;
   isoDiamond(ctx,x,y+.015*T,.23*T,"#423a36");
@@ -412,11 +414,20 @@ function isoBattle(now,S,feet,front) {
 }
 function isoLandingMarks(now,S){
   const short=RM||speed>=16,span=short?280:520;
-  landings=landings.filter(m=>now-m.at<span);
+  landings=landings.filter(m=>{
+    if(!m.upgrade)return now-m.at<span;
+    const r=V.rooms[m.room],placed=m.slot===null ? r?.rtype : r?.furn[m.slot];
+    return now-m.at<1450 && placed?.id===m.card && placed.lv===m.upgrade;
+  });
   if(fcHover || drag?.moved)return;
   for(const m of landings){
     if(m.slot!=null && V.rooms[m.room]?.furn[m.slot]?.id!==m.card)continue;
     const [x,y]=isoPoint(m.x,m.y,S),p=(now-m.at)/span;
+    if(m.upgrade) {
+      if(m.slot===null)isoRoomRing(V.rooms[m.room],S,"#b0eb86");
+      else isoDiamond(ctx,x,y,.91*S,"#93d26944","#b0eb86",2.5*dpr);
+      continue;
+    }
     isoDiamond(ctx,x,y,S*(short ? .78 : .46+.55*Math.sin(Math.PI*p)),null,"#e7c176",2*dpr);
     if(!short)for(const sign of [-1,1]){ctx.fillStyle="#c8a976";ctx.fillRect(x+sign*S*(.65+p*.5),y-.3*S*Math.sin(Math.PI*p),3*dpr,2*dpr);}
   }
@@ -670,6 +681,8 @@ function paintDungeon(now,S,k,passive) {
     if(i===activeRaidTarget || i===bossMove)color="#e88865";
     if(i===selRoom || i===coachRoom || prevw?.[i]?.ok && prevw[i].rows.length)color="#e7bc6d";
     if(i===hoverRoom || i===peekRoom || i===fullRoom)color="#f4e3bd";
+    const placement=i===hoverRoom && !fullSource ? handPlacement(sel,r,hoverSlot) : null;
+    if(placement==="stack" && sel.kind==="room"){ color="#b0eb86";fill="#93d26924"; }
     if(!passive && (color||fill))isoRoomRing(r,S,color,fill);
     for(let q=0;q<r.slots;q++){
       const [fx,fy]=slotPos(q,r.slots),foot=isoPoint(r.x+fx,r.y+fy,S);
@@ -678,10 +691,13 @@ function paintDungeon(now,S,k,passive) {
         continue;
       }
       const f=r.furn[q];
+      const upgrade=placement==="stack" && sel.kind==="furn" && hoverSlot===q;
       const targetSlot=(fullRoom===i && replacement?.slot===q) || (hoverRoom===i && hoverSlot===q && swapMode);
       if(!passive && (targetSlot || ((held===i || (sel?.kind==="furn" && hoverRoom===i)) && isFull && swapMode))) {
         const pulse=RM ? 1 : .92+.08*Math.sin(now/120);
-        isoDiamond(ctx,...foot,T*(targetSlot ? .44 : .37)*pulse,targetSlot?"#ffd36a2c":null,targetSlot?"#fff2b2":"#ffd36a",(targetSlot?2.5:1.8)*dpr);
+        const fill=upgrade ? "#93d26955" : targetSlot ? "#ffd36a2c" : null;
+        const stroke=upgrade ? "#b0eb86" : targetSlot ? "#fff2b2" : "#ffd36a";
+        isoDiamond(ctx,...foot,T*(targetSlot ? .44 : .37)*pulse,fill,stroke,(targetSlot?2.5:1.8)*dpr);
       }
       layer.push({y:foot[1],draw:()=>isoFurn(r,i,f,q,foot,T,now,passive)});
     }
@@ -745,8 +761,12 @@ function paintDungeon(now,S,k,passive) {
     drawTallySparks(now);
     drawSettleBursts(now,S);
     isoRouteStops(S);
+    for(const m of landings) if(m.upgrade) {
+      const [x,y]=isoPoint(m.x,m.y,S);
+      isoPlate(ui("lv_up_s",{n:m.upgrade}),x,y-1.52*S,"#e4ffcc","#365231",11);
+    }
     ctx.save(); ctx.globalAlpha*=chromeAlpha;
-    isoNightReadouts(now,S,rooms);
+    isoNightReadouts(now,S,rooms,sel);
     if(placementHighlight)isoPlacementMark(placementHighlight,S,now);
     ctx.restore();
   }
