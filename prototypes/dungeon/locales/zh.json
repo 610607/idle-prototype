@@ -652,6 +652,7 @@
   "wres_bounty": "赏金 {n}。",
   "wres_drop": "掉落{card}。",
   "wres_lost": "第 {n} 波失守",
+  "draw_err": "画面出错，已跳过这一帧：{e}",
   "raid_slow": "讨伐队进门，速度降到 ×1",
   "rep_line": "{who}：{path}{lord}{rows}，{end}",
   "rep_path": "走过 {rooms} 号房",

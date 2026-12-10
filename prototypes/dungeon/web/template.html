@@ -1330,7 +1330,13 @@ function tweenMagic() {
   if (d !== 0) { shownMagic += Math.abs(d) < 2 ? d : Math.round(d * .18); $("magic").textContent = ui("magic", { n: shownMagic }); $("magic").classList.toggle("up", d > 0); }
   else $("magic").classList.remove("up");
 }
-function loop(now) { camStep(Math.min(.05, (now - (loop.t || now)) / 1000)); loop.t = now; draw(now); tweenMagic(); requestAnimationFrame(loop); }
+// 画面一帧出错不能把整个循环停掉（试玩里出过地图整块变黑、魔力不动）：记下来，下一帧照画。
+function loop(now) {
+  requestAnimationFrame(loop);
+  try { camStep(Math.min(.05, (now - (loop.t || now)) / 1000)); loop.t = now; draw(now); }
+  catch (e) { if (!loop.err) { loop.err = true; console.error(e); toast(ui("draw_err", { e: String(e && e.message || e).slice(0, 80) })); } try { ctx.restore(); } catch (_) {} }
+  tweenMagic();
+}
 
 function handleFx() {
   const rowsOff = {};
