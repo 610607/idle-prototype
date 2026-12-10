@@ -464,8 +464,18 @@ body.panning, body.panning #cv { cursor:grabbing; }
 .fork-traffic[open] > span { display:block; }
 #bar .cause { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px; color:var(--gold); }
 #bar .cause:empty { display:none; }
-#board > #bar { position:absolute; top:8px; left:8px; width:min(320px, 44%); z-index:6; box-shadow:3px 3px 0 #000; transition:opacity .35s; font-size:12px; }
-#board > #bar .chips { max-height:36px; } #board > #bar .chips .chip { font-size:11px; } #board > #bar .sc { font-size:16px; } #board > #bar.t2 .sc { font-size:17px; } #board > #bar.t3 .sc { font-size:19px; } #board > #bar .ex:empty { display:none; }
+/* 结算卡跟着那个冒险者：半透明小卡，只留反应片和底数×倍率，靠动效说话。 */
+#board > #bar { position:absolute; top:0; left:0; width:max-content; height:auto; z-index:6; padding:3px 6px; font-size:11px; background:rgba(20,16,13,.62); border:1px solid rgba(224,180,86,.45); box-shadow:none; transition:opacity .35s; pointer-events:auto; will-change:transform; }
+#board > #bar .bh, #board > #bar .cause, #board > #bar .lb, #board > #bar .help { display:none; }
+#board > #bar .chips { height:auto; max-height:none; overflow:visible; margin:0; flex-wrap:nowrap; }
+#board > #bar .chips .chip { font-size:10px; white-space:nowrap; }
+#board > #bar .chips .chip:nth-last-child(n+3) { display:none; }
+#board > #bar .sc { font-size:13px; gap:4px; margin-top:2px; }
+#board > #bar .b, #board > #bar .m { min-width:0; padding:0 5px; }
+#board > #bar .t { margin-left:6px; }
+#board > #bar.t2 .sc { font-size:14px; } #board > #bar.t3 .sc { font-size:16px; }
+#board > #bar .ex { height:auto; white-space:nowrap; font-size:10px; } #board > #bar .ex:empty { display:none; }
+#board > #bar.t3 { background:color-mix(in srgb, var(--tc,var(--red)) 30%, rgba(20,16,13,.62)); }
 #board > #bar.gone, #board > #bar.idle { opacity:0; pointer-events:none; }
 </style>
 </head>
@@ -1540,6 +1550,7 @@ function draw(now) {
     if (im && im.complete && im.width) { ctx.imageSmoothingEnabled = false; const [sx, sy, fw, fh] = lk || [fr * im.width / 4, 0, im.width / 4, im.height], ww = h * fw / fh; ctx.drawImage(white ? (whiteOf(ik) || im) : im, sx, sy, fw, fh, cx - ww / 2, cy - h * .55, ww, h); if (fc.b && a.st.some(([t]) => t === "laden")) { const bs = Math.min(9, 5 + Math.floor(Math.log10(a.base + 1) * 2)) * dpr; ctx.fillStyle = "#6b4a1a"; ctx.fillRect(cx - bs / 2 - dpr, cy - h * .2, bs + 2 * dpr, bs + 2 * dpr); ctx.fillStyle = "#e0b02a"; ctx.fillRect(cx - bs / 2, cy - h * .2 + dpr, bs, bs); } }
     else { ctx.fillStyle = "#ccc"; ctx.beginPath(); ctx.arc(cx, cy, S * .3, 0, 7); ctx.fill(); }
     a.st.forEach(([t, n], q) => { ctx.fillStyle = ATC[t] || "#ccc"; ctx.fillRect(cx + w * .45, cy - h * .5 + q * S * .2, S * .16, S * .16); if (n > 1) { ctx.fillStyle = "#fff"; ctx.font = `600 ${Math.round(8 * dpr)}px sans-serif`; ctx.textAlign = "left"; ctx.fillText(n, cx + w * .45 + S * .18, cy - h * .5 + q * S * .2 + S * .14); } });
+    { const pt = ctx.getTransform().transformPoint(new DOMPoint(cx, cy - h * .78)); advScr[a.id] = [pt.x * cv.clientWidth / cv.width + cv.offsetLeft, pt.y * cv.clientHeight / cv.height + cv.offsetTop]; }
     // 伤势条：头顶一格一层伤（颜色按伤的种类）；两种伤、层数够了就是重伤，条变红，旁边写“重伤”，再进伤人的房间就倒下。
     { const hs = a.st.filter(([t]) => HARM.has(t)), lay = hs.reduce((s, [, n]) => s + n, 0);
       if (lay > 0) { const G = V.grave_at || 4, cells = Math.max(G, lay), cw = Math.max(5 * dpr, S * .2), gw = cells * cw + (cells - 1) * dpr, gx = cx - gw / 2, gy = cy - h * .78 - (a.base > 0 ? 16 : 3) * dpr, grave = hs.length >= 2 && lay >= G;
@@ -1778,6 +1789,14 @@ function raidReport(rs) {
   });
 }
 // ---------- 结算条：一趟一趟地演 ----------
+const advScr = {}; let barFor = null;
+// 每帧把结算卡挪到它那个冒险者头顶上方，人走了就停在最后的位置；不出地图边。
+function barFollow() {
+  const el = $("bar"), p = barFor != null && advScr[barFor];
+  if (p && el.parentNode === $("board")) { const bd = $("board"), w = el.offsetWidth, hh = el.offsetHeight; const x = Math.max(bd.scrollLeft + 4, Math.min(bd.scrollLeft + bd.clientWidth - w - 4, p[0] - w / 2)), y = Math.max(bd.scrollTop + 4, p[1] - hh - 30); el.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`; }
+  requestAnimationFrame(barFollow);
+}
+requestAnimationFrame(barFollow);
 const stepBuf = {}; let shownAny = false, show = null, queued = null, showTok = 0;
 // 先看清、后加速：每环 340ms，演过 3 秒后按时间越来越快，整趟 5 秒以后一闪而过。
 const stepAt = el => el < 3000 ? 340 : el < 5000 ? Math.max(90, 340 / (1 + (el - 3000) / 1000 * .9)) : 40;
@@ -1819,13 +1838,13 @@ function showCause(w) {
   const el = $("bar").querySelector(".cause");
   el.textContent = w ? chainLine(w) : "";
 }
-// 结算卡浮在地图上方的地面一带（冒险者从这里出门），出完几秒就收起，不再常驻挡住地城。
+// 结算卡跟着冒险者，出完几秒就收起，不再常驻挡住地城。
 function barWake() {
   const el = $("bar"); el.classList.remove("gone");
   clearTimeout(barWake.h); barWake.h = setTimeout(() => { if (!show) el.classList.add("gone"); }, 3500);
 }
 function barStatic(w) {
-  showCause(w); if (w) barWake(); else $("bar").classList.add("gone");
+  showCause(w); if (w) { barFor = w.exit; barWake(); } else $("bar").classList.add("gone");
   const B = BAR();
   if (!w) { B.el.className = "idle"; B.who.textContent = ""; B.lvl.textContent = ""; B.chips.innerHTML = `<span class="help">${ui("bar_idle")}<br>${ui("bar_help")}</span>`; B.b.textContent = "0"; B.m.textContent = "1"; B.t.textContent = ""; B.ex.textContent = ""; return; }
   const n = w.steps.length;
@@ -1835,7 +1854,7 @@ function barStatic(w) {
   B.b.textContent = nf(w.base); B.m.textContent = nf(w.mult); B.t.textContent = "= " + nf(w.total); B.ex.textContent = exLine(w);
 }
 async function playShow(w) {
-  const tok = ++showTok; show = w; queued = null;
+  const tok = ++showTok; show = w; queued = null; barFor = w.exit;
   showCause(w); barWake();
   const B = BAR(), n = w.steps.length, sp = speed >= 4 ? 4 : 1;
   let el0 = 0;
