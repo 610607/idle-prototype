@@ -67,12 +67,12 @@ for m, (p, col, f1, f2) in MOBS.items():
     human(f"mob.{m}.{f2}", p, col, outline="#ffd56a")
     S[f"mob.{m}.{f2}"]["group"] = f"mob.{m}.*"
 
-# 觉醒：原样、紫色描边、金色描边
+# 觉醒：本相灰一些，5 级原样，10 级紫色描边，20 级金色描边
 BOSSES = {"ratking": ("set6/2", "#b07a3a"), "shade": ("set4/5", "#6a7078"), "lich": ("set1/5", "#4a4a5a"),
           "salamander": ("set3/5", "#d04a3a"), "manticore": ("set4/3", "#d04040"), "doppel": ("set5/1", "#8a3030"),
           "succubus": ("set3/6", "#9a6ad8")}
 for bid, (p, col) in BOSSES.items():
-    for key, kw in ((f"boss.{bid}", {}), (f"boss.{bid}.aw5", {}), (f"boss.{bid}.aw10", {"outline": "#b48cff"}), (f"boss.{bid}.aw20", {"outline": "#ffd56a"})):
+    for key, kw in ((f"boss.{bid}", {"sat": 0.5}), (f"boss.{bid}.aw5", {}), (f"boss.{bid}.aw10", {"outline": "#b48cff"}), (f"boss.{bid}.aw20", {"outline": "#ffd56a"})):
         human(key, p, col, **kw)
         S[key]["group"] = f"boss.{bid}.*"
 

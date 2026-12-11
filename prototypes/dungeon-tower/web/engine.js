@@ -1280,7 +1280,7 @@
             scrapped.n++; scrapped.dust += d; scrapped.magic += mg; ST("autoscrap");
             got.push({ kind: "scrapped", id, rar: it.rar, dust: d, magic: mg });
           } else {
-            it.isNew = true;
+            it.isNew = !S.items.some(x => x.id === id && x.rar >= it.rar);
             S.items.push(it);
             got.push({ kind, uid: it.uid, id, rar: it.rar });
           }
@@ -1297,7 +1297,7 @@
             scrapped.n++; scrapped.dust += r.dust; scrapped.magic += r.magic;
             got.push({ kind: "scrapped", mob: true, id, rar: m.rar, dust: r.dust, magic: r.magic });
           } else {
-            m.isNew = true;
+            m.isNew = !S.mobs.some(x => x !== m && x.id === id && mobRar(x) >= mobRar(m));
             got.push({ kind, uid: m.uid, id, rar: m.rar, dup: S.mobs.filter(x => x.id === id && x.rar === m.rar).length });
           }
         } else if (kind === "boss" && B.boss_roster && S.bosses.some(b => b.id === id)) {
@@ -1393,9 +1393,25 @@
       return { ok: plan.length > 0, n: plan.length, floors: [...new Set(plan.map(row => row.fi))] };
     }
     function autoFill(kind) { return applyFill(fillPlan(kind)); }
-    function deployAll() { return applyFill(["item", "mob", "boss"].flatMap(fillPlan)); }
+    // 换强：闲置里最强的比场上最弱的强，就顶上去（道具、部下；层主不动，免得换掉在练的）
+    function upgradePlan(kind) {
+      const arr = kind === "item" ? "items" : "mobs", pool = kind === "item" ? S.items : S.mobs;
+      const placed = [], idle = pool.filter(o => !placeOf(kind, o.uid)).sort((a, b) => power(kind, b) - power(kind, a));
+      S.floors.forEach((fl, fi) => fl[arr].forEach((u, si) => { const o = u != null && pool.find(x => x.uid === u); if (o) placed.push({ fi, si, p: power(kind, o) }); }));
+      placed.sort((a, b) => a.p - b.p);
+      const plan = [];
+      for (let i = 0; i < Math.min(idle.length, placed.length); i++) {
+        if (power(kind, idle[i]) <= placed[i].p * 1.02) break;
+        plan.push({ kind, uid: idle[i].uid, fi: placed[i].fi, si: placed[i].si });
+      }
+      return plan;
+    }
+    function deployAll() {
+      const a = applyFill(["item", "mob", "boss"].flatMap(fillPlan)), b = applyFill(["item", "mob"].flatMap(upgradePlan));
+      return { ok: a.ok || b.ok, n: a.n + b.n, filled: a.n, swapped: b.n, floors: [...new Set([...a.floors, ...b.floors])] };
+    }
     function deployCount() {
-      return ["item", "mob", "boss"].reduce((n, kind) => n + fillPlan(kind).length, 0);
+      return ["item", "mob", "boss"].reduce((n, kind) => n + fillPlan(kind).length, 0) + ["item", "mob"].reduce((n, kind) => n + upgradePlan(kind).length, 0);
     }
     function uninstall(kind, uid) {
       const p = placeOf(kind, uid);
@@ -1529,13 +1545,13 @@
     function lockItem(uid) { const it = findGear(uid); if (!it) return { ok: false }; it.lock = !it.lock; return { ok: true }; }
     // 一键：能合的都合，能升的首领都升
     function mergeAll() {
-      let n = 0;
+      let n = 0; const made = [];
       for (let guard = 0; guard < 200; guard++) {
         let did = false;
-        for (const kind of ["item", "mob"]) for (let r = 0; r < 3; r++) if (cubeMergeable(r, kind).length >= cubeNeed(kind)) { if (cubeMerge(r, kind).ok) { n++; did = true; } }
+        for (const kind of ["item", "mob"]) for (let r = 0; r < 3; r++) if (cubeMergeable(r, kind).length >= cubeNeed(kind)) { const m = cubeMerge(r, kind); if (m.ok) { n++; did = true; made.push(m); } }
         if (!did) break;
       }
-      return { ok: n > 0, n, filled: 0 };
+      return { ok: n > 0, n, filled: 0, made };
     }
     // kind：省略=道具和小怪都分解，"item"/"mob" 只分一种；锁定、上阵、独特的不动
     function scrapAll(maxRar, kind) {
