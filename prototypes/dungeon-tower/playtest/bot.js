@@ -31,6 +31,12 @@ function act() {
   g.mergeAll();
   for (let r = 0; r < 3; r++) while (g.cubeMerge(r).ok) {}
   g.deployAll();
+  // 同名道具换上底数更高的（装备等级/稀有度）
+  st.floors.forEach((f, fi) => f.items.forEach((uid, si) => {
+    const cur = uid && g.findItem(uid); if (!cur) return;
+    const better = st.items.filter(x => x.id === cur.id && !g.placeOf("item", x.uid) && g.itemSc(x) > g.itemSc(cur) * 1.05).sort((a, b) => g.itemSc(b) - g.itemSc(a))[0];
+    if (better) g.install("item", better.uid, fi, si);
+  }));
   for (const [i, id] of st.slots.entries()) {
     const available = st.skills.find(s => !st.slots.includes(s));
     if (!id && available) g.setSkill(i, available);
