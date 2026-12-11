@@ -188,6 +188,14 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 .insp-box .tx { margin-top:6px; color:#e0d4c0; line-height:1.5; }
 .insp-box .af { margin-top:4px; color:#bcd6ff; line-height:1.45; display:flex; align-items:center; gap:4px; flex-wrap:wrap; }
 .insp-box .af.sp { color:#ffcf7a; }
+.insp-box .af.empty { color:#7a7468; }
+.insp-box .af.pair { color:#9c8f7a; }
+.insp-box .af.pair.on { color:#8fe07a; }
+.insp-box .sh { margin-top:6px; color:#d8c39a; font-size:12px; }
+.insp-box .sk { font-size:11px; line-height:16px; height:18px; align-self:center; padding:0 3px; border:1px solid #4a4236; color:#cdb88e; }
+.insp-box .sk-if { color:#d8b048; } .insp-box .sk-mod { color:#5fb6c9; } .insp-box .sk-do { color:#e07a6a; }
+.tb { font-style:normal; font-size:11px; font-weight:700; padding:0 3px; color:#fff; background:#5a5a5a; }
+.tb.t2 { background:#4f7a4a; } .tb.t3 { background:#2f62b8; } .tb.t4 { background:#c46a1a; } .tb.t5 { background:#c42a2a; } .tb.t6 { background:#8a3ac0; } .tb.t7 { background:#d02a9a; }
 .insp-box .st { margin-top:5px; color:var(--dim); font-size:11px; }
 .insp-box .acts { display:flex; gap:5px; flex-wrap:wrap; margin-top:8px; }
 .rar0 { color:var(--r0); } .rar1 { color:var(--r1); } .rar2 { color:var(--r2); } .rar3 { color:var(--r3); }
@@ -479,6 +487,7 @@ __ENGINE__
   function affixText(a) {
     const A = G.AFFIX[a.id];
     if (A.slot === "special") return t("special." + a.id) + "：" + t("special_desc." + a.id);
+    if (a.id === "pair") return t("affix.pair", { name: t(a.k + "." + a.ref), v: +a.v.toFixed(2) });
     const R = G.region();
     let v = A.id === "every" ? +a.v.toFixed(1) : a.v;
     if (A.slot === "do") v = A.op.hit === "gold" || A.op.hit === "oil" ? Math.round(a.v * R.bounty / 5) : Math.round(a.v * G.pw());
@@ -1215,10 +1224,21 @@ __ENGINE__
     let body = "", acts = "";
     if (kind === "item") {
       h += `<span class="rr rar${o.rar}">${LOC.rar[o.rar]}${o.enh ? " +" + o.enh : ""}${G.ITEMS[o.id].unique ? " · " + t("unique") : ""}</span>`;
-      body = `<div class="tx">${itemText(o)}</div>` + o.affixes.map((a, ai) => {
-        const A = G.AFFIX[a.id], sp = A.slot === "special";
-        return `<div class="af ${sp ? "sp" : ""}">◇ ${affixText(a)}${!sp && !a.innate ? ` <button class="sm" data-reroll="${o.uid}:${ai}" ${st.dust < G.rerollCost(o) ? "disabled" : ""}>${t("reroll", { c: G.rerollCost(o) })}</button><button class="sm" data-reforge="${o.uid}:${ai}" ${st.dust < B.reforge_dust ? "disabled" : ""}>${t("reforge", { c: B.reforge_dust })}</button>` : ""}</div>`;
-      }).join("") + `<div class="st">${t("trig", { n: nf(o.trig) })} · ${t("earned", { n: nf(o.earned) })}</div>`;
+      const tb = a => `<i class="tb t${a.t || 1}">T${a.t || 1}</i>`;
+      const btns = ai => ` <button class="sm" data-reroll="${o.uid}:${ai}" ${st.dust < G.rerollCost(o) ? "disabled" : ""}>${t("reroll", { c: G.rerollCost(o) })}</button><button class="sm" data-reforge="${o.uid}:${ai}" ${st.dust < B.reforge_dust ? "disabled" : ""}>${t("reforge", { c: B.reforge_dust })}</button>`;
+      const fixed = [], socks = [], pairs = [];
+      o.affixes.forEach((a, ai) => { const sl = G.AFFIX[a.id].slot; (a.id === "pair" ? pairs : sl === "special" || a.innate ? fixed : socks).push([a, ai]); });
+      const nS = G.socketsOf(o), sockRows = [];
+      for (let n = 0; n < Math.max(nS, socks.length); n++) {
+        const k = G.sockKind(n), lab = `<span class="sk sk-${k}">${t("sock." + k)}</span>`;
+        if (n < socks.length) { const [a, ai] = socks[n]; sockRows.push(`<div class="af">${lab}${tb(a)} ${affixText(a)}${btns(ai)}</div>`); }
+        else sockRows.push(`<div class="af empty">${lab}${t("sock_empty")} <button class="sm" data-carve="${o.uid}" ${st.dust < G.carveCost(o) ? "disabled" : ""}>${t("carve", { c: G.carveCost(o) })}</button></div>`);
+      }
+      body = `<div class="tx">${itemText(o)}</div>` +
+        fixed.map(([a]) => `<div class="af ${G.AFFIX[a.id].slot === "special" ? "sp" : ""}">${a.innate ? tb(a) + " " : ""}${affixText(a)}</div>`).join("") +
+        (sockRows.length ? `<div class="sh">${t("sock_head", { n: socks.length, m: nS })}</div>` + sockRows.join("") : "") +
+        pairs.map(([a]) => `<div class="af pair ${placed && G.pairOn(placed.fi, a) ? "on" : ""}">${tb(a)} ${affixText(a)}</div>`).join("") +
+        `<div class="st">${t("trig", { n: nf(o.trig) })} · ${t("earned", { n: nf(o.earned) })}</div>`;
       const mg = G.mergeable(o.uid).length, same = st.items.filter(x => x.id === o.id && x.rar === o.rar && x !== o).length;
       acts = (o.rar < 3 && !G.ITEMS[o.id].unique ? `<button class="gold" data-merge="${o.uid}" ${mg >= 2 ? "" : "disabled"}>${t("merge_n", { n: Math.min(3, same + 1) })}</button>` : "") +
         `<button class="sm" data-lock="${o.uid}">${o.lock ? t("unlock") : t("lock")}</button>` +
@@ -1395,6 +1415,7 @@ __ENGINE__
     else if (d.scrapm) { r = G.scrapMob(+d.scrapm); if (r.ok) { toast(t("scrap_got", { d: r.dust, m: nf(r.magic) })); setSel(null); } }
     else if (d.lvb) r = G.levelBoss(+d.lvb);
     else if (d.reroll) { const [u, a] = d.reroll.split(":"), it = G.findItem(+u), before = affixText(it.affixes[+a]); r = G.reroll(+u, +a); if (r.ok) toast(before + " → " + affixText(it.affixes[+a])); }
+    else if (d.carve) { const it = G.findItem(+d.carve); r = G.carve(+d.carve); if (r.ok) toast(t("carved") + affixText(it.affixes[G.usedSockets(it) - 1])); }
     else if (d.reforge) { const [u, a] = d.reforge.split(":"), it = G.findItem(+u), before = affixText(it.affixes[+a]); r = G.reforge(+u, +a); if (r.ok) toast(before + " → " + affixText(it.affixes[+a])); }
     else if (d.off) { const [k, u] = d.off.split(":"); r = G.uninstall(k, +u); }
     else if (d.setsk) { const [i, id] = d.setsk.split(":"); r = G.setSkill(+i, id); }

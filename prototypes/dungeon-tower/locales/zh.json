@@ -361,7 +361,11 @@
     "merge_all_confirm": "再点一次：全部合成",
     "pack_none_tip": "还没有卡包。整队拦下冒险者会掉。",
     "pack_full_tip": "卡包满了，刚掉的丢了。先开卡包",
-    "merged_filled": "合成了 {n} 次，空位补上了 {m} 张"
+    "merged_filled": "合成了 {n} 次，空位补上了 {m} 张",
+    "sock_empty": "空槽",
+    "sock_head": "词缀槽 {n}/{m}",
+    "carve": "雕刻 {c}尘",
+    "carved": "刻上："
   },
   "rune_branch": {
     "expand": "扩建",
@@ -653,5 +657,10 @@
     "精良卡包",
     "稀有卡包",
     "传说卡包"
-  ]
+  ],
+  "sock": {
+    "do": "做法",
+    "if": "条件",
+    "mod": "手法"
+  }
 }
