@@ -65,12 +65,12 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 #tower { flex:1 1 auto; min-width:0; height:128px; position:relative; overflow:hidden; background:#0b090e; }
 #cv { display:block; width:100%; height:100%; cursor:pointer; }
 #pagewrap { flex:1 1 auto; min-height:0; position:relative; display:flex; flex-direction:column; background:var(--panel); }
-#toast { position:absolute; left:50%; top:-32px; transform:translateX(-50%); z-index:8; padding:4px 10px; background:#140f19f2; border:1.5px solid var(--gold); color:#fff2cc; font-size:12.5px; font-weight:700; pointer-events:none; opacity:0; transition:opacity .18s; width:max-content; max-width:min(480px, calc(100% - 16px)); }
+#toast { position:absolute; left:50%; top:4px; transform:translateX(-50%); z-index:8; padding:4px 10px; background:#140f19f2; border:1.5px solid var(--gold); color:#fff2cc; font-size:12.5px; font-weight:700; pointer-events:none; opacity:0; transition:opacity .18s; width:max-content; max-width:min(480px, calc(100% - 16px)); }
 #toast.on { opacity:1; }
 #hint { position:absolute; left:50%; top:4px; transform:translateX(-50%); z-index:9; padding:4px 10px; background:#1a141ef5; border:1.5px solid var(--gold); color:#ffefc4; font-size:12.5px; font-weight:700; display:none; align-items:center; gap:6px; width:max-content; max-width:calc(100% - 16px); }
 #hint.on { display:flex; }
 
-#skillbar { position:absolute; right:4px; top:4px; z-index:3; display:flex; gap:4px; }
+#skillbar { flex:none; width:42px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; padding:4px 0; background:#14131b; border-left:3px solid #3a60c0; }
 .sk { width:32px; height:32px; padding:0; position:relative; display:inline-flex; align-items:center; justify-content:center; background:#201a30e6; border:1.5px solid #6c5aa6; font-size:14px; font-weight:800; color:#efe6ff; overflow:hidden; }
 .sk.empty { background:#16121fd9; border-style:dashed; color:#8b7fb3; }
 .sk.locked { background:#131017d9; border-color:#352e42; color:#645c76; }
@@ -229,6 +229,7 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 .rgrow.locked { opacity:.52; }
 .rgrow b { color:#fff0cf; } .rgrow .small { flex:1; }
 .hunt-pick { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.seg.wrap { flex-wrap:wrap; gap:4px; } .seg.wrap button { border-right:1px solid var(--line); }
 .hunt-pick select { flex:1; min-width:120px; font:inherit; color:var(--ink); color-scheme:dark; background:#231d2a; border:1px solid #5f4f6b; border-radius:4px; padding:6px; }
 .hunt-trail { color:#c8b8a0; font-size:11.5px; margin-top:5px; }
 .bar2 { height:5px; background:#110d15; border:1px solid #3f3448; border-radius:3px; overflow:hidden; margin-top:3px; margin-bottom:5px; }
@@ -284,18 +285,18 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 
 /* 地城页：槽区 + 仓库格子 + 对比栏。桌面三列，手机五行 */
 #page-body.fixed { overflow:hidden; padding:0; }
-.dk { height:100%; position:relative; display:grid; grid-template-columns:376px 400px minmax(0,1fr); grid-template-rows:32px minmax(0,1fr); grid-template-areas:"title filter bar" "slots grid bar"; column-gap:12px; }
+.dk { height:100%; position:relative; display:grid; grid-template-columns:minmax(0,1fr) 340px; grid-template-rows:32px auto 32px minmax(0,1fr); grid-template-areas:"title bar" "slots bar" "filter bar" "grid bar"; column-gap:12px; }
 .dk-title { grid-area:title; display:flex; align-items:center; gap:8px; padding:0 10px; font-size:12.5px; white-space:nowrap; overflow:hidden; }
 .dk-title b { font-size:14px; color:#ffe5a3; }
 .dk-title .ok { color:#7de89a; font-weight:800; } .dk-title .half { color:#ffd07a; font-weight:800; } .dk-title .bad { color:#ff8a7a; font-weight:800; }
 .dk-title .dim { margin-left:auto; color:var(--dim); font-size:12px; }
 .dk-slots { grid-area:slots; padding:0 10px; }
 .dk-idx { display:grid; grid-template-columns:repeat(5, 68px); gap:4px; height:14px; font-size:10.5px; line-height:14px; color:#c8b490; text-align:center; }
-.dk-row { display:grid; grid-template-columns:repeat(5, 68px); gap:4px; margin-bottom:18px; }
-.dk-filter { grid-area:filter; display:flex; align-items:center; gap:4px; }
+.dk-row { display:grid; grid-template-columns:repeat(5, 68px); gap:4px; margin-bottom:8px; }
+.dk-filter { grid-area:filter; display:flex; align-items:center; gap:4px; padding:0 10px; }
 .dk-filter .seg button { min-height:28px; }
 .dk-filter .tog { margin-left:auto; min-height:28px; }
-.dk-grid { grid-area:grid; min-height:0; overflow-y:auto; display:grid; grid-template-columns:repeat(5, 68px); grid-auto-rows:68px; gap:4px; align-content:start; padding-bottom:8px; overscroll-behavior:contain; }
+.dk-grid { grid-area:grid; min-height:0; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fill, 68px); padding-left:10px; grid-auto-rows:68px; gap:4px; align-content:start; padding-bottom:8px; overscroll-behavior:contain; }
 .dk-grid.drop-ok { outline:2px solid #5eff7a; outline-offset:-2px; }
 .dk-none { grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:12px 2px; color:var(--dim); font-size:13px; }
 .dk-bar { grid-area:bar; min-height:0; display:flex; flex-direction:column; padding:8px 10px; background:#141019; border-left:1px solid var(--line); }
@@ -451,7 +452,7 @@ button.sm { padding:3px 7px; font-size:11.5px; }
   .dk-title { padding:0 9px; }
   .dk-slots { padding:0 9px; }
   .dk-filter { padding:0 9px; }
-  .dk-grid { padding:0 9px 8px; }
+  .dk-grid { padding:0 9px 8px; grid-template-columns:repeat(5, 68px); }
   .dk-bar { flex-direction:row; align-items:center; gap:8px; padding:4px 8px; border-left:0; border-top:1px solid var(--line); }
   .bar-txt { flex:1 1 auto; }
   .bar-l { font-size:12.5px; line-height:1.35; }
@@ -517,6 +518,21 @@ button.gold:hover:not(:disabled) { filter:brightness(1.1); }
 .cell.gl.t3 .g-rune, .cell.gl.t4 .g-rune, .g-rune.hd.t3, .g-rune.hd.t4 { filter:drop-shadow(0 0 3px #5fb0ff); }
 .cell.gl.t5 .g-rune, .cell.gl.t6 .g-rune, .cell.gl.t7 .g-rune, .g-rune.hd.t5, .g-rune.hd.t6, .g-rune.hd.t7 { filter:drop-shadow(0 0 4px #ffb040); }
 .sk { background:#100e16e6; border-color:#4a4a66; }
+
+/* 优化（资产库版）：格子按稀有度浅底+亮描边；顶栏底栏砖纹压暗；宝箱胶囊冷却保留原色 */
+.cell { background:radial-gradient(circle at 50% 42%, #5a5868 0%, #3a3846 60%, #262530 100%); }
+.cell.r1 { background:radial-gradient(circle at 50% 42%, #4f6f96 0%, #33465e 60%, #222c3a 100%); }
+.cell.r2 { background:radial-gradient(circle at 50% 42%, #7a5a92 0%, #4c3a5e 60%, #2e2438 100%); }
+.cell.r3 { background:radial-gradient(circle at 50% 42%, #93733e 0%, #5e4a2a 60%, #3a2e1c 100%); }
+.cell.empty, .cell.void, .cell.locked { background:#15141b; }
+.cell .c-art { filter:drop-shadow(1px 0 0 #ffffffa0) drop-shadow(-1px 0 0 #ffffffa0) drop-shadow(0 1px 0 #ffffffa0) drop-shadow(0 -1px 0 #ffffffa0); }
+.cell.dead .c-art { opacity:.45; }
+#hud, #page-nav, #ltabs { background-image:linear-gradient(#000000a0, #000000a0), var(--ui-brick); background-size:auto, 32px 48px; }
+#pack-chip.none { background:#100e16d9; border-color:#4a4a66; color:#e8dcc8; font-weight:700; }
+#pack-chip.none::before { filter:none; }
+#pack-chip.none .pk-bar { background:#ffd56a; }
+.bar-sum { display:flex; flex-direction:column; gap:4px; font-size:12.5px; }
+.bar-sum b { color:#ffe5a3; font-size:13.5px; }
 @media (max-width: 760px) {
   #hud { height:70px; }
   #page-nav { height:calc(62px + env(safe-area-inset-bottom)); }
@@ -536,7 +552,7 @@ button.gold:hover:not(:disabled) { filter:brightness(1.1); }
   </div>
   <div id="stage">
     <div id="ltabs"></div>
-    <div id="tower"><canvas id="cv"></canvas><div id="skillbar"></div></div>
+    <div id="tower"><canvas id="cv"></canvas></div><div id="skillbar"></div>
   </div>
   <div id="pagewrap">
     <div id="page-body"></div>
@@ -605,7 +621,8 @@ __ENGINE__
   function artStyle(key, px) {
     const k = libKey(key); if (!k) return "";
     const [x, y, w, h] = LIBM[k][0];
-    let sc = Math.min(px / w, px / h); sc = sc >= 1 ? Math.floor(sc * 2) / 2 : sc;
+    // 整数倍：最多 2 倍，放不下才缩小，格子里像素点一样大
+    const fit = px / Math.max(w, h), sc = fit >= 1 ? Math.min(2, Math.floor(fit)) : fit;
     const dw = w * sc, dh = h * sc, mx = (px - dw) / 2, my = (px - dh) / 2;
     // 元素缩到图块大小、用外边距居中，免得露出图集里相邻的图
     return `width:${dw}px;height:${dh}px;margin:${my}px ${mx}px;background-image:url(${LIBA});background-size:${LIBW * sc}px ${LIBH * sc}px;background-position:${-x * sc}px ${-y * sc}px;`;
@@ -649,12 +666,13 @@ __ENGINE__
   let speed = 1, paused = false, tab = "here", bagKind = "all", filter = "all";
   let activeFi = 0;
   let slotSel = null, sel = null, sheetCtx = null, dirty = true, toastTimer = null;
+  let wkNew = new Set(), wkAuto = false, dkAuto = true;
   const glowUids = new Set();
   const PHONE = () => innerWidth <= 760;
 
   function setFloor(fi) {
     const max = Math.max(0, S().floors.length - 1);
-    if (activeFi !== Math.max(0, Math.min(max, fi))) { for (const k in vpos) delete vpos[k]; }
+    if (activeFi !== Math.max(0, Math.min(max, fi))) { for (const k in vpos) delete vpos[k]; dkAuto = true; }
     activeFi = Math.max(0, Math.min(max, fi));
     dirty = true;
     saveUi();
@@ -752,20 +770,21 @@ __ENGINE__
   const RAR_COL = ["#8f857b", "#5ca8eb", "#c47ef0", "#f4a626"];
   const TIER_COL = ["#b0885a", "#d69454", "#9ec4f0", "#ffd559"];
   // 场景：资产库地城墙砖、地砖、火把；道具摆件、小怪行走帧、冒险者侧视战斗帧、战斗特效（全部来自资产库图集）
-  const SC = 1.5, BSC = 2;
+  // 整数 2 倍放大（像素点一样大）
+  const SC = 2, BSC = 2;
   const WALL_OF = { village: "sand", border: "blue", trade: "sand", outpost: "blue", citadel: "white" };
   const TINT_OF = { village: null, border: null, trade: "rgba(255,200,120,0.10)", outpost: "rgba(80,110,170,0.16)", citadel: null };
   const wallSet = () => WALL_OF[S().region] || "blue";
-  const WH = 46;
+  const WH = 40;
   // 道道：后排道具、中排小怪、前排冒险者（离地面顶的距离）
-  const LANE = { back: 20, mid: 50, front: 76 };
+  const LANE = { back: 26, mid: 56, front: 84 };
   const ITEM_X = [0.085, 0.185, 0.285, 0.385];
   const MOB_X = [0.53, 0.625, 0.72, 0.815];
   const BOSS_X = 0.915;
   const FIGHT_X = [0.465, 0.405, 0.345, 0.285, 0.225];
   const MAX_VIS = 5;
   const ANIM_ITEM = { spikes: "trig", gallows: "trig" };
-  const sfx = [], mpos = {};
+  const sfx = [], mpos = {}, tags = [];
 
   const bgCache = {};
   function sceneBg(set, W) {
@@ -795,7 +814,7 @@ __ENGINE__
     blit("wall." + set + ".door", aw - Math.round(dw * 0.65), wb + dh - 48);
     // 墙脚阴影、越往前越亮
     const g = o.createLinearGradient(0, wb, 0, ah);
-    g.addColorStop(0, "rgba(0,0,0,0.55)"); g.addColorStop(0.18, "rgba(0,0,0,0.18)"); g.addColorStop(1, "rgba(0,0,0,0.05)");
+    g.addColorStop(0, "rgba(0,0,0,0.62)"); g.addColorStop(0.2, "rgba(0,0,0,0.34)"); g.addColorStop(1, "rgba(0,0,0,0.24)");
     o.fillStyle = g; o.fillRect(0, wb, aw, ah - wb);
     bgCache[key] = { c: off, ok: LIBI.complete };
     return off;
@@ -808,6 +827,30 @@ __ENGINE__
   const hurtK = (key, now) => { const t0 = hurts[key]; return t0 ? Math.max(0, 1 - (now - t0) / 180) : 0; };
   function withFlash(k, fn) {
     if (k > 0.45 && !RM) { ctx.save(); ctx.filter = "brightness(2.6)"; fn(); ctx.restore(); } else fn();
+  }
+  const shadow = (x, y, rx) => { ctx.fillStyle = "#0000004d"; ctx.beginPath(); ctx.ellipse(x, y - 1, rx, rx * 0.3, 0, 0, Math.PI * 2); ctx.fill(); };
+  // 复活中：淡蓝剪影（35%）+ 脚下读秒环
+  const silCache = {};
+  function drawSil(key, fr, x, y, sc) {
+    const f = LIBM[key]; if (!f || !LIBI.complete) return;
+    const i = ((fr % f.length) + f.length) % f.length, ck = key + ":" + i;
+    let c = silCache[ck];
+    if (!c) {
+      const [sx, sy, w, h] = f[i]; c = document.createElement("canvas"); c.width = w; c.height = h;
+      const o = c.getContext("2d"); o.drawImage(LIBI, sx, sy, w, h, 0, 0, w, h); o.globalCompositeOperation = "source-in"; o.fillStyle = "#c9d6ff"; o.fillRect(0, 0, w, h);
+      silCache[ck] = c;
+    }
+    ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 0.35;
+    ctx.drawImage(c, Math.round(x - c.width * sc / 2), Math.round(y - c.height * sc), c.width * sc, c.height * sc);
+    ctx.globalAlpha = 1;
+  }
+  const reviveMax = {};
+  function reviveRing(uid, x, y, left) {
+    const mx = reviveMax[uid] = Math.max(reviveMax[uid] || 0, left), k = mx > 0 ? 1 - left / mx : 1;
+    ctx.lineWidth = 3; ctx.strokeStyle = "#0b0a12b0"; ctx.beginPath(); ctx.ellipse(x, y - 2, 15, 6, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "#9fc4ff"; ctx.beginPath(); ctx.ellipse(x, y - 2, 15, 6, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke();
+    ctx.font = "900 10px sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 3; ctx.strokeStyle = "#09070c";
+    ctx.strokeText(secs(left), x, y + 2); ctx.fillStyle = "#e4ecff"; ctx.fillText(secs(left), x, y + 2); ctx.textAlign = "left";
   }
   function spawnFx(key, x, y, opt) {
     if (RM || !LIBM[key] || sfx.length > 40) return;
@@ -865,7 +908,7 @@ __ENGINE__
         const key = "item." + it.id, lp = lunges["i" + uid], lk = lp ? Math.max(0, 1 - (now - lp) / 300) : 0;
         const n = libN(key);
         const fr = ANIM_ITEM[it.id] === "trig" ? (lk > 0 ? Math.floor((1 - lk) * n) : 0) : Math.floor(now / 140 + si * 1.7);
-        ctx.fillStyle = "#0000004d"; ctx.beginPath(); ctx.ellipse(sx, sy - 1, 13, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+        shadow(sx, sy, 14);
         if (lk > 0 && !RM) { ctx.fillStyle = `rgba(255,224,138,${(0.35 * lk).toFixed(2)})`; ctx.beginPath(); ctx.ellipse(sx, sy - 10, 18, 14, 0, 0, Math.PI * 2); ctx.fill(); }
         drawLib(ctx, key, fr, sx, sy - Math.round(lk * 3), SC);
       }
@@ -891,7 +934,7 @@ __ENGINE__
         if (!m) { ctx.font = "900 14px sans-serif"; ctx.fillStyle = want === "mob" ? "#ffe59c" : "#d4c6e6"; ctx.textAlign = "center"; ctx.fillText("+", sx, sy - 7); ctx.textAlign = "left"; return; }
       }
       const mx = G.mobMax(m), dead = m.revive > 0;
-      if (dead && !mobDeadAt[uid]) { mobDeadAt[uid] = now; spawnFx("fx.smoke", sx, sy - 14, { fps: 12 }); }
+      if (dead && !mobDeadAt[uid]) { mobDeadAt[uid] = now; spawnFx("fx.smoke", sx, sy - 18, { fps: 12 }); }
       if (!dead && mobDeadAt[uid]) { delete mobDeadAt[uid]; if (!RM) riseAt[uid] = now; }
       const fk = dead && !RM ? Math.min(1, (now - mobDeadAt[uid]) / 320) : dead ? 1 : 0;
       const rk = riseAt[uid] ? Math.max(0, 1 - (now - riseAt[uid]) / 420) : 0;
@@ -900,19 +943,17 @@ __ENGINE__
       const key = "mob." + m.id, h = libH(key, SC);
       mpos[uid] = [sx, sy - h / 2];
       const fr = dead || RM ? 0 : Math.floor(now / (lk > 0 ? 90 : 210) + si * 1.3);
-      if (!dead) { ctx.fillStyle = "#4a8cff38"; ctx.strokeStyle = "#6aa8ffb0"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(sx, sy - 1, 13, 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
-      if (dead) { ctx.save(); ctx.filter = "grayscale(1) brightness(0.6)"; }
-      withFlash(hk, () => drawLib(ctx, key, fr, sx - Math.round(lk * 10) + Math.round(hk * 3), sy + Math.round(rk * 8), SC, false, dead ? 1 - fk * 0.6 : 1 - rk * 0.7));
-      if (dead) ctx.restore();
-      if (dead) {
-        ctx.font = "800 10px sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 3; ctx.strokeStyle = "#09070c";
-        ctx.strokeText(secs(m.revive), sx, sy - h * 0.55); ctx.fillStyle = "#e8dcc8"; ctx.fillText(secs(m.revive), sx, sy - h * 0.55); ctx.textAlign = "left";
-      } else if (m.hp < mx.hp) drawBar(sx - 11, sy - h - 4, 22, 3, m.hp / mx.hp, "#62c97a");
+      if (!dead) { ctx.strokeStyle = "#6aa8ffb0"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(sx, sy - 1, 15, 5, 0, 0, Math.PI * 2); ctx.stroke(); }
+      if (dead) { drawSil(key, 0, sx, sy, SC); reviveRing(uid, sx, sy, m.revive); return; }
+      delete reviveMax[uid];
+      shadow(sx, sy, 14);
+      withFlash(hk, () => drawLib(ctx, key, fr, sx - Math.round(lk * 10) + Math.round(hk * 3), sy + Math.round(rk * 8), SC, false, 1 - rk * 0.7));
+      if (m.hp < mx.hp) drawBar(sx - 11, Math.max(y0 + 2, sy - h - 4), 22, 3, m.hp / mx.hp, "#62c97a");
     });
 
     // 中排右端：首领台（大一号，脚下一圈光）
     {
-      const sx = X(BOSS_X), sy = yMid + 4, b = fl.boss && G.findBoss(fl.boss);
+      const sx = X(BOSS_X), sy = yFront - 4, b = fl.boss && G.findBoss(fl.boss);
       const selHere = slotSel && slotSel.kind === "boss" && slotSel.fi === fi;
       hitList.push({ kind: "boss", fi, si: 0, x: sx - 26, y: sy - 70, w: 52, h: 76 });
       const col = b ? G.BOSSES[b.id].color : "#6b5534";
@@ -928,16 +969,16 @@ __ENGINE__
       else {
         const dead = b.revive > 0, lp = lunges["b" + b.uid], lk = lp ? Math.max(0, 1 - (now - lp) / 220) : 0, hk = hurtK("b" + b.uid, now);
         const rk = riseAt[b.uid] ? Math.max(0, 1 - (now - riseAt[b.uid]) / 420) : 0;
-        const key = "boss." + b.id, bsc = LIBM[key] && LIBM[key][0][3] > 42 ? SC : BSC, h = libH(key, bsc);
+        const key = "boss." + b.id, bsc = BSC, h = libH(key, bsc);
         mpos[b.uid] = [sx, sy - h / 2];
         if (b.exposed && !dead) { ctx.fillStyle = "#d9554833"; ctx.fillRect(sx - 26, sy - h - 4, 52, h + 6); }
         const fr = dead || RM ? 0 : Math.floor(now / (lk > 0 ? 90 : 240));
-        if (dead) { ctx.save(); ctx.filter = "grayscale(1) brightness(0.5)"; }
-        withFlash(hk, () => drawLib(ctx, key, fr, sx - Math.round(lk * 12) + Math.round(hk * 3), sy + Math.round(rk * 10), bsc, false, dead ? 0.35 : 1 - rk * 0.7));
-        if (dead) ctx.restore();
-        if (dead) { ctx.font = "800 10px sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 3; ctx.strokeStyle = "#09070c"; ctx.strokeText(secs(b.revive), sx, sy - h * 0.5); ctx.fillStyle = "#e8dcc8"; ctx.fillText(secs(b.revive), sx, sy - h * 0.5); ctx.textAlign = "left"; }
+        if (dead) { drawSil(key, 0, sx, sy, bsc); reviveRing(b.uid, sx, sy, b.revive); }
         else {
-          const bm = G.bossMax(b), by = Math.max(y0 + 3, sy - h - 8);
+          delete reviveMax[b.uid];
+          shadow(sx, sy, 18);
+          withFlash(hk, () => drawLib(ctx, key, fr, sx - Math.round(lk * 12) + Math.round(hk * 3), sy + Math.round(rk * 10), bsc, false, 1 - rk * 0.7));
+          const bm = G.bossMax(b), by = Math.max(y0 + 3, Math.min(sy - h - 8, y0 + FH - 30));
           drawBar(sx - 16, by, 32, 3, b.hp / bm.hp, "#e86352");
           drawBar(sx - 16, by + 5, 32, 2, 1 - Math.max(0, Math.min(1, b.cd / bm.cd)), "#a382f0");
         }
@@ -947,24 +988,26 @@ __ENGINE__
     // 前排：冒险者排成单列，走到小怪前停下；最多画 5 个（侧视战斗帧，翻成朝右）
     const vsHere = st.visitors.filter(v => !v.done && v.fi === fi && v.progress >= 0);
     const fighting = vsHere.filter(v => v.state !== "walk"), walking = vsHere.filter(v => v.state === "walk").sort((a, b) => b.progress - a.progress);
-    const shown = fighting.slice(0, MAX_VIS).concat(walking.slice(0, Math.max(0, MAX_VIS - fighting.length)));
+    // 手机条窄，2 倍图只放得下 3 个冒险者，其余记在左边 +N
+    const mv = W < 420 ? 3 : MAX_VIS, FX = W < 420 ? [0.47, 0.35, 0.23] : FIGHT_X;
+    const shown = fighting.slice(0, mv).concat(walking.slice(0, Math.max(0, mv - fighting.length)));
     const hidden = vsHere.length - shown.length;
     let fq = 0;
     const fightEnd = FIGHT_X[0];
     for (const v of shown) {
       let tx;
       if (v.state === "walk") tx = X(0.04 + (fightEnd - 0.04) * Math.max(0, Math.min(1, v.progress)));
-      else tx = X(FIGHT_X[Math.min(fq++, FIGHT_X.length - 1)]);
+      else tx = X(FX[Math.min(fq++, FX.length - 1)]);
       const ty = yFront, pv = vpos[v.id];
       const sx = pv && pv[2] === fi ? pv[0] + (tx - pv[0]) * 0.25 : tx;
       vpos[v.id] = [sx, ty, fi];
-      ctx.fillStyle = "#ff4a3a30"; ctx.beginPath(); ctx.ellipse(sx, ty - 3, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
+      shadow(sx, ty - 2, 13);
       ctx.strokeStyle = v.isRaid ? "#ff5b49" : v.elite ? "#ffd35a" : "#ff6a5a90"; ctx.lineWidth = v.isRaid || v.elite ? 2 : 1.2;
       ctx.beginPath(); ctx.ellipse(sx, ty - 3, 12, 4, 0, 0, Math.PI * 2); ctx.stroke();
       const lp = lunges["v" + v.id], lk = lp ? Math.max(0, 1 - (now - lp) / 240) : 0, hk = hurtK("v" + v.id, now);
       const [ak, fr] = advAnim(v, now, lk, hk);
-      withFlash(hk, () => drawLib(ctx, LIBM[ak] ? ak : guyKey(v.kind, ak.split(".").pop()), fr, sx + Math.round(lk * 6) - Math.round(hk * 3), ty + 4, SC, true));
-      const bw = 22, bx = Math.round(sx - bw / 2), by = ty - 50;
+      withFlash(hk, () => drawLib(ctx, LIBM[ak] ? ak : guyKey(v.kind, ak.split(".").pop()), fr, sx + Math.round(lk * 6) - Math.round(hk * 3), ty + 6, SC, true));
+      const bw = 22, bx = Math.round(sx - bw / 2), by = Math.max(y0 + 2, ty - 66);
       ctx.fillStyle = "#09070ce8"; ctx.fillRect(bx - 1, by - 1, bw + 2, 7);
       ctx.fillStyle = "#e85042"; ctx.fillRect(bx, by, bw * Math.max(0, v.hp / v.hpMax), 2);
       ctx.fillStyle = "#a382f0"; ctx.fillRect(bx, by + 3, bw * Math.max(0, v.sp / v.spMax), 2);
@@ -1021,6 +1064,21 @@ __ENGINE__
       drawLib(ctx, e.key, fr, e.x, e.y + h / 2, e.sc, e.flip);
     }
     ctx.textAlign = "center";
+    for (let i = tags.length - 1; i >= 0; i--) {
+      const g = tags[i], k = (now - g.t) / 650, vp = vpos[g.vid];
+      if (k < 0) continue;
+      if (k >= 1 || !vp) { tags.splice(i, 1); continue; }
+      const sc = !RM && k < 0.15 ? 1.25 - k * 1.6 : 1;
+      ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
+      const x = vp[0], y = Math.max(activeFi * FH + 12, vp[1] - 78);
+      if (g.ic) { drawLib(ctx, g.ic, 0, x, y + 6, sc > 1.1 ? 1 : 0.5); continue; }
+      ctx.font = `800 ${Math.round(10 * sc)}px sans-serif`;
+      const w = ctx.measureText(g.txt).width + 8;
+      ctx.fillStyle = "#0b0a12e0"; ctx.fillRect(Math.round(x - w / 2), y - 10, w, 14);
+      ctx.fillStyle = g.col; ctx.fillRect(Math.round(x - w / 2), y + 3, w, 1);
+      ctx.fillText(g.txt, x, y + 1);
+    }
+    ctx.globalAlpha = 1;
     for (let i = pops.length - 1; i >= 0; i--) {
       const p = pops[i], k = (now - p.t) / (p.big ? 980 : 680);
       if (k < 0) continue;
@@ -1135,12 +1193,12 @@ __ENGINE__
       if (!pos) return;
       if (!big && speed > 3) return;
       if (key != null) { if (now - (popGate[key] || 0) < (big ? 460 : 280)) return; popGate[key] = now; }
-      const baseY = Math.max(fi * FH + 16, pos[1] - 50);
+      const baseY = Math.max(fi * FH + 16, pos[1] - 58);
       const stack = pops.filter(p => Math.abs(p.x - pos[0]) < 68 && Math.abs(p.y - baseY) < 34 && now - p.t < 620).length;
-      if (stack >= 2 && at == null) return;
+      if (stack >= 3 && at == null) return;
       if (pops.filter(p => p.fi === fi && now - p.t < 700).length >= 3) return;
       if (pops.length > 18) pops.shift();
-      pops.push({ fi, x: pos[0] + (Math.random() - 0.5) * 8, y: baseY - Math.min(stack, 2) * 15, txt, col, big, t: at ?? now });
+      pops.push({ fi, x: pos[0] + (Math.random() - 0.5) * 6, y: baseY - Math.min(stack, 2) * 14, txt, col, big, t: at ?? now });
     };
     for (const fx of G.drainFx()) {
       if (fx.type === "hit") {
@@ -1165,13 +1223,15 @@ __ENGINE__
       } else if (fx.type === "react") {
         // 连锁逐环亮：每环间隔 420ms×0.85^i，最短 110ms
         const r = G.REACTIONS[fx.rid], p = vpos[fx.vid];
-        const lbl = "【" + t("reaction." + fx.rid) + "】" + (fx.spill ? " +" + nf(fx.spill) : fx.mult ? " +" + fx.mult : "");
+        const lbl = fx.spill ? "+" + nf(fx.spill) : fx.mult ? "+" + fx.mult : "";
         let at = now;
         if (!RM && speed < 10) {
           const c = chains[fx.vid] && now < chains[fx.vid].next + 600 ? chains[fx.vid] : (chains[fx.vid] = { i: 0, next: now });
           at = Math.max(now, c.next); c.next = at + Math.max(110, 420 * Math.pow(0.85, c.i)); c.i++;
         }
-        pop(fx.fi, p, lbl, (r && r.color) || "#ffe08a", true, null, at);
+        // 反应名：头顶闪一下的小标（不飘、不写括号）；数字照常往上飘，和别的字错开一行
+        if (p && fx.fi === activeFi && tags.length < 8 && !tags.some(g => g.vid === fx.vid && g.txt === t("reaction." + fx.rid) && Math.abs(g.t - at) < 300)) tags.push({ vid: fx.vid, txt: t("reaction." + fx.rid), ic: LIBM["icon.react." + fx.rid] ? "icon.react." + fx.rid : null, col: (r && r.color) || "#ffe08a", t: at });
+        if (lbl) pop(fx.fi, p, lbl, (r && r.color) || "#ffe08a", false, null, at);
         if (p && fx.fi === activeFi) spawnFx("fx.ring", p[0], p[1] - 22, { delay: at - now, fps: 18 });
       } else if (fx.type === "settle") {
         const pos = vpos[fx.vid];
@@ -1437,10 +1497,26 @@ __ENGINE__
     const si = (kind === "item" ? fl.items : fl.mobs).indexOf(null);
     return si < 0 ? null : { fi, si };
   }
+  // 进地城页或换层时：找第一个有更强替换的槽，选好槽和那件，右栏直接出对比
+  function autoPick(fi) {
+    const st = S(), fl = st.floors[fi];
+    for (const k of ["item", "mob", "boss"]) {
+      const slots = k === "boss" ? [fl.boss] : k === "item" ? fl.items : fl.mobs;
+      const pool = st[kindOf[k]].filter(o => { const pl = G.placeOf(k, o.uid); return !pl || pl.fi !== fi; });
+      if (!pool.length) continue;
+      const best = pool.reduce((a, o) => power(k, o) > power(k, a) ? o : a, pool[0]), bp = power(k, best);
+      for (let si = 0; si < slots.length; si++) {
+        const cur = slots[si] && findAny(k, slots[si]);
+        if (!cur || bp > power(k, cur) * UP) { slotSel = { kind: k, fi, si }; dkKind = k; pick = { kind: k, uid: best.uid }; return true; }
+      }
+    }
+    return false;
+  }
   function hereHtml() {
     const st = S(), fi = Math.min(activeFi, st.floors.length - 1), fl = st.floors[fi];
     if (slotSel && (slotSel.fi !== fi || slotSel.fi >= st.floors.length)) slotSel = null;
     if (pick && !findAny(pick.kind, pick.uid)) pick = null;
+    if (dkAuto) { dkAuto = false; if (!slotSel && !pick) autoPick(fi); }
     const [cls, why] = floorWhy(fl), vs = st.visitors.filter(v => !v.done && v.fi === fi && v.progress >= 0).length;
     const title = fi === st.floors.length - 1 ? t("floor_lord", { n: fl.depth }) : t("floor", { n: fl.depth });
     const isSel = (k, si) => slotSel && slotSel.kind === k && slotSel.si === si;
@@ -1508,7 +1584,12 @@ __ENGINE__
   function barHtml(fi) {
     const sk = slotSel, occ = curOf(), pk = pick && findAny(pick.kind, pick.uid);
     const cand = pk && (!sk || pick.kind === sk.kind) ? pk : null, k = sk ? sk.kind : pick ? pick.kind : null;
-    if (!sk && !pk) return { main: `<div class="bar-tip">${t("dk_tip")}</div>` };
+    if (!sk && !pk) {
+      const fl = S().floors[fi], pw = (k, u) => { const o = u && findAny(k, u); return o ? power(k, o) : 0; };
+      const tot = fl.items.reduce((a, u) => a + pw("item", u), 0) + fl.mobs.reduce((a, u) => a + pw("mob", u), 0) + pw("boss", fl.boss);
+      const b = fl.boss && G.findBoss(fl.boss);
+      return { main: `<div class="bar-sum"><b>${t("dk_sum_t")}</b><div class="bar-l">${t("dk_sum_pw", { n: nf(tot) })}</div><div class="bar-l">${t("dk_sum_slots", { i: fl.items.filter(Boolean).length, mi: fl.items.length, m: fl.mobs.filter(Boolean).length, mm: fl.mobs.length })}</div>${b ? `<div class="bar-l">${b.revive > 0 ? t("dk_sum_boss_dead", { s: secs(b.revive) }) : t("dk_sum_boss_ok")}</div>` : ""}<div class="bar-tip">${t("dk_sum_none")}</div></div>` };
+    }
     const btn = (act, lab, cls, dis) => `<button class="${cls || ""}" data-do="${act}" ${dis ? "disabled" : ""}>${lab}</button>`;
     let lines = "", main = "";
     if (cand && occ) lines = `<div class="bar-l">${nmLv(k, occ)} → ${nmLv(k, cand)}</div><div class="bar-l">${diffLine(k, occ, cand)}</div>` + pairLine(k, cand, fi);
@@ -1528,6 +1609,10 @@ __ENGINE__
 
   // ---------- 工坊页：仓库格子 + 详情卡（卡底两组按钮，位置固定） ----------
   let cubeMenu = false;
+  function enterBag() {
+    const st = S(); wkNew = new Set([...st.items, ...st.mobs, ...st.bosses].filter(o => o.isNew).map(o => o.uid));
+    G.markAllSeen(); save(); wkAuto = true;
+  }
   let wkUnl = false, affSel = null, scrapMenu = false, flash = null, wkLastSel = 0, wkRank = new Map();
   const gradeOf = (k, o) => k === "boss" ? 3 : rarOf(k, o);
   const stackKey = (k, o) => [k, o.id, rarOf(k, o), o.ilvl || 0, o.enh || 0, o.lv || 0, o.star || 0, JSON.stringify(o.affixes || [])].join("|");
@@ -1545,14 +1630,14 @@ __ENGINE__
     for (const k of kinds) for (const o of st[kindOf[k]]) {
       if (wkUnl && o.lock) continue;
       const pl = G.placeOf(k, o.uid);
-      if (!pl && !o.lock && !o.isNew && k !== "boss") {
+      if (!pl && !o.lock && !wkNew.has(o.uid) && k !== "boss") {
         const key = stackKey(k, o), hit = stacks.get(key);
         if (hit) { hit.n++; if (sel && sel.uid === o.uid) hit.selIn = true; continue; }
         const e = { k, o, pl, n: 1 }; stacks.set(key, e); out.push(e); continue;
       }
       out.push({ k, o, pl, n: 1 });
     }
-    out.sort((a, b) => (b.o.isNew ? 1 : 0) - (a.o.isNew ? 1 : 0) || gradeOf(b.k, b.o) - gradeOf(a.k, a.o) || (b.o.ilvl || b.o.lv || 0) - (a.o.ilvl || a.o.lv || 0) || a.o.id.localeCompare(b.o.id) || a.o.uid - b.o.uid);
+    out.sort((a, b) => (wkNew.has(b.o.uid) ? 1 : 0) - (wkNew.has(a.o.uid) ? 1 : 0) || gradeOf(b.k, b.o) - gradeOf(a.k, a.o) || (b.o.ilvl || b.o.lv || 0) - (a.o.ilvl || a.o.lv || 0) || a.o.id.localeCompare(b.o.id) || a.o.uid - b.o.uid);
     // 选着一件打磨时不重排：已有的格子位置不动，新来的排到后面
     if (!sel) { wkRank = new Map(out.map((e, i) => [e.o.uid, i])); return out; }
     const rk = e => wkRank.get(e.o.uid) ?? 1e9;
@@ -1570,8 +1655,9 @@ __ENGINE__
     const st = S(), counts = { item: st.items.length, mob: st.mobs.length, boss: st.bosses.length, glyph: glyphs().length };
     counts.all = counts.item + counts.mob + counts.boss;
     if (sel && !(sel.kind === "glyph" ? findGlyph(sel.uid) : findAny(sel.kind, sel.uid))) sel = null;
-    const list = wkList();
-    const cells = list.length ? list.map(({ k, o, pl, n, selIn }) => k === "glyph" ? glyphCell(o, { count: n, sel: sel && (sel.uid === o.uid || selIn) }) : cellHtml(k, o, { nodrag: true, count: n, tag: pl ? t("floor", { n: st.floors[pl.fi].depth }) : "", mark: o.isNew ? "new" : "", sel: sel && (sel.uid === o.uid || selIn) })).join("")
+    let list = wkList();
+    if (wkAuto) { wkAuto = false; if (!sel && list.length && !PHONE()) { const e = list[0]; sel = { kind: e.k, uid: e.o.uid }; list = wkList(); } }
+    const cells = list.length ? list.map(({ k, o, pl, n, selIn }) => k === "glyph" ? glyphCell(o, { count: n, sel: sel && (sel.uid === o.uid || selIn) }) : cellHtml(k, o, { nodrag: true, count: n, tag: pl ? t("floor", { n: st.floors[pl.fi].depth }) : "", mark: wkNew.has(o.uid) ? "new" : "", sel: sel && (sel.uid === o.uid || selIn) })).join("")
       : `<div class="dk-none">${t("dk_none")}${st.packs.length ? `<button class="sm gold" data-td="pack">${t("cap_open", { n: st.packs.length })}</button>` : ""}</div>`;
     const canMerge = st.items.some(i => G.mergeable(i.uid).length >= 2) || st.mobs.some(m => G.mobMergeable(m.uid).length >= 2);
     const menu = scrapMenu ? `<div class="wk-menu"><span class="small">${t("wk_scrap_safe")}</span>${[0, 1, 2].map(r => { const p = scrapPreview(r); return `<button data-scrapall="${r}" ${p.n ? "" : "disabled"}>${t(r ? "wk_scrap_upto" : "wk_scrap_r0", { r: LOC.rar[r], n: p.n, d: nf(p.d) })}</button>`; }).join("")}</div>` : "";
@@ -1732,7 +1818,7 @@ __ENGINE__
       if (hunt.misses) trail.push(t("hunt.tracks", { n: hunt.misses }));
     }
     const right = `<div class="box-card"><div class="lsec-h">${t("hunt.ground", { region: regionName(rid) })}</div>
-      <label class="hunt-pick">${t("hunt.tag")}<select data-hunt="${rid}"><option value="">${t("hunt.none")}</option>${hunt.options.map(k => `<option value="${k}" ${hunt.key === k ? "selected" : ""}>${huntName(k)}</option>`).join("")}</select></label>
+      <div class="hunt-pick"><span>${t("hunt.tag")}</span><div class="seg wrap">${["", ...hunt.options].map(k => `<button class="sm ${(hunt.key || "") === k ? "on" : ""}" data-huntset="${rid}|${k}">${k ? huntName(k) : t("hunt.none")}</button>`).join("")}</div></div>
       <div class="hunt-trail">${trail.join(" · ")}</div></div>
       <div class="box-card"><div class="lsec-h">${t("region_t")}<span class="dim"><button class="sm" data-regdetail="1">${t("region_detail")}</button></span></div>` +
       DATA.regions.map(r => {
@@ -1907,6 +1993,8 @@ __ENGINE__
     if (wc) { gpick = false; const u = +wc.dataset.uid; affSel = null; scrapMenu = false; setSel(sel && sel.uid === u ? null : { kind: wc.dataset.k, uid: u }); return; }
     const row = tab === "bag" && e.target.closest(".wr[data-aff]");
     if (row) { affSel = row.dataset.aff === "e" ? "e" : +row.dataset.aff; gpick = false; dirty = true; return; }
+    const hb = e.target.closest("[data-huntset]");
+    if (hb) { const [rid, k] = hb.dataset.huntset.split("|"); G.setHunt(rid, k); save(); dirty = true; return; }
     const b = e.target.closest("button"); if (b) act(b);
   }
   $("page-body").addEventListener("click", onPanelClick);
@@ -1918,6 +2006,8 @@ __ENGINE__
   $("page-nav").addEventListener("click", e => {
     const b = e.target.closest(".tab"); if (!b) return;
     tab = b.dataset.w; filter = "all"; lastTab = null; scrapMenu = cubeMenu = false;
+    if (tab === "bag") enterBag();
+    if (tab === "here") dkAuto = true;
     if (tab !== "bag") setSel(null);
     if (tab !== "here") { pick = null; dkDetail = false; }
     dirty = true; saveUi();

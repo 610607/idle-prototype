@@ -449,7 +449,13 @@
     "gl_merge": "三块合成 {n}/3 → T{t}",
     "gl_top": "已到最高档",
     "gl_pulled": "拔出 {name}，回到符文栏",
-    "gl_merged": "合成 {name} T{t}"
+    "gl_merged": "合成 {name} T{t}",
+    "dk_sum_t": "本层",
+    "dk_sum_pw": "总战力 {n}",
+    "dk_sum_slots": "道具 {i}/{mi} · 小怪 {m}/{mm}",
+    "dk_sum_boss_dead": "首领 {s} 后复活",
+    "dk_sum_boss_ok": "首领在场",
+    "dk_sum_none": "仓库里没有比现在更强的。点格子看详情。"
   },
   "rune_branch": {
     "expand": "扩建",
