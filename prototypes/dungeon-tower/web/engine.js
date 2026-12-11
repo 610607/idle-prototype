@@ -790,9 +790,6 @@
         avgClearS,
         packIn: packIn(S.region),
         packCd: packCdOf(S.region),
-        // 旧字段，界面换成 packIn/packCd 后删
-        dropPct: packIn(S.region) > 0 ? 0 : 100,
-        pity: [packCdOf(S.region) - packIn(S.region), packCdOf(S.region)],
         packCap: packCap()
       };
     }
@@ -1112,11 +1109,12 @@
       S.items = S.items.filter(x => x !== it); S.dust += d; S.magic += mg; S.totalMagic += mg;
       return { ok: true, dust: d, magic: mg };
     }
+    const scrapMobValue = m => Math.round(2 * m.lv * (mobRar(m) + 1) * alchMult());
+    const scrapMobMagic = m => Math.round(12 * m.lv * (mobRar(m) + 1) * alchMult());
     function scrapMob(uid) {
       const m = findMob(uid);
       if (!m || m.lock || placeOf("mob", uid)) return { ok: false };
-      const d = Math.round(2 * m.lv * (m.star || 1) * alchMult());
-      const mg = Math.round(12 * m.lv * (m.star || 1) * alchMult());
+      const d = scrapMobValue(m), mg = scrapMobMagic(m);
       S.mobs = S.mobs.filter(x => x !== m); S.dust += d; S.magic += mg; S.totalMagic += mg;
       return { ok: true, dust: d, magic: mg };
     }
@@ -1208,8 +1206,9 @@
       const holes = () => S.floors.reduce((a, f) => a + f.items.filter(x => !x).length + f.mobs.filter(x => !x).length, 0), before = holes();
       for (let guard = 0; guard < 200; guard++) {
         const byPlaced = (kind, arr) => arr.slice().sort((a, b) => (placeOf(kind, b.uid) ? 1 : 0) - (placeOf(kind, a.uid) ? 1 : 0));
-        const it = byPlaced("item", S.items).find(i => mergeable(i.uid).length >= 2);
-        const m = byPlaced("mob", S.mobs).find(x => mobMergeable(x.uid).length >= 2);
+        // 一键合成不拿锁定的当主件（锁定=别动它）
+        const it = byPlaced("item", S.items).find(i => !i.lock && mergeable(i.uid).length >= 2);
+        const m = byPlaced("mob", S.mobs).find(x => !x.lock && mobMergeable(x.uid).length >= 2);
         if (it) { merge(it.uid); n++; } else if (m) { mergeMob(m.uid); n++; } else break;
       }
       // 上阵的三张合成一张会空出位置，用背包里的补上
@@ -1370,7 +1369,7 @@
       huntInfo, setHunt, liveMobs, liveBoss, floorClear, mergeable, scrapValue, scrapMagic, cubeMergeable, cubeMerge,
       mobMergeable, mergeMob, bossFood, feedBoss, feedValue, lockItem, mergeAll, scrapAll, mobSkill, boss2,
       runeLv, runeCost, runeReqOk, canBuyRune, buyRune, packCap, packDropChance, packCdOf, packIn, offlineRate, offlineCapS, metrics, setAutoOpen, setAutoScrap,
-      rerollCost, carve, carveCost, power, markSeen, markAllSeen, autoScrapMax, autoScrapCap, socketsOf, sockKind, SOCK, usedSockets, pairOn, tierMax, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveMul,
+      rerollCost, carve, carveCost, scrapMobValue, scrapMobMagic, power, markSeen, markAllSeen, autoScrapMax, autoScrapCap, socketsOf, sockKind, SOCK, usedSockets, pairOn, tierMax, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveMul,
       step, drainFx, magicPerSec, setRegion, startRaid, raidReady, openPack, install, uninstall,
       raidNeed, stopsIn, deployAll, deployCount, pw, setHeat, setAutoHeat, heatOf, heatMaxOf, heatCapOf, autoFill, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill,
       exportSave, loadSave, startNew
