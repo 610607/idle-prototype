@@ -423,7 +423,8 @@
     "cap_wait": "拦下这队掉卡包",
     "eff_cd": "卡包冷却 {cd} 秒",
     "pack_up": "拦下携宝队，下一个卡包至少是{tier}",
-    "wk_scrap_safe": "锁定、上阵、独特的不动"
+    "wk_scrap_safe": "锁定、上阵、独特的不动",
+    "wk_was": "原 {text}"
   },
   "rune_branch": {
     "expand": "扩建",

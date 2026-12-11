@@ -380,6 +380,7 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 .wr.fixed { color:#ffcf7a; background:transparent; } .wr.empty { color:#7a7468; } .wr.skill { color:#e0d4c0; background:transparent; }
 .wr.pair { color:#8f8478; background:transparent; } .wr.pair.on2 { color:#ffd56a; }
 .wr .pst { margin-left:auto; font-size:11px; }
+.wr .was { flex:none; max-width:40%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; color:#9a8f80; text-decoration:line-through; }
 .wr.flash { animation:rowFlash .8s ease-out; } .wr.flash2 { animation:rowFlash 1.2s ease-out; }
 @keyframes rowFlash { 0% { background:#6a5214; } 100% { background:#1f2a1f; } }
 .tier-up { position:absolute; right:6px; top:-4px; color:#ffe08a; font-weight:900; text-shadow:0 1px 0 #000; animation:tierUp .6s ease-out forwards; pointer-events:none; }
@@ -1457,7 +1458,7 @@ __ENGINE__
     if (affSel == null || (affSel !== "e" && !(o.affixes || [])[affSel]) || (affSel === "e" && G.usedSockets(o) >= G.socketsOf(o))) affSel = kind === "boss" ? null : defAff(o);
     const tb = a => `<i class="tb t${a.t || 1}">T${a.t || 1}</i>`;
     const fl = ai => flash && flash.uid === o.uid && flash.ai === ai && now < flash.until ? (flash.up ? " flash2" : " flash") : "";
-    const up = ai => fl(ai) && flash.up ? `<span class="tier-up">${flash.up}</span>` : "";
+    const up = ai => fl(ai) ? (flash.old ? `<span class="was">${t("wk_was", { text: flash.old })}</span>` : "") + (flash.up ? `<span class="tier-up">${flash.up}</span>` : "") : "";
     const rows = [];
     let base = "", extra = "";
     if (kind === "boss") {
@@ -1663,9 +1664,9 @@ __ENGINE__
     else if (d.lvb) r = G.levelBoss(+d.lvb);
     else if (d.reroll || d.reforge) {
       // 结果写回原行：原行闪金，升档再飘一个“T3 → T4”；按钮不挪
-      const [u, a] = (d.reroll || d.reforge).split(":"), it = G.findGear(+u), t0 = it.affixes[+a].t || 1;
+      const [u, a] = (d.reroll || d.reforge).split(":"), it = G.findGear(+u), t0 = it.affixes[+a].t || 1, old = affixText(it.affixes[+a]);
       r = d.reroll ? G.reroll(+u, +a) : G.reforge(+u, +a);
-      if (r.ok) { const t1 = it.affixes[+a].t || 1; flash = { uid: +u, ai: +a, until: performance.now() + 1200, up: t1 > t0 ? `T${t0} → T${t1}` : "" }; }
+      if (r.ok) { const t1 = it.affixes[+a].t || 1; flash = { uid: +u, ai: +a, until: performance.now() + 1800, old, up: t1 > t0 ? `T${t0} → T${t1}` : "" }; }
     }
     else if (d.carve) { const it = G.findGear(+d.carve); r = G.carve(+d.carve); if (r.ok) { affSel = G.usedSockets(it) - 1; flash = { uid: it.uid, ai: affSel, until: performance.now() + 700, up: "" }; } }
     else if (d.off) { const [k, u] = d.off.split(":"); r = G.uninstall(k, +u); }
