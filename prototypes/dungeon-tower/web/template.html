@@ -1848,7 +1848,7 @@ __ENGINE__
     if (wkAuto) { wkAuto = false; if (!sel && list.length && !PHONE()) { const e = list[0]; sel = { kind: e.k, uid: e.o.uid }; list = wkList(); } }
     const cells = list.length ? list.map(({ k, o, pl, n, selIn }) => k === "glyph" ? glyphCell(o, { count: n, sel: sel && (sel.uid === o.uid || selIn) }) : cellHtml(k, o, { nodrag: true, count: n, tag: pl ? t("floor", { n: st.floors[pl.fi].depth }) : "", mark: wkNew.has(o.uid) ? "new" : "", sel: sel && (sel.uid === o.uid || selIn) })).join("")
       : `<div class="dk-none">${t("dk_none")}${st.packs.length ? `<button class="sm gold" data-td="pack">${t("cap_open", { n: st.packs.length })}</button>` : ""}</div>`;
-    const canMerge = st.items.some(i => G.mergeable(i.uid).length >= 2) || st.mobs.some(m => G.mobMergeable(m.uid).length >= 2);
+    const canMerge = ["item", "mob"].some(k => [0, 1, 2].some(r => G.cubeMergeable(r, k).length >= G.cubeNeed(k)));
     const menu = scrapMenu ? `<div class="wk-menu"><span class="small">${t("wk_scrap_safe")}</span>${[0, 1, 2].map(r => { const p = scrapPreview(r); return `<button data-scrapall="${r}" ${p.n ? "" : "disabled"}>${t(r ? "wk_scrap_upto" : "wk_scrap_r0", { r: LOC.rar[r], n: p.n, d: nf(p.d) })}</button>`; }).join("")}</div>` : "";
     return `<div class="wk">
       <div class="wk-filter"><div class="seg">${["all", "item", "mob", "boss", "glyph"].map(k => `<button class="sm ${bagKind === k ? "on" : ""}" data-bk="${k}">${t(k === "all" ? "f_all" : "tab_" + k)} ${counts[k]}</button>`).join("")}</div><button class="tog ${wkUnl ? "on" : ""}" data-unl="1">${t("wk_unl")}</button></div>
@@ -1858,11 +1858,12 @@ __ENGINE__
     </div>`;
   }
   function cubeHtml() {
-    const need = B.cube_merge_n || 5;
-    return `<div class="wk-menu cube"><span class="small">${t("wk_cube_tip", { n: need })}</span>${[0, 1, 2].map(r => {
-      const list = G.cubeMergeable(r), eat = list.slice(0, need), ok = list.length >= need;
-      return `<div class="cube-row"><div class="cube-eat">${eat.map(o => cellHtml("item", o, { nodrag: true })).join("")}${Array.from({ length: need - eat.length }, () => `<span class="cell empty"></span>`).join("")}</div><button class="${ok ? "gold" : ""}" data-cube="${r}" ${ok ? "" : "disabled"}>${t("wk_cube_go", { a: LOC.rar[r], b: LOC.rar[r + 1], n: list.length, m: need })}</button></div>`;
-    }).join("")}</div>`;
+    const row = (kind, r) => {
+      const need = G.cubeNeed(kind), list = G.cubeMergeable(r, kind), eat = list.slice(0, need), ok = list.length >= need, od = G.cubeOdds(r, kind);
+      const odds = od.odds.map(x => `${t(kind + "." + x.id)} ${Math.round(x.p * 100)}%`).join("、");
+      return `<div class="cube-row"><div class="cube-eat">${eat.map(o => cellHtml(kind, o, { nodrag: true })).join("")}${Array.from({ length: need - eat.length }, () => `<span class="cell empty"></span>`).join("")}</div><button class="${ok ? "gold" : ""}" data-cube="${kind}:${r}" ${ok ? "" : "disabled"}>${t("wk_cube_go", { a: LOC.rar[r], b: LOC.rar[r + 1], n: list.length, m: need })}</button><div class="small">${ok ? t("cube_odds", { lv: od.ilvl, odds }) : odds}</div></div>`;
+    };
+    return `<div class="wk-menu cube"><span class="small">${t("wk_cube_tip", { n: G.cubeNeed("item"), m: G.cubeNeed("mob") })}</span><b class="small">${t("tab_item")}</b>${[0, 1, 2].map(r => row("item", r)).join("")}<b class="small">${t("tab_mob")}</b>${[0, 1, 2].map(r => row("mob", r)).join("")}</div>`;
   }
   function glyphCard(gl) {
     const A = G.AFFIX[gl.id], m = G.glyphMergeable(gl.uid).length + 1, canM = (gl.t || 1) < G.tierMax();
@@ -1903,7 +1904,7 @@ __ENGINE__
       base = kind === "item" ? itemText(o) : (() => { const tx = mobText(o); rows.push(`<div class="wr skill">◇ <span class="tx2">${tx.skill}</span></div>`); if (tx.innate) rows.push(`<div class="wr skill" style="color:#9ad0ff">◆ <span class="tx2">${tx.innate}</span></div>`); return tx.stat; })();
       if (kind === "mob") {
         // 名册：部队人数、形态（战绩到数解锁，随时换）
-        const ow = G.ownMob(o), cur = ow.form || null;
+        const ow = G.ownMob(o), cur = G.formIdOf(ow) || null;
         if (B.mob_roster) rows.push(`<div class="wr skill"><span class="tx2">${t("troop", { n: G.troopSize(ow), c: ow.copies || 1, need: G.rosterNeed(rarOf("mob", ow)) })}</span></div><div class="wr skill" style="color:#8a7a68"><span class="tx2">${t("troop_tip")}</span></div>`);
         const forms = [{ id: null }].concat(G.MOBS[o.id].forms || []);
         for (const f of forms) {
@@ -1934,8 +1935,8 @@ __ENGINE__
         }
         if (!nS && !socks.length) rows.push(`<div class="wr skill"><span class="tx2">${t("gl_no_sock")}</span></div>`);
       }
-      if (kind === "item" && o.rar < 3 && !G.ITEMS[o.id].unique) { const m = G.mergeable(o.uid).length + 1; extra = `<button class="sm ${m >= 3 ? "gold" : ""}" data-merge="${o.uid}" ${m >= 3 ? "" : "disabled"}>${t("wk_merge", { n: Math.min(3, m), r: LOC.rar[o.rar + 1] })}</button>`; }
-      if (kind === "mob" && rarOf("mob", o) < 3 && !B.mob_roster) { const m = G.mobMergeable(o.uid).length + 1; extra = `<button class="sm ${m >= 3 ? "gold" : ""}" data-mmerge="${o.uid}" ${m >= 3 ? "" : "disabled"}>${t("wk_merge", { n: Math.min(3, m), r: LOC.rar[rarOf("mob", o) + 1] })}</button>`; }
+      if (B.merge_same !== false && kind === "item" && o.rar < 3 && !G.ITEMS[o.id].unique) { const m = G.mergeable(o.uid).length + 1; extra = `<button class="sm ${m >= 3 ? "gold" : ""}" data-merge="${o.uid}" ${m >= 3 ? "" : "disabled"}>${t("wk_merge", { n: Math.min(3, m), r: LOC.rar[o.rar + 1] })}</button>`; }
+      if (B.merge_same !== false && kind === "mob" && rarOf("mob", o) < 3 && !B.mob_roster) { const m = G.mobMergeable(o.uid).length + 1; extra = `<button class="sm ${m >= 3 ? "gold" : ""}" data-mmerge="${o.uid}" ${m >= 3 ? "" : "disabled"}>${t("wk_merge", { n: Math.min(3, m), r: LOC.rar[rarOf("mob", o) + 1] })}</button>`; }
     }
     // 卡底：左组跟着选中的词缀行，右组管整件
     const cost = (c, attr, lab, cls) => st.dust >= c ? `<button class="${cls || ""}" ${attr}>${lab}</button>` : `<button class="short ${cls || ""}" data-short="${c - st.dust}">${t("short_dust", { n: nf(c - st.dust) })}</button>`;
@@ -1949,7 +1950,7 @@ __ENGINE__
     } else {
       if (affSel === "e") left = `<button class="wide gold ${gpick ? "on" : ""}" data-gpick="1">${t("gl_sock")}</button>`;
       else if (affSel == null && G.ilvlUpCost(o)) left = cost(G.ilvlUpCost(o), `data-ilvl="${o.uid}"`, t("ilvl_up", { n: G.ilvlTarget(), c: nf(G.ilvlUpCost(o)) }), "gold wide");
-      else if (affSel != null) left = cost(G.rerollCost(o), `data-reroll="${o.uid}:${affSel}"`, t("reroll", { c: G.rerollCost(o) }), "gold n3") + cost(B.reforge_dust, `data-reforge="${o.uid}:${affSel}"`, t("reforge", { c: B.reforge_dust }), "n3") + `<button class="n3" data-pull="${o.uid}:${affSel}">${t("gl_pull")}</button>`;
+      else if (affSel != null) left = cost(G.rerollCost(o), `data-reroll="${o.uid}:${affSel}"`, t("reroll", { c: G.rerollCost(o) }), "gold n3") + cost(G.reforgeCost(o), `data-reforge="${o.uid}:${affSel}"`, t("reforge", { c: G.reforgeCost(o) }), "n3") + `<button class="n3" data-pull="${o.uid}:${affSel}">${t("gl_pull")}</button>`;
       const sv = kind === "item" ? G.scrapValue(o) : mobScrapDust(o);
       const why = placed ? t("why_placed") : o.lock ? t("why_locked") : kind === "item" && G.ITEMS[o.id].unique ? t("unique") : "";
       right = `<button data-lock="${o.uid}">${o.lock ? t("unlock") : t("lock")}</button>` + (why ? `<button disabled>${why}</button>` : `<button data-${kind === "item" ? "scrap" : "scrapm"}="${o.uid}">${t("scrap", { n: nf(sv) })}</button>`);
@@ -1968,7 +1969,7 @@ __ENGINE__
   // 地城页的只读详情卡用（ro）
   function gearAffixHtml(o, placed, st, ro) {
       const tb = a => `<i class="tb t${a.t || 1}">T${a.t || 1}</i>`;
-      const btns = ai => ro ? "" : ` <button class="sm" data-reroll="${o.uid}:${ai}" ${st.dust < G.rerollCost(o) ? "disabled" : ""}>${t("reroll", { c: G.rerollCost(o) })}</button><button class="sm" data-reforge="${o.uid}:${ai}" ${st.dust < B.reforge_dust ? "disabled" : ""}>${t("reforge", { c: B.reforge_dust })}</button>`;
+      const btns = ai => ro ? "" : ` <button class="sm" data-reroll="${o.uid}:${ai}" ${st.dust < G.rerollCost(o) ? "disabled" : ""}>${t("reroll", { c: G.rerollCost(o) })}</button><button class="sm" data-reforge="${o.uid}:${ai}" ${st.dust < G.reforgeCost(o) ? "disabled" : ""}>${t("reforge", { c: G.reforgeCost(o) })}</button>`;
       const fixed = [], socks = [], pairs = [];
       o.affixes.forEach((a, ai) => { const sl = G.AFFIX[a.id].slot; (a.id === "pair" ? pairs : sl === "special" || a.innate ? fixed : socks).push([a, ai]); });
       const nS = G.socketsOf(o), sockRows = [];
@@ -2109,9 +2110,10 @@ __ENGINE__
         if (d.rune === "dig_b2" || d.rune === "dig_b3" || d.rune === "slot_cap") { const dp = G.deployAll(); deployT = -1e9; if (dp.n) toast(t("dug_filled", { n: dp.n })); }
       }
     } else if (d.cube != null) {
-      r = G.cubeMerge(+d.cube);
-      if (r.ok) toast(t("cube_merged", { name: nameOf("item", r.item), r: LOC.rar[r.item.rar] }));
-      else toast(t("cube_need", { n: B.cube_merge_n || 5, r: LOC.rar[+d.cube] }));
+      const [ck, cr] = d.cube.split(":");
+      r = G.cubeMerge(+cr, ck);
+      if (r.ok) { const o = findAny(ck, r.uid); toast(t("cube_merged", { name: nameOf(ck, o), r: LOC.rar[r.rar] })); sel = { kind: ck, uid: r.uid }; }
+      else toast(t("cube_need", { n: G.cubeNeed(ck), r: LOC.rar[+cr] }));
     } else if (d.short) { b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake"); const du = $("wk-dust"); if (du) { du.classList.add("dust-red"); setTimeout(() => du.classList.remove("dust-red"), 300); } return; }
     else if (d.scrapmenu) { scrapMenu = !scrapMenu; cubeMenu = false; dirty = true; return; }
     else if (d.cubemenu) { cubeMenu = !cubeMenu; scrapMenu = false; dirty = true; return; }

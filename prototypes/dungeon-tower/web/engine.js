@@ -452,12 +452,16 @@
       return true;
     }
     // 战绩：本层的小怪、道具、首领各记一笔。自己是这件事的主角记 ev，在场记 f:ev；反应记 rx:id
+    // 部下的战绩和转职记在种类上（合成、换件都不丢）；道具、层主记在自己身上
+    const isMobObj = o => !!(o && MOBS[o.id] && !ITEMS[o.id] && !BOSSES[o.id]);
+    const recHolder = o => isMobObj(o) ? ((S.mrec ??= {})[o.id] ??= {}) : (o.rec ??= {});
+    const recAdd = (o, k, n) => { if (o) { const r = recHolder(o); r[k] = (r[k] || 0) + (n ?? 1); } };
     function record(e, fl) {
-      const tick = (o, k) => { if (o) { o.rec ??= {}; o.rec[k] = (o.rec[k] || 0) + 1; } };
+      const tick = (o, k) => recAdd(o, k);
       const key = e.ev === "hit" ? null : e.ev;
       if (!key) return;
       const seen = new Set();
-      for (const uid of fl.mobs) { const m = uid && findMob(uid); if (!m) continue; const o = ownMob(m); if (e.mob === m) tick(o, key); else if (!seen.has(o)) tick(o, "f:" + key); seen.add(o); }
+      for (const uid of fl.mobs) { const m = uid && findMob(uid); if (!m) continue; const o = ownMob(m); if (e.mob === m) tick(o, key); else if (!seen.has(o.id)) tick(o, "f:" + key); seen.add(o.id); }
       for (const uid of fl.items) tick(uid && findItem(uid), "f:" + key);
       const b = fl.boss && findBoss(fl.boss); if (b) tick(b, (e.boss === b ? "" : "f:") + key);
       // 首领经验：全塔每倒下或逃跑一个冒险者，在场的首领各 +1，替补 +1/3（换人不用从头练）
@@ -473,22 +477,25 @@
     const bossXpNeed = b => (B.boss_xp_lv || 25) * b.lv;
     function recordRx(fl, id) {
       if (!fl) return;
-      for (const o of new Set([...fl.mobs.map(u => u && ownMob(findMob(u))), ...fl.items.map(u => u && findItem(u)), fl.boss && findBoss(fl.boss)])) if (o) { o.rec ??= {}; o.rec["rx:" + id] = (o.rec["rx:" + id] || 0) + 1; }
+      const hs = new Set([...fl.mobs.map(u => u && ownMob(findMob(u))), ...fl.items.map(u => u && findItem(u)), fl.boss && findBoss(fl.boss)].filter(Boolean).map(recHolder));
+      for (const r of hs) r["rx:" + id] = (r["rx:" + id] || 0) + 1;
     }
-    const recOf = (o, need) => ((o && o.rec) || {})[need.key] || 0;
+    const recOf = (o, need) => (o ? recHolder(ownMob(o)) : {})[need.key] || 0;
     // 形态：战绩到数就永久解锁，随时切换（不取舍）
     const formOpen = (m, f) => { if (!f.need) return true; const fs = MOBS[ownMob(m).id].forms || [], i = fs.indexOf(f); return (i <= 0 || formOpen(m, fs[i - 1])) && recOf(m, f.need) >= f.need.n; };
     function setForm(uid, id) {
       const m = findMob(uid); if (!m) return { ok: false };
-      if (!id) { m.form = null; return { ok: true }; }
+      S.mform ??= {};
+      if (!id) { S.mform[m.id] = null; return { ok: true }; }
       const f = (MOBS[m.id].forms || []).find(x => x.id === id);
       if (!f || !formOpen(m, f)) return { ok: false };
-      m.form = id; pushFx({ type: "form", uid, id });
+      S.mform[m.id] = id; pushFx({ type: "form", uid, id });
       return { ok: true };
     }
     const whenOf = it => { const a = it.affixes.find(x => AFFIX[x.id] && AFFIX[x.id].at); return a ? AFFIX[a.id] : null; };
     // 小怪说哪几句：当前形态的句子（形态没写 say 就用本来的）
-    const formOf = m => m && m.form && (MOBS[m.id].forms || []).find(f => f.id === m.form) || null;
+    const formIdOf = m => m && S.mform && S.mform[m.id];
+    const formOf = m => m && formIdOf(m) && (MOBS[m.id].forms || []).find(f => f.id === formIdOf(m)) || null;
     // 小怪说哪几句：本相或形态那一句 + 稀有度对应的固有词条（精良、稀有、传说各不一样）
     const mobInnate = m => { m = ownMob(m); const r = mobRar(m); return B.innate_stack ? (MOBS[m.id].innate || []).slice(0, r).flat() : (r > 0 && (MOBS[m.id].innate || [])[r - 1]) || []; };
     const mobSays = m => { m = ownMob(m); return ((formOf(m) && formOf(m).say) || MOBS[m.id].say || []).concat(mobInnate(m)); };
@@ -519,7 +526,7 @@
         const lord = S.floors[fi].boss && findBoss(S.floors[fi].boss);
         unit = mobMax(who.o).atk * (1 + btK(lord, "mob_atk"));
         if (sy.at === "rise") w *= 1 + btK(lord, "rise_x");
-        const o = ownMob(who.o), fs = MOBS[o.id].forms || [], k = o.form ? fs.findIndex(f => f.id === o.form) + 1 : 0; w *= 1 + (B.form_step || 0) * k;
+        const o = ownMob(who.o), fs = MOBS[o.id].forms || [], k = formIdOf(o) ? fs.findIndex(f => f.id === formIdOf(o)) + 1 : 0; w *= 1 + (B.form_step || 0) * k;
       } else if (who.kind === "item") { pk = itemSc(who.o); }
       else if (who.kind === "boss") { const bm = bossMax(who.o); unit = bm.atk * B.boss_skill_k; pk = bm.pow; }
       else if (who.kind === "visitor") w = 1;
@@ -708,7 +715,7 @@
         v.held = full - gained;
         S.magic += gained; S.totalMagic += gained;
         S.recent.push({ t: S.time, m: gained });
-        for (const c of v.credit) { const [k, u] = c.split(":"); if (k === "mob") { const o = ownMob(findMob(+u)); if (o) { o.rec ??= {}; o.rec.part = (o.rec.part || 0) + 1; } } }
+        { const sp = new Set(); for (const c of v.credit) { const [k, u] = c.split(":"); if (k === "mob") { const o = ownMob(findMob(+u)); if (o && !sp.has(o.id)) { sp.add(o.id); recAdd(o, "part"); } } } }
         const share = v.credit.length ? gained / v.credit.length : 0;
         for (const c of v.credit) {
           const [k, u] = c.split(":"), uid = +u;
@@ -768,7 +775,7 @@
       for (const a of own.affixes || []) { const A = AFFIX[a.id]; if ((A.slot === "if" && has(v, A.cond)) || (A.slot === "pair" && pairOn(fi, a))) sc *= a.v; }
       const ctx = { v, fi, sc, armor: true, src, unit: n };
       hit(ctx, d.elem, n);
-      if (v.hp <= 0 && !v.killBy) { v.killBy = m.uid; own.rec ??= {}; own.rec.kill = (own.rec.kill || 0) + 1; }
+      if (v.hp <= 0 && !v.killBy) { v.killBy = m.uid; recAdd(own, "kill"); }
       for (const a of own.affixes || []) { const A = AFFIX[a.id]; if (A.slot === "do" && !v.done) hit({ v, fi, sc, src, unit: n * B.mob_glyph_k, gsc: sc }, A.op.hit, a.v * (MONEY[A.op.hit] ? 1 : n * B.mob_glyph_k)); }
       const sp = (own.affixes || []).find(a => a.id === "splash");
       if (sp) for (const o of fighters(fi)) if (o !== v && !o.done) hit({ v: o, fi, sc: sc * sp.v, armor: true, src, unit: n }, d.elem, n);
@@ -1419,7 +1426,7 @@
       return { ok: true, dust: d, magic: mg };
     }
     // 合成：同底版同品质三件 → 高一档（保留第一件的强化和词缀，加一条新词缀）
-    function mergeable(uid) { const it = findItem(uid); return it && it.rar < 3 && !ITEMS[it.id].unique ? S.items.filter(x => x.id === it.id && x.rar === it.rar && x !== it && !x.lock).sort((a, b) => (placeOf("item", a.uid) ? 1 : 0) - (placeOf("item", b.uid) ? 1 : 0) || a.enh - b.enh).slice(0, 2) : []; }
+    function mergeable(uid) { const it = findItem(uid); return B.merge_same !== false && it && it.rar < 3 && !ITEMS[it.id].unique ? S.items.filter(x => x.id === it.id && x.rar === it.rar && x !== it && !x.lock).sort((a, b) => (placeOf("item", a.uid) ? 1 : 0) - (placeOf("item", b.uid) ? 1 : 0) || a.enh - b.enh).slice(0, 2) : []; }
     function merge(uid) {
       const it = findItem(uid), others = mergeable(uid);
       if (!it || others.length < 2) return { ok: false };
@@ -1432,25 +1439,42 @@
       pushFx({ type: "levelup", kind: "item", uid });
       return { ok: true };
     }
-    // 魔盒升阶：任意 5 件未锁定、未上阵的同阶散件 → 1 件高一阶装备
-    function cubeMergeable(rar) {
+    // 合成：任意 N 件同稀有度（道具 5、部下 3）→ 高一档的随机一件；种类从本区宝箱里出，追踪的那种权重 ×2，等级取投入里最高
+    const cubeNeed = kind => kind === "mob" ? (B.cube_merge_mob || 3) : (B.cube_merge_n || 5);
+    function cubeMergeable(rar, kind) {
       if (rar < 0 || rar >= 3) return [];
+      if (kind === "mob") return S.mobs.filter(x => mobRar(x) === rar && !x.lock && !placeOf("mob", x.uid) && !x.body).sort((a, b) => (a.ilvl || 1) - (b.ilvl || 1) || a.lv - b.lv);
       return S.items.filter(x => x.rar === rar && !x.lock && !ITEMS[x.id].unique && !placeOf("item", x.uid))
-        .sort((a, b) => a.enh - b.enh || a.affixes.length - b.affixes.length);
+        .sort((a, b) => (a.ilvl || 1) - (b.ilvl || 1) || a.enh - b.enh);
     }
-    function cubeMerge(rar) {
-      const need = B.cube_merge_n || 5;
-      const list = cubeMergeable(rar);
+    function cubeOdds(rar, kind) {
+      kind = kind || "item";
+      const R = REGIONS[S.region], hunt = S.huntTargets?.[S.region] || "";
+      const list = R.pool.filter(([k, id]) => k === kind && !(kind === "item" && ITEMS[id].unique)).map(([k, id, w]) => [id, w * (hunt === k + ":" + id ? 2 : 1)]);
+      const by = {}; for (const [id, w] of list) by[id] = (by[id] || 0) + w;
+      const tot = Object.values(by).reduce((a, w) => a + w, 0) || 1;
+      const eat = cubeMergeable(rar, kind).slice(0, cubeNeed(kind));
+      return { need: cubeNeed(kind), have: cubeMergeable(rar, kind).length, rar: rar + 1, ilvl: eat.length ? Math.max(...eat.map(o => o.ilvl || 1)) : 0, odds: Object.entries(by).map(([id, w]) => ({ id, p: w / tot })).sort((a, b) => b.p - a.p) };
+    }
+    function cubeMerge(rar, kind) {
+      kind = kind || "item";
+      const need = cubeNeed(kind), list = cubeMergeable(rar, kind);
       if (list.length < need) return { ok: false };
-      const eat = list.slice(0, need);
-      const baseId = pick(eat).id;
+      const odds = cubeOdds(rar, kind).odds; if (!odds.length) return { ok: false };
+      const eat = list.slice(0, need), ilvl = Math.max(...eat.map(o => o.ilvl || 1));
+      const id = wpick(odds.map(o => [o.id, 0, o.p]))[0];
       for (const o of eat) freeGlyphs(o);
-      S.items = S.items.filter(x => !eat.includes(x));
-      ST("cube:item:" + (rar + 1)); const it = newItem(baseId, rar + 1, []);
-      it.ilvl = Math.max(...eat.map(o => o.ilvl || 1));
-      S.items.push(it);
-      pushFx({ type: "levelup", kind: "item", uid: it.uid });
-      return { ok: true, item: it };
+      let out;
+      if (kind === "mob") {
+        S.mobs = S.mobs.filter(x => !eat.includes(x));
+        out = newMob(id, rar + 1, []); out.ilvl = ilvl; out.lv = Math.max(...eat.map(o => o.lv || 1)); S.mobs.push(out); out.hp = mobMax(out).hp;
+      } else {
+        S.items = S.items.filter(x => !eat.includes(x));
+        out = newItem(id, rar + 1, []); out.ilvl = ilvl; S.items.push(out);
+      }
+      out.isNew = true; ST("cube:" + kind + ":" + (rar + 1));
+      pushFx({ type: "levelup", kind, uid: out.uid });
+      return { ok: true, kind, uid: out.uid, id, rar: rar + 1 };
     }
     // 合成吃掉场上的那只时，合成结果接它的位置
     function takeSlot(kind, main, others) {
@@ -1461,7 +1485,7 @@
       }
     }
     // 小怪：三只同名同星合成，升一星（等级取最高）
-    function mobMergeable(uid) { const m = findMob(uid); return m && mobRar(m) < 3 ? S.mobs.filter(x => x.id === m.id && mobRar(x) === mobRar(m) && x !== m && !x.lock).sort((a, b) => (placeOf("mob", a.uid) ? 1 : 0) - (placeOf("mob", b.uid) ? 1 : 0) || a.lv - b.lv).slice(0, 2) : []; }
+    function mobMergeable(uid) { const m = findMob(uid); return B.merge_same !== false && m && mobRar(m) < 3 ? S.mobs.filter(x => x.id === m.id && mobRar(x) === mobRar(m) && x !== m && !x.lock).sort((a, b) => (placeOf("mob", a.uid) ? 1 : 0) - (placeOf("mob", b.uid) ? 1 : 0) || a.lv - b.lv).slice(0, 2) : []; }
     function mergeMob(uid) {
       const m = findMob(uid), others = mobMergeable(uid);
       if (!m || others.length < 2) return { ok: false };
@@ -1473,7 +1497,6 @@
       m.ilvl = Math.max(m.ilvl || 1, ...others.map(o => o.ilvl || 1));
       // 养成：三只的战绩加在一起，已解锁的形态不丢
       for (const o of others) for (const [k, n] of Object.entries(o.rec || {})) { m.rec ??= {}; m.rec[k] = (m.rec[k] || 0) + n; }
-      if (!m.form) m.form = others.map(o => o.form).find(Boolean) || null;
       m.affixes = m.affixes || []; delete m.sockets;
       if (m.revive <= 0) m.hp = mobMax(m).hp;
       pushFx({ type: "levelup", kind: "mob", uid, star: m.star });
@@ -1505,18 +1528,12 @@
     // 一键：能合的都合，能升的首领都升
     function mergeAll() {
       let n = 0;
-      const holes = () => S.floors.reduce((a, f) => a + f.items.filter(x => !x).length + f.mobs.filter(x => !x).length, 0), before = holes();
       for (let guard = 0; guard < 200; guard++) {
-        const byPlaced = (kind, arr) => arr.slice().sort((a, b) => (placeOf(kind, b.uid) ? 1 : 0) - (placeOf(kind, a.uid) ? 1 : 0));
-        // 一键合成不拿锁定的当主件（锁定=别动它）
-        const it = byPlaced("item", S.items).find(i => !i.lock && mergeable(i.uid).filter(o => !placeOf("item", o.uid)).length >= 2);
-        const mobHole = S.floors.some(f => f.mobs.some(x => !x));
-        const m = mobHole ? null : byPlaced("mob", S.mobs).find(x => !x.lock && mobMergeable(x.uid).filter(o => !placeOf("mob", o.uid)).length >= 2);
-        if (it) { merge(it.uid); n++; } else if (m) { mergeMob(m.uid); n++; } else break;
+        let did = false;
+        for (const kind of ["item", "mob"]) for (let r = 0; r < 3; r++) if (cubeMergeable(r, kind).length >= cubeNeed(kind)) { if (cubeMerge(r, kind).ok) { n++; did = true; } }
+        if (!did) break;
       }
-      // 上阵的三张合成一张会空出位置，用背包里的补上
-      const filled = n && holes() > before ? deployAll().n : 0;
-      return { ok: n > 0, n, filled };
+      return { ok: n > 0, n, filled: 0 };
     }
     // kind：省略=道具和小怪都分解，"item"/"mob" 只分一种；锁定、上阵、独特的不动
     function scrapAll(maxRar, kind) {
@@ -1535,7 +1552,8 @@
       }
       return { ok: n > 0, n, dust, magic };
     }
-    const rerollCost = it => B.reroll_dust * (1 + (gearKind(it) === "mob" ? mobRar(it) : it.rar));
+    const rerollCost = it => Math.ceil(B.reroll_dust * (1 + (gearKind(it) === "mob" ? mobRar(it) : it.rar)) * Math.pow(B.reroll_ilvl_k || 1, (it.ilvl || 1) - 1));
+    const reforgeCost = it => Math.ceil(rerollCost(it) * (B.reforge_x || 5));
     function reroll(uid, ai) {
       const it = findGear(uid), a = it && it.affixes[ai], A = a && AFFIX[a.id];
       if (!A || !A.range || S.dust < rerollCost(it)) return { ok: false };
@@ -1546,7 +1564,7 @@
     }
     // 魔尘把老兵、旧道具的装备等级提到本区当前水平（战绩、形态不丢）
     const ilvlTarget = () => ilvlAt(S.region);
-    const ilvlUpCost = o => { const d = ilvlTarget() - (o.ilvl || 1), k = B.ilvl_dust * (1 + (gearKind(o) === "mob" ? mobRar(o) : o.rar)); return d > 0 ? Math.ceil(d * k) : B.ilvl_over ? Math.ceil(k * Math.pow(B.ilvl_over, 1 - d)) : 0; };
+    const ilvlUpCost = o => { if (!B.ilvl_dust) return 0;  const d = ilvlTarget() - (o.ilvl || 1), k = B.ilvl_dust * (1 + (gearKind(o) === "mob" ? mobRar(o) : o.rar)); return d > 0 ? Math.ceil(d * k) : B.ilvl_over ? Math.ceil(k * Math.pow(B.ilvl_over, 1 - d)) : 0; };
     function raiseIlvl(uid) {
       const o = findItem(uid) || findMob(uid); if (!o) return { ok: false };
       const c = ilvlUpCost(o); if (!c || S.dust < c) return { ok: false, need: c };
@@ -1557,11 +1575,11 @@
     }
     function reforge(uid, ai) {
       const it = findGear(uid), a = it && it.affixes[ai], A = a && AFFIX[a.id], owner = it && gearKind(it);
-      if (!A || A.slot === "special" || A.slot === "pair" || S.dust < B.reforge_dust) return { ok: false };
+      if (!A || A.slot === "special" || A.slot === "pair" || S.dust < reforgeCost(it)) return { ok: false };
       const all = DATA.affixes.filter(x => x.slot !== "pair" && (!x.only || x.only === owner) && !it.affixes.some(y => y.id === x.id)), same = all.filter(x => SOCK[x.slot] === SOCK[A.slot]);
       const opts = same.length ? same : all;
       if (!opts.length) return { ok: false };
-      S.dust -= B.reforge_dust;
+      S.dust -= reforgeCost(it);
       const rar = owner === "mob" ? mobRar(it) : it.rar;
       const N = pick(opts), tier = Math.max(a.t || 1, tierFor(S.region, rar)); it.affixes[ai] = rollAffix(N, rar, tier);
       pushFx({ type: "levelup", kind: owner, uid });
@@ -1682,7 +1700,7 @@
       get state() { return S; },
       region, findItem, findMob, findGear, gearKind, findBoss, placeOf, itemSc, mobMax, mobXpNeed, bossMax, itemCd, BT, bossTree, btNode, btLv, bossTalPoints, bossTalReqOk, canBossTal, buyBossTal, resetBossTal, bossSoulsNeed, goalTier, goalBonus, regionInfo,
       huntInfo, setHunt, liveMobs, liveBoss, floorClear, mergeable, scrapValue, scrapMagic, cubeMergeable, cubeMerge,
-      mobMergeable, mergeMob, bossFood, feedBoss, feedValue, lockItem, mergeAll, scrapAll, mobSkill, boss2,
+      mobMergeable, mergeMob, bossFood, feedBoss, feedValue, lockItem, mergeAll, scrapAll, cubeOdds, cubeNeed, reforgeCost, formIdOf, mobSkill, boss2,
       runeLv, runeCost, runeReqOk, canBuyRune, buyRune, packCap, packDropChance, packCdOf, packIn, offlineRate, offlineCapS, metrics, setAutoOpen, setAutoScrap,
       rerollCost, socketGlyph, unsocketGlyph, mergeGlyph, glyphMergeable, findGlyph, wordOf, scrapMobValue, scrapMobMagic, power, markSeen, markAllSeen, autoScrapMax, autoScrapCap, socketsOf, sockKind, SOCK, usedSockets, pairOn, tierMax, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveMul,
       step, drainFx, magicPerSec, setRegion, startRaid, raidReady, openPack, install, uninstall,

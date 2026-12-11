@@ -443,8 +443,8 @@
     "lst_broken": "失守：部下全倒，冒险者直接过去，倒下的会复活",
     "lst_revive": "部下复活中",
     "short_magic": "差 {n}",
-    "wk_cube": "五件升阶 ▾",
-    "wk_cube_tip": "任选 {n} 件同阶散件合成一件高一阶的（锁定、上阵、独特的不用）",
+    "wk_cube": "合成 ▾",
+    "wk_cube_tip": "道具任选 {n} 件、部下任选 {m} 只同稀有度的，合成高一档的一件（锁定、上阵的不用）。种类从本区宝箱里随机，追踪的那种机会翻倍",
     "wk_cube_go": "{a} → {b}　{n}/{m}",
     "tab_glyph": "符文",
     "gl_sock": "镶嵌",
@@ -506,7 +506,8 @@
     "form_use": "换上",
     "form_on": "使用中",
     "heat_low_tip": "冒险者进门就倒，提高难度收入更多",
-    "armor_tag": "{name}，物理伤害 -{p}%"
+    "armor_tag": "{name}，物理伤害 -{p}%",
+    "cube_odds": "等级 {lv}：{odds}"
   },
   "btal_branch": {
     "act": "技能",

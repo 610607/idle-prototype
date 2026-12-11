@@ -1,5 +1,5 @@
 {
- "version": 10,
+ "version": 11,
  "balance": {
     "fast_clear_s": 3,
   "start_magic": 60,
@@ -101,6 +101,10 @@
    450
   ],
   "cube_merge_n": 5,
+  "cube_merge_mob": 3,
+  "merge_same": false,
+  "reroll_ilvl_k": 1.08,
+  "reforge_x": 5,
   "reroll_dust": 3,
   "reforge_dust": 15,
   "offline_rate": 0.25,
@@ -221,7 +225,7 @@
    "pulse": 1.0
   },
   "form_step": 0.5,
-  "ilvl_dust": 6,
+  "ilvl_dust": 0,
   "heat_rewards": {
    "2": "chest",
    "4": "soul",
