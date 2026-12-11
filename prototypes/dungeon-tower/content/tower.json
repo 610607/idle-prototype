@@ -1,5 +1,5 @@
 {
- "version": 8,
+ "version": 9,
  "balance": {
   "start_magic": 60,
   "walk_s": 1.25,
@@ -36,7 +36,7 @@
    13
   ],
   "mob_lv_step": 1.13,
-  "boss_lv_step": 1.3,
+  "boss_lv_step": 1.1,
   "boss_skill_step": 0.2,
   "item_slot_cost": 150,
   "item_slot_mult": 4,
@@ -123,7 +123,7 @@
   "boss_skill2_lv": 5,
   "boss_feed_souls": 2,
   "unique_chance": 0.5,
-  "heat_hp": 1.15,
+  "heat_hp": 1.25,
   "heat_gold": 1.14,
   "visitor_jitter": 0.2,
   "elite_p": 0.07,
@@ -139,9 +139,9 @@
    "purify"
   ],
   "treasure_p": 0.05,
-  "heat_cap": 4,
+  "heat_cap": 10,
   "heat_auto_run": 3,
-  "raid_gate": 2,
+  "raid_gate": 8,
   "raid_heat": 2,
   "item_dmg_k": 0.4,
   "party_hold_k": 0.5,
@@ -161,7 +161,7 @@
   "ilvl_mult": 1.08,
   "ilvl_per_region": 5,
   "ilvl_raid": 2,
-  "ilvl_heat": 0,
+  "ilvl_heat": 0.5,
   "mob_xp_on": false,
   "mob_rarity_w": [
    80,
@@ -200,7 +200,33 @@
   "chain_cap": 3,
   "mob_roster": false,
   "boss_roster": true,
-  "boss_xp_lv": 25
+  "boss_xp_lv": 30,
+  "boss_xp_bench": 0.333,
+  "say_w": {
+   "apply": 0.3,
+   "heal": 0.45,
+   "strike": 0.45,
+   "strike_self": 1.5,
+   "enter": 0.6,
+   "leave": 0.8,
+   "down": 0.9,
+   "mdown": 1,
+   "mdown_self": 3,
+   "rise": 1,
+   "rise_self": 3,
+   "cast": 1.6,
+   "boss": 2.8,
+   "flee": 4
+  },
+  "form_step": 0.5,
+  "ilvl_dust": 6,
+  "heat_rewards": {
+   "2": "chest",
+   "4": "boss_pt",
+   "6": "skill",
+   "8": "chest",
+   "10": "boss_pt"
+  }
  },
  "runes": [
   {
@@ -802,8 +828,8 @@
   },
   {
    "id": "border",
-   "scale": 1.9,
-   "bounty": 8,
+   "scale": 6,
+   "bounty": 12,
    "party": [
     1,
     3
@@ -839,16 +865,6 @@
      2
     ],
     [
-     "skill",
-     "nightmare",
-     1
-    ],
-    [
-     "skill",
-     "gold_rain",
-     1
-    ],
-    [
      "item",
      "bat_t",
      3
@@ -882,11 +898,6 @@
      "mob",
      "slime",
      2
-    ],
-    [
-     "skill",
-     "feast",
-     1
     ],
     [
      "soul",
@@ -927,8 +938,8 @@
   },
   {
    "id": "trade",
-   "scale": 8,
-   "bounty": 20,
+   "scale": 36,
+   "bounty": 30,
    "party": [
     2,
     3
@@ -974,11 +985,6 @@
      2
     ],
     [
-     "skill",
-     "echo",
-     1
-    ],
-    [
      "soul",
      null,
      2
@@ -1017,8 +1023,8 @@
   },
   {
    "id": "outpost",
-   "scale": 50,
-   "bounty": 55,
+   "scale": 216,
+   "bounty": 75,
    "party": [
     2,
     4
@@ -1064,11 +1070,6 @@
      2
     ],
     [
-     "skill",
-     "blood_rain",
-     1
-    ],
-    [
      "soul",
      null,
      3
@@ -1111,8 +1112,8 @@
   },
   {
    "id": "citadel",
-   "scale": 300,
-   "bounty": 150,
+   "scale": 1300,
+   "bounty": 190,
    "party": [
     3,
     5
@@ -1847,8 +1848,8 @@
     {
      "id": "shard",
      "need": {
-      "key": "mdown",
-      "n": 40
+      "key": "strike",
+      "n": 80
      },
      "say": [
       {
@@ -1868,8 +1869,8 @@
      "id": "swordsman",
      "human": true,
      "need": {
-      "key": "f:down",
-      "n": 600
+      "key": "kill",
+      "n": 75
      },
      "say": [
       {
@@ -1949,7 +1950,7 @@
    "skill": {
     "id": "shriek"
    },
-   "revive": 0.8,
+   "revive": 0.35,
    "say": [
     {
      "at": "rise",
@@ -1967,10 +1968,10 @@
     {
      "id": "nightcry",
      "need": {
-      "key": "rise",
-      "n": 40
+      "key": "strike",
+      "n": 80
      },
-     "revive": 0.6,
+     "revive": 0.25,
      "say": [
       {
        "at": "rise",
@@ -1989,8 +1990,8 @@
      "id": "vampire",
      "human": true,
      "need": {
-      "key": "f:flee",
-      "n": 60
+      "key": "kill",
+      "n": 75
      },
      "say": [
       {
@@ -2086,8 +2087,8 @@
     {
      "id": "tide",
      "need": {
-      "key": "rise",
-      "n": 40
+      "key": "strike",
+      "n": 80
      },
      "revive": 1.3,
      "say": [
@@ -2108,8 +2109,8 @@
      "id": "doctor",
      "human": true,
      "need": {
-      "key": "rx:plague_blast",
-      "n": 200
+      "key": "kill",
+      "n": 75
      },
      "say": [
       {
@@ -2187,7 +2188,7 @@
    "skill": {
     "id": "plague"
    },
-   "revive": 0.6,
+   "revive": 0.35,
    "say": [
     {
      "at": "strike",
@@ -2205,10 +2206,10 @@
     {
      "id": "swarm",
      "need": {
-      "key": "mdown",
-      "n": 40
+      "key": "strike",
+      "n": 80
      },
-     "revive": 0.4,
+     "revive": 0.25,
      "say": [
       {
        "at": "strike",
@@ -2227,8 +2228,8 @@
      "id": "ratman",
      "human": true,
      "need": {
-      "key": "f:apply",
-      "n": 3000
+      "key": "kill",
+      "n": 75
      },
      "say": [
       {
@@ -2326,8 +2327,8 @@
     {
      "id": "bog",
      "need": {
-      "key": "rise",
-      "n": 40
+      "key": "strike",
+      "n": 80
      },
      "say": [
       {
@@ -2347,8 +2348,8 @@
      "id": "slimegirl",
      "human": true,
      "need": {
-      "key": "rx:ignite",
-      "n": 150
+      "key": "kill",
+      "n": 75
      },
      "say": [
       {
@@ -2427,7 +2428,7 @@
    "skill": {
     "id": "flare"
    },
-   "revive": 0.8,
+   "revive": 0.35,
    "say": [
     {
      "at": "mdown",
@@ -2445,8 +2446,8 @@
     {
      "id": "swarm",
      "need": {
-      "key": "mdown",
-      "n": 40
+      "key": "strike",
+      "n": 80
      },
      "say": [
       {
@@ -2477,8 +2478,8 @@
      "id": "lantern",
      "human": true,
      "need": {
-      "key": "rx:spread_fire",
-      "n": 200
+      "key": "kill",
+      "n": 75
      },
      "say": [
       {
@@ -2575,8 +2576,8 @@
     {
      "id": "maw",
      "need": {
-      "key": "f:down",
-      "n": 150
+      "key": "strike",
+      "n": 80
      },
      "say": [
       {
@@ -2607,8 +2608,8 @@
      "id": "chestmaid",
      "human": true,
      "need": {
-      "key": "rx:fumble",
-      "n": 3000
+      "key": "kill",
+      "n": 75
      },
      "say": [
       {
@@ -2746,7 +2747,8 @@
         }
        ]
       }
-     ]
+     ],
+     "pow_x": 1.5
     },
     {
      "lv": 10,
@@ -2785,7 +2787,8 @@
         }
        ]
       }
-     ]
+     ],
+     "pow_x": 2.5
     },
     {
      "lv": 20,
@@ -2825,7 +2828,8 @@
         }
        ]
       }
-     ]
+     ],
+     "pow_x": 4
     }
    ]
   },
@@ -2899,7 +2903,8 @@
         }
        ]
       }
-     ]
+     ],
+     "pow_x": 1.5
     },
     {
      "lv": 10,
@@ -2930,7 +2935,8 @@
         }
        ]
       }
-     ]
+     ],
+     "pow_x": 2.5
     },
     {
      "lv": 20,
@@ -2962,7 +2968,8 @@
         }
        ]
       }
-     ]
+     ],
+     "pow_x": 4
     }
    ]
   },
@@ -3013,7 +3020,8 @@
         }
        ]
       }
-     ]
+     ],
+     "pow_x": 1.5
     },
     {
      "lv": 10,
@@ -3038,7 +3046,8 @@
         }
        ]
       }
-     ]
+     ],
+     "pow_x": 2.5
     },
     {
      "lv": 20,
@@ -3064,7 +3073,8 @@
         }
        ]
       }
-     ]
+     ],
+     "pow_x": 4
     }
    ]
   },
@@ -3133,7 +3143,8 @@
         }
        ]
       }
-     ]
+     ],
+     "pow_x": 1.5
     },
     {
      "lv": 10,
@@ -3164,7 +3175,8 @@
         }
        ]
       }
-     ]
+     ],
+     "pow_x": 2.5
     },
     {
      "lv": 20,
@@ -3196,7 +3208,8 @@
         }
        ]
       }
-     ]
+     ],
+     "pow_x": 4
     }
    ]
   },
@@ -3258,7 +3271,8 @@
        ]
       }
      ],
-     "cd_x": 0.8
+     "cd_x": 0.8,
+     "pow_x": 1.5
     },
     {
      "lv": 10,
@@ -3283,7 +3297,8 @@
         }
        ]
       }
-     ]
+     ],
+     "pow_x": 2.5
     },
     {
      "lv": 20,
@@ -3318,7 +3333,8 @@
         }
        ]
       }
-     ]
+     ],
+     "pow_x": 4
     }
    ]
   },
@@ -3406,7 +3422,8 @@
         }
        ]
       }
-     ]
+     ],
+     "pow_x": 1.5
     },
     {
      "lv": 10,
@@ -3444,7 +3461,8 @@
         }
        ]
       }
-     ]
+     ],
+     "pow_x": 2.5
     },
     {
      "lv": 20,
@@ -3483,7 +3501,8 @@
         }
        ]
       }
-     ]
+     ],
+     "pow_x": 4
     }
    ]
   },
@@ -3556,7 +3575,8 @@
         }
        ]
       }
-     ]
+     ],
+     "pow_x": 1.5
     },
     {
      "lv": 10,
@@ -3582,7 +3602,8 @@
         }
        ]
       }
-     ]
+     ],
+     "pow_x": 2.5
     },
     {
      "lv": 20,
@@ -3619,7 +3640,8 @@
         }
        ]
       }
-     ]
+     ],
+     "pow_x": 4
     }
    ]
   }
@@ -3830,7 +3852,7 @@
    "id": "regen",
    "branch": "body",
    "max": 3,
-   "step": 0.01,
+   "step": 0.005,
    "req": {
     "hp": 1
    },
@@ -3856,19 +3878,19 @@
  "boss_own": {
   "mob_atk": {
    "max": 5,
-   "step": 0.1
+   "step": 0.2
   },
   "mob_regen": {
    "max": 3,
-   "step": 0.01
+   "step": 0.02
   },
   "mob_revive": {
    "max": 3,
-   "step": 0.15
+   "step": 0.3
   },
   "rise_x": {
    "max": 5,
-   "step": 0.25
+   "step": 0.5
   }
  }
 }

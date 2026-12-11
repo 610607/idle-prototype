@@ -775,7 +775,7 @@ __ENGINE__
       const at = t("say.at_" + sy.at + (sy.self && LOC.say["at_" + sy.at + "_self"] ? "_self" : ""), { n: sy.nth || "" });
       const who = sy.who && LOC.say["who_" + sy.who] ? t("say.who_" + sy.who) : "";
       const cond = sy.if ? t("say.if", { cond: t("cond." + sy.if) }) : sy.tag ? t("say.if_tag", { tag: t("cond." + sy.tag) }) : "";
-      return at + cond + who + fxText(sy.do, sc || 1, null);
+      return at + cond + who + fxText(sy.do, (sc || 1) * G.sayW(sy), null);
     }).join("。");
   }
   function itemText(it) {
@@ -1360,6 +1360,8 @@ __ENGINE__
         toast(t("pack_up", { tier: LOC.tier[2] }));
       } else if (fx.type === "pack_lost") {
         if (now - lastLostToast > 15000) { lastLostToast = now; toast(t("pack_full_tip")); }
+      } else if (fx.type === "ladder") {
+        toast(t("ladder_got", { n: fx.n, what: fx.got.kind === "skill" && fx.got.id ? t("skill." + fx.got.id) : t("ladder." + fx.got.kind) }));
       } else if (fx.type === "heat_open") {
         bump($("heat-chip"), "pulse");
         if (fx.n === B.raid_gate || fx.n % 5 === 0) toast(t("heat_open", { n: fx.n }));
@@ -1471,6 +1473,7 @@ __ENGINE__
       const f = (G.MOBS[o.id].forms || []).find(x => !G.formOpen(o, x)); if (!f) continue;
       out.push(t("goal_form", { name: nameOf("mob", o), form: t("form." + o.id + "_" + f.id), what: t("rec." + f.need.key.replace(":", "_")), n: Math.min(G.recOf(o, f.need), f.need.n), need: f.need.n }));
     }
+    const nl = G.nextLadder(S().region); if (nl) out.push(t("goal_ladder", { n: nl.lv, now: G.heatMaxOf(S().region), what: t("ladder." + nl.kind) }));
     const dc = G.digCost(); if (dc != null) out.push(dc <= S().magic ? t("goal_dig_ok", { n: S().floors.length + 1 }) : t("goal_dig", { n: S().floors.length + 1, c: nf(dc - S().magic) }));
     return out;
   }
@@ -1896,7 +1899,8 @@ __ENGINE__
         for (const f of forms) {
           const open = !f.id || G.formOpen(ow, f), on = cur === f.id;
           const nm = f.id ? t("form." + o.id + "_" + f.id) + (f.human ? " · " + t("human") : "") : t("form_base");
-          const prog = f.need ? t("form_need", { what: t("rec." + f.need.key.replace(":", "_")), n: Math.min(G.recOf(ow, f.need), f.need.n), need: f.need.n }) : "";
+          const fsl = G.MOBS[o.id].forms || [], fpi = fsl.indexOf(f), prevOk = fpi <= 0 || G.formOpen(ow, fsl[fpi - 1]);
+          const prog = f.need ? (prevOk ? "" : t("form_prev") + " · ") + t("form_need", { what: t("rec." + f.need.key.replace(":", "_")), n: Math.min(G.recOf(ow, f.need), f.need.n), need: f.need.n }) : "";
           const btn = on ? `<b style="color:#ffcf7a">${t("form_on")}</b>` : open ? `<button class="sm gold" data-form="${ow.uid}:${f.id || ""}">${t("form_use")}</button>` : "";
           rows.push(`<div class="wr skill" style="color:${open ? "#e8dcc4" : "#7a6a5a"}">${on ? "◆" : "◇"} <span class="tx2">${nm}${prog ? " · " + prog : ""}${f.say ? "<br><small>" + sayText(f.say) + "</small>" : ""}</span>${btn}</div>`);
         }
@@ -1933,6 +1937,7 @@ __ENGINE__
       right = placed ? `<button data-off="boss:${o.uid}">${t("remove")}</button>` : "";
     } else {
       if (affSel === "e") left = `<button class="wide gold ${gpick ? "on" : ""}" data-gpick="1">${t("gl_sock")}</button>`;
+      else if (affSel == null && G.ilvlUpCost(o)) left = cost(G.ilvlUpCost(o), `data-ilvl="${o.uid}"`, t("ilvl_up", { n: G.ilvlTarget(), c: nf(G.ilvlUpCost(o)) }), "gold wide");
       else if (affSel != null) left = cost(G.rerollCost(o), `data-reroll="${o.uid}:${affSel}"`, t("reroll", { c: G.rerollCost(o) }), "gold n3") + cost(B.reforge_dust, `data-reforge="${o.uid}:${affSel}"`, t("reforge", { c: B.reforge_dust }), "n3") + `<button class="n3" data-pull="${o.uid}:${affSel}">${t("gl_pull")}</button>`;
       const sv = kind === "item" ? G.scrapValue(o) : mobScrapDust(o);
       const why = placed ? t("why_placed") : o.lock ? t("why_locked") : kind === "item" && G.ITEMS[o.id].unique ? t("unique") : "";
@@ -2107,6 +2112,7 @@ __ENGINE__
     else if (d.scrap) { r = G.scrap(+d.scrap); if (r.ok) { toast(t("scrap_got", { d: r.dust, m: nf(r.magic) })); setSel(null); } }
     else if (d.scrapm) { r = G.scrapMob(+d.scrapm); if (r.ok) { toast(t("scrap_got", { d: r.dust, m: nf(r.magic) })); setSel(null); } }
     else if (d.lvb) r = G.levelBoss(+d.lvb);
+    else if (d.ilvl) { r = G.raiseIlvl(+d.ilvl); if (r.ok) toast(t("ilvl_done", { n: G.ilvlTarget() })); }
     else if (d.form != null) { const [u, id] = d.form.split(":"); r = G.setForm(+u, id || null); }
     else if (d.reroll || d.reforge) {
       // 结果写回原行：原行闪金，升档再飘一个“T3 → T4”；按钮不挪

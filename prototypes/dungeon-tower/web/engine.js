@@ -183,7 +183,7 @@
     const btLv = (b, id) => (b && b.tal && b.tal[id]) || 0;
     const btK = (b, id) => { const n = btLv(b, id); return n ? n * ((btNode(b, id) || {}).step || 0) : 0; };
     const bossTalSpent = b => Object.values(b.tal || {}).reduce((a, n) => a + n, 0);
-    const bossTalPoints = b => Math.max(0, (b.lv - 1) * (B.boss_tal_per_lv || 1) - bossTalSpent(b));
+    const bossTalPoints = b => Math.max(0, (b.lv - 1) * (B.boss_tal_per_lv || 1) + (S.bossPtBonus || 0) - bossTalSpent(b));
     const bossTalReqOk = (b, id) => Object.entries((btNode(b, id) || {}).req || {}).every(([k, n]) => btLv(b, k) >= n);
     const canBossTal = (b, id) => { const n = btNode(b, id); return !!(b && n && bossTalPoints(b) > 0 && btLv(b, id) < n.max && bossTalReqOk(b, id)); };
     function buyBossTal(uid, id) {
@@ -197,7 +197,8 @@
     function resetBossTal(uid) { const b = findBoss(uid); if (!b) return { ok: false }; b.tal = {}; if (b.revive <= 0) b.hp = Math.min(b.hp, bossMax(b).hp); return { ok: true }; }
     function bossMax(b) {
       const d = BOSSES[b.id], k = Math.pow(B.boss_lv_step, b.lv - 1);
-      return { hp: Math.round(d.hp * k * hpMult() * (1 + btK(b, "hp"))), atk: Math.round(d.atk * k * atkMult()), aspd: d.aspd, pow: (1 + B.boss_skill_step * (b.lv - 1)) * (1 + btK(b, "pow")), cd: d.skill.cd * Math.pow(0.95, b.lv - 1) * Math.max(0.3, 1 - btK(b, "cd")) };
+      const aw = (d.aw || []).filter(a => b.lv >= a.lv).pop(), awx = (aw && aw.pow_x) || 1;
+      return { hp: Math.round(d.hp * k * hpMult() * (1 + btK(b, "hp"))), atk: Math.round(d.atk * k * atkMult()), aspd: d.aspd, pow: (1 + B.boss_skill_step * (b.lv - 1)) * (1 + btK(b, "pow")) * awx, cd: d.skill.cd * Math.pow(0.95, b.lv - 1) * Math.max(0.3, 1 - btK(b, "cd")) };
     }
     const reviveMul = () => Math.pow(B.revive_lord_step, runeLv("legion_hp"));
     const mobXpNeed = m => m.lv >= B.mob_lv_max ? Infinity : B.mob_xp_base + B.mob_xp_step * (m.lv - 1);
@@ -239,9 +240,25 @@
       const rid = S.region, top = auto ? heatCapOf(rid) : heatMaxOf(rid), v = Math.max(0, Math.min(top, n));
       if (v === heatOf(rid)) return { ok: false };
       S.heat[rid] = v; S.heatRun = 0; pushFx({ type: "heat", region: rid, n: v, auto: !!auto });
-      if (v > heatMaxOf(rid)) { S.heatMax[rid] = v; pushFx({ type: "heat_open", region: rid, n: v }); }
+      if (v > heatMaxOf(rid)) { const was = heatMaxOf(rid); S.heatMax[rid] = v; pushFx({ type: "heat_open", region: rid, n: v }); heatRewards(rid, was, v); }
       return { ok: true };
     }
+    // 悬赏阶梯：每区每到 heat_rewards 里写的级数给一样东西（宝箱、首领天赋点、城主技能）；最后一区过了上限每 2 级轮流给宝箱、天赋点
+    function heatRewards(rid, from, to) {
+      const tab = B.heat_rewards || {}, last = DATA.regions[DATA.regions.length - 1].id === rid;
+      for (let lv = from + 1; lv <= to; lv++) {
+        let k = tab[lv];
+        if (!k && last && lv > B.heat_cap && lv % 2 === 0) k = (lv / 2) % 2 ? "chest" : "boss_pt";
+        if (!k) continue;
+        S.ladder ??= {}; const key = rid + ":" + lv; if (S.ladder[key]) continue; S.ladder[key] = k;
+        let got = { kind: k };
+        if (k === "chest") { S.packs.push({ region: rid, tier: 3 }); S.packsGot++; }
+        else if (k === "boss_pt") S.bossPtBonus = (S.bossPtBonus || 0) + 1;
+        else if (k === "skill") { const left = DATA.skills.map(x => x.id).filter(id => !S.skills.includes(id)); if (left.length) { const id = left[Math.floor(rng() * left.length)]; S.skills.push(id); got.id = id; } else { S.packs.push({ region: rid, tier: 3 }); S.packsGot++; got.kind = "chest"; } }
+        pushFx({ type: "ladder", region: rid, n: lv, got });
+      }
+    }
+    const nextLadder = rid => { const tab = B.heat_rewards || {}; const lv = Object.keys(tab).map(Number).sort((a, b) => a - b).find(l => l > heatMaxOf(rid)); return lv ? { lv, kind: tab[lv] } : null; };
     function setAutoHeat(on) { S.autoHeat = !!on; S.heatRun = 0; return { ok: true }; }
     function makeVisitor(kindId, x, isRaid, party, opt) {
       opt = opt || {};
@@ -439,10 +456,14 @@
       for (const uid of fl.mobs) { const m = uid && findMob(uid); if (!m) continue; const o = ownMob(m); if (e.mob === m) tick(o, key); else if (!seen.has(o)) tick(o, "f:" + key); seen.add(o); }
       for (const uid of fl.items) tick(uid && findItem(uid), "f:" + key);
       const b = fl.boss && findBoss(fl.boss); if (b) tick(b, (e.boss === b ? "" : "f:") + key);
-      // 首领经验：本层每倒下或逃跑一个冒险者 +1，满了自动升级（重复的首领给魂，另算）
-      if (b && (key === "down" || key === "flee") && b.lv < B.boss_lv_max) {
-        b.xp = (b.xp || 0) + 1;
-        if (b.xp >= bossXpNeed(b)) { b.xp = 0; b.lv++; pushFx({ type: "levelup", kind: "boss", uid: b.uid }); }
+      // 首领经验：全塔每倒下或逃跑一个冒险者，在场的首领各 +1，替补 +1/3（换人不用从头练）
+      if (key === "down" || key === "flee") {
+        const on = new Set(S.floors.map(f => f.boss).filter(Boolean));
+        for (const x of S.bosses) {
+          if (x.lv >= B.boss_lv_max) continue;
+          x.xp = (x.xp || 0) + (on.has(x.uid) ? 1 : B.boss_xp_bench);
+          if (x.xp >= bossXpNeed(x)) { x.xp = 0; x.lv++; pushFx({ type: "levelup", kind: "boss", uid: x.uid }); }
+        }
       }
     }
     const bossXpNeed = b => (B.boss_xp_lv || 25) * b.lv;
@@ -452,7 +473,7 @@
     }
     const recOf = (o, need) => ((o && o.rec) || {})[need.key] || 0;
     // 形态：战绩到数就永久解锁，随时切换（不取舍）
-    const formOpen = (m, f) => !f.need || recOf(m, f.need) >= f.need.n;
+    const formOpen = (m, f) => { if (!f.need) return true; const fs = MOBS[ownMob(m).id].forms || [], i = fs.indexOf(f); return (i <= 0 || formOpen(m, fs[i - 1])) && recOf(m, f.need) >= f.need.n; };
     function setForm(uid, id) {
       const m = findMob(uid); if (!m) return { ok: false };
       if (!id) { m.form = null; return { ok: true }; }
@@ -476,6 +497,8 @@
       return sk.concat(s2);
     }
     // 句子：对谁（who）、条件（if 读标签）、做什么（do，和道具的 fx 同一套写法）
+    // 句子按事件多常见定档：常见的打折，少见的放大（balance.say_w，“自己”的事件另有一档）
+    const sayW = sy => { const w = B.say_w || {}; return (sy.self && w[sy.at + "_self"]) || w[sy.at] || 1; };
     function runSay(sy, e, who) {
       const fi = e.fi;
       const here = S.visitors.filter(v => !v.done && v.fi === fi && v.entered);
@@ -490,6 +513,9 @@
         if (sy.at === "rise") sc = 1 + btK(lord, "rise_x");
       } else if (who.kind === "item") sc = itemSc(who.o);
       else if (who.kind === "boss") { unit = pw(); sc = bossMax(who.o).pow; }
+      sc *= sayW(sy);
+      // 形态越往后越强：第 k 个形态的句子 ×(1+form_step×k)
+      if (who.kind === "mob") { const o = ownMob(who.o), fs = MOBS[o.id].forms || [], k = o.form ? fs.findIndex(f => f.id === o.form) + 1 : 0; sc *= 1 + (B.form_step || 0) * k; }
       const src = { kind: who.kind, uid: who.o && who.o.uid, si: who.si };
       for (const v of tg) {
         if (v.done) continue;
@@ -573,7 +599,7 @@
         if (op.mult_per_burn && v.st.burn && once(v, ctx, "mpb")) { v.mult += op.mult_per_burn * v.st.burn * Math.sqrt(ctx.sc); creditTo(v, ctx.src); }
         if (op.fear_per_burn) { scare(v, v.st.burn * op.fear_per_burn * ctx.sc * pw()); react(ctx, "dark"); }
         if (op.double_poison) addPoison(v, Math.min(Math.round(op.double_poison * ctx.sc), v.st.poison));
-        if (op.tag) addTag(ctx, op.tag, Math.round((op.n || 1) * ctx.sc));
+        if (op.tag) addTag(ctx, op.tag, Math.max(1, Math.round((op.n || 1) * ctx.sc)));
         if (op.heal) { const k = op.heal === "sp" ? "sp" : "hp"; v[k] = Math.min(v[k + "Max"], v[k] + Math.round(v[k + "Max"] * (op.n || 0.1))); emit("heal", { fi: ctx.fi, v }); }
         if (op.raise) raiseMob(ctx.fi, op.raise);
         if (op.items_again) itemsFx(v, ctx.fi, true);
@@ -725,6 +751,7 @@
       for (const a of own.affixes || []) { const A = AFFIX[a.id]; if ((A.slot === "if" && has(v, A.cond)) || (A.slot === "pair" && pairOn(fi, a))) sc *= a.v; }
       const ctx = { v, fi, sc, armor: true, src };
       hit(ctx, d.elem, n);
+      if (v.hp <= 0 && !v.killBy) { v.killBy = m.uid; own.rec ??= {}; own.rec.kill = (own.rec.kill || 0) + 1; }
       for (const a of own.affixes || []) { const A = AFFIX[a.id]; if (A.slot === "do" && !v.done) hit({ v, fi, sc, src }, A.op.hit, a.v * (MONEY[A.op.hit] ? 1 : pw())); }
       const sp = (own.affixes || []).find(a => a.id === "splash");
       if (sp) for (const o of fighters(fi)) if (o !== v && !o.done) hit({ v: o, fi, sc: sc * sp.v, armor: true, src }, d.elem, n);
@@ -906,7 +933,7 @@
     function shouldAutoOpen(pk) {
       if (pk.raid || !S.autoOpenOn) return false;
       const lv = runeLv("auto_open");
-      return lv >= 2 || (lv === 1 && (pk.tier || 0) <= 1);
+      return lv >= 1 && (pk.tier || 0) <= 1;  // 银、金宝箱留给玩家自己翻
     }
     function finishParties() {
       S.recentParties = S.recentParties || [];
@@ -937,7 +964,7 @@
               S.heatRun = (S.heatRun || 0) + 1;
               if (S.heatRun >= B.heat_auto_run) {
                 if (S.autoHeat !== false) setHeat(heatOf(S.region) + 1, true);
-                else if (heatMaxOf(S.region) < heatCapOf(S.region)) { S.heatMax = S.heatMax || {}; S.heatMax[S.region] = heatMaxOf(S.region) + 1; S.heatRun = 0; pushFx({ type: "heat_open", region: S.region, n: S.heatMax[S.region] }); }
+                else if (heatMaxOf(S.region) < heatCapOf(S.region)) { S.heatMax = S.heatMax || {}; const was = heatMaxOf(S.region); S.heatMax[S.region] = was + 1; S.heatRun = 0; pushFx({ type: "heat_open", region: S.region, n: S.heatMax[S.region] }); heatRewards(S.region, was, was + 1); }
               }
             }
             // 拦截驱动掉箱：每全拦一队即判定，清得越快刷箱越快，附连空保底
@@ -1463,8 +1490,9 @@
       for (let guard = 0; guard < 200; guard++) {
         const byPlaced = (kind, arr) => arr.slice().sort((a, b) => (placeOf(kind, b.uid) ? 1 : 0) - (placeOf(kind, a.uid) ? 1 : 0));
         // 一键合成不拿锁定的当主件（锁定=别动它）
-        const it = byPlaced("item", S.items).find(i => !i.lock && mergeable(i.uid).length >= 2);
-        const m = byPlaced("mob", S.mobs).find(x => !x.lock && mobMergeable(x.uid).length >= 2);
+        const it = byPlaced("item", S.items).find(i => !i.lock && mergeable(i.uid).filter(o => !placeOf("item", o.uid)).length >= 2);
+        const mobHole = S.floors.some(f => f.mobs.some(x => !x));
+        const m = mobHole ? null : byPlaced("mob", S.mobs).find(x => !x.lock && mobMergeable(x.uid).filter(o => !placeOf("mob", o.uid)).length >= 2);
         if (it) { merge(it.uid); n++; } else if (m) { mergeMob(m.uid); n++; } else break;
       }
       // 上阵的三张合成一张会空出位置，用背包里的补上
@@ -1495,6 +1523,17 @@
       const rar = gearKind(it) === "mob" ? mobRar(it) : it.rar;
       S.dust -= rerollCost(it); a.t = Math.max(a.t || 1, tierFor(S.region, rar)); a.v = rollV(A, rar, a.t);
       pushFx({ type: "levelup", kind: gearKind(it), uid });
+      return { ok: true };
+    }
+    // 魔尘把老兵、旧道具的装备等级提到本区当前水平（战绩、形态不丢）
+    const ilvlTarget = () => ilvlAt(S.region);
+    const ilvlUpCost = o => { const d = ilvlTarget() - (o.ilvl || 1); return d > 0 ? Math.ceil(d * B.ilvl_dust * (1 + (gearKind(o) === "mob" ? mobRar(o) : o.rar))) : 0; };
+    function raiseIlvl(uid) {
+      const o = findItem(uid) || findMob(uid); if (!o) return { ok: false };
+      const c = ilvlUpCost(o); if (!c || S.dust < c) return { ok: false, need: c };
+      S.dust -= c; const was = gearKind(o) === "mob" ? mobMax(o).hp : 0; o.ilvl = ilvlTarget();
+      if (gearKind(o) === "mob" && o.revive <= 0) o.hp = Math.min(mobMax(o).hp, o.hp + mobMax(o).hp - was);
+      pushFx({ type: "levelup", kind: gearKind(o), uid });
       return { ok: true };
     }
     function reforge(uid, ai) {
@@ -1629,7 +1668,7 @@
       rerollCost, socketGlyph, unsocketGlyph, mergeGlyph, glyphMergeable, findGlyph, wordOf, scrapMobValue, scrapMobMagic, power, markSeen, markAllSeen, autoScrapMax, autoScrapCap, socketsOf, sockKind, SOCK, usedSockets, pairOn, tierMax, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveMul,
       step, drainFx, magicPerSec, setRegion, startRaid, raidReady, openPack, install, uninstall,
       raidNeed, stopsIn, deployAll, deployCount, pw, setHeat, setAutoHeat, heatOf, heatMaxOf, heatCapOf, autoFill, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill,
-      exportSave, loadSave, startNew, has, TAGS, chainCap, setForm, formOpen, formOf, recOf, awOf, mobSays, bossSays, whenOf, rosterNeed, ownMob, troopSize, bossXpNeed, mobInnate
+      exportSave, loadSave, startNew, has, TAGS, chainCap, setForm, formOpen, formOf, recOf, awOf, mobSays, bossSays, whenOf, rosterNeed, ownMob, troopSize, bossXpNeed, mobInnate, sayW, raiseIlvl, ilvlUpCost, ilvlTarget, nextLadder
     };
   }
   return { createGame };

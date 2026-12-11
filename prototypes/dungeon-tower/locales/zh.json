@@ -468,6 +468,11 @@
     "dk_sum_boss_dead": "层主 {s} 后复活",
     "dk_sum_boss_ok": "层主在场",
     "goal_h": "接下来",
+    "ilvl_up": "提到 {n} 级 · 魔尘 {c}",
+    "ilvl_done": "装备等级提到 {n} 级",
+    "ladder_got": "悬赏 {n} 级奖励：{what}",
+    "goal_ladder": "悬赏 {n} 级（已到 {now} 级）：{what}",
+    "form_prev": "先解锁上一个形态",
     "goal_aw": "{name} {n} 级觉醒：现 {lv} 级，经验 {x}/{need}",
     "goal_form": "{name}→{form}：{what} {n}/{need}",
     "goal_dig": "开第 {n} 层：还差 {c} 金币",
@@ -892,9 +897,16 @@
     "mimic_maw": "贪口",
     "mimic_chestmaid": "宝箱娘"
   },
+  "ladder": {
+    "chest": "金宝箱",
+    "boss_pt": "所有首领天赋点 +1",
+    "skill": "新城主技能"
+  },
   "rec": {
     "mdown": "自己倒下",
     "rise": "自己登场",
+    "strike": "自己攻击",
+    "kill": "亲手打倒",
     "f_down": "在场时冒险者倒下",
     "f_flee": "在场时冒险者逃跑",
     "f_apply": "在场时施加状态",
