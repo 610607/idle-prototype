@@ -159,7 +159,7 @@ add("flame", TORCH, grid(0, 0, 16, 20, 4, dx=0, dy=20), "#ffb040")
 # 图标（tf-icons 32px，柔和色）
 ICONS = {"here": 6, "bag": 41, "rune": 420, "region": 21, "set": 22, "gold": 10, "dust": 914, "glyph": 849,
          "skill.blood_rain": 227, "skill.nightmare": 134, "skill.gold_rain": 11, "skill.feast": 323, "skill.echo": 13,
-         "lock": 37, "up": 98, "boss": 409}
+         "lock": 37, "up": 98, "boss": 409, "team": 18, "gear": 40}
 # 反应：飘字改成头顶闪一下小图标
 ICONS.update({"react.fumble": 219, "react.scare": 195, "react.dread_gold": 133, "react.terror_break": 134,
               "react.ignite": 146, "react.plague_blast": 210, "react.spread_fire": 147, "react.despair": 213})

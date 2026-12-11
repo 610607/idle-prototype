@@ -356,7 +356,7 @@
     "carved": "刻上：",
     "ilvl": "等级 {n}",
     "mob_merge_n": "合成 {n}/3",
-    "tab_dungeon": "地下城",
+    "tab_dungeon": "层主",
     "tab_forge": "合成",
     "tab_set": "设置",
     "ls_ok": "守",
@@ -508,7 +508,17 @@
     "heat_low_tip": "冒险者进门就倒，提高难度收入更多",
     "armor_tag": "{name}，物理伤害 -{p}%",
     "cube_odds": "等级 {lv}：{odds}",
-    "mob_plain": "只会普通攻击。{r}起：{d}"
+    "mob_plain": "只会普通攻击。{r}起：{d}",
+    "tab_team": "编队",
+    "team_how": "怎么获得",
+    "team_where": "{r}的宝箱",
+    "team_where_boss": "{r}的宝箱、勇者小队",
+    "team_rec_tip": "战绩按种类算：同种的部下谁上场都算，合成也不丢。",
+    "team_next": "下一转",
+    "team_ab": "能力",
+    "team_base": "技能",
+    "team_tree": "技能树",
+    "aw_n": "觉醒 {n}"
   },
   "btal_branch": {
     "act": "技能",

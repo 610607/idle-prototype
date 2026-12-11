@@ -485,7 +485,7 @@
     // 形态：战绩到数就永久解锁，随时切换（不取舍）
     const formOpen = (m, f) => { if (!f.need) return true; const fs = MOBS[ownMob(m).id].forms || [], i = fs.indexOf(f); return (i <= 0 || formOpen(m, fs[i - 1])) && recOf(m, f.need) >= f.need.n; };
     function setForm(uid, id) {
-      const m = findMob(uid); if (!m) return { ok: false };
+      const m = findMob(uid) || (typeof uid === "string" && MOBS[uid] ? { id: uid } : null); if (!m) return { ok: false };
       S.mform ??= {};
       if (!id) { S.mform[m.id] = null; return { ok: true }; }
       const f = (MOBS[m.id].forms || []).find(x => x.id === id);

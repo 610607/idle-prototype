@@ -842,7 +842,7 @@
   {
    "id": "village",
    "scale": 1,
-   "bounty": 5,
+   "bounty": 12,
    "party": [
     1,
     2
@@ -908,7 +908,7 @@
   {
    "id": "border",
    "scale": 6,
-   "bounty": 30,
+   "bounty": 55,
    "party": [
     1,
     3
