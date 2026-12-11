@@ -24,92 +24,77 @@ button.green { background:#1a3b26; border-color:var(--green); color:#c8f7d4; fon
 button.raid { background:#7d261b; border-color:#ff8668; color:#fff; font-weight:800; }
 button.sm { padding:3px 7px; font-size:11.5px; }
 
-/* 纵向双区架构：上方 TBH 极简战斗条（可上下切层） + 下方全宽功能页面 */
+/* 布局：上顶栏；左边塔剖面（每层一条矮条）+ 本层格子，右边待办 + 页签。手机改成一列，页签在底部 */
 #app { height:100%; display:flex; flex-direction:column; overflow:hidden; }
 
-/* 极简模式（Taskbar Hero 伴随条）：隐藏下方页面，只留顶部极简战斗条 */
-body.bar-only { background:#09070c; }
-body.bar-only #app { justify-content:flex-start; }
-body.bar-only #pages-wrap { display:none; }
-body.bar-only #strip-shell { border-bottom:2px solid var(--gold); box-shadow:0 8px 32px #000c; }
-
-/* 1. 顶部极简任务栏 HUD */
-#hud { flex:none; display:flex; align-items:center; gap:7px; padding:5px 10px; background:var(--deep); border-bottom:1px solid #2b2332; min-height:40px; z-index:10; }
-.pill { display:inline-flex; align-items:center; gap:5px; min-height:28px; padding:0 8px; background:#1b1621; border:1px solid #352b3e; border-radius:4px; font-size:12px; white-space:nowrap; }
-.pill.res { background:#231b15; border-color:#745932; padding:0 9px; }
-.pill.res::before { content:""; width:15px; height:15px; background:var(--skin-magic) center / contain no-repeat; flex:none; image-rendering:pixelated; }
-#magic-num { font-size:15px; font-weight:900; color:#ffe299; font-variant-numeric:tabular-nums; }
-#mps-num { font-size:11px; color:#c8b698; font-variant-numeric:tabular-nums; }
+#hud { flex:none; display:flex; align-items:center; gap:7px; padding:5px 10px; background:var(--deep); border-bottom:1px solid #2b2332; min-height:44px; z-index:10; }
+.pill { display:inline-flex; align-items:center; gap:5px; min-height:32px; padding:0 9px; background:#1b1621; border:1px solid #352b3e; font-size:12.5px; white-space:nowrap; }
+.pill.res { background:#231b15; border-color:#745932; padding:0 10px; }
+.pill.res::before { content:""; width:16px; height:16px; background:var(--skin-magic) center / contain no-repeat; flex:none; image-rendering:pixelated; }
+#magic-num { font-size:16px; font-weight:900; color:#ffe299; font-variant-numeric:tabular-nums; }
+#mps-num { font-size:12px; color:#c8b698; font-variant-numeric:tabular-nums; }
 #dust-pill { color:#cde0ff; font-weight:700; font-variant-numeric:tabular-nums; }
-.chip2 { min-height:28px; padding:0 9px; display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:800; white-space:nowrap; background:#1d1723; border:1px solid #392e42; border-radius:4px; }
+.chip2 { min-height:32px; padding:0 10px; display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:800; white-space:nowrap; background:#1d1723; border:1px solid #392e42; }
 #heat-chip { color:#ffb48e; }
-#heat-chip i { font-style:normal; font-size:10px; padding:1px 4px; border-radius:3px; background:#322845; color:#d8ccff; font-weight:700; }
-#eff-strip { display:inline-flex; align-items:center; gap:9px; padding:0 9px; min-height:28px; background:#151119; border:1px solid #2b2332; border-radius:4px; font-size:11px; color:var(--dim); font-variant-numeric:tabular-nums; white-space:nowrap; }
-#eff-strip b { color:#f0e4d2; font-weight:800; }
-#eff-strip .ok { color:var(--green); } #eff-strip .warn { color:#ff9a86; }
-#hud .spacer { flex:1; min-width:4px; }
+#heat-chip i { font-style:normal; font-size:11px; padding:1px 4px; background:#322845; color:#d8ccff; font-weight:700; }
 #pack-chip { color:#ffe299; font-variant-numeric:tabular-nums; }
-#pack-chip.ready { background:#4c3413; border-color:var(--gold); color:#fff4d0; box-shadow:0 0 10px #ebb94655; }
+#pack-chip.ready { background:#4c3413; border-color:var(--gold); color:#fff4d0; }
+#ms-chip { color:#e8dcc8; font-weight:700; max-width:40vw; overflow:hidden; }
+#ms-chip i { width:7px; height:7px; background:var(--gold); flex:none; }
+#ms-chip span { overflow:hidden; text-overflow:ellipsis; }
+#hud .spacer { flex:1; min-width:4px; }
 .seg { display:inline-flex; }
-.seg button { min-height:28px; padding:0 7px; font-size:11.5px; border-radius:0; border-right:0; }
-.seg button:first-child { border-radius:4px 0 0 4px; }
-.seg button:last-child { border-radius:0 4px 4px 0; border-right:1px solid var(--line); }
+.seg button { min-height:32px; padding:0 9px; font-size:12px; border-right:0; }
+.seg button:last-child { border-right:1px solid var(--line); }
 .seg button.on { background:#9b3228; border-color:#e86a58; color:#fff; font-weight:800; }
 #pause.on { background:#9b3228; color:#fff; border-color:#e86a58; }
-#bar-btn { color:#cfe6ff; }
-body.bar-only #bar-btn { background:#2a3a52; border-color:#72a8e8; color:#fff; }
 
-/* 2. TBH 极简战斗界面条（单层高亮 + 滚轮/手势上下切层） */
-#strip-shell { flex:none; display:flex; flex-direction:column; background:var(--strip); border-bottom:2px solid var(--line); position:relative; z-index:6; }
-#battle-row { position:relative; height:144px; display:flex; overflow:hidden; background:linear-gradient(180deg, #17121e 0%, #1d1724 72%, #2b2329 72%, #1d171c 100%); }
-#floor-nav { flex:none; width:54px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; padding:6px 4px; background:#0f0c13e6; border-right:1px solid #2e2636; z-index:4; }
-.fn-btn { width:44px; height:28px; padding:0; display:flex; align-items:center; justify-content:center; gap:3px; font-size:11px; font-weight:900; border-radius:4px; background:#1c1722; border:1px solid #382e42; color:var(--dim); position:relative; }
-.fn-btn.on { background:#473215; border-color:var(--gold); color:#fff2cc; }
-.fn-btn .pip { width:5px; height:5px; border-radius:50%; background:transparent; flex:none; }
-.fn-btn .pip.vis { background:#6bc6e8; }
-.fn-btn .pip.bad { background:#ff7566; box-shadow:0 0 5px #ff7566; }
-#floor-hint { font-size:9.5px; color:#776a7e; margin-top:2px; letter-spacing:-.5px; }
-
-#canvas-box { flex:1; position:relative; overflow:hidden; min-width:0; touch-action:none; cursor:ns-resize; }
-#cv { display:block; width:100%; height:100%; }
-#strip-badge { position:absolute; left:10px; top:6px; display:inline-flex; align-items:center; gap:7px; padding:2px 8px; border-radius:4px; background:#0d0a11cc; border:1px solid #352c3e; font-size:11.5px; pointer-events:none; z-index:3; }
-#strip-badge b { color:#ffe5a3; font-weight:900; }
-#strip-badge .ok { color:#7de89a; font-weight:800; }
-#strip-badge .half { color:#ffd07a; font-weight:800; }
-#strip-badge .bad { color:#ff8a7a; font-weight:800; }
-#strip-badge .vis { color:#bcd8ff; font-weight:700; }
-#toast { position:absolute; right:10px; top:6px; z-index:8; padding:3px 10px; background:#140f19f2; border:1.5px solid var(--gold); border-radius:4px; color:#fff2cc; font-size:11.5px; font-weight:700; pointer-events:none; opacity:0; transition:opacity .18s; max-width:min(320px, calc(100% - 140px)); }
+#main { flex:1 1 auto; min-height:0; display:grid; grid-template-columns:minmax(0, 1.12fr) minmax(360px, 1fr); }
+#left { min-height:0; display:flex; flex-direction:column; border-right:1px solid var(--line); position:relative; }
+#tower { flex:none; position:relative; overflow-y:auto; overflow-x:hidden; background:#0b090e; overscroll-behavior:contain; touch-action:pan-y; border-bottom:2px solid var(--line); }
+#cv { position:sticky; top:0; display:block; width:100%; height:100%; cursor:pointer; }
+#tower-sizer { width:1px; }
+#here { flex:1 1 auto; min-height:0; overflow-y:auto; padding:10px 12px; background:var(--panel); }
+#toast { position:absolute; right:10px; top:6px; z-index:8; padding:4px 10px; background:#140f19f2; border:1.5px solid var(--gold); color:#fff2cc; font-size:12.5px; font-weight:700; pointer-events:none; opacity:0; transition:opacity .18s; max-width:min(340px, calc(100% - 20px)); }
 #toast.on { opacity:1; }
-#hint { position:absolute; left:50%; top:6px; transform:translateX(-50%); z-index:9; padding:3px 10px; background:#1a141ef5; border:1.5px solid var(--gold); border-radius:4px; color:#ffefc4; font-size:11.5px; font-weight:700; display:none; align-items:center; gap:6px; }
+#hint { position:absolute; left:50%; top:6px; transform:translateX(-50%); z-index:9; padding:4px 10px; background:#1a141ef5; border:1.5px solid var(--gold); color:#ffefc4; font-size:12.5px; font-weight:700; display:none; align-items:center; gap:6px; }
 #hint.on { display:flex; }
 
-/* 战斗条底栏：城主微技能 + 自动开关 + 收获滚动 + 快捷待办 */
-#microbar { flex:none; display:flex; align-items:center; gap:8px; padding:4px 10px; background:#100d14; border-top:1px solid #2b2332; min-height:36px; overflow-x:auto; }
-#skillbar { display:flex; align-items:center; gap:4px; flex:none; }
-.sk { height:26px; padding:0 7px; position:relative; display:inline-flex; align-items:center; gap:4px; background:#201a30; border:1.5px solid #6c5aa6; border-radius:4px; font-size:11px; font-weight:800; color:#efe6ff; overflow:hidden; white-space:nowrap; }
+#rail { min-height:0; display:flex; flex-direction:column; background:var(--panel); }
+#todo { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:8px 10px; background:#100d14; border-bottom:1px solid #2b2332; }
+#quick-acts { display:contents; }
+#quick-acts button { min-height:44px; padding:0 14px; font-size:13.5px; font-weight:800; white-space:nowrap; }
+#quick-acts .idle { font-size:12.5px; color:var(--dim); padding:0 4px; }
+#skillbar { display:flex; align-items:center; gap:5px; margin-left:auto; }
+.sk { height:44px; min-width:44px; padding:0 9px; position:relative; display:inline-flex; align-items:center; gap:5px; background:#201a30; border:1.5px solid #6c5aa6; font-size:12px; font-weight:800; color:#efe6ff; overflow:hidden; white-space:nowrap; }
 .sk.empty { background:#16121f; border-style:dashed; color:#8b7fb3; font-weight:600; }
 .sk.locked { background:#131017; border-color:#352e42; color:#645c76; font-weight:600; }
 .sk .cdm { position:absolute; left:0; top:0; bottom:0; background:#0007; pointer-events:none; }
 .sk span, .sk .art-icon { position:relative; z-index:1; }
-.tog { height:24px; padding:0 8px; font-size:11px; border-radius:12px; background:#1b1620; border:1px solid #44384a; color:var(--dim); font-weight:700; white-space:nowrap; flex:none; }
+.tog { min-height:32px; padding:0 10px; font-size:12px; background:#1b1620; border:1px solid #44384a; color:var(--dim); font-weight:700; white-space:nowrap; }
 .tog.on { background:#1a3a26; border-color:var(--green); color:#b9f5ca; }
-#feed-line { flex:1; min-width:120px; font-size:11.5px; color:#c8bbb0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-#quick-acts { display:flex; align-items:center; gap:5px; flex:none; }
-#quick-acts button { height:26px; padding:0 9px; font-size:11.5px; font-weight:800; white-space:nowrap; }
 
-/* 3. 下方全宽独立页面区 */
-#pages-wrap { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; background:var(--panel); }
-#page-nav { flex:none; display:flex; align-items:center; gap:4px; padding:0 12px; background:#120f17; border-bottom:1px solid var(--line); }
-#page-nav .tab { position:relative; min-height:38px; padding:0 16px; border:0; border-radius:0; border-bottom:2.5px solid transparent; background:transparent; color:var(--dim); font-size:13px; font-weight:800; display:inline-flex; align-items:center; gap:6px; }
+#page-nav { flex:none; display:flex; align-items:stretch; gap:0; padding:0 8px; background:#120f17; border-bottom:1px solid var(--line); }
+#page-nav .tab { position:relative; min-height:44px; padding:0 18px; border:0; border-bottom:2.5px solid transparent; background:transparent; color:var(--dim); font-size:14px; font-weight:800; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
 #page-nav .tab:hover { color:#f0e4d2; }
 #page-nav .tab.on { color:#ffe299; border-bottom-color:var(--gold); background:#18141d; }
-.tab .bd { min-width:17px; padding:0 5px; font-size:10px; line-height:16px; background:#5f4619; color:#ffe299; border-radius:9px; text-align:center; }
+#page-nav .tab[data-w="here"] { display:none; }
+.tab .bd { min-width:18px; padding:0 5px; font-size:11px; line-height:17px; background:#5f4619; color:#ffe299; text-align:center; }
 .tab .bd.g { background:#1c4c2a; color:#b8f7c8; }
-#ms-inline { margin-left:auto; font-size:11.5px; color:#cbbba6; display:inline-flex; align-items:center; gap:6px; cursor:pointer; padding:4px 8px; border-radius:4px; }
-#ms-inline:hover { background:#1e1925; }
-#ms-inline i { width:7px; height:7px; border-radius:50%; background:var(--gold); display:inline-block; }
-
 #page-body { flex:1 1 auto; min-height:0; overflow-y:auto; padding:12px 14px; }
+
+/* 本层：这一层的格子 + 候选 */
+.here-h { display:flex; align-items:baseline; gap:10px; margin-bottom:8px; }
+.here-h b { font-size:15px; color:#ffe5a3; }
+.here-h .ok { color:#7de89a; font-weight:800; font-size:13px; } .here-h .half { color:#ffd07a; font-weight:800; font-size:13px; } .here-h .bad { color:#ff8a7a; font-weight:800; font-size:13px; }
+.here-h .dim { margin-left:auto; font-size:12px; color:var(--dim); }
+.cand-box { margin-top:10px; padding-top:10px; border-top:1px solid var(--line); }
+.cand-tip { font-size:12.5px; color:var(--dim); padding:6px 0; }
+
+/* 手机底部半屏：换装候选 */
+#slotsheet { position:fixed; left:0; right:0; bottom:0; z-index:50; max-height:62vh; overflow-y:auto; background:#1b1620; border-top:2px solid var(--gold); box-shadow:0 -10px 30px #000c; padding:8px 12px 14px; transform:translateY(105%); transition:transform .2s ease-out; }
+#slotsheet.on { transform:none; }
+#slotsheet .grab { width:44px; height:4px; background:#4a3d52; margin:0 auto 8px; }
 
 /* 页面 A：符文树（四分支横向并排可视化树） */
 .rune-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; padding:8px 12px; background:#130f18; border:1px solid #352b3d; border-radius:6px; font-size:12px; flex-wrap:wrap; }
@@ -280,85 +265,84 @@ body.bar-only #bar-btn { background:#2a3a52; border-color:#72a8e8; color:#fff; }
 #fxc { position:fixed; inset:0; z-index:42; pointer-events:none; }
 #fxc.off { display:none; }
 
-/* 响应式：平板 / 手机竖屏（同构，无抽屉累赘） */
+/* 平板 */
 @media (max-width: 980px) {
   .rune-cols { grid-template-columns:repeat(2, minmax(0, 1fr)); }
   .split-2, .bag-split, .reg-split { grid-template-columns:minmax(0, 1fr); }
 }
-@media (max-width: 600px) {
+/* 手机：一列。塔 → 待办 → 页面 → 底部页签 */
+@media (max-width: 760px) {
   #hud { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:4px 5px; padding:5px 7px; }
-  #hud .spacer, #dust-pill, #pause, #bar-btn { display:none; }
-  #magic-pill { grid-column:1; grid-row:1; min-width:0; padding:0 6px; gap:4px; overflow:hidden; }
-  #magic-num { font-size:14px; }
-  #mps-num { font-size:10px; overflow:hidden; text-overflow:ellipsis; }
-  #heat-chip { grid-column:2; grid-row:1; padding:0 7px; font-size:11px; }
-  #pack-chip { grid-column:3; grid-row:1; padding:0 8px; font-size:11px; }
-  #eff-strip { grid-column:1 / 3; grid-row:2; min-height:26px; padding:0 7px; font-size:10.5px; gap:6px; overflow:hidden; }
+  #hud .spacer, #dust-pill, #pause { display:none; }
+  #magic-pill { grid-column:1; grid-row:1; min-width:0; padding:0 7px; gap:4px; overflow:hidden; }
+  #magic-num { font-size:15px; }
+  #mps-num { font-size:11px; overflow:hidden; text-overflow:ellipsis; }
+  #heat-chip { grid-column:2; grid-row:1; padding:0 8px; font-size:12px; }
+  #pack-chip { grid-column:3; grid-row:1; padding:0 9px; font-size:12px; }
+  #ms-chip { grid-column:1 / 3; grid-row:2; max-width:none; font-size:12px; }
   #spd { grid-column:3; grid-row:2; }
-  #spd button { min-height:26px; padding:0 6px; font-size:11px; }
-  #battle-row { height:136px; }
-  #floor-nav { width:44px; padding:4px 3px; }
-  .fn-btn { width:36px; height:26px; font-size:10.5px; }
-  #microbar { padding:4px 7px; gap:5px; min-height:34px; scrollbar-width:none; }
-  #microbar::-webkit-scrollbar { display:none; }
-  #feed-line { display:none; }
-  .tog { padding:0 6px; font-size:10.5px; }
-  #page-nav { padding:0 4px; gap:0; }
-  #page-nav .tab { flex:1; justify-content:center; padding:0 4px; font-size:12.5px; }
-  #ms-inline { display:none; }
-  #page-body { padding:10px; }
+  #spd button { padding:0 7px; }
+  #main { display:flex; flex-direction:column; }
+  #left, #rail { display:contents; }
+  #tower { order:1; }
+  #todo { order:2; padding:6px 8px; gap:5px; }
+  #quick-acts button { min-height:44px; padding:0 10px; font-size:13px; flex:1 1 auto; }
+  #skillbar { margin-left:0; }
+  .sk { padding:0 7px; }
+  #here { order:3; display:none; padding:10px; }
+  #page-body { order:3; padding:10px; }
+  body.tab-here #here { display:block; }
+  body.tab-here #page-body { display:none; }
+  #page-nav { order:4; padding:0; border-top:1px solid var(--line); border-bottom:0; }
+  #page-nav .tab { flex:1; padding:0 4px; font-size:14px; border-bottom:0; border-top:2.5px solid transparent; }
+  #page-nav .tab.on { border-top-color:var(--gold); }
+  #page-nav .tab[data-w="here"] { display:inline-flex; }
+  #toast, #hint { position:fixed; top:84px; }
   .rune-cols { grid-template-columns:minmax(0, 1fr); }
-  .slot { width:68px; min-height:58px; }
+  .slot { width:70px; min-height:60px; }
   .fc { width:104px; min-height:134px; padding:6px; }
 }
+/* 硬边：照 docs/art-style.md，不用圆角和发光 */
+* { border-radius:0 !important; }
+.rnode.can, .fc.r2, .fc.r3, #pack-chip.ready { box-shadow:none !important; }
 </style>
 </head>
 <body>
 <div id="app">
   <div id="hud">
     <span class="pill res" id="magic-pill"><span id="magic-num">0</span><span id="mps-num"></span></span>
-    <span class="pill" id="dust-pill"></span>
     <button class="chip2" id="heat-chip"></button>
-    <div id="eff-strip"></div>
-    <span class="spacer"></span>
     <button class="chip2" id="pack-chip"></button>
+    <button class="chip2" id="ms-chip"><i></i><span id="ms-txt"></span></button>
+    <span class="spacer"></span>
+    <span class="pill" id="dust-pill"></span>
     <div class="seg" id="spd"><button data-s="1" class="on">×1</button><button data-s="3">×3</button><button data-s="10">×10</button></div>
     <button class="pill" id="pause"></button>
-    <button class="pill" id="bar-btn"></button>
   </div>
 
-  <div id="strip-shell">
-    <div id="battle-row">
-      <div id="floor-nav"></div>
-      <div id="canvas-box">
-        <canvas id="cv"></canvas>
-        <div id="strip-badge"></div>
-        <div id="hint"></div>
-        <div id="toast"></div>
+  <div id="main">
+    <div id="left">
+      <div id="tower"><canvas id="cv"></canvas><div id="tower-sizer"></div></div>
+      <div id="here"></div>
+      <div id="toast"></div>
+      <div id="hint"></div>
+    </div>
+    <div id="rail">
+      <div id="todo"><div id="quick-acts"></div><div id="skillbar"></div></div>
+      <div id="page-nav">
+        <button class="tab" data-w="here"></button>
+        <button class="tab on" data-w="rune"></button>
+        <button class="tab" data-w="bag"></button>
+        <button class="tab" data-w="region"></button>
       </div>
+      <div id="page-body"></div>
     </div>
-    <div id="microbar">
-      <div id="skillbar"></div>
-      <div id="auto-togs" style="display:flex;gap:4px;flex:none"></div>
-      <div id="feed-line"></div>
-      <div id="quick-acts"></div>
-    </div>
-  </div>
-
-  <div id="pages-wrap">
-    <div id="page-nav">
-      <button class="tab on" data-w="rune"></button>
-      <button class="tab" data-w="floor"></button>
-      <button class="tab" data-w="bag"></button>
-      <button class="tab" data-w="region"></button>
-      <div id="ms-inline"><i></i><span id="ms-txt"></span></div>
-    </div>
-    <div id="page-body"></div>
   </div>
 </div>
 
 <canvas id="fxc" class="off"></canvas>
 <div id="sheet"></div>
+<div id="slotsheet"></div>
 <div id="offer"></div>
 <div class="modal" id="modal"><div class="mbox" id="mbox"></div></div>
 
@@ -394,22 +378,28 @@ __ENGINE__
     return `background-image:url(${SPRITES.items});background-size:${ITEM_GRID.cols * ITEM_GRID.cell * sc}px ${ITEM_GRID.rows * ITEM_GRID.cell * sc}px;background-position:${-col * px}px ${-row * px}px;`;
   }
   const icon = (key, cls) => `<div class="art-icon ${cls || ""}" style="${artStyle(key, cls === "xs" ? 16 : cls === "sm" ? 20 : 32)}"></div>`;
+  // 像素图只按整数倍画：道具、小怪、首领用 48（2 倍），冒险者 30×40 原大
   function drawArt(c, key, x, y, size, alpha) {
     const img = IMGS.items, idx = ITEM_ART[key];
     if (!img || !img.complete || idx === undefined) return;
     const col = idx % ITEM_GRID.cols, row = Math.floor(idx / ITEM_GRID.cols), cl = ITEM_GRID.cell;
+    const s = size >= cl ? cl : cl / 2;
     c.imageSmoothingEnabled = false;
     if (alpha != null) c.globalAlpha = alpha;
-    c.drawImage(img, col * cl, row * cl, cl, cl, x - size / 2, y - size, size, size);
+    c.drawImage(img, col * cl, row * cl, cl, cl, Math.round(x - s / 2), Math.round(y - s), s, s);
     c.globalAlpha = 1;
   }
-  function drawGuy(c, kind, x, y, size, phase) {
+  function drawGuy(c, kind, x, y, phase, flip, alpha) {
     const img = IMGS.atlas;
     if (!img || !img.complete) return;
     const job = Math.max(0, ATLAS.jobs.indexOf(kind)), frame = Math.floor(phase * 4) % 4;
-    const idx = job * 4 + frame, col = idx % ATLAS.per_row, row = Math.floor(idx / ATLAS.per_row);
+    const idx = job * 4 + frame, col = idx % ATLAS.per_row, row = Math.floor(idx / ATLAS.per_row), w = ATLAS.w, h = ATLAS.h;
     c.imageSmoothingEnabled = false;
-    c.drawImage(img, col * ATLAS.w, row * ATLAS.h, ATLAS.w, ATLAS.h, x - size / 2, y - size, size, size);
+    c.save();
+    if (alpha != null) c.globalAlpha = alpha;
+    if (flip) { c.translate(Math.round(x), 0); c.scale(-1, 1); c.drawImage(img, col * w, row * h, w, h, -Math.round(w / 2), Math.round(y - h), w, h); }
+    else c.drawImage(img, col * w, row * h, w, h, Math.round(x - w / 2), Math.round(y - h), w, h);
+    c.restore();
   }
 
   // ---------- 开局与存档 ----------
@@ -419,7 +409,7 @@ __ENGINE__
   window.__T = G;
   const S = () => G.state;
   const UI_KEY = SAVE_KEY + "-ui-strip";
-  function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ tab, bagKind, activeFi, barOnly })); } catch (e) {} }
+  function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ tab, bagKind, activeFi })); } catch (e) {} }
   function save() { try { localStorage.setItem(SAVE_KEY, G.exportSave()); } catch (e) {} }
   window.__export = () => G.exportSave();
   window.__import = raw => { if (G.loadSave(raw)) { save(); dirty = true; return true; } return false; };
@@ -433,31 +423,21 @@ __ENGINE__
   addEventListener("pointerup", () => { setTimeout(() => { ptrDown = false; }, 0); }, true);
   addEventListener("pointercancel", () => { ptrDown = false; }, true);
 
-  let speed = 1, paused = false, barOnly = false, tab = "rune", bagKind = "item", filter = "all";
-  let activeFi = 0, stripPos = 0, stripVel = 0, stripTarget = null, stripT = 0, stripDragging = false;
+  let speed = 1, paused = false, tab = "here", bagKind = "item", filter = "all";
+  let activeFi = 0;
   let slotSel = null, sel = null, sheetCtx = null, dirty = true, toastTimer = null;
   const fresh = new Set(), glowUids = new Set();
+  const PHONE = () => innerWidth <= 760;
 
-  function setFloor(fi, instant) {
+  function setFloor(fi) {
     const max = Math.max(0, S().floors.length - 1);
-    fi = Math.max(0, Math.min(max, fi));
-    activeFi = fi;
-    if (RM || instant) { stripPos = fi; stripTarget = null; stripVel = 0; }
-    else { stripTarget = fi; stripT = 0; }
+    activeFi = Math.max(0, Math.min(max, fi));
+    const tw = $("tower"), top = activeFi * FH;
+    if (tw.scrollTop > top || tw.scrollTop + tw.clientHeight < top + FH) tw.scrollTop = top;
     dirty = true;
     saveUi();
   }
   window.__setFloor = setFloor;
-  function stepStripSpring(now) {
-    if (stripTarget === null || stripDragging) return;
-    const dt = stripT ? Math.min(32, now - stripT) : 16; stripT = now;
-    const k = 3.4e-4, c = 2 * 0.78 * Math.sqrt(k);
-    stripVel += (k * (stripTarget - stripPos) - c * stripVel) * dt;
-    stripPos += stripVel * dt;
-    if (Math.abs(stripTarget - stripPos) < 0.004 && Math.abs(stripVel) < 3e-4) {
-      stripPos = stripTarget; stripTarget = null; stripVel = 0;
-    }
-  }
 
   // ---------- 文本工具 ----------
   const regionName = id => t("region." + id);
@@ -539,259 +519,307 @@ __ENGINE__
     return ["ok", t("blocked")];
   }
 
-  // ---------- TBH 极简单层战斗条渲染（带上下滑动切层过渡） ----------
+  // ---------- 塔剖面：每层一条矮条，几层叠着放（45° 地面，前后三条道） ----------
   const cv = $("cv"), ctx = cv.getContext("2d");
   const fxc = $("fxc"), fctx = fxc.getContext("2d");
-  let hitList = [];
-  const vpos = {}, mpos = {}, ipos = {};
-  const pops = [], beams = [], bursts = [], crystals = [], chests = [], flashes = [], lunges = {}, banners = [], popGate = {};
-  const FLOOR_THEME = [
-    { wall: "#18131f", deck: "#332926", edge: "#5c4a3e", glow: "#ffaa44" },
-    { wall: "#161224", deck: "#2c243a", edge: "#584870", glow: "#b084ff" },
-    { wall: "#211319", deck: "#392323", edge: "#72403c", glow: "#ff6b52" }
-  ];
+  let hitList = [], FH = 124, CW = 600;
+  const vpos = {}, ipos = {};
+  const pops = [], beams = [], bursts = [], crystals = [], chests = [], flashes = [], lunges = {}, hurts = {}, banners = [], popGate = {}, ghosts = [], chains = {};
+  const mobDeadAt = {}, riseAt = {};
   const RAR_COL = ["#8f857b", "#5ca8eb", "#c47ef0", "#f4a626"];
   const TIER_COL = ["#b0885a", "#d69454", "#9ec4f0", "#ffd559"];
+  // 每个地区一套墙和地面
+  const REGION_SET = {
+    village: { floor: "floor-cobble", wall: ["#3d3438", "#342c30", "#463c40", "#2f282b"], mortar: "#1d181a", cap: "#544850" },
+    border: { floor: "floor-plank", wall: ["#3e3128", "#352a22", "#48392d", "#30261f"], mortar: "#1b1410", cap: "#5c4836" },
+    trade: { floor: "floor-flag", wall: ["#4a3f33", "#40362b", "#54483a", "#3a3027"], mortar: "#1e1913", cap: "#6a5a44" },
+    outpost: { floor: "floor-flag-2", wall: ["#373a40", "#2f3238", "#41454b", "#2a2d32"], mortar: "#16181b", cap: "#565b63" },
+    citadel: { floor: "floor-carpet", wall: ["#4a4038", "#40372f", "#564b41", "#3a312a"], mortar: "#1d1814", cap: "#8a7448" }
+  };
+  const regionSet = () => REGION_SET[S().region] || REGION_SET.village;
+  // 道道：后排道具、中排小怪、前排冒险者（占地面深度的比例）
+  const LANE = { back: 0.37, mid: 0.68, front: 0.96 };
+  const ITEM_X = [0.085, 0.185, 0.285, 0.385];
+  const MOB_X = [0.53, 0.625, 0.72, 0.815];
+  const BOSS_X = 0.915;
+  const FIGHT_X = [0.465, 0.405, 0.345, 0.285, 0.225];
+  const MAX_VIS = 5;
+
+  const tileCache = {}, wallCache = {};
+  function floorPattern(set) {
+    if (tileCache[set.floor] !== undefined) return tileCache[set.floor];
+    const img = IMGS[set.floor];
+    if (!img || !img.complete || !img.naturalWidth) return null;
+    const off = document.createElement("canvas"); off.width = 64; off.height = 32;
+    const o = off.getContext("2d"); o.imageSmoothingEnabled = false;
+    // 素材 74×84，顶面菱形在 (5,39)-(69,71)
+    for (const [dx, dy] of [[0, 0], [-32, -16], [32, -16], [-32, 16], [32, 16]]) o.drawImage(img, 5, 39, 64, 32, dx, dy, 64, 32);
+    return (tileCache[set.floor] = ctx.createPattern(off, "repeat"));
+  }
+  function wallStrip(set, w, h) {
+    const key = set.floor + w + "x" + h;
+    if (wallCache[key]) return wallCache[key];
+    const off = document.createElement("canvas"); off.width = w; off.height = h;
+    const o = off.getContext("2d");
+    o.fillStyle = set.mortar; o.fillRect(0, 0, w, h);
+    const bh = 8, bw = 18;
+    for (let r = 0, y = h - bh; y > -bh; r++, y -= bh) {
+      for (let x = (r % 2) * -9; x < w; x += bw) {
+        const hsh = Math.abs(Math.sin(x * 12.9898 + r * 78.233) * 43758.5453) % 1;
+        o.fillStyle = set.wall[Math.floor(hsh * set.wall.length)];
+        o.fillRect(x + 1, y + 1, bw - 1, bh - 1);
+      }
+    }
+    o.fillStyle = set.cap; o.fillRect(0, 0, w, 2);
+    return (wallCache[key] = off);
+  }
 
   function drawBar(x, y, w, h, ratio, col) {
     ctx.fillStyle = "#09070c"; ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
     ctx.fillStyle = col; ctx.fillRect(x, y, Math.max(0, Math.min(1, ratio)) * w, h);
   }
-  function drawFloorSlide(fi, yOff, w, h, now, isFront) {
+  const hurtK = (key, now) => { const t0 = hurts[key]; return t0 ? Math.max(0, 1 - (now - t0) / 180) : 0; };
+  function withFlash(k, fn) {
+    if (k > 0.45 && !RM) { ctx.save(); ctx.filter = "brightness(2.6)"; fn(); ctx.restore(); } else fn();
+  }
+
+  function drawFloor(fi, W, now) {
     const st = S(), fl = st.floors[fi];
     if (!fl) return;
+    const set = regionSet(), y0 = fi * FH, WH = Math.round(FH * 0.28), EDGE = 5, fd = FH - WH - EDGE;
     const last = fi === st.floors.length - 1, clear = G.floorClear(fl);
-    const th = FLOOR_THEME[fi % FLOOR_THEME.length];
-    const compact = w < 520;
-    const deckY = Math.round(h * 0.77);
-    const ux = u => w * u;
     const want = sel && (sel.kind === "item" || sel.kind === "mob" || sel.kind === "boss") ? sel.kind : null;
     const pulse = 0.55 + 0.4 * Math.sin(now / 170);
+    const yBack = y0 + WH + Math.round(fd * LANE.back), yMid = y0 + WH + Math.round(fd * LANE.mid), yFront = y0 + WH + Math.round(fd * LANE.front);
+    const X = u => Math.round(W * u);
+    hitList.push({ kind: "floor", fi, x: 0, y: y0, w: W, h: FH });
 
-    ctx.save();
-    ctx.translate(0, yOff);
+    // 后墙 + 45° 地面 + 前面的切口
+    ctx.drawImage(wallStrip(set, W, WH), 0, y0);
+    const pat = floorPattern(set);
+    ctx.save(); ctx.translate(0, y0 + WH); ctx.fillStyle = pat || "#2b2426"; ctx.fillRect(0, 0, W, fd); ctx.restore();
+    ctx.fillStyle = "#0000004d"; ctx.fillRect(0, y0 + WH, W, 4);
+    ctx.fillStyle = "#130e11"; ctx.fillRect(0, y0 + FH - EDGE, W, EDGE);
+    ctx.fillStyle = "#5a4a40"; ctx.fillRect(0, y0 + FH - EDGE, W, 1);
+    // 越深越暗
+    if (fi) { ctx.fillStyle = `rgba(8,5,12,${Math.min(0.34, fi * 0.12).toFixed(2)})`; ctx.fillRect(0, y0, W, FH - EDGE); }
 
-    // 极简暗墙 + 地平线石台 + 暖色火把点缀
-    ctx.fillStyle = th.wall; ctx.fillRect(0, 0, w, deckY);
-    for (const tu of [0.18, 0.5, 0.82]) {
-      const tx = ux(tu), ty = Math.round(h * 0.34);
-      const gr = ctx.createRadialGradient(tx, ty, 2, tx, ty, h * 0.55);
-      gr.addColorStop(0, th.glow + "26"); gr.addColorStop(1, "#0000");
-      ctx.fillStyle = gr; ctx.fillRect(tx - h * 0.6, 0, h * 1.2, deckY);
-      const tm = IMGS["mount-torch-n"];
-      if (tm && tm.complete) { ctx.imageSmoothingEnabled = false; ctx.drawImage(tm, tx - 7, ty - 12, 14, 20); }
+    // 火把（只有光会发亮）
+    const tm = IMGS["mount-torch-n"];
+    for (const tu of [0.3, 0.7]) {
+      const tx = X(tu), ty = y0 + Math.round(WH * 0.55);
+      const gr = ctx.createRadialGradient(tx, ty, 1, tx, ty, FH * 0.55);
+      gr.addColorStop(0, "#ffae4a30"); gr.addColorStop(1, "#ffae4a00");
+      ctx.fillStyle = gr; ctx.fillRect(tx - FH * 0.6, y0, FH * 1.2, FH - EDGE);
+      if (tm && tm.complete) { ctx.imageSmoothingEnabled = false; ctx.drawImage(tm, 45, 30, 7, 10, tx - 7, ty - 10, 14, 20); }
     }
-    ctx.fillStyle = th.deck; ctx.fillRect(0, deckY, w, h - deckY);
-    ctx.fillStyle = th.edge; ctx.fillRect(0, deckY, w, 2.5);
+    // 入口、出口（墙上的门洞）
+    const door = (u, danger) => {
+      const dx = X(u), dw = 18;
+      ctx.fillStyle = "#07050a"; ctx.fillRect(dx - dw / 2, y0 + 6, dw, WH - 6 + 6);
+      ctx.fillStyle = danger ? "#ff6b5a" : set.cap; ctx.fillRect(dx - dw / 2 - 2, y0 + 4, dw + 4, 2);
+    };
+    door(0.03, false); door(0.97, clear);
 
     const ff = flashes.find(f => f.fi === fi && now - f.t < 420);
-    if (ff) { ctx.fillStyle = `rgba(${ff.rgb},${(0.24 * (1 - (now - ff.t) / 420)).toFixed(2)})`; ctx.fillRect(0, 0, w, h); }
+    if (ff) { ctx.fillStyle = `rgba(${ff.rgb},${(0.22 * (1 - (now - ff.t) / 420)).toFixed(2)})`; ctx.fillRect(0, y0, W, FH - EDGE); }
 
-    // 左右极简楼梯
-    const drawStair = (u, lbl, danger) => {
-      const sx = ux(u), sy = deckY;
-      ctx.fillStyle = "#261f29"; ctx.fillRect(sx - 13, sy - 18, 26, 20);
-      ctx.strokeStyle = danger ? "#ff7a6b" : "#6c5b50"; ctx.lineWidth = 1.5; ctx.strokeRect(sx - 13, sy - 18, 26, 20);
-      for (let k = 0; k < 3; k++) { ctx.fillStyle = "#4d413b"; ctx.fillRect(sx - 9 + k * 2, sy - 14 + k * 5, 18 - k * 4, 2.5); }
-      ctx.font = "800 9.5px sans-serif"; ctx.fillStyle = danger ? "#ff9e90" : "#cfc0a4"; ctx.textAlign = "center";
-      ctx.fillText(lbl, sx, sy + 14); ctx.textAlign = "left";
-    };
-    drawStair(compact ? 0.06 : 0.045, fi === 0 ? t("lane_entry") : "▼B" + fl.depth, false);
-    drawStair(compact ? 0.94 : 0.955, last ? t("lane_exit") : "▼B" + (fl.depth + 1), clear);
-
-    // 道具触发带（左 → 右）
-    const nItems = fl.items.length, i0 = compact ? 0.165 : 0.13, i1 = compact ? 0.40 : 0.38, itemSz = compact ? 28 : 38;
+    // 后排：道具，固定①–④的位置，不加框
     fl.items.forEach((uid, si) => {
-      const u = nItems === 1 ? (i0 + i1) / 2 : i0 + (i1 - i0) * (si / (nItems - 1));
-      const sx = ux(u), sy = deckY + 1, it = uid && G.findItem(uid);
+      const sx = X(ITEM_X[si] ?? 0.3), sy = yBack, it = uid && G.findItem(uid);
       const selHere = slotSel && slotSel.kind === "item" && slotSel.fi === fi && slotSel.si === si;
-      const bw = compact ? 32 : 44, bh = compact ? 34 : 44;
-      if (isFront) {
-        ipos[fi + ":" + si] = [sx, sy - bh * 0.5];
-        hitList.push({ kind: "item", fi, si, x: sx - bw / 2, y: sy - bh, w: bw, h: bh + 16 });
-      }
-      ctx.fillStyle = it ? "#221c28" : "#16121b";
-      ctx.fillRect(sx - bw / 2, sy - 5, bw, 8);
-      ctx.strokeStyle = selHere ? "#ffe08a" : want === "item" ? `rgba(255,212,102,${pulse.toFixed(2)})` : it ? RAR_COL[it.rar] : "#62524a";
-      ctx.lineWidth = (selHere || want === "item") ? 2.5 : 1.5;
-      if (!it) ctx.setLineDash([3, 3]);
-      ctx.strokeRect(sx - bw / 2, sy - bh + 2, bw, bh);
-      ctx.setLineDash([]);
-      ctx.font = "800 9px sans-serif"; ctx.fillStyle = "#b8a688"; ctx.textAlign = "center";
-      ctx.fillText(CIRC[si] || (si + 1), sx, sy + 14);
+      ipos[fi + ":" + si] = [sx, sy - 22];
+      hitList.push({ kind: "item", fi, si, x: sx - 22, y: sy - 46, w: 44, h: 52 });
       if (it) {
         const lp = lunges["i" + uid], lk = lp ? Math.max(0, 1 - (now - lp) / 240) : 0;
-        drawArt(ctx, G.ITEMS[it.id].art, sx, sy - 3 - lk * 8, itemSz);
-      } else {
-        ctx.font = "900 15px sans-serif"; ctx.fillStyle = want === "item" ? "#ffe59c" : "#78695e";
-        ctx.fillText("+", sx, sy - bh * 0.35);
+        ctx.fillStyle = "#0000005a"; ctx.beginPath(); ctx.ellipse(sx, sy, 14, 4, 0, 0, Math.PI * 2); ctx.fill();
+        drawArt(ctx, G.ITEMS[it.id].art, sx, sy + 2 - Math.round(lk * 6), 48);
       }
-      ctx.textAlign = "left";
+      if (!it || selHere || want === "item") {
+        ctx.strokeStyle = selHere ? "#ffe08a" : want === "item" ? `rgba(255,212,102,${pulse.toFixed(2)})` : "#8c7a66";
+        ctx.lineWidth = selHere || want === "item" ? 2 : 1.2;
+        if (!it) ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.ellipse(sx, sy, 15, 5, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+        if (!it) { ctx.font = "900 14px sans-serif"; ctx.fillStyle = want === "item" ? "#ffe59c" : "#a8957c"; ctx.textAlign = "center"; ctx.fillText("+", sx, sy - 7); ctx.textAlign = "left"; }
+      }
     });
 
-    // 守军防线（交战区右侧，极简整齐排布）
-    const mobSz = compact ? 32 : 44;
-    const mobCoords = compact
-      ? [[0.60, 0], [0.71, 0], [0.64, -15], [0.75, -15]]
-      : [[0.63, 0], [0.71, 0], [0.67, -15], [0.75, -15]];
+    // 中排：小怪站成一道防线
     fl.mobs.forEach((uid, si) => {
-      const [mu, myOff] = mobCoords[si] || [0.67, 0];
-      const sx = ux(mu), sy = deckY + 1 + myOff, m = uid && G.findMob(uid);
+      const sx = X(MOB_X[si] ?? 0.65), sy = yMid + (si % 2 ? 5 : -3), m = uid && G.findMob(uid);
       const selHere = slotSel && slotSel.kind === "mob" && slotSel.fi === fi && slotSel.si === si;
-      if (isFront) hitList.push({ kind: "mob", fi, si, x: sx - 22, y: sy - mobSz - 10, w: 44, h: mobSz + 24 });
-      ctx.strokeStyle = selHere ? "#ffe08a" : want === "mob" ? `rgba(255,212,102,${pulse.toFixed(2)})` : m ? "#6e5c82" : "#534562";
-      ctx.lineWidth = (selHere || want === "mob") ? 2.5 : 1.5;
-      ctx.beginPath(); ctx.ellipse(sx, sy, compact ? 13 : 16, 5, 0, 0, Math.PI * 2);
-      if (!m) { ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]); ctx.font = "900 14px sans-serif"; ctx.fillStyle = want === "mob" ? "#ffe59c" : "#807094"; ctx.textAlign = "center"; ctx.fillText("+", sx, sy - 8); ctx.textAlign = "left"; return; }
-      ctx.fillStyle = "#00000055"; ctx.fill(); ctx.stroke();
-      const dead = m.revive > 0, lp = lunges["m" + uid], lk = lp ? Math.max(0, 1 - (now - lp) / 190) : 0;
-      drawArt(ctx, G.MOBS[m.id].art, sx - lk * 10, sy + 2 - lk * 2, mobSz, dead ? 0.25 : 1);
-      if (isFront) mpos[uid] = [sx, sy - mobSz * 0.65, fi];
+      hitList.push({ kind: "mob", fi, si, x: sx - 20, y: sy - 48, w: 40, h: 54 });
+      if (!m || selHere || want === "mob") {
+        ctx.strokeStyle = selHere ? "#ffe08a" : want === "mob" ? `rgba(255,212,102,${pulse.toFixed(2)})` : "#8a7a9c";
+        ctx.lineWidth = selHere || want === "mob" ? 2 : 1.2;
+        if (!m) ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.ellipse(sx, sy, 15, 5, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+        if (!m) { ctx.font = "900 14px sans-serif"; ctx.fillStyle = want === "mob" ? "#ffe59c" : "#a495b8"; ctx.textAlign = "center"; ctx.fillText("+", sx, sy - 7); ctx.textAlign = "left"; return; }
+      }
+      const mx = G.mobMax(m), dead = m.revive > 0;
+      if (dead && !mobDeadAt[uid]) mobDeadAt[uid] = now;
+      if (!dead && mobDeadAt[uid]) { delete mobDeadAt[uid]; if (!RM) riseAt[uid] = now; }
+      const fk = dead && !RM ? Math.min(1, (now - mobDeadAt[uid]) / 320) : dead ? 1 : 0;
+      const rk = riseAt[uid] ? Math.max(0, 1 - (now - riseAt[uid]) / 420) : 0;
+      const lp = lunges["m" + uid], lk = lp ? Math.max(0, 1 - (now - lp) / 190) : 0;
+      const hk = hurtK("m" + uid, now);
+      const bob = RM || dead ? 0 : Math.round(Math.sin(now / 420 + si * 1.7));
+      ctx.fillStyle = "#0000005a"; ctx.beginPath(); ctx.ellipse(sx, sy, 13, 4, 0, 0, Math.PI * 2); ctx.fill();
+      withFlash(hk, () => drawArt(ctx, G.MOBS[m.id].art, sx - Math.round(lk * 9) + Math.round(hk * 3), sy + 2 + bob + Math.round(fk * 6 + rk * 10), 48, dead ? 1 - fk * 0.75 : 1 - rk * 0.7));
       if (dead) {
         ctx.font = "800 10px sans-serif"; ctx.fillStyle = "#d8cbb8"; ctx.textAlign = "center";
-        ctx.fillText(secs(m.revive), sx, sy - mobSz * 0.45);
-      } else {
-        drawBar(sx - 14, sy - mobSz - 4, 28, 3.5, m.hp / G.mobMax(m).hp, "#62c97a");
-      }
-      ctx.font = `800 ${compact ? 8.5 : 9.5}px sans-serif`; ctx.fillStyle = "#ffe299"; ctx.textAlign = "center";
-      ctx.fillText(compact ? `L${m.lv}` : "★".repeat(m.star || 1) + " Lv" + m.lv, sx, sy + (myOff < 0 ? 10 : 13));
-      ctx.textAlign = "left";
+        ctx.fillText(secs(m.revive), sx, sy - 18); ctx.textAlign = "left";
+      } else if (m.hp < mx.hp) drawBar(sx - 11, sy - 44, 22, 3, m.hp / mx.hp, "#62c97a");
     });
 
-    // 首领王座
+    // 中排右端：首领台
     {
-      const sx = ux(0.855), sy = deckY + 1, b = fl.boss && G.findBoss(fl.boss);
-      const bossSz = compact ? 42 : 56;
+      const sx = X(BOSS_X), sy = yMid + 2, b = fl.boss && G.findBoss(fl.boss);
       const selHere = slotSel && slotSel.kind === "boss" && slotSel.fi === fi;
-      if (isFront) hitList.push({ kind: "boss", fi, si: 0, x: sx - 28, y: sy - bossSz - 12, w: 56, h: bossSz + 26 });
-      ctx.fillStyle = b ? "#251822" : "#1f1519";
-      ctx.beginPath(); ctx.ellipse(sx, sy, 23, 7, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = selHere ? "#ffe08a" : want === "boss" ? `rgba(255,212,102,${pulse.toFixed(2)})` : b ? G.BOSSES[b.id].color : "#b3873a";
-      ctx.lineWidth = (selHere || want === "boss") ? 2.5 : 1.6; ctx.stroke();
-      if (!b) {
-        drawArt(ctx, "boss-seal", sx, sy, compact ? 26 : 32, 0.55);
-        ctx.font = "800 9.5px sans-serif"; ctx.fillStyle = "#b89660"; ctx.textAlign = "center";
-        ctx.fillText(t("slot_boss"), sx, sy + 14); ctx.textAlign = "left";
-      } else {
-        const dead = b.revive > 0, lp = lunges["b" + b.uid], lk = lp ? Math.max(0, 1 - (now - lp) / 220) : 0;
-        if (b.exposed && !dead) { ctx.fillStyle = "#d9554844"; ctx.beginPath(); ctx.ellipse(sx, sy, 29, 10, 0, 0, Math.PI * 2); ctx.fill(); }
-        drawArt(ctx, G.BOSSES[b.id].art, sx - lk * 11, sy + 3, bossSz, dead ? 0.25 : 1);
-        if (isFront) mpos[b.uid] = [sx, sy - bossSz * 0.65, fi];
-        if (dead) {
-          ctx.font = "800 10.5px sans-serif"; ctx.fillStyle = "#d8cbb8"; ctx.textAlign = "center";
-          ctx.fillText(secs(b.revive), sx, sy - bossSz * 0.45);
-        } else {
-          drawBar(sx - 19, sy - bossSz - 7, 38, 3.5, b.hp / G.bossMax(b).hp, "#e86352");
-          drawBar(sx - 19, sy - bossSz - 2, 38, 2.5, 1 - Math.max(0, Math.min(1, b.cd / G.bossMax(b).cd)), "#a382f0");
+      hitList.push({ kind: "boss", fi, si: 0, x: sx - 24, y: sy - 54, w: 48, h: 60 });
+      ctx.fillStyle = "#1a1316"; ctx.fillRect(sx - 20, sy - 2, 40, 6);
+      ctx.fillStyle = b ? G.BOSSES[b.id].color : "#6b5534"; ctx.fillRect(sx - 20, sy - 3, 40, 1);
+      if (selHere || want === "boss" || !b) {
+        ctx.strokeStyle = selHere ? "#ffe08a" : want === "boss" ? `rgba(255,212,102,${pulse.toFixed(2)})` : "#8a6d3c";
+        ctx.lineWidth = selHere || want === "boss" ? 2 : 1.2; if (!b) ctx.setLineDash([3, 3]);
+        ctx.strokeRect(sx - 21, sy - 4, 42, 9); ctx.setLineDash([]);
+      }
+      if (!b) drawArt(ctx, "boss-seal", sx, sy - 1, 24, 0.55);
+      else {
+        const dead = b.revive > 0, lp = lunges["b" + b.uid], lk = lp ? Math.max(0, 1 - (now - lp) / 220) : 0, hk = hurtK("b" + b.uid, now);
+        const rk = riseAt[b.uid] ? Math.max(0, 1 - (now - riseAt[b.uid]) / 420) : 0;
+        if (b.exposed && !dead) { ctx.fillStyle = "#d9554833"; ctx.fillRect(sx - 24, sy - 50, 48, 50); }
+        withFlash(hk, () => drawArt(ctx, G.BOSSES[b.id].art, sx - Math.round(lk * 10) + Math.round(hk * 3), sy - 1 + Math.round(rk * 10), 48, dead ? 0.25 : 1 - rk * 0.7));
+        if (dead) { ctx.font = "800 10px sans-serif"; ctx.fillStyle = "#d8cbb8"; ctx.textAlign = "center"; ctx.fillText(secs(b.revive), sx, sy - 18); ctx.textAlign = "left"; }
+        else {
+          const bm = G.bossMax(b);
+          drawBar(sx - 16, sy - 52, 32, 3, b.hp / bm.hp, "#e86352");
+          drawBar(sx - 16, sy - 47, 32, 2, 1 - Math.max(0, Math.min(1, b.cd / bm.cd)), "#a382f0");
         }
-        ctx.font = "800 9.5px sans-serif"; ctx.fillStyle = "#ffcf7a"; ctx.textAlign = "center";
-        ctx.fillText(t("boss." + b.id) + " Lv" + b.lv, sx, sy + 14); ctx.textAlign = "left";
       }
     }
 
-    // 冒险者队列（左 → 交战区）
+    // 前排：冒险者排成单列，走到小怪前停下；最多画 5 个
     const vsHere = st.visitors.filter(v => !v.done && v.fi === fi && v.progress >= 0);
-    const visSz = compact ? 32 : 44;
-    const fightSlots = [[0.55, 0], [0.48, 0], [0.52, -14], [0.45, -14], [0.58, -9], [0.43, -4]];
+    const fighting = vsHere.filter(v => v.state !== "walk"), walking = vsHere.filter(v => v.state === "walk").sort((a, b) => b.progress - a.progress);
+    const shown = fighting.slice(0, MAX_VIS).concat(walking.slice(0, Math.max(0, MAX_VIS - fighting.length)));
+    const hidden = vsHere.length - shown.length;
     let fq = 0;
-    for (const v of vsHere) {
-      let vu, vyOff = 0;
-      if (v.state === "walk") vu = 0.05 + (0.49 - 0.05) * Math.max(0, Math.min(1, v.progress));
-      else { const fs = fightSlots[fq % fightSlots.length]; fq++; vu = fs[0]; vyOff = compact ? fs[1] * 0.7 : fs[1]; }
-      const tx = ux(vu), ty = deckY + 1 + vyOff, pv = vpos[v.id];
-      const sx = pv && pv[2] === fi ? pv[0] + (tx - pv[0]) * 0.28 : tx;
-      const sy = pv && pv[2] === fi ? pv[1] + (ty - pv[1]) * 0.28 : ty;
-      vpos[v.id] = [sx, sy, fi];
+    const fightEnd = FIGHT_X[0];
+    for (const v of shown) {
+      let tx;
+      if (v.state === "walk") tx = X(0.04 + (fightEnd - 0.04) * Math.max(0, Math.min(1, v.progress)));
+      else tx = X(FIGHT_X[Math.min(fq++, FIGHT_X.length - 1)]);
+      const ty = yFront, pv = vpos[v.id];
+      const sx = pv && pv[2] === fi ? pv[0] + (tx - pv[0]) * 0.25 : tx;
+      vpos[v.id] = [sx, ty, fi];
       if (v.isRaid || v.elite) {
         ctx.strokeStyle = v.isRaid ? "#ff5b49" : "#ffd35a"; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.ellipse(sx, sy, 14, 4.5, 0, 0, Math.PI * 2); ctx.stroke();
-      }
-      const lp = lunges["v" + v.id], lk = lp ? Math.max(0, 1 - (now - lp) / 170) : 0;
-      drawGuy(ctx, v.kind, sx + lk * 8, sy + 2, visSz, v.state === "walk" ? now / 220 + v.id : 0);
-      const bw = compact ? 26 : 32, bx = sx - bw / 2, by = sy - visSz - 7;
-      ctx.fillStyle = "#09070ce8"; ctx.fillRect(bx - 1, by - 1, bw + 2, 9);
-      ctx.fillStyle = "#e85042"; ctx.fillRect(bx, by, bw * Math.max(0, v.hp / v.hpMax), 3);
-      ctx.fillStyle = "#a382f0"; ctx.fillRect(bx, by + 4, bw * Math.max(0, v.sp / v.spMax), 3);
-      if (v.treasure) { ctx.fillStyle = "#f4b93a"; ctx.fillRect(bx + bw + 2, by, 6, 6); }
+        ctx.beginPath(); ctx.ellipse(sx, ty, 12, 4, 0, 0, Math.PI * 2); ctx.stroke();
+      } else { ctx.fillStyle = "#0000005a"; ctx.beginPath(); ctx.ellipse(sx, ty, 10, 3, 0, 0, Math.PI * 2); ctx.fill(); }
+      const lp = lunges["v" + v.id], lk = lp ? Math.max(0, 1 - (now - lp) / 170) : 0, hk = hurtK("v" + v.id, now);
+      withFlash(hk, () => drawGuy(ctx, v.kind, sx + Math.round(lk * 7) - Math.round(hk * 3), ty + 1, v.state === "walk" ? now / 220 + v.id : 0));
+      const bw = 22, bx = Math.round(sx - bw / 2), by = ty - 44;
+      ctx.fillStyle = "#09070ce8"; ctx.fillRect(bx - 1, by - 1, bw + 2, 7);
+      ctx.fillStyle = "#e85042"; ctx.fillRect(bx, by, bw * Math.max(0, v.hp / v.hpMax), 2);
+      ctx.fillStyle = "#a382f0"; ctx.fillRect(bx, by + 3, bw * Math.max(0, v.sp / v.spMax), 2);
+      if (v.treasure) { ctx.fillStyle = "#f4b93a"; ctx.fillRect(bx + bw + 2, by, 4, 4); }
       const dots = [];
       if (v.st.burn > 0) dots.push("#ff8338");
       if (v.st.poison > 0) dots.push("#7fd44a");
       if (v.st.oil) dots.push("#c8a070");
       if (v.st.laden) dots.push("#ebb946");
-      dots.forEach((col, di) => { ctx.fillStyle = col; ctx.fillRect(bx + di * 5.5, by + 9, 4, 2.5); });
+      dots.forEach((col, di) => { ctx.fillStyle = col; ctx.fillRect(bx + di * 5, by - 4, 4, 2); });
+    }
+    if (hidden > 0) {
+      const tx = X(0.035), ty = yFront - 22;
+      ctx.font = "800 11px sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 3; ctx.strokeStyle = "#09070c";
+      ctx.strokeText("+" + hidden, tx + 8, ty); ctx.fillStyle = "#bcd8ff"; ctx.fillText("+" + hidden, tx + 8, ty); ctx.textAlign = "left";
     }
 
-    // 本层光束、反应飘字、拦截结算爆发、技能横幅
+    // 左上角：层名和状态
+    {
+      const [cls, why] = floorWhy(fl);
+      const lbl = last ? t("floor_lord", { n: fl.depth }) : t("floor", { n: fl.depth });
+      ctx.font = PHONE() ? "800 11px sans-serif" : "800 12px sans-serif";
+      const w1 = ctx.measureText(lbl).width, w2 = ctx.measureText(why).width, bx = 24, by = y0 + 4;
+      ctx.fillStyle = "#0b080ee0"; ctx.fillRect(bx, by - 2, w1 + w2 + 18, 17);
+      ctx.fillStyle = "#ffe5a3"; ctx.fillText(lbl, bx + 6, by + 11);
+      ctx.fillStyle = cls === "ok" ? "#7de89a" : cls === "half" ? "#ffd07a" : "#ff8a7a"; ctx.fillText(why, bx + 12 + w1, by + 11);
+    }
+    if (fi === activeFi) { ctx.strokeStyle = "#ebb946"; ctx.lineWidth = 2; ctx.strokeRect(1, y0 + 1, W - 2, FH - EDGE - 1); }
+  }
+
+  function drawFxLayer(now, W) {
+    for (let i = ghosts.length - 1; i >= 0; i--) {
+      const g = ghosts[i], k = (now - g.t) / g.dur;
+      if (k >= 1) { ghosts.splice(i, 1); continue; }
+      if (g.mode === "fall") drawGuy(ctx, g.kind, g.x, g.y + Math.round(k * 8), 0, false, 1 - k);
+      else {
+        const x = g.x - k * W * 0.25;
+        drawGuy(ctx, g.kind, x, g.y, now / 120, true, 1 - k * k);
+        ctx.font = "900 13px sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#ffe08a"; ctx.fillText("!", x, g.y - 44); ctx.textAlign = "left";
+      }
+    }
     for (let i = beams.length - 1; i >= 0; i--) {
       const b = beams[i], k = (now - b.t) / 260;
       if (k >= 1) { beams.splice(i, 1); continue; }
-      if (b.fi !== fi) continue;
-      ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = b.col; ctx.lineWidth = 2.2 * (1 - k * 0.5);
+      ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = b.col; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(b.x0, b.y0); ctx.lineTo(b.x1, b.y1); ctx.stroke(); ctx.restore();
     }
     ctx.textAlign = "center";
     for (let i = pops.length - 1; i >= 0; i--) {
       const p = pops[i], k = (now - p.t) / (p.big ? 980 : 680);
+      if (k < 0) continue;
       if (k >= 1) { pops.splice(i, 1); continue; }
-      if (p.fi !== fi) continue;
+      const sc = p.big && !RM && k < 0.12 ? 1.35 - k * 2.9 : 1;
       ctx.globalAlpha = 1 - k * k;
-      ctx.font = p.big ? "900 12px sans-serif" : "800 10.5px sans-serif";
+      ctx.font = `${p.big ? 900 : 800} ${Math.round((p.big ? 12 : 10.5) * sc)}px sans-serif`;
       ctx.lineWidth = 3; ctx.strokeStyle = "#09070c";
-      ctx.strokeText(p.txt, p.x, p.y - k * 18); ctx.fillStyle = p.col; ctx.fillText(p.txt, p.x, p.y - k * 18);
+      ctx.strokeText(p.txt, p.x, p.y - k * 16); ctx.fillStyle = p.col; ctx.fillText(p.txt, p.x, p.y - k * 16);
     }
     for (let i = bursts.length - 1; i >= 0; i--) {
       const b = bursts[i], k = (now - b.t) / 1080;
       if (k >= 1) { bursts.splice(i, 1); continue; }
-      if (b.fi !== fi) continue;
       ctx.globalAlpha = k > 0.65 ? 1 - (k - 0.65) / 0.35 : 1;
-      ctx.font = "900 14.5px sans-serif"; ctx.lineWidth = 3.5; ctx.strokeStyle = "#09070c";
-      ctx.strokeText(b.txt, b.x, b.y - k * 20); ctx.fillStyle = "#ffe08a"; ctx.fillText(b.txt, b.x, b.y - k * 20);
+      ctx.font = "900 14px sans-serif"; ctx.lineWidth = 3.5; ctx.strokeStyle = "#09070c";
+      ctx.strokeText(b.txt, b.x, b.y - k * 18); ctx.fillStyle = "#ffe08a"; ctx.fillText(b.txt, b.x, b.y - k * 18);
       ctx.font = "800 10px sans-serif";
-      ctx.strokeText(b.sub, b.x, b.y + 12 - k * 20); ctx.fillStyle = "#e8dcc8"; ctx.fillText(b.sub, b.x, b.y + 12 - k * 20);
+      ctx.strokeText(b.sub, b.x, b.y + 12 - k * 18); ctx.fillStyle = "#e8dcc8"; ctx.fillText(b.sub, b.x, b.y + 12 - k * 18);
     }
     for (let i = banners.length - 1; i >= 0; i--) {
       const b = banners[i], k = (now - b.t) / 1000;
       if (k >= 1) { banners.splice(i, 1); continue; }
-      if (b.fi !== fi) continue;
       ctx.globalAlpha = Math.min(1, 2.5 * (1 - k));
+      const y = b.fi * FH + Math.round(FH * 0.28) + 14;
       ctx.font = "900 13px sans-serif"; ctx.lineWidth = 3; ctx.strokeStyle = "#09070c";
-      ctx.strokeText(b.txt, ux(0.54), 24); ctx.fillStyle = b.col; ctx.fillText(b.txt, ux(0.54), 24);
+      ctx.strokeText(b.txt, W * 0.62, y); ctx.fillStyle = b.col; ctx.fillText(b.txt, W * 0.62, y);
     }
     ctx.globalAlpha = 1; ctx.textAlign = "left";
-    ctx.restore();
   }
 
-  function renderStrip(now) {
-    stepStripSpring(now);
-    const box = $("canvas-box"), st = S();
-    if (activeFi >= st.floors.length) { activeFi = st.floors.length - 1; stripPos = activeFi; stripTarget = null; }
-    const w = Math.max(260, box.clientWidth || 600), h = Math.max(100, box.clientHeight || 140);
+  function renderTower(now) {
+    const st = S(), tw = $("tower");
+    if (activeFi >= st.floors.length) activeFi = st.floors.length - 1;
+    FH = PHONE() ? 112 : 128;
+    const n = st.floors.length, W = Math.max(280, tw.clientWidth || 600), H = n * FH;
+    CW = W;
+    const maxH = Math.round(innerHeight * (PHONE() ? 0.46 : 0.6));
+    const boxH = Math.min(H, Math.max(FH, maxH)) + "px";
+    if (tw.style.height !== boxH) tw.style.height = boxH;
     const dpr = Math.min(2, devicePixelRatio || 1);
-    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
-      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      cv.style.height = H + "px";
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
+    ctx.clearRect(0, 0, W, H);
     hitList = [];
-
-    const lo = Math.max(0, Math.floor(stripPos)), hi = Math.min(st.floors.length - 1, Math.ceil(stripPos));
-    const front = Math.round(stripPos);
-    for (let fi = lo; fi <= hi; fi++) {
-      drawFloorSlide(fi, (fi - stripPos) * h, w, h, now, fi === front && !stripDragging && stripTarget === null);
-    }
+    for (let fi = 0; fi < n; fi++) drawFloor(fi, W, now);
+    drawFxLayer(now, W);
     while (flashes.length && now - flashes[0].t > 500) flashes.shift();
 
-    // 当前层左上角轻徽章
-    const fl = st.floors[front];
-    if (fl) {
-      const [cls, why] = floorWhy(fl);
-      const vsN = st.visitors.filter(v => !v.done && v.fi === front && v.progress >= 0).length;
-      const lbl = front === st.floors.length - 1 ? t("floor_lord", { n: fl.depth }) : t("floor", { n: fl.depth });
-      const bh = `<b>${lbl}</b><span class="${cls}">${why}</span>${vsN ? `<span class="vis">${t("fl_vis", { n: vsN })}</span>` : ""}`;
-      if ($("strip-badge").innerHTML !== bh) $("strip-badge").innerHTML = bh;
-    }
-
-    // 飞向顶栏的魔力结晶与掉落宝箱
+    // 飞向顶栏的魔力结晶和卡包
     const fw = Math.round(innerWidth * dpr), fh = Math.round(innerHeight * dpr);
     if (fxc.width !== fw || fxc.height !== fh) { fxc.width = fw; fxc.height = fh; }
     const fxOn = crystals.length > 0 || chests.length > 0;
@@ -813,72 +841,37 @@ __ENGINE__
       const e = 1 - Math.pow(1 - k, 2);
       const x = (1 - e) * (1 - e) * c.x0 + 2 * (1 - e) * e * c.cx + e * e * c.tx;
       const y = (1 - e) * (1 - e) * c.y0 + 2 * (1 - e) * e * c.cy + e * e * c.ty;
-      fctx.fillStyle = TIER_COL[c.tier] || "#ffd559"; fctx.globalAlpha = 0.35 * (1 - k);
-      fctx.fillRect(x - 3, y - 24, 6, 24); fctx.globalAlpha = 1;
       fctx.fillStyle = "#110d14"; fctx.fillRect(x - 7, y - 6, 14, 12);
       fctx.fillStyle = TIER_COL[c.tier] || "#ffd559"; fctx.fillRect(x - 5, y - 4, 10, 8);
       fctx.fillStyle = "#fff4cc"; fctx.fillRect(x - 2, y - 2, 4, 3);
     }
   }
 
-  // ---------- 滚轮 + 手势上下滑动切层 + 点槽直达布阵 ----------
-  let lastWheel = 0, swipe = null;
-  const cbox = $("canvas-box");
-  cbox.addEventListener("wheel", e => {
-    if (S().floors.length <= 1) return;
-    e.preventDefault();
-    if (e.timeStamp - lastWheel < 170 || Math.abs(e.deltaY) < 8) return;
-    lastWheel = e.timeStamp;
-    setFloor(activeFi + Math.sign(e.deltaY));
-  }, { passive: false });
-  cbox.addEventListener("pointerdown", e => {
-    if (e.button === 2) return;
-    cbox.setPointerCapture(e.pointerId);
-    swipe = { pid: e.pointerId, x0: e.clientX, y0: e.clientY, p0: stripPos, moved: false };
-  });
-  cbox.addEventListener("pointermove", e => {
-    if (!swipe || e.pointerId !== swipe.pid) return;
-    const dx = e.clientX - swipe.x0, dy = e.clientY - swipe.y0;
-    if (!swipe.moved && Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx) && S().floors.length > 1) {
-      swipe.moved = true; stripDragging = true; stripTarget = null;
-    }
-    if (swipe.moved) {
-      const h = Math.max(90, cbox.clientHeight || 130);
-      stripPos = Math.max(-0.22, Math.min(S().floors.length - 0.78, swipe.p0 - dy / h));
-    }
-  });
-  function endSwipe(e) {
-    if (!swipe || e.pointerId !== swipe.pid) return;
-    const sw = swipe; swipe = null;
-    if (sw.moved) {
-      stripDragging = false;
-      const dy = e.clientY - sw.y0;
-      const next = Math.abs(dy) > 28 ? activeFi - Math.sign(dy) : Math.round(stripPos);
-      setFloor(next);
-      return;
-    }
+  // ---------- 点地图：点层选层，点格子换装（手机弹底部半屏） ----------
+  function hitAt(e) {
     const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-    const h = hitList.find(it => x >= it.x && x <= it.x + it.w && y >= it.y && y <= it.y + it.h);
-    if (!h) { closeSheet(); return; }
-    const fl = S().floors[h.fi], occ = h.kind === "item" ? fl.items[h.si] : h.kind === "mob" ? fl.mobs[h.si] : fl.boss;
-    if (sel && sel.kind === h.kind && sel.uid !== occ) { place(sel.kind, sel.uid, h.fi, h.si); return; }
-    if (barOnly) setBarOnly(false);
-    tab = "floor"; slotSel = { kind: h.kind, fi: h.fi, si: h.si };
-    setSel(null); dirty = true;
+    for (let i = hitList.length - 1; i >= 0; i--) { const h = hitList[i]; if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) return h; }
+    return null;
   }
-  cbox.addEventListener("pointerup", endSwipe);
-  cbox.addEventListener("pointercancel", endSwipe);
-  cbox.addEventListener("contextmenu", e => {
+  const occOf = h => { const fl = S().floors[h.fi]; return h.kind === "item" ? fl.items[h.si] : h.kind === "mob" ? fl.mobs[h.si] : fl.boss; };
+  cv.addEventListener("click", e => {
+    const h = hitAt(e);
+    if (!h) return;
+    if (h.kind === "floor") { setFloor(h.fi); closeSlotSheet(); return; }
+    const occ = occOf(h);
+    if (sel && sel.kind === h.kind && sel.uid !== occ) { place(sel.kind, sel.uid, h.fi, h.si); return; }
+    slotSel = { kind: h.kind, fi: h.fi, si: h.si };
+    setFloor(h.fi); setSel(null);
+    if (PHONE()) openSlotSheet();
+    dirty = true;
+  });
+  cv.addEventListener("contextmenu", e => {
     e.preventDefault();
     if (sel) { setSel(null); return; }
-    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-    const h = hitList.find(it => x >= it.x && x <= it.x + it.w && y >= it.y && y <= it.y + it.h);
-    if (h) {
-      const fl = S().floors[h.fi], occ = h.kind === "item" ? fl.items[h.si] : h.kind === "mob" ? fl.mobs[h.si] : fl.boss;
-      if (occ) { G.uninstall(h.kind, occ); save(); dirty = true; }
-    }
+    const h = hitAt(e);
+    if (h && h.kind !== "floor") { const occ = occOf(h); if (occ) { G.uninstall(h.kind, occ); save(); dirty = true; } }
   });
-  window.__hits = () => { const r = cv.getBoundingClientRect(); return hitList.map(h => ({ kind: h.kind, fi: h.fi, si: h.si, cx: r.left + h.x + h.w / 2, cy: r.top + h.y + h.h / 2 })); };
+  window.__hits = () => { const r = cv.getBoundingClientRect(); return hitList.filter(h => h.kind !== "floor").map(h => ({ kind: h.kind, fi: h.fi, si: h.si, cx: r.left + h.x + h.w / 2, cy: r.top + h.y + h.h / 2 })); };
 
   // ---------- 引擎事件消费 ----------
   let lastEscToast = -1e9;
@@ -888,47 +881,64 @@ __ENGINE__
     const mpGet = () => mpR || (mpR = $("magic-pill").getBoundingClientRect());
     const pkGet = () => pkR || (pkR = $("pack-chip").getBoundingClientRect());
     const cvGet = () => cvR || (cvR = cv.getBoundingClientRect());
-    const pop = (fi, pos, txt, col, big, key) => {
+    // 动效分档：×3 去掉 0 档（挨打闪白、出手前冲），×10 只留 2 档以上；不是选中层的也只留 1 档以上
+    const tier0 = fi => !RM && speed < 3 && (fi == null || fi === activeFi || speed === 1);
+    const pop = (fi, pos, txt, col, big, key, at) => {
       if (!pos) return;
       if (!big && speed > 3) return;
       if (key != null) { if (now - (popGate[key] || 0) < (big ? 460 : 280)) return; popGate[key] = now; }
-      const baseY = Math.max(24, pos[1] - 44);
-      const stack = pops.filter(p => p.fi === fi && Math.abs(p.x - pos[0]) < 68 && Math.abs(p.y - baseY) < 34 && now - p.t < 620).length;
-      if (stack >= 2) return;
-      if (pops.length > 16) pops.shift();
-      pops.push({ fi, x: pos[0] + (Math.random() - 0.5) * 10, y: baseY - stack * 16, txt, col, big, t: now });
+      const baseY = Math.max(fi * FH + 16, pos[1] - 50);
+      const stack = pops.filter(p => Math.abs(p.x - pos[0]) < 68 && Math.abs(p.y - baseY) < 34 && now - p.t < 620).length;
+      if (stack >= 2 && at == null) return;
+      if (pops.length > 18) pops.shift();
+      pops.push({ fi, x: pos[0] + (Math.random() - 0.5) * 8, y: baseY - Math.min(stack, 2) * 15, txt, col, big, t: at ?? now });
     };
     for (const fx of G.drainFx()) {
       if (fx.type === "hit") {
+        if (!tier0(fx.fi)) continue;
         if (fx.src === "item") {
           lunges["i" + fx.uid] = now;
           const ip = ipos[fx.fi + ":" + fx.si], vp = vpos[fx.vid];
-          if (ip && vp && vp[2] === fx.fi && beams.length < 16) beams.push({ fi: fx.fi, x0: ip[0], y0: ip[1], x1: vp[0], y1: vp[1] - 18, col: (G.DATA.hits[fx.elem]?.color) || "#ffe08a", t: now });
+          if (ip && vp && vp[2] === fx.fi && beams.length < 16) beams.push({ fi: fx.fi, x0: ip[0], y0: ip[1], x1: vp[0], y1: vp[1] - 20, col: (G.DATA.hits[fx.elem]?.color) || "#ffe08a", t: now });
         }
         if (fx.src === "mob") lunges["m" + fx.uid] = now;
         if (fx.src === "boss") lunges["b" + fx.uid] = now;
+        hurts["v" + fx.vid] = now;
+      } else if (fx.type === "mob_atk" || fx.type === "boss_atk") {
+        if (tier0(fx.fi)) { lunges[(fx.type === "mob_atk" ? "m" : "b") + fx.uid] = now; hurts["v" + fx.vid] = now; }
       } else if (fx.type === "v_atk") {
-        lunges["v" + fx.vid] = now;
+        if (tier0(fx.fi)) { lunges["v" + fx.vid] = now; hurts[(fx.boss ? "b" : "m") + fx.uid] = now; }
+      } else if (fx.type === "revive") {
+        if (!RM) riseAt[fx.uid] = now;
       } else if (fx.type === "react") {
+        // 连锁逐环亮：每环间隔 420ms×0.85^i，最短 110ms
         const r = G.REACTIONS[fx.rid], p = vpos[fx.vid];
-        const lbl = fx.spill ? t("reaction." + fx.rid) + " +" + nf(fx.spill) : t("reaction." + fx.rid) + (fx.mult ? " +" + fx.mult : "");
-        pop(fx.fi, p, lbl, (r && r.color) || "#ffe08a", true, "r" + fx.fi + fx.rid);
+        const lbl = "【" + t("reaction." + fx.rid) + "】" + (fx.spill ? " +" + nf(fx.spill) : fx.mult ? " +" + fx.mult : "");
+        let at = now;
+        if (!RM && speed < 10) {
+          const c = chains[fx.vid] && now < chains[fx.vid].next + 600 ? chains[fx.vid] : (chains[fx.vid] = { i: 0, next: now });
+          at = Math.max(now, c.next); c.next = at + Math.max(110, 420 * Math.pow(0.85, c.i)); c.i++;
+        }
+        pop(fx.fi, p, lbl, (r && r.color) || "#ffe08a", true, null, at);
       } else if (fx.type === "settle") {
         const pos = vpos[fx.vid];
+        if (pos && !RM && (fx.end === "dead" || fx.end === "dual" || fx.end === "fled") && ghosts.length < 12 && speed < 10) {
+          const v = { kind: fx.kind };
+          ghosts.push({ kind: v.kind, x: pos[0], y: pos[1], t: now, dur: fx.end === "fled" ? 700 : 520, mode: fx.end === "fled" ? "run" : "fall" });
+        }
         if (fx.end !== "escaped") {
-          if (pos && pos[2] === fx.fi && !bursts.some(b => b.fi === fx.fi && Math.abs(b.x - pos[0]) < 44 && now - b.t < 460)) {
-            bursts.push({ fi: fx.fi, x: pos[0], y: Math.max(28, pos[1] - 42), txt: "+" + nf(fx.gained), sub: t("end_" + fx.end) + " ×" + fx.mult, t: now });
+          if (pos && !bursts.some(b => Math.abs(b.x - pos[0]) < 44 && Math.abs(b.y - pos[1]) < 60 && now - b.t < 460)) {
+            bursts.push({ fi: fx.fi, x: pos[0], y: Math.max(fx.fi * FH + 30, pos[1] - 48), txt: "+" + nf(fx.gained), sub: t("end_" + fx.end) + " ×" + fx.mult, t: now });
           }
           if (!RM && crystals.length < 10) {
             const br = cvGet(), mp = mpGet();
-            const x0 = fx.fi === activeFi && pos ? br.left + pos[0] : br.left + br.width * 0.5;
-            const y0 = fx.fi === activeFi && pos ? br.top + pos[1] - 20 : br.top + 60;
+            const x0 = br.left + (pos ? pos[0] : br.width * 0.5), y0 = br.top + (pos ? pos[1] - 20 : fx.fi * FH + 40);
             for (let k = 0; k < Math.min(4, 1 + Math.floor(Math.log10(fx.gained + 1))); k++) {
               crystals.push({ x0, y0, tx: mp.left + 16, ty: mp.top + 14, cx: (x0 + mp.left) / 2 + (Math.random() - 0.5) * 80, cy: Math.min(y0, mp.top) - 20, t0: now + k * 40, dur: 480 });
             }
           }
         }
-        delete vpos[fx.vid]; delete lunges["v" + fx.vid];
+        delete vpos[fx.vid]; delete lunges["v" + fx.vid]; delete hurts["v" + fx.vid]; delete chains[fx.vid];
       } else if (fx.type === "cast") {
         flashes.push({ fi: fx.fi, t: now, rgb: "175,150,255" });
         if (!banners.some(b => b.fi === fx.fi && now - b.t < 700)) banners.push({ fi: fx.fi, txt: t("skill." + fx.id), col: "#dfd2ff", t: now });
@@ -944,7 +954,7 @@ __ENGINE__
       } else if (fx.type === "pack_drop" || fx.type === "pack_auto") {
         if (!RM && chests.length < 6) {
           const br = cvGet(), pk = pkGet();
-          const x0 = br.left + br.width * 0.55, y0 = br.top + br.height * 0.5;
+          const x0 = br.left + br.width * 0.55, y0 = br.top + Math.min(br.height, cv.clientHeight) * 0.5;
           chests.push({ x0, y0, tx: pk.left + pk.width / 2, ty: pk.top + pk.height / 2, cx: (x0 + pk.left) / 2, cy: Math.min(y0, pk.top) - 26, tier: fx.tier || 0, t0: now, dur: 580 });
         }
         if (fx.type === "pack_drop" && (fx.tier >= 2 || fx.treasure)) toast(t(fx.treasure ? "toast_treasure_pack" : "toast_pack_t", { tier: LOC.tier[fx.tier || 0] }));
@@ -958,6 +968,8 @@ __ENGINE__
         if (fx.raid) raidResult(false);
         else if (now - lastEscToast > 22000) { lastEscToast = now; toast(t("toast_escaped", { n: fx.n })); }
       } else if (fx.type === "raid_win") {
+        // 3 档：只有打退讨伐队才震屏
+        if (!RM && $("tower").animate) $("tower").animate([{ transform: "translate(0,0)" }, { transform: "translate(-4px,2px)" }, { transform: "translate(4px,-2px)" }, { transform: "translate(-2px,1px)" }, { transform: "translate(0,0)" }], { duration: 320 });
         raidResult(true, fx.region); dirty = true;
       } else if (fx.type === "region_open") {
         setTimeout(() => toast(t("toast_region", { name: regionName(fx.id) })), 1400);
@@ -971,25 +983,9 @@ __ENGINE__
     }
   }
 
-  // ---------- 左侧楼层切换条 + 微型底栏 ----------
-  let navHtml = "", quickHtml = "";
-  function renderFloorNav() {
-    const st = S();
-    const html = st.floors.map((fl, fi) => {
-      const [cls] = floorWhy(fl);
-      const vs = st.visitors.filter(v => !v.done && v.fi === fi && v.progress >= 0).length;
-      const pipCls = cls === "bad" ? "bad" : vs > 0 ? "vis" : "";
-      return `<button class="fn-btn ${fi === activeFi ? "on" : ""}" data-sw="${fi}"><i class="pip ${pipCls}"></i>B${fl.depth}</button>`;
-    }).join("") + (st.floors.length > 1 ? `<span id="floor-hint">↕ 切层</span>` : "");
-    if (html !== navHtml) { $("floor-nav").innerHTML = html; navHtml = html; }
-  }
-  $("floor-nav").addEventListener("click", e => {
-    const b = e.target.closest("[data-sw]"); if (!b) return;
-    setFloor(+b.dataset.sw);
-  });
-
-  let deployN = 0, deployT = -1e9;
-  function renderMicrobar() {
+  // ---------- 待办条：开卡包、补空位、迎战、换地区、可点天赋；右边城主技能 ----------
+  let deployN = 0, deployT = -1e9, quickHtml = "";
+  function renderTodo() {
     const st = S(), bar = $("skillbar"), n = B.skill_slot_costs.length;
     if (bar.children.length !== n) bar.innerHTML = Array.from({ length: n }, (_, i) => `<button class="sk" data-i="${i}"></button>`).join("");
     [...bar.children].forEach((el, i) => {
@@ -1001,28 +997,16 @@ __ENGINE__
       const m = el.querySelector(".cdm");
       if (m && id) { const w = Math.round(Math.max(0, Math.min(1, st.skillCd[i] / G.SKILLS[id].cd)) * 100) + "%"; if (m.dataset.w !== w) { m.style.width = w; m.dataset.w = w; } }
     });
-    const aoLv = G.runeLv("auto_open"), asLv = G.runeLv("auto_scrap");
-    const ah = (aoLv > 0 ? `<button class="tog ${st.autoOpenOn ? "on" : ""}" data-toggle="open">${t("auto_open_btn")}·${t(aoLv >= 2 ? "auto_open_lv2" : "auto_open_lv1")}</button>` : "") +
-      (asLv > 0 ? `<button class="tog ${st.autoScrapOn ? "on" : ""}" data-toggle="scrap">${t("auto_scrap_btn")}·${t(asLv >= 2 ? "auto_scrap_lv2" : "auto_scrap_lv1")}</button>` : "");
-    if ($("auto-togs").innerHTML !== ah) $("auto-togs").innerHTML = ah;
-
-    const latest = (st.autoFeed || [])[0];
-    let fline = aoLv > 0 ? t("auto_feed_empty") : "";
-    if (latest) {
-      const parts = [LOC.tier[latest.tier || 0]];
-      if (latest.highlights?.length) parts.push(latest.highlights.map(g => g.kind === "item" ? `${LOC.rar[g.rar]}·${t("item." + g.id)}` : g.kind === "boss" ? t("boss." + g.id) : g.kind === "skill" ? t("skill." + g.id) : t("mob." + g.id)).join("、"));
-      else if (latest.kept) parts.push(`收 ${latest.kept}`);
-      if (latest.scrapped?.n) parts.push(t("auto_scrapped", { n: latest.scrapped.n, d: latest.scrapped.dust, m: nf(latest.scrapped.magic) }));
-      fline = parts.join(" · ");
-    }
-    if ($("feed-line").textContent !== fline) $("feed-line").textContent = fline;
-
     if (performance.now() - deployT > 800) { deployT = performance.now(); deployN = G.deployCount(); }
     const q = [];
+    if (st.packs.length) q.push(`<button class="gold" data-td="pack">${t("td_pack", { n: st.packs.length })}</button>`);
     if (deployN) q.push(`<button class="gold" data-td="deploy">${t("td_deploy", { n: deployN })}</button>`);
     if (G.raidReady() && !st.cleared.includes(st.region)) q.push(`<button class="raid" data-td="raid">${t("td_raid")}</button>`);
     const newer = DATA.regions.filter(r => st.open.includes(r.id) && !(st.visited || []).includes(r.id) && r.bounty > G.region().bounty).pop();
     if (newer && st.cleared.includes(st.region) && !st.raid) q.push(`<button class="gold" data-td="region:${newer.id}">${t("td_region", { name: regionName(newer.id) })}</button>`);
+    const rBuy = affordableRuneCount();
+    if (rBuy && tab !== "rune") q.push(`<button class="green" data-td="rune">${t("td_rune", { n: rBuy })}</button>`);
+    if (!q.length) q.push(`<span class="idle">${t("td_none")}</span>`);
     const qh = q.join("");
     if (qh !== quickHtml) { $("quick-acts").innerHTML = qh; quickHtml = qh; }
   }
@@ -1030,25 +1014,22 @@ __ENGINE__
   $("skillbar").addEventListener("click", e => {
     const b = e.target.closest(".sk"); if (!b) return;
     const i = +b.dataset.i, st = S();
-    if (i >= st.slots.length) { if (barOnly) setBarOnly(false); tab = "rune"; dirty = true; return; }
+    if (i >= st.slots.length) { tab = "rune"; dirty = true; return; }
     const r = b.getBoundingClientRect(), el = $("sheet");
     sheetCtx = { skill: i };
     el.innerHTML = `<div class="sh-h"><b>${t("skill_pick", { n: i + 1 })}</b><button class="sm" data-x="1">✕</button></div>` + st.skills.map(id => `<button class="pick" data-sk="${id}">${icon(G.SKILLS[id].art, "sm")}<div><div class="pn">${t("skill." + id)}${st.slots[i] === id ? " ✓" : ""}</div><div class="ps">${skillText(id)}</div></div></button>`).join("");
     el.classList.add("on");
     el.style.left = Math.max(6, Math.min(innerWidth - el.offsetWidth - 6, r.left)) + "px";
-    el.style.top = Math.min(innerHeight - el.offsetHeight - 8, r.bottom + 6) + "px";
+    el.style.top = Math.max(6, Math.min(innerHeight - el.offsetHeight - 8, r.bottom + 6)) + "px";
     e.stopPropagation();
-  });
-  $("auto-togs").addEventListener("click", e => {
-    const b = e.target.closest("[data-toggle]"); if (!b) return;
-    if (b.dataset.toggle === "open") G.setAutoOpen(!S().autoOpenOn);
-    if (b.dataset.toggle === "scrap") G.setAutoScrap(!S().autoScrapOn);
-    save(); renderMicrobar();
   });
   $("quick-acts").addEventListener("click", e => { const b = e.target.closest("[data-td]"); if (b) doTodo(b.dataset.td); });
 
   function closeSheet() { sheetCtx = null; $("sheet").classList.remove("on"); }
-  document.addEventListener("click", e => { if (sheetCtx && !e.target.closest("#sheet") && !e.target.closest("#skillbar")) closeSheet(); });
+  document.addEventListener("click", e => {
+    if (sheetCtx && !e.target.closest("#sheet") && !e.target.closest("#skillbar")) closeSheet();
+    if ($("slotsheet").classList.contains("on") && !e.target.closest("#slotsheet") && e.target !== cv && !e.target.closest("#here")) closeSlotSheet();
+  });
   $("sheet").addEventListener("click", e => {
     e.stopPropagation();
     const b = e.target.closest("button"); if (!b) return;
@@ -1056,7 +1037,18 @@ __ENGINE__
     if (b.dataset.sk) { G.setSkill(sheetCtx.skill, b.dataset.sk); save(); dirty = true; closeSheet(); }
   });
 
-  // ---------- 顶部 HUD ----------
+  // ---------- 手机：换装候选放在底部半屏 ----------
+  let slotSheetHtml = "";
+  function openSlotSheet() { $("slotsheet").classList.add("on"); slotSheetHtml = ""; renderSlotSheet(); }
+  function closeSlotSheet() { $("slotsheet").classList.remove("on"); }
+  function renderSlotSheet() {
+    if (!$("slotsheet").classList.contains("on")) return;
+    if (!slotSel || slotSel.fi >= S().floors.length) { closeSlotSheet(); return; }
+    const h = `<div class="grab"></div>` + candHtml(true);
+    if (h !== slotSheetHtml) { const el = $("slotsheet"), top = el.scrollTop; el.innerHTML = h; el.scrollTop = top; slotSheetHtml = h; }
+  }
+
+  // ---------- 顶栏：魔力、地区悬赏、卡包、下个目标 ----------
   function milestone() {
     const st = S(), rid = st.region;
     if (!st.cleared.includes(rid)) {
@@ -1068,41 +1060,41 @@ __ENGINE__
     const dc = G.digCost(); if (dc != null) return ["rune", t("ms_dig", { n: st.floors.length + 1, c: nf(Math.max(0, dc - st.magic)) })];
     return ["region", t("ms_region_clear", { name: regionName(rid) })];
   }
+  // 魔力数字滚上去，不跳
+  let shownMagic = null, lastHudT = 0;
+  function tickMagic(now) {
+    const target = S().magic, dt = Math.min(0.5, (now - (lastHudT || now)) / 1000); lastHudT = now;
+    if (shownMagic === null || RM || target < shownMagic) shownMagic = target;
+    else shownMagic += (target - shownMagic) * Math.min(1, dt * 7);
+    if (target - shownMagic < 1) shownMagic = target;
+    const s = nf(shownMagic);
+    if ($("magic-num").textContent !== s) $("magic-num").textContent = s;
+  }
   function renderHUD() {
     const st = S(), rid = st.region, m = G.metrics();
-    $("magic-num").textContent = nf(st.magic);
-    $("mps-num").textContent = "+" + nf(m.magicPerMin) + "/分";
+    $("mps-num").textContent = t("per_min", { n: nf(m.magicPerMin) });
     $("dust-pill").textContent = t("dust", { n: nf(st.dust) });
     const hc = `${regionName(rid)} · ${t("heat_chip", { n: G.heatOf(rid) })}${st.autoHeat !== false ? `<i>${t("auto")}</i>` : ""}`;
     if ($("heat-chip").innerHTML !== hc) $("heat-chip").innerHTML = hc;
-    const eff = `<span><b>${m.packsPerMin}</b> 箱/分</span><span><b class="${m.stopRate >= 90 ? "ok" : "warn"}">${m.stopRate}%</b> 拦截</span><span>掉箱 <b>${m.dropPct}%</b> (${m.pity[0]}/${m.pity[1]})</span>`;
-    if ($("eff-strip").innerHTML !== eff) $("eff-strip").innerHTML = eff;
-    const pk = st.packs.length ? t("pack_btn", { n: st.packs.length }) : t("pack_empty", { cap: m.packCap });
+    const pk = t("pack_have2", { n: st.packs.length, cap: m.packCap });
     if ($("pack-chip").textContent !== pk) $("pack-chip").textContent = pk;
     $("pack-chip").classList.toggle("ready", st.packs.length > 0);
     $("pause").textContent = paused ? t("resume") : t("pause");
     $("pause").classList.toggle("on", paused);
-    $("bar-btn").textContent = barOnly ? "展开页面" : "极简条";
     const ms = milestone();
     if ($("ms-txt").textContent !== ms[1]) $("ms-txt").textContent = ms[1];
   }
 
-  function setBarOnly(on) {
-    barOnly = !!on;
-    document.body.classList.toggle("bar-only", barOnly);
-    renderHUD(); saveUi();
-  }
-  $("bar-btn").addEventListener("click", () => setBarOnly(!barOnly));
-  $("heat-chip").addEventListener("click", () => { if (barOnly) setBarOnly(false); tab = "region"; dirty = true; });
-  $("ms-inline").addEventListener("click", () => { tab = milestone()[0]; dirty = true; });
+  $("heat-chip").addEventListener("click", () => { tab = "region"; dirty = true; saveUi(); });
+  $("ms-chip").addEventListener("click", () => { tab = milestone()[0]; dirty = true; saveUi(); });
   $("pack-chip").addEventListener("click", () => { if (S().packs.length) openPack(S().packs.length > 1); });
   $("spd").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; setSpeed(+b.dataset.s); });
   $("pause").addEventListener("click", () => { paused = !paused; renderHUD(); });
   function setSpeed(v) { speed = v; for (const x of $("spd").children) x.classList.toggle("on", +x.dataset.s === v); }
   window.__speed = setSpeed;
 
-  // ---------- 全宽页面渲染（符文树 / 布阵 / 魔盒 / 地区） ----------
-  const TAB_LABEL = { rune: "tab_rune", floor: "tab_floor_new", bag: "tab_bag_new", region: "tab_region_new" };
+  // ---------- 页面：本层（手机才有页签）/ 天赋 / 背包 / 地区 ----------
+  const TAB_LABEL = { here: "tab_floor", rune: "tab_rune", bag: "tab_bag", region: "tab_region" };
   function affordableRuneCount() { return (DATA.runes || []).filter(r => G.canBuyRune(r.id)).length; }
   function power(kind, o) {
     if (!o) return 0;
@@ -1110,29 +1102,32 @@ __ENGINE__
     if (kind === "mob") return Math.pow(B.mob_lv_step, o.lv - 1) * (1 + B.mob_star_step * ((o.star || 1) - 1));
     return o.lv;
   }
+  // 和当前这件比强度：两倍以上写“×2.4”，不写“↑1148%”
   function cmpMark(kind, o, cur) {
     if (!cur) return `<span class="cmp up">${t("cmp_new")}</span>`;
-    const a = power(kind, o), b = power(kind, cur);
-    return a > b * 1.02 ? `<span class="cmp up">↑${Math.round((a / b - 1) * 100)}%</span>` : a < b * 0.98 ? `<span class="cmp down">↓</span>` : `<span class="cmp eq">＝</span>`;
+    const a = power(kind, o), b = power(kind, cur), q = a / b;
+    if (q >= 2) return `<span class="cmp up">×${q >= 10 ? Math.round(q) : r2(q).toFixed(1)}</span>`;
+    return q > 1.02 ? `<span class="cmp up">+${Math.round((q - 1) * 100)}%</span>` : q < 0.98 ? `<span class="cmp down">${t("cmp_weaker")}</span>` : `<span class="cmp eq">＝</span>`;
   }
   function mobExpBar(m) {
     const need = G.mobXpNeed(m), pct = Number.isFinite(need) ? Math.round(m.xp / need * 100) : 100;
     return `<span class="training"><i style="width:${pct}%"></i></span>`;
   }
 
-  // Page 1: 4 分支并行符文树
+  // 天赋：四条分支并排
   function pageRune() {
     const st = S();
     const totalLv = (DATA.runes || []).reduce((a, r) => a + G.runeLv(r.id), 0);
-    let h = `<div class="rune-bar"><b>${t("tab_rune")}</b><span class="small">${t("rune_total", { n: totalLv })} · ${t("magic")} ${nf(st.magic)} · 滚轮/上下滑顶部战斗条可切层</span><button class="sm" data-reset="1">${t("reset")}</button></div><div class="rune-cols">`;
+    let h = `<div class="rune-bar"><b>${t("tab_rune")}</b><span class="small">${t("rune_total", { n: totalLv })} · ${t("magic")} ${nf(st.magic)}</span><button class="sm" data-reset="1">${t("reset")}</button></div><div class="rune-cols">`;
     for (const br of ["expand", "loot", "greed", "legion"]) {
       const nodes = (DATA.runes || []).filter(r => r.branch === br);
       const bLv = nodes.reduce((a, r) => a + G.runeLv(r.id), 0);
-      h += `<div class="rune-col b-${br}"><div class="rune-ch"><span>${t("rune_branch." + br)}</span><span class="small">${bLv} 级</span></div><div class="rune-tree">`;
+      h += `<div class="rune-col b-${br}"><div class="rune-ch"><span>${t("rune_branch." + br)}</span><span class="small">${t("lv", { n: bLv })}</span></div><div class="rune-tree">`;
       for (const r of nodes) {
         const lv = G.runeLv(r.id), cost = G.runeCost(r.id), reqOk = G.runeReqOk(r.id), can = G.canBuyRune(r.id), max = lv >= r.max;
         const reqs = !reqOk && r.req ? Object.entries(r.req).filter(([k, n]) => G.runeLv(k) < n).map(([k, n]) => t("rune_req", { name: t("rune." + k), n })).join(" · ") : "";
-        const desc = t("rune_desc." + r.id, { p: Math.round((r.step || 0) * 100), n: r.step || 1 });
+        const kNow = Math.pow(1 + (r.step || 0), lv);
+        const desc = t("rune_desc." + r.id, { p: Math.round((r.step || 0) * 100), n: r.step || 1, x: r2(1 + (r.step || 0)), k: kNow >= 1e4 ? nf(kNow) : r2(kNow) });
         h += `<div class="rnode ${max ? "max" : !reqOk ? "locked" : can ? "can" : ""}">
           <div class="rnode-top"><b>${t("rune." + r.id)}</b><span class="rnode-lv">${t("rune_lv", { n: lv, m: r.max })}</span></div>
           <div class="rnode-d">${desc}</div>
@@ -1145,7 +1140,6 @@ __ENGINE__
     return h + `</div>`;
   }
 
-  // Page 2: 全塔布阵（左全塔各层 + 右候选替换面板）
   function slotBtn(kind, fi, si, uid) {
     const o = uid && findAny(kind, uid), on = slotSel && slotSel.kind === kind && slotSel.fi === fi && slotSel.si === si;
     const idx = kind === "item" ? `<span class="idx">${CIRC[si] || (si + 1)}</span>` : "";
@@ -1153,24 +1147,24 @@ __ENGINE__
     const lv = kind === "item" ? (o.enh ? "+" + o.enh : "") : t("lv", { n: o.lv }) + (kind === "mob" ? " " + "★".repeat(o.star || 1) : "");
     return `<button class="slot r${rarOf(kind, o)} ${on ? "on" : ""} ${o.revive > 0 ? "dead" : ""}" data-slot="${kind}:${fi}:${si}">${idx}${icon(artOf(kind, o), "sm")}<span class="sn">${nameOf(kind, o)}</span><span class="sl">${lv}</span>${kind === "mob" ? mobExpBar(o) : ""}</button>`;
   }
-  function pageFloor() {
-    const st = S();
-    if (!slotSel || slotSel.fi >= st.floors.length) slotSel = { kind: "item", fi: activeFi, si: 0 };
-    let left = st.floors.map((fl, fi) => {
-      const [cls, why] = floorWhy(fl), vs = st.visitors.filter(v => !v.done && v.fi === fi && v.progress >= 0).length;
-      const title = fi === st.floors.length - 1 ? t("floor_lord", { n: fl.depth }) : t("floor", { n: fl.depth });
-      return `<div class="box-card ${fi === activeFi ? "cur-fl" : ""}">
-        <div class="fl-head" data-swfl="${fi}"><b>${title}</b><span class="${cls}">${why}</span><span class="dim">${vs ? t("fl_vis", { n: vs }) : ""}</span></div>
-        <div class="fp-rows">
-          <div class="fp-row"><span class="fp-l">${t("fp_item")}</span>${fl.items.map((u, si) => slotBtn("item", fi, si, u)).join("")}</div>
-          <div class="fp-row"><span class="fp-l">${t("fp_mob")}</span>${fl.mobs.map((u, si) => slotBtn("mob", fi, si, u)).join("")}</div>
-          <div class="fp-row"><span class="fp-l">${t("fp_boss")}</span>${slotBtn("boss", fi, 0, fl.boss)}</div>
-        </div></div>`;
-    }).join("");
-    left += `<div class="box-card"><div class="lsec-h">${t("skill_bar_h")}</div>` +
+  // 本层：这一层的格子；桌面直接列出候选，手机点格子弹底部半屏
+  function hereHtml() {
+    const st = S(), fi = Math.min(activeFi, st.floors.length - 1), fl = st.floors[fi];
+    const [cls, why] = floorWhy(fl), vs = st.visitors.filter(v => !v.done && v.fi === fi && v.progress >= 0).length;
+    const title = fi === st.floors.length - 1 ? t("floor_lord", { n: fl.depth }) : t("floor", { n: fl.depth });
+    let h = `<div class="here-h"><b>${title}</b><span class="${cls}">${why}</span><span class="dim">${vs ? t("fl_vis", { n: vs }) : ""}</span></div>
+      <div class="fp-rows">
+        <div class="fp-row"><span class="fp-l">${t("fp_item")}</span>${fl.items.map((u, si) => slotBtn("item", fi, si, u)).join("")}</div>
+        <div class="fp-row"><span class="fp-l">${t("fp_mob")}</span>${fl.mobs.map((u, si) => slotBtn("mob", fi, si, u)).join("")}</div>
+        <div class="fp-row"><span class="fp-l">${t("fp_boss")}</span>${slotBtn("boss", fi, 0, fl.boss)}</div>
+      </div>`;
+    if (!PHONE()) h += `<div class="cand-box">${slotSel && slotSel.fi === fi ? candHtml(false) : `<div class="cand-tip">${t("slot_tip")}</div>`}</div>`;
+    h += `<div class="cand-box"><div class="lsec-h">${t("skill_bar_h")}</div>` +
       st.slots.map((id, i) => `<div class="row-btns" style="margin-bottom:5px"><span class="small" style="min-width:48px">${t("skill_pick", { n: i + 1 })}</span>` + st.skills.map(s => `<button class="sm ${s === id ? "gold" : ""}" data-setsk="${i}:${s}">${t("skill." + s)}</button>`).join("") + `</div>`).join("") + `</div>`;
-
-    const fl = st.floors[slotSel.fi], k = slotSel.kind;
+    return h;
+  }
+  function candHtml(sheet) {
+    const st = S(), fl = st.floors[slotSel.fi], k = slotSel.kind;
     const curUid = k === "boss" ? fl.boss : (k === "item" ? fl.items : fl.mobs)[slotSel.si];
     const cur = curUid && findAny(k, curUid);
     const sig = o => k === "item" ? [o.id, o.rar, o.enh, o.affixes.map(a => a.id + a.v).join()].join("|") : [o.id, o.lv, o.star || 1].join("|");
@@ -1179,18 +1173,18 @@ __ENGINE__
       const g = sig(o); if (seen[g]) seen[g].n++; else { seen[g] = { o, n: 1 }; cands.push(seen[g]); }
     }
     cands.splice(10);
-    let right = `<div class="box-card"><div class="lsec-h">B${fl.depth} · ${t("cand_h", { slot: t("slot_" + k) })}<span class="dim">${cur ? t("cand_vs", { name: nameOf(k, cur) }) : ""}</span></div>`;
+    const pos = k === "item" ? CIRC[slotSel.si] || "" : "";
+    let h = `<div class="lsec-h">B${fl.depth} ${t("slot_" + k)}${pos}${sheet ? `<span class="dim"><button class="sm" data-closess="1">✕</button></span>` : ""}</div>`;
     if (cur) {
-      right += `<div class="small" style="margin-bottom:8px;color:#e0d4c0"><b>${nameOf(k, cur)}</b>：${k === "item" ? itemText(cur) : k === "mob" ? mobText(cur).stat + " · " + mobText(cur).skill : bossText(cur).skill}</div>`;
-      right += `<div class="row-btns" style="margin-bottom:8px"><button class="sm" data-off="${k}:${cur.uid}">${t("remove")}</button><button class="sm" data-info="${k}:${cur.uid}">${t("cur_info", { name: nameOf(k, cur) })}</button></div>`;
+      h += `<div class="small" style="margin-bottom:8px;color:#e0d4c0"><b>${nameOf(k, cur)}</b>：${k === "item" ? itemText(cur) : k === "mob" ? mobText(cur).stat + " · " + mobText(cur).skill : bossText(cur).skill}</div>`;
+      h += `<div class="row-btns" style="margin-bottom:8px"><button class="sm" data-off="${k}:${cur.uid}">${t("remove")}</button><button class="sm" data-info="${k}:${cur.uid}">${t("cur_info", { name: nameOf(k, cur) })}</button></div>`;
     }
     if (k === "item") {
       const swaps = fl.items.flatMap((uid, index) => slotSel.si === index || !uid ? [] : [`<button class="sm" data-reorder="${uid}">${t(cur ? "swap_item_slot" : "move_item_slot", { n: index + 1, name: nameOf(k, G.findItem(uid)) })}</button>`]);
-      if (swaps.length) right += `<div class="row-btns" style="margin-bottom:8px">${swaps.join("")}</div>`;
+      if (swaps.length) h += `<div class="row-btns" style="margin-bottom:8px">${swaps.join("")}</div>`;
     }
-    right += cands.length ? cands.map(({ o, n }) => `<div class="cand">${icon(artOf(k, o), "sm")}<div class="cn2"><b class="${k === "item" ? "rar" + o.rar : ""}">${nameOf(k, o)} ${k === "item" ? (o.enh ? "+" + o.enh : "") : t("lv", { n: o.lv })}${k === "mob" ? " " + "★".repeat(o.star || 1) : ""}${n > 1 ? " ×" + n : ""}</b><div>${k === "item" ? itemText(o) : k === "mob" ? mobText(o).stat : bossText(o).skill}</div></div>${cmpMark(k, o, cur)}<button class="gold" data-put="${k}:${o.uid}">${t(cur ? "swap_in" : "put_in")}</button></div>`).join("") : `<div class="small">${t("bag_empty_" + k)}</div>`;
-    right += `</div>`;
-    return `<div class="split-2"><div>${left}</div><div>${right}</div></div>`;
+    h += cands.length ? `<div class="small" style="margin-bottom:4px">${cur ? t("cand_vs", { name: nameOf(k, cur) }) : t("cand_h", { slot: t("slot_" + k) })}</div>` + cands.map(({ o, n }) => `<div class="cand">${icon(artOf(k, o), "sm")}<div class="cn2"><b class="${k === "item" ? "rar" + o.rar : ""}">${nameOf(k, o)} ${k === "item" ? (o.enh ? "+" + o.enh : "") : t("lv", { n: o.lv })}${k === "mob" ? " " + "★".repeat(o.star || 1) : ""}${n > 1 ? " ×" + n : ""}</b><div>${k === "item" ? itemText(o) : k === "mob" ? mobText(o).stat : bossText(o).skill}</div></div>${cmpMark(k, o, cur)}<button class="gold" data-put="${k}:${o.uid}">${t(cur ? "swap_in" : "put_in")}</button></div>`).join("") : `<div class="small">${t("bag_empty_" + k)}</div>`;
+    return h;
   }
 
   // Page 3: 地城魔盒与背包
@@ -1209,7 +1203,7 @@ __ENGINE__
       <div class="cb tag-${el}"><span>${t("tag." + el)}</span><span>${placed ? "B" + (placed.fi + 1) : ""}</span></div></div>`;
   }
   function inspectHtml() {
-    if (!sel) return `<div class="insp-box"><div class="small">点击左侧任意卡片查看词缀、锁定、洗练或魔盒升阶。</div></div>`;
+    if (!sel) return `<div class="insp-box"><div class="small">${t("insp_tip")}</div></div>`;
     const o = findAny(sel.kind, sel.uid);
     if (!o) { sel = null; return inspectHtml(); }
     const kind = sel.kind, placed = G.placeOf(kind, o.uid), st = S();
@@ -1242,6 +1236,11 @@ __ENGINE__
     }
     return h + `</div><button class="sm" data-desel="1">✕</button></div>${body}<div class="acts">${acts}</div></div>`;
   }
+  function autoTogs() {
+    const st = S(), aoLv = G.runeLv("auto_open"), asLv = G.runeLv("auto_scrap");
+    return (aoLv > 0 ? `<button class="tog ${st.autoOpenOn ? "on" : ""}" data-toggle="open">${t("auto_open_btn")}·${t(aoLv >= 2 ? "auto_open_lv2" : "auto_open_lv1")}</button>` : "") +
+      (asLv > 0 ? `<button class="tog ${st.autoScrapOn ? "on" : ""}" data-toggle="scrap">${t("auto_scrap_btn")}·${t(asLv >= 2 ? "auto_scrap_lv2" : "auto_scrap_lv1")}</button>` : "");
+  }
   function pageBag() {
     const st = S(), need = B.cube_merge_n || 5;
     const counts = { item: st.items.filter(i => !G.placeOf("item", i.uid)).length, mob: st.mobs.filter(m => !G.placeOf("mob", m.uid)).length, boss: st.bosses.filter(b => !G.placeOf("boss", b.uid)).length };
@@ -1258,6 +1257,7 @@ __ENGINE__
       <div class="seg">${["item", "mob", "boss"].map(k => `<button class="sm ${bagKind === k ? "on" : ""}" data-bk="${k}">${t("tab_" + k)} ${counts[k]}</button>`).join("")}</div>
       <div class="seg"><button class="sm ${filter === "all" ? "on" : ""}" data-filter="all">${t("f_all")}</button><button class="sm ${filter === "bag" ? "on" : ""}" data-filter="bag">${t("f_bag", { n: counts[bagKind] })}</button></div>
       <button class="sm green" data-mergeall="1">${t("merge_all")}</button>
+      ${autoTogs()}
       ${cubeBtns}
       <span class="small" style="margin-left:auto">${t("dust", { n: nf(st.dust) })}</span>
     </div>
@@ -1273,7 +1273,7 @@ __ENGINE__
     const left = `<div class="box-card"><div class="lsec-h">${t("eff_h")}</div>
       <div class="eff-grid">
         <div class="eff-card"><b>${nf(m.magicPerMin)}</b><span>${t("eff_magic", { n: t("magic") })}</span></div>
-        <div class="eff-card"><b>${m.packsPerMin}</b><span>箱/分</span></div>
+        <div class="eff-card"><b>${m.packsPerMin}</b><span>${t("eff_packs", { n: "" }).trim()}</span></div>
         <div class="eff-card"><b style="color:${m.stopRate >= 90 ? "#8ef0a4" : "#ff9a86"}">${m.stopRate}%</b><span>${t("eff_clear", { s: m.avgClearS || "—" })}</span></div>
       </div>
       <div class="small">${t("eff_drop", { p: m.dropPct })} · ${t("eff_pity", { n: m.pity[0], m: m.pity[1] })}</div></div>
@@ -1312,24 +1312,31 @@ __ENGINE__
     return `<div class="reg-split"><div>${left}</div><div>${right}</div></div>`;
   }
 
-  let pageHtml = "", lastTab = null;
+  let pageHtml = "", lastTab = null, hereHtmlC = "";
   function renderPage() {
-    const rBuy = affordableRuneCount();
+    const rBuy = affordableRuneCount(), phone = PHONE();
     const nFresh = [...fresh].filter(u => findAny("item", u) || findAny("mob", u) || findAny("boss", u)).length;
+    const pageTab = tab === "here" ? (phone ? null : "rune") : tab;
+    document.body.classList.toggle("tab-here", tab === "here");
     for (const b of $("page-nav").querySelectorAll(".tab")) {
       const w = b.dataset.w;
       const bdg = w === "rune" && rBuy ? `<span class="bd g">${rBuy}</span>` : w === "bag" && nFresh ? `<span class="bd">${nFresh}</span>` : "";
       const html = t(TAB_LABEL[w]) + bdg;
       if (b.innerHTML !== html) b.innerHTML = html;
-      b.classList.toggle("on", w === tab);
+      b.classList.toggle("on", w === (phone ? tab : pageTab));
     }
-    if (barOnly) return;
-    if (tab === "region" && document.activeElement?.matches("select[data-hunt]")) return;
-    const html = tab === "rune" ? pageRune() : tab === "floor" ? pageFloor() : tab === "bag" ? pageBag() : pageRegion();
-    if (html !== pageHtml || lastTab !== tab) {
-      const body = $("page-body"), top = lastTab === tab ? body.scrollTop : 0;
+    if (!phone || tab === "here") {
+      const hh = hereHtml();
+      if (hh !== hereHtmlC) { const el = $("here"), top = el.scrollTop; el.innerHTML = hh; el.scrollTop = top; hereHtmlC = hh; }
+    }
+    renderSlotSheet();
+    if (!pageTab) return;
+    if (pageTab === "region" && document.activeElement?.matches("select[data-hunt]")) return;
+    const html = pageTab === "rune" ? pageRune() : pageTab === "bag" ? pageBag() : pageRegion();
+    if (html !== pageHtml || lastTab !== pageTab) {
+      const body = $("page-body"), top = lastTab === pageTab ? body.scrollTop : 0;
       body.innerHTML = html; body.scrollTop = top;
-      pageHtml = html; lastTab = tab;
+      pageHtml = html; lastTab = pageTab;
     }
     glowUids.clear();
   }
@@ -1357,6 +1364,8 @@ __ENGINE__
   function doTodo(k) {
     if (k === "deploy") { const r = G.deployAll(); deployT = -1e9; toast(r.ok ? t("deployed", { n: r.n }) : t("nothing_fill")); save(); dirty = true; }
     else if (k === "raid") { const b = document.createElement("button"); b.dataset.raid = "1"; act(b); }
+    else if (k === "pack") { if (S().packs.length) openPack(S().packs.length > 1); }
+    else if (k === "rune") { tab = "rune"; dirty = true; saveUi(); }
     else if (k.startsWith("region:")) { const id = k.slice(7); if (G.setRegion(id).ok) { toast(t("region_now", { name: regionName(id) })); save(); dirty = true; } }
     renderHUD();
   }
@@ -1388,10 +1397,12 @@ __ENGINE__
     else if (d.scrapall != null) { r = G.scrapAll(+d.scrapall); toast(r.ok ? t("scrap_got", { d: r.dust, m: nf(r.magic) }) : t("nothing_scrap")); }
     else if (d.filter) filter = d.filter;
     else if (d.bk) { bagKind = d.bk; filter = "all"; }
-    else if (d.slot) { const [k, fi, si] = d.slot.split(":"); slotSel = { kind: k, fi: +fi, si: +si }; setFloor(+fi); setSel(null); dirty = true; return; }
+    else if (d.slot) { const [k, fi, si] = d.slot.split(":"); slotSel = { kind: k, fi: +fi, si: +si }; setFloor(+fi); setSel(null); if (PHONE()) openSlotSheet(); dirty = true; return; }
+    else if (d.closess) { closeSlotSheet(); return; }
+    else if (d.toggle) { if (d.toggle === "open") G.setAutoOpen(!S().autoOpenOn); else G.setAutoScrap(!S().autoScrapOn); }
     else if (d.reorder) { if (slotSel && slotSel.kind === "item") place("item", +d.reorder, slotSel.fi, slotSel.si); return; }
-    else if (d.info) { const [k, u] = d.info.split(":"); tab = "bag"; bagKind = k; setSel({ kind: k, uid: +u }); return; }
-    else if (d.put) { const [k, u] = d.put.split(":"); if (slotSel) place(k, +u, slotSel.fi, slotSel.si); return; }
+    else if (d.info) { const [k, u] = d.info.split(":"); closeSlotSheet(); tab = "bag"; bagKind = k; setSel({ kind: k, uid: +u }); return; }
+    else if (d.put) { const [k, u] = d.put.split(":"); if (slotSel) place(k, +u, slotSel.fi, slotSel.si); closeSlotSheet(); return; }
     else if (d.heat) { r = G.setHeat(G.heatOf(S().region) + +d.heat); if (r.ok) toast(t("heat_set", { n: G.heatOf(S().region) })); }
     else if (d.autoheat) { r = G.setAutoHeat(S().autoHeat === false); toast(t(S().autoHeat === false ? "auto_off_t" : "auto_on_t")); }
     else if (d.raid) { r = G.startRaid(); if (r.ok) { raidSpeed = speed; setSpeed(1); setFloor(0); flashes.push({ fi: 0, t: performance.now(), rgb: "255,90,70" }); toast(t("raid_start")); } }
@@ -1402,12 +1413,12 @@ __ENGINE__
     else return;
     save(); dirty = true;
   }
-  $("page-body").addEventListener("click", e => {
-    const flh = e.target.closest("[data-swfl]"); if (flh) { setFloor(+flh.dataset.swfl); return; }
+  function onPanelClick(e) {
     const c = e.target.closest(".card");
     if (c && !e.target.closest("button")) { setSel(sel && sel.uid === +c.dataset.uid ? null : { kind: c.dataset.k, uid: +c.dataset.uid }); return; }
     const b = e.target.closest("button"); if (b) act(b);
-  });
+  }
+  for (const id of ["page-body", "here", "slotsheet"]) $(id).addEventListener("click", onPanelClick);
   $("page-body").addEventListener("change", e => {
     if (!e.target.matches("select[data-hunt]")) return;
     G.setHunt(e.target.dataset.hunt, e.target.value);
@@ -1415,7 +1426,7 @@ __ENGINE__
   });
   $("page-nav").addEventListener("click", e => {
     const b = e.target.closest(".tab"); if (!b) return;
-    tab = b.dataset.w; filter = "all";
+    tab = b.dataset.w; filter = "all"; closeSlotSheet();
     if (tab !== "bag") setSel(null);
     dirty = true; saveUi();
   });
@@ -1423,7 +1434,7 @@ __ENGINE__
     if (e.code === "Space" && !e.target.closest("button,select")) { e.preventDefault(); paused = !paused; renderHUD(); }
     if (e.key === "ArrowUp" && !e.target.closest("select")) setFloor(activeFi - 1);
     if (e.key === "ArrowDown" && !e.target.closest("select")) setFloor(activeFi + 1);
-    if (e.key === "Escape") { setSel(null); closeSheet(); $("offer").classList.remove("on"); $("modal").classList.remove("on"); }
+    if (e.key === "Escape") { setSel(null); closeSheet(); closeSlotSheet(); $("offer").classList.remove("on"); $("modal").classList.remove("on"); }
   });
 
   // ---------- 零暂停极速开箱 ----------
@@ -1501,7 +1512,7 @@ __ENGINE__
   function sampleRaid(gdt) {
     const st = S(), rv = st.visitors.filter(v => v.isRaid && !v.done && v.progress >= 0);
     if (!rv.length) return;
-    if (!stripDragging && !sel) { const fi = Math.min(...rv.map(v => v.fi)); if (activeFi !== fi) setFloor(fi); }
+    if (!sel) { const fi = Math.min(...rv.map(v => v.fi)); if (activeFi !== fi) setFloor(fi); }
     if (!raidLog) raidLog = { hpMax: st.visitors.filter(v => v.isRaid && !v.done).reduce((a, v) => a + v.hpMax, 0), fl: {} };
     const byFi = {};
     for (const v of rv) (byFi[v.fi] = byFi[v.fi] || []).push(v);
@@ -1537,7 +1548,7 @@ __ENGINE__
     S().offline = null;
   }
 
-  // ---------- 主循环（永不因面板或开箱暂停） ----------
+  // ---------- 主循环（开面板、开卡包都不停战斗） ----------
   let last = performance.now(), acc = 0, slowT = 0, saveT = 0;
   function loop(now) {
     const dt = Math.min(0.25, (now - last) / 1000); last = now;
@@ -1548,9 +1559,9 @@ __ENGINE__
       if (n >= 40) acc = 0;
     }
     ingestFx();
-    renderStrip(now);
-    renderFloorNav();
-    renderMicrobar();
+    renderTower(now);
+    renderTodo();
+    tickMagic(now);
     slowT += dt; saveT += dt;
     if (dirty && !ptrDown) { dirty = false; renderHUD(); renderPage(); saveUi(); }
     if (slowT > 0.35 && !ptrDown) { slowT = 0; renderHUD(); if (tab !== "bag") renderPage(); }
@@ -1563,14 +1574,12 @@ __ENGINE__
   try {
     const u = JSON.parse(localStorage.getItem(UI_KEY) || "null");
     if (u) {
-      tab = ["rune", "floor", "bag", "region"].includes(u.tab) ? u.tab : "rune";
+      tab = ["here", "rune", "bag", "region"].includes(u.tab) ? u.tab : "here";
       bagKind = u.bagKind || bagKind;
       activeFi = Math.min(S().floors.length - 1, u.activeFi || 0);
-      stripPos = activeFi;
-      if (u.barOnly) setBarOnly(true);
     }
   } catch (e) {}
-  renderHUD(); renderFloorNav(); renderMicrobar(); renderPage(); showOffline();
+  renderHUD(); renderTodo(); renderPage(); showOffline();
   try {
     if (!saved && !localStorage.getItem(SAVE_KEY + "-intro")) {
       localStorage.setItem(SAVE_KEY + "-intro", "1");

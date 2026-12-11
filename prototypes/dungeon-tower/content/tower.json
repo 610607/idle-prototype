@@ -1047,7 +1047,7 @@
   {
    "id": "skeleton_t",
    "tag": "blade",
-   "art": "skeleton",
+   "art": "bones",
    "fx": [
     {
      "if": "hurt",
@@ -1069,7 +1069,7 @@
   {
    "id": "bat_t",
    "tag": "dark",
-   "art": "bat",
+   "art": "crypt",
    "fx": [
     {
      "if": "hurt_prev",
@@ -1134,7 +1134,7 @@
   {
    "id": "wisp_t",
    "tag": "fire",
-   "art": "wisp",
+   "art": "good-lantern",
    "fx": [
     {
      "if": "burn",
@@ -1207,7 +1207,7 @@
   {
    "id": "slime_t",
    "tag": "poison",
-   "art": "slime",
+   "art": "pool",
    "fx": [
     {
      "if": "poison",
@@ -1738,7 +1738,7 @@
  "skills": [
   {
    "id": "blood_rain",
-   "art": "spikes",
+   "art": "good-cloak",
    "tag": "blade",
    "cd": 8,
    "fx": [
@@ -1750,7 +1750,7 @@
   },
   {
    "id": "nightmare",
-   "art": "bat",
+   "art": "gas",
    "tag": "dark",
    "cd": 8,
    "fx": [
@@ -1762,7 +1762,7 @@
   },
   {
    "id": "gold_rain",
-   "art": "chest",
+   "art": "lamp",
    "tag": "gold",
    "cd": 10,
    "fx": [
@@ -1777,7 +1777,7 @@
   },
   {
    "id": "feast",
-   "art": "altar",
+   "art": "oiljar",
    "tag": "gold",
    "cd": 15,
    "fx": [
@@ -1788,7 +1788,7 @@
   },
   {
    "id": "echo",
-   "art": "good-amulet",
+   "art": "mirror",
    "tag": "dark",
    "cd": 20,
    "fx": [
