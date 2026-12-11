@@ -144,7 +144,7 @@ ICONS.update({"t.slot_cap": 50, "t.dig_b2": 168, "t.dig_b3": 169, "t.skill_slot"
               "t.greed_magic": 11, "t.greed_bounty": 10, "t.greed_alch": 284, "t.greed_offline": 69,
               "t.legion_atk": 432, "t.legion_hp": 1, "t.legion_trap": 241, "t.legion_xp": 104, "t.root": 420,
               "bt.pow": 136, "bt.cd": 233, "bt.skill2": 134, "bt.hp": 202, "bt.regen": 165, "bt.revive": 227,
-              "bt.cmd_atk": 434, "bt.cmd_regen": 300, "bt.enter": 195})
+              "bt.mob_atk": 434, "bt.mob_regen": 300, "bt.mob_revive": 231, "bt.rise_x": 195})
 for k, n in ICONS.items():
     add("icon." + k, ICON % n, [(0, 0, 32, 32)], "#c0a060", trim=False)
 

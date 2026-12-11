@@ -1680,7 +1680,8 @@
     "id": "crush",
     "every": 3,
     "x": 2
-   }
+   },
+   "revive": 1.2
   },
   {
    "id": "bat",
@@ -1692,7 +1693,12 @@
    "skill": {
     "id": "shriek",
     "every": 4
-   }
+   },
+   "rise": {
+    "hit": "dark",
+    "n": 1
+   },
+   "revive": 0.8
   },
   {
    "id": "zombie",
@@ -1704,7 +1710,11 @@
    "skill": {
     "id": "bite",
     "poison": 2
-   }
+   },
+   "rise": {
+    "poison": 2
+   },
+   "revive": 1.0
   },
   {
    "id": "rat",
@@ -1716,7 +1726,11 @@
    "skill": {
     "id": "plague",
     "poison": 1
-   }
+   },
+   "rise": {
+    "poison": 1
+   },
+   "revive": 0.6
   },
   {
    "id": "slime",
@@ -1728,7 +1742,11 @@
    "skill": {
     "id": "goo",
     "every": 3
-   }
+   },
+   "rise": {
+    "oil": 1
+   },
+   "revive": 1.0
   },
   {
    "id": "wisp",
@@ -1739,7 +1757,11 @@
    "aspd": 1.2,
    "skill": {
     "id": "flare"
-   }
+   },
+   "rise": {
+    "burn": 1
+   },
+   "revive": 0.8
   },
   {
    "id": "mimic",
@@ -1751,7 +1773,8 @@
    "skill": {
     "id": "greed",
     "x": 2
-   }
+   },
+   "revive": 1.3
   }
  ],
  "bosses": [
@@ -1772,7 +1795,12 @@
    "skill2": {
     "id": "nightfall",
     "n": 0.3
-   }
+   },
+   "own": [
+    "mob_atk",
+    "rise_x",
+    "mob_regen"
+   ]
   },
   {
    "id": "salamander",
@@ -1789,7 +1817,12 @@
    },
    "skill2": {
     "id": "kindle"
-   }
+   },
+   "own": [
+    "mob_atk",
+    "rise_x",
+    "mob_revive"
+   ]
   },
   {
    "id": "lich",
@@ -1806,7 +1839,12 @@
    "skill2": {
     "id": "undying",
     "n": 2
-   }
+   },
+   "own": [
+    "mob_revive",
+    "mob_regen",
+    "mob_atk"
+   ]
   },
   {
    "id": "manticore",
@@ -1824,7 +1862,12 @@
    "skill2": {
     "id": "sweep",
     "n": 2
-   }
+   },
+   "own": [
+    "mob_atk",
+    "mob_regen",
+    "mob_revive"
+   ]
   },
   {
    "id": "doppel",
@@ -1840,7 +1883,12 @@
    },
    "skill2": {
     "id": "echo_in"
-   }
+   },
+   "own": [
+    "rise_x",
+    "mob_atk",
+    "mob_regen"
+   ]
   },
   {
    "id": "succubus",
@@ -1858,7 +1906,12 @@
    "skill2": {
     "id": "allure",
     "n": 0.02
-   }
+   },
+   "own": [
+    "mob_regen",
+    "rise_x",
+    "mob_revive"
+   ]
   },
   {
    "id": "ratking",
@@ -1874,7 +1927,12 @@
    },
    "skill2": {
     "id": "rally"
-   }
+   },
+   "own": [
+    "mob_revive",
+    "rise_x",
+    "mob_regen"
+   ]
   }
  ],
  "skills": [
@@ -2104,42 +2162,24 @@
     1,
     -2
    ]
-  },
-  {
-   "id": "cmd_atk",
-   "branch": "cmd",
-   "max": 5,
-   "step": 0.1,
-   "pos": [
-    1,
-    0
-   ]
-  },
-  {
-   "id": "cmd_regen",
-   "branch": "cmd",
-   "max": 3,
-   "step": 0.01,
-   "req": {
-    "cmd_atk": 1
-   },
-   "pos": [
-    2,
-    0
-   ]
-  },
-  {
-   "id": "enter",
-   "branch": "cmd",
-   "max": 3,
-   "step": 0.1,
-   "req": {
-    "cmd_regen": 1
-   },
-   "pos": [
-    2,
-    -1
-   ]
   }
- ]
+ ],
+ "boss_own": {
+  "mob_atk": {
+   "max": 5,
+   "step": 0.1
+  },
+  "mob_regen": {
+   "max": 3,
+   "step": 0.01
+  },
+  "mob_revive": {
+   "max": 3,
+   "step": 0.15
+  },
+  "rise_x": {
+   "max": 5,
+   "step": 0.25
+  }
+ }
 }

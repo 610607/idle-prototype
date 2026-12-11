@@ -664,28 +664,28 @@
 32
 ]
 },
-"icon.bt.cmd_atk": {
-"n": 1,
-"wh": [
-32,
-32
-]
-},
-"icon.bt.cmd_regen": {
-"n": 1,
-"wh": [
-32,
-32
-]
-},
-"icon.bt.enter": {
-"n": 1,
-"wh": [
-32,
-32
-]
-},
 "icon.bt.hp": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.bt.mob_atk": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.bt.mob_regen": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.bt.mob_revive": {
 "n": 1,
 "wh": [
 32,
@@ -707,6 +707,13 @@
 ]
 },
 "icon.bt.revive": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.bt.rise_x": {
 "n": 1,
 "wh": [
 32,

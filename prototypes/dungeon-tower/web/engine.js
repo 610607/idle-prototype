@@ -143,13 +143,20 @@
       return { hp: Math.round(d.hp * k * hpMult()), atk: Math.max(1, Math.round(d.atk * k * atkMult())), aspd: r2(d.aspd * lich) };
     }
     // 首领天赋：每升一级给点数，点在自己的天赋树上（主动、体魄、统御三支），可以免费洗点
+    // 树 = 共用两支（主动、体魄）+ 每个首领自己的“专属”一支（bosses[].own，节点定义在 boss_own）
     const BT = Object.fromEntries((DATA.boss_tree || []).map(n => [n.id, n]));
+    const OWN_POS = [[1, 0], [2, 0], [2, -1]];
+    function bossTree(b) {
+      const own = ((b && BOSSES[b.id].own) || []).map((id, i) => Object.assign({ id, branch: "own", pos: OWN_POS[i] }, DATA.boss_own[id], i ? { req: { [BOSSES[b.id].own[i - 1]]: 1 } } : {}));
+      return [...(DATA.boss_tree || []), ...own];
+    }
+    const btNode = (b, id) => BT[id] || (b && bossTree(b).find(n => n.id === id)) || null;
     const btLv = (b, id) => (b && b.tal && b.tal[id]) || 0;
-    const btK = (b, id) => btLv(b, id) * ((BT[id] && BT[id].step) || 0);
+    const btK = (b, id) => { const n = btLv(b, id); return n ? n * ((btNode(b, id) || {}).step || 0) : 0; };
     const bossTalSpent = b => Object.values(b.tal || {}).reduce((a, n) => a + n, 0);
     const bossTalPoints = b => Math.max(0, (b.lv - 1) * (B.boss_tal_per_lv || 1) - bossTalSpent(b));
-    const bossTalReqOk = (b, id) => Object.entries((BT[id] && BT[id].req) || {}).every(([k, n]) => btLv(b, k) >= n);
-    const canBossTal = (b, id) => !!(b && BT[id] && bossTalPoints(b) > 0 && btLv(b, id) < BT[id].max && bossTalReqOk(b, id));
+    const bossTalReqOk = (b, id) => Object.entries((btNode(b, id) || {}).req || {}).every(([k, n]) => btLv(b, k) >= n);
+    const canBossTal = (b, id) => { const n = btNode(b, id); return !!(b && n && bossTalPoints(b) > 0 && btLv(b, id) < n.max && bossTalReqOk(b, id)); };
     function buyBossTal(uid, id) {
       const b = findBoss(uid); if (!canBossTal(b, id)) return { ok: false };
       const oldHp = bossMax(b).hp;
@@ -530,7 +537,7 @@
       const b2 = boss2(liveBoss(S.floors[fi]));
       if (!v) return;
       m.hits++;
-      let n = mx.atk * (1 + btK(S.floors[fi].boss && findBoss(S.floors[fi].boss), "cmd_atk"));
+      let n = mx.atk * (1 + btK(S.floors[fi].boss && findBoss(S.floors[fi].boss), "mob_atk"));
       if (sk.id === "crush" && m.hits % sk.every === 0) n *= sk.x * (v.st.hurt ? 1.5 : 1);
       if (sk.id === "greed" && v.st.laden) n *= sk.x;
       const src = { kind: "mob", uid: m.uid };
@@ -601,7 +608,9 @@
       pushFx({ type: "v_atk", fi, vid: v.id, uid: tgt.uid, boss: isBoss, n });
       if (tgt.hp <= 0) {
         tgt.hp = 0;
-        tgt.revive = (isBoss ? B.boss_revive_s : B.mob_revive_s) * reviveMul() * Math.max(0.2, 1 - btK(S.floors[fi] && S.floors[fi].boss && findBoss(S.floors[fi].boss), "revive"));
+        const lordK = S.floors[fi] && S.floors[fi].boss && findBoss(S.floors[fi].boss);
+        tgt.revive = isBoss ? B.boss_revive_s * reviveMul() * Math.max(0.2, 1 - btK(tgt, "revive"))
+          : B.mob_revive_s * reviveMul() * (MOBS[tgt.id].revive || 1) * Math.max(0.2, 1 - btK(lordK, "mob_revive"));
         tgt.reviveMax = tgt.revive;
         pushFx({ type: isBoss ? "boss_down" : "mob_down", fi, uid: tgt.uid });
       }
@@ -623,14 +632,25 @@
       const fl = S.floors[fi];
       const fb2 = boss2(liveBoss(fl)), rv = fb2 && fb2.id === "undying" ? fb2.n : 1;
       const lord = fl.boss && findBoss(fl.boss);
-      const onRevive = () => { const k = btK(lord, "enter"); if (k > 0) for (const v of fighters(fi)) { scare(v, v.spMax * k); checkEnd(v, fi); } };
-      for (const uid of fl.mobs) { const m = uid && findMob(uid); if (m) m.floorBoss2 = fb2 && fb2.id; if (m && m.revive > 0) { m.revive -= dt * rv; if (m.revive <= 0) { m.revive = 0; m.hp = mobMax(m).hp; pushFx({ type: "revive", fi, uid }); onRevive(); } } }
+      const rise = m => {
+        const r = MOBS[m.id].rise; if (!r) return;
+        const k = 1 + btK(lord, "rise_x"), src = { kind: "mob", uid: m.uid }, mx = mobMax(m);
+        for (const v of fighters(fi)) {
+          if (r.hit) hit({ v, fi, sc: k, src }, r.hit, (r.n || 1) * mx.atk);
+          if (r.poison) addPoison(v, Math.round(r.poison * k));
+          if (r.burn) v.st.burn += Math.round(r.burn * k);
+          if (r.oil) hit({ v, fi, sc: k, src }, "oil", r.oil);
+          checkEnd(v, fi);
+        }
+        pushFx({ type: "rise", fi, uid: m.uid });
+      };
+      for (const uid of fl.mobs) { const m = uid && findMob(uid); if (m) m.floorBoss2 = fb2 && fb2.id; if (m && m.revive > 0) { m.revive -= dt * rv; if (m.revive <= 0) { m.revive = 0; m.hp = mobMax(m).hp; pushFx({ type: "revive", fi, uid }); rise(m); } } }
       // 回血：活着的小怪、首领每秒回最大生命的一定比例，打成持久战
-      const mReg = (B.mob_regen || 0) + btK(lord, "cmd_regen");
+      const mReg = (B.mob_regen || 0) + btK(lord, "mob_regen");
       for (const uid of fl.mobs) { const m = uid && findMob(uid); if (m && m.revive <= 0) { const mx = mobMax(m).hp; if (m.hp < mx) m.hp = Math.min(mx, m.hp + mx * mReg * dt); } }
       if (lord && lord.revive <= 0) { const mx = bossMax(lord).hp; if (lord.hp < mx) lord.hp = Math.min(mx, lord.hp + mx * ((B.boss_regen || 0) + btK(lord, "regen")) * dt); }
       const b = lord;
-      if (b && b.revive > 0) { b.revive -= dt; if (b.revive <= 0) { b.revive = 0; b.hp = bossMax(b).hp; pushFx({ type: "revive", fi, uid: b.uid, boss: true }); onRevive(); } }
+      if (b && b.revive > 0) { b.revive -= dt; if (b.revive <= 0) { b.revive = 0; b.hp = bossMax(b).hp; pushFx({ type: "revive", fi, uid: b.uid, boss: true }); } }
       const vs = S.visitors.filter(v => !v.done && v.fi === fi);
       if (!vs.length) { if (b) b.exposed = false; return; }
       itemTimers(fi, dt);
@@ -1432,7 +1452,7 @@
     return {
       DATA, ITEMS, MOBS, BOSSES, KINDS, REGIONS, SKILLS, AFFIX, REACTIONS, RUNES,
       get state() { return S; },
-      region, findItem, findMob, findGear, gearKind, findBoss, placeOf, itemSc, mobMax, mobXpNeed, bossMax, itemCd, BT, btLv, bossTalPoints, bossTalReqOk, canBossTal, buyBossTal, resetBossTal, bossSoulsNeed, goalTier, goalBonus, regionInfo,
+      region, findItem, findMob, findGear, gearKind, findBoss, placeOf, itemSc, mobMax, mobXpNeed, bossMax, itemCd, BT, bossTree, btNode, btLv, bossTalPoints, bossTalReqOk, canBossTal, buyBossTal, resetBossTal, bossSoulsNeed, goalTier, goalBonus, regionInfo,
       huntInfo, setHunt, liveMobs, liveBoss, floorClear, mergeable, scrapValue, scrapMagic, cubeMergeable, cubeMerge,
       mobMergeable, mergeMob, bossFood, feedBoss, feedValue, lockItem, mergeAll, scrapAll, mobSkill, boss2,
       runeLv, runeCost, runeReqOk, canBuyRune, buyRune, packCap, packDropChance, packCdOf, packIn, offlineRate, offlineCapS, metrics, setAutoOpen, setAutoScrap,

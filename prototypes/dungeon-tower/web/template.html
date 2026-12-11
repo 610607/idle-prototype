@@ -777,7 +777,8 @@ __ENGINE__
   }
   function mobText(m) {
     const d = G.MOBS[m.id], mx = G.mobMax(m);
-    return { stat: t("mob_stat", { hp: nf(mx.hp), atk: nf(mx.atk), aspd: rt(mx.aspd) }), skill: t("tag." + d.elem) + " · " + t("mob_skill." + d.skill.id, G.mobSkill(m)) };
+    const rise = d.rise ? "。" + t("mob_rise." + m.id) : "";
+    return { stat: t("mob_stat", { hp: nf(mx.hp), atk: nf(mx.atk), aspd: rt(mx.aspd) }), skill: t("tag." + d.elem) + " · " + t("mob_skill." + d.skill.id, G.mobSkill(m)) + rise };
   }
   function bossText(b) {
     const d = G.BOSSES[b.id], mx = G.bossMax(b), s = G.pw();
@@ -1558,11 +1559,12 @@ __ENGINE__
   function openBossTree(uid) { btUid = uid; btSel = null; renderBossTree(); $("modal").classList.add("on"); }
   function renderBossTree() {
     const b = G.findBoss(btUid); if (!b) return;
-    const nodes = DATA.boss_tree || [], pts = G.bossTalPoints(b);
-    const stOf = id => G.btLv(b, id) >= G.BT[id].max ? "max" : !G.bossTalReqOk(b, id) ? "locked" : G.canBossTal(b, id) ? "can" : "open";
+    const nodes = G.bossTree(b), pts = G.bossTalPoints(b);
+    const stOf = id => G.btLv(b, id) >= G.btNode(b, id).max ? "max" : !G.bossTalReqOk(b, id) ? "locked" : G.canBossTal(b, id) ? "can" : "open";
     if (!btSel) btSel = (nodes.find(n => stOf(n.id) === "can") || nodes[0]).id;
     const tree = treeHtml(nodes, { lv: id => G.btLv(b, id), st: stOf, ic: id => "icon.bt." + id, name: id => t("btal." + id), attr: "data-bnode", sel: btSel, root: `<div class="art-icon" style="${artStyle(artOf("boss", b), PHONE() ? 32 : 40)}"></div>` });
-    const n = G.BT[btSel], lv = G.btLv(b, btSel), can = G.canBossTal(b, btSel);
+    if (!G.btNode(b, btSel)) btSel = nodes[0].id;
+    const n = G.btNode(b, btSel), lv = G.btLv(b, btSel), can = G.canBossTal(b, btSel);
     const reqs = !G.bossTalReqOk(b, btSel) ? Object.entries(n.req || {}).map(([k, m]) => t("rune_req", { name: t("btal." + k), n: m })).join(" · ") : "";
     const sk = btSel === "skill2" ? t("boss_skill2." + G.BOSSES[b.id].skill2.id) : "";
     const det = `<div class="tdet b-${n.branch}"><div class="tdet-h">${icon("icon.bt." + btSel)}<div><b>${t("btal." + btSel)}</b><div class="small">${t("btal_branch." + n.branch)} · ${t("rune_lv", { n: lv, m: n.max })}</div></div></div>
