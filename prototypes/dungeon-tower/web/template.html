@@ -743,6 +743,7 @@ __ENGINE__
     const d = G.ITEMS[it.id];
     let s = t("fx.when_enter") + fxText(d.fx, G.itemSc(it), it);
     if (d.grow) s += "。" + t("fx.grow_" + d.grow.on, { n: d.grow.v });
+    const cd = G.itemCd(it); if (cd > 0) s += "。" + t("item_cd", { s: rt(cd) });
     return s;
   }
   function affixText(a) {
@@ -942,6 +943,8 @@ __ENGINE__
         shadow(sx, sy, 14);
         if (lk > 0 && !RM) { ctx.fillStyle = `rgba(255,224,138,${(0.35 * lk).toFixed(2)})`; ctx.beginPath(); ctx.ellipse(sx, sy - 10, 18, 14, 0, 0, Math.PI * 2); ctx.fill(); }
         drawLib(ctx, key, fr, sx, sy - Math.round(lk * 3), SC);
+        const cd = G.itemCd(it);
+        if (it.cdT > 0 && cd > 0) drawBar(sx - 14, sy + 3, 28, 3, 1 - it.cdT / cd, "#ffd36a");
       }
       if (!it || selHere || want === "item") {
         ctx.strokeStyle = selHere ? "#ffe08a" : want === "item" ? `rgba(255,212,102,${pulse.toFixed(2)})` : "#c8b89a99";

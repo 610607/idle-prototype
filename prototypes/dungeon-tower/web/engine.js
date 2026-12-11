@@ -214,7 +214,7 @@
     function spawnParty(isRaid) {
       const R = region();
       const members = isRaid ? R.raid.map(m => [m.kind, m.x]) :
-        Array.from({ length: R.party[0] + Math.floor(rng() * (R.party[1] - R.party[0] + 1)) }, () => [pick(R.kinds), 1]);
+        Array.from({ length: R.party[0] + Math.floor(rng() * (R.party[1] - R.party[0] + 1)) + Math.floor(heatOf(R.id) / (B.party_heat_step || 1e9)) }, () => [pick(R.kinds), 1]);
       // 携宝队：整队背着宝物，全拦下必掉银箱以上
       const treasure = !isRaid && rng() < Math.min(0.3, B.treasure_p * (1 + bountyBonus()));
       const p = { id: S.pidSeq++, region: R.id, isRaid: !!isRaid, treasure, defenders: garrison(), vids: [], done: false, spawnAt: S.time };
@@ -380,6 +380,7 @@
       for (const a of it.affixes) { const A = AFFIX[a.id]; if ((A.slot === "if" && has(v, A.cond)) || (A.slot === "pair" && pairOn(fi, a))) sc *= a.v; }
       const ctx = { v, fi, sc, unit: pw(), item: it, src: { kind: "item", uid: it.uid, si }, gilded: hasSp(it, "gilded") };
       it.trig++;
+      if (!again || v.settling) it.cdT = itemCd(it);
       (v.seen = v.seen || []).push(it.uid);
       runFx(ctx, d.fx);
       for (const a of it.affixes) { const A = AFFIX[a.id]; if (A.slot === "do" && !v.done) hit(ctx, A.op.hit, a.v * (MONEY[A.op.hit] ? 1 : pw())); }
@@ -387,12 +388,16 @@
       if (sp && !again) for (const o of S.visitors) if (o !== v && !o.done && o.fi === fi && o.entered) runFx(Object.assign({}, ctx, { v: o, sc: sc * sp.v }), d.fx);
       checkEnd(v, fi);
     }
+    // 道具触发冷却：出手一次后要等一会儿才能再打下一个人（局内秒）
+    const itemCd = it => (ITEMS[it.id].cd ?? B.item_cd_s ?? 0);
+    const itemReady = it => !(it.cdT > 0);
     function itemsFx(v, fi, again) {
       const fl = S.floors[fi];
       let skipped = false;
       fl.items.forEach((uid, si) => {
         const it = uid && findItem(uid);
         if (!it || v.done) return;
+        if (!again && !itemReady(it)) return;
         if (!again && !skipped && resisted(v, "wary") && !hasSp(it, "decoy")) { skipped = true; pushFx({ type: "skip", fi, si, vid: v.id }); return; }
         runItem(v, fi, it, si, again);
       });
@@ -433,7 +438,7 @@
       // 倒在这层时，这层还没碰到他的道具各结一次：道具管“每人值多少”，杀得快不吃亏
       if (end !== "escaped" && S.floors[fi]) {
         v.settling = true;
-        S.floors[fi].items.forEach((uid, si) => { const it = uid && findItem(uid); if (it && !(v.seen || []).includes(uid)) runItem(v, fi, it, si, true); });
+        S.floors[fi].items.forEach((uid, si) => { const it = uid && findItem(uid); if (it && itemReady(it) && !(v.seen || []).includes(uid)) runItem(v, fi, it, si, true); });
         v.settling = false;
       }
       if (end === "dual") for (const r of RX_BY_ON.finish || []) { v.base += gold(r.base || 0); v.mult += r.mult || 0; pushFx({ type: "react", fi, vid: v.id, rid: r.id, mult: r.mult || 0 }); }
@@ -593,6 +598,7 @@
       const fl = S.floors[fi];
       const fb2 = boss2(liveBoss(fl)), rv = fb2 && fb2.id === "undying" ? fb2.n : 1;
       for (const uid of fl.mobs) { const m = uid && findMob(uid); if (m) m.floorBoss2 = fb2 && fb2.id; if (m && m.revive > 0) { m.revive -= dt * rv; if (m.revive <= 0) { m.revive = 0; m.hp = mobMax(m).hp; pushFx({ type: "revive", fi, uid }); } } }
+      for (const uid of fl.items) { const it = uid && findItem(uid); if (it && it.cdT > 0) it.cdT = Math.max(0, it.cdT - dt); }
       const b = fl.boss && findBoss(fl.boss);
       if (b && b.revive > 0) { b.revive -= dt; if (b.revive <= 0) { b.revive = 0; b.hp = bossMax(b).hp; pushFx({ type: "revive", fi, uid: b.uid, boss: true }); } }
       const vs = S.visitors.filter(v => !v.done && v.fi === fi);
@@ -1396,7 +1402,7 @@
     return {
       DATA, ITEMS, MOBS, BOSSES, KINDS, REGIONS, SKILLS, AFFIX, REACTIONS, RUNES,
       get state() { return S; },
-      region, findItem, findMob, findGear, gearKind, findBoss, placeOf, itemSc, mobMax, mobXpNeed, bossMax, bossSoulsNeed, goalTier, goalBonus, regionInfo,
+      region, findItem, findMob, findGear, gearKind, findBoss, placeOf, itemSc, mobMax, mobXpNeed, bossMax, itemCd, bossSoulsNeed, goalTier, goalBonus, regionInfo,
       huntInfo, setHunt, liveMobs, liveBoss, floorClear, mergeable, scrapValue, scrapMagic, cubeMergeable, cubeMerge,
       mobMergeable, mergeMob, bossFood, feedBoss, feedValue, lockItem, mergeAll, scrapAll, mobSkill, boss2,
       runeLv, runeCost, runeReqOk, canBuyRune, buyRune, packCap, packDropChance, packCdOf, packIn, offlineRate, offlineCapS, metrics, setAutoOpen, setAutoScrap,
