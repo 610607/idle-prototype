@@ -14,6 +14,8 @@ const RUNE_PRIO = [
   "dig_b3", "greed_offline"
 ];
 
+let regionT = 0;
+const retryT = {};
 function act() {
   const st = S();
   while (st.packs.length) g.openPack();
@@ -39,8 +41,13 @@ function act() {
       while (g.levelBoss(b.uid).ok) {}
     }
   }
-  const last = st.open[st.open.length - 1];
-  if (last !== st.region && !st.raid) g.setRegion(last);
+  // 换区：新区拦不住（近一分钟拦下不到一半）就退回上一区刷，过 5 分钟再试
+  if (!st.raid) {
+    const order = DATA.regions.map(r => r.id).filter(id => st.open.includes(id));
+    const i = order.indexOf(st.region), rate = g.metrics().stopRate;
+    if (st.time - regionT > 180 && rate < 50 && i > 0) { retryT[st.region] = st.time + 300; g.setRegion(order[i - 1]); regionT = st.time; }
+    else if (st.time - regionT > 60 && rate >= 85 && i < order.length - 1 && st.time >= (retryT[order[i + 1]] || 0)) { g.setRegion(order[i + 1]); regionT = st.time; }
+  }
   if (g.raidReady() && !st.cleared.includes(st.region)) g.startRaid();
 }
 

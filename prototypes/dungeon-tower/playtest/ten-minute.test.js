@@ -41,7 +41,7 @@ test("preview and filling vacancies preserve chosen trap order and earned drops"
     assert.equal(game.deployAll().n, count);
     assert.deepEqual(game.state.floors[0].items, [chest.uid, spikes.uid]);
     assert.equal(game.digCost(), 18000);
-    assert.equal(content.regions.length, 2);
+    assert.equal(content.regions.length, 5);
     return [game.state.items, game.state.mobs, game.state.magic];
   }
   assert.deepEqual(run(true), run(false));

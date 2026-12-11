@@ -732,6 +732,282 @@
    },
    "flow_cap": 165,
    "raid_stops": 45
+  },
+  {
+   "id": "trade",
+   "scale": 20.0,
+   "bounty": 28,
+   "party": [
+    3,
+    4
+   ],
+   "kinds": [
+    "merchant",
+    "mage",
+    "bounty",
+    "priest"
+   ],
+   "pack_cd": 70,
+   "pack_p": 0.16,
+   "unlock": "border",
+   "pool": [
+    [
+     "item",
+     "web",
+     3
+    ],
+    [
+     "item",
+     "shroom",
+     3
+    ],
+    [
+     "item",
+     "slime_t",
+     2
+    ],
+    [
+     "item",
+     "coffin",
+     2
+    ],
+    [
+     "mob",
+     "mimic",
+     3
+    ],
+    [
+     "mob",
+     "rat",
+     2
+    ],
+    [
+     "skill",
+     "echo",
+     1
+    ],
+    [
+     "soul",
+     null,
+     2
+    ]
+   ],
+   "raid": [
+    {
+     "kind": "mage",
+     "x": 1.0
+    },
+    {
+     "kind": "bounty",
+     "x": 1.0
+    },
+    {
+     "kind": "priest",
+     "x": 0.9
+    },
+    {
+     "kind": "knight",
+     "x": 1.0
+    }
+   ],
+   "raid_boss": [
+    "manticore",
+    "doppel"
+   ],
+   "unique": "scales",
+   "affix_w": {
+    "vs_laden": 3,
+    "add_oil": 2,
+    "splash": 2
+   },
+   "flow_cap": 180,
+   "raid_stops": 45
+  },
+  {
+   "id": "outpost",
+   "scale": 100.0,
+   "bounty": 80,
+   "party": [
+    3,
+    5
+   ],
+   "kinds": [
+    "knight",
+    "priest",
+    "mage",
+    "bounty"
+   ],
+   "pack_cd": 75,
+   "pack_p": 0.17,
+   "unlock": "trade",
+   "pool": [
+    [
+     "item",
+     "ember",
+     3
+    ],
+    [
+     "item",
+     "wisp_t",
+     3
+    ],
+    [
+     "item",
+     "wraith",
+     2
+    ],
+    [
+     "mob",
+     "zombie",
+     2
+    ],
+    [
+     "mob",
+     "skeleton",
+     2
+    ],
+    [
+     "mob",
+     "mimic",
+     2
+    ],
+    [
+     "skill",
+     "blood_rain",
+     1
+    ],
+    [
+     "soul",
+     null,
+     3
+    ]
+   ],
+   "raid": [
+    {
+     "kind": "knight",
+     "x": 1.0
+    },
+    {
+     "kind": "bounty",
+     "x": 1.0
+    },
+    {
+     "kind": "priest",
+     "x": 0.9
+    },
+    {
+     "kind": "mage",
+     "x": 1.0
+    },
+    {
+     "kind": "knight",
+     "x": 1.0
+    }
+   ],
+   "raid_boss": [
+    "succubus",
+    "lich"
+   ],
+   "unique": "maiden",
+   "affix_w": {
+    "vs_burn": 3,
+    "add_fire": 2,
+    "every": 2
+   },
+   "flow_cap": 200,
+   "raid_stops": 45
+  },
+  {
+   "id": "citadel",
+   "scale": 400.0,
+   "bounty": 220,
+   "party": [
+    4,
+    5
+   ],
+   "kinds": [
+    "knight",
+    "priest",
+    "bounty",
+    "mage",
+    "noble"
+   ],
+   "pack_cd": 80,
+   "pack_p": 0.18,
+   "unlock": "outpost",
+   "pool": [
+    [
+     "item",
+     "spikes",
+     2
+    ],
+    [
+     "item",
+     "altar",
+     2
+    ],
+    [
+     "item",
+     "wraith",
+     2
+    ],
+    [
+     "item",
+     "coffin",
+     2
+    ],
+    [
+     "mob",
+     "bat",
+     2
+    ],
+    [
+     "mob",
+     "mimic",
+     2
+    ],
+    [
+     "soul",
+     null,
+     3
+    ]
+   ],
+   "raid": [
+    {
+     "kind": "knight",
+     "x": 1.0
+    },
+    {
+     "kind": "bounty",
+     "x": 1.0
+    },
+    {
+     "kind": "priest",
+     "x": 1.0
+    },
+    {
+     "kind": "mage",
+     "x": 1.0
+    },
+    {
+     "kind": "noble",
+     "x": 1.0
+    }
+   ],
+   "raid_boss": [
+    "shade",
+    "salamander",
+    "doppel"
+   ],
+   "unique": "reliquary",
+   "affix_w": {
+    "vs_raid": 2,
+    "add_poison": 2,
+    "every": 2,
+    "splash": 2
+   },
+   "flow_cap": 220,
+   "raid_stops": 45
   }
  ],
  "items": [
