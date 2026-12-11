@@ -332,6 +332,18 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 .cell.dim { filter:brightness(.55); }
 .cell.dead .c-art { opacity:.4; }
 .cell.empty { border:2px dashed #4a3d52; background:#120f16; }
+.cell.gl { background:#15121c; }
+.cell.gl .g-rune { position:absolute; left:14px; top:8px; width:40px; height:40px; border-radius:50%; display:grid; place-items:center; font-size:15px; font-weight:900; color:#1a1020; background:radial-gradient(circle at 40% 35%, #f4e6c0, #b79a5c); box-shadow:0 0 0 2px #2a2030; }
+.cell.gl.t3 .g-rune, .cell.gl.t4 .g-rune { background:radial-gradient(circle at 40% 35%, #d9f0ff, #5f93c8); }
+.cell.gl.t5 .g-rune, .cell.gl.t6 .g-rune, .cell.gl.t7 .g-rune { background:radial-gradient(circle at 40% 35%, #ffe4b0, #d48a2a); }
+.g-rune.hd { position:static; width:32px; height:32px; flex:none; border-radius:50%; display:grid; place-items:center; font-size:13px; font-weight:900; color:#1a1020; background:radial-gradient(circle at 40% 35%, #f4e6c0, #b79a5c); }
+.cell .c-star { position:absolute; right:2px; top:0; color:#ffd56a; font-size:14px; font-weight:900; text-shadow:0 1px 0 #000; }
+.wk-pick { display:grid; grid-template-columns:repeat(auto-fill, 68px); gap:4px; padding:4px 0; }
+.wk-pick-h { display:flex; align-items:center; gap:6px; padding:4px 0; color:#e0d4c0; }
+.wk-pick-h button { margin-left:auto; }
+.wr.word { color:#ffd56a; background:#2a2010; border-color:#6a5214; }
+.word-pop { position:fixed; left:50%; top:40%; z-index:80; transform:translate(-50%,-50%); padding:12px 22px; background:#1b1410f2; border:2px solid #ffd56a; color:#ffe9b0; font-size:20px; font-weight:900; text-align:center; pointer-events:none; box-shadow:0 0 30px #ffb84a88; }
+.word-pop small { display:block; margin-top:4px; font-size:12.5px; font-weight:600; color:#e0d4c0; }
 .cell.locked { border:2px dashed #3a3140; background:#0e0c11; }
 .cell.locked .c-ph { color:#b09a78; }
 .cell.void { border:0; background:transparent; pointer-events:none; }
@@ -400,6 +412,7 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 .wk-btns { flex:none; display:flex; align-items:center; gap:6px; height:56px; padding:6px; border-top:1px solid #2c2433; background:#18131d; }
 .wk-btns button { height:44px; width:90px; padding:0 4px; font-weight:800; font-size:13px; white-space:nowrap; }
 .wk-btns button.wide { width:184px; }
+.wk-btns button.n3 { width:72px; }
 .wk-btns .right { margin-left:auto; display:flex; gap:6px; }
 .wk-btns .right button { width:86px; }
 .wk-btns button.short { opacity:.55; }
@@ -460,6 +473,8 @@ button.sm { padding:3px 7px; font-size:11.5px; }
   .cube-row { flex-direction:column; align-items:stretch; gap:4px; }
   .wk-btns button { width:82px; font-size:12px; } .wk-btns button.wide { width:170px; } .wk-btns .right button { width:76px; }
   .wk-btns .right button:last-child { width:96px; }
+  .wk-btns button.n3 { width:62px; }
+  .wk-btns:has(.n3) .right button { width:68px; } .wk-btns:has(.n3) .right button:last-child { width:84px; }
   #offer { inset:192px 0 calc(56px + env(safe-area-inset-bottom)) 0; padding:0; align-items:stretch; }
   .offer-panel { width:100%; max-height:none; height:100%; border-width:2px 0; }
   .offer-cells { grid-template-columns:repeat(5, 68px); }
@@ -1113,6 +1128,8 @@ __ENGINE__
         }
         if (fx.type === "pack_drop" && fx.tier >= 2) toast(t("toast_pack_t", { tier: LOC.tier[fx.tier] }));
         dirty = true;
+      } else if (fx.type === "word") {
+        wordPop(fx.id);
       } else if (fx.type === "pack_up") {
         toast(t("pack_up", { tier: LOC.tier[2] }));
       } else if (fx.type === "pack_lost") {
@@ -1310,6 +1327,20 @@ __ENGINE__
     const lv = kind === "boss" ? o.lv : (o.ilvl || 1);
     return `<button class="${cls}" ${attrs} ${op.nodrag ? "" : 'data-drag="1"'}><div class="art-icon c-art" style="${artStyle(artOf(kind, o), 48)}"></div><span class="c-lv">${lv}</span>${tr}${op.tag ? `<span class="c-bl">${op.tag}</span>` : ""}${o.lock ? `<span class="c-br">${t("lock_mark")}</span>` : op.count > 1 ? `<span class="c-br">×${op.count}</span>` : ""}<span class="c-nm">${nameOf(kind, o)}</span></button>`;
   }
+  const glyphs = () => S().glyphs || [];
+  const findGlyph = u => glyphs().find(x => x.uid === u) || null;
+  const slotLab = a => { const sl = G.AFFIX[a.id].slot, k = sl === "pair" ? "pair" : sl === "do" ? "do" : sl === "if" ? "if" : "mod"; return `<span class="sk sk-${k}">${k === "pair" ? t("wk_pair") : t("sock." + k)}</span>`; };
+  function glyphCell(gl, op) {
+    op = op || {};
+    return `<button class="cell gl t${gl.t || 1}${op.sel ? " sel" : ""}" data-uid="${gl.uid}" data-k="glyph" ${op.gi != null ? `data-gi="${op.gi}"` : ""}><span class="g-rune">${t("affix_name." + gl.id).slice(-1)}</span><span class="c-lv">T${gl.t || 1}</span>${op.star ? `<span class="c-star">★</span>` : ""}${op.count > 1 ? `<span class="c-br">×${op.count}</span>` : ""}<span class="c-nm">${t("affix_name." + gl.id)}</span></button>`;
+  }
+  // 插上这块能不能凑成符文之语（只有道具能凑）
+  function wordIfAdd(o, gid) {
+    if (!o.affixes || G.gearKind(o) !== "item") return null;
+    const ids = o.affixes.map(a => a.id).concat(gid);
+    const w = (DATA.words || []).find(w => w.need.includes(gid) && w.need.every(id => ids.includes(id)));
+    return w && w.id !== o.word ? w.id : null;
+  }
   function curOf() { return slotSel ? findAny(slotSel.kind, slotOcc(slotSel.kind, slotSel.fi, slotSel.si)) : null; }
   function firstEmpty(kind, fi) {
     const fl = S().floors[fi]; if (!fl) return null;
@@ -1412,7 +1443,16 @@ __ENGINE__
   const gradeOf = (k, o) => k === "boss" ? 3 : rarOf(k, o);
   const stackKey = (k, o) => [k, o.id, rarOf(k, o), o.ilvl || 0, o.enh || 0, o.lv || 0, o.star || 0, JSON.stringify(o.affixes || [])].join("|");
   function wkList() {
-    const st = S(), kinds = bagKind === "all" ? ["item", "mob", "boss"] : [bagKind], out = [], stacks = new Map();
+    const st = S(), out = [], stacks = new Map();
+    if (bagKind === "glyph") {
+      for (const gl of glyphs()) {
+        const key = gl.id + "|" + gl.t + "|" + gl.v + "|" + (gl.ref || ""), hit = stacks.get(key);
+        if (hit) { hit.n++; if (sel && sel.uid === gl.uid) hit.selIn = true; continue; }
+        const e = { k: "glyph", o: gl, n: 1 }; stacks.set(key, e); out.push(e);
+      }
+      return out.sort((a, b) => (b.o.t || 1) - (a.o.t || 1) || a.o.id.localeCompare(b.o.id) || a.o.uid - b.o.uid);
+    }
+    const kinds = bagKind === "all" ? ["item", "mob", "boss"] : [bagKind];
     for (const k of kinds) for (const o of st[kindOf[k]]) {
       if (wkUnl && o.lock) continue;
       const pl = G.placeOf(k, o.uid);
@@ -1438,19 +1478,19 @@ __ENGINE__
     return { n, d };
   }
   function pageBag() {
-    const st = S(), counts = { item: st.items.length, mob: st.mobs.length, boss: st.bosses.length };
+    const st = S(), counts = { item: st.items.length, mob: st.mobs.length, boss: st.bosses.length, glyph: glyphs().length };
     counts.all = counts.item + counts.mob + counts.boss;
-    if (sel && !findAny(sel.kind, sel.uid)) sel = null;
+    if (sel && !(sel.kind === "glyph" ? findGlyph(sel.uid) : findAny(sel.kind, sel.uid))) sel = null;
     const list = wkList();
-    const cells = list.length ? list.map(({ k, o, pl, n, selIn }) => cellHtml(k, o, { nodrag: true, count: n, tag: pl ? t("floor", { n: st.floors[pl.fi].depth }) : "", mark: o.isNew ? "new" : "", sel: sel && (sel.uid === o.uid || selIn) })).join("")
+    const cells = list.length ? list.map(({ k, o, pl, n, selIn }) => k === "glyph" ? glyphCell(o, { count: n, sel: sel && (sel.uid === o.uid || selIn) }) : cellHtml(k, o, { nodrag: true, count: n, tag: pl ? t("floor", { n: st.floors[pl.fi].depth }) : "", mark: o.isNew ? "new" : "", sel: sel && (sel.uid === o.uid || selIn) })).join("")
       : `<div class="dk-none">${t("dk_none")}${st.packs.length ? `<button class="sm gold" data-td="pack">${t("cap_open", { n: st.packs.length })}</button>` : ""}</div>`;
     const canMerge = st.items.some(i => G.mergeable(i.uid).length >= 2) || st.mobs.some(m => G.mobMergeable(m.uid).length >= 2);
     const menu = scrapMenu ? `<div class="wk-menu"><span class="small">${t("wk_scrap_safe")}</span>${[0, 1, 2].map(r => { const p = scrapPreview(r); return `<button data-scrapall="${r}" ${p.n ? "" : "disabled"}>${t(r ? "wk_scrap_upto" : "wk_scrap_r0", { r: LOC.rar[r], n: p.n, d: nf(p.d) })}</button>`; }).join("")}</div>` : "";
     return `<div class="wk">
-      <div class="wk-filter"><div class="seg">${["all", "item", "mob", "boss"].map(k => `<button class="sm ${bagKind === k ? "on" : ""}" data-bk="${k}">${t(k === "all" ? "f_all" : "tab_" + k)} ${counts[k]}</button>`).join("")}</div><button class="tog ${wkUnl ? "on" : ""}" data-unl="1">${t("wk_unl")}</button></div>
+      <div class="wk-filter"><div class="seg">${["all", "item", "mob", "boss", "glyph"].map(k => `<button class="sm ${bagKind === k ? "on" : ""}" data-bk="${k}">${t(k === "all" ? "f_all" : "tab_" + k)} ${counts[k]}</button>`).join("")}</div><button class="tog ${wkUnl ? "on" : ""}" data-unl="1">${t("wk_unl")}</button></div>
       <div class="wk-ops"><button class="sm green" data-mergeall="1" ${canMerge ? "" : "disabled"}>${t("merge_all")}</button><button class="sm ${scrapMenu ? "on" : ""}" data-scrapmenu="1">${t("wk_scrap")}</button><button class="sm ${cubeMenu ? "on" : ""}" data-cubemenu="1">${t("wk_cube")}</button>${menu}${cubeMenu ? cubeHtml() : ""}<span class="dust" id="wk-dust">${t("dust", { n: nf(st.dust) })}</span></div>
       <div class="wk-grid" id="wk-grid">${cells}</div>
-      <div class="wk-detail ${sel ? "" : "none"}">${sel ? wkCard(sel.kind, findAny(sel.kind, sel.uid)) : `<div class="wk-empty">${t("wk_none")}</div>`}</div>
+      <div class="wk-detail ${sel ? "" : "none"}">${sel ? (sel.kind === "glyph" ? glyphCard(findGlyph(sel.uid)) : wkCard(sel.kind, findAny(sel.kind, sel.uid))) : `<div class="wk-empty">${t("wk_none")}</div>`}</div>
     </div>`;
   }
   function cubeHtml() {
@@ -1460,8 +1500,22 @@ __ENGINE__
       return `<div class="cube-row"><div class="cube-eat">${eat.map(o => cellHtml("item", o, { nodrag: true })).join("")}${Array.from({ length: need - eat.length }, () => `<span class="cell empty"></span>`).join("")}</div><button class="${ok ? "gold" : ""}" data-cube="${r}" ${ok ? "" : "disabled"}>${t("wk_cube_go", { a: LOC.rar[r], b: LOC.rar[r + 1], n: list.length, m: need })}</button></div>`;
     }).join("")}</div>`;
   }
+  function glyphCard(gl) {
+    const A = G.AFFIX[gl.id], m = G.glyphMergeable(gl.uid).length + 1, canM = (gl.t || 1) < G.tierMax();
+    const nWords = (DATA.words || []).filter(w => w.need.includes(gl.id)).length;
+    const rows = [`<div class="wr fixed">${slotLab(gl)}<i class="tb t${gl.t || 1}">T${gl.t || 1}</i><span class="tx2">${affixText(gl)}</span></div>`];
+    if (A.only) rows.push(`<div class="wr skill"><span class="tx2">${t("gl_only", { k: t("tab_" + A.only) })}</span></div>`);
+    if (nWords) rows.push(`<div class="wr skill"><span class="tx2">${t("gl_words", { n: nWords })}</span></div>`);
+    return `<div class="wk-card">
+      <div class="wk-head"><span class="g-rune hd t${gl.t || 1}">${t("affix_name." + gl.id).slice(-1)}</span><div><b>${t("affix_name." + gl.id)}</b><div class="rr">${t("tab_glyph")} · T${gl.t || 1}</div></div><button class="sm x" data-desel="1">✕</button></div>
+      <div class="wk-base">${t("gl_how")}</div>
+      <div class="wk-rows">${rows.join("")}</div>
+      <div class="wk-btns">${canM ? `<button class="wide ${m >= 3 ? "gold" : ""}" data-gmerge="${gl.uid}" ${m >= 3 ? "" : "disabled"}>${t("gl_merge", { n: Math.min(3, m), t: (gl.t || 1) + 1 })}</button>` : `<button class="wide" disabled>${t("gl_top")}</button>`}</div>
+    </div>`;
+  }
+  let gpick = false;
   function defAff(o) {
-    const socks = (o.affixes || []).map((a, ai) => [a, ai]).filter(([a]) => !a.innate && G.AFFIX[a.id].slot !== "special" && a.id !== "pair");
+    const socks = (o.affixes || []).map((a, ai) => [a, ai]).filter(([a]) => !a.innate && G.AFFIX[a.id].slot !== "special");
     if (socks.length) return socks[0][1];
     return G.usedSockets(o) < G.socketsOf(o) ? "e" : null;
   }
@@ -1481,15 +1535,25 @@ __ENGINE__
       rows.push(`<div class="wr skill" style="color:${o.lv >= B.boss_skill2_lv ? "#ffcf7a" : "#7a6a5a"}">◇ <span class="tx2">${tx.s2}${o.lv >= B.boss_skill2_lv ? "" : " · " + t("s2_at", { n: B.boss_skill2_lv })}</span></div>`);
     } else {
       base = kind === "item" ? itemText(o) : (() => { const tx = mobText(o); rows.push(`<div class="wr skill">◇ <span class="tx2">${tx.skill}</span></div>`); return tx.stat; })();
-      const socks = [], pairs = [];
-      o.affixes.forEach((a, ai) => { const sl = G.AFFIX[a.id].slot; if (a.id === "pair") pairs.push([a, ai]); else if (sl === "special" || a.innate) rows.push(`<div class="wr fixed">${a.innate ? tb(a) : ""}<span class="tx2">${affixText(a)}</span></div>`); else socks.push([a, ai]); });
+      const socks = [];
+      if (o.word) rows.push(`<div class="wr word"><span class="tx2">${t("gl_word", { name: t("special." + o.word), d: t("special_desc." + o.word) })}</span></div>`);
+      o.affixes.forEach((a, ai) => { const sl = G.AFFIX[a.id].slot; if (sl === "special" || a.innate) rows.push(`<div class="wr fixed">${a.innate ? tb(a) : ""}<span class="tx2">${affixText(a)}</span></div>`); else socks.push([a, ai]); });
       const nS = G.socketsOf(o);
-      for (let n = 0; n < Math.max(nS, socks.length); n++) {
-        const sk = G.sockKind(n), lab = `<span class="sk sk-${sk}">${t("sock." + sk)}</span>`;
-        if (n < socks.length) { const [a, ai] = socks[n]; rows.push(`<div class="wr pick ${affSel === ai ? "on" : ""}${fl(ai)}" data-aff="${ai}">${lab}${tb(a)}<span class="tx2">${affixText(a)}</span>${up(ai)}</div>`); }
-        else rows.push(`<div class="wr pick empty ${affSel === "e" && n === socks.length ? "on" : ""}" ${n === socks.length ? 'data-aff="e"' : ""}>${lab}<span class="tx2">${t("sock_empty")}</span></div>`);
+      if (gpick && affSel === "e") {
+        // 镶嵌：从符文栏里挑；能凑成符文之语的标 ★
+        const fit = glyphs().filter(gl => (!G.AFFIX[gl.id].only || G.AFFIX[gl.id].only === kind) && !o.affixes.some(a => a.id === gl.id)).sort((a, b) => (wordIfAdd(o, b.id) ? 1 : 0) - (wordIfAdd(o, a.id) ? 1 : 0) || b.t - a.t);
+        rows.length = 0;
+        rows.push(`<div class="wk-pick-h">${t("gl_pick_h")}<button class="sm" data-gpick="0">${t("cancel2")}</button></div>`);
+        rows.push(fit.length ? `<div class="wk-pick">${fit.map(gl => glyphCell(gl, { star: !!wordIfAdd(o, gl.id) }).replace('data-k="glyph"', `data-k="glyph" data-sock="${o.uid}:${gl.uid}"`)).join("")}</div>` : `<div class="wr skill"><span class="tx2">${t("gl_none")}</span></div>`);
+      } else {
+        for (let n = 0; n < Math.max(nS, socks.length); n++) {
+          if (n < socks.length) {
+            const [a, ai] = socks[n], pst = a.id === "pair" ? (() => { const on = placed && G.pairOn(placed.fi, a); return `<span class="pst" style="color:${on ? "#ffd56a" : "#8f8478"}">${t(on ? "pair_on" : "pair_off")}</span>`; })() : "";
+            rows.push(`<div class="wr pick ${affSel === ai ? "on" : ""}${fl(ai)}" data-aff="${ai}">${slotLab(a)}${tb(a)}<span class="tx2">${affixText(a)}</span>${pst}${up(ai)}</div>`);
+          } else rows.push(`<div class="wr pick empty ${affSel === "e" && n === socks.length ? "on" : ""}" ${n === socks.length ? 'data-aff="e"' : ""}><span class="tx2">${t("sock_empty")}</span></div>`);
+        }
+        if (!nS && !socks.length) rows.push(`<div class="wr skill"><span class="tx2">${t("gl_no_sock")}</span></div>`);
       }
-      for (const [a] of pairs) { const on = placed && G.pairOn(placed.fi, a); rows.push(`<div class="wr pair ${on ? "on2" : ""}"><span class="sk">${t("wk_pair")}</span>${tb(a)}<span class="tx2">${affixText(a)}</span><span class="pst">${t(on ? "pair_on" : "pair_off")}</span></div>`); }
       if (kind === "item" && o.rar < 3 && !G.ITEMS[o.id].unique) { const m = G.mergeable(o.uid).length + 1; extra = `<button class="sm ${m >= 3 ? "gold" : ""}" data-merge="${o.uid}" ${m >= 3 ? "" : "disabled"}>${t("wk_merge", { n: Math.min(3, m), r: LOC.rar[o.rar + 1] })}</button>`; }
       if (kind === "mob" && rarOf("mob", o) < 3) { const m = G.mobMergeable(o.uid).length + 1; extra = `<button class="sm ${m >= 3 ? "gold" : ""}" data-mmerge="${o.uid}" ${m >= 3 ? "" : "disabled"}>${t("wk_merge", { n: Math.min(3, m), r: LOC.rar[rarOf("mob", o) + 1] })}</button>`; }
     }
@@ -1501,8 +1565,8 @@ __ENGINE__
       left = `<button class="gold" data-lvb="${o.uid}" ${o.souls >= need ? "" : "disabled"}>${t("boss_up")}</button><button data-feed="${o.uid}" ${food.length ? "" : "disabled"}>${food.length ? t("feed", { n: G.feedValue(food[0]) }) : t("wk_nofood")}</button>`;
       right = placed ? `<button data-off="boss:${o.uid}">${t("remove")}</button>` : "";
     } else {
-      if (affSel === "e") left = cost(G.carveCost(o), `data-carve="${o.uid}"`, t("carve", { c: G.carveCost(o) }), "wide gold");
-      else if (affSel != null) left = cost(G.rerollCost(o), `data-reroll="${o.uid}:${affSel}"`, t("reroll", { c: G.rerollCost(o) }), "gold") + cost(B.reforge_dust, `data-reforge="${o.uid}:${affSel}"`, t("reforge", { c: B.reforge_dust }));
+      if (affSel === "e") left = `<button class="wide gold ${gpick ? "on" : ""}" data-gpick="1">${t("gl_sock")}</button>`;
+      else if (affSel != null) left = cost(G.rerollCost(o), `data-reroll="${o.uid}:${affSel}"`, t("reroll", { c: G.rerollCost(o) }), "gold n3") + cost(B.reforge_dust, `data-reforge="${o.uid}:${affSel}"`, t("reforge", { c: B.reforge_dust }), "n3") + `<button class="n3" data-pull="${o.uid}:${affSel}">${t("gl_pull")}</button>`;
       const sv = kind === "item" ? G.scrapValue(o) : mobScrapDust(o);
       const why = placed ? t("why_placed") : o.lock ? t("why_locked") : kind === "item" && G.ITEMS[o.id].unique ? t("unique") : "";
       right = `<button data-lock="${o.uid}">${o.lock ? t("unlock") : t("lock")}</button>` + (why ? `<button disabled>${why}</button>` : `<button data-${kind === "item" ? "scrap" : "scrapm"}="${o.uid}">${t("scrap", { n: nf(sv) })}</button>`);
@@ -1526,11 +1590,10 @@ __ENGINE__
       o.affixes.forEach((a, ai) => { const sl = G.AFFIX[a.id].slot; (a.id === "pair" ? pairs : sl === "special" || a.innate ? fixed : socks).push([a, ai]); });
       const nS = G.socketsOf(o), sockRows = [];
       for (let n = 0; n < Math.max(nS, socks.length); n++) {
-        const k = G.sockKind(n), lab = `<span class="sk sk-${k}">${t("sock." + k)}</span>`;
-        if (n < socks.length) { const [a, ai] = socks[n]; sockRows.push(`<div class="af">${lab}${tb(a)} ${affixText(a)}${btns(ai)}</div>`); }
-        else sockRows.push(`<div class="af empty">${lab}${t("sock_empty")}${ro ? "" : ` <button class="sm" data-carve="${o.uid}" ${st.dust < G.carveCost(o) ? "disabled" : ""}>${t("carve", { c: G.carveCost(o) })}</button>`}</div>`);
+        if (n < socks.length) { const [a, ai] = socks[n]; sockRows.push(`<div class="af">${slotLab(a)}${tb(a)} ${affixText(a)}${btns(ai)}</div>`); }
+        else sockRows.push(`<div class="af empty">${t("sock_empty")}</div>`);
       }
-      return         fixed.map(([a]) => `<div class="af ${G.AFFIX[a.id].slot === "special" ? "sp" : ""}">${a.innate ? tb(a) + " " : ""}${affixText(a)}</div>`).join("") +
+      return (o.word ? `<div class="af sp">${t("gl_word", { name: t("special." + o.word), d: t("special_desc." + o.word) })}</div>` : "") + fixed.map(([a]) => `<div class="af ${G.AFFIX[a.id].slot === "special" ? "sp" : ""}">${a.innate ? tb(a) + " " : ""}${affixText(a)}</div>`).join("") +
         (sockRows.length ? `<div class="sh">${t("sock_head", { n: socks.length, m: nS })}</div>` + sockRows.join("") : "") +
         pairs.map(([a]) => `<div class="af pair ${placed && G.pairOn(placed.fi, a) ? "on" : ""}">${tb(a)} ${affixText(a)}</div>`).join("");
   }
@@ -1681,13 +1744,15 @@ __ENGINE__
       r = d.reroll ? G.reroll(+u, +a) : G.reforge(+u, +a);
       if (r.ok) { const t1 = it.affixes[+a].t || 1; flash = { uid: +u, ai: +a, until: performance.now() + 1800, old, up: t1 > t0 ? `T${t0} → T${t1}` : "" }; }
     }
-    else if (d.carve) { const it = G.findGear(+d.carve); r = G.carve(+d.carve); if (r.ok) { affSel = G.usedSockets(it) - 1; flash = { uid: it.uid, ai: affSel, until: performance.now() + 700, up: "" }; } }
+    else if (d.gpick) { gpick = d.gpick === "1" && !gpick; dirty = true; return; }
+    else if (d.pull) { const [u, a] = d.pull.split(":").map(Number); r = G.unsocketGlyph(u, a); if (r.ok) { toast(t("gl_pulled", { name: t("affix_name." + r.glyph.id) })); affSel = null; } }
+    else if (d.gmerge) { r = G.mergeGlyph(+d.gmerge); if (r.ok) toast(t("gl_merged", { name: t("affix_name." + findGlyph(+d.gmerge).id), t: findGlyph(+d.gmerge).t })); }
     else if (d.off) { const [k, u] = d.off.split(":"); r = G.uninstall(k, +u); }
     else if (d.setsk) { const [i, id] = d.setsk.split(":"); r = G.setSkill(+i, id); }
     else if (d.mergeall) { r = G.mergeAll(); toast(r.ok ? (r.filled ? t("merged_filled", { n: r.n, m: r.filled }) : t("merged_n", { n: r.n })) : t("nothing_merge")); }
     else if (d.scrapall != null) { scrapMenu = false; r = G.scrapAll(+d.scrapall, bagKind === "item" || bagKind === "mob" ? bagKind : undefined); toast(r.ok ? t("scrap_got", { d: r.dust, m: nf(r.magic) }) : t("nothing_scrap")); }
     else if (d.filter) filter = d.filter;
-    else if (d.bk) { bagKind = d.bk; filter = "all"; scrapMenu = cubeMenu = false; }
+    else if (d.bk) { bagKind = d.bk; filter = "all"; scrapMenu = cubeMenu = gpick = false; if (sel && (sel.kind === "glyph") !== (bagKind === "glyph")) sel = null; }
     else if (d.slot) { const [k, fi, si] = d.slot.split(":"); slotSel = { kind: k, fi: +fi, si: +si }; setFloor(+fi); setSel(null); tab = "here"; dkKind = k; dirty = true; return; }
     else if (d.toggle) { if (d.toggle === "open") G.setAutoOpen(!S().autoOpenOn); else G.setAutoScrap(!S().autoScrapOn); lastTab = null; }
     else if (d.scraprar != null) { G.setAutoScrap(S().autoScrapOn, +d.scraprar); lastTab = null; }
@@ -1742,10 +1807,17 @@ __ENGINE__
         G.markSeen(u); dkDetail = false; dirty = true; return;
       }
     }
+    const sk = tab === "bag" && e.target.closest(".cell[data-sock]");
+    if (sk) {
+      const [gu, lu] = sk.dataset.sock.split(":").map(Number), o = G.findGear(gu), r = G.socketGlyph(gu, lu);
+      if (r.ok) { gpick = false; affSel = o.affixes.findIndex(a => a.gid === lu); flash = { uid: gu, ai: affSel, until: performance.now() + 900, up: "" }; save(); if (r.word) wordPop(r.word); }
+      else toast(t("drop_no"));
+      dirty = true; return;
+    }
     const wc = tab === "bag" && e.target.closest(".cell[data-uid]");
-    if (wc) { const u = +wc.dataset.uid; affSel = null; scrapMenu = false; setSel(sel && sel.uid === u ? null : { kind: wc.dataset.k, uid: u }); return; }
+    if (wc) { gpick = false; const u = +wc.dataset.uid; affSel = null; scrapMenu = false; setSel(sel && sel.uid === u ? null : { kind: wc.dataset.k, uid: u }); return; }
     const row = tab === "bag" && e.target.closest(".wr[data-aff]");
-    if (row) { affSel = row.dataset.aff === "e" ? "e" : +row.dataset.aff; dirty = true; return; }
+    if (row) { affSel = row.dataset.aff === "e" ? "e" : +row.dataset.aff; gpick = false; dirty = true; return; }
     const b = e.target.closest("button"); if (b) act(b);
   }
   $("page-body").addEventListener("click", onPanelClick);
@@ -1768,6 +1840,15 @@ __ENGINE__
     if (e.key === "Escape") { setSel(null); closeSheet(); $("offer").classList.remove("on"); $("modal").classList.remove("on"); }
   });
 
+  let wordPopT = 0;
+  function wordPop(id) {
+    const now = performance.now(); if (now - wordPopT < 800) return; wordPopT = now;
+    const el = document.createElement("div"); el.className = "word-pop";
+    el.innerHTML = `${t("word_made", { name: t("special." + id) })}<small>${t("special_desc." + id)}</small>`;
+    document.body.appendChild(el);
+    if (el.animate && !RM) el.animate([{ transform: "translate(-50%,-50%) scale(.7)", opacity: 0 }, { transform: "translate(-50%,-50%) scale(1.05)", opacity: 1, offset: .25 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 1, offset: .8 }, { opacity: 0 }], { duration: 1600, easing: "ease-out", fill: "forwards" });
+    setTimeout(() => el.remove(), 1650);
+  }
   // ---------- 天赋长按连升 ----------
   let runeHold = null;
   $("page-body").addEventListener("pointerdown", e => {
@@ -1892,6 +1973,7 @@ __ENGINE__
     if (g.kind === "item") { const it = G.findItem(g.uid); return { art: G.ITEMS[g.id].art, k: t("tab_item"), n: t("item." + g.id), rar: g.rar, d: it ? itemText(it) : "", badge: `<span class="pb" style="background:#18131c"><span class="rar${g.rar}">${LOC.rar[g.rar]}</span></span>` }; }
     if (g.kind === "mob") { const m = G.findMob(g.uid); return { art: G.MOBS[g.id].art, k: t("tab_mob"), n: t("mob." + g.id), rar: g.rar || 0, d: m ? mobText(m).skill : "", badge: (() => { const tot = S().mobs.filter(x => x.id === g.id).length; return g.dup >= 3 ? `<span class="pb up">${t("dup_merge", { n: g.dup })}</span>` : `<span class="pb">${tot > 1 ? t("dup_n", { n: tot }) : t("new")}</span>`; })() }; }
     if (g.kind === "boss") { const b = G.findBoss(g.uid); return { art: G.BOSSES[g.id].art, k: t("tab_boss"), n: t("boss." + g.id), rar: 3, d: b ? bossText(b).skill : "", badge: `<span class="pb ${g.dup ? "up" : ""}">${g.dup ? t("dup_feed") : t("new")}</span>` }; }
+    if (g.kind === "glyph") { const gl = findGlyph(g.uid); return { glyph: gl, k: t("tab_glyph"), n: t("affix_name." + g.id) + " T" + (g.t || 1), rar: Math.min(3, Math.floor(((g.t || 1) - 1) / 2)), d: gl ? affixText(gl) : "", badge: "" }; }
     if (g.kind === "soul") return { art: G.BOSSES[g.id].art, k: t("tab_boss"), n: t("boss." + g.id), rar: 2, d: "", badge: `<span class="pb up">${t("got_soul", { n: g.n })}</span>` };
     if (g.kind === "skill") return { art: G.SKILLS[g.id].art, k: t("skill_t"), n: t("skill." + g.id), rar: 2, d: skillText(g.id), badge: `<span class="pb">${t("got_skill")}</span>` };
     return { art: "upgrade", k: "", n: t("got_dust", { n: g.n }), rar: 0, d: "", badge: "" };
@@ -1914,7 +1996,7 @@ __ENGINE__
     const keep = r.got.filter(g => g.kind !== "scrapped");
     const gear = g => (g.kind === "item" || g.kind === "mob" || g.kind === "boss") && g.uid ? findAny(g.kind, g.uid) : null;
     for (const g of keep) { const o = gear(g); g.up = o && !G.placeOf(g.kind, o.uid) ? upTarget(g.kind, o) : null; }
-    const score = g => (g.hunt ? 1000 : 0) + (g.kind === "boss" ? 500 : g.kind === "skill" ? 400 : 0) + (g.up ? 200 : 0) + (g.kind === "item" || g.kind === "mob" ? (g.rar || 0) * 20 : 0);
+    const score = g => (g.hunt ? 1000 : 0) + (g.kind === "boss" ? 500 : g.kind === "skill" ? 400 : g.kind === "glyph" ? 300 + (g.t || 1) : 0) + (g.up ? 200 : 0) + (g.kind === "item" || g.kind === "mob" ? (g.rar || 0) * 20 : 0);
     const pw = g => { const o = gear(g); return o ? power(g.kind, o) : 0; };
     keep.sort((a, b) => score(b) - score(a) || pw(b) - pw(a));
     const cap = PHONE() ? 15 : 14, shown = keep.slice(0, cap), folded = keep.length - shown.length;
@@ -1925,6 +2007,7 @@ __ENGINE__
       const o = gear(g), delay = `style="animation-delay:${Math.min(180, i * 24)}ms"`;
       if (o) return cellHtml(g.kind, o, { mark: g.up ? "up" : "new", nodrag: true }).replace("<button ", `<button data-gi="${i}" ${delay} `);
       const c = gotCard(g);
+      if (c.glyph) return glyphCell(c.glyph, {}).replace('<button ', `<button data-gi="${i}" ${delay} `).replace(/ data-uid="\d+"/, "");
       return `<button class="cell r${c.rar}" data-gi="${i}" ${delay}><div class="art-icon c-art" style="${artStyle(c.art, 48)}"></div><span class="c-nm">${c.n}</span></button>`;
     };
     const el = $("offer");
