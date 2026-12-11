@@ -39,6 +39,7 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 #heat-chip i { font-style:normal; font-size:11px; padding:1px 4px; background:#322845; color:#d8ccff; font-weight:700; }
 #pack-chip { color:#ffe299; font-variant-numeric:tabular-nums; }
 #pack-chip.ready { background:#4c3413; border-color:var(--gold); color:#fff4d0; }
+#pack-chip.full { background:#5a1d18; border-color:#ff7566; color:#ffe0d8; }
 #ms-chip { color:#e8dcc8; font-weight:700; max-width:40vw; overflow:hidden; }
 #ms-chip i { width:7px; height:7px; background:var(--gold); flex:none; }
 #ms-chip span { overflow:hidden; text-overflow:ellipsis; }
@@ -61,7 +62,7 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 #hint.on { display:flex; }
 
 #rail { min-height:0; display:flex; flex-direction:column; background:var(--panel); }
-#todo { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:8px 10px; background:#100d14; border-bottom:1px solid #2b2332; }
+#todo { flex:none; display:flex; flex-wrap:wrap; align-items:center; align-content:flex-start; gap:6px; padding:8px 10px; min-height:61px; background:#100d14; border-bottom:1px solid #2b2332; }
 #quick-acts { display:contents; }
 #quick-acts button { min-height:44px; padding:0 14px; font-size:13.5px; font-weight:800; white-space:nowrap; }
 #quick-acts .idle { font-size:12.5px; color:var(--dim); padding:0 4px; }
@@ -285,7 +286,8 @@ button.sm { padding:3px 7px; font-size:11.5px; }
   #main { display:flex; flex-direction:column; }
   #left, #rail { display:contents; }
   #tower { order:1; }
-  #todo { order:2; padding:6px 8px; gap:5px; }
+  #todo { order:2; padding:6px 8px; gap:5px; min-height:106px; }
+  .bag-split > div:last-child { order:-1; }
   #quick-acts button { min-height:44px; padding:0 10px; font-size:13px; flex:1 1 auto; }
   #skillbar { margin-left:0; }
   .sk { padding:0 7px; }
@@ -315,7 +317,7 @@ button.sm { padding:3px 7px; font-size:11.5px; }
     <button class="chip2" id="pack-chip"></button>
     <button class="chip2" id="ms-chip"><i></i><span id="ms-txt"></span></button>
     <span class="spacer"></span>
-    <span class="pill" id="dust-pill"></span>
+    <span class="pill" id="dust-pill" title=""></span>
     <div class="seg" id="spd"><button data-s="1" class="on">×1</button><button data-s="3">×3</button><button data-s="10">×10</button></div>
     <button class="pill" id="pause"></button>
   </div>
@@ -804,9 +806,9 @@ __ENGINE__
     FH = PHONE() ? 112 : 128;
     const n = st.floors.length, W = Math.max(280, tw.clientWidth || 600), H = n * FH;
     CW = W;
-    const maxH = Math.round(innerHeight * (PHONE() ? 0.46 : 0.6));
+    const maxH = PHONE() ? (tab === "here" ? Math.round(innerHeight * 0.46) : FH) : Math.round(innerHeight * 0.6);
     const boxH = Math.min(H, Math.max(FH, maxH)) + "px";
-    if (tw.style.height !== boxH) tw.style.height = boxH;
+    if (tw.style.height !== boxH) { tw.style.height = boxH; setTimeout(() => setFloor(activeFi), 0); }
     const dpr = Math.min(2, devicePixelRatio || 1);
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
@@ -890,6 +892,7 @@ __ENGINE__
       const baseY = Math.max(fi * FH + 16, pos[1] - 50);
       const stack = pops.filter(p => Math.abs(p.x - pos[0]) < 68 && Math.abs(p.y - baseY) < 34 && now - p.t < 620).length;
       if (stack >= 2 && at == null) return;
+      if (pops.filter(p => p.fi === fi && now - p.t < 700).length >= 3) return;
       if (pops.length > 18) pops.shift();
       pops.push({ fi, x: pos[0] + (Math.random() - 0.5) * 8, y: baseY - Math.min(stack, 2) * 15, txt, col, big, t: at ?? now });
     };
@@ -941,11 +944,11 @@ __ENGINE__
         delete vpos[fx.vid]; delete lunges["v" + fx.vid]; delete hurts["v" + fx.vid]; delete chains[fx.vid];
       } else if (fx.type === "cast") {
         flashes.push({ fi: fx.fi, t: now, rgb: "175,150,255" });
-        if (!banners.some(b => b.fi === fx.fi && now - b.t < 700)) banners.push({ fi: fx.fi, txt: t("skill." + fx.id), col: "#dfd2ff", t: now });
+        if (!banners.some(b => b.fi === fx.fi && now - b.t < 900)) banners.push({ fi: fx.fi, txt: t("skill." + fx.id), col: "#dfd2ff", t: now });
         bump($("skillbar").children[fx.slot], "fire");
       } else if (fx.type === "boss_skill") {
         lunges["b" + fx.uid] = now;
-        banners.push({ fi: fx.fi, txt: t("boss_skill." + fx.id).split("：")[0], col: "#ffb08a", t: now });
+        if (!banners.some(b => b.fi === fx.fi && now - b.t < 900)) banners.push({ fi: fx.fi, txt: t("boss_skill." + fx.id).split("：")[0], col: "#ffb08a", t: now });
       } else if (fx.type === "boss_enter") {
         flashes.push({ fi: fx.fi, t: now, rgb: "210,75,60" });
         banners.push({ fi: fx.fi, txt: t("exposed"), col: "#ff8a78", t: now });
@@ -1073,12 +1076,13 @@ __ENGINE__
   function renderHUD() {
     const st = S(), rid = st.region, m = G.metrics();
     $("mps-num").textContent = t("per_min", { n: nf(m.magicPerMin) });
-    $("dust-pill").textContent = t("dust", { n: nf(st.dust) });
+    $("dust-pill").textContent = t("dust", { n: nf(st.dust) }); $("dust-pill").title = t("dust_tip");
     const hc = `${regionName(rid)} · ${t("heat_chip", { n: G.heatOf(rid) })}${st.autoHeat !== false ? `<i>${t("auto")}</i>` : ""}`;
     if ($("heat-chip").innerHTML !== hc) $("heat-chip").innerHTML = hc;
     const pk = t("pack_have2", { n: st.packs.length, cap: m.packCap });
     if ($("pack-chip").textContent !== pk) $("pack-chip").textContent = pk;
     $("pack-chip").classList.toggle("ready", st.packs.length > 0);
+    $("pack-chip").classList.toggle("full", st.packs.length >= m.packCap);
     $("pause").textContent = paused ? t("resume") : t("pause");
     $("pause").classList.toggle("on", paused);
     const ms = milestone();
@@ -1087,7 +1091,7 @@ __ENGINE__
 
   $("heat-chip").addEventListener("click", () => { tab = "region"; dirty = true; saveUi(); });
   $("ms-chip").addEventListener("click", () => { tab = milestone()[0]; dirty = true; saveUi(); });
-  $("pack-chip").addEventListener("click", () => { if (S().packs.length) openPack(S().packs.length > 1); });
+  $("pack-chip").addEventListener("click", () => { if (S().packs.length) openPack(S().packs.length > 1); else toast(t("pack_none_tip")); });
   $("spd").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; setSpeed(+b.dataset.s); });
   $("pause").addEventListener("click", () => { paused = !paused; renderHUD(); });
   function setSpeed(v) { speed = v; for (const x of $("spd").children) x.classList.toggle("on", +x.dataset.s === v); }
@@ -1159,8 +1163,6 @@ __ENGINE__
         <div class="fp-row"><span class="fp-l">${t("fp_boss")}</span>${slotBtn("boss", fi, 0, fl.boss)}</div>
       </div>`;
     if (!PHONE()) h += `<div class="cand-box">${slotSel && slotSel.fi === fi ? candHtml(false) : `<div class="cand-tip">${t("slot_tip")}</div>`}</div>`;
-    h += `<div class="cand-box"><div class="lsec-h">${t("skill_bar_h")}</div>` +
-      st.slots.map((id, i) => `<div class="row-btns" style="margin-bottom:5px"><span class="small" style="min-width:48px">${t("skill_pick", { n: i + 1 })}</span>` + st.skills.map(s => `<button class="sm ${s === id ? "gold" : ""}" data-setsk="${i}:${s}">${t("skill." + s)}</button>`).join("") + `</div>`).join("") + `</div>`;
     return h;
   }
   function candHtml(sheet) {
@@ -1358,7 +1360,8 @@ __ENGINE__
     const r = G.install(kind, uid, fi, si);
     if (!r.ok) { toast(t("slot_full")); return; }
     if (r.swapped && from) toast(t("positions_swapped", { a: nameOf(kind, findAny(kind, uid)), b: nameOf(kind, findAny(kind, r.swapped)) }));
-    else if (r.swapped) toast(t("swapped", { name: nameOf(kind, findAny(kind, r.swapped)) }));
+    else if (r.swapped) toast(t("swapped2", { a: nameOf(kind, findAny(kind, uid)), b: nameOf(kind, findAny(kind, r.swapped)) }));
+    else toast(t("put_done", { name: nameOf(kind, findAny(kind, uid)) }));
     fresh.delete(uid); setSel(null); save(); dirty = true;
   }
   function doTodo(k) {
@@ -1393,7 +1396,7 @@ __ENGINE__
     else if (d.reforge) { const [u, a] = d.reforge.split(":"), it = G.findItem(+u), before = affixText(it.affixes[+a]); r = G.reforge(+u, +a); if (r.ok) toast(before + " → " + affixText(it.affixes[+a])); }
     else if (d.off) { const [k, u] = d.off.split(":"); r = G.uninstall(k, +u); }
     else if (d.setsk) { const [i, id] = d.setsk.split(":"); r = G.setSkill(+i, id); }
-    else if (d.mergeall) { r = G.mergeAll(); toast(r.ok ? t("merged_n", { n: r.n }) : t("nothing_merge")); }
+    else if (d.mergeall) { if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = t("merge_all_confirm"); return; } r = G.mergeAll(); toast(r.ok ? t("merged_n", { n: r.n }) : t("nothing_merge")); }
     else if (d.scrapall != null) { r = G.scrapAll(+d.scrapall); toast(r.ok ? t("scrap_got", { d: r.dust, m: nf(r.magic) }) : t("nothing_scrap")); }
     else if (d.filter) filter = d.filter;
     else if (d.bk) { bagKind = d.bk; filter = "all"; }
@@ -1461,6 +1464,7 @@ __ENGINE__
     }
     save();
     for (const g of r.got) if (g.uid && g.kind !== "soul") fresh.add(g.uid);
+    for (const g of r.got) if (g.kind === "skill") { const i = S().slots.indexOf(null); if (i >= 0 && !S().slots.includes(g.id)) G.setSkill(i, g.id); }
     const keep = r.got.filter(g => g.kind !== "scrapped");
     const score = g => (g.hunt ? 1000 : 0) + (g.kind === "boss" ? 500 : g.kind === "skill" ? 400 : g.kind === "item" ? (g.rar || 0) * 100 : g.kind === "mob" ? 50 : 10);
     keep.sort((a, b) => score(b) - score(a));
