@@ -1818,7 +1818,7 @@ __ENGINE__
   }
 
   // ---------- 工坊页：仓库格子 + 详情卡（卡底两组按钮，位置固定） ----------
-  let cubeMenu = true;
+  let cubeMenu = false;
   function enterBag() {
     const st = S(); wkNew = new Set([...st.items, ...st.mobs, ...st.bosses].filter(o => o.isNew).map(o => o.uid));
     G.markAllSeen(); save(); wkAuto = true;
@@ -2294,7 +2294,7 @@ __ENGINE__
   });
   $("page-nav").addEventListener("click", e => {
     const b = e.target.closest(".tab"); if (!b) return;
-    tab = b.dataset.w; filter = "all"; lastTab = null; scrapMenu = false; cubeMenu = b.dataset.w === "bag"; $("set-btn").classList.remove("on");
+    tab = b.dataset.w; filter = "all"; lastTab = null; scrapMenu = cubeMenu = false; $("set-btn").classList.remove("on");
     if (tab === "bag") enterBag();
     if (tab === "here") dkAuto = true;
     if (tab !== "bag") setSel(null);
