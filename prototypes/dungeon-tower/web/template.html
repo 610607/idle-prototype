@@ -330,6 +330,14 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 .cell.lm .lm-lv { position:absolute; left:0; right:0; bottom:4px; white-space:nowrap; text-align:center; font-size:11.5px; color:#d8c8a8; }
 .cell.lm .lm-rev { position:absolute; right:4px; top:3px; font-size:12px; font-weight:800; color:#9fb8d8; }
 .cell.lm.none { background:#120f16; border:2px dashed #6a5a40; }
+.dk-slots.lmv { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:8px; align-items:stretch; }
+.dk-col { display:flex; flex-direction:column; gap:4px; align-items:center; }
+.dk-col .dk-ch { font-size:12px; color:#cbb89a; line-height:16px; }
+.dk-col .cell { width:64px; height:64px; }
+.dk-col .cell.void { display:none; }
+.dk-col .cell.locked .c-ph { font-size:10.5px; line-height:13px; } .dk-col .cell.locked small { display:none; }
+.dk-slots.lmv .cell.lm { width:auto; height:auto; min-height:220px; }
+.dk-slots.lmv .cell.lm .lm-pic { top:46%; }
 .cell.lm .lm-q { position:absolute; left:0; right:0; top:22px; text-align:center; font-size:44px; font-weight:900; color:#6a5a40; }
 .bar-l.warn { color:#ffb070; }
 .dk-title .fillk { min-height:26px; font-size:12px; padding:0 8px; }
@@ -492,12 +500,14 @@ button.sm { padding:3px 7px; font-size:11.5px; }
   .rune-cols { grid-template-columns:minmax(0, 1fr); }
   .slot { width:70px; min-height:60px; }
   .fc { width:104px; min-height:134px; padding:6px; }
-  .dk { grid-template-columns:minmax(0, 1fr); grid-template-rows:28px 152px 32px minmax(0, 1fr) 76px; grid-template-areas:"title" "slots" "filter" "grid" "bar"; column-gap:0; }
+  .dk { grid-template-columns:minmax(0, 1fr); grid-template-rows:28px auto 32px minmax(0, 1fr) 76px; grid-template-areas:"title" "slots" "filter" "grid" "bar"; column-gap:0; }
   .dk-title { padding:0 9px; }
   .dk-slots { padding:2px 6px 6px; gap:4px; }
   .dk-row { grid-template-columns:20px repeat(4, 68px); gap:3px; }
   .dk-lab { padding:0; } .dk-lab b { font-size:12px; width:13px; line-height:1.25; word-break:break-all; white-space:normal; } .dk-lab i { display:none; }
   .cell.lm { width:68px; height:142px; }
+  .dk-col .cell { width:52px; height:52px; }
+  .dk-slots.lmv .cell.lm { min-height:200px; }
   .cell.lm .lm-pic { top:36%; }
   .cell.lm .lm-nm { font-size:12px; bottom:22px; } .cell.lm .lm-lv { font-size:10.5px; }
   .cell.lm .lm-q { top:30px; }
@@ -1747,14 +1757,12 @@ __ENGINE__
     const flPow = fl.items.reduce((a, u) => a + pwOf("item", u), 0) + fl.mobs.reduce((a, u) => a + pwOf("mob", u), 0) + pwOf("boss", fl.boss);
     const lmSel = isSel("boss", 0) ? " sel" : "";
     const lm = lb
-      ? `<button class="cell lm r3${lmSel}${lb.revive > 0 ? " dead" : ""}" data-slot="boss:${fi}:0" data-drag="1"><div class="lm-pic" style="width:${PHONE() ? 64 : 96}px;height:${PHONE() ? 64 : 96}px"><div class="art-icon" style="${artStyle(artOf("boss", lb), PHONE() ? 64 : 96)}"></div></div>${lb.revive > 0 ? `<span class="lm-rev">${secs(lb.revive)}</span>` : ""}<span class="lm-nm">${nameOf("boss", lb)}</span><span class="lm-lv">${t("lv", { n: lb.lv })}</span></button>`
+      ? `<button class="cell lm r3${lmSel}${lb.revive > 0 ? " dead" : ""}" data-slot="boss:${fi}:0" data-drag="1"><div class="lm-pic" style="width:${PHONE() ? 120 : 160}px;height:${PHONE() ? 120 : 160}px"><div class="art-icon" style="${artStyle(artOf("boss", lb), PHONE() ? 120 : 160, 4)}"></div></div>${lb.revive > 0 ? `<span class="lm-rev">${secs(lb.revive)}</span>` : ""}<span class="lm-nm">${nameOf("boss", lb)}</span><span class="lm-lv">${t("lv", { n: lb.lv })}</span></button>`
       : `<button class="cell lm none${lmSel}" data-slot="boss:${fi}:0"><span class="lm-q">?</span><span class="lm-nm">${t("lm_none")}</span><span class="lm-lv">${st.bosses.some(b => !G.placeOf("boss", b.uid)) ? t("lm_pick") : t("lm_how")}</span></button>`;
     const rowLab = (kk) => `<div class="dk-lab" title="${t("lm_role_" + kk)}"><b>${t("lm_row_" + kk)}</b><i>${t("lm_role_" + kk)}</i></div>`;
     return `<div class="dk">
       <div class="dk-title"><b>${title}</b><span class="${cls}">${why}</span><span class="dim">${vs ? t("fl_vis", { n: vs }) : t("lm_pow", { n: nf(flPow) })}</span><button class="sm fillk" data-td="deploy" ${deployN ? "" : "disabled"}>${t("dk_fill", { n: deployN })}</button></div>
-      <div class="dk-slots">${lm}
-        <div class="dk-rows"><div class="dk-row">${rowLab("mob")}${row("mob", fl.mobs)}</div>
-        <div class="dk-row">${rowLab("item")}${row("item", fl.items)}</div></div></div>
+      <div class="dk-slots lmv"><div class="dk-col"><b class="dk-ch">${t("lm_row_mob")}</b>${row("mob", fl.mobs)}</div>${lm}<div class="dk-col"><b class="dk-ch">${t("lm_row_item")}</b>${row("item", fl.items)}</div></div>
       <div class="dk-filter">${filt}</div>
       <div class="dk-grid" id="dk-grid">${grid}</div>
       <div class="dk-bar">${bar.main}</div>
