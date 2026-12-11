@@ -345,6 +345,7 @@
     const gold = n => Math.round(n * region().bounty / 5 * Math.pow(B.heat_gold, heatOf(S.region)));
     function creditTo(v, src) { if (src && src.uid) { const tag = src.kind + ":" + src.uid; if (!v.credit.includes(tag)) v.credit.push(tag); } }
     // ctx: { v, fi, sc, src:{kind, uid, si}, gilded, armor }
+    const once = (v, ctx, k) => { if (ctx.src.kind === "skill") return true; const key = ctx.src.kind + ":" + ctx.src.uid + ":" + k; if (v.multGot[key]) return false; v.multGot[key] = 1; return true; };
     function hit(ctx, elem, n) {
       const v = ctx.v;
       if (v.done) return;
@@ -362,10 +363,11 @@
         else { dealt = Math.max(1, Math.round(n / pw())); addPoison(v, dealt); }
       }
       else if (elem === "gold") {
-        dealt = gold(n); v.base += dealt; v.st.laden = true;
+        // 财、油照倍率的办法：每件东西对每人每层只加一次底数，重复出手只挂状态（收入跟强度走，不跟“活多久”走）
+        dealt = once(v, ctx, "gold") ? gold(n) : 0; v.base += dealt; v.st.laden = true;
         if (ctx.item) v.purse = { uid: ctx.item.uid, fi: ctx.fi, si: ctx.src.si, value: dealt };
       }
-      else if (elem === "oil") { dealt = gold(n); v.base += dealt; v.st.oil = true; }
+      else if (elem === "oil") { dealt = once(v, ctx, "oil") ? gold(n) : 0; v.base += dealt; v.st.oil = true; }
       creditTo(v, ctx.src);
       pushFx({ type: "hit", fi: ctx.fi, vid: v.id, elem, n: dealt, src: ctx.src.kind, uid: ctx.src.uid, si: ctx.src.si });
       react(ctx, elem);
@@ -567,6 +569,8 @@
           else if (op.bonus === "mult") v.mult += b;
           else if (op.bonus === "fear") scare(v, b * pw());
         }
+        // 读标签不积分：目标身上每层燃烧给一点倍率，每件每人每层一次
+        if (op.mult_per_burn && v.st.burn && once(v, ctx, "mpb")) { v.mult += op.mult_per_burn * v.st.burn * Math.sqrt(ctx.sc); creditTo(v, ctx.src); }
         if (op.fear_per_burn) { scare(v, v.st.burn * op.fear_per_burn * ctx.sc * pw()); react(ctx, "dark"); }
         if (op.double_poison) addPoison(v, Math.min(Math.round(op.double_poison * ctx.sc), v.st.poison));
         if (op.tag) addTag(ctx, op.tag, Math.round((op.n || 1) * ctx.sc));

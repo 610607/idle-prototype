@@ -1336,13 +1336,9 @@
      "n": 1
     },
     {
-     "bonus": "mult"
+     "mult_per_burn": 0.1
     }
-   ],
-   "grow": {
-    "on": "ignite",
-    "v": 0.1
-   }
+   ]
   },
   {
    "id": "shroom",

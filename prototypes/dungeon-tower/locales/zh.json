@@ -583,6 +583,7 @@
     "base_x": "底数 ×{n}",
     "bonus_base": "底数 +成长 {n}",
     "bonus_mult": "倍率 +成长 {n}",
+    "mult_per_burn": "目标每层燃烧倍率 +{n}",
     "bonus_fear": "恐 +成长 {n}",
     "grow_dead": "本层每倒下一人，成长 +{n}",
     "grow_fled": "本层每吓跑一人，成长 +{n}",
