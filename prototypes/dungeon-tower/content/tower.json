@@ -152,23 +152,190 @@
   "mob_xp_stop": 2
  },
  "runes": [
-  { "id": "slot_cap", "branch": "expand", "max": 2, "costs": [300, 3200], "step": 1 },
-  { "id": "dig_b2", "branch": "expand", "max": 1, "costs": [650], "step": 1 },
-  { "id": "skill_slot", "branch": "expand", "max": 2, "costs": [800, 4800], "step": 1 },
-  { "id": "dig_b3", "branch": "expand", "max": 1, "req": { "dig_b2": 1 }, "costs": [18000], "step": 1 },
-  { "id": "drop_rate", "branch": "loot", "max": 10, "base": 120, "mult": 2.35, "step": 0.12 },
-  { "id": "pack_luck", "branch": "loot", "max": 8, "req": { "drop_rate": 1 }, "base": 380, "mult": 2.5, "step": 0.25 },
-  { "id": "pack_stash", "branch": "loot", "max": 6, "req": { "drop_rate": 1 }, "base": 450, "mult": 2.6, "step": 10 },
-  { "id": "auto_open", "branch": "loot", "max": 2, "req": { "pack_luck": 1 }, "costs": [1600, 16000], "step": 1 },
-  { "id": "auto_scrap", "branch": "loot", "max": 2, "req": { "auto_open": 1 }, "costs": [4500, 36000], "step": 1 },
-  { "id": "greed_magic", "branch": "greed", "max": 20, "base": 80, "mult": 2.2, "step": 0.15 },
-  { "id": "greed_bounty", "branch": "greed", "max": 12, "req": { "greed_magic": 1 }, "base": 280, "mult": 2.35, "step": 0.15 },
-  { "id": "greed_alch", "branch": "greed", "max": 10, "req": { "greed_magic": 2 }, "base": 550, "mult": 2.4, "step": 0.25 },
-  { "id": "greed_offline", "branch": "greed", "max": 8, "req": { "greed_bounty": 1 }, "base": 900, "mult": 2.5, "step": 0.10 },
-  { "id": "legion_atk", "branch": "legion", "max": 25, "base": 100, "mult": 2.15, "step": 0.12 },
-  { "id": "legion_hp", "branch": "legion", "max": 20, "req": { "legion_atk": 1 }, "base": 180, "mult": 2.2, "step": 0.15 },
-  { "id": "legion_trap", "branch": "legion", "max": 20, "req": { "legion_atk": 1 }, "base": 220, "mult": 2.25, "step": 0.12 },
-  { "id": "legion_xp", "branch": "legion", "max": 10, "req": { "legion_hp": 1 }, "base": 480, "mult": 2.4, "step": 0.20 }
+  {
+   "id": "slot_cap",
+   "branch": "expand",
+   "max": 2,
+   "costs": [
+    300,
+    3200
+   ],
+   "step": 1
+  },
+  {
+   "id": "dig_b2",
+   "branch": "expand",
+   "max": 1,
+   "costs": [
+    650
+   ],
+   "step": 1
+  },
+  {
+   "id": "skill_slot",
+   "branch": "expand",
+   "max": 2,
+   "costs": [
+    800,
+    4800
+   ],
+   "step": 1
+  },
+  {
+   "id": "dig_b3",
+   "branch": "expand",
+   "max": 1,
+   "req": {
+    "dig_b2": 1
+   },
+   "costs": [
+    18000
+   ],
+   "step": 1
+  },
+  {
+   "id": "drop_rate",
+   "branch": "loot",
+   "max": 10,
+   "base": 120,
+   "mult": 2.35,
+   "step": 0.12
+  },
+  {
+   "id": "pack_luck",
+   "branch": "loot",
+   "max": 8,
+   "req": {
+    "drop_rate": 1
+   },
+   "base": 380,
+   "mult": 2.5,
+   "step": 0.25
+  },
+  {
+   "id": "pack_stash",
+   "branch": "loot",
+   "max": 6,
+   "req": {
+    "drop_rate": 1
+   },
+   "base": 450,
+   "mult": 2.6,
+   "step": 10
+  },
+  {
+   "id": "auto_open",
+   "branch": "loot",
+   "max": 2,
+   "req": {
+    "pack_luck": 1
+   },
+   "costs": [
+    1600,
+    16000
+   ],
+   "step": 1
+  },
+  {
+   "id": "auto_scrap",
+   "branch": "loot",
+   "max": 2,
+   "req": {
+    "auto_open": 1
+   },
+   "costs": [
+    4500,
+    36000
+   ],
+   "step": 1
+  },
+  {
+   "id": "greed_magic",
+   "branch": "greed",
+   "max": 200,
+   "base": 80,
+   "mult": 1.7,
+   "step": 0.12,
+   "compound": true
+  },
+  {
+   "id": "greed_bounty",
+   "branch": "greed",
+   "max": 200,
+   "req": {
+    "greed_magic": 1
+   },
+   "base": 280,
+   "mult": 1.75,
+   "step": 0.12,
+   "compound": true
+  },
+  {
+   "id": "greed_alch",
+   "branch": "greed",
+   "max": 10,
+   "req": {
+    "greed_magic": 2
+   },
+   "base": 550,
+   "mult": 2.4,
+   "step": 0.25
+  },
+  {
+   "id": "greed_offline",
+   "branch": "greed",
+   "max": 8,
+   "req": {
+    "greed_bounty": 1
+   },
+   "base": 900,
+   "mult": 2.5,
+   "step": 0.1
+  },
+  {
+   "id": "legion_atk",
+   "branch": "legion",
+   "max": 200,
+   "base": 100,
+   "mult": 1.6,
+   "step": 0.1,
+   "compound": true
+  },
+  {
+   "id": "legion_hp",
+   "branch": "legion",
+   "max": 200,
+   "req": {
+    "legion_atk": 1
+   },
+   "base": 180,
+   "mult": 1.6,
+   "step": 0.1,
+   "compound": true
+  },
+  {
+   "id": "legion_trap",
+   "branch": "legion",
+   "max": 200,
+   "req": {
+    "legion_atk": 1
+   },
+   "base": 220,
+   "mult": 1.65,
+   "step": 0.1,
+   "compound": true
+  },
+  {
+   "id": "legion_xp",
+   "branch": "legion",
+   "max": 10,
+   "req": {
+    "legion_hp": 1
+   },
+   "base": 480,
+   "mult": 2.4,
+   "step": 0.2
+  }
  ],
  "hits": {
   "blade": {

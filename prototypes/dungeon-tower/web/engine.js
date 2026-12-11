@@ -36,6 +36,8 @@
     // ---------- 城主符文树 ----------
     const runeLv = id => (S && S.runes && S.runes[id]) || 0;
     const runeStep = id => (RUNES[id] && RUNES[id].step) || 0;
+    // 叠乘的符文：每级乘一次（1+step），给长线不封顶的成长；其余按级数相加
+    const runeK = id => RUNES[id] && RUNES[id].compound ? Math.pow(1 + runeStep(id), runeLv(id)) : 1 + runeLv(id) * runeStep(id);
     function runeCost(id) {
       const r = RUNES[id];
       if (!r) return null;
@@ -51,17 +53,17 @@
       return true;
     }
     const canBuyRune = id => { const c = runeCost(id); return c != null && runeReqOk(id) && S.magic >= c; };
-    const magicMult = () => 1 + runeLv("greed_magic") * runeStep("greed_magic");
-    const bountyBonus = () => runeLv("greed_bounty") * runeStep("greed_bounty");
-    const alchMult = () => 1 + runeLv("greed_alch") * runeStep("greed_alch");
+    const magicMult = () => runeK("greed_magic");
+    const bountyBonus = () => runeK("greed_bounty") - 1;
+    const alchMult = () => runeK("greed_alch");
     const offlineRate = () => B.offline_rate + runeLv("greed_offline") * runeStep("greed_offline");
     const offlineCapS = () => B.offline_cap_s + runeLv("pack_stash") * 7200;
     const packCap = () => B.pack_cap + runeLv("pack_stash") * runeStep("pack_stash");
     const packLuckMult = () => 1 + runeLv("pack_luck") * runeStep("pack_luck");
-    const atkMult = () => 1 + runeLv("legion_atk") * runeStep("legion_atk");
-    const hpMult = () => 1 + runeLv("legion_hp") * runeStep("legion_hp");
-    const xpMult = () => 1 + runeLv("legion_xp") * runeStep("legion_xp");
-    const pw = () => r2(1 + runeLv("legion_trap") * runeStep("legion_trap"));
+    const atkMult = () => runeK("legion_atk");
+    const hpMult = () => runeK("legion_hp");
+    const xpMult = () => runeK("legion_xp");
+    const pw = () => r2(runeK("legion_trap"));
     function packDropChance(rid) {
       const R = REGIONS[rid || S.region];
       const base = (R && R.pack_p != null ? R.pack_p : B.pack_base_p) + heatOf(rid || S.region) * (B.pack_heat_p || 0);
