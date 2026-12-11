@@ -67,6 +67,7 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 .lt-face.none { font-size:15px; font-weight:900; color:#6a5a40; }
 .lt.dig { background:#1a1510; border-bottom:0; }
 .lt.dig b { color:#8a7a60; font-size:16px; } .lt.dig i { color:#8a7a60; font-size:10.5px; }
+.lt.dig:not(.can) { opacity:.55; }
 .lt.dig.can { background:#3a2a12; } .lt.dig.can b, .lt.dig.can i { color:#ffe299; }
 #tower { flex:1 1 auto; min-width:0; height:128px; position:relative; overflow:hidden; background:#0b090e; }
 #cv { display:block; width:100%; height:100%; cursor:pointer; }
@@ -309,6 +310,7 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 .cell.lm .lm-rev { position:absolute; right:4px; top:3px; font-size:12px; font-weight:800; color:#9fb8d8; }
 .cell.lm.none { background:#120f16; border:2px dashed #6a5a40; }
 .cell.lm .lm-q { position:absolute; left:0; right:0; top:22px; text-align:center; font-size:44px; font-weight:900; color:#6a5a40; }
+.bar-l.warn { color:#ffb070; }
 .dk-title .fillk { min-height:26px; font-size:12px; padding:0 8px; }
 .dk-title .fillk:disabled { opacity:.35; }
 .dk-filter { grid-area:filter; display:flex; align-items:center; gap:4px; padding:0 10px; }
@@ -1650,6 +1652,7 @@ __ENGINE__
     else if (cand) lines = `<div class="bar-l">${nmLv(k, cand)}</div><div class="bar-l">${statLine(k, cand)}</div>` + pairLine(k, cand, fi);
     else if (occ) lines = `<div class="bar-l">${nmLv(k, occ)}</div><div class="bar-l">${statLine(k, occ)}</div>` + pairLine(k, occ, fi);
     else lines = `<div class="bar-tip">${t("dk_empty")}</div>`;
+    { const from = cand && G.placeOf(k, cand.uid); if (from && from.fi !== fi) lines += `<div class="bar-l warn">${t("dk_move_warn", { n: S().floors[from.fi].depth })}</div>`; }
     if (sk && cand) main = btn("put", t(G.placeOf(k, cand.uid) ? "dk_move" : "dk_put"), "gold main");
     else if (sk && occ) main = btn("off", t("dk_off"), "main");
     else if (sk) main = btn("fill1", t("dk_fill1"), "gold main", !S()[kindOf[k]].some(o => !G.placeOf(k, o.uid)));
