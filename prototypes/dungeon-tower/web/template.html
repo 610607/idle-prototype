@@ -52,7 +52,7 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 .seg button.on { background:#9b3228; border-color:#e86a58; color:#fff; font-weight:800; }
 #pause.on { background:#9b3228; color:#fff; border-color:#e86a58; }
 
-#stage { flex:none; height:128px; display:flex; position:relative; background:#0b090e; border-bottom:2px solid var(--line); }
+#stage { flex:none; height:192px; display:flex; position:relative; background:#0b090e; border-bottom:2px solid var(--line); }
 #ltabs { flex:none; width:48px; display:flex; flex-direction:column; background:#100d14; border-right:1px solid var(--line); }
 .lt { flex:none; width:100%; padding:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; border:0; border-bottom:1px solid #2b2332; background:#16121a; color:var(--dim); line-height:1.1; }
 .lt b { font-size:13px; font-weight:800; color:#d8ccbc; }
@@ -69,7 +69,7 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 .lt.dig b { color:#8a7a60; font-size:16px; } .lt.dig i { color:#8a7a60; font-size:10.5px; }
 .lt.dig:not(.can) { opacity:.55; }
 .lt.dig.can { background:#3a2a12; } .lt.dig.can b, .lt.dig.can i { color:#ffe299; }
-#tower { flex:1 1 auto; min-width:0; height:128px; position:relative; overflow:hidden; background:#0b090e; }
+#tower { flex:1 1 auto; min-width:0; height:192px; position:relative; overflow:hidden; background:#0b090e; }
 #cv { display:block; width:100%; height:100%; cursor:pointer; }
 #pagewrap { flex:1 1 auto; min-height:0; position:relative; display:flex; flex-direction:column; background:var(--panel); }
 #toast { position:absolute; left:50%; bottom:6px; transform:translateX(-50%); z-index:8; padding:4px 10px; background:#140f19f2; border:1.5px solid var(--gold); color:#fff2cc; font-size:12.5px; font-weight:700; pointer-events:none; opacity:0; transition:opacity .18s; width:max-content; max-width:min(480px, calc(100% - 16px)); }
@@ -96,6 +96,10 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 .aw-arrow { font-size:22px; color:var(--gold); }
 .tab .bd.g { background:#1c4c2a; color:#b8f7c8; }
 .tab .bd.dot { min-width:0; width:8px; height:8px; padding:0; top:10px; right:calc(50% - 24px); background:#ff6b5a; }
+#coach { flex:none; display:none; align-items:center; gap:8px; padding:6px 10px 6px 14px; background:#2a2112; border-bottom:1.5px solid var(--gold); color:#ffe9b8; font-size:13px; font-weight:700; }
+#coach.on { display:flex; }
+#coach span { flex:1; }
+#coach button { min-height:24px; padding:0 8px; }
 #page-body { flex:1 1 auto; min-height:0; overflow-y:auto; padding:12px 14px; }
 .set-row { display:flex; align-items:center; gap:10px; min-height:44px; border-bottom:1px solid #2b2332; font-size:13px; }
 .set-row:last-child { border-bottom:0; }
@@ -483,6 +487,7 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 }
 /* 手机：顶栏两行 64，战斗条 128，底栏 56 */
 @media (max-width: 760px) {
+  #stage, #tower { height:128px; }
   #hud { height:64px; display:grid; grid-template-columns:auto minmax(0,1fr) auto; grid-template-rows:32px 32px; gap:0 4px; padding:0 6px; align-items:center; }
   #hud .spacer, #pause { display:none; }
   #magic-pill { grid-column:1 / 3; grid-row:1; justify-self:start; min-height:28px; padding:0 7px; gap:4px; }
@@ -640,6 +645,7 @@ button.gold:hover:not(:disabled) { filter:brightness(1.1); }
     <div id="toast"></div>
   </div>
   <div id="pagewrap">
+    <div id="coach"></div>
     <div id="page-body"></div>
     <div id="hint"></div>
   </div>
@@ -848,6 +854,7 @@ __ENGINE__
   const findAny = (kind, uid) => kind === "item" ? G.findItem(uid) : kind === "mob" ? G.findMob(uid) : G.findBoss(uid);
   const itemKey = it => it.rar >= 3 && LIBM["item." + it.id + ".leg"] ? "item." + it.id + ".leg" : "item." + it.id;
   const artOf = (kind, o) => kind === "mob" ? mobKey(o) : kind === "boss" ? bossKey(o) : kind === "item" ? itemKey(o) : kind + "." + o.id;
+  const tierLab = n => t("tier_lab", { n: n || 1 });
   const nameOf = (kind, o) => {
     if (kind === "item" && o.rar >= 3 && LOC.item_leg && LOC.item_leg[o.id]) return LOC.item_leg[o.id];
     if (kind === "mob") { const f = G.formIdOf(o); if (f) return t("form." + o.id + "_" + f); }
@@ -878,7 +885,7 @@ __ENGINE__
   // ---------- 塔剖面：每层一条矮条，几层叠着放（45° 地面，前后三条道） ----------
   const cv = $("cv"), ctx = cv.getContext("2d");
   const fxc = $("fxc"), fctx = fxc.getContext("2d");
-  let hitList = [], FH = 124, CW = 600;
+  let hitList = [], FH = 124, CW = 600, ZK = 1;
   const vpos = {}, ipos = {};
   const pops = [], beams = [], bursts = [], crystals = [], chests = [], flashes = [], lunges = {}, hurts = {}, banners = [], popGate = {}, ghosts = [], chains = {};
   const mobDeadAt = {}, riseAt = {};
@@ -1232,13 +1239,13 @@ __ENGINE__
   function renderTower(now) {
     const st = S(), tw = $("tower");
     if (activeFi >= st.floors.length) activeFi = st.floors.length - 1;
-    FH = 128;
-    const W = Math.max(240, tw.clientWidth || 600), H = FH;
+    FH = 128; ZK = PHONE() ? 1 : 1.5;  // 桌面整条放大 1.5 倍：小人 2 倍变 3 倍，还是整数像素
+    const W = Math.max(240, (tw.clientWidth || 600) / ZK), H = FH;
     CW = W;
-    const dpr = Math.min(2, devicePixelRatio || 1);
-    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    const dpr = Math.min(2, devicePixelRatio || 1), k = dpr * ZK;
+    if (cv.width !== Math.round(W * k) || cv.height !== Math.round(H * k)) { cv.width = Math.round(W * k); cv.height = Math.round(H * k); }
     // 只画选中的一层：坐标还按“第 fi 层在 fi×FH”算，整体往上平移
-    ctx.setTransform(dpr, 0, 0, dpr, 0, -activeFi * FH * dpr);
+    ctx.setTransform(k, 0, 0, k, 0, -activeFi * FH * k);
     ctx.clearRect(0, activeFi * FH, W, H);
     hitList = [];
     drawFloor(activeFi, W, now);
@@ -1274,7 +1281,7 @@ __ENGINE__
 
   // ---------- 点地图：点层选层，点格子换装（手机弹底部半屏） ----------
   function hitAt(e) {
-    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top + activeFi * FH;
+    const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / ZK, y = (e.clientY - r.top) / ZK + activeFi * FH;
     for (let i = hitList.length - 1; i >= 0; i--) { const h = hitList[i]; if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) return h; }
     return null;
   }
@@ -1296,7 +1303,7 @@ __ENGINE__
     const h = hitAt(e);
     if (h && h.kind !== "floor") { const occ = occOf(h); if (occ) { G.uninstall(h.kind, occ); save(); dirty = true; } }
   });
-  window.__hits = () => { const r = cv.getBoundingClientRect(); return hitList.filter(h => h.kind !== "floor").map(h => ({ kind: h.kind, fi: h.fi, si: h.si, cx: r.left + h.x + h.w / 2, cy: r.top + h.y - activeFi * FH + h.h / 2 })); };
+  window.__hits = () => { const r = cv.getBoundingClientRect(); return hitList.filter(h => h.kind !== "floor").map(h => ({ kind: h.kind, fi: h.fi, si: h.si, cx: r.left + (h.x + h.w / 2) * ZK, cy: r.top + (h.y - activeFi * FH + h.h / 2) * ZK })); };
 
   // ---------- 引擎事件消费 ----------
   let lastEscToast = -1e9, lastLostToast = -1e9, lastChainToast = -1e9, chainSeen = -1, lastHeatTip = -1e9;
@@ -1371,7 +1378,7 @@ __ENGINE__
           }
           if (!RM && crystals.length < 10) {
             const br = cvGet(), mp = mpGet();
-            const on = pos && fx.fi === activeFi, x0 = br.left + (on ? pos[0] : br.width * 0.5), y0 = br.top + (on ? pos[1] - 20 - activeFi * FH : br.height * 0.5);
+            const on = pos && fx.fi === activeFi, x0 = br.left + (on ? pos[0] * ZK : br.width * 0.5), y0 = br.top + (on ? (pos[1] - 20 - activeFi * FH) * ZK : br.height * 0.5);
             for (let k = 0; k < Math.min(4, 1 + Math.floor(Math.log10(fx.gained + 1))); k++) {
               crystals.push({ x0, y0, tx: mp.left + 16, ty: mp.top + 14, cx: (x0 + mp.left) / 2 + (Math.random() - 0.5) * 80, cy: Math.min(y0, mp.top) - 20, t0: now + k * 40, dur: 480 });
             }
@@ -1513,6 +1520,8 @@ __ENGINE__
   // 本层接下来：首领下一次觉醒、部下下一个形态、开新层（中段干等时有个盼头）
   function goals(fl) {
     const out = [], b = fl.boss && G.findBoss(fl.boss);
+    if (b && b.revive > 0) out.push(t("goal_boss_dead", { name: nameOf("boss", b) }));
+    if (b && G.bossTalPoints(b) > 0) out.push(t("goal_boss_pt", { name: nameOf("boss", b), n: G.bossTalPoints(b) }));
     if (b) { const a = (G.BOSSES[b.id].aw || []).find(x => b.lv < x.lv); if (a) out.push(t("goal_aw", { name: nameOf("boss", b), n: a.lv, lv: b.lv, x: b.xp || 0, need: G.bossXpNeed(b) })); }
     const seen = new Set();
     for (const u of fl.mobs) {
@@ -1546,6 +1555,28 @@ __ENGINE__
     const s = nf(shownMagic);
     if ($("magic-num").textContent !== s) $("magic-num").textContent = s;
   }
+  // 开局几步提示：一次只给一条，做到了或点 ✕ 就不再出；记在存档里
+  let speedTouched = false;
+  const COACH = [
+    ["deploy", st => deployN > 0 && st.time > 20, st => deployN === 0],
+    ["rune", st => affordableRuneCount() > 0, st => Object.values(st.runes).some(v => v > 0)],
+    ["speed", st => st.time > 180, () => speedTouched],
+    ["dig", st => st.floors.length === 1 && G.digCost() != null && G.digCost() <= st.magic, st => st.floors.length > 1],
+    ["raid", st => G.raidReady() && !st.cleared.length, st => st.cleared.length > 0 || tab === "region"],
+  ];
+  function renderCoach() {
+    const st = S(), done = st.coach || (st.coach = {});
+    let cur = null;
+    for (const [k, show, fin] of COACH) {
+      if (done[k]) continue;
+      if (done["s_" + k] && fin(st)) { done[k] = 1; continue; }
+      if (show(st)) { done["s_" + k] = 1; cur = k; break; }
+    }
+    const h = cur ? `<span>${t("coach." + cur)}</span><button class="sm" data-coach="${cur}">✕</button>` : "";
+    const el = $("coach");
+    if (el.innerHTML !== h) { el.innerHTML = h; el.classList.toggle("on", !!cur); }
+  }
+  $("coach").addEventListener("click", e => { const b = e.target.closest("[data-coach]"); if (b) { (S().coach || (S().coach = {}))[b.dataset.coach] = 1; save(); renderCoach(); } });
   const lastHeat = { rid: null, h: 0, t: -1e9 };
   function renderHUD() {
     const st = S(), rid = st.region, m = G.metrics();
@@ -1579,7 +1610,7 @@ __ENGINE__
   $("spd").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; setSpeed(+b.dataset.s); });
   $("pause").addEventListener("click", () => { paused = !paused; renderHUD(); });
   $("set-btn").addEventListener("click", () => { tab = tab === "set" ? "here" : "set"; $("set-btn").classList.toggle("on", tab === "set"); dirty = true; saveUi(); });
-  function setSpeed(v) { speed = v; for (const x of $("spd").children) x.classList.toggle("on", +x.dataset.s === v); }
+  function setSpeed(v) { if (v !== 1) speedTouched = true; speed = v; for (const x of $("spd").children) x.classList.toggle("on", +x.dataset.s === v); }
   window.__speed = setSpeed;
 
   // ---------- 页面：本层（手机才有页签）/ 天赋 / 背包 / 地区 ----------
@@ -1690,7 +1721,7 @@ __ENGINE__
   const slotLab = a => { const sl = G.AFFIX[a.id].slot, k = sl === "pair" ? "pair" : sl === "do" ? "do" : sl === "if" ? "if" : "mod"; return `<span class="sk sk-${k}">${k === "pair" ? t("wk_pair") : t("sock." + k)}</span>`; };
   function glyphCell(gl, op) {
     op = op || {};
-    return `<button class="cell gl t${gl.t || 1}${op.sel ? " sel" : ""}" data-uid="${gl.uid}" data-k="glyph" ${op.gi != null ? `data-gi="${op.gi}"` : ""}><span class="g-rune">${t("affix_name." + gl.id).slice(-1)}</span><span class="c-lv">T${gl.t || 1}</span>${op.star ? `<span class="c-star">★</span>` : ""}${op.count > 1 ? `<span class="c-br">×${op.count}</span>` : ""}<span class="c-nm">${t("affix_name." + gl.id)}</span></button>`;
+    return `<button class="cell gl t${gl.t || 1}${op.sel ? " sel" : ""}" data-uid="${gl.uid}" data-k="glyph" ${op.gi != null ? `data-gi="${op.gi}"` : ""}><span class="g-rune">${t("affix_name." + gl.id).slice(-1)}</span><span class="c-lv">${tierLab(gl.t)}</span>${op.star ? `<span class="c-star">★</span>` : ""}${op.count > 1 ? `<span class="c-br">×${op.count}</span>` : ""}<span class="c-nm">${t("affix_name." + gl.id)}</span></button>`;
   }
   // 插上这块能不能凑成符文之语（只有道具能凑）
   function wordIfAdd(o, gid) {
@@ -1801,7 +1832,7 @@ __ENGINE__
     if (kind === "item") h += `<div class="tx">${itemText(o)}</div>` + gearAffixHtml(o, placed, st, true);
     else if (kind === "mob") { const tx = mobText(o); h += `<div class="tx">${tx.stat}</div><div class="af">◇ ${tx.skill}</div>` + gearAffixHtml(o, placed, st, true); }
     else { const tx = bossText(o); h += `<div class="tx">${tx.stat}</div><div class="af sp">◇ ${tx.skill}</div>${tx.pas ? `<div class="af">◇ ${tx.pas}</div>` : ""}`; }
-    return h + `<div class="acts">${kind === "boss" ? `<button class="sm gold" data-btree="${o.uid}">${t("btal_open", { n: G.bossTalPoints(o) })}</button>` : ""}<button class="sm" data-do="forge" data-u="${kind}:${o.uid}">${t("dk_forge")}</button></div></div>`;
+    return h + `<div class="acts">${kind === "boss" ? `<button class="sm gold" data-btree="${o.uid}">${t("btal_open", { n: G.bossTalPoints(o) })}</button>` : ""}${kind === "boss" ? "" : `<button class="sm" data-do="forge" data-u="${kind}:${o.uid}">${t("dk_forge")}</button>`}</div></div>`;
   }
   // 对比栏：手机一条 76 高，桌面整列。按选中的东西给主键和次键
   function barHtml(fi) {
@@ -1906,11 +1937,11 @@ __ENGINE__
   function glyphCard(gl) {
     const A = G.AFFIX[gl.id], m = G.glyphMergeable(gl.uid).length + 1, canM = (gl.t || 1) < G.tierMax();
     const nWords = (DATA.words || []).filter(w => w.need.includes(gl.id)).length;
-    const rows = [`<div class="wr fixed">${slotLab(gl)}<i class="tb t${gl.t || 1}">T${gl.t || 1}</i><span class="tx2">${affixText(gl)}</span></div>`];
+    const rows = [`<div class="wr fixed">${slotLab(gl)}<i class="tb t${gl.t || 1}">${tierLab(gl.t)}</i><span class="tx2">${affixText(gl)}</span></div>`];
     if (A.only) rows.push(`<div class="wr skill"><span class="tx2">${t("gl_only", { k: t("tab_" + A.only) })}</span></div>`);
     if (nWords) rows.push(`<div class="wr skill"><span class="tx2">${t("gl_words", { n: nWords })}</span></div>`);
     return `<div class="wk-card">
-      <div class="wk-head"><span class="g-rune hd t${gl.t || 1}">${t("affix_name." + gl.id).slice(-1)}</span><div><b>${t("affix_name." + gl.id)}</b><div class="rr">${t("tab_glyph")} · T${gl.t || 1}</div></div><button class="sm x" data-desel="1">✕</button></div>
+      <div class="wk-head"><span class="g-rune hd t${gl.t || 1}">${t("affix_name." + gl.id).slice(-1)}</span><div><b>${t("affix_name." + gl.id)}</b><div class="rr">${t("tab_glyph")} · ${tierLab(gl.t)}</div></div><button class="sm x" data-desel="1">✕</button></div>
       <div class="wk-base">${t("gl_how")}</div>
       <div class="wk-rows">${rows.join("")}</div>
       <div class="wk-btns">${canM ? `<button class="wide ${m >= 3 ? "gold" : ""}" data-gmerge="${gl.uid}" ${m >= 3 ? "" : "disabled"}>${t("gl_merge", { n: Math.min(3, m), t: (gl.t || 1) + 1 })}</button>` : `<button class="wide" disabled>${t("gl_top")}</button>`}<button data-gscrap="${gl.uid}">${t("gl_scrap", { n: Math.round((B.glyph_dust || 5) * (gl.t || 1) * (1 + DATA.regions.findIndex(r => r.id === S().region))) })}</button></div>
@@ -1925,7 +1956,7 @@ __ENGINE__
   function wkCard(kind, o) {
     const st = S(), placed = G.placeOf(kind, o.uid), now = performance.now();
     if (affSel == null || (affSel !== "e" && !(o.affixes || [])[affSel]) || (affSel === "e" && G.usedSockets(o) >= G.socketsOf(o))) affSel = kind === "boss" ? null : defAff(o);
-    const tb = a => `<i class="tb t${a.t || 1}">T${a.t || 1}</i>`;
+    const tb = a => `<i class="tb t${a.t || 1}">${tierLab(a.t)}</i>`;
     const fl = ai => flash && flash.uid === o.uid && flash.ai === ai && now < flash.until ? (flash.up ? " flash2" : " flash") : "";
     const up = ai => fl(ai) ? (flash.old ? `<span class="was">${t("wk_was", { text: flash.old })}</span>` : "") + (flash.up ? `<span class="tier-up">${flash.up}</span>` : "") : "";
     const rows = [];
@@ -2006,7 +2037,7 @@ __ENGINE__
   }
   // 地城页的只读详情卡用（ro）
   function gearAffixHtml(o, placed, st, ro) {
-      const tb = a => `<i class="tb t${a.t || 1}">T${a.t || 1}</i>`;
+      const tb = a => `<i class="tb t${a.t || 1}">${tierLab(a.t)}</i>`;
       const btns = ai => ro ? "" : ` <button class="sm" data-reroll="${o.uid}:${ai}" ${st.dust < G.rerollCost(o) ? "disabled" : ""}>${t("reroll", { c: G.rerollCost(o) })}</button><button class="sm" data-reforge="${o.uid}:${ai}" ${st.dust < G.reforgeCost(o) ? "disabled" : ""}>${t("reforge", { c: G.reforgeCost(o) })}</button>`;
       const fixed = [], socks = [], pairs = [];
       o.affixes.forEach((a, ai) => { const sl = G.AFFIX[a.id].slot; (a.id === "pair" ? pairs : sl === "special" || a.innate ? fixed : socks).push([a, ai]); });
@@ -2226,7 +2257,7 @@ __ENGINE__
       // 结果写回原行：原行闪金，升档再飘一个“T3 → T4”；按钮不挪
       const [u, a] = (d.reroll || d.reforge).split(":"), it = G.findGear(+u), t0 = it.affixes[+a].t || 1, old = affixText(it.affixes[+a]);
       r = d.reroll ? G.reroll(+u, +a) : G.reforge(+u, +a);
-      if (r.ok) { const t1 = it.affixes[+a].t || 1; flash = { uid: +u, ai: +a, until: performance.now() + 1800, old, up: t1 > t0 ? `T${t0} → T${t1}` : "" }; }
+      if (r.ok) { const t1 = it.affixes[+a].t || 1; flash = { uid: +u, ai: +a, until: performance.now() + 1800, old, up: t1 > t0 ? `${tierLab(t0)} → ${tierLab(t1)}` : "" }; }
     }
     else if (d.gpick) { gpick = d.gpick === "1" && !gpick; dirty = true; return; }
     else if (d.pull) { const [u, a] = d.pull.split(":").map(Number); r = G.unsocketGlyph(u, a); if (r.ok) { toast(t("gl_pulled", { name: t("affix_name." + r.glyph.id) })); affSel = null; } }
@@ -2469,7 +2500,7 @@ __ENGINE__
     if (g.kind === "item") { const it = G.findItem(g.uid); return { art: G.ITEMS[g.id].art, k: t("tab_item"), n: t("item." + g.id), rar: g.rar, d: it ? itemText(it) : "", badge: `<span class="pb" style="background:#18131c"><span class="rar${g.rar}">${LOC.rar[g.rar]}</span></span>` }; }
     if (g.kind === "mob") { const m = G.findMob(g.uid); return { art: G.MOBS[g.id].art, k: t("tab_mob"), n: t("mob." + g.id), rar: g.rar || 0, d: m ? mobText(m).skill : "", badge: (() => { const tot = S().mobs.filter(x => x.id === g.id).length; return g.dup >= 3 ? `<span class="pb up">${t("dup_merge", { n: g.dup })}</span>` : `<span class="pb">${tot > 1 ? t("dup_n", { n: tot }) : t("new")}</span>`; })() }; }
     if (g.kind === "boss") { const b = G.findBoss(g.uid); return { art: G.BOSSES[g.id].art, k: t("tab_boss"), n: t("boss." + g.id), rar: 3, d: b ? bossText(b).skill : "", badge: `<span class="pb ${g.dup ? "up" : ""}">${g.dup ? t("dup_feed") : t("new")}</span>` }; }
-    if (g.kind === "glyph") { const gl = findGlyph(g.uid); return { glyph: gl, k: t("tab_glyph"), n: t("affix_name." + g.id) + " T" + (g.t || 1), rar: Math.min(3, Math.floor(((g.t || 1) - 1) / 2)), d: gl ? affixText(gl) : "", badge: "" }; }
+    if (g.kind === "glyph") { const gl = findGlyph(g.uid); return { glyph: gl, k: t("tab_glyph"), n: t("affix_name." + g.id) + " " + tierLab(g.t), rar: Math.min(3, Math.floor(((g.t || 1) - 1) / 2)), d: gl ? affixText(gl) : "", badge: "" }; }
     if (g.kind === "soul") return { art: G.BOSSES[g.id].art, k: t("tab_boss"), n: t("boss." + g.id), rar: 2, d: "", badge: `<span class="pb up">${t("got_soul", { n: g.n })}</span>` };
     if (g.kind === "skill") return { art: G.SKILLS[g.id].art, k: t("skill_t"), n: t("skill." + g.id), rar: 2, d: skillText(g.id), badge: `<span class="pb">${t("got_skill")}</span>` };
     return { art: "upgrade", k: "", n: t("got_dust", { n: g.n }), rar: 0, d: "", badge: "" };
@@ -2656,7 +2687,7 @@ __ENGINE__
     tickMagic(now);
     slowT += dt; saveT += dt;
     if (dirty && !ptrDown) { dirty = false; renderHUD(); renderPage(); saveUi(); }
-    if (slowT > 0.35 && !ptrDown) { slowT = 0; renderHUD(); if (tab !== "bag") renderPage(); }
+    if (slowT > 0.35 && !ptrDown) { slowT = 0; renderHUD(); renderCoach(); if (tab !== "bag") renderPage(); }
     sampleRaid(!paused ? dt * speed * TS : 0);
     if (saveT > 5) { saveT = 0; save(); }
     requestAnimationFrame(loop);
