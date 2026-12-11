@@ -1,6 +1,7 @@
 {
  "version": 10,
  "balance": {
+    "fast_clear_s": 3,
   "start_magic": 60,
   "walk_s": 1.25,
   "party_gap_s": 1.0,

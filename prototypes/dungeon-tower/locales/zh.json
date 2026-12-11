@@ -504,7 +504,9 @@
     "form_base": "本相",
     "form_need": "{what} {n}/{need}",
     "form_use": "换上",
-    "form_on": "使用中"
+    "form_on": "使用中",
+    "heat_low_tip": "冒险者进门就倒，提高悬赏收入更多",
+    "armor_tag": "{name}，刃伤 -{p}%"
   },
   "btal_branch": {
     "act": "主动",
@@ -702,7 +704,7 @@
   },
   "trait_desc": {
     "wary": "每层跳过第一件道具",
-    "brave": "精神 ×1.5",
+    "brave": "精神 ×{x}",
     "res_fire": "火伤减半",
     "res_poison": "毒伤减半",
     "res_blade": "刃伤减半",
@@ -935,5 +937,19 @@
     "rx_spread_fire": "在场时延烧",
     "rx_fumble": "在场时失手",
     "part": "参与拦下"
-  }
+  },
+  "trait_short": {
+    "wary": "警",
+    "brave": "勇",
+    "res_fire": "火",
+    "res_poison": "毒",
+    "res_blade": "刃",
+    "purify": "净"
+  },
+  "armor_name": [
+    "无甲",
+    "轻甲",
+    "中甲",
+    "重甲"
+  ]
 }

@@ -1091,6 +1091,8 @@ __ENGINE__
       ctx.fillStyle = "#e85042"; ctx.fillRect(bx, by, bw * Math.max(0, v.hp / v.hpMax), 2);
       ctx.fillStyle = "#a382f0"; ctx.fillRect(bx, by + 3, bw * Math.max(0, v.sp / v.spMax), 2);
       if (v.treasure) drawLib(ctx, "chest.2", 0, bx + bw + 7, by + 8, 0.35);
+      if (v.armorPct > 0) { const a = Math.round(v.armorPct * 10); ctx.fillStyle = "#09070ce8"; ctx.fillRect(bx - 9, by - 2, 8, 9); ctx.fillStyle = a >= 5 ? "#e8e4dc" : a >= 3 ? "#b8b2a6" : "#8a8478"; ctx.beginPath(); ctx.moveTo(bx - 8, by - 1); ctx.lineTo(bx - 2, by - 1); ctx.lineTo(bx - 2, by + 3); ctx.lineTo(bx - 5, by + 6); ctx.lineTo(bx - 8, by + 3); ctx.closePath(); ctx.fill(); }
+      if (v.traits && v.traits.length) { ctx.font = "bold 8px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "top"; let tx2 = bx; for (const tr of v.traits) { const c = LOC.trait_short[tr]; if (!c) continue; ctx.fillStyle = "#09070ce8"; ctx.fillRect(tx2 - 1, by - 11, 10, 10); ctx.fillStyle = "#ffd98a"; ctx.fillText(c, tx2, by - 10); tx2 += 11; } }
       const dots = [];
       if (v.st.burn > 0) dots.push("#ff8338");
       if (v.st.poison > 0) dots.push("#7fd44a");
@@ -1259,7 +1261,7 @@ __ENGINE__
   window.__hits = () => { const r = cv.getBoundingClientRect(); return hitList.filter(h => h.kind !== "floor").map(h => ({ kind: h.kind, fi: h.fi, si: h.si, cx: r.left + h.x + h.w / 2, cy: r.top + h.y - activeFi * FH + h.h / 2 })); };
 
   // ---------- 引擎事件消费 ----------
-  let lastEscToast = -1e9, lastLostToast = -1e9, lastChainToast = -1e9, chainSeen = -1;
+  let lastEscToast = -1e9, lastLostToast = -1e9, lastChainToast = -1e9, chainSeen = -1, lastHeatTip = -1e9;
   function ingestFx() {
     const now = performance.now();
     let mpR = null, pkR = null, cvR = null;
@@ -1279,8 +1281,12 @@ __ENGINE__
       if (pops.length > 18) pops.shift();
       pops.push({ fi, x: pos[0] + (Math.random() - 0.5) * 6, y: baseY - Math.min(stack, 2) * 14, txt, col, big, t: at ?? now });
     };
-    const cc = S().chainCut || 0;
+    const st0 = S(), cc = st0.chainCut || 0;
     if (cc > chainSeen) { if (chainSeen >= 0 && now - lastChainToast > 60000) { lastChainToast = now; toast(t("chain_full")); } chainSeen = cc; } else if (chainSeen < 0) chainSeen = cc;
+    if (now - lastHeatTip > 90000 && st0.autoHeat === false && G.heatOf(st0.region) < G.heatCapOf(st0.region)) {
+      const m = G.metrics();
+      if (m.avgClearS > 0 && m.avgClearS < (B.fast_clear_s || 3) && m.stopsPerMin >= 3) { lastHeatTip = now; toast(t("heat_low_tip")); bump($("heat-chip"), "pulse"); }
+    }
     for (const fx of G.drainFx()) {
       if (fx.type === "hit") {
         if (!tier0(fx.fi)) continue;
@@ -2465,8 +2471,8 @@ __ENGINE__
       if (!info.open) { h += `<div class="rg locked"><div class="rh"><b>${regionName(R.id)}</b><span class="chip">${t("region_locked", { prev })}</span><span class="small">${t("region_scale", { n: R.scale })} · ${t("region_bounty", { n: R.bounty })}</span></div></div>`; continue; }
       h += `<div class="rg ${cur ? "cur" : ""}"><div class="rh"><b>${regionName(R.id)}</b>${cur ? `<span class="chip">${t("region_cur")}</span>` : `<button class="sm gold" data-go="${R.id}" ${st.raid ? "disabled" : ""}>${t("region_go")}</button>`}</div>
         <div class="rs">${t("region_scale", { n: R.scale })} · ${t("region_bounty", { n: R.bounty })} · ${t("region_pack_p", { p: Math.round(info.packP * 100) })}</div>
-        <div class="rs">${t("region_kinds")}：${info.kinds.map(k => t("kind." + k)).join("、")}</div>
-        <div class="rs">${info.traits.map(x => `<span class="chip">${t("trait." + x)}：${t("trait_desc." + x)}</span>`).join("")}${info.skills.map(x => `<span class="chip vsk">${t("vskill." + x)}：${t("vskill_desc." + x, { s: rt(B.dash_s), cd: rt((DATA.vskills[x] || {}).cd || 0), x: B.fireball_x })}</span>`).join("")}</div>
+        <div class="rs">${t("region_kinds")}：${info.kinds.map(k => { const a = (G.KINDS[k] || {}).armor || 0; return t("kind." + k) + (a ? `（${t("armor_tag", { name: LOC.armor_name[a], p: Math.round((B.armor_pct[a] || 0) * 100) })}）` : ""); }).join("、")}</div>
+        <div class="rs">${info.traits.map(x => `<span class="chip">${t("trait." + x)}：${t("trait_desc." + x, { x: B.brave_sp })}</span>`).join("")}${info.skills.map(x => `<span class="chip vsk">${t("vskill." + x)}：${t("vskill_desc." + x, { s: rt(B.dash_s), cd: rt((DATA.vskills[x] || {}).cd || 0), x: B.fireball_x })}</span>`).join("")}</div>
         <div class="rs">${t("region_drops")}：${drops.join("、")}</div>
         <div class="rs">${t("region_affix")}：${aff.join("、")} · ${t("region_unique")}：${t("item." + R.unique)} · ${t("region_raid_boss")}：${R.raid_boss.map(b => t("boss." + b)).join("、")}</div></div>`;
     }
@@ -2483,11 +2489,12 @@ __ENGINE__
     if (b && b.dataset.btreset) { G.resetBossTal(btUid); save(); dirty = true; renderBossTree(); }
     if (b && b.dataset.btlv) { if (G.levelBoss(btUid).ok) { save(); dirty = true; } renderBossTree(); }
   });
-  let raidLog = null, raidSpeed = null;
+  let raidLog = null, raidSpeed = null, raidFollowFi = -1;
   function sampleRaid(gdt) {
     const st = S(), rv = st.visitors.filter(v => v.isRaid && !v.done && v.progress >= 0);
     if (!rv.length) return;
-    if (!sel) { const fi = Math.min(...rv.map(v => v.fi)); if (activeFi !== fi) setFloor(fi); }
+    // 讨伐队往下走到新的一层才跟过去；玩家自己点了别的层就不再拉回来
+    { const fi = Math.min(...rv.map(v => v.fi)); if (fi !== raidFollowFi) { raidFollowFi = fi; if (!sel && activeFi !== fi) setFloor(fi); } }
     if (!raidLog) raidLog = { hpMax: st.visitors.filter(v => v.isRaid && !v.done).reduce((a, v) => a + v.hpMax, 0), fl: {} };
     const byFi = {};
     for (const v of rv) (byFi[v.fi] = byFi[v.fi] || []).push(v);
@@ -2505,7 +2512,7 @@ __ENGINE__
       const pc = x => Math.min(100, Math.round(x / L.hpMax * 100)) + "%";
       return `<tr><td>B${f.depth}</td><td>${t("rl_time", { s: Math.round(e.t / TS) })}</td><td>${t("rl_hp", { a: pc(e.hp0), b: pc(e.hp1) })}</td><td>${t("rl_sp", { a: Math.round(e.sp0 * 100) + "%", b: Math.round(e.sp1 * 100) + "%" })}</td></tr>`;
     });
-    raidLog = null;
+    raidLog = null; raidFollowFi = -1;
     return `<table class="rl"><tr><th>${t("rl_floor")}</th><th>${t("rl_t")}</th><th>${t("rl_h")}</th><th>${t("rl_s")}</th></tr>${rows.join("")}</table>`;
   }
   function raidResult(win, rid) {
