@@ -446,7 +446,8 @@
     "vs_burn": "对燃烧的 ×{v}",
     "vs_raid": "对讨伐队 ×{v}",
     "every": "每 {v} 秒对本层所有人再出手",
-    "splash": "波及本层其他人，按 {p}% 算"
+    "splash": "波及本层其他人，按 {p}% 算",
+    "pair": "和{name}同层时，效果 ×{v}"
   },
   "special": {
     "aftershock": "余震",
@@ -644,7 +645,8 @@
     "vs_burn": "打着火",
     "vs_raid": "打讨伐",
     "every": "连发",
-    "splash": "溅射"
+    "splash": "溅射",
+    "pair": "配合"
   },
   "tier": [
     "普通卡包",

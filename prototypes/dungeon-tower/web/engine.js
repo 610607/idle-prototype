@@ -355,7 +355,7 @@
     function runItem(v, fi, it, si, again) {
       const d = ITEMS[it.id];
       let sc = itemSc(it);
-      for (const a of it.affixes) { const A = AFFIX[a.id]; if (A.slot === "if" && has(v, A.cond)) sc *= a.v; }
+      for (const a of it.affixes) { const A = AFFIX[a.id]; if ((A.slot === "if" && has(v, A.cond)) || (A.slot === "pair" && pairOn(fi, a))) sc *= a.v; }
       const ctx = { v, fi, sc, unit: pw(), item: it, src: { kind: "item", uid: it.uid, si }, gilded: it.affixes.some(a => a.id === "gilded") };
       it.trig++;
       (v.seen = v.seen || []).push(it.uid);
@@ -813,11 +813,56 @@
       return { ok: true };
     }
 
-    function rollV(A, rar) {
+    // 词缀档位 T1~T7：越往后的地区出越高档，稀有以上、讨伐掉的再高一档
+    const tierMax = () => B.tier_max || 7;
+    function tierFor(rid, rar, raid) {
+      let t = regionIdx(rid || S.region) + 1;
+      if (rar >= 2 && rng() < 0.5) t++;
+      if (raid) t++;
+      return Math.min(tierMax(), t);
+    }
+    const tierK = t => 1 + ((t || 1) - 1) * (B.tier_step || 0.25);
+    function rollV(A, rar, tier) {
       const [lo, hi] = A.range;
       const t = Math.min(1, rng() * 0.7 + rar * 0.1);
-      const v = lo + (hi - lo) * t;
-      return A.slot === "do" ? Math.max(1, Math.round(v)) : r2(v);
+      const v = lo + (hi - lo) * t, k = tierK(tier);
+      if (A.slot === "do") return Math.max(1, Math.round(v * k));
+      if (A.slot === "if" || A.slot === "pair") return r2(1 + (v - 1) * k);
+      if (A.slot === "when") return r2(Math.max(2, v / Math.sqrt(k)));
+      return r2(v * Math.sqrt(k));
+    }
+    const rollAffix = (A, rar, tier) => ({ id: A.id, v: rollV(A, rar, tier), t: tier });
+    // 词缀槽：稀有度 +1 个，掉落时空一个，用魔尘刻
+    const isSocket = a => !a.innate && AFFIX[a.id].slot !== "special" && AFFIX[a.id].slot !== "pair";
+    const socketsOf = it => ITEMS[it.id].unique ? it.affixes.filter(isSocket).length : it.rar + 1;
+    const usedSockets = it => it.affixes.filter(isSocket).length;
+    const carveCost = it => (B.carve_dust || 20) * (1 + it.rar);
+    function insertAffix(it, a) { it.affixes.splice(usedSockets(it), 0, a); }
+    function carve(uid) {
+      const it = findItem(uid);
+      if (!it || usedSockets(it) >= socketsOf(it) || S.dust < carveCost(it)) return { ok: false };
+      const A = pickAffix(it.affixes.map(a => a.id), S.region, sockKind(usedSockets(it))) || pickAffix(it.affixes.map(a => a.id));
+      if (!A) return { ok: false };
+      S.dust -= carveCost(it);
+      insertAffix(it, rollAffix(A, it.rar, tierFor(S.region, it.rar)));
+      pushFx({ type: "levelup", kind: "item", uid });
+      return { ok: true };
+    }
+    // 配合句：点名本区掉落池里的一只小怪或一件道具，同层就加倍
+    function rollPair(it, rid, tier) {
+      const R = REGIONS[rid || S.region];
+      const opts = (R.pool || []).filter(e => (e[0] === "mob" || e[0] === "item") && e[1] && e[1] !== it.id && !(ITEMS[e[1]] && ITEMS[e[1]].unique));
+      const e = opts.length ? pick(opts) : ["mob", pick(DATA.mobs).id];
+      const A = AFFIX.pair;
+      return { id: "pair", k: e[0], ref: e[1], v: rollV(A, it.rar, tier), t: tier };
+    }
+    function addPair(it, rid, raid) {
+      if (it.rar >= 2 && AFFIX.pair && !it.affixes.some(a => a.id === "pair")) it.affixes.push(rollPair(it, rid, tierFor(rid, it.rar, raid)));
+    }
+    function pairOn(fi, a) {
+      const fl = S.floors[fi];
+      return a.k === "mob" ? fl.mobs.some(uid => { const m = uid && findMob(uid); return m && m.id === a.ref && m.revive <= 0; })
+        : fl.items.some(uid => { const x = uid && findItem(uid); return x && x.id === a.ref; });
     }
     function rollRar(raid) {
       const w = raid ? B.rarity_w_raid : B.rarity_w;
@@ -826,20 +871,25 @@
       return 0;
     }
     // 词缀按地区偏好抽：刷哪个区就偏哪类词缀
-    function pickAffix(exclude, rid) {
+    // 三类槽：做法（附带）、条件（对谁加倍）、手法（时机/溅射）；第 n 个槽按表轮着来
+    const SOCK = { do: "do", if: "if", when: "mod", who: "mod" };
+    const sockKind = n => (B.socket_kinds || ["do", "if", "mod"])[n % (B.socket_kinds || ["do", "if", "mod"]).length];
+    function pickAffix(exclude, rid, kind) {
       const w = (REGIONS[rid || S.region].affix_w) || {};
-      const pool = DATA.affixes.filter(A => !exclude.includes(A.id)).map(A => [A, 0, w[A.id] ?? 1]);
+      const pool = DATA.affixes.filter(A => A.slot !== "pair" && !exclude.includes(A.id) && (!kind || SOCK[A.slot] === kind)).map(A => [A, 0, w[A.id] ?? 1]);
       return pool.length ? wpick(pool)[0] : null;
     }
     function rollItem(id, raid, rid) {
       const rar = ITEMS[id].unique ? 3 : rollRar(raid), affixes = [];
       for (let k = 0; k < rar; k++) {
-        const A = pickAffix(affixes.map(a => a.id), rid);
+        const A = pickAffix(affixes.map(a => a.id), rid, sockKind(k)) || pickAffix(affixes.map(a => a.id), rid);
         if (!A) break;
-        affixes.push({ id: A.id, v: rollV(A, rar) });
+        affixes.push(rollAffix(A, rar, tierFor(rid, rar, raid)));
       }
       if (!ITEMS[id].unique && (rar === 3 || (raid && rng() < 0.3))) affixes.push({ id: pick(DATA.specials).id, v: 0 });
-      return newItem(id, rar, affixes);
+      const it = newItem(id, rar, affixes);
+      if (!ITEMS[id].unique) addPair(it, rid, raid);
+      return it;
     }
     // A pack keeps its place of origin and trail even if the player moves on before opening it.
     function makeHuntPack(rid, tier) {
@@ -1017,8 +1067,9 @@
       S.items = S.items.filter(x => !others.includes(x));
       it.rar++;
       it.enh = Math.max(it.enh, ...others.map(o => o.enh));
-      const A = pickAffix(it.affixes.map(a => a.id));
-      if (A) it.affixes.splice(it.affixes.filter(a => AFFIX[a.id].slot !== "special").length, 0, { id: A.id, v: rollV(A, it.rar) });
+      const A = pickAffix(it.affixes.map(a => a.id), S.region, sockKind(usedSockets(it))) || pickAffix(it.affixes.map(a => a.id));
+      if (A && usedSockets(it) < socketsOf(it)) insertAffix(it, rollAffix(A, it.rar, tierFor(S.region, it.rar)));
+      addPair(it, S.region);
       if (it.rar === 3 && !it.affixes.some(a => AFFIX[a.id].slot === "special")) it.affixes.push({ id: pick(DATA.specials).id, v: 0 });
       pushFx({ type: "levelup", kind: "item", uid });
       return { ok: true };
@@ -1038,12 +1089,13 @@
       S.items = S.items.filter(x => !eat.includes(x));
       const nextRar = rar + 1, affixes = [];
       for (let k = 0; k < nextRar; k++) {
-        const A = pickAffix(affixes.map(a => a.id), S.region);
+        const A = pickAffix(affixes.map(a => a.id), S.region, sockKind(k)) || pickAffix(affixes.map(a => a.id), S.region);
         if (!A) break;
-        affixes.push({ id: A.id, v: rollV(A, nextRar) });
+        affixes.push(rollAffix(A, nextRar, tierFor(S.region, nextRar)));
       }
       if (nextRar === 3) affixes.push({ id: pick(DATA.specials).id, v: 0 });
       const it = newItem(baseId, nextRar, affixes);
+      addPair(it, S.region);
       S.items.push(it);
       pushFx({ type: "levelup", kind: "item", uid: it.uid });
       return { ok: true, item: it };
@@ -1109,17 +1161,18 @@
     function reroll(uid, ai) {
       const it = findItem(uid), a = it && it.affixes[ai], A = a && AFFIX[a.id];
       if (!A || !A.range || S.dust < rerollCost(it)) return { ok: false };
-      S.dust -= rerollCost(it); a.v = rollV(A, it.rar);
+      S.dust -= rerollCost(it); a.t = Math.max(a.t || 1, tierFor(S.region, it.rar)); a.v = rollV(A, it.rar, a.t);
       pushFx({ type: "levelup", kind: "item", uid });
       return { ok: true };
     }
     function reforge(uid, ai) {
       const it = findItem(uid), a = it && it.affixes[ai], A = a && AFFIX[a.id];
-      if (!A || A.slot === "special" || S.dust < B.reforge_dust) return { ok: false };
-      const opts = DATA.affixes.filter(x => !it.affixes.some(y => y.id === x.id));
+      if (!A || A.slot === "special" || A.slot === "pair" || S.dust < B.reforge_dust) return { ok: false };
+      const all = DATA.affixes.filter(x => x.slot !== "pair" && !it.affixes.some(y => y.id === x.id)), same = all.filter(x => SOCK[x.slot] === SOCK[A.slot]);
+      const opts = same.length ? same : all;
       if (!opts.length) return { ok: false };
       S.dust -= B.reforge_dust;
-      const N = pick(opts); it.affixes[ai] = { id: N.id, v: rollV(N, it.rar) };
+      const N = pick(opts), tier = Math.max(a.t || 1, tierFor(S.region, it.rar)); it.affixes[ai] = rollAffix(N, it.rar, tier);
       pushFx({ type: "levelup", kind: "item", uid });
       return { ok: true };
     }
@@ -1238,7 +1291,7 @@
       huntInfo, setHunt, liveMobs, liveBoss, floorClear, mergeable, scrapValue, scrapMagic, cubeMergeable, cubeMerge,
       mobMergeable, mergeMob, bossFood, feedBoss, feedValue, lockItem, mergeAll, scrapAll, mobSkill, boss2,
       runeLv, runeCost, runeReqOk, canBuyRune, buyRune, packCap, packDropChance, offlineRate, offlineCapS, metrics, setAutoOpen, setAutoScrap,
-      rerollCost, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveMul,
+      rerollCost, carve, carveCost, socketsOf, sockKind, SOCK, usedSockets, pairOn, tierMax, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveMul,
       step, drainFx, magicPerSec, setRegion, startRaid, raidReady, openPack, install, uninstall,
       raidNeed, stopsIn, deployAll, deployCount, pw, setHeat, setAutoHeat, heatOf, heatMaxOf, heatCapOf, autoFill, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill,
       exportSave, loadSave, startNew
