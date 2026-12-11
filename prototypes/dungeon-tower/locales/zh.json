@@ -98,9 +98,6 @@
     "mob_stat": "生命 {hp} · 攻 {atk} · 每 {aspd} 秒",
     "boss_stat": "生命 {hp} · 攻 {atk} · 技能每 {cd} 秒",
     "reviving": "复活 {s}",
-    "mob_xp": "参战经验 {n}/{need}",
-    "mob_xp_max": "参战经验已满",
-    "offline_xp": "驻守小怪各得 {n} 经验",
     "ms_region_clear": "已击退{name}讨伐队",
     "raid_final_s": "{name}讨伐队撤退了。冒险者还会继续来。",
     "offline_t": "离开期间",
@@ -365,7 +362,9 @@
     "sock_empty": "空槽",
     "sock_head": "词缀槽 {n}/{m}",
     "carve": "雕刻 {c}尘",
-    "carved": "刻上："
+    "carved": "刻上：",
+    "ilvl": "等级 {n}",
+    "mob_merge_n": "合成 {n}/3"
   },
   "rune_branch": {
     "expand": "扩建",
