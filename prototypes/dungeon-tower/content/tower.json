@@ -1,5 +1,5 @@
 {
- "version": 6,
+ "version": 7,
  "balance": {
   "start_magic": 60,
   "walk_s": 1.25,
@@ -197,7 +197,9 @@
   "mob_regen": 0.03,
   "boss_regen": 0.02,
   "boss_tal_per_lv": 1,
-  "chain_cap": 3
+  "chain_cap": 3,
+  "mob_roster": true,
+  "boss_roster": true
  },
  "runes": [
   {
@@ -648,6 +650,30 @@
    ],
    "skills": [
     "taunt"
+   ],
+   "say": [
+    {
+     "at": "down",
+     "who": "party",
+     "other": true,
+     "do": [
+      {
+       "heal": "sp",
+       "n": 0.15
+      }
+     ]
+    },
+    {
+     "at": "flee",
+     "who": "party",
+     "other": true,
+     "do": [
+      {
+       "heal": "sp",
+       "n": 0.15
+      }
+     ]
+    }
    ]
   },
   {
@@ -1213,19 +1239,14 @@
    "id": "skeleton_t",
    "tag": "blade",
    "art": "bones",
-   "fx": [
+   "say": [
     {
-     "if": "hurt",
-     "then": [
+     "at": "mdown",
+     "who": "all",
+     "do": [
       {
        "hit": "blade",
-       "n": 4
-      }
-     ],
-     "else": [
-      {
-       "hit": "blade",
-       "n": 1
+       "n": 2
       }
      ]
     }
@@ -1235,19 +1256,11 @@
    "id": "bat_t",
    "tag": "dark",
    "art": "crypt",
-   "fx": [
+   "say": [
     {
-     "if": "hurt_prev",
-     "then": [
-      {
-       "hit": "dark",
-       "n": 3
-      },
-      {
-       "mult": 0.5
-      }
-     ],
-     "else": [
+     "at": "rise",
+     "who": "all",
+     "do": [
       {
        "hit": "dark",
        "n": 1
@@ -1260,19 +1273,18 @@
    "id": "altar",
    "tag": "gold",
    "art": "altar",
-   "fx": [
+   "say": [
     {
-     "hit": "gold",
-     "n": 3
-    },
-    {
-     "bonus": "base"
+     "at": "down",
+     "who": "all",
+     "do": [
+      {
+       "hit": "gold",
+       "n": 2
+      }
+     ]
     }
-   ],
-   "grow": {
-    "on": "dead",
-    "v": 1
-   }
+   ]
   },
   {
    "id": "barrel",
@@ -1300,20 +1312,13 @@
    "id": "wisp_t",
    "tag": "fire",
    "art": "good-lantern",
-   "fx": [
+   "say": [
     {
-     "if": "burn",
-     "then": [
+     "at": "rise",
+     "who": "all",
+     "do": [
       {
-       "fear_per_burn": 1
-      },
-      {
-       "mult": 0.4
-      }
-     ],
-     "else": [
-      {
-       "hit": "fire",
+       "tag": "burn",
        "n": 1
       }
      ]
@@ -1353,19 +1358,16 @@
    "id": "web",
    "tag": "gold",
    "art": "web",
-   "fx": [
+   "say": [
     {
-     "hit": "gold",
-     "n": 2
-    },
-    {
-     "if": "oil",
-     "then": [
+     "at": "leave",
+     "who": "it",
+     "do": [
       {
-       "mult": 0.4
+       "hit": "oil",
+       "n": 2
       }
-     ],
-     "else": []
+     ]
     }
    ]
   },
@@ -1416,19 +1418,18 @@
    "id": "wraith",
    "tag": "dark",
    "art": "wraith",
-   "fx": [
+   "say": [
     {
-     "hit": "dark",
-     "n": 1
-    },
-    {
-     "bonus": "fear"
+     "at": "flee",
+     "who": "all",
+     "do": [
+      {
+       "hit": "dark",
+       "n": 2
+      }
+     ]
     }
-   ],
-   "grow": {
-    "on": "fled",
-    "v": 0.5
-   }
+   ]
   },
   {
    "id": "gallows",
@@ -1438,19 +1439,17 @@
    "innate": [
     "remains"
    ],
-   "fx": [
+   "say": [
     {
-     "hit": "blade",
-     "n": 3
-    },
-    {
-     "if": "hurt",
-     "then": [
+     "at": "enter",
+     "who": "it",
+     "if": "maimed",
+     "do": [
       {
-       "mult": 0.5
+       "hit": "blade",
+       "n": 4
       }
-     ],
-     "else": []
+     ]
     }
    ]
   },
@@ -1528,19 +1527,16 @@
    "innate": [
     "resonance"
    ],
-   "fx": [
+   "say": [
     {
-     "hit": "fire",
-     "n": 3
-    },
-    {
-     "if": "burn",
-     "then": [
+     "at": "heal",
+     "who": "it",
+     "do": [
       {
-       "mult": 0.5
+       "tag": "burn",
+       "n": 1
       }
-     ],
-     "else": []
+     ]
     }
    ]
   }
@@ -1685,6 +1681,72 @@
     1.8
    ],
    "lv": 11
+  },
+  {
+   "id": "when_mdown",
+   "slot": "when",
+   "at": "mdown",
+   "range": [
+    1,
+    1
+   ],
+   "only": "item",
+   "lv": 1
+  },
+  {
+   "id": "when_rise",
+   "slot": "when",
+   "at": "rise",
+   "range": [
+    1,
+    1
+   ],
+   "only": "item",
+   "lv": 6
+  },
+  {
+   "id": "when_flee",
+   "slot": "when",
+   "at": "flee",
+   "range": [
+    1,
+    1
+   ],
+   "only": "item",
+   "lv": 11
+  },
+  {
+   "id": "when_down",
+   "slot": "when",
+   "at": "down",
+   "range": [
+    1,
+    1
+   ],
+   "only": "item",
+   "lv": 11
+  },
+  {
+   "id": "when_heal",
+   "slot": "when",
+   "at": "heal",
+   "range": [
+    1,
+    1
+   ],
+   "only": "item",
+   "lv": 16
+  },
+  {
+   "id": "when_boss",
+   "slot": "when",
+   "at": "boss",
+   "range": [
+    1,
+    1
+   ],
+   "only": "item",
+   "lv": 16
   }
  ],
  "specials": [
@@ -1722,11 +1784,77 @@
    "atk": 5,
    "aspd": 1.3,
    "skill": {
-    "id": "crush",
-    "every": 3,
-    "x": 2
+    "id": "bonecut"
    },
-   "revive": 1.2
+   "revive": 1.2,
+   "say": [
+    {
+     "at": "mdown",
+     "self": true,
+     "who": "by",
+     "do": [
+      {
+       "hit": "blade",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "forms": [
+    {
+     "id": "shard",
+     "need": {
+      "key": "mdown",
+      "n": 150
+     },
+     "say": [
+      {
+       "at": "mdown",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "blade",
+         "n": 1.5
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "swordsman",
+     "human": true,
+     "need": {
+      "key": "f:down",
+      "n": 600
+     },
+     "say": [
+      {
+       "at": "mdown",
+       "self": true,
+       "who": "by",
+       "do": [
+        {
+         "hit": "blade",
+         "n": 2
+        }
+       ]
+      },
+      {
+       "at": "strike",
+       "self": true,
+       "who": "it",
+       "if": "hurt",
+       "do": [
+        {
+         "hit": "blade",
+         "n": 1
+        }
+       ]
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "bat",
@@ -1736,8 +1864,7 @@
    "atk": 3,
    "aspd": 0.8,
    "skill": {
-    "id": "shriek",
-    "every": 4
+    "id": "shriek"
    },
    "revive": 0.8,
    "say": [
@@ -1752,6 +1879,60 @@
       }
      ]
     }
+   ],
+   "forms": [
+    {
+     "id": "nightcry",
+     "need": {
+      "key": "rise",
+      "n": 150
+     },
+     "revive": 0.6,
+     "say": [
+      {
+       "at": "rise",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 1.5
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "vampire",
+     "human": true,
+     "need": {
+      "key": "f:flee",
+      "n": 60
+     },
+     "say": [
+      {
+       "at": "rise",
+       "self": true,
+       "who": "fight",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 1
+        }
+       ]
+      },
+      {
+       "at": "flee",
+       "who": "all",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 1.5
+        }
+       ]
+      }
+     ]
+    }
    ]
   },
   {
@@ -1762,8 +1943,7 @@
    "atk": 6,
    "aspd": 2.0,
    "skill": {
-    "id": "bite",
-    "poison": 2
+    "id": "bite"
    },
    "revive": 1.0,
    "say": [
@@ -1778,6 +1958,60 @@
       }
      ]
     }
+   ],
+   "forms": [
+    {
+     "id": "tide",
+     "need": {
+      "key": "rise",
+      "n": 150
+     },
+     "revive": 1.3,
+     "say": [
+      {
+       "at": "rise",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "tag": "poison",
+         "n": 3
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "doctor",
+     "human": true,
+     "need": {
+      "key": "rx:plague_blast",
+      "n": 200
+     },
+     "say": [
+      {
+       "at": "rise",
+       "self": true,
+       "who": "fight",
+       "do": [
+        {
+         "tag": "poison",
+         "n": 2
+        }
+       ]
+      },
+      {
+       "at": "down",
+       "who": "all",
+       "do": [
+        {
+         "tag": "poison",
+         "n": 2
+        }
+       ]
+      }
+     ]
+    }
    ]
   },
   {
@@ -1788,19 +2022,73 @@
    "atk": 2,
    "aspd": 0.7,
    "skill": {
-    "id": "plague",
-    "poison": 1
+    "id": "plague"
    },
    "revive": 0.6,
    "say": [
     {
-     "at": "rise",
+     "at": "strike",
      "self": true,
-     "who": "fight",
+     "who": "it",
      "do": [
       {
        "tag": "poison",
        "n": 1
+      }
+     ]
+    }
+   ],
+   "forms": [
+    {
+     "id": "swarm",
+     "need": {
+      "key": "mdown",
+      "n": 150
+     },
+     "revive": 0.4,
+     "say": [
+      {
+       "at": "strike",
+       "self": true,
+       "who": "it",
+       "do": [
+        {
+         "tag": "poison",
+         "n": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "ratman",
+     "human": true,
+     "need": {
+      "key": "f:apply",
+      "n": 3000
+     },
+     "say": [
+      {
+       "at": "strike",
+       "self": true,
+       "who": "it",
+       "do": [
+        {
+         "tag": "poison",
+         "n": 1
+        }
+       ]
+      },
+      {
+       "at": "apply",
+       "tag": "poison",
+       "who": "it",
+       "do": [
+        {
+         "tag": "poison",
+         "n": 1
+        }
+       ]
       }
      ]
     }
@@ -1814,19 +2102,71 @@
    "atk": 3,
    "aspd": 1.5,
    "skill": {
-    "id": "goo",
-    "every": 3
+    "id": "goo"
    },
    "revive": 1.0,
    "say": [
     {
-     "at": "rise",
+     "at": "mdown",
      "self": true,
-     "who": "fight",
+     "who": "by",
      "do": [
       {
        "hit": "oil",
        "n": 1
+      }
+     ]
+    }
+   ],
+   "forms": [
+    {
+     "id": "bog",
+     "need": {
+      "key": "rise",
+      "n": 150
+     },
+     "say": [
+      {
+       "at": "rise",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "oil",
+         "n": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "slimegirl",
+     "human": true,
+     "need": {
+      "key": "rx:ignite",
+      "n": 150
+     },
+     "say": [
+      {
+       "at": "mdown",
+       "self": true,
+       "who": "by",
+       "do": [
+        {
+         "hit": "oil",
+         "n": 1
+        }
+       ]
+      },
+      {
+       "at": "enter",
+       "who": "it",
+       "do": [
+        {
+         "hit": "oil",
+         "n": 1
+        }
+       ]
       }
      ]
     }
@@ -1845,13 +2185,77 @@
    "revive": 0.8,
    "say": [
     {
-     "at": "rise",
+     "at": "mdown",
      "self": true,
-     "who": "fight",
+     "who": "all",
      "do": [
       {
        "tag": "burn",
        "n": 1
+      }
+     ]
+    }
+   ],
+   "forms": [
+    {
+     "id": "swarm",
+     "need": {
+      "key": "mdown",
+      "n": 150
+     },
+     "say": [
+      {
+       "at": "mdown",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "tag": "burn",
+         "n": 1
+        }
+       ]
+      },
+      {
+       "at": "rise",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "tag": "burn",
+         "n": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "lantern",
+     "human": true,
+     "need": {
+      "key": "rx:spread_fire",
+      "n": 200
+     },
+     "say": [
+      {
+       "at": "mdown",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "tag": "burn",
+         "n": 1
+        }
+       ]
+      },
+      {
+       "at": "heal",
+       "who": "it",
+       "do": [
+        {
+         "tag": "burn",
+         "n": 2
+        }
+       ]
       }
      ]
     }
@@ -1865,10 +2269,77 @@
    "atk": 8,
    "aspd": 1.6,
    "skill": {
-    "id": "greed",
-    "x": 2
+    "id": "greed"
    },
-   "revive": 1.3
+   "revive": 1.3,
+   "say": [
+    {
+     "at": "strike",
+     "self": true,
+     "who": "it",
+     "if": "laden",
+     "do": [
+      {
+       "hit": "blade",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "forms": [
+    {
+     "id": "maw",
+     "need": {
+      "key": "f:down",
+      "n": 600
+     },
+     "say": [
+      {
+       "at": "strike",
+       "self": true,
+       "who": "it",
+       "if": "laden",
+       "do": [
+        {
+         "hit": "blade",
+         "n": 1
+        }
+       ]
+      },
+      {
+       "at": "down",
+       "who": "all",
+       "do": [
+        {
+         "hit": "gold",
+         "n": 2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "chestmaid",
+     "human": true,
+     "need": {
+      "key": "rx:fumble",
+      "n": 3000
+     },
+     "say": [
+      {
+       "at": "strike",
+       "self": true,
+       "who": "it",
+       "do": [
+        {
+         "hit": "gold",
+         "n": 2
+        }
+       ]
+      }
+     ]
+    }
+   ]
   }
  ],
  "bosses": [
@@ -1882,13 +2353,23 @@
    "elem": "dark",
    "skill": {
     "id": "dread",
-    "cd": 6,
-    "n": 6
+    "cd": 6
    },
    "enter_sp": 0.25,
    "skill2": {
     "id": "nightfall",
-    "n": 0.3
+    "say": [
+     {
+      "at": "strike",
+      "who": "it",
+      "do": [
+       {
+        "hit": "dark",
+        "n": 0.3
+       }
+      ]
+     }
+    ]
    },
    "own": [
     "mob_atk",
@@ -1899,6 +2380,128 @@
     {
      "fear": true,
      "mult": 0.3
+    }
+   ],
+   "say": [
+    {
+     "at": "cast",
+     "self": true,
+     "who": "all",
+     "do": [
+      {
+       "hit": "dark",
+       "n": 6
+      }
+     ]
+    }
+   ],
+   "aw": [
+    {
+     "lv": 5,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 6
+        }
+       ]
+      },
+      {
+       "at": "cast",
+       "self": true,
+       "if": "fear_half",
+       "who": "all",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 6
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "lv": 10,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 6
+        }
+       ]
+      },
+      {
+       "at": "cast",
+       "self": true,
+       "if": "fear_half",
+       "who": "all",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 6
+        }
+       ]
+      },
+      {
+       "at": "boss",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 4
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "lv": 20,
+     "human": true,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 9
+        }
+       ]
+      },
+      {
+       "at": "cast",
+       "self": true,
+       "if": "fear_half",
+       "who": "all",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 9
+        }
+       ]
+      },
+      {
+       "at": "boss",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 6
+        }
+       ]
+      }
+     ]
     }
    ]
   },
@@ -1912,11 +2515,22 @@
    "elem": "fire",
    "skill": {
     "id": "blaze",
-    "cd": 5,
-    "n": 4
+    "cd": 5
    },
    "skill2": {
-    "id": "kindle"
+    "id": "kindle",
+    "say": [
+     {
+      "at": "strike",
+      "who": "it",
+      "do": [
+       {
+        "tag": "burn",
+        "n": 1
+       }
+      ]
+     }
+    ]
    },
    "own": [
     "mob_atk",
@@ -1927,6 +2541,104 @@
     {
      "on": "fire",
      "mult": 0.3
+    }
+   ],
+   "say": [
+    {
+     "at": "cast",
+     "self": true,
+     "who": "all",
+     "do": [
+      {
+       "hit": "fire",
+       "n": 4
+      }
+     ]
+    }
+   ],
+   "aw": [
+    {
+     "lv": 5,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "fire",
+         "n": 4
+        },
+        {
+         "tag": "burn",
+         "n": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "lv": 10,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "fire",
+         "n": 4
+        },
+        {
+         "tag": "burn",
+         "n": 1
+        }
+       ]
+      },
+      {
+       "at": "boss",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "tag": "burn",
+         "n": 2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "lv": 20,
+     "human": true,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "fire",
+         "n": 6
+        },
+        {
+         "tag": "burn",
+         "n": 2
+        }
+       ]
+      },
+      {
+       "at": "boss",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "tag": "burn",
+         "n": 3
+        }
+       ]
+      }
+     ]
     }
    ]
   },
@@ -1944,12 +2656,92 @@
    },
    "skill2": {
     "id": "undying",
-    "n": 2
+    "revive_x": 2
    },
    "own": [
     "mob_revive",
     "mob_regen",
     "mob_atk"
+   ],
+   "say": [
+    {
+     "at": "cast",
+     "self": true,
+     "who": "self",
+     "do": [
+      {
+       "raise": 1
+      }
+     ]
+    }
+   ],
+   "aw": [
+    {
+     "lv": 5,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "self",
+       "do": [
+        {
+         "raise": 2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "lv": 10,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "self",
+       "do": [
+        {
+         "raise": 2
+        }
+       ]
+      },
+      {
+       "at": "boss",
+       "self": true,
+       "who": "self",
+       "do": [
+        {
+         "raise": 9
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "lv": 20,
+     "human": true,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "self",
+       "do": [
+        {
+         "raise": 3
+        }
+       ]
+      },
+      {
+       "at": "boss",
+       "self": true,
+       "who": "self",
+       "do": [
+        {
+         "raise": 9
+        }
+       ]
+      }
+     ]
+    }
    ]
   },
   {
@@ -1962,17 +2754,126 @@
    "elem": "blade",
    "skill": {
     "id": "venom",
-    "cd": 6,
-    "n": 4
+    "cd": 6
    },
    "skill2": {
     "id": "sweep",
-    "n": 2
+    "say": [
+     {
+      "at": "cast",
+      "self": true,
+      "who": "all",
+      "do": [
+       {
+        "tag": "poison",
+        "n": 2
+       }
+      ]
+     }
+    ]
    },
    "own": [
     "mob_atk",
     "mob_regen",
     "mob_revive"
+   ],
+   "say": [
+    {
+     "at": "cast",
+     "self": true,
+     "who": "all",
+     "do": [
+      {
+       "hit": "poison",
+       "n": 4
+      }
+     ]
+    }
+   ],
+   "aw": [
+    {
+     "lv": 5,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "poison",
+         "n": 4
+        },
+        {
+         "tag": "poison",
+         "n": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "lv": 10,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "poison",
+         "n": 4
+        },
+        {
+         "tag": "poison",
+         "n": 2
+        }
+       ]
+      },
+      {
+       "at": "boss",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "tag": "poison",
+         "n": 2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "lv": 20,
+     "human": true,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "poison",
+         "n": 6
+        },
+        {
+         "tag": "poison",
+         "n": 3
+        }
+       ]
+      },
+      {
+       "at": "boss",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "tag": "poison",
+         "n": 3
+        }
+       ]
+      }
+     ]
+    }
    ]
   },
   {
@@ -1988,12 +2889,113 @@
     "cd": 8
    },
    "skill2": {
-    "id": "echo_in"
+    "id": "echo_in",
+    "say": [
+     {
+      "at": "enter",
+      "who": "it",
+      "do": [
+       {
+        "items_again": 1
+       }
+      ]
+     }
+    ]
    },
    "own": [
     "rise_x",
     "mob_atk",
     "mob_regen"
+   ],
+   "say": [
+    {
+     "at": "cast",
+     "self": true,
+     "who": "all",
+     "do": [
+      {
+       "items_again": 1
+      }
+     ]
+    }
+   ],
+   "aw": [
+    {
+     "lv": 5,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "items_again": 1
+        }
+       ]
+      }
+     ],
+     "cd_x": 0.8
+    },
+    {
+     "lv": 10,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "items_again": 1
+        }
+       ]
+      },
+      {
+       "at": "boss",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "items_again": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "lv": 20,
+     "human": true,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "items_again": 1
+        }
+       ]
+      },
+      {
+       "at": "boss",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "items_again": 1
+        }
+       ]
+      },
+      {
+       "at": "enter",
+       "who": "it",
+       "do": [
+        {
+         "items_again": 1
+        }
+       ]
+      }
+     ]
+    }
    ]
   },
   {
@@ -2006,17 +3008,159 @@
    "elem": "dark",
    "skill": {
     "id": "charm",
-    "cd": 10,
-    "n": 3
+    "cd": 10
    },
    "skill2": {
     "id": "allure",
-    "n": 0.02
+    "say": [
+     {
+      "at": "heal",
+      "who": "it",
+      "do": [
+       {
+        "hit": "dark",
+        "n": 2
+       }
+      ]
+     }
+    ]
    },
    "own": [
     "mob_regen",
     "rise_x",
     "mob_revive"
+   ],
+   "say": [
+    {
+     "at": "cast",
+     "self": true,
+     "who": "all",
+     "do": [
+      {
+       "hit": "dark",
+       "n": 3
+      }
+     ]
+    },
+    {
+     "at": "cast",
+     "self": true,
+     "if": "fear_half",
+     "who": "all",
+     "do": [
+      {
+       "hit": "blade",
+       "n": 3
+      }
+     ]
+    }
+   ],
+   "aw": [
+    {
+     "lv": 5,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 4
+        }
+       ]
+      },
+      {
+       "at": "cast",
+       "self": true,
+       "if": "fear_half",
+       "who": "all",
+       "do": [
+        {
+         "hit": "blade",
+         "n": 4
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "lv": 10,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 4
+        }
+       ]
+      },
+      {
+       "at": "cast",
+       "self": true,
+       "if": "fear_half",
+       "who": "all",
+       "do": [
+        {
+         "hit": "blade",
+         "n": 4
+        }
+       ]
+      },
+      {
+       "at": "heal",
+       "who": "it",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "lv": 20,
+     "human": true,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 6
+        }
+       ]
+      },
+      {
+       "at": "cast",
+       "self": true,
+       "if": "fear_half",
+       "who": "all",
+       "do": [
+        {
+         "hit": "blade",
+         "n": 6
+        }
+       ]
+      },
+      {
+       "at": "heal",
+       "who": "it",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 3
+        }
+       ]
+      }
+     ]
+    }
    ]
   },
   {
@@ -2032,12 +3176,127 @@
     "cd": 8
    },
    "skill2": {
-    "id": "rally"
+    "id": "rally",
+    "aspd_x": 0.8
    },
    "own": [
     "mob_revive",
     "rise_x",
     "mob_regen"
+   ],
+   "say": [
+    {
+     "at": "cast",
+     "self": true,
+     "who": "self",
+     "do": [
+      {
+       "raise": 1
+      }
+     ]
+    },
+    {
+     "at": "cast",
+     "self": true,
+     "who": "all",
+     "do": [
+      {
+       "tag": "poison",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "aw": [
+    {
+     "lv": 5,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "self",
+       "do": [
+        {
+         "raise": 1
+        }
+       ]
+      },
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "tag": "poison",
+         "n": 2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "lv": 10,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "self",
+       "do": [
+        {
+         "raise": 2
+        }
+       ]
+      },
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "tag": "poison",
+         "n": 2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "lv": 20,
+     "human": true,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "self",
+       "do": [
+        {
+         "raise": 2
+        }
+       ]
+      },
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "tag": "poison",
+         "n": 3
+        }
+       ]
+      },
+      {
+       "at": "boss",
+       "self": true,
+       "who": "self",
+       "do": [
+        {
+         "raise": 9
+        }
+       ]
+      }
+     ]
+    }
    ]
   }
  ],
@@ -2120,7 +3379,7 @@
   ],
   "mobs": [
    "skeleton",
-   "skeleton"
+   "zombie"
   ],
   "skills": [
    "blood_rain"

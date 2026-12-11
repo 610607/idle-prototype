@@ -476,13 +476,31 @@
     "lm_dig_tip": "开第 {n} 层，来一名新层主",
     "lm_dig_short": "开新层还差 {c} 金币",
     "lm_new": "B{n} 开好了，新层主：{name}",
-    "lm_new_none": "B{n} 开好了，还没有层主"
+    "lm_new_none": "B{n} 开好了，还没有层主",
+    "aw_lv": "{n} 级觉醒",
+    "human": "人形",
+    "troop": "部队 {n} 人 · 份数 {c}/{need}",
+    "form_base": "本相",
+    "form_need": "{what} {n}/{need}",
+    "form_use": "换上",
+    "form_on": "使用中"
   },
-  "btal_branch": { "act": "主动", "body": "体魄", "own": "专属" },
+  "btal_branch": {
+    "act": "主动",
+    "body": "体魄",
+    "own": "专属"
+  },
   "btal": {
-    "pow": "技能威力", "cd": "技能冷却", "skill2": "第二技能",
-    "hp": "体魄", "regen": "再生", "revive": "复苏",
-    "mob_atk": "号令", "mob_regen": "疗伤", "mob_revive": "召回", "rise_x": "鼓噪"
+    "pow": "技能威力",
+    "cd": "技能冷却",
+    "skill2": "第二技能",
+    "hp": "体魄",
+    "regen": "再生",
+    "revive": "复苏",
+    "mob_atk": "号令",
+    "mob_regen": "疗伤",
+    "mob_revive": "召回",
+    "rise_x": "鼓噪"
   },
   "btal_desc": {
     "pow": "技能效果每级 +{p}%",
@@ -566,7 +584,12 @@
     "pct_sp": "{tag} 精神上限的 {n}%",
     "when_enter": "进入本层时，",
     "when_every": "每 {s} 秒，对本层所有冒险者",
-    "who_one": "对他"
+    "who_one": "对他",
+    "tag": "施加 {n} 层[{tag}]",
+    "raise": "复活 {n} 只倒下的部下",
+    "raise_all": "复活全部倒下的部下",
+    "heal_hp": "回复 {n}% 生命",
+    "heal_sp": "回复 {n}% 精神"
   },
   "affix": {
     "add_blade": "附带 刃 {v}",
@@ -581,7 +604,13 @@
     "vs_raid": "对讨伐队 ×{v}",
     "every": "每 {v} 秒对本层所有人再出手",
     "splash": "波及本层其他人，按 {p}% 算",
-    "pair": "和{name}同层时，效果 ×{v}"
+    "pair": "和{name}同层时，效果 ×{v}",
+    "when_mdown": "改为部下倒下时出手",
+    "when_rise": "改为部下登场时出手",
+    "when_flee": "改为冒险者逃跑时出手",
+    "when_down": "改为冒险者倒下时出手",
+    "when_heal": "改为冒险者回复时出手",
+    "when_boss": "改为首领登场时出手"
   },
   "special": {
     "aftershock": "余震",
@@ -788,7 +817,13 @@
     "vs_raid": "打讨伐",
     "every": "连发",
     "splash": "溅射",
-    "pair": "配合"
+    "pair": "配合",
+    "when_mdown": "殉",
+    "when_rise": "迎",
+    "when_flee": "追",
+    "when_down": "葬",
+    "when_heal": "逆",
+    "when_boss": "随"
   },
   "tier": [
     "普通宝箱",
@@ -800,5 +835,57 @@
     "do": "做法",
     "if": "条件",
     "mod": "手法"
+  },
+  "say": {
+    "at_mdown": "部下倒下时，",
+    "at_mdown_self": "倒下时，",
+    "at_rise": "部下登场时，",
+    "at_rise_self": "登场时，",
+    "at_strike": "部下攻击时，",
+    "at_strike_self": "攻击时，",
+    "at_cast": "施放：",
+    "at_down": "冒险者倒下时，",
+    "at_flee": "冒险者逃跑时，",
+    "at_enter": "冒险者进层时，",
+    "at_leave": "冒险者离层时，",
+    "at_heal": "冒险者回复时，",
+    "at_apply": "冒险者被施加状态时，",
+    "at_boss": "首领登场时，",
+    "at_boss_self": "登场时，",
+    "who_all": "对全体",
+    "who_fight": "对交战的冒险者",
+    "who_by": "对攻击者",
+    "who_it": "对其",
+    "who_party": "全队",
+    "who_self": "",
+    "if": "若{cond}，",
+    "if_tag": "施加的是[{tag}]时，"
+  },
+  "form": {
+    "skeleton_shard": "碎骨",
+    "skeleton_swordsman": "骷髅剑士",
+    "zombie_tide": "尸潮",
+    "zombie_doctor": "疫医",
+    "bat_nightcry": "夜鸣",
+    "bat_vampire": "吸血鬼",
+    "rat_swarm": "鼠群",
+    "rat_ratman": "鼠人",
+    "slime_bog": "油沼",
+    "slime_slimegirl": "史莱姆娘",
+    "wisp_swarm": "鬼火群",
+    "wisp_lantern": "提灯女",
+    "mimic_maw": "贪口",
+    "mimic_chestmaid": "宝箱娘"
+  },
+  "rec": {
+    "mdown": "倒下",
+    "rise": "登场",
+    "f_down": "在场时冒险者倒下",
+    "f_flee": "在场时冒险者逃跑",
+    "f_apply": "在场时施加状态",
+    "rx_plague_blast": "在场时毒爆",
+    "rx_ignite": "在场时油火",
+    "rx_spread_fire": "在场时延烧",
+    "rx_fumble": "在场时失手"
   }
 }

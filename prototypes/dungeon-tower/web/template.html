@@ -757,12 +757,26 @@ __ENGINE__
       if (op.fear_per_burn) parts.push(t("fx.fear_per_burn", { n: r2(op.fear_per_burn * sc * G.pw()) }));
       if (op.double_poison) parts.push(t("fx.double_poison", { n: Math.round(op.double_poison * sc) }));
       if (op.items_again) parts.push(t("fx.items_again"));
+      if (op.tag) parts.push(t("fx.tag", { n: Math.round((op.n || 1) * sc), tag: t("cond." + op.tag) }));
+      if (op.raise) parts.push(op.raise >= 9 ? t("fx.raise_all") : t("fx.raise", { n: op.raise }));
+      if (op.heal) parts.push(t(op.heal === "sp" ? "fx.heal_sp" : "fx.heal_hp", { n: Math.round((op.n || 0.1) * 100) }));
     }
     return parts.join("，");
   }
+  // 句子：什么时候、对谁、条件、做什么（tower.json 的 say）
+  function sayText(says, sc) {
+    return (says || []).map(sy => {
+      const at = t("say.at_" + sy.at + (sy.self && LOC.say["at_" + sy.at + "_self"] ? "_self" : ""), { n: sy.nth || "" });
+      const who = sy.who && LOC.say["who_" + sy.who] ? t("say.who_" + sy.who) : "";
+      const cond = sy.if ? t("say.if", { cond: t("cond." + sy.if) }) : sy.tag ? t("say.if_tag", { tag: t("cond." + sy.tag) }) : "";
+      return at + cond + who + fxText(sy.do, sc || 1, null);
+    }).join("。");
+  }
   function itemText(it) {
     const d = G.ITEMS[it.id];
-    let s = t("fx.when_every", { s: rt(G.itemCd(it)) }) + fxText(d.fx, G.itemSc(it), it);
+    if (!d.fx) return sayText(d.say, G.itemSc(it));
+    const w = G.whenOf(it);
+    let s = (w ? t("say.at_" + w.at) + t("say.who_all") : t("fx.when_every", { s: rt(G.itemCd(it)) })) + fxText(d.fx, G.itemSc(it), it);
     if (d.grow) s += "。" + t("fx.grow_" + d.grow.on, { n: d.grow.v });
     return s;
   }
@@ -777,14 +791,16 @@ __ENGINE__
   }
   function mobText(m) {
     const d = G.MOBS[m.id], mx = G.mobMax(m);
-    const rise = (d.say || []).some(x => x.at === "rise") ? "。" + t("mob_rise." + m.id) : "";
-    return { stat: t("mob_stat", { hp: nf(mx.hp), atk: nf(mx.atk), aspd: rt(mx.aspd) }), skill: t("tag." + d.elem) + " · " + t("mob_skill." + d.skill.id, G.mobSkill(m)) + rise };
+    const o = G.ownMob(m), f = G.formOf(o);
+    const nm = f ? t("form." + m.id + "_" + f.id) + " · " : "";
+    return { stat: t("mob_stat", { hp: nf(mx.hp), atk: nf(mx.atk), aspd: rt(mx.aspd) }), skill: nm + t("tag." + d.elem) + " · " + sayText(G.mobSays(m)) };
   }
   function bossText(b) {
     const d = G.BOSSES[b.id], mx = G.bossMax(b), s = G.pw();
-    const sk = Object.assign({}, d.skill, { n: d.skill.id === "venom" ? Math.round(d.skill.n * mx.pow) : d.skill.id === "charm" ? r2(d.skill.n * mx.pow) : Math.round((d.skill.n || 0) * s * mx.pow) });
+    const aw = G.awOf(b), sk = (aw && aw.say) || d.say;
     const pas = LOC.boss_passive[b.id] ? t("boss_passive." + b.id, { m: r2(0.3 * mx.pow) }) : "";
-    return { stat: t("boss_stat", { hp: nf(mx.hp), atk: nf(mx.atk), cd: rt(mx.cd) }), skill: t("boss_skill." + d.skill.id, sk), pas, s2: t("boss_skill2." + d.skill2.id) };
+    const s2 = d.skill2.say ? sayText(d.skill2.say, mx.pow) : t("boss_skill2." + d.skill2.id);
+    return { stat: t("boss_stat", { hp: nf(mx.hp), atk: nf(mx.atk), cd: rt(mx.cd) }), skill: (aw ? t("aw_lv", { n: aw.lv }) + " · " : "") + sayText(sk, mx.pow), pas, s2 };
   }
   function skillText(id) { const d = G.SKILLS[id]; return fxText(d.fx, 1, null) + " · " + t("t_s", { s: rt(d.cd) }); }
   const kindOf = { item: "items", mob: "mobs", boss: "bosses" };
@@ -1839,8 +1855,22 @@ __ENGINE__
       rows.push(`<div class="wr skill">◇ <span class="tx2">${tx.skill}</span></div>`);
       if (tx.pas) rows.push(`<div class="wr skill">◇ <span class="tx2">${tx.pas}</span></div>`);
       { const on = G.btLv(o, "skill2") > 0; rows.push(`<div class="wr skill" style="color:${on ? "#ffcf7a" : "#7a6a5a"}">◇ <span class="tx2">${tx.s2}${on ? "" : " · " + t("s2_tal")}</span></div>`); }
+      for (const a of G.BOSSES[o.id].aw || []) { const on = o.lv >= a.lv; rows.push(`<div class="wr skill" style="color:${on ? "#ffcf7a" : "#7a6a5a"}">${on ? "★" : "☆"} <span class="tx2">${t("aw_lv", { n: a.lv })}${a.human ? " · " + t("human") : ""}：${sayText(a.say, G.bossMax(o).pow)}</span></div>`); }
     } else {
       base = kind === "item" ? itemText(o) : (() => { const tx = mobText(o); rows.push(`<div class="wr skill">◇ <span class="tx2">${tx.skill}</span></div>`); return tx.stat; })();
+      if (kind === "mob") {
+        // 名册：部队人数、形态（战绩到数解锁，随时换）
+        const ow = G.ownMob(o), cur = ow.form || null;
+        rows.push(`<div class="wr skill"><span class="tx2">${t("troop", { n: G.troopSize(ow), c: ow.copies || 1, need: G.rosterNeed(rarOf("mob", ow)) })}</span></div>`);
+        const forms = [{ id: null }].concat(G.MOBS[o.id].forms || []);
+        for (const f of forms) {
+          const open = !f.id || G.formOpen(ow, f), on = cur === f.id;
+          const nm = f.id ? t("form." + o.id + "_" + f.id) + (f.human ? " · " + t("human") : "") : t("form_base");
+          const prog = f.need ? t("form_need", { what: t("rec." + f.need.key.replace(":", "_")), n: Math.min(G.recOf(ow, f.need), f.need.n), need: f.need.n }) : "";
+          const btn = on ? `<b style="color:#ffcf7a">${t("form_on")}</b>` : open ? `<button class="sm gold" data-form="${ow.uid}:${f.id || ""}">${t("form_use")}</button>` : "";
+          rows.push(`<div class="wr skill" style="color:${open ? "#e8dcc4" : "#7a6a5a"}">${on ? "◆" : "◇"} <span class="tx2">${nm}${prog ? " · " + prog : ""}${f.say ? "<br><small>" + sayText(f.say) + "</small>" : ""}</span>${btn}</div>`);
+        }
+      }
       const socks = [];
       if (o.word) rows.push(`<div class="wr word"><span class="tx2">${t("gl_word", { name: t("special." + o.word), d: t("special_desc." + o.word) })}</span></div>`);
       o.affixes.forEach((a, ai) => { const sl = G.AFFIX[a.id].slot; if (sl === "special" || a.innate) rows.push(`<div class="wr fixed">${a.innate ? tb(a) : ""}<span class="tx2">${affixText(a)}</span></div>`); else socks.push([a, ai]); });
@@ -2047,6 +2077,7 @@ __ENGINE__
     else if (d.scrap) { r = G.scrap(+d.scrap); if (r.ok) { toast(t("scrap_got", { d: r.dust, m: nf(r.magic) })); setSel(null); } }
     else if (d.scrapm) { r = G.scrapMob(+d.scrapm); if (r.ok) { toast(t("scrap_got", { d: r.dust, m: nf(r.magic) })); setSel(null); } }
     else if (d.lvb) r = G.levelBoss(+d.lvb);
+    else if (d.form != null) { const [u, id] = d.form.split(":"); r = G.setForm(+u, id || null); }
     else if (d.reroll || d.reforge) {
       // 结果写回原行：原行闪金，升档再飘一个“T3 → T4”；按钮不挪
       const [u, a] = (d.reroll || d.reforge).split(":"), it = G.findGear(+u), t0 = it.affixes[+a].t || 1, old = affixText(it.affixes[+a]);
