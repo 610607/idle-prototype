@@ -488,6 +488,7 @@
     "aw_lv": "{n} 级觉醒",
     "human": "人形",
     "troop": "部队 {n} 人 · 升星 {c}/{need}",
+    "innate": "{r}固有：{d}",
     "troop_tip": "宝箱再开出同种小怪就并进部队；攒满升一星，部队多一人。",
     "form_base": "本相",
     "form_need": "{what} {n}/{need}",

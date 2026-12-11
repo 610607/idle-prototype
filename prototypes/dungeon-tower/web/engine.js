@@ -462,7 +462,9 @@
     const whenOf = it => { const a = it.affixes.find(x => AFFIX[x.id] && AFFIX[x.id].at); return a ? AFFIX[a.id] : null; };
     // 小怪说哪几句：当前形态的句子（形态没写 say 就用本来的）
     const formOf = m => m && m.form && (MOBS[m.id].forms || []).find(f => f.id === m.form) || null;
-    const mobSays = m => { m = ownMob(m); return (formOf(m) && formOf(m).say) || MOBS[m.id].say || []; };
+    // 小怪说哪几句：本相或形态那一句 + 稀有度对应的固有词条（精良、稀有、传说各不一样）
+    const mobInnate = m => { m = ownMob(m); const r = mobRar(m); return (r > 0 && (MOBS[m.id].innate || [])[r - 1]) || []; };
+    const mobSays = m => { m = ownMob(m); return ((formOf(m) && formOf(m).say) || MOBS[m.id].say || []).concat(mobInnate(m)); };
     // 首领说哪几句：技能（觉醒到哪一档就用那一档的）+ 天赋解锁的第二技能
     const awOf = b => (BOSSES[b.id].aw || []).filter(a => b.lv >= a.lv).pop() || null;
     function bossSays(b) {
@@ -1419,6 +1421,9 @@
       const veteran = [m, ...others].sort((a, b) => b.lv - a.lv || b.xp - a.xp)[0];
       m.rar = mobRar(m) + 1; m.star = m.rar + 1; m.lv = veteran.lv; m.xp = veteran.xp;
       m.ilvl = Math.max(m.ilvl || 1, ...others.map(o => o.ilvl || 1));
+      // 养成：三只的战绩加在一起，已解锁的形态不丢
+      for (const o of others) for (const [k, n] of Object.entries(o.rec || {})) { m.rec ??= {}; m.rec[k] = (m.rec[k] || 0) + n; }
+      if (!m.form) m.form = others.map(o => o.form).find(Boolean) || null;
       m.affixes = m.affixes || []; delete m.sockets;
       if (m.revive <= 0) m.hp = mobMax(m).hp;
       pushFx({ type: "levelup", kind: "mob", uid, star: m.star });
@@ -1620,7 +1625,7 @@
       rerollCost, socketGlyph, unsocketGlyph, mergeGlyph, glyphMergeable, findGlyph, wordOf, scrapMobValue, scrapMobMagic, power, markSeen, markAllSeen, autoScrapMax, autoScrapCap, socketsOf, sockKind, SOCK, usedSockets, pairOn, tierMax, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveMul,
       step, drainFx, magicPerSec, setRegion, startRaid, raidReady, openPack, install, uninstall,
       raidNeed, stopsIn, deployAll, deployCount, pw, setHeat, setAutoHeat, heatOf, heatMaxOf, heatCapOf, autoFill, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill,
-      exportSave, loadSave, startNew, has, TAGS, chainCap, setForm, formOpen, formOf, recOf, awOf, mobSays, bossSays, whenOf, rosterNeed, ownMob, troopSize, bossXpNeed
+      exportSave, loadSave, startNew, has, TAGS, chainCap, setForm, formOpen, formOf, recOf, awOf, mobSays, bossSays, whenOf, rosterNeed, ownMob, troopSize, bossXpNeed, mobInnate
     };
   }
   return { createGame };

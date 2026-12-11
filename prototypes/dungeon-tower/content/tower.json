@@ -1,5 +1,5 @@
 {
- "version": 7,
+ "version": 8,
  "balance": {
   "start_magic": 60,
   "walk_s": 1.25,
@@ -198,7 +198,7 @@
   "boss_regen": 0.02,
   "boss_tal_per_lv": 1,
   "chain_cap": 3,
-  "mob_roster": true,
+  "mob_roster": false,
   "boss_roster": true,
   "boss_xp_lv": 25
  },
@@ -1901,6 +1901,46 @@
       }
      ]
     }
+   ],
+   "innate": [
+    [
+     {
+      "at": "strike",
+      "self": true,
+      "who": "it",
+      "do": [
+       {
+        "hit": "blade",
+        "n": 1
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "down",
+      "who": "all",
+      "do": [
+       {
+        "hit": "blade",
+        "n": 1
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "rise",
+      "self": true,
+      "who": "all",
+      "do": [
+       {
+        "hit": "blade",
+        "n": 2
+       }
+      ]
+     }
+    ]
    ]
   },
   {
@@ -1980,6 +2020,46 @@
       }
      ]
     }
+   ],
+   "innate": [
+    [
+     {
+      "at": "strike",
+      "self": true,
+      "who": "it",
+      "do": [
+       {
+        "tag": "dark",
+        "n": 1
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "flee",
+      "who": "all",
+      "do": [
+       {
+        "hit": "dark",
+        "n": 1
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "rise",
+      "self": true,
+      "who": "all",
+      "do": [
+       {
+        "tag": "dark",
+        "n": 2
+       }
+      ]
+     }
+    ]
    ]
   },
   {
@@ -2059,6 +2139,46 @@
       }
      ]
     }
+   ],
+   "innate": [
+    [
+     {
+      "at": "strike",
+      "self": true,
+      "who": "it",
+      "do": [
+       {
+        "tag": "poison",
+        "n": 1
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "mdown",
+      "self": true,
+      "who": "by",
+      "do": [
+       {
+        "tag": "poison",
+        "n": 2
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "down",
+      "who": "all",
+      "do": [
+       {
+        "tag": "poison",
+        "n": 2
+       }
+      ]
+     }
+    ]
    ]
   },
   {
@@ -2139,6 +2259,47 @@
       }
      ]
     }
+   ],
+   "innate": [
+    [
+     {
+      "at": "strike",
+      "self": true,
+      "who": "it",
+      "do": [
+       {
+        "hit": "blade",
+        "n": 1
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "apply",
+      "tag": "poison",
+      "who": "it",
+      "do": [
+       {
+        "hit": "blade",
+        "n": 1
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "mdown",
+      "other": true,
+      "who": "by",
+      "do": [
+       {
+        "tag": "poison",
+        "n": 2
+       }
+      ]
+     }
+    ]
    ]
   },
   {
@@ -2217,6 +2378,47 @@
       }
      ]
     }
+   ],
+   "innate": [
+    [
+     {
+      "at": "strike",
+      "self": true,
+      "who": "it",
+      "do": [
+       {
+        "tag": "oil",
+        "n": 1
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "mdown",
+      "self": true,
+      "who": "all",
+      "do": [
+       {
+        "hit": "oil",
+        "n": 1
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "rise",
+      "self": true,
+      "who": "all",
+      "do": [
+       {
+        "tag": "oil",
+        "n": 2
+       }
+      ]
+     }
+    ]
    ]
   },
   {
@@ -2306,6 +2508,46 @@
       }
      ]
     }
+   ],
+   "innate": [
+    [
+     {
+      "at": "strike",
+      "self": true,
+      "who": "it",
+      "do": [
+       {
+        "tag": "burn",
+        "n": 1
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "apply",
+      "tag": "burn",
+      "who": "it",
+      "do": [
+       {
+        "hit": "fire",
+        "n": 1
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "down",
+      "who": "all",
+      "do": [
+       {
+        "tag": "burn",
+        "n": 2
+       }
+      ]
+     }
+    ]
    ]
   },
   {
@@ -2386,6 +2628,45 @@
       }
      ]
     }
+   ],
+   "innate": [
+    [
+     {
+      "at": "strike",
+      "self": true,
+      "who": "it",
+      "do": [
+       {
+        "hit": "gold",
+        "n": 1
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "down",
+      "who": "all",
+      "do": [
+       {
+        "hit": "gold",
+        "n": 2
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "flee",
+      "who": "it",
+      "do": [
+       {
+        "hit": "gold",
+        "n": 3
+       }
+      ]
+     }
+    ]
    ]
   }
  ],

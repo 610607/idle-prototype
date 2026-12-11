@@ -798,7 +798,8 @@ __ENGINE__
     const d = G.MOBS[m.id], mx = G.mobMax(m);
     const o = G.ownMob(m), f = G.formOf(o);
     const nm = f ? t("form." + m.id + "_" + f.id) + " · " : "";
-    return { stat: t("mob_stat", { hp: nf(mx.hp), atk: nf(mx.atk), aspd: rt(mx.aspd) }), skill: nm + t("tag." + d.elem) + " · " + sayText(G.mobSays(m)) };
+    const inn = G.mobInnate(m), base = G.mobSays(m).slice(0, G.mobSays(m).length - inn.length);
+    return { stat: t("mob_stat", { hp: nf(mx.hp), atk: nf(mx.atk), aspd: rt(mx.aspd) }), skill: nm + t("tag." + d.elem) + " · " + sayText(base), innate: inn.length ? t("innate", { r: LOC.rar[rarOf("mob", o)], d: sayText(inn) }) : "" };
   }
   function bossText(b) {
     const d = G.BOSSES[b.id], mx = G.bossMax(b), s = G.pw();
@@ -1681,7 +1682,7 @@ __ENGINE__
       return cellHtml(k, o, { slot: key, sel: isSel(k, si), tag: o.revive > 0 ? secs(o.revive) : "" });
     };
     // 本层有部队人数没站满（升星后多出来的人等空位）
-    const troopShort = fl => fl.mobs.some(u => { const m = u && G.findMob(u); return m && !m.body && fl.mobs.filter(x => { const b = x && G.findMob(x); return b && G.ownMob(b) === m; }).length < G.troopSize(m); });
+    const troopShort = fl => B.mob_roster && fl.mobs.some(u => { const m = u && G.findMob(u); return m && !m.body && fl.mobs.filter(x => { const b = x && G.findMob(x); return b && G.ownMob(b) === m; }).length < G.troopSize(m); });
     const lockCell = k => {
       const c = k === "item" ? G.itemSlotCost(fl) : G.mobSlotCost(fl);
       if (c == null) return `<span class="cell void"></span>`;
@@ -1885,11 +1886,11 @@ __ENGINE__
       rows.push(`<div class="wr skill" style="color:#8a7a68"><span class="tx2">${t("soul_tip")}</span></div>`);
       for (const a of G.BOSSES[o.id].aw || []) { const on = o.lv >= a.lv; rows.push(`<div class="wr skill" style="color:${on ? "#ffcf7a" : "#7a6a5a"}">${on ? "★" : "☆"} <span class="tx2">${t("aw_lv", { n: a.lv })}${a.human ? " · " + t("human") : ""}：${sayText(a.say, G.bossMax(o).pow)}</span></div>`); }
     } else {
-      base = kind === "item" ? itemText(o) : (() => { const tx = mobText(o); rows.push(`<div class="wr skill">◇ <span class="tx2">${tx.skill}</span></div>`); return tx.stat; })();
+      base = kind === "item" ? itemText(o) : (() => { const tx = mobText(o); rows.push(`<div class="wr skill">◇ <span class="tx2">${tx.skill}</span></div>`); if (tx.innate) rows.push(`<div class="wr skill" style="color:#9ad0ff">◆ <span class="tx2">${tx.innate}</span></div>`); return tx.stat; })();
       if (kind === "mob") {
         // 名册：部队人数、形态（战绩到数解锁，随时换）
         const ow = G.ownMob(o), cur = ow.form || null;
-        rows.push(`<div class="wr skill"><span class="tx2">${t("troop", { n: G.troopSize(ow), c: ow.copies || 1, need: G.rosterNeed(rarOf("mob", ow)) })}</span></div><div class="wr skill" style="color:#8a7a68"><span class="tx2">${t("troop_tip")}</span></div>`);
+        if (B.mob_roster) rows.push(`<div class="wr skill"><span class="tx2">${t("troop", { n: G.troopSize(ow), c: ow.copies || 1, need: G.rosterNeed(rarOf("mob", ow)) })}</span></div><div class="wr skill" style="color:#8a7a68"><span class="tx2">${t("troop_tip")}</span></div>`);
         const forms = [{ id: null }].concat(G.MOBS[o.id].forms || []);
         for (const f of forms) {
           const open = !f.id || G.formOpen(ow, f), on = cur === f.id;
