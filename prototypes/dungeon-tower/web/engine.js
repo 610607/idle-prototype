@@ -64,6 +64,9 @@
     const hpMult = () => runeK("legion_hp");
     const xpMult = () => runeK("legion_xp");
     const pw = () => r2(runeK("legion_trap"));
+    // 卡包像 TBH 宝箱一样按冷却掉：在本区刷满 packCdOf 秒后，下一队全拦下就掉一个，计时重来
+    const packCdOf = rid => Math.round(REGIONS[rid || S.region].pack_cd / (1 + runeLv("drop_rate") * runeStep("drop_rate")));
+    const packIn = rid => Math.max(0, Math.ceil((S.packT && S.packT[rid || S.region]) ?? 0));
     function packDropChance(rid) {
       const R = REGIONS[rid || S.region];
       const base = (R && R.pack_p != null ? R.pack_p : B.pack_base_p) + heatOf(rid || S.region) * (B.pack_heat_p || 0);
@@ -727,15 +730,13 @@
             }
             // 拦截驱动掉箱：每全拦一队即判定，清得越快刷箱越快，附连空保底
             let dropTier = null;
-            if (p.treasure) {
-              dropTier = Math.max(2, rollTier(vs));
-              S.noPackStops = 0;
-            } else {
-              S.noPackStops = (S.noPackStops || 0) + 1;
-              if (rng() < packDropChance(p.region) || S.noPackStops >= (B.pack_pity_stops || 6)) {
-                dropTier = rollTier(vs);
-                S.noPackStops = 0;
-              }
+            // 携宝队不多掉包，只把下一个卡包抬到银以上
+            if (p.treasure) { S.packUp = true; pushFx({ type: "pack_up", region: p.region }); }
+            S.packT ??= {};
+            if ((S.packT[p.region] ?? 0) <= 0) {
+              dropTier = rollTier(vs);
+              if (S.packUp) { dropTier = Math.max(2, dropTier); S.packUp = false; }
+              S.packT[p.region] = packCdOf(p.region);
             }
             if (dropTier != null) {
               const pk = makeHuntPack(p.region, dropTier);
@@ -787,8 +788,11 @@
         stopsPerMin: r2(stopped.length * 60 / win),
         stopRate: total ? Math.round(stopped.length / total * 100) : 100,
         avgClearS,
-        dropPct: Math.round(packDropChance(S.region) * 100),
-        pity: [S.noPackStops || 0, B.pack_pity_stops || 6],
+        packIn: packIn(S.region),
+        packCd: packCdOf(S.region),
+        // 旧字段，界面换成 packIn/packCd 后删
+        dropPct: packIn(S.region) > 0 ? 0 : 100,
+        pity: [packCdOf(S.region) - packIn(S.region), packCdOf(S.region)],
         packCap: packCap()
       };
     }
@@ -802,7 +806,9 @@
       S.mpsAvg = S.time < 60 ? mps : S.mpsAvg * (1 - dt / 120) + mps * (dt / 120);
       const ppm = metrics().packsPerMin;
       S.packsPerMinAvg = S.time < 60 ? ppm : (S.packsPerMinAvg || ppm) * (1 - dt / 120) + ppm * (dt / 120);
-      if (S.packCd[S.region] > -REGIONS[S.region].pack_cd) S.packCd[S.region] -= dt;
+      S.packT ??= {};
+      if (S.packT[S.region] == null) S.packT[S.region] = B.pack_first_s ?? 20;
+      if (S.packT[S.region] > 0) S.packT[S.region] -= dt;
       for (const r in S.raidCd) if (S.raidCd[r] > 0) S.raidCd[r] -= dt;
       S.spawnT -= dt;
       const crowded = S.visitors.filter(v => !v.done && v.fi === 0).length >= 6;
@@ -1363,7 +1369,7 @@
       region, findItem, findMob, findGear, gearKind, findBoss, placeOf, itemSc, mobMax, mobXpNeed, bossMax, bossSoulsNeed, goalTier, goalBonus, regionInfo,
       huntInfo, setHunt, liveMobs, liveBoss, floorClear, mergeable, scrapValue, scrapMagic, cubeMergeable, cubeMerge,
       mobMergeable, mergeMob, bossFood, feedBoss, feedValue, lockItem, mergeAll, scrapAll, mobSkill, boss2,
-      runeLv, runeCost, runeReqOk, canBuyRune, buyRune, packCap, packDropChance, offlineRate, offlineCapS, metrics, setAutoOpen, setAutoScrap,
+      runeLv, runeCost, runeReqOk, canBuyRune, buyRune, packCap, packDropChance, packCdOf, packIn, offlineRate, offlineCapS, metrics, setAutoOpen, setAutoScrap,
       rerollCost, carve, carveCost, power, markSeen, markAllSeen, autoScrapMax, autoScrapCap, socketsOf, sockKind, SOCK, usedSockets, pairOn, tierMax, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveMul,
       step, drainFx, magicPerSec, setRegion, startRaid, raidReady, openPack, install, uninstall,
       raidNeed, stopsIn, deployAll, deployCount, pw, setHeat, setAutoHeat, heatOf, heatMaxOf, heatCapOf, autoFill, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill,
