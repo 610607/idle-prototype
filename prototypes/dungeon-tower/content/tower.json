@@ -1882,6 +1882,11 @@
   "skills": [
    "blood_rain"
   ],
+  "boss": "ratking",
+  "dig_bosses": [
+   "shade",
+   "lich"
+  ],
   "glyphs": [
    "add_blade"
   ]

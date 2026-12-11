@@ -81,6 +81,11 @@
     // 小怪和道具同一套装备规则：稀有度（star = rar + 1，给界面用）、装备等级、词缀槽、配合句
     function newMob(id, rar, affixes) { rar = rar || 0; return { uid: S.uidSeq++, id, lv: 1, xp: 0, rar, star: rar + 1, ilvl: 1, affixes: affixes || [], hp: 0, revive: 0, atkT: 0, hits: 0, earned: 0 }; }
     function newBoss(id) { return { uid: S.uidSeq++, id, lv: 1, souls: 0, hp: 0, revive: 0, atkT: 0, cd: 2, earned: 0 }; }
+    // 层主：开局和每挖开一层送一个 1 级首领放上去（每层都有一张脸）
+    function giveLord(fi, id) {
+      if (!id || !BOSSES[id] || !S.floors[fi] || S.floors[fi].boss) return;
+      const b = newBoss(id); b.hp = bossMax(b).hp; S.bosses.push(b); S.floors[fi].boss = b.uid;
+    }
     function newFloor(depth, ni, nm) { return { depth, items: Array(ni).fill(null), mobs: Array(nm).fill(null), boss: null, itemBuys: 0, mobBuys: 0, remains: 0 }; }
     function startNew(seed) {
       seed = (seed ?? Date.now()) >>> 0;
@@ -104,6 +109,7 @@
       S.floors[0].items = S.items.slice(0, B.first_item_slots).map(i => i.uid);
       for (const id of DATA.start.mobs) { const m = newMob(id); m.ilvl = B.start_mob_ilvl || 1; m.hp = mobMax(m).hp; S.mobs.push(m); }
       S.floors[0].mobs = S.mobs.slice(0, B.first_mob_slots).map(m => m.uid);
+      giveLord(0, DATA.start.boss);
       for (const r of DATA.regions) S.packCd[r.id] = r.pack_cd;
       fxQ = [];
     }
@@ -1299,6 +1305,7 @@
         while (S.floors.length < target) {
           S.floors.push(newFloor(S.floors.length + 1, ni, nm));
           S.digs = S.floors.length - 1;
+          giveLord(S.floors.length - 1, (DATA.start.dig_bosses || [])[S.floors.length - 2]);
           pushFx({ type: "dig", fi: S.floors.length - 1 });
         }
       } else if (id === "skill_slot") {
