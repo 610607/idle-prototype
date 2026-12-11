@@ -22,3 +22,7 @@
 - **整屏样图**：`mock/`。`mock.html` 要读 `hand/` 的图和 `fp12.ttf`，这两样都不在这个目录里，所以现在打不开，只能看 `q-phone.png`。
 - **参考图**：`ref/`。
 - **还没接进游戏**：`web/template.html` 还是旧的剖面界面。
+
+## 小人画法标准
+
+`tbh-style/STANDARD.md` 是 tower 战斗小人的画法标准（设计者 2026-12-11 定），样例在 `tbh-style/examples/`。
