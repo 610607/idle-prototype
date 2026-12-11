@@ -612,9 +612,13 @@
             S.streak = (S.streak || 0) + 1;
             S.stopsIn = S.stopsIn || {}; S.stopsIn[p.region] = stopsIn(p.region) + 1;
             // 自动悬赏：连拦几队升一级（手动时只在已开到的最高级以下才不升）
-            if (p.region === S.region && S.autoHeat !== false) {
+            if (p.region === S.region && (S.autoHeat !== false || heatOf(S.region) === heatMaxOf(S.region))) {
               S.heatRun = (S.heatRun || 0) + 1;
-              if (S.heatRun >= B.heat_auto_run) setHeat(heatOf(S.region) + 1, true);
+              if (S.heatRun >= B.heat_auto_run) {
+                if (S.autoHeat !== false) setHeat(heatOf(S.region) + 1, true);
+                // 手动时只开下一级，不自己升
+                else if (heatMaxOf(S.region) < heatCapOf(S.region)) { S.heatMax = S.heatMax || {}; S.heatMax[S.region] = heatMaxOf(S.region) + 1; S.heatRun = 0; pushFx({ type: "heat_open", region: S.region, n: S.heatMax[S.region] }); }
+              }
             }
             const C = REGIONS[p.region].pack_cd, cd = S.packCd[p.region];
             const roll = cd <= C * (1 - B.pack_roll_from) && rng() < B.pack_roll_p, pity = cd <= -C * B.pack_pity_late;
@@ -819,6 +823,13 @@
       S = JSON.parse(keep); fxQ.length = Math.min(fxQ.length, q);
       return r.n + r.merged;
     }
+    // 不动局面，算“全部升级”能升几次、花多少
+    function levelPreview(kind) {
+      const keep = JSON.stringify(S), q = fxQ.length, m0 = S.magic;
+      const r = levelAll(kind), c = m0 - S.magic;
+      S = JSON.parse(keep); fxQ.length = Math.min(fxQ.length, q);
+      return { n: r.n, cost: c };
+    }
     function uninstall(kind, uid) {
       const p = placeOf(kind, uid);
       if (!p) return { ok: false };
@@ -1017,7 +1028,7 @@
       liveMobs, liveBoss, floorClear, mergeable, scrapValue, mobMergeable, mergeMob, bossFood, feedBoss, feedValue, lockItem, mergeAll, scrapAll, mobSkill, boss2,
       enhCost, mobLvCost, rerollCost, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveCost, reviveMul,
       step, drainFx, magicPerSec, setRegion, startRaid, raidReady, openPack, install, uninstall,
-      raidNeed, stopsIn, deployAll, deployCount, pw: () => PW, setHeat, setAutoHeat, heatOf, heatMaxOf, heatCapOf, enhance, enhDust, levelMob, levelAll, autoFill, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill, buyRevive,
+      raidNeed, stopsIn, deployAll, deployCount, levelPreview, pw: () => PW, setHeat, setAutoHeat, heatOf, heatMaxOf, heatCapOf, enhance, enhDust, levelMob, levelAll, autoFill, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill, buyRevive,
       exportSave, loadSave, startNew
     };
   }

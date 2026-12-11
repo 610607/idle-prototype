@@ -294,7 +294,13 @@
     "ms_raid_cd": "下个：讨伐队 {s} 后再来",
     "ms_dig": "下个：挖第 {n} 层，差 {c}",
     "ms_climb": "下个：把悬赏往上爬",
-    "deployed": "换上 {n} 张，合成 {m} 次"
+    "deployed": "换上 {n} 张，合成 {m} 次",
+    "td_level_n": "小怪升 {n} 级",
+    "td_cost": "花 {c}",
+    "heat_up_why_auto": "{n} 级还没开：自动开着，连拦 {k} 队会自己升上去",
+    "heat_up_why": "{n} 级还没开：在现在这级连拦 {k} 队就开",
+    "dug_filled": "挖好了，背包里的卡上了 {n} 张",
+    "cur_info": "{name} 详情"
   },
   "rar": [
     "普通",

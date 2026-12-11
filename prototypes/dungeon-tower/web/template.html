@@ -32,7 +32,7 @@ button.sm { padding:2px 7px; font-size:11.5px; box-shadow:1px 1px 0 #000; }
 #heat-chip { color:#ffb08a; } #heat-chip i { font-style:normal; font-size:11px; color:#cfc2ff; font-weight:700; }
 #pack-chip { color:#ffe299; font-variant-numeric:tabular-nums; } #pack-chip.ready { background:#453218; border-color:var(--gold); }
 #next-chip { color:#d8cbb8; font-weight:700; max-width:280px; overflow:hidden; text-overflow:ellipsis; }
-#todo { flex:none; display:flex; gap:6px; padding:8px 10px; overflow-x:auto; background:#1b1512; border-bottom:1px solid var(--line); min-height:58px; align-items:center; }
+#todo { flex:none; display:flex; flex-wrap:wrap; gap:6px; padding:8px 10px; background:#1b1512; border-bottom:1px solid var(--line); min-height:58px; align-items:center; }
 #todo .td { flex:none; min-height:42px; padding:4px 12px; font-size:13.5px; font-weight:900; white-space:nowrap; display:inline-flex; align-items:center; gap:6px; }
 #todo .td.pk { background:#453218; border-color:var(--gold); color:#fff1c8; }
 #todo .td.go { color:#1d150c; background:#e6bb68; border-color:#ffe3a3; }
@@ -216,6 +216,10 @@ button.sm { padding:2px 7px; font-size:11.5px; box-shadow:1px 1px 0 #000; }
 .lsec-h::before { content:"◆ "; font-size:10px; }
 .lsec-h .dim { margin-left:auto; color:var(--dim); font-weight:400; font-size:11px; }
 .row-btns { display:flex; gap:6px; flex-wrap:wrap; }
+.row-btns button { max-width:100%; white-space:normal; text-align:left; }
+.rgrow { flex-wrap:wrap; }
+#grid.page { overflow-x:hidden; }
+#grid.page button[data-setsk] { min-height:36px; padding:4px 10px; font-size:12.5px; }
 .bar2 { height:6px; background:#14100d; border:1px solid #493b2f; overflow:hidden; margin-top:3px; }
 .bar2 > span { display:block; height:100%; background:var(--gold); }
 .small { font-size:11.5px; color:var(--dim); line-height:1.5; }
@@ -245,8 +249,8 @@ button.sm { padding:2px 7px; font-size:11.5px; box-shadow:1px 1px 0 #000; }
 .offer-cards { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; perspective:800px; }
 .offer-cards.many .fc { width:112px; height:160px; } .offer-cards.many .fd { display:none; }
 .offer-panel { max-height:94vh; overflow-y:auto; padding-bottom:0; }
-.offer-panel > .row-btns { position:sticky; bottom:-16px; background:#1d1713; padding:8px 0; width:100%; justify-content:center; z-index:2; }
-@media (max-width:520px) { .offer-cards.many .fc { width:84px; height:124px; } .offer-cards.many .fc .fn { font-size:12px; } }
+.offer-panel > .row-btns { position:sticky; bottom:0; background:#1d1713; padding:8px 0; width:100%; justify-content:center; z-index:2; }
+@media (max-width:520px) { .offer-cards.many .fc { width:72px; height:104px; } .offer-cards.many .fc .fn { font-size:11px; } .offer-cards.many .fc .art-icon { width:26px; height:26px; } .offer-panel { padding:10px 8px 0; } }
 .fc { width:150px; height:200px; position:relative; transform-style:preserve-3d; transition:transform .42s cubic-bezier(.2,.9,.3,1.08); }
 .fc.open { transform:rotateY(180deg); }
 .fc > .face { position:absolute; inset:0; backface-visibility:hidden; display:flex; flex-direction:column; }
@@ -772,8 +776,10 @@ __ENGINE__
       if (fi !== f || !front || !pos) return;
       if (!big) { if (speed > 3) return; if (key != null) { if (now - (popGate[key] || 0) < 260) return; popGate[key] = now; } }
       else if (key != null) { if (now - (popGate["b" + key] || 0) < 500) return; popGate["b" + key] = now; }
-      if (pops.length > 24) pops.shift();
-      const stack = pops.filter(p => Math.abs(p.x - pos[0]) < 30 && now - p.t < 400).length;
+      // 同一处最多叠三条，全屏最多十四条，免得糊成一团
+      const stack = pops.filter(p => Math.abs(p.x - pos[0]) < 40 && now - p.t < 600).length;
+      if (stack >= 3) return;
+      if (pops.length > 14) pops.shift();
       pops.push({ x: pos[0] + (Math.random() - 0.5) * 18, y: pos[1] - stack * 13, txt, col, big, t: now });
     };
     for (const fx of G.drainFx()) {
@@ -926,7 +932,7 @@ __ENGINE__
     if (sel && sel.kind === h.kind && !G.placeOf(sel.kind, sel.uid)) { place(sel.kind, sel.uid, h.fi, h.si); return; }
     // 点地图上的格子 = 在本层页选中这个格子，下面出候选
     tab = "floor"; slotSel = { kind: h.kind, fi: h.fi, si: h.si };
-    setSel(occ ? { kind: h.kind, uid: occ } : null);
+    setSel(null);
     if (drawerMQ.matches && drawer === "peek") setDrawer("half");
     dirty = true;
   }
@@ -1150,10 +1156,13 @@ __ENGINE__
     h += `<div class="fp-row"><span class="fp-l">${t("fp_boss")}</span>${slotBtn("boss", fi, 0, fl.boss)}</div>`;
     if (slotSel && slotSel.fi === fi) {
       const k = slotSel.kind, curUid = k === "boss" ? fl.boss : (k === "item" ? fl.items : fl.mobs)[slotSel.si], cur = curUid && findAny(k, curUid);
-      const cands = st[kindOf[k]].filter(o => o.uid !== curUid && !G.placeOf(k, o.uid)).sort((a, b) => power(k, b) - power(k, a)).slice(0, 8);
+      const sig = o => k === "item" ? [o.id, o.rar, o.enh, o.affixes.map(a => a.id + a.v).join()].join("|") : [o.id, o.lv, o.star || 1].join("|");
+      const seen = {}, cands = [];
+      for (const o of st[kindOf[k]].filter(o => o.uid !== curUid && !G.placeOf(k, o.uid)).sort((a, b) => power(k, b) - power(k, a))) { const g = sig(o); if (seen[g]) seen[g].n++; else { seen[g] = { o, n: 1 }; cands.push(seen[g]); } }
+      cands.splice(8);
       h += `<div class="fp-c"><div class="lsec-h">${t("cand_h", { slot: t("slot_" + k) })}<span class="dim">${cur ? t("cand_vs", { name: nameOf(k, cur) }) : ""}</span></div>`;
-      h += cands.length ? cands.map(o => `<div class="cand">${icon(artOf(k, o), "sm")}<div class="cn2"><b class="${k === "item" ? "rar" + o.rar : ""}">${nameOf(k, o)} ${k === "item" ? (o.enh ? "+" + o.enh : "") : t("lv", { n: o.lv })}${k === "mob" ? " " + "★".repeat(o.star || 1) : ""}</b><div>${k === "item" ? itemText(o) + (o.affixes.length ? " · " + t("n_affix", { n: o.affixes.length }) : "") : k === "mob" ? mobText(o).stat : bossText(o).skill}</div></div>${cmpMark(k, o, cur)}<button class="gold" data-put="${k}:${o.uid}">${t(cur ? "swap_in" : "put_in")}</button></div>`).join("") : `<div class="small">${t("bag_empty_" + k)}</div>`;
-      if (cur) h += `<div class="row-btns" style="margin-top:4px"><button class="sm" data-off="${k}:${cur.uid}">${t("remove")}</button></div>`;
+      h += cands.length ? cands.map(({ o, n }) => `<div class="cand">${icon(artOf(k, o), "sm")}<div class="cn2"><b class="${k === "item" ? "rar" + o.rar : ""}">${nameOf(k, o)} ${k === "item" ? (o.enh ? "+" + o.enh : "") : t("lv", { n: o.lv })}${k === "mob" ? " " + "★".repeat(o.star || 1) : ""}${n > 1 ? " ×" + n : ""}</b><div>${k === "item" ? itemText(o) + (o.affixes.length ? " · " + t("n_affix", { n: o.affixes.length }) : "") : k === "mob" ? mobText(o).stat : bossText(o).skill}</div></div>${cmpMark(k, o, cur)}<button class="gold" data-put="${k}:${o.uid}">${t(cur ? "swap_in" : "put_in")}</button></div>`).join("") : `<div class="small">${t("bag_empty_" + k)}</div>`;
+      if (cur) h += `<div class="row-btns" style="margin-top:4px"><button class="sm" data-info="${k}:${cur.uid}">${t("cur_info", { name: nameOf(k, cur) })}</button><button class="sm" data-off="${k}:${cur.uid}">${t("remove")}</button></div>`;
       h += `</div>`;
     } else h += `<div class="small">${t("slot_tip")}</div>`;
     return h;
@@ -1165,6 +1174,7 @@ __ENGINE__
     let h = `<div class="lsec"><div class="lsec-h">${t("heat_h", { n: hn })}<span class="dim">${cap === Infinity ? t("heat_nocap", { m: hm }) : t("heat_cap", { m: hm, c: cap })}</span></div>`;
     h += `<div class="ladder">${Array.from({ length: top + 1 }, (_, i) => `<i class="${i === hn ? "cur" : i <= hm ? "got" : ""} ${i === B.raid_gate && !st.cleared.includes(rid) ? "gate" : ""}">${i}</i>`).join("")}</div>`;
     h += `<div class="row-btns"><button data-heat="-1" ${hn <= 0 || st.raid ? "disabled" : ""}>${t("heat_down")}</button><button data-heat="1" ${hn >= hm || st.raid ? "disabled" : ""}>${t("heat_up")}</button><button class="${auto ? "gold" : ""}" data-autoheat="1">${t(auto ? "auto_on" : "auto_off")}</button></div>`;
+    if (hn >= hm && hm < cap) h += `<div class="need no">${t(auto ? "heat_up_why_auto" : "heat_up_why", { n: hm + 1, k: B.heat_auto_run })}</div>`;
     h += `<div class="small" style="margin-top:5px">${t("heat_tip2", { hp: Math.round((B.heat_hp - 1) * 100), g: Math.round((B.heat_gold - 1) * 100), n: B.heat_auto_run })}</div></div>`;
     const next = DATA.regions.find(r => r.unlock === rid), need = G.raidNeed(rid), got = G.stopsIn(rid), rcd = st.raidCd[rid] || 0;
     h += `<div class="lsec"><div class="lsec-h">${t("raid_t", { region: regionName(rid) })}<span class="dim">${st.cleared.includes(rid) ? t("raid_done") : next ? t("raid_need", { next: regionName(next.id) }) : ""}</span></div>`;
@@ -1276,7 +1286,7 @@ __ENGINE__
     else if (d.off) { const [k, u] = d.off.split(":"); r = G.uninstall(k, +u); }
     else if (d.islot) r = G.buySlot(+d.islot, "item");
     else if (d.mslot) r = G.buySlot(+d.mslot, "mob");
-    else if (d.dig) { r = G.dig(); if (r.ok) { setLayer(layerCount() - 1); toast(t("dug_empty")); } }
+    else if (d.dig) { r = G.dig(); if (r.ok) { const dp = G.deployAll(); setLayer(layerCount() - 1); deployT = -1e9; toast(dp.n ? t("dug_filled", { n: dp.n }) : t("dug_empty")); } }
     else if (d.sslot) r = G.buySkillSlot();
     else if (d.revive) r = G.buyRevive();
     else if (d.setsk) { const [i, id] = d.setsk.split(":"); r = G.setSkill(+i, id); }
@@ -1287,7 +1297,8 @@ __ENGINE__
     else if (d.scrapall) { r = G.scrapAll(+d.scrapall); toast(r.ok ? t("got_dust", { n: r.dust }) : t("nothing_scrap")); }
     else if (d.filter) { filter = d.filter; }
     else if (d.bk) { bagKind = d.bk; filter = "all"; }
-    else if (d.slot) { const [k, fi, si] = d.slot.split(":"); const same = slotSel && slotSel.kind === k && slotSel.fi === +fi && slotSel.si === +si; slotSel = same ? null : { kind: k, fi: +fi, si: +si }; const fl = S().floors[+fi], u = k === "boss" ? fl.boss : (k === "item" ? fl.items : fl.mobs)[+si]; if (u && !same) setSel({ kind: k, uid: u }); else setSel(null); dirty = true; return; }
+    else if (d.slot) { const [k, fi, si] = d.slot.split(":"); const same = slotSel && slotSel.kind === k && slotSel.fi === +fi && slotSel.si === +si; slotSel = same ? null : { kind: k, fi: +fi, si: +si }; setSel(null); dirty = true; if (slotSel) setTimeout(() => { renderGrid(); const c = $("grid").querySelector(".fp-c"); if (c) c.scrollIntoView({ block: "nearest" }); }, 30); return; }
+    else if (d.info) { const [k, u] = d.info.split(":"); setSel({ kind: k, uid: +u }); return; }
     else if (d.put) { const [k, u] = d.put.split(":"); if (slotSel) place(k, +u, slotSel.fi, slotSel.si); return; }
     else if (d.heat) { r = G.setHeat(G.heatOf(S().region) + +d.heat); if (r.ok) toast(t("heat_set", { n: G.heatOf(S().region) })); }
     else if (d.autoheat) { r = G.setAutoHeat(S().autoHeat === false); toast(t(S().autoHeat === false ? "auto_off_t" : "auto_on_t")); }
@@ -1373,18 +1384,17 @@ __ENGINE__
 
   // ---------- 顶栏、卡包货架、讨伐条 ----------
   // 待办条：回来要办的事，每件一个大按钮，办完就消失
-  let deployN = 0, deployT = -1e9;
+  let deployN = 0, deployT = -1e9, lvPrev = null;
   function todos() {
     const st = S(), list = [];
     if (st.packs.length) { const best = Math.max(...st.packs.map(p => p.tier || 0)); list.push(["pack", `${t("td_pack", { n: st.packs.length })}<small>${LOC.tier[best]}</small>`, "pk"]); }
-    if (performance.now() - deployT > 900) { deployT = performance.now(); deployN = G.deployCount(); }
+    if (performance.now() - deployT > 900) { deployT = performance.now(); deployN = G.deployCount(); lvPrev = G.levelPreview("mob"); }
     if (deployN) list.push(["deploy", t("td_deploy", { n: deployN }), "go"]);
-    const mc = st.floors.flatMap(f => f.mobs).filter(Boolean).map(u => G.mobLvCost(G.findMob(u)));
-    if (mc.length && st.magic >= Math.min(...mc)) list.push(["level", t("td_level"), "go"]);
+    const dc0 = G.digCost(); if (dc0 != null && st.magic >= dc0) list.push(["dig", t("td_dig", { c: nf(dc0) }), "go"]);
+    if (lvPrev && lvPrev.n) list.push(["level", `${t("td_level_n", { n: lvPrev.n })}<small>${t("td_cost", { c: nf(lvPrev.cost) })}</small>`, "go"]);
     if (G.raidReady() && !st.cleared.includes(st.region)) list.push(["raid", t("td_raid"), "raid"]);
     const newer = DATA.regions.filter(r => st.open.includes(r.id) && r.bounty > G.region().bounty).pop();
     if (newer && st.cleared.includes(st.region) && !st.raid) list.push(["region:" + newer.id, t("td_region", { name: regionName(newer.id) }), "go"]);
-    const dc = G.digCost(); if (dc != null && st.magic >= dc) list.push(["dig", t("td_dig", { c: nf(dc) }), "go"]);
     return list;
   }
   // 下个大节点：讨伐门槛或挖层，写还差什么

@@ -146,7 +146,7 @@
   "heat_cap": 10,
   "heat_auto_run": 3,
   "raid_gate": 10,
-  "raid_heat": 12,
+  "raid_heat": 15,
   "item_dmg_k": 0.3,
   "early_x": 1.4,
   "party_hold_k": 0.5
