@@ -69,10 +69,10 @@
    2
   ],
   "pack_tier_picks": [
-   3,
-   3,
-   4,
-   5
+   1,
+   1,
+   2,
+   3
   ],
   "pack_tier_dust": [
    0,
@@ -175,7 +175,8 @@
    18,
    2
   ],
-  "start_mob_ilvl": 8
+  "start_mob_ilvl": 8,
+  "pack_first_s": 20
  },
  "runes": [
   {
@@ -588,7 +589,7 @@
     "hunter",
     "merchant"
    ],
-   "pack_cd": 55,
+   "pack_cd": 45,
    "pack_p": 0.12,
    "pool": [
     [
@@ -678,7 +679,7 @@
     "torchbearer",
     "novice"
    ],
-   "pack_cd": 65,
+   "pack_cd": 55,
    "pack_p": 0.15,
    "unlock": "village",
    "pool": [
@@ -761,8 +762,8 @@
   },
   {
    "id": "trade",
-   "scale": 60,
-   "bounty": 30,
+   "scale": 15,
+   "bounty": 24,
    "party": [
     3,
     4
@@ -773,7 +774,7 @@
     "bounty",
     "priest"
    ],
-   "pack_cd": 70,
+   "pack_cd": 65,
    "pack_p": 0.16,
    "unlock": "border",
    "pool": [
@@ -851,8 +852,8 @@
   },
   {
    "id": "outpost",
-   "scale": 600,
-   "bounty": 100,
+   "scale": 120,
+   "bounty": 70,
    "party": [
     3,
     5
@@ -945,8 +946,8 @@
   },
   {
    "id": "citadel",
-   "scale": 6000,
-   "bounty": 300,
+   "scale": 1000,
+   "bounty": 200,
    "party": [
     4,
     5
@@ -958,7 +959,7 @@
     "mage",
     "noble"
    ],
-   "pack_cd": 80,
+   "pack_cd": 85,
    "pack_p": 0.18,
    "unlock": "outpost",
    "pool": [
