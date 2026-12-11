@@ -1494,6 +1494,22 @@ __ENGINE__
       <div class="wk-btns">${left}<div class="right">${right}</div></div>
     </div>`;
   }
+  // 地城页的只读详情卡用（ro）
+  function gearAffixHtml(o, placed, st, ro) {
+      const tb = a => `<i class="tb t${a.t || 1}">T${a.t || 1}</i>`;
+      const btns = ai => ro ? "" : ` <button class="sm" data-reroll="${o.uid}:${ai}" ${st.dust < G.rerollCost(o) ? "disabled" : ""}>${t("reroll", { c: G.rerollCost(o) })}</button><button class="sm" data-reforge="${o.uid}:${ai}" ${st.dust < B.reforge_dust ? "disabled" : ""}>${t("reforge", { c: B.reforge_dust })}</button>`;
+      const fixed = [], socks = [], pairs = [];
+      o.affixes.forEach((a, ai) => { const sl = G.AFFIX[a.id].slot; (a.id === "pair" ? pairs : sl === "special" || a.innate ? fixed : socks).push([a, ai]); });
+      const nS = G.socketsOf(o), sockRows = [];
+      for (let n = 0; n < Math.max(nS, socks.length); n++) {
+        const k = G.sockKind(n), lab = `<span class="sk sk-${k}">${t("sock." + k)}</span>`;
+        if (n < socks.length) { const [a, ai] = socks[n]; sockRows.push(`<div class="af">${lab}${tb(a)} ${affixText(a)}${btns(ai)}</div>`); }
+        else sockRows.push(`<div class="af empty">${lab}${t("sock_empty")}${ro ? "" : ` <button class="sm" data-carve="${o.uid}" ${st.dust < G.carveCost(o) ? "disabled" : ""}>${t("carve", { c: G.carveCost(o) })}</button>`}</div>`);
+      }
+      return         fixed.map(([a]) => `<div class="af ${G.AFFIX[a.id].slot === "special" ? "sp" : ""}">${a.innate ? tb(a) + " " : ""}${affixText(a)}</div>`).join("") +
+        (sockRows.length ? `<div class="sh">${t("sock_head", { n: socks.length, m: nS })}</div>` + sockRows.join("") : "") +
+        pairs.map(([a]) => `<div class="af pair ${placed && G.pairOn(placed.fi, a) ? "on" : ""}">${tb(a)} ${affixText(a)}</div>`).join("");
+  }
   // 设置页：自动化开关和存档
   function pageSet() {
     const st = S(), aoLv = G.runeLv("auto_open"), cap = G.autoScrapCap(), cur = st.autoScrapRar ?? cap;
