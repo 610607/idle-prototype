@@ -610,7 +610,9 @@
     "when_flee": "改为冒险者逃跑时出手",
     "when_down": "改为冒险者倒下时出手",
     "when_heal": "改为冒险者回复时出手",
-    "when_boss": "改为首领登场时出手"
+    "when_boss": "改为首领登场时出手",
+    "when_apply": "改为冒险者被施加状态时出手",
+    "when_leave": "改为冒险者离层时出手"
   },
   "special": {
     "aftershock": "余震",
@@ -823,7 +825,9 @@
     "when_flee": "追",
     "when_down": "葬",
     "when_heal": "逆",
-    "when_boss": "随"
+    "when_boss": "随",
+    "when_apply": "叠",
+    "when_leave": "送"
   },
   "tier": [
     "普通宝箱",

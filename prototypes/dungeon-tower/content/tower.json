@@ -1352,6 +1352,18 @@
      "hit": "poison",
      "n": 2
     }
+   ],
+   "say": [
+    {
+     "at": "apply",
+     "who": "it",
+     "do": [
+      {
+       "hit": "poison",
+       "n": 1
+      }
+     ]
+    }
    ]
   },
   {
@@ -1406,6 +1418,18 @@
       }
      ],
      "else": [
+      {
+       "hit": "dark",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "say": [
+    {
+     "at": "leave",
+     "who": "party",
+     "do": [
       {
        "hit": "dark",
        "n": 1
@@ -1747,6 +1771,28 @@
    ],
    "only": "item",
    "lv": 16
+  },
+  {
+   "id": "when_apply",
+   "slot": "when",
+   "at": "apply",
+   "range": [
+    1,
+    1
+   ],
+   "only": "item",
+   "lv": 6
+  },
+  {
+   "id": "when_leave",
+   "slot": "when",
+   "at": "leave",
+   "range": [
+    1,
+    1
+   ],
+   "only": "item",
+   "lv": 11
   }
  ],
  "specials": [
