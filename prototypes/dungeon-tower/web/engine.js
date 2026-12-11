@@ -19,6 +19,7 @@
     const byId = l => Object.fromEntries(l.map(x => [x.id, x]));
     const ITEMS = byId(DATA.items), MOBS = byId(DATA.mobs), BOSSES = byId(DATA.bosses);
     const KINDS = byId(DATA.kinds), REGIONS = byId(DATA.regions), SKILLS = byId(DATA.skills);
+    const REF_HP = DATA.kinds.reduce((a, k) => a + k.hp, 0) / DATA.kinds.length, REF_SP = DATA.kinds.reduce((a, k) => a + k.sp, 0) / DATA.kinds.length;
     const AFFIX = byId(DATA.affixes.concat(DATA.specials.map(s => Object.assign({ slot: "special" }, s)))), REACTIONS = byId(DATA.reactions);
     const RX_BY_ON = {};
     for (const r of DATA.reactions) (RX_BY_ON[r.on] = RX_BY_ON[r.on] || []).push(r);
@@ -98,16 +99,20 @@
     // 悬赏等级：来客更强、赏金更高。整队连拦够多就开下一级，玩家自己选刷哪级
     const heatOf = rid => (S.heat && S.heat[rid]) || 0;
     const heatMaxOf = rid => (S.heatMax && S.heatMax[rid]) || 0;
-    function setHeat(n) {
-      S.heat = S.heat || {};
-      const rid = S.region, v = Math.max(0, Math.min(heatMaxOf(rid), n));
+    // 每区悬赏最多 heat_cap 级，最后一区不封顶；开到过的最高级记在 heatMax，手动只能在 0 到它之间调
+    const heatCapOf = rid => DATA.regions[DATA.regions.length - 1].id === rid ? Infinity : B.heat_cap;
+    function setHeat(n, auto) {
+      S.heat = S.heat || {}; S.heatMax = S.heatMax || {};
+      const rid = S.region, top = auto ? heatCapOf(rid) : heatMaxOf(rid), v = Math.max(0, Math.min(top, n));
       if (v === heatOf(rid)) return { ok: false };
-      S.heat[rid] = v; S.heatRun = 0; pushFx({ type: "heat", region: rid, n: v });
+      S.heat[rid] = v; S.heatRun = 0; pushFx({ type: "heat", region: rid, n: v, auto: !!auto });
+      if (v > heatMaxOf(rid)) { S.heatMax[rid] = v; pushFx({ type: "heat_open", region: rid, n: v }); }
       return { ok: true };
     }
+    function setAutoHeat(on) { S.autoHeat = !!on; S.heatRun = 0; return { ok: true }; }
     function makeVisitor(kindId, x, isRaid, party, opt) {
       opt = opt || {};
-      const k = KINDS[kindId], R = region(), h = isRaid ? 0 : heatOf(R.id);
+      const k = KINDS[kindId], R = region(), h = isRaid ? B.raid_heat : heatOf(R.id);
       // 每人属性上下浮动；少数是精英（更硬、赏金更多）；有的多带一个随机特质
       const elite = !isRaid && rng() < B.elite_p;
       const jit = () => 1 + (rng() * 2 - 1) * B.visitor_jitter;
@@ -177,13 +182,17 @@
     // 金、油按赏金换算（赏金已随地区涨），不再乘地区倍数
     const MONEY = { gold: 1, oil: 1 };
     const addPoison = (v, n) => { v.st.poison = Math.min(POISON_CAP, v.st.poison + n); };
-    const gold = n => Math.round(n * region().bounty / 5);
+    // 金、油、底数跟着悬赏涨：悬赏就是收入档位
+    const gold = n => Math.round(n * region().bounty / 5 * Math.pow(B.heat_gold, heatOf(S.region)));
     function creditTo(v, src) { if (src && src.uid) { const tag = src.kind + ":" + src.uid; if (!v.credit.includes(tag)) v.credit.push(tag); } }
     // ctx: { v, fi, sc, src:{kind, uid, si}, gilded, armor }
     function hit(ctx, elem, n) {
       const v = ctx.v;
       if (v.done) return;
       n = n * ctx.sc;
+      // 道具管“每人值多少”，小怪和首领管“拦不拦得住”：道具的直接伤害打折
+      // 而且不跟地区涨（换区后靠小怪），金、油、毒层照旧
+      if (ctx.src.kind === "item" && (elem === "blade" || elem === "fire" || elem === "dark")) n *= B.item_dmg_k;
       let dealt = 0;
       if (elem === "blade") dealt = harm(v, n, "blade", ctx);
       else if (elem === "dark") { dealt = scare(v, n); v.st.dark = true; }
@@ -191,7 +200,7 @@
       else if (elem === "poison") {
         // 毒是层数（最多 10 层）：小怪、首领的毒先按伤害打一下再挂一层，道具和技能按数挂层
         if (ctx.src.kind === "mob" || ctx.src.kind === "boss") { dealt = harm(v, n, "poison", ctx); addPoison(v, 1); }
-        else { dealt = Math.max(1, Math.round(n / region().scale)); addPoison(v, dealt); }
+        else { dealt = Math.max(1, Math.round(n / pw())); addPoison(v, dealt); }
       }
       else if (elem === "gold") { dealt = gold(n); v.base += dealt; v.st.laden = true; }
       else if (elem === "oil") { dealt = gold(n); v.base += dealt; v.st.oil = true; }
@@ -210,7 +219,7 @@
       }
     }
     function fireRx(ctx, r) {
-      const v = ctx.v, s = region().scale;
+      const v = ctx.v, s = pw();
       let mult = r.mult || 0;
       if (r.consume === "oil") v.st.oil = false;
       if (r.harm_per) { const p = v.st.poison; v.st.poison = 0; harm(v, p * r.harm_per * s, "poison"); mult += p * (r.mult_per || 0); }
@@ -242,7 +251,8 @@
         if (v.done) return;
         if (op.if) { runFx(ctx, has(v, op.if) ? op.then : op.else); continue; }
         if (op.hit) {
-          if (op.pct) { const ref = op.hit === "dark" ? v.spMax : v.hpMax; hit(ctx, op.hit, ref * op.pct / ctx.sc); }
+          // 城主技能按地区的基准血量打，不跟悬赏涨，免得替小怪把人打死
+          if (op.pct) { const ref = (op.hit === "dark" ? REF_SP : REF_HP) * pw(); hit(ctx, op.hit, ref * op.pct / ctx.sc); }
           else hit(ctx, op.hit, op.n * (MONEY[op.hit] ? 1 : ctx.unit || 1));
           continue;
         }
@@ -257,9 +267,9 @@
           const b = ctx.item.bonus || 0;
           if (op.bonus === "base") v.base += gold(b);
           else if (op.bonus === "mult") v.mult += b;
-          else if (op.bonus === "fear") scare(v, b * region().scale);
+          else if (op.bonus === "fear") scare(v, b * pw());
         }
-        if (op.fear_per_burn) { scare(v, v.st.burn * op.fear_per_burn * ctx.sc * region().scale); react(ctx, "dark"); }
+        if (op.fear_per_burn) { scare(v, v.st.burn * op.fear_per_burn * ctx.sc * pw()); react(ctx, "dark"); }
         if (op.double_poison) addPoison(v, Math.min(Math.round(op.double_poison * ctx.sc), v.st.poison));
         if (op.items_again) itemsFx(v, ctx.fi, true);
       }
@@ -269,10 +279,11 @@
       const d = ITEMS[it.id];
       let sc = itemSc(it);
       for (const a of it.affixes) { const A = AFFIX[a.id]; if (A.slot === "if" && has(v, A.cond)) sc *= a.v; }
-      const ctx = { v, fi, sc, unit: region().scale, item: it, src: { kind: "item", uid: it.uid, si }, gilded: it.affixes.some(a => a.id === "gilded") };
+      const ctx = { v, fi, sc, unit: pw(), item: it, src: { kind: "item", uid: it.uid, si }, gilded: it.affixes.some(a => a.id === "gilded") };
       it.trig++;
+      (v.seen = v.seen || []).push(it.uid);
       runFx(ctx, d.fx);
-      for (const a of it.affixes) { const A = AFFIX[a.id]; if (A.slot === "do" && !v.done) hit(ctx, A.op.hit, a.v * (MONEY[A.op.hit] ? 1 : region().scale)); }
+      for (const a of it.affixes) { const A = AFFIX[a.id]; if (A.slot === "do" && !v.done) hit(ctx, A.op.hit, a.v * (MONEY[A.op.hit] ? 1 : pw())); }
       const sp = it.affixes.find(a => a.id === "splash");
       if (sp && !again) for (const o of S.visitors) if (o !== v && !o.done && o.fi === fi && o.entered) runFx(Object.assign({}, ctx, { v: o, sc: sc * sp.v }), d.fx);
       checkEnd(v, fi);
@@ -320,18 +331,29 @@
       if ((dead && v.sp * 4 <= v.spMax) || (fled && v.hp * 4 <= v.hpMax)) { end = "dual"; fin = B.finish_dual_mult; }
       else if (dead) { end = "dead"; fin = B.finish_dead_mult; }
       else if (fled) { end = "fled"; fin = B.finish_fled_mult; }
+      // 倒在这层时，这层还没碰到他的道具各结一次：道具管“每人值多少”，杀得快不吃亏
+      if (end !== "escaped" && S.floors[fi]) {
+        v.settling = true;
+        S.floors[fi].items.forEach((uid, si) => { const it = uid && findItem(uid); if (it && !(v.seen || []).includes(uid)) runItem(v, fi, it, si, true); });
+        v.settling = false;
+      }
       if (end === "dual") for (const r of RX_BY_ON.finish || []) { v.base += gold(r.base || 0); v.mult += r.mult || 0; pushFx({ type: "react", fi, vid: v.id, rid: r.id, mult: r.mult || 0 }); }
       v.done = true; v.end = end;
       let gained = 0;
       if (end !== "escaped") {
         // 跨层倍率：按这人一路起过几次反应算（封顶），不按活过几层，杀得快不吃亏
         const cross = 1 + B.cross_rx_step * Math.min(B.cross_rx_cap, v.rxTot || 0);
+        // 早拦加成：每少走一层乘一次
+        const early = Math.pow(B.early_x, Math.max(0, S.floors.length - 1 - fi));
         // 守层的怪越强，倒在这层的人掉得越多：小怪和首领的等级×星级换成收成
         const gfl = S.floors[fi], guards = gfl ? gfl.mobs.filter(Boolean).map(u => findMob(u)).filter(Boolean) : [];
         const bossG = gfl && gfl.boss ? findBoss(gfl.boss) : null;
         const power = guards.reduce((a, m) => a + m.lv * (m.star || 1), 0) + (bossG ? bossG.lv * B.guard_boss_w : 0);
         const guard = 1 + B.guard_bonus * power;
-        gained = Math.max(1, Math.round((v.bounty + v.base) * (1 + v.mult) * cross * fin * guard * (1 + goalBonus(v.region))));
+        const full = Math.max(1, Math.round((v.bounty + v.base) * (1 + v.mult) * cross * early * fin * guard * (1 + goalBonus(v.region))));
+        // 先到手一部分，整队拦下再补齐（讨伐队直接全给）
+        gained = v.isRaid ? full : Math.max(1, Math.round(full * B.party_hold_k));
+        v.held = full - gained;
         S.magic += gained; S.totalMagic += gained;
         S.recent.push({ t: S.time, m: gained });
         const share = v.credit.length ? gained / v.credit.length : 0;
@@ -358,7 +380,7 @@
       pushFx({ type: "settle", fi, vid: v.id, kind: v.kind, end, gained, raid: v.isRaid, mult: r2((1 + v.mult) * fin) });
     }
     function checkEnd(v, fi) {
-      if (v.done || (v.hp > 0 && v.sp > 0)) return;
+      if (v.done || v.settling || (v.hp > 0 && v.sp > 0)) return;
       // 回头路：在这层被吓跑、生命还在的人掉头，把上一层再走一遍（每人一次）
       if (v.sp <= 0 && v.hp > 0 && fi > 0 && !v.backed && S.floors[fi] && floorHas(S.floors[fi], "backtrack")) {
         v.backed = true; v.sp = Math.round(v.spMax * 0.3); v.fi = fi - 1; v.progress = 0; v.entered = false; v.state = "walk"; v.fightT = 0;
@@ -411,7 +433,7 @@
       checkEnd(v, fi);
     }
     function bossSkill(b, fl, fi) {
-      const sk = BOSSES[b.id].skill, mx = bossMax(b), s = region().scale;
+      const sk = BOSSES[b.id].skill, mx = bossMax(b), s = pw();
       const here = S.visitors.filter(v => !v.done && v.fi === fi && v.entered);
       if (!here.length) return false;
       const src = { kind: "boss", uid: b.uid };
@@ -514,7 +536,7 @@
           v.tickT += B.tick_s;
           const dot = v.st.poison + v.st.burn;
           if (fb2 && fb2.id === "allure") scare(v, v.spMax * fb2.n);
-          if (dot > 0) { v.hp = Math.max(0, v.hp - Math.max(1, Math.round(dot * region().scale * 0.5))); v.st.hurt = true; }
+          if (dot > 0) { v.hp = Math.max(0, v.hp - Math.max(1, Math.round(dot * pw() * 0.5))); v.st.hurt = true; }
           if (v.skills.includes("heal") && (v.skillT.heal ?? 0) <= 0) {
             v.skillT.heal = DATA.vskills.heal.cd;
             for (const o of fighters(fi)) o.hp = Math.min(o.hpMax, o.hp + Math.round(B.heal_n * region().scale));
@@ -540,7 +562,7 @@
         S.floors.forEach((f, fi) => { const n = S.visitors.filter(v => !v.done && v.fi === fi && v.entered).length; if (n > bn) { bn = n; best = fi; } });
         if (best < 0) { S.skillCd[i] = 0; continue; }
         const d = SKILLS[id];
-        for (const v of S.visitors.filter(v => !v.done && v.fi === best && v.entered)) { runFx({ v, fi: best, sc: 1, unit: region().scale, src: { kind: "skill", uid: 0 } }, d.fx); checkEnd(v, best); }
+        for (const v of S.visitors.filter(v => !v.done && v.fi === best && v.entered)) { runFx({ v, fi: best, sc: 1, unit: pw(), src: { kind: "skill", uid: 0 } }, d.fx); checkEnd(v, best); }
         S.skillCd[i] = d.cd;
         pushFx({ type: "cast", fi: best, id, slot: i });
         // 镜像：带镜像道具的别的层也放一次
@@ -548,7 +570,7 @@
           if (fi === best || !floorHas(f, "mirror")) return;
           const here = S.visitors.filter(v => !v.done && v.fi === fi && v.entered);
           if (!here.length) return;
-          for (const v of here) { runFx({ v, fi, sc: 1, unit: region().scale, src: { kind: "skill", uid: 0 } }, d.fx); checkEnd(v, fi); }
+          for (const v of here) { runFx({ v, fi, sc: 1, unit: pw(), src: { kind: "skill", uid: 0 } }, d.fx); checkEnd(v, fi); }
           pushFx({ type: "cast", fi, id, slot: i, mirror: true });
         });
       }
@@ -575,16 +597,24 @@
         if (vs.some(v => !v.done)) continue;
         p.done = true;
         const esc = vs.filter(v => v.end === "escaped");
-        if (esc.length) { S.partiesLost++; if (!p.isRaid) { S.streak = 0; S.heatRun = 0; } pushFx({ type: "party_lost", id: p.id, raid: p.isRaid, n: esc.length }); }
+        if (esc.length) {
+          S.partiesLost++;
+          if (!p.isRaid) { S.streak = 0; S.heatRun = 0; if (S.autoHeat !== false && p.region === S.region) setHeat(heatOf(S.region) - 1, true); }
+          pushFx({ type: "party_lost", id: p.id, raid: p.isRaid, n: esc.length, lost: vs.reduce((a, v) => a + (v.held || 0), 0) });
+        }
         else {
           S.partiesStopped++;
-          pushFx({ type: "party_stop", id: p.id, raid: p.isRaid, gained: vs.reduce((a, v) => a + v.gained, 0) });
+          const held = vs.reduce((a, v) => a + (v.held || 0), 0);
+          if (held > 0) { S.magic += held; S.totalMagic += held; S.recent.push({ t: S.time, m: held }); for (const v of vs) v.gained = (v.gained || 0) + (v.held || 0); }
+          pushFx({ type: "party_stop", id: p.id, raid: p.isRaid, gained: vs.reduce((a, v) => a + v.gained, 0), held });
           if (p.isRaid) raidWon(p.region);
           else {
             S.streak = (S.streak || 0) + 1;
-            if (p.region === S.region && heatOf(p.region) === heatMaxOf(p.region)) {
+            S.stopsIn = S.stopsIn || {}; S.stopsIn[p.region] = stopsIn(p.region) + 1;
+            // 自动悬赏：连拦几队升一级（手动时只在已开到的最高级以下才不升）
+            if (p.region === S.region && S.autoHeat !== false) {
               S.heatRun = (S.heatRun || 0) + 1;
-              if (S.heatRun >= B.heat_unlock_run) { S.heatMax = S.heatMax || {}; S.heatMax[p.region] = heatMaxOf(p.region) + 1; S.heatRun = 0; pushFx({ type: "heat_open", region: p.region, n: S.heatMax[p.region] }); }
+              if (S.heatRun >= B.heat_auto_run) setHeat(heatOf(S.region) + 1, true);
             }
             const C = REGIONS[p.region].pack_cd, cd = S.packCd[p.region];
             const roll = cd <= C * (1 - B.pack_roll_from) && rng() < B.pack_roll_p, pity = cd <= -C * B.pack_pity_late;
@@ -617,9 +647,19 @@
 
     // ---------- 时钟 ----------
     function magicPerSec() { return S.recent.reduce((a, x) => a + x.m, 0) / Math.max(5, Math.min(30, S.time)); }
+    // 城力：上场小怪的平均强度。道具、首领技能、城主技能、反应的伤害都按它算，
+    // 所以小怪升级就是整座地城变强；地区和悬赏只让冒险者变硬
+    let PW = 1;
+    const pw = () => PW;
+    function calcPw() {
+      let n = 0, t = 0;
+      for (const fl of S.floors) for (const u of fl.mobs) { const m = u && findMob(u); if (m) { n++; t += Math.pow(B.mob_lv_step, m.lv - 1) * (1 + B.mob_star_step * ((m.star || 1) - 1)); } }
+      PW = n ? t / n : 1;
+    }
     function step(dt) {
       if (!S) return;
       S.time += dt;
+      calcPw();
       while (S.recent.length && S.time - S.recent[0].t > 30) S.recent.shift();
       const mps = magicPerSec();
       S.mpsAvg = S.time < 60 ? mps : S.mpsAvg * (1 - dt / 120) + mps * (dt / 120);
@@ -645,7 +685,11 @@
       pushFx({ type: "region", id });
       return { ok: true };
     }
-    function raidReady() { return !S.raid && (S.raidCd[S.region] || 0) <= 0; }
+    // 叫讨伐队要本区悬赏开到过 raid_gate 级
+    // 还要在本区拦下够多队（每区一个数，越往后越多）
+    const raidNeed = rid => REGIONS[rid].raid_stops || 0;
+    const stopsIn = rid => (S.stopsIn && S.stopsIn[rid]) || 0;
+    function raidReady() { return !S.raid && (S.raidCd[S.region] || 0) <= 0 && heatMaxOf(S.region) >= B.raid_gate && stopsIn(S.region) >= raidNeed(S.region); }
     function startRaid() {
       if (!raidReady()) return { ok: false };
       const p = spawnParty(true);
@@ -750,6 +794,30 @@
         install(kind, bag[0].uid, spot[0], spot[1]); n++;
       }
       return { ok: n > 0, n };
+    }
+    // 一键上阵：先合成，再把道具、小怪补位或换强的，空首领位放首领。返回换上的张数和动过的层
+    function bossFill() {
+      let n = 0;
+      for (const b of S.bosses.filter(b => !placeOf("boss", b.uid)).sort((a, b) => b.lv - a.lv)) {
+        const fi = S.floors.findIndex(f => !f.boss);
+        if (fi < 0) break;
+        install("boss", b.uid, fi, 0); n++;
+      }
+      return n;
+    }
+    function deployAll() {
+      const m = mergeAll().n || 0;
+      const before = S.floors.map(f => JSON.stringify([f.items, f.mobs, f.boss]));
+      const n = (autoFill("item").n || 0) + (autoFill("mob").n || 0) + bossFill();
+      const floors = S.floors.map((f, fi) => before[fi] !== JSON.stringify([f.items, f.mobs, f.boss]) ? fi : -1).filter(fi => fi >= 0);
+      return { ok: n + m > 0, n, merged: m, floors };
+    }
+    // 不动局面，算一键上阵能换上几张（待办条用）
+    function deployCount() {
+      const keep = JSON.stringify(S), q = fxQ.length;
+      const r = deployAll();
+      S = JSON.parse(keep); fxQ.length = Math.min(fxQ.length, q);
+      return r.n + r.merged;
     }
     function uninstall(kind, uid) {
       const p = placeOf(kind, uid);
@@ -949,7 +1017,7 @@
       liveMobs, liveBoss, floorClear, mergeable, scrapValue, mobMergeable, mergeMob, bossFood, feedBoss, feedValue, lockItem, mergeAll, scrapAll, mobSkill, boss2,
       enhCost, mobLvCost, rerollCost, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveCost, reviveMul,
       step, drainFx, magicPerSec, setRegion, startRaid, raidReady, openPack, install, uninstall,
-      setHeat, heatOf, heatMaxOf, enhance, enhDust, levelMob, levelAll, autoFill, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill, buyRevive,
+      raidNeed, stopsIn, deployAll, deployCount, pw: () => PW, setHeat, setAutoHeat, heatOf, heatMaxOf, heatCapOf, enhance, enhDust, levelMob, levelAll, autoFill, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill, buyRevive,
       exportSave, loadSave, startNew
     };
   }

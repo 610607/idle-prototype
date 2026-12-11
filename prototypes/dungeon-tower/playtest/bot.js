@@ -11,12 +11,12 @@ let lostMark = 0, heatT = 0;
 function act() {
   while (S().packs.length) g.openPack();
   // 悬赏等级：一分钟没人逃走就往上调，有人逃走就降一级
-  if (S().partiesLost > lostMark) { g.setHeat(g.heatOf(S().region) - 1); lostMark = S().partiesLost; heatT = S().time; }
-  else if (S().time - heatT > 60 && g.heatMaxOf(S().region) > g.heatOf(S().region)) { g.setHeat(g.heatOf(S().region) + 1); heatT = S().time; }
   // 地区：开了新地区且能打就换（看最近有没有被逃）
   const last = S().open[S().open.length - 1];
-  if (last !== S().region && !S().raid && S().partiesLost * 1 < S().partiesStopped * 0.15) g.setRegion(last);
-  if (g.raidReady() && S().time > 120 && S().partiesStopped > 10 && S().partiesLost < S().partiesStopped * 0.1) g.startRaid();
+  if (last !== S().region && !S().raid && S().time - heatT > 60) g.setRegion(last);
+  if (S().partiesLost > lostMark) { lostMark = S().partiesLost; heatT = S().time; }
+  // 讨伐：能叫就叫，但最近一分钟有人逃走就先等
+  if (g.raidReady() && S().time - heatT > 60) g.startRaid();
   // 摆放：首领、小怪、道具，最好的放深层
   for (let fi = S().floors.length - 1; fi >= 0; fi--) {
     const fl = S().floors[fi];
@@ -60,5 +60,5 @@ for (let t = 0; t < MIN * 60 * 10; t++) {
     prevMagic = s.totalMagic;
   }
 }
-console.table(rows);
+if (process.env.BRIEF) { const at = []; rows.forEach(r => { if (!at[r.open - 1]) at[r.open - 1] = r.min; }); console.log("开区（分钟）", at.join(" "), "末分钟收入", rows[rows.length - 1].mps, "小怪均级", rows[rows.length - 1].mobLv, "悬赏", rows[rows.length - 1].heat); } else console.table(rows);
 if (process.env.SAVE_OUT) fs.writeFileSync(process.env.SAVE_OUT, g.exportSave());

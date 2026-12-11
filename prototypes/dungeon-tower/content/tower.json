@@ -44,8 +44,8 @@
    13
   ],
   "mob_lv_step": 1.15,
-  "mob_lv_cost": 30,
-  "mob_lv_mult": 1.45,
+  "mob_lv_cost": 100,
+  "mob_lv_mult": 1.3,
   "boss_lv_step": 1.3,
   "boss_skill_step": 0.2,
   "item_slot_cost": 150,
@@ -127,8 +127,7 @@
   "unique_chance": 0.5,
   "heat_hp": 1.35,
   "heat_gold": 1.3,
-  "heat_unlock_run": 12,
-  "guard_bonus": 0.01,
+  "guard_bonus": 0,
   "guard_boss_w": 5,
   "visitor_jitter": 0.2,
   "elite_p": 0.06,
@@ -143,7 +142,14 @@
    "res_blade",
    "purify"
   ],
-  "treasure_p": 0.04
+  "treasure_p": 0.04,
+  "heat_cap": 10,
+  "heat_auto_run": 3,
+  "raid_gate": 10,
+  "raid_heat": 12,
+  "item_dmg_k": 0.3,
+  "early_x": 1.4,
+  "party_hold_k": 0.5
  },
  "hits": {
   "blade": {
@@ -421,15 +427,15 @@
    "raid": [
     {
      "kind": "hunter",
-     "x": 5.0
+     "x": 1.0
     },
     {
      "kind": "knight",
-     "x": 4.0
+     "x": 0.8
     },
     {
      "kind": "priest",
-     "x": 4.4
+     "x": 0.88
     }
    ],
    "raid_boss": [
@@ -442,12 +448,13 @@
     "add_gold": 2,
     "add_blade": 2
    },
-   "flow_cap": 120
+   "flow_cap": 120,
+   "raid_stops": 230
   },
   {
    "id": "border",
-   "scale": 3,
-   "bounty": 15,
+   "scale": 8,
+   "bounty": 30,
    "party": [
     2,
     4
@@ -510,19 +517,19 @@
    "raid": [
     {
      "kind": "knight",
-     "x": 5.0
+     "x": 1.0
     },
     {
      "kind": "torchbearer",
-     "x": 5.0
+     "x": 1.0
     },
     {
      "kind": "bounty",
-     "x": 4.4
+     "x": 0.88
     },
     {
      "kind": "priest",
-     "x": 4.4
+     "x": 0.88
     }
    ],
    "raid_boss": [
@@ -535,12 +542,13 @@
     "add_dark": 2,
     "vs_hurt": 2
    },
-   "flow_cap": 150
+   "flow_cap": 150,
+   "raid_stops": 420
   },
   {
    "id": "trade",
-   "scale": 9,
-   "bounty": 45,
+   "scale": 64,
+   "bounty": 180,
    "party": [
     3,
     4
@@ -609,19 +617,19 @@
    "raid": [
     {
      "kind": "mage",
-     "x": 5.2
+     "x": 1.04
     },
     {
      "kind": "bounty",
-     "x": 5.2
+     "x": 1.04
     },
     {
      "kind": "priest",
-     "x": 5.0
+     "x": 1.0
     },
     {
      "kind": "knight",
-     "x": 5.6
+     "x": 1.12
     }
    ],
    "raid_boss": [
@@ -636,12 +644,13 @@
     "add_gold": 2,
     "splash": 2
    },
-   "flow_cap": 180
+   "flow_cap": 180,
+   "raid_stops": 700
   },
   {
    "id": "outpost",
-   "scale": 27,
-   "bounty": 135,
+   "scale": 512,
+   "bounty": 1080,
    "party": [
     3,
     5
@@ -694,23 +703,23 @@
    "raid": [
     {
      "kind": "knight",
-     "x": 6
+     "x": 1.2
     },
     {
      "kind": "bounty",
-     "x": 6
+     "x": 1.2
     },
     {
      "kind": "priest",
-     "x": 6
+     "x": 1.2
     },
     {
      "kind": "mage",
-     "x": 6
+     "x": 1.2
     },
     {
      "kind": "knight",
-     "x": 6
+     "x": 1.2
     }
    ],
    "raid_boss": [
@@ -723,12 +732,13 @@
     "add_fire": 2,
     "every": 2
    },
-   "flow_cap": 210
+   "flow_cap": 210,
+   "raid_stops": 1100
   },
   {
    "id": "citadel",
-   "scale": 81,
-   "bounty": 405,
+   "scale": 4096,
+   "bounty": 6480,
    "party": [
     4,
     5
@@ -777,23 +787,23 @@
    "raid": [
     {
      "kind": "knight",
-     "x": 7.0
+     "x": 1.4
     },
     {
      "kind": "bounty",
-     "x": 7.0
+     "x": 1.4
     },
     {
      "kind": "priest",
-     "x": 7.0
+     "x": 1.4
     },
     {
      "kind": "mage",
-     "x": 7.0
+     "x": 1.4
     },
     {
      "kind": "bounty",
-     "x": 7.0
+     "x": 1.4
     }
    ],
    "raid_boss": [
@@ -808,7 +818,8 @@
     "every": 2,
     "splash": 2
    },
-   "flow_cap": 240
+   "flow_cap": 240,
+   "raid_stops": 1500
   }
  ],
  "items": [
