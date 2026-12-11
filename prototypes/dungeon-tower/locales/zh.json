@@ -424,7 +424,16 @@
     "eff_cd": "卡包冷却 {cd} 秒",
     "pack_up": "拦下携宝队，下一个卡包至少是{tier}",
     "wk_scrap_safe": "锁定、上阵、独特的不动",
-    "wk_was": "原 {text}"
+    "wk_was": "原 {text}",
+    "lst_ok": "守住：这层没漏人",
+    "lst_fight": "交战中",
+    "lst_boss": "首领在迎战",
+    "lst_broken": "失守：小怪全倒，冒险者直接过去",
+    "lst_revive": "小怪复活中",
+    "short_magic": "差 {n}",
+    "wk_cube": "升阶 ▾",
+    "wk_cube_tip": "任选 {n} 件同阶散件合成一件高一阶的（锁定、上阵、独特的不用）",
+    "wk_cube_go": "{a} → {b}　{n}/{m}"
   },
   "rune_branch": {
     "expand": "扩建",

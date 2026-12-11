@@ -358,6 +358,14 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 .wk-ops .dust { margin-left:auto; color:#cfe3ff; font-size:13px; font-weight:700; }
 .wk-menu { position:absolute; left:110px; top:34px; z-index:9; display:flex; flex-direction:column; gap:4px; padding:6px; background:#1b1620; border:1.5px solid var(--gold); box-shadow:0 8px 18px #000c; }
 .wk-menu button { min-width:180px; height:40px; text-align:left; }
+.wk-menu.cube { left:200px; }
+.rnode-foot button { -webkit-touch-callout:none; user-select:none; }
+.cube-row { display:flex; align-items:center; gap:8px; }
+.cube-eat { display:grid; grid-template-columns:repeat(5, 40px); gap:3px; }
+.cube-eat .cell { width:40px; height:40px; pointer-events:none; }
+.cube-eat .cell .c-art { left:4px; top:4px; transform:scale(.6); transform-origin:0 0; }
+.cube-eat .cell .c-nm, .cube-eat .cell .c-tr { display:none; }
+.cube-eat .cell .c-lv { font-size:9px; }
 .wk-grid { grid-area:grid; min-height:0; overflow-y:auto; display:grid; grid-template-columns:repeat(9, 68px); grid-auto-rows:68px; gap:4px; align-content:start; padding:2px 2px 8px; overscroll-behavior:contain; }
 .wk-detail { grid-area:detail; min-height:0; padding:0 0 4px; }
 .wk-card { height:100%; display:flex; flex-direction:column; background:#141019; border:1px solid #3b3044; font-size:12.5px; }
@@ -447,6 +455,8 @@ button.sm { padding:3px 7px; font-size:11.5px; }
   .wk-detail.none { display:none; }
   .wk-card { border-width:2px 0 0; border-color:var(--gold); background:#1b1620; }
   .wk-head .x { display:block; }
+  .wk-menu.cube { left:9px; right:9px; }
+  .cube-row { flex-direction:column; align-items:stretch; gap:4px; }
   .wk-btns button { width:82px; font-size:12px; } .wk-btns button.wide { width:170px; } .wk-btns .right button { width:76px; }
   .wk-btns .right button:last-child { width:96px; }
   #offer { inset:192px 0 calc(56px + env(safe-area-inset-bottom)) 0; padding:0; align-items:stretch; }
@@ -1157,7 +1167,7 @@ __ENGINE__
     const nf2 = st.floors.length, th = Math.min(42, Math.floor(128 / Math.max(1, nf2)));
     const lh = st.floors.map((fl, fi) => {
       const s = floorState(fl, fi), alarm = s === "broken" || s === "boss";
-      return `<button class="lt s-${s}${fi === activeFi ? " on" : ""}${alarm ? " alarm" : ""}" data-fi="${fi}" style="height:${th}px"><b>${t("floor", { n: fl.depth })}</b><i>${t(LS_CHAR[s])}</i></button>`;
+      return `<button class="lt s-${s}${fi === activeFi ? " on" : ""}${alarm ? " alarm" : ""}" data-fi="${fi}" title="${t("lst_" + s)}" style="height:${th}px"><b>${t("floor", { n: fl.depth })}</b><i>${t(LS_CHAR[s])}</i></button>`;
     }).join("");
     if (lh !== ltabsHtml) { $("ltabs").innerHTML = lh; ltabsHtml = lh; }
     if (performance.now() - deployT > 800) { deployT = performance.now(); deployN = G.deployCount(); }
@@ -1273,7 +1283,7 @@ __ENGINE__
           <div class="rnode-top"><b>${t("rune." + r.id)}</b><span class="rnode-lv">${t("rune_lv", { n: lv, m: r.max })}</span></div>
           <div class="rnode-d">${desc}</div>
           ${reqs ? `<div class="rnode-req">${reqs}</div>` : ""}
-          <div class="rnode-foot"><div class="rnode-bar"><i style="width:${Math.round(lv / r.max * 100)}%"></i></div>${max ? `<button disabled>${t("rune_max")}</button>` : `<button class="${can ? "gold" : ""}" data-rune="${r.id}" ${can ? "" : "disabled"}>${nf(cost)}</button>`}</div>
+          <div class="rnode-foot"><div class="rnode-bar"><i style="width:${Math.round(lv / r.max * 100)}%"></i></div>${max ? `<button disabled>${t("rune_max")}</button>` : `<button class="${can ? "gold" : ""}" data-rune="${r.id}" ${can ? "" : "disabled"}>${can || !reqOk ? nf(cost) : t("short_magic", { n: nf(cost - S().magic) })}</button>`}</div>
         </div>`;
       }
       h += `</div></div>`;
@@ -1396,6 +1406,7 @@ __ENGINE__
   }
 
   // ---------- 工坊页：仓库格子 + 详情卡（卡底两组按钮，位置固定） ----------
+  let cubeMenu = false;
   let wkUnl = false, affSel = null, scrapMenu = false, flash = null, wkLastSel = 0, wkRank = new Map();
   const gradeOf = (k, o) => k === "boss" ? 3 : rarOf(k, o);
   const stackKey = (k, o) => [k, o.id, rarOf(k, o), o.ilvl || 0, o.enh || 0, o.lv || 0, o.star || 0, JSON.stringify(o.affixes || [])].join("|");
@@ -1436,10 +1447,17 @@ __ENGINE__
     const menu = scrapMenu ? `<div class="wk-menu"><span class="small">${t("wk_scrap_safe")}</span>${[0, 1, 2].map(r => { const p = scrapPreview(r); return `<button data-scrapall="${r}" ${p.n ? "" : "disabled"}>${t(r ? "wk_scrap_upto" : "wk_scrap_r0", { r: LOC.rar[r], n: p.n, d: nf(p.d) })}</button>`; }).join("")}</div>` : "";
     return `<div class="wk">
       <div class="wk-filter"><div class="seg">${["all", "item", "mob", "boss"].map(k => `<button class="sm ${bagKind === k ? "on" : ""}" data-bk="${k}">${t(k === "all" ? "f_all" : "tab_" + k)} ${counts[k]}</button>`).join("")}</div><button class="tog ${wkUnl ? "on" : ""}" data-unl="1">${t("wk_unl")}</button></div>
-      <div class="wk-ops"><button class="sm green" data-mergeall="1" ${canMerge ? "" : "disabled"}>${t("merge_all")}</button><button class="sm ${scrapMenu ? "on" : ""}" data-scrapmenu="1">${t("wk_scrap")}</button>${menu}<span class="dust" id="wk-dust">${t("dust", { n: nf(st.dust) })}</span></div>
+      <div class="wk-ops"><button class="sm green" data-mergeall="1" ${canMerge ? "" : "disabled"}>${t("merge_all")}</button><button class="sm ${scrapMenu ? "on" : ""}" data-scrapmenu="1">${t("wk_scrap")}</button><button class="sm ${cubeMenu ? "on" : ""}" data-cubemenu="1">${t("wk_cube")}</button>${menu}${cubeMenu ? cubeHtml() : ""}<span class="dust" id="wk-dust">${t("dust", { n: nf(st.dust) })}</span></div>
       <div class="wk-grid" id="wk-grid">${cells}</div>
       <div class="wk-detail ${sel ? "" : "none"}">${sel ? wkCard(sel.kind, findAny(sel.kind, sel.uid)) : `<div class="wk-empty">${t("wk_none")}</div>`}</div>
     </div>`;
+  }
+  function cubeHtml() {
+    const need = B.cube_merge_n || 5;
+    return `<div class="wk-menu cube"><span class="small">${t("wk_cube_tip", { n: need })}</span>${[0, 1, 2].map(r => {
+      const list = G.cubeMergeable(r), eat = list.slice(0, need), ok = list.length >= need;
+      return `<div class="cube-row"><div class="cube-eat">${eat.map(o => cellHtml("item", o, { nodrag: true })).join("")}${Array.from({ length: need - eat.length }, () => `<span class="cell empty"></span>`).join("")}</div><button class="${ok ? "gold" : ""}" data-cube="${r}" ${ok ? "" : "disabled"}>${t("wk_cube_go", { a: LOC.rar[r], b: LOC.rar[r + 1], n: list.length, m: need })}</button></div>`;
+    }).join("")}</div>`;
   }
   function defAff(o) {
     const socks = (o.affixes || []).map((a, ai) => [a, ai]).filter(([a]) => !a.innate && G.AFFIX[a.id].slot !== "special" && a.id !== "pair");
@@ -1646,7 +1664,8 @@ __ENGINE__
       if (r.ok) toast(t("cube_merged", { name: nameOf("item", r.item), r: LOC.rar[r.item.rar] }));
       else toast(t("cube_need", { n: B.cube_merge_n || 5, r: LOC.rar[+d.cube] }));
     } else if (d.short) { b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake"); const du = $("wk-dust"); if (du) { du.classList.add("dust-red"); setTimeout(() => du.classList.remove("dust-red"), 300); } return; }
-    else if (d.scrapmenu) { scrapMenu = !scrapMenu; dirty = true; return; }
+    else if (d.scrapmenu) { scrapMenu = !scrapMenu; cubeMenu = false; dirty = true; return; }
+    else if (d.cubemenu) { cubeMenu = !cubeMenu; scrapMenu = false; dirty = true; return; }
     else if (d.unl) wkUnl = !wkUnl;
     else if (d.merge) r = G.merge(+d.merge);
     else if (d.mmerge) r = G.mergeMob(+d.mmerge);
@@ -1667,7 +1686,7 @@ __ENGINE__
     else if (d.mergeall) { r = G.mergeAll(); toast(r.ok ? (r.filled ? t("merged_filled", { n: r.n, m: r.filled }) : t("merged_n", { n: r.n })) : t("nothing_merge")); }
     else if (d.scrapall != null) { scrapMenu = false; r = G.scrapAll(+d.scrapall, bagKind === "item" || bagKind === "mob" ? bagKind : undefined); toast(r.ok ? t("scrap_got", { d: r.dust, m: nf(r.magic) }) : t("nothing_scrap")); }
     else if (d.filter) filter = d.filter;
-    else if (d.bk) { bagKind = d.bk; filter = "all"; scrapMenu = false; }
+    else if (d.bk) { bagKind = d.bk; filter = "all"; scrapMenu = cubeMenu = false; }
     else if (d.slot) { const [k, fi, si] = d.slot.split(":"); slotSel = { kind: k, fi: +fi, si: +si }; setFloor(+fi); setSel(null); tab = "here"; dkKind = k; dirty = true; return; }
     else if (d.toggle) { if (d.toggle === "open") G.setAutoOpen(!S().autoOpenOn); else G.setAutoScrap(!S().autoScrapOn); lastTab = null; }
     else if (d.scraprar != null) { G.setAutoScrap(S().autoScrapOn, +d.scraprar); lastTab = null; }
@@ -1736,7 +1755,7 @@ __ENGINE__
   });
   $("page-nav").addEventListener("click", e => {
     const b = e.target.closest(".tab"); if (!b) return;
-    tab = b.dataset.w; filter = "all"; lastTab = null; scrapMenu = false;
+    tab = b.dataset.w; filter = "all"; lastTab = null; scrapMenu = cubeMenu = false;
     if (tab !== "bag") setSel(null);
     if (tab !== "here") { pick = null; dkDetail = false; }
     dirty = true; saveUi();
@@ -1747,6 +1766,22 @@ __ENGINE__
     if (e.key === "ArrowDown" && !e.target.closest("select")) setFloor(activeFi + 1);
     if (e.key === "Escape") { setSel(null); closeSheet(); $("offer").classList.remove("on"); $("modal").classList.remove("on"); }
   });
+
+  // ---------- 天赋长按连升 ----------
+  let runeHold = null;
+  $("page-body").addEventListener("pointerdown", e => {
+    const b = tab === "rune" && e.target.closest("[data-rune]"); if (!b || b.disabled) return;
+    const id = b.dataset.rune, n0 = G.runeLv(id);
+    runeHold = { id, n: 0, t: setTimeout(function tick() {
+      if (!runeHold) return;
+      const r = G.buyRune(id);
+      if (!r.ok) { stopHold(); return; }
+      runeHold.n++; swallowUntil = performance.now() + 600; save(); renderPage(); renderHUD();
+      runeHold.t = setTimeout(tick, 100);
+    }, 400) };
+  });
+  function stopHold() { if (!runeHold) return; clearTimeout(runeHold.t); if (runeHold.n) { const id = runeHold.id; toast(t("rune_bought", { name: t("rune." + id), lv: G.runeLv(id) })); dirty = true; } runeHold = null; }
+  addEventListener("pointerup", stopHold); addEventListener("pointercancel", stopHold);
 
   // ---------- 拖拽：照地城原型。移动 6px 才算拖，触屏按住 0.3 秒；幽灵跟手；松手出结果字；松手后吞掉这一次点击 ----------
   let drag = null, swallowUntil = 0;
@@ -1838,7 +1873,16 @@ __ENGINE__
   addEventListener("pointerup", e => { if (!drag || e.pointerId !== drag.id) return; if (drag.on) dropAt(); else endDrag(); });
   addEventListener("pointercancel", e => { if (drag && e.pointerId === drag.id && !drag.on) endDrag(); });
   document.addEventListener("touchmove", e => { if (drag && drag.on) e.preventDefault(); }, { passive: false });
-  document.addEventListener("contextmenu", e => { if (e.target.closest && e.target.closest(".cell")) e.preventDefault(); });
+  document.addEventListener("contextmenu", e => { if (e.target.closest && e.target.closest(".cell,[data-rune]")) e.preventDefault(); });
+  function quickPut(c) {
+    if (c.dataset.slot) { const [k, fi, si] = c.dataset.slot.split(":"), u = slotOcc(k, +fi, +si); if (u) { G.uninstall(k, u); toast(t("drop_off")); save(); dirty = true; } return; }
+    const k = c.dataset.k, u = +c.dataset.uid, fi = activeFi, fl = S().floors[fi];
+    let to = slotSel && slotSel.kind === k && slotSel.fi === fi ? slotSel : firstEmpty(k, fi);
+    if (!to) { const row = k === "boss" ? [fl.boss] : k === "item" ? fl.items : fl.mobs; let mi = -1, mp = Infinity; row.forEach((x, si) => { const q = power(k, findAny(k, x)); if (q < mp) { mp = q; mi = si; } }); if (mi >= 0) to = { fi, si: mi }; }
+    if (to) { place(k, u, to.fi, to.si); pick = null; }
+  }
+  $("page-body").addEventListener("contextmenu", e => { const c = tab === "here" && e.target.closest(".cell[data-drag]"); if (!c) return; e.preventDefault(); quickPut(c); });
+  $("page-body").addEventListener("dblclick", e => { const c = tab === "here" && e.target.closest(".cell[data-drag]"); if (!c) return; quickPut(c); });
   document.addEventListener("click", e => { if (performance.now() < swallowUntil) { swallowUntil = 0; e.stopPropagation(); e.preventDefault(); } }, true);
   addEventListener("keydown", e => { if (e.key === "Escape" && drag) endDrag(); });
 
