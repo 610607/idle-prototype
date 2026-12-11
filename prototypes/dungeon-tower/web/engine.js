@@ -722,6 +722,9 @@
               } else if (S.packs.length < cap + (p.treasure ? 4 : 0)) {
                 S.packs.push(pk); S.packsGot++; gotPack = 1;
                 pushFx({ type: "pack_drop", region: p.region, tier: dropTier, treasure: p.treasure });
+              } else {
+                S.packsLost = (S.packsLost || 0) + 1;
+                pushFx({ type: "pack_lost", region: p.region, tier: dropTier, treasure: p.treasure });
               }
             }
           }
@@ -739,6 +742,7 @@
         if (next && !S.open.includes(next.id)) { S.open.push(next.id); pushFx({ type: "region_open", id: next.id }); }
       }
       if (S.packs.length < packCap() + 4) { S.packs.push({ region: rid, raid: true, tier: 2 }); S.packsGot++; }
+      else { S.packsLost = (S.packsLost || 0) + 1; pushFx({ type: "pack_lost", region: rid, tier: 2, raid: true }); }
       S.raidCd[rid] = B.raid_cd_s;
       pushFx({ type: "raid_win", region: rid });
     }
@@ -1080,13 +1084,16 @@
     // 一键：能合的都合，能升的首领都升
     function mergeAll() {
       let n = 0;
+      const holes = () => S.floors.reduce((a, f) => a + f.items.filter(x => !x).length + f.mobs.filter(x => !x).length, 0), before = holes();
       for (let guard = 0; guard < 200; guard++) {
         const byPlaced = (kind, arr) => arr.slice().sort((a, b) => (placeOf(kind, b.uid) ? 1 : 0) - (placeOf(kind, a.uid) ? 1 : 0));
         const it = byPlaced("item", S.items).find(i => mergeable(i.uid).length >= 2);
         const m = byPlaced("mob", S.mobs).find(x => mobMergeable(x.uid).length >= 2);
         if (it) { merge(it.uid); n++; } else if (m) { mergeMob(m.uid); n++; } else break;
       }
-      return { ok: n > 0, n };
+      // 上阵的三张合成一张会空出位置，用背包里的补上
+      const filled = n && holes() > before ? deployAll().n : 0;
+      return { ok: n > 0, n, filled };
     }
     function scrapAll(maxRar) {
       let dust = 0, magic = 0;
@@ -1221,6 +1228,8 @@
     }
 
     if (!(saved && loadSave(saved, opts && opts.now))) startNew(opts && opts.seed);
+    // 旧存档打退过的地区后面新加了地区时，补开
+    for (const r of DATA.regions) if (r.unlock && S.cleared.includes(r.unlock) && !S.open.includes(r.id)) S.open.push(r.id);
 
     return {
       DATA, ITEMS, MOBS, BOSSES, KINDS, REGIONS, SKILLS, AFFIX, REACTIONS, RUNES,
