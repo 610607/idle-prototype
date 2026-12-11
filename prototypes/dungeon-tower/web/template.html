@@ -92,6 +92,8 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 #page-nav .tab.on { color:#ffe299; border-top-color:var(--gold); background:#18141d; }
 .tab .bd { position:absolute; top:5px; right:calc(50% - 34px); min-width:18px; padding:0 4px; font-size:11px; line-height:17px; background:#5f4619; color:#ffe299; text-align:center; }
 .lm-pt { position:absolute; top:4px; right:4px; padding:0 4px; font-size:11px; line-height:16px; background:#ff6b5a; color:#fff; }
+.qs { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
+.qs .small { width:100%; }
 .aw-pop { display:flex; align-items:center; justify-content:center; gap:14px; margin-top:8px; }
 .aw-arrow { font-size:22px; color:var(--gold); }
 .tab .bd.g { background:#1c4c2a; color:#b8f7c8; }
@@ -1562,6 +1564,7 @@ __ENGINE__
     ["rune", st => affordableRuneCount() > 0, st => Object.values(st.runes).some(v => v > 0)],
     ["speed", st => st.time > 180, () => speedTouched],
     ["dig", st => st.floors.length === 1 && G.digCost() != null && G.digCost() <= st.magic, st => st.floors.length > 1],
+    ["dust", st => st.dust >= 60 && st.items.some(it => it.affixes.some(x => G.AFFIX[x.id].range)), st => !!(st.coach && st.coach.rerolled)],
     ["raid", st => G.raidReady() && !st.cleared.length, st => st.cleared.length > 0 || tab === "region"],
   ];
   function renderCoach() {
@@ -2036,6 +2039,17 @@ __ENGINE__
     </div>`;
   }
   // 地城页的只读详情卡用（ro）
+  // 层主页直接镶嵌：空孔下面列能插的符文，点一下插上
+  function quickSock(o) {
+    const k = G.gearKind(o), seen = new Set(), out = [];
+    for (const gl of glyphs().slice().sort((a, b) => (b.t || 1) - (a.t || 1))) {
+      const A = G.AFFIX[gl.id], key = gl.id + ":" + (gl.t || 1);
+      if ((A.only && A.only !== k) || o.affixes.some(a => a.id === gl.id) || seen.has(key)) continue;
+      seen.add(key); out.push(`<button class="sm" data-lsock="${o.uid}:${gl.uid}">${t("affix_name." + gl.id)} ${tierLab(gl.t)}</button>`);
+      if (out.length >= 8) break;
+    }
+    return out.length ? `<div class="qs"><div class="small dim">${t("qs_h")}</div>${out.join("")}</div>` : `<div class="small dim">${t("qs_none")}</div>`;
+  }
   function gearAffixHtml(o, placed, st, ro) {
       const tb = a => `<i class="tb t${a.t || 1}">${tierLab(a.t)}</i>`;
       const btns = ai => ro ? "" : ` <button class="sm" data-reroll="${o.uid}:${ai}" ${st.dust < G.rerollCost(o) ? "disabled" : ""}>${t("reroll", { c: G.rerollCost(o) })}</button><button class="sm" data-reforge="${o.uid}:${ai}" ${st.dust < G.reforgeCost(o) ? "disabled" : ""}>${t("reforge", { c: G.reforgeCost(o) })}</button>`;
@@ -2048,6 +2062,7 @@ __ENGINE__
       }
       return (o.word ? `<div class="af sp">${t("gl_word", { name: t("special." + o.word), d: t("special_desc." + o.word) })}</div>` : "") + fixed.map(([a]) => `<div class="af ${G.AFFIX[a.id].slot === "special" ? "sp" : ""}">${a.innate ? tb(a) + " " : ""}${affixText(a)}</div>`).join("") +
         (sockRows.length ? `<div class="sh">${t("sock_head", { n: socks.length, m: nS })}</div>` + sockRows.join("") : "") +
+        (ro && socks.length < nS ? quickSock(o) : "") +
         pairs.map(([a]) => `<div class="af pair ${placed && G.pairOn(placed.fi, a) ? "on" : ""}">${tb(a)} ${affixText(a)}</div>`).join("");
   }
   // 设置页：自动化开关和存档
@@ -2257,9 +2272,11 @@ __ENGINE__
       // 结果写回原行：原行闪金，升档再飘一个“T3 → T4”；按钮不挪
       const [u, a] = (d.reroll || d.reforge).split(":"), it = G.findGear(+u), t0 = it.affixes[+a].t || 1, old = affixText(it.affixes[+a]);
       r = d.reroll ? G.reroll(+u, +a) : G.reforge(+u, +a);
+      if (r.ok) (S().coach || (S().coach = {})).rerolled = 1;
       if (r.ok) { const t1 = it.affixes[+a].t || 1; flash = { uid: +u, ai: +a, until: performance.now() + 1800, old, up: t1 > t0 ? `${tierLab(t0)} → ${tierLab(t1)}` : "" }; }
     }
     else if (d.gpick) { gpick = d.gpick === "1" && !gpick; dirty = true; return; }
+    else if (d.lsock) { const [gu, lu] = d.lsock.split(":").map(Number), gl = findGlyph(lu); r = G.socketGlyph(gu, lu); if (r.ok) { toast(t("qs_done", { name: t("affix_name." + gl.id) })); if (r.word) wordPop(r.word); } }
     else if (d.pull) { const [u, a] = d.pull.split(":").map(Number); r = G.unsocketGlyph(u, a); if (r.ok) { toast(t("gl_pulled", { name: t("affix_name." + r.glyph.id) })); affSel = null; } }
     else if (d.gmerge) { r = G.mergeGlyph(+d.gmerge); if (r.ok) toast(t("gl_merged", { name: t("affix_name." + findGlyph(+d.gmerge).id), t: findGlyph(+d.gmerge).t })); }
     else if (d.off) { const [k, u] = d.off.split(":"); r = G.uninstall(k, +u); }
