@@ -118,7 +118,7 @@
   "raid_cd_s": 180,
   "raid_retry_s": 15,
   "mob_star_step": 0.6,
-  "mob_star_max": 5,
+  "mob_star_max": 4,
   "boss_lv_max": 10,
   "boss_skill2_lv": 5,
   "boss_feed_souls": 2,
@@ -160,7 +160,22 @@
   ],
   "ilvl_mult": 1.08,
   "ilvl_per_region": 5,
-  "ilvl_raid": 2
+  "ilvl_raid": 2,
+  "ilvl_heat": 0,
+  "mob_xp_on": false,
+  "mob_rarity_w": [
+   80,
+   16,
+   4,
+   0
+  ],
+  "mob_rarity_w_raid": [
+   40,
+   40,
+   18,
+   2
+  ],
+  "start_mob_ilvl": 8
  },
  "runes": [
   {
@@ -339,13 +354,13 @@
   {
    "id": "legion_xp",
    "branch": "legion",
-   "max": 10,
+   "max": 20,
    "req": {
     "legion_hp": 1
    },
    "base": 480,
-   "mult": 2.4,
-   "step": 0.2
+   "mult": 2.2,
+   "step": 1
   }
  ],
  "hits": {
@@ -746,8 +761,8 @@
   },
   {
    "id": "trade",
-   "scale": 20.0,
-   "bounty": 28,
+   "scale": 60,
+   "bounty": 30,
    "party": [
     3,
     4
@@ -836,8 +851,8 @@
   },
   {
    "id": "outpost",
-   "scale": 100.0,
-   "bounty": 80,
+   "scale": 600,
+   "bounty": 100,
    "party": [
     3,
     5
@@ -930,8 +945,8 @@
   },
   {
    "id": "citadel",
-   "scale": 400.0,
-   "bounty": 220,
+   "scale": 6000,
+   "bounty": 300,
    "party": [
     4,
     5
@@ -1500,7 +1515,8 @@
    "range": [
     8,
     4
-   ]
+   ],
+   "only": "item"
   },
   {
    "id": "splash",

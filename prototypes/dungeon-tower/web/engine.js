@@ -75,7 +75,8 @@
       const innate = (ITEMS[id].innate || []).map(x => ({ id: x, v: 0, innate: true }));
       return { uid: S.uidSeq++, id, rar: rar || 0, enh: 0, affixes: (affixes || []).concat(innate), trig: 0, earned: 0, bonus: 0, lock: false };
     }
-    function newMob(id) { return { uid: S.uidSeq++, id, lv: 1, xp: 0, star: 1, hp: 0, revive: 0, atkT: 0, hits: 0, earned: 0 }; }
+    // 小怪和道具同一套装备规则：稀有度（star = rar + 1，给界面用）、装备等级、词缀槽、配合句
+    function newMob(id, rar, affixes) { rar = rar || 0; return { uid: S.uidSeq++, id, lv: 1, xp: 0, rar, star: rar + 1, ilvl: 1, affixes: affixes || [], hp: 0, revive: 0, atkT: 0, hits: 0, earned: 0 }; }
     function newBoss(id) { return { uid: S.uidSeq++, id, lv: 1, souls: 0, hp: 0, revive: 0, atkT: 0, cd: 2, earned: 0 }; }
     function newFloor(depth, ni, nm) { return { depth, items: Array(ni).fill(null), mobs: Array(nm).fill(null), boss: null, itemBuys: 0, mobBuys: 0, remains: 0 }; }
     function startNew(seed) {
@@ -95,7 +96,7 @@
       };
       for (const [id, rar, af] of DATA.start.items) S.items.push(newItem(id, rar, af));
       S.floors[0].items = S.items.slice(0, B.first_item_slots).map(i => i.uid);
-      for (const id of DATA.start.mobs) { const m = newMob(id); m.hp = mobMax(m).hp; S.mobs.push(m); }
+      for (const id of DATA.start.mobs) { const m = newMob(id); m.ilvl = B.start_mob_ilvl || 1; m.hp = mobMax(m).hp; S.mobs.push(m); }
       S.floors[0].mobs = S.mobs.slice(0, B.first_mob_slots).map(m => m.uid);
       for (const r of DATA.regions) S.packCd[r.id] = r.pack_cd;
       fxQ = [];
@@ -104,6 +105,10 @@
     // ---------- 查找 ----------
     const findItem = uid => S.items.find(x => x.uid === uid) || null;
     const findMob = uid => S.mobs.find(x => x.uid === uid) || null;
+    const findGear = uid => findItem(uid) || findMob(uid);
+    const gearKind = g => S.mobs.includes(g) ? "mob" : "item";
+    const uniq = g => gearKind(g) === "item" && !!ITEMS[g.id].unique;
+    const mobRar = m => m.rar ?? Math.min(3, (m.star || 1) - 1);
     const findBoss = uid => S.bosses.find(x => x.uid === uid) || null;
     function placeOf(kind, uid) {
       for (let fi = 0; fi < S.floors.length; fi++) {
@@ -119,9 +124,9 @@
     // 装备等级：掉落地区序号 × ilvl_per_region + 当时悬赏级 + 1，每级底数 ×ilvl_mult；本区稀有约等于后一两区的普通
     const ilvlMul = it => Math.pow(B.ilvl_mult || 1, (it.ilvl || 1) - 1);
     const itemSc = it => B.item_rarity_mult[it.rar] * (1 + B.item_enh_step * it.enh) * ilvlMul(it);
-    const ilvlAt = (rid, raid) => regionIdx(rid || S.region) * (B.ilvl_per_region || 5) + heatOf(rid || S.region) + (raid ? (B.ilvl_raid || 2) : 0) + 1;
+    const ilvlAt = (rid, raid) => regionIdx(rid || S.region) * (B.ilvl_per_region || 5) + Math.floor(heatOf(rid || S.region) * (B.ilvl_heat ?? 1)) + (raid ? (B.ilvl_raid || 2) : 0) + Math.round(runeLv("legion_xp") * runeStep("legion_xp")) + 1;
     function mobMax(m) {
-      const d = MOBS[m.id], k = Math.pow(B.mob_lv_step, m.lv - 1) * (1 + B.mob_star_step * ((m.star || 1) - 1));
+      const d = MOBS[m.id], k = Math.pow(B.mob_lv_step, m.lv - 1) * B.item_rarity_mult[mobRar(m)] * ilvlMul(m);
       const lich = m.floorBoss2 === "rally" ? 0.8 : 1;
       return { hp: Math.round(d.hp * k * hpMult()), atk: Math.max(1, Math.round(d.atk * k * atkMult())), aspd: r2(d.aspd * lich) };
     }
@@ -132,7 +137,9 @@
     const reviveMul = () => Math.pow(B.revive_lord_step, runeLv("legion_hp"));
     const mobXpNeed = m => m.lv >= B.mob_lv_max ? Infinity : B.mob_xp_base + B.mob_xp_step * (m.lv - 1);
     const garrison = () => S.floors.flatMap(f => f.mobs).filter(Boolean);
+    // 设计者 12-11：小怪和道具都不靠经验升级，强弱只看稀有度、装备等级和词缀
     function awardMobXp(uid, amount) {
+      if (!B.mob_xp_on) return;
       const m = findMob(uid);
       if (!m || !amount || m.lv >= B.mob_lv_max) return;
       const gain = Math.max(1, Math.round(amount * xpMult()));
@@ -152,7 +159,7 @@
     const boss2 = b => b && b.lv >= B.boss_skill2_lv ? BOSSES[b.id].skill2 : null;
     // 小怪技能随星级变强
     function mobSkill(m) {
-      const sk = MOBS[m.id].skill, st = (m.star || 1) - 1;
+      const sk = MOBS[m.id].skill, st = mobRar(m);
       return Object.assign({}, sk, { x: sk.x ? sk.x + 0.5 * st : sk.x, every: sk.every ? Math.max(2, sk.every - Math.floor(st / 2)) : sk.every, poison: sk.poison ? sk.poison + st : sk.poison, burn: 1 + Math.floor(st / 2) });
     }
 
@@ -485,8 +492,13 @@
       if (sk.id === "crush" && m.hits % sk.every === 0) n *= sk.x * (v.st.hurt ? 1.5 : 1);
       if (sk.id === "greed" && v.st.laden) n *= sk.x;
       const src = { kind: "mob", uid: m.uid };
-      const ctx = { v, fi, sc: 1, armor: true, src };
+      let sc = 1;
+      for (const a of m.affixes || []) { const A = AFFIX[a.id]; if ((A.slot === "if" && has(v, A.cond)) || (A.slot === "pair" && pairOn(fi, a))) sc *= a.v; }
+      const ctx = { v, fi, sc, armor: true, src };
       hit(ctx, d.elem, n);
+      for (const a of m.affixes || []) { const A = AFFIX[a.id]; if (A.slot === "do" && !v.done) hit({ v, fi, sc, src }, A.op.hit, a.v * (MONEY[A.op.hit] ? 1 : pw())); }
+      const sp = (m.affixes || []).find(a => a.id === "splash");
+      if (sp) for (const o of fighters(fi)) if (o !== v && !o.done) hit({ v: o, fi, sc: sc * sp.v, armor: true, src }, d.elem, n);
       if (sk.poison) addPoison(v, sk.poison);
       if (sk.id === "goo" && m.hits % sk.every === 0) hit({ v, fi, sc: 1, src }, "oil", 1);
       if (sk.id === "flare") v.st.burn += sk.burn;
@@ -837,38 +849,40 @@
     const rollAffix = (A, rar, tier) => ({ id: A.id, v: rollV(A, rar, tier), t: tier });
     // 词缀槽：稀有度 +1 个，掉落时空一个，用魔尘刻
     const isSocket = a => !a.innate && AFFIX[a.id].slot !== "special" && AFFIX[a.id].slot !== "pair";
-    const socketsOf = it => ITEMS[it.id].unique ? it.affixes.filter(isSocket).length : it.rar + 1;
+    const socketsOf = it => uniq(it) ? it.affixes.filter(isSocket).length : (gearKind(it) === "mob" ? mobRar(it) : it.rar) + 1;
     const usedSockets = it => it.affixes.filter(isSocket).length;
-    const carveCost = it => (B.carve_dust || 20) * (1 + it.rar);
+    const carveCost = it => (B.carve_dust || 20) * (1 + (gearKind(it) === "mob" ? mobRar(it) : it.rar));
     function insertAffix(it, a) { it.affixes.splice(usedSockets(it), 0, a); }
     function carve(uid) {
-      const it = findItem(uid);
+      const it = findGear(uid), owner = it && gearKind(it);
       if (!it || usedSockets(it) >= socketsOf(it) || S.dust < carveCost(it)) return { ok: false };
-      const A = pickAffix(it.affixes.map(a => a.id), S.region, sockKind(usedSockets(it))) || pickAffix(it.affixes.map(a => a.id));
+      const A = pickAffix(it.affixes.map(a => a.id), S.region, sockKind(usedSockets(it)), owner) || pickAffix(it.affixes.map(a => a.id), S.region, null, owner);
       if (!A) return { ok: false };
       S.dust -= carveCost(it);
-      insertAffix(it, rollAffix(A, it.rar, tierFor(S.region, it.rar)));
-      pushFx({ type: "levelup", kind: "item", uid });
+      const rar = owner === "mob" ? mobRar(it) : it.rar;
+      insertAffix(it, rollAffix(A, rar, tierFor(S.region, rar)));
+      pushFx({ type: "levelup", kind: owner, uid });
       return { ok: true };
     }
     // 配合句：点名本区掉落池里的一只小怪或一件道具，同层就加倍
     function rollPair(it, rid, tier) {
       const R = REGIONS[rid || S.region];
-      const opts = (R.pool || []).filter(e => (e[0] === "mob" || e[0] === "item") && e[1] && e[1] !== it.id && !(ITEMS[e[1]] && ITEMS[e[1]].unique));
+      const opts = (R.pool || []).filter(e => (e[0] === "mob" || e[0] === "item") && e[1] && e[1] !== it.id && !(e[0] === "item" && ITEMS[e[1]] && ITEMS[e[1]].unique));
       const e = opts.length ? pick(opts) : ["mob", pick(DATA.mobs).id];
       const A = AFFIX.pair;
-      return { id: "pair", k: e[0], ref: e[1], v: rollV(A, it.rar, tier), t: tier };
+      return { id: "pair", k: e[0], ref: e[1], v: rollV(A, it.rar ?? mobRar(it), tier), t: tier };
     }
     function addPair(it, rid, raid) {
-      if (it.rar >= 2 && AFFIX.pair && !it.affixes.some(a => a.id === "pair")) it.affixes.push(rollPair(it, rid, tierFor(rid, it.rar, raid)));
+      const rar = gearKind(it) === "mob" ? mobRar(it) : it.rar;
+      if (rar >= 2 && AFFIX.pair && !it.affixes.some(a => a.id === "pair")) it.affixes.push(rollPair(it, rid, tierFor(rid, rar, raid)));
     }
     function pairOn(fi, a) {
       const fl = S.floors[fi];
       return a.k === "mob" ? fl.mobs.some(uid => { const m = uid && findMob(uid); return m && m.id === a.ref && m.revive <= 0; })
         : fl.items.some(uid => { const x = uid && findItem(uid); return x && x.id === a.ref; });
     }
-    function rollRar(raid) {
-      const w = raid ? B.rarity_w_raid : B.rarity_w;
+    function rollRar(raid, kind) {
+      const w = kind === "mob" ? (raid ? B.mob_rarity_w_raid : B.mob_rarity_w) || (raid ? B.rarity_w_raid : B.rarity_w) : raid ? B.rarity_w_raid : B.rarity_w;
       let r = rng() * w.reduce((a, b) => a + b, 0);
       for (let i = 0; i < w.length; i++) { r -= w[i]; if (r <= 0) return i; }
       return 0;
@@ -877,9 +891,9 @@
     // 三类槽：做法（附带）、条件（对谁加倍）、手法（时机/溅射）；第 n 个槽按表轮着来
     const SOCK = { do: "do", if: "if", when: "mod", who: "mod" };
     const sockKind = n => (B.socket_kinds || ["do", "if", "mod"])[n % (B.socket_kinds || ["do", "if", "mod"]).length];
-    function pickAffix(exclude, rid, kind) {
+    function pickAffix(exclude, rid, kind, owner) {
       const w = (REGIONS[rid || S.region].affix_w) || {};
-      const pool = DATA.affixes.filter(A => A.slot !== "pair" && !exclude.includes(A.id) && (!kind || SOCK[A.slot] === kind)).map(A => [A, 0, w[A.id] ?? 1]);
+      const pool = DATA.affixes.filter(A => A.slot !== "pair" && !exclude.includes(A.id) && (!kind || SOCK[A.slot] === kind) && (!A.only || A.only === (owner || "item"))).map(A => [A, 0, w[A.id] ?? 1]);
       return pool.length ? wpick(pool)[0] : null;
     }
     function rollItem(id, raid, rid) {
@@ -894,6 +908,20 @@
       it.ilvl = ilvlAt(rid, raid);
       if (!ITEMS[id].unique) addPair(it, rid, raid);
       return it;
+    }
+    function rollMob(id, raid, rid) {
+      const rar = rollRar(raid, "mob"), affixes = [];
+      for (let k = 0; k < rar; k++) {
+        const A = pickAffix(affixes.map(a => a.id), rid, sockKind(k), "mob") || pickAffix(affixes.map(a => a.id), rid, null, "mob");
+        if (!A) break;
+        affixes.push(rollAffix(A, rar, tierFor(rid, rar, raid)));
+      }
+      const m = newMob(id, rar, affixes);
+      m.ilvl = ilvlAt(rid, raid);
+      S.mobs.push(m);
+      addPair(m, rid, raid);
+      m.hp = mobMax(m).hp;
+      return m;
     }
     // A pack keeps its place of origin and trail even if the player moves on before opening it.
     function makeHuntPack(rid, tier) {
@@ -944,8 +972,8 @@
             got.push({ kind, uid: it.uid, id, rar: it.rar });
           }
         } else if (kind === "mob") {
-          const m = newMob(id); m.hp = mobMax(m).hp; S.mobs.push(m);
-          got.push({ kind, uid: m.uid, id, dup: S.mobs.filter(x => x.id === id && x.star === 1).length });
+          const m = rollMob(id, pk.raid || tier >= 2, pk.region);
+          got.push({ kind, uid: m.uid, id, rar: m.rar, dup: S.mobs.filter(x => x.id === id && x.rar === m.rar).length });
         } else if (kind === "boss") {
           const dup = S.bosses.some(b => b.id === id);
           const b = newBoss(id); b.hp = bossMax(b).hp; S.bosses.push(b); got.push({ kind, uid: b.uid, id, dup });
@@ -1020,7 +1048,7 @@
       const pool = kind === "boss" ? S.bosses : kind === "item" ? S.items : S.mobs;
       function rank(o) {
         if (kind === "item") return itemSc(o) * (ITEMS[o.id].unique ? 1.5 : 1);
-        if (kind === "mob") return (o.star || 1) * 1000 + o.lv;
+        if (kind === "mob") return mobMax(o).atk;
         return o.lv;
       }
       return pool.filter(o => !placeOf(kind, o.uid)).sort((a, b) => rank(b) - rank(a))
@@ -1115,14 +1143,19 @@
       }
     }
     // 小怪：三只同名同星合成，升一星（等级取最高）
-    function mobMergeable(uid) { const m = findMob(uid); return m && m.star < B.mob_star_max ? S.mobs.filter(x => x.id === m.id && x.star === m.star && x !== m).sort((a, b) => (placeOf("mob", a.uid) ? 1 : 0) - (placeOf("mob", b.uid) ? 1 : 0) || a.lv - b.lv).slice(0, 2) : []; }
+    function mobMergeable(uid) { const m = findMob(uid); return m && mobRar(m) < 3 ? S.mobs.filter(x => x.id === m.id && mobRar(x) === mobRar(m) && x !== m).sort((a, b) => (placeOf("mob", a.uid) ? 1 : 0) - (placeOf("mob", b.uid) ? 1 : 0) || a.lv - b.lv).slice(0, 2) : []; }
     function mergeMob(uid) {
       const m = findMob(uid), others = mobMergeable(uid);
       if (!m || others.length < 2) return { ok: false };
       takeSlot("mob", m, others);
       S.mobs = S.mobs.filter(x => !others.includes(x));
       const veteran = [m, ...others].sort((a, b) => b.lv - a.lv || b.xp - a.xp)[0];
-      m.star++; m.lv = veteran.lv; m.xp = veteran.xp;
+      m.rar = mobRar(m) + 1; m.star = m.rar + 1; m.lv = veteran.lv; m.xp = veteran.xp;
+      m.ilvl = Math.max(m.ilvl || 1, ...others.map(o => o.ilvl || 1));
+      m.affixes = m.affixes || [];
+      const A = pickAffix(m.affixes.map(a => a.id), S.region, sockKind(usedSockets(m)), "mob");
+      if (A && usedSockets(m) < socketsOf(m)) insertAffix(m, rollAffix(A, m.rar, tierFor(S.region, m.rar)));
+      addPair(m, S.region);
       if (m.revive <= 0) m.hp = mobMax(m).hp;
       pushFx({ type: "levelup", kind: "mob", uid, star: m.star });
       return { ok: true };
@@ -1163,23 +1196,25 @@
       }
       return { ok: dust > 0 || magic > 0, dust, magic };
     }
-    const rerollCost = it => B.reroll_dust * (1 + it.rar);
+    const rerollCost = it => B.reroll_dust * (1 + (gearKind(it) === "mob" ? mobRar(it) : it.rar));
     function reroll(uid, ai) {
-      const it = findItem(uid), a = it && it.affixes[ai], A = a && AFFIX[a.id];
+      const it = findGear(uid), a = it && it.affixes[ai], A = a && AFFIX[a.id];
       if (!A || !A.range || S.dust < rerollCost(it)) return { ok: false };
-      S.dust -= rerollCost(it); a.t = Math.max(a.t || 1, tierFor(S.region, it.rar)); a.v = rollV(A, it.rar, a.t);
-      pushFx({ type: "levelup", kind: "item", uid });
+      const rar = gearKind(it) === "mob" ? mobRar(it) : it.rar;
+      S.dust -= rerollCost(it); a.t = Math.max(a.t || 1, tierFor(S.region, rar)); a.v = rollV(A, rar, a.t);
+      pushFx({ type: "levelup", kind: gearKind(it), uid });
       return { ok: true };
     }
     function reforge(uid, ai) {
-      const it = findItem(uid), a = it && it.affixes[ai], A = a && AFFIX[a.id];
+      const it = findGear(uid), a = it && it.affixes[ai], A = a && AFFIX[a.id], owner = it && gearKind(it);
       if (!A || A.slot === "special" || A.slot === "pair" || S.dust < B.reforge_dust) return { ok: false };
-      const all = DATA.affixes.filter(x => x.slot !== "pair" && !it.affixes.some(y => y.id === x.id)), same = all.filter(x => SOCK[x.slot] === SOCK[A.slot]);
+      const all = DATA.affixes.filter(x => x.slot !== "pair" && (!x.only || x.only === owner) && !it.affixes.some(y => y.id === x.id)), same = all.filter(x => SOCK[x.slot] === SOCK[A.slot]);
       const opts = same.length ? same : all;
       if (!opts.length) return { ok: false };
       S.dust -= B.reforge_dust;
-      const N = pick(opts), tier = Math.max(a.t || 1, tierFor(S.region, it.rar)); it.affixes[ai] = rollAffix(N, it.rar, tier);
-      pushFx({ type: "levelup", kind: "item", uid });
+      const rar = owner === "mob" ? mobRar(it) : it.rar;
+      const N = pick(opts), tier = Math.max(a.t || 1, tierFor(S.region, rar)); it.affixes[ai] = rollAffix(N, rar, tier);
+      pushFx({ type: "levelup", kind: owner, uid });
       return { ok: true };
     }
 
@@ -1256,6 +1291,7 @@
         S.runes = S.runes || {};
         S.recentParties = S.recentParties || [];
         S.autoFeed = S.autoFeed || [];
+        for (const m of S.mobs) { if (!B.mob_xp_on) { m.lv = 1; m.xp = 0; } m.rar = mobRar(m); m.star = m.rar + 1; m.ilvl = m.ilvl || 1; m.affixes = m.affixes || []; }
         if (S.autoOpenOn === undefined) S.autoOpenOn = true;
         if (S.autoScrapOn === undefined) S.autoScrapOn = true;
         rng = mulberry32((S.seed + Math.floor(S.time * 1000)) >>> 0);
@@ -1269,7 +1305,7 @@
           S.magic += gain; S.totalMagic += gain;
           const finished = S.partiesStopped + S.partiesLost;
           const xpRate = (S.partiesStopped * B.mob_xp_stop + S.partiesLost * B.mob_xp_defense) / Math.max(1, S.time);
-          const mobXp = finished ? Math.floor(xpRate * away * rate) : 0;
+          const mobXp = finished && B.mob_xp_on ? Math.floor(xpRate * away * rate) : 0;
           for (const uid of garrison()) awardMobXp(uid, mobXp);
           const cap = packCap();
           const ppm = S.packsPerMinAvg || (stopsIn(S.region) > 0 ? 0.5 : 0);
@@ -1293,7 +1329,7 @@
     return {
       DATA, ITEMS, MOBS, BOSSES, KINDS, REGIONS, SKILLS, AFFIX, REACTIONS, RUNES,
       get state() { return S; },
-      region, findItem, findMob, findBoss, placeOf, itemSc, mobMax, mobXpNeed, bossMax, bossSoulsNeed, goalTier, goalBonus, regionInfo,
+      region, findItem, findMob, findGear, gearKind, findBoss, placeOf, itemSc, mobMax, mobXpNeed, bossMax, bossSoulsNeed, goalTier, goalBonus, regionInfo,
       huntInfo, setHunt, liveMobs, liveBoss, floorClear, mergeable, scrapValue, scrapMagic, cubeMergeable, cubeMerge,
       mobMergeable, mergeMob, bossFood, feedBoss, feedValue, lockItem, mergeAll, scrapAll, mobSkill, boss2,
       runeLv, runeCost, runeReqOk, canBuyRune, buyRune, packCap, packDropChance, offlineRate, offlineCapS, metrics, setAutoOpen, setAutoScrap,

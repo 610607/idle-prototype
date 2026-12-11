@@ -37,6 +37,11 @@ function act() {
     const better = st.items.filter(x => x.id === cur.id && !g.placeOf("item", x.uid) && g.itemSc(x) > g.itemSc(cur) * 1.05).sort((a, b) => g.itemSc(b) - g.itemSc(a))[0];
     if (better) g.install("item", better.uid, fi, si);
   }));
+  st.floors.forEach((f, fi) => f.mobs.forEach((uid, si) => {
+    const cur = uid && g.findMob(uid); if (!cur) return;
+    const better = st.mobs.filter(x => !g.placeOf("mob", x.uid) && g.mobMax(x).atk > g.mobMax(cur).atk * 1.05).sort((a, b) => g.mobMax(b).atk - g.mobMax(a).atk)[0];
+    if (better) g.install("mob", better.uid, fi, si);
+  }));
   for (const [i, id] of st.slots.entries()) {
     const available = st.skills.find(s => !st.slots.includes(s));
     if (!id && available) g.setSkill(i, available);

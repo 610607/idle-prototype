@@ -11,12 +11,12 @@ function simulate(game, seconds, observe = () => {}) {
   }
 }
 
-test("starting guards earn experience; reserve guards and empty floors add no power", () => {
+test("guards gain no experience (gear only); reserve guards and empty floors add no power", () => {
   const game = createGame(content, null, { seed: 7 });
   const [guard, reserve] = game.state.mobs;
   game.uninstall("mob", reserve.uid);
   simulate(game, 100);
-  assert.ok(guard.lv > 1);
+  assert.equal(guard.lv, 1);
   assert.equal(reserve.lv, 1);
   assert.equal(reserve.xp, 0);
   assert.equal(game.state.magic, content.balance.start_magic + game.state.totalMagic);

@@ -390,7 +390,7 @@
     "legion_atk": "攻击",
     "legion_hp": "生命",
     "legion_trap": "机关",
-    "legion_xp": "经验"
+    "legion_xp": "精炼"
   },
   "rune_desc": {
     "slot_cap": "每层 +1 道具位、+1 小怪位",
@@ -409,7 +409,7 @@
     "legion_atk": "小怪、首领攻击每级 ×{x}，现在 ×{k}",
     "legion_hp": "小怪、首领生命每级 ×{x}，现在 ×{k}，复活更快",
     "legion_trap": "道具、反应、城主技能伤害每级 ×{x}，现在 ×{k}",
-    "legion_xp": "小怪经验 +{p}%"
+    "legion_xp": "掉落的道具和小怪装备等级每级 +{n}"
   },
   "rar": [
     "普通",
