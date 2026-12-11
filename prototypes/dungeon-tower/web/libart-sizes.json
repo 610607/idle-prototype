@@ -657,6 +657,69 @@
 32
 ]
 },
+"icon.bt.cd": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.bt.cmd_atk": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.bt.cmd_regen": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.bt.enter": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.bt.hp": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.bt.pow": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.bt.regen": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.bt.revive": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.bt.skill2": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
 "icon.dust": {
 "n": 1,
 "wh": [
@@ -798,6 +861,132 @@
 ]
 },
 "icon.skill.nightmare": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.t.auto_open": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.t.auto_scrap": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.t.dig_b2": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.t.dig_b3": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.t.drop_rate": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.t.greed_alch": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.t.greed_bounty": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.t.greed_magic": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.t.greed_offline": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.t.legion_atk": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.t.legion_hp": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.t.legion_trap": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.t.legion_xp": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.t.pack_luck": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.t.pack_stash": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.t.root": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.t.skill_slot": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.t.slot_cap": {
 "n": 1,
 "wh": [
 32,

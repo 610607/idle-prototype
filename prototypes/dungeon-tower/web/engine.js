@@ -142,9 +142,26 @@
       const lich = m.floorBoss2 === "rally" ? 0.8 : 1;
       return { hp: Math.round(d.hp * k * hpMult()), atk: Math.max(1, Math.round(d.atk * k * atkMult())), aspd: r2(d.aspd * lich) };
     }
+    // 首领天赋：每升一级给点数，点在自己的天赋树上（主动、体魄、统御三支），可以免费洗点
+    const BT = Object.fromEntries((DATA.boss_tree || []).map(n => [n.id, n]));
+    const btLv = (b, id) => (b && b.tal && b.tal[id]) || 0;
+    const btK = (b, id) => btLv(b, id) * ((BT[id] && BT[id].step) || 0);
+    const bossTalSpent = b => Object.values(b.tal || {}).reduce((a, n) => a + n, 0);
+    const bossTalPoints = b => Math.max(0, (b.lv - 1) * (B.boss_tal_per_lv || 1) - bossTalSpent(b));
+    const bossTalReqOk = (b, id) => Object.entries((BT[id] && BT[id].req) || {}).every(([k, n]) => btLv(b, k) >= n);
+    const canBossTal = (b, id) => !!(b && BT[id] && bossTalPoints(b) > 0 && btLv(b, id) < BT[id].max && bossTalReqOk(b, id));
+    function buyBossTal(uid, id) {
+      const b = findBoss(uid); if (!canBossTal(b, id)) return { ok: false };
+      const oldHp = bossMax(b).hp;
+      b.tal = b.tal || {}; b.tal[id] = btLv(b, id) + 1;
+      if (b.revive <= 0) b.hp = Math.min(bossMax(b).hp, b.hp + bossMax(b).hp - oldHp);
+      pushFx({ type: "levelup", kind: "boss", uid });
+      return { ok: true };
+    }
+    function resetBossTal(uid) { const b = findBoss(uid); if (!b) return { ok: false }; b.tal = {}; if (b.revive <= 0) b.hp = Math.min(b.hp, bossMax(b).hp); return { ok: true }; }
     function bossMax(b) {
       const d = BOSSES[b.id], k = Math.pow(B.boss_lv_step, b.lv - 1);
-      return { hp: Math.round(d.hp * k * hpMult()), atk: Math.round(d.atk * k * atkMult()), aspd: d.aspd, pow: 1 + B.boss_skill_step * (b.lv - 1), cd: d.skill.cd * Math.pow(0.95, b.lv - 1) };
+      return { hp: Math.round(d.hp * k * hpMult() * (1 + btK(b, "hp"))), atk: Math.round(d.atk * k * atkMult()), aspd: d.aspd, pow: (1 + B.boss_skill_step * (b.lv - 1)) * (1 + btK(b, "pow")), cd: d.skill.cd * Math.pow(0.95, b.lv - 1) * Math.max(0.3, 1 - btK(b, "cd")) };
     }
     const reviveMul = () => Math.pow(B.revive_lord_step, runeLv("legion_hp"));
     const mobXpNeed = m => m.lv >= B.mob_lv_max ? Infinity : B.mob_xp_base + B.mob_xp_step * (m.lv - 1);
@@ -168,7 +185,7 @@
       }
     }
     const bossSoulsNeed = b => b.lv >= B.boss_lv_max ? Infinity : b.lv;
-    const boss2 = b => b && b.lv >= B.boss_skill2_lv ? BOSSES[b.id].skill2 : null;
+    const boss2 = b => b && btLv(b, "skill2") > 0 ? BOSSES[b.id].skill2 : null;
     // 小怪技能随星级变强
     function mobSkill(m) {
       const sk = MOBS[m.id].skill, st = mobRar(m);
@@ -513,7 +530,7 @@
       const b2 = boss2(liveBoss(S.floors[fi]));
       if (!v) return;
       m.hits++;
-      let n = mx.atk;
+      let n = mx.atk * (1 + btK(S.floors[fi].boss && findBoss(S.floors[fi].boss), "cmd_atk"));
       if (sk.id === "crush" && m.hits % sk.every === 0) n *= sk.x * (v.st.hurt ? 1.5 : 1);
       if (sk.id === "greed" && v.st.laden) n *= sk.x;
       const src = { kind: "mob", uid: m.uid };
@@ -584,7 +601,7 @@
       pushFx({ type: "v_atk", fi, vid: v.id, uid: tgt.uid, boss: isBoss, n });
       if (tgt.hp <= 0) {
         tgt.hp = 0;
-        tgt.revive = (isBoss ? B.boss_revive_s : B.mob_revive_s) * reviveMul();
+        tgt.revive = (isBoss ? B.boss_revive_s : B.mob_revive_s) * reviveMul() * Math.max(0.2, 1 - btK(S.floors[fi] && S.floors[fi].boss && findBoss(S.floors[fi].boss), "revive"));
         tgt.reviveMax = tgt.revive;
         pushFx({ type: isBoss ? "boss_down" : "mob_down", fi, uid: tgt.uid });
       }
@@ -605,12 +622,15 @@
     function tickFloor(fi, dt) {
       const fl = S.floors[fi];
       const fb2 = boss2(liveBoss(fl)), rv = fb2 && fb2.id === "undying" ? fb2.n : 1;
-      for (const uid of fl.mobs) { const m = uid && findMob(uid); if (m) m.floorBoss2 = fb2 && fb2.id; if (m && m.revive > 0) { m.revive -= dt * rv; if (m.revive <= 0) { m.revive = 0; m.hp = mobMax(m).hp; pushFx({ type: "revive", fi, uid }); } } }
+      const lord = fl.boss && findBoss(fl.boss);
+      const onRevive = () => { const k = btK(lord, "enter"); if (k > 0) for (const v of fighters(fi)) { scare(v, v.spMax * k); checkEnd(v, fi); } };
+      for (const uid of fl.mobs) { const m = uid && findMob(uid); if (m) m.floorBoss2 = fb2 && fb2.id; if (m && m.revive > 0) { m.revive -= dt * rv; if (m.revive <= 0) { m.revive = 0; m.hp = mobMax(m).hp; pushFx({ type: "revive", fi, uid }); onRevive(); } } }
       // 回血：活着的小怪、首领每秒回最大生命的一定比例，打成持久战
-      for (const uid of fl.mobs) { const m = uid && findMob(uid); if (m && m.revive <= 0) { const mx = mobMax(m).hp; if (m.hp < mx) m.hp = Math.min(mx, m.hp + mx * (B.mob_regen || 0) * dt); } }
-      { const bb = fl.boss && findBoss(fl.boss); if (bb && bb.revive <= 0) { const mx = bossMax(bb).hp; if (bb.hp < mx) bb.hp = Math.min(mx, bb.hp + mx * (B.boss_regen || 0) * dt); } }
-      const b = fl.boss && findBoss(fl.boss);
-      if (b && b.revive > 0) { b.revive -= dt; if (b.revive <= 0) { b.revive = 0; b.hp = bossMax(b).hp; pushFx({ type: "revive", fi, uid: b.uid, boss: true }); } }
+      const mReg = (B.mob_regen || 0) + btK(lord, "cmd_regen");
+      for (const uid of fl.mobs) { const m = uid && findMob(uid); if (m && m.revive <= 0) { const mx = mobMax(m).hp; if (m.hp < mx) m.hp = Math.min(mx, m.hp + mx * mReg * dt); } }
+      if (lord && lord.revive <= 0) { const mx = bossMax(lord).hp; if (lord.hp < mx) lord.hp = Math.min(mx, lord.hp + mx * ((B.boss_regen || 0) + btK(lord, "regen")) * dt); }
+      const b = lord;
+      if (b && b.revive > 0) { b.revive -= dt; if (b.revive <= 0) { b.revive = 0; b.hp = bossMax(b).hp; pushFx({ type: "revive", fi, uid: b.uid, boss: true }); onRevive(); } }
       const vs = S.visitors.filter(v => !v.done && v.fi === fi);
       if (!vs.length) { if (b) b.exposed = false; return; }
       itemTimers(fi, dt);
@@ -1412,7 +1432,7 @@
     return {
       DATA, ITEMS, MOBS, BOSSES, KINDS, REGIONS, SKILLS, AFFIX, REACTIONS, RUNES,
       get state() { return S; },
-      region, findItem, findMob, findGear, gearKind, findBoss, placeOf, itemSc, mobMax, mobXpNeed, bossMax, itemCd, bossSoulsNeed, goalTier, goalBonus, regionInfo,
+      region, findItem, findMob, findGear, gearKind, findBoss, placeOf, itemSc, mobMax, mobXpNeed, bossMax, itemCd, BT, btLv, bossTalPoints, bossTalReqOk, canBossTal, buyBossTal, resetBossTal, bossSoulsNeed, goalTier, goalBonus, regionInfo,
       huntInfo, setHunt, liveMobs, liveBoss, floorClear, mergeable, scrapValue, scrapMagic, cubeMergeable, cubeMerge,
       mobMergeable, mergeMob, bossFood, feedBoss, feedValue, lockItem, mergeAll, scrapAll, mobSkill, boss2,
       runeLv, runeCost, runeReqOk, canBuyRune, buyRune, packCap, packDropChance, packCdOf, packIn, offlineRate, offlineCapS, metrics, setAutoOpen, setAutoScrap,

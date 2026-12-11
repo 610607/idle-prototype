@@ -155,6 +155,14 @@
     "star_tip": "三只同星合成升一星",
     "star_up": "升星 {n}/3",
     "s2_at": "Lv.{n} 解锁",
+    "s2_tal": "天赋里解锁",
+    "tal_buy": "学习 {c}",
+    "btal_t": "{name} Lv.{lv} 的天赋",
+    "btal_pts": "天赋点 {n}",
+    "btal_buy": "学习（1 点）",
+    "btal_nopt": "没有天赋点",
+    "btal_reset": "洗点",
+    "btal_open": "天赋 {n}",
     "feed": "吞噬 +{n} 魂",
     "tab_boss": "首领",
     "bag_empty_item": "背包里没有道具",
@@ -469,6 +477,23 @@
     "lm_dig_short": "开新层还差 {c} 金币",
     "lm_new": "B{n} 开好了，新层主：{name}",
     "lm_new_none": "B{n} 开好了，还没有层主"
+  },
+  "btal_branch": { "act": "主动", "body": "体魄", "cmd": "统御" },
+  "btal": {
+    "pow": "技能威力", "cd": "技能冷却", "skill2": "第二技能",
+    "hp": "体魄", "regen": "再生", "revive": "复苏",
+    "cmd_atk": "号令", "cmd_regen": "疗伤", "enter": "登场"
+  },
+  "btal_desc": {
+    "pow": "技能效果每级 +{p}%",
+    "cd": "技能冷却每级 −{p}%",
+    "skill2": "解锁第二技能：{s}",
+    "hp": "生命每级 +{p}%",
+    "regen": "每秒多回最大生命的 {p}%（每级）",
+    "revive": "自己和本层部下复活时间每级 −{p}%",
+    "cmd_atk": "本层部下攻击每级 +{p}%",
+    "cmd_regen": "本层部下每秒多回最大生命的 {p}%（每级）",
+    "enter": "本层有部下或层主复活时，交战中的冒险者精神 −{p}%（每级）"
   },
   "rune_branch": {
     "expand": "扩建",

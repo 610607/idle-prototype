@@ -119,7 +119,7 @@
   "raid_retry_s": 15,
   "mob_star_step": 0.6,
   "mob_star_max": 4,
-  "boss_lv_max": 10,
+  "boss_lv_max": 20,
   "boss_skill2_lv": 5,
   "boss_feed_souls": 2,
   "unique_chance": 0.5,
@@ -195,7 +195,8 @@
   "item_cd_s": 3,
   "party_heat_step": 3,
   "mob_regen": 0.03,
-  "boss_regen": 0.02
+  "boss_regen": 0.02,
+  "boss_tal_per_lv": 1
  },
  "runes": [
   {
@@ -206,7 +207,11 @@
     300,
     3200
    ],
-   "step": 1
+   "step": 1,
+   "pos": [
+    0,
+    -1
+   ]
   },
   {
    "id": "dig_b2",
@@ -215,7 +220,11 @@
    "costs": [
     650
    ],
-   "step": 1
+   "step": 1,
+   "pos": [
+    -1,
+    -2
+   ]
   },
   {
    "id": "skill_slot",
@@ -225,7 +234,11 @@
     800,
     4800
    ],
-   "step": 1
+   "step": 1,
+   "pos": [
+    1,
+    -2
+   ]
   },
   {
    "id": "dig_b3",
@@ -237,7 +250,11 @@
    "costs": [
     18000
    ],
-   "step": 1
+   "step": 1,
+   "pos": [
+    -1,
+    -3
+   ]
   },
   {
    "id": "drop_rate",
@@ -245,7 +262,11 @@
    "max": 10,
    "base": 120,
    "mult": 2.35,
-   "step": 0.12
+   "step": 0.12,
+   "pos": [
+    -1,
+    0
+   ]
   },
   {
    "id": "pack_luck",
@@ -256,7 +277,11 @@
    },
    "base": 380,
    "mult": 2.5,
-   "step": 0.25
+   "step": 0.25,
+   "pos": [
+    -2,
+    0
+   ]
   },
   {
    "id": "pack_stash",
@@ -267,7 +292,11 @@
    },
    "base": 450,
    "mult": 2.6,
-   "step": 10
+   "step": 10,
+   "pos": [
+    -1,
+    1
+   ]
   },
   {
    "id": "auto_open",
@@ -280,7 +309,11 @@
     1600,
     16000
    ],
-   "step": 1
+   "step": 1,
+   "pos": [
+    -3,
+    0
+   ]
   },
   {
    "id": "auto_scrap",
@@ -293,7 +326,11 @@
     4500,
     36000
    ],
-   "step": 1
+   "step": 1,
+   "pos": [
+    -4,
+    0
+   ]
   },
   {
    "id": "greed_magic",
@@ -302,7 +339,11 @@
    "base": 80,
    "mult": 1.7,
    "step": 0.12,
-   "compound": true
+   "compound": true,
+   "pos": [
+    1,
+    0
+   ]
   },
   {
    "id": "greed_bounty",
@@ -314,7 +355,11 @@
    "base": 280,
    "mult": 1.75,
    "step": 0.12,
-   "compound": true
+   "compound": true,
+   "pos": [
+    2,
+    0
+   ]
   },
   {
    "id": "greed_alch",
@@ -325,7 +370,11 @@
    },
    "base": 550,
    "mult": 2.4,
-   "step": 0.25
+   "step": 0.25,
+   "pos": [
+    1,
+    1
+   ]
   },
   {
    "id": "greed_offline",
@@ -336,7 +385,11 @@
    },
    "base": 900,
    "mult": 2.5,
-   "step": 0.1
+   "step": 0.1,
+   "pos": [
+    3,
+    0
+   ]
   },
   {
    "id": "legion_atk",
@@ -345,7 +398,11 @@
    "base": 100,
    "mult": 1.6,
    "step": 0.1,
-   "compound": true
+   "compound": true,
+   "pos": [
+    0,
+    1
+   ]
   },
   {
    "id": "legion_hp",
@@ -357,7 +414,11 @@
    "base": 180,
    "mult": 1.6,
    "step": 0.1,
-   "compound": true
+   "compound": true,
+   "pos": [
+    0,
+    2
+   ]
   },
   {
    "id": "legion_trap",
@@ -369,7 +430,11 @@
    "base": 220,
    "mult": 1.65,
    "step": 0.1,
-   "compound": true
+   "compound": true,
+   "pos": [
+    1,
+    2
+   ]
   },
   {
    "id": "legion_xp",
@@ -380,7 +445,11 @@
    },
    "base": 480,
    "mult": 2.2,
-   "step": 1
+   "step": 1,
+   "pos": [
+    0,
+    3
+   ]
   }
  ],
  "hits": {
@@ -1960,6 +2029,116 @@
     "pair",
     "every",
     "splash"
+   ]
+  }
+ ],
+ "boss_tree": [
+  {
+   "id": "pow",
+   "branch": "act",
+   "max": 5,
+   "step": 0.2,
+   "pos": [
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "cd",
+   "branch": "act",
+   "max": 3,
+   "step": 0.08,
+   "req": {
+    "pow": 1
+   },
+   "pos": [
+    -2,
+    0
+   ]
+  },
+  {
+   "id": "skill2",
+   "branch": "act",
+   "max": 1,
+   "step": 1,
+   "req": {
+    "pow": 2
+   },
+   "pos": [
+    -2,
+    -1
+   ]
+  },
+  {
+   "id": "hp",
+   "branch": "body",
+   "max": 5,
+   "step": 0.15,
+   "pos": [
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "regen",
+   "branch": "body",
+   "max": 3,
+   "step": 0.01,
+   "req": {
+    "hp": 1
+   },
+   "pos": [
+    0,
+    -2
+   ]
+  },
+  {
+   "id": "revive",
+   "branch": "body",
+   "max": 3,
+   "step": 0.15,
+   "req": {
+    "hp": 2
+   },
+   "pos": [
+    1,
+    -2
+   ]
+  },
+  {
+   "id": "cmd_atk",
+   "branch": "cmd",
+   "max": 5,
+   "step": 0.1,
+   "pos": [
+    1,
+    0
+   ]
+  },
+  {
+   "id": "cmd_regen",
+   "branch": "cmd",
+   "max": 3,
+   "step": 0.01,
+   "req": {
+    "cmd_atk": 1
+   },
+   "pos": [
+    2,
+    0
+   ]
+  },
+  {
+   "id": "enter",
+   "branch": "cmd",
+   "max": 3,
+   "step": 0.1,
+   "req": {
+    "cmd_regen": 1
+   },
+   "pos": [
+    2,
+    -1
    ]
   }
  ]
