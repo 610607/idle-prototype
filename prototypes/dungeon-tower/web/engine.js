@@ -380,7 +380,6 @@
       for (const a of it.affixes) { const A = AFFIX[a.id]; if ((A.slot === "if" && has(v, A.cond)) || (A.slot === "pair" && pairOn(fi, a))) sc *= a.v; }
       const ctx = { v, fi, sc, unit: pw(), item: it, src: { kind: "item", uid: it.uid, si }, gilded: hasSp(it, "gilded") };
       it.trig++;
-      if (!again || v.settling) it.cdT = itemCd(it);
       (v.seen = v.seen || []).push(it.uid);
       runFx(ctx, d.fx);
       for (const a of it.affixes) { const A = AFFIX[a.id]; if (A.slot === "do" && !v.done) hit(ctx, A.op.hit, a.v * (MONEY[A.op.hit] ? 1 : pw())); }
@@ -397,14 +396,24 @@
       fl.items.forEach((uid, si) => {
         const it = uid && findItem(uid);
         if (!it || v.done) return;
-        if (!again && !itemReady(it)) return;
         if (!again && !skipped && resisted(v, "wary") && !hasSp(it, "decoy")) { skipped = true; pushFx({ type: "skip", fi, si, vid: v.id }); return; }
         runItem(v, fi, it, si, again);
       });
     }
-    // 每隔 N 秒：带“每隔”词缀的道具对本层所有人出手
+    // 道具是定时的群体效果：冷却好了、本层有人，就对本层所有人出手一次
+    // 另外带“每隔”词缀的道具多一个计时器
     function itemTimers(fi, dt) {
       const fl = S.floors[fi];
+      const here = S.visitors.filter(v => !v.done && v.fi === fi && v.entered);
+      fl.items.forEach((uid, si) => {
+        const it = uid && findItem(uid);
+        if (!it) return;
+        if (it.cdT > 0) it.cdT = Math.max(0, it.cdT - dt);
+        if (!(it.cdT > 0) && here.length) {
+          it.cdT = itemCd(it);
+          for (const v of here) if (!v.done) { if (resisted(v, "wary") && !hasSp(it, "decoy") && !v.waryUsed) { v.waryUsed = true; pushFx({ type: "skip", fi, si, vid: v.id }); continue; } runItem(v, fi, it, si, false); }
+        }
+      });
       fl.items.forEach((uid, si) => {
         const it = uid && findItem(uid);
         const a = it && it.affixes.find(x => x.id === "every");
@@ -421,7 +430,6 @@
       v.rx = {}; v.resN = 0; v.multGot = {}; v.entered = true;
       if (fi > 0) react({ v, fi, sc: 1, src: { kind: "enter", uid: 0 } }, "enter");
       if (fl.remains > 0) { fl.remains--; harm(v, v.hpMax * 0.1, null); pushFx({ type: "remains", fi, vid: v.id }); }
-      itemsFx(v, fi, false);
       const b2 = boss2(liveBoss(fl));
       if (b2 && b2.id === "echo_in" && !v.done) itemsFx(v, fi, true);
       checkEnd(v, fi);
@@ -438,7 +446,7 @@
       // 倒在这层时，这层还没碰到他的道具各结一次：道具管“每人值多少”，杀得快不吃亏
       if (end !== "escaped" && S.floors[fi]) {
         v.settling = true;
-        S.floors[fi].items.forEach((uid, si) => { const it = uid && findItem(uid); if (it && itemReady(it) && !(v.seen || []).includes(uid)) runItem(v, fi, it, si, true); });
+        S.floors[fi].items.forEach((uid, si) => { const it = uid && findItem(uid); if (it && !(v.seen || []).includes(uid)) runItem(v, fi, it, si, true); });
         v.settling = false;
       }
       if (end === "dual") for (const r of RX_BY_ON.finish || []) { v.base += gold(r.base || 0); v.mult += r.mult || 0; pushFx({ type: "react", fi, vid: v.id, rid: r.id, mult: r.mult || 0 }); }
@@ -598,7 +606,9 @@
       const fl = S.floors[fi];
       const fb2 = boss2(liveBoss(fl)), rv = fb2 && fb2.id === "undying" ? fb2.n : 1;
       for (const uid of fl.mobs) { const m = uid && findMob(uid); if (m) m.floorBoss2 = fb2 && fb2.id; if (m && m.revive > 0) { m.revive -= dt * rv; if (m.revive <= 0) { m.revive = 0; m.hp = mobMax(m).hp; pushFx({ type: "revive", fi, uid }); } } }
-      for (const uid of fl.items) { const it = uid && findItem(uid); if (it && it.cdT > 0) it.cdT = Math.max(0, it.cdT - dt); }
+      // 回血：活着的小怪、首领每秒回最大生命的一定比例，打成持久战
+      for (const uid of fl.mobs) { const m = uid && findMob(uid); if (m && m.revive <= 0) { const mx = mobMax(m).hp; if (m.hp < mx) m.hp = Math.min(mx, m.hp + mx * (B.mob_regen || 0) * dt); } }
+      { const bb = fl.boss && findBoss(fl.boss); if (bb && bb.revive <= 0) { const mx = bossMax(bb).hp; if (bb.hp < mx) bb.hp = Math.min(mx, bb.hp + mx * (B.boss_regen || 0) * dt); } }
       const b = fl.boss && findBoss(fl.boss);
       if (b && b.revive > 0) { b.revive -= dt; if (b.revive <= 0) { b.revive = 0; b.hp = bossMax(b).hp; pushFx({ type: "revive", fi, uid: b.uid, boss: true }); } }
       const vs = S.visitors.filter(v => !v.done && v.fi === fi);

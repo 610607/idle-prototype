@@ -741,9 +741,8 @@ __ENGINE__
   }
   function itemText(it) {
     const d = G.ITEMS[it.id];
-    let s = t("fx.when_enter") + fxText(d.fx, G.itemSc(it), it);
+    let s = t("fx.when_every", { s: rt(G.itemCd(it)) }) + fxText(d.fx, G.itemSc(it), it);
     if (d.grow) s += "。" + t("fx.grow_" + d.grow.on, { n: d.grow.v });
-    const cd = G.itemCd(it); if (cd > 0) s += "。" + t("item_cd", { s: rt(cd) });
     return s;
   }
   function affixText(a) {

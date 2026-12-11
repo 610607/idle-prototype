@@ -379,7 +379,6 @@
     "dk_put": "换上",
     "dk_move": "调过来",
     "dk_move_warn": "B{n} 会空出这一格",
-    "item_cd": "触发后 {s} 秒内不再触发",
     "dk_off": "取下",
     "dk_detail": "详情",
     "dk_fill1": "一键填满",
@@ -540,6 +539,7 @@
     "pct_hp": "{tag} 生命上限的 {n}%",
     "pct_sp": "{tag} 精神上限的 {n}%",
     "when_enter": "进入本层时，",
+    "when_every": "每 {s} 秒，对本层所有冒险者",
     "who_one": "对他"
   },
   "affix": {

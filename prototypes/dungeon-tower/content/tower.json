@@ -192,8 +192,10 @@
   "glyph_p": 0.2,
   "start_sockets": 1,
   "time_scale": 0.5,
-  "item_cd_s": 2.5,
-  "party_heat_step": 3
+  "item_cd_s": 3,
+  "party_heat_step": 3,
+  "mob_regen": 0.03,
+  "boss_regen": 0.02
  },
  "runes": [
   {
