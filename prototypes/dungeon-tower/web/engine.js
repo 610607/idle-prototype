@@ -1364,7 +1364,7 @@
         rng = mulberry32((S.seed + Math.floor(S.time * 1000)) >>> 0);
         fxQ = [];
         now = now ?? Date.now();
-        const away = Math.min(offlineCapS(), Math.max(0, (now - (S.lastSeen || now)) / 1000));
+        const away = Math.min(offlineCapS(), Math.max(0, (now - (S.lastSeen || now)) / 1000)) * (B.time_scale || 1);  // 换成局内秒
         S.offline = null;
         if (away > 60) {
           const rate = offlineRate();
@@ -1382,7 +1382,7 @@
             S.packs.push(makeHuntPack(S.region, rollTier([])));
             S.packsGot++;
           }
-          S.offline = { secs: Math.round(away), gain, mobXp, packs: offlinePacks, huntRegion: offlinePacks > 0 && S.huntTargets?.[S.region] ? S.region : null };
+          S.offline = { secs: Math.round(away / (B.time_scale || 1)), gain, mobXp, packs: offlinePacks, huntRegion: offlinePacks > 0 && S.huntTargets?.[S.region] ? S.region : null };
         }
         S.lastSeen = now;
         return true;

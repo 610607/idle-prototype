@@ -621,7 +621,9 @@ __ENGINE__
     if (n >= 1e4) return (n / 1e3).toFixed(1) + "k";
     return String(n);
   }
-  const secs = s => { s = Math.max(0, Math.ceil(s)); return s >= 60 ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : s + "s"; };
+  // 局内时间比真实时间慢（balance.time_scale，1 倍速 = 局内每秒走 TS 秒）；界面上的秒数一律换成真实秒
+  const TS = (DATA.balance && DATA.balance.time_scale) || 1, rt = s => r2(s / TS);
+  const secs = s => { s = Math.max(0, Math.ceil(s / TS)); return s >= 60 ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : s + "s"; };
   const r2 = x => +(+x).toFixed(2);
   const CIRC = ["①", "②", "③", "④"];
 
@@ -678,10 +680,11 @@ __ENGINE__
   const S = () => G.state;
   const UI_KEY = SAVE_KEY + "-ui-strip";
   function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ tab, bagKind, activeFi, rmUser })); } catch (e) {} }
-  function save() { try { localStorage.setItem(SAVE_KEY, G.exportSave()); } catch (e) {} }
+  let resetting = false;
+  function save() { if (resetting) return; try { localStorage.setItem(SAVE_KEY, G.exportSave()); } catch (e) {} }
   window.__export = () => G.exportSave();
   window.__import = raw => { if (G.loadSave(raw)) { save(); dirty = true; dkAuto = true; slotSel = null; return true; } return false; };
-  window.__reset = () => { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(UI_KEY); location.reload(); };
+  window.__reset = () => { resetting = true; localStorage.removeItem(SAVE_KEY); localStorage.removeItem(UI_KEY); location.reload(); };
   window.__drawer = () => {};
   addEventListener("pagehide", save);
   document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
@@ -753,15 +756,15 @@ __ENGINE__
   }
   function mobText(m) {
     const d = G.MOBS[m.id], mx = G.mobMax(m);
-    return { stat: t("mob_stat", { hp: nf(mx.hp), atk: nf(mx.atk), aspd: mx.aspd }), skill: t("tag." + d.elem) + " · " + t("mob_skill." + d.skill.id, G.mobSkill(m)) };
+    return { stat: t("mob_stat", { hp: nf(mx.hp), atk: nf(mx.atk), aspd: rt(mx.aspd) }), skill: t("tag." + d.elem) + " · " + t("mob_skill." + d.skill.id, G.mobSkill(m)) };
   }
   function bossText(b) {
     const d = G.BOSSES[b.id], mx = G.bossMax(b), s = G.pw();
     const sk = Object.assign({}, d.skill, { n: d.skill.id === "venom" ? Math.round(d.skill.n * mx.pow) : d.skill.id === "charm" ? r2(d.skill.n * mx.pow) : Math.round((d.skill.n || 0) * s * mx.pow) });
     const pas = LOC.boss_passive[b.id] ? t("boss_passive." + b.id, { m: r2(0.3 * mx.pow) }) : "";
-    return { stat: t("boss_stat", { hp: nf(mx.hp), atk: nf(mx.atk), cd: r2(mx.cd) }), skill: t("boss_skill." + d.skill.id, sk), pas, s2: t("boss_skill2." + d.skill2.id) };
+    return { stat: t("boss_stat", { hp: nf(mx.hp), atk: nf(mx.atk), cd: rt(mx.cd) }), skill: t("boss_skill." + d.skill.id, sk), pas, s2: t("boss_skill2." + d.skill2.id) };
   }
-  function skillText(id) { const d = G.SKILLS[id]; return fxText(d.fx, 1, null) + " · " + t("t_s", { s: d.cd }); }
+  function skillText(id) { const d = G.SKILLS[id]; return fxText(d.fx, 1, null) + " · " + t("t_s", { s: rt(d.cd) }); }
   const kindOf = { item: "items", mob: "mobs", boss: "bosses" };
   const findAny = (kind, uid) => kind === "item" ? G.findItem(uid) : kind === "mob" ? G.findMob(uid) : G.findBoss(uid);
   const artOf = (kind, o) => kind + "." + o.id;
@@ -1434,7 +1437,7 @@ __ENGINE__
   }
   function renderHUD() {
     const st = S(), rid = st.region, m = G.metrics();
-    $("mps-num").textContent = t("per_min", { n: nf(m.magicPerMin) });
+    $("mps-num").textContent = t("per_min", { n: nf(m.magicPerMin * TS) });
     $("dust-pill").textContent = t("dust", { n: nf(st.dust) }); $("dust-pill").title = t("dust_tip");
     const hc = `${regionName(rid)} · ${t("heat_chip", { n: G.heatOf(rid) })}${st.autoHeat !== false ? `<i>${t("auto")}</i>` : ""}`;
     if ($("heat-chip").innerHTML !== hc) $("heat-chip").innerHTML = hc;
@@ -1614,7 +1617,7 @@ __ENGINE__
   function diffLine(k, a, b) {
     const part = (lab, v, f, inv) => `<span class="${(inv ? -v : v) > 0 ? "up" : (inv ? -v : v) < 0 ? "dn" : ""}">${t(lab, { v: sgn(v, f) })}</span>`;
     const pct = (x, y) => Math.round((x / Math.max(1e-9, y) - 1) * 100);
-    if (k === "mob") { const A = G.mobMax(a), Bm = G.mobMax(b); return part("d_hp", Bm.hp - A.hp, nf) + part("d_atk", Bm.atk - A.atk, nf) + part("d_aspd", r2(Bm.aspd - A.aspd), x => x, true); }
+    if (k === "mob") { const A = G.mobMax(a), Bm = G.mobMax(b); return part("d_hp", Bm.hp - A.hp, nf) + part("d_atk", Bm.atk - A.atk, nf) + part("d_aspd", rt(Bm.aspd - A.aspd), x => x, true); }
     if (k === "boss") return part("d_lv", b.lv - a.lv, x => x) + part("d_pow", pct(power(k, b), power(k, a)), x => x + "%");
     return part("d_pow", pct(power(k, b), power(k, a)), x => x + "%") + part("d_affix", b.affixes.length - a.affixes.length, x => x);
   }
@@ -1852,11 +1855,11 @@ __ENGINE__
     const next = DATA.regions.find(r => r.unlock === rid), need = G.raidNeed(rid), got = G.stopsIn(rid), rcd = st.raidCd[rid] || 0;
     const left = `<div class="box-card"><div class="lsec-h">${t("eff_h")}</div>
       <div class="eff-grid">
-        <div class="eff-card"><b>${nf(m.magicPerMin)}</b><span>${t("eff_magic", { n: t("magic") })}</span></div>
-        <div class="eff-card"><b>${m.packsPerMin}</b><span>${t("eff_packs", { n: "" }).trim()}</span></div>
-        <div class="eff-card"><b style="color:${m.stopRate >= 90 ? "#8ef0a4" : "#ff9a86"}">${m.stopRate}%</b><span>${t("eff_clear", { s: m.avgClearS || "—" })}</span></div>
+        <div class="eff-card"><b>${nf(m.magicPerMin * TS)}</b><span>${t("eff_magic", { n: t("magic") })}</span></div>
+        <div class="eff-card"><b>${r2(m.packsPerMin * TS)}</b><span>${t("eff_packs", { n: "" }).trim()}</span></div>
+        <div class="eff-card"><b style="color:${m.stopRate >= 90 ? "#8ef0a4" : "#ff9a86"}">${m.stopRate}%</b><span>${t("eff_clear", { s: m.avgClearS ? rt(m.avgClearS) : "—" })}</span></div>
       </div>
-      <div class="small">${t("eff_cd", { cd: m.packCd })} · ${m.packIn > 0 ? t("cap_next", { s: secs(m.packIn) }) : t("cap_wait")}</div></div>
+      <div class="small">${t("eff_cd", { cd: rt(m.packCd) })} · ${m.packIn > 0 ? t("cap_next", { s: secs(m.packIn) }) : t("cap_wait")}</div></div>
       <div class="box-card"><div class="lsec-h">${t("heat_h", { n: hn })}<span class="dim">${cap === Infinity ? t("heat_nocap", { m: hm }) : t("heat_cap", { m: hm, c: cap })}</span></div>
       <div class="ladder">${Array.from({ length: top + 1 }, (_, i) => `<i class="${i === hn ? "cur" : i <= hm ? "got" : ""} ${i === B.raid_gate && !st.cleared.includes(rid) ? "gate" : ""}">${i}</i>`).join("")}</div>
       <div class="row-btns"><button data-heat="-1" ${hn <= 0 || st.raid ? "disabled" : ""}>${t("heat_down")}</button><button data-heat="1" ${hn >= hm || st.raid ? "disabled" : ""}>${t("heat_up")}</button><button class="${auto ? "gold" : ""}" data-autoheat="1">${t(auto ? "auto_on" : "auto_off")}</button></div>
@@ -2316,7 +2319,7 @@ __ENGINE__
       h += `<div class="rg ${cur ? "cur" : ""}"><div class="rh"><b>${regionName(R.id)}</b>${cur ? `<span class="chip">${t("region_cur")}</span>` : `<button class="sm gold" data-go="${R.id}" ${st.raid ? "disabled" : ""}>${t("region_go")}</button>`}</div>
         <div class="rs">${t("region_scale", { n: R.scale })} · ${t("region_bounty", { n: R.bounty })} · ${t("region_pack_p", { p: Math.round(info.packP * 100) })}</div>
         <div class="rs">${t("region_kinds")}：${info.kinds.map(k => t("kind." + k)).join("、")}</div>
-        <div class="rs">${info.traits.map(x => `<span class="chip">${t("trait." + x)}：${t("trait_desc." + x)}</span>`).join("")}${info.skills.map(x => `<span class="chip vsk">${t("vskill." + x)}：${t("vskill_desc." + x, { s: B.dash_s, cd: (DATA.vskills[x] || {}).cd, x: B.fireball_x })}</span>`).join("")}</div>
+        <div class="rs">${info.traits.map(x => `<span class="chip">${t("trait." + x)}：${t("trait_desc." + x)}</span>`).join("")}${info.skills.map(x => `<span class="chip vsk">${t("vskill." + x)}：${t("vskill_desc." + x, { s: rt(B.dash_s), cd: rt((DATA.vskills[x] || {}).cd || 0), x: B.fireball_x })}</span>`).join("")}</div>
         <div class="rs">${t("region_drops")}：${drops.join("、")}</div>
         <div class="rs">${t("region_affix")}：${aff.join("、")} · ${t("region_unique")}：${t("item." + R.unique)} · ${t("region_raid_boss")}：${R.raid_boss.map(b => t("boss." + b)).join("、")}</div></div>`;
     }
@@ -2349,7 +2352,7 @@ __ENGINE__
       const e = L.fl[fi];
       if (!e) return `<tr><td>B${f.depth}</td><td colspan="3" class="small">${t("rl_never")}</td></tr>`;
       const pc = x => Math.min(100, Math.round(x / L.hpMax * 100)) + "%";
-      return `<tr><td>B${f.depth}</td><td>${t("rl_time", { s: Math.round(e.t) })}</td><td>${t("rl_hp", { a: pc(e.hp0), b: pc(e.hp1) })}</td><td>${t("rl_sp", { a: Math.round(e.sp0 * 100) + "%", b: Math.round(e.sp1 * 100) + "%" })}</td></tr>`;
+      return `<tr><td>B${f.depth}</td><td>${t("rl_time", { s: Math.round(e.t / TS) })}</td><td>${t("rl_hp", { a: pc(e.hp0), b: pc(e.hp1) })}</td><td>${t("rl_sp", { a: Math.round(e.sp0 * 100) + "%", b: Math.round(e.sp1 * 100) + "%" })}</td></tr>`;
     });
     raidLog = null;
     return `<table class="rl"><tr><th>${t("rl_floor")}</th><th>${t("rl_t")}</th><th>${t("rl_h")}</th><th>${t("rl_s")}</th></tr>${rows.join("")}</table>`;
@@ -2374,7 +2377,7 @@ __ENGINE__
   function loop(now) {
     const dt = Math.min(0.25, (now - last) / 1000); last = now;
     if (!paused) {
-      acc += dt * speed;
+      acc += dt * speed * TS;
       let n = 0;
       while (acc >= 0.1 && n < 40) { G.step(0.1); acc -= 0.1; n++; }
       if (n >= 40) acc = 0;
@@ -2386,7 +2389,7 @@ __ENGINE__
     slowT += dt; saveT += dt;
     if (dirty && !ptrDown) { dirty = false; renderHUD(); renderPage(); saveUi(); }
     if (slowT > 0.35 && !ptrDown) { slowT = 0; renderHUD(); if (tab !== "bag") renderPage(); }
-    sampleRaid(!paused ? dt * speed : 0);
+    sampleRaid(!paused ? dt * speed * TS : 0);
     if (saveT > 5) { saveT = 0; save(); }
     requestAnimationFrame(loop);
   }

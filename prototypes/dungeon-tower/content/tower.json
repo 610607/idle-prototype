@@ -190,7 +190,8 @@
    2
   ],
   "glyph_p": 0.2,
-  "start_sockets": 1
+  "start_sockets": 1,
+  "time_scale": 0.5
  },
  "runes": [
   {
@@ -613,16 +614,6 @@
     ],
     [
      "item",
-     "torch",
-     3
-    ],
-    [
-     "item",
-     "chest",
-     3
-    ],
-    [
-     "item",
      "skeleton_t",
      2
     ],
@@ -633,23 +624,8 @@
     ],
     [
      "mob",
-     "bat",
-     3
-    ],
-    [
-     "mob",
-     "rat",
+     "zombie",
      2
-    ],
-    [
-     "skill",
-     "nightmare",
-     1
-    ],
-    [
-     "skill",
-     "gold_rain",
-     1
     ]
    ],
    "raid": [
@@ -697,6 +673,36 @@
    "pack_p": 0.15,
    "unlock": "village",
    "pool": [
+    [
+     "item",
+     "torch",
+     2
+    ],
+    [
+     "item",
+     "chest",
+     2
+    ],
+    [
+     "mob",
+     "bat",
+     2
+    ],
+    [
+     "mob",
+     "rat",
+     2
+    ],
+    [
+     "skill",
+     "nightmare",
+     1
+    ],
+    [
+     "skill",
+     "gold_rain",
+     1
+    ],
     [
      "item",
      "bat_t",
