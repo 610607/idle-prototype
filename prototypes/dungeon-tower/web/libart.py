@@ -61,6 +61,28 @@ mon("boss.salamander", "monster_lizardman2.png", 0, 0, "#d04a3a", 47, 50)
 mon("boss.lich", "monster_lich.png", 0, 0, "#4a4a5a", 47, 50)
 mon("boss.doppel", "monster_dknight1.png", 0, 0, "#8a3030", 47, 50)
 
+# 形态和觉醒：中间形态换色，最后一形是人形（侧视战斗帧的站立 3 帧，原图朝左，和小怪同向）
+def hue(key, base, deg):
+    S[key] = dict(S[base], hue=deg)
+
+def human(key, p, col):
+    st, n = p.split("/")
+    S[key] = dict(files=[(st, n, "idle1", i) for i in (1, 2, 3)], col=col, group=key, trim=True, sv=True, pp=True)
+
+FORMS = {"skeleton": ("shard", 200, "swordsman", "set5/6"), "zombie": ("tide", 150, "doctor", "set2/5"),
+         "bat": ("nightcry", 300, "vampire", "set4/4"), "rat": ("swarm", 40, "ratman", "set6/8"),
+         "slime": ("bog", 60, "slimegirl", "set5/8"), "wisp": ("swarm", 160, "lantern", "set7/3"),
+         "mimic": ("maw", 300, "chestmaid", "set3/8")}
+for m, (f1, h, f2, p) in FORMS.items():
+    hue(f"mob.{m}.{f1}", "mob." + m, h)
+    human(f"mob.{m}.{f2}", p, S["mob." + m]["col"])
+AWAKE = {"shade": "set4/5", "ratking": "set6/2", "succubus": "set3/6", "manticore": "set4/8",
+         "salamander": "set3/5", "lich": "set1/5", "doppel": "set5/1"}
+for b, p in AWAKE.items():
+    hue(f"boss.{b}.aw5", "boss." + b, 120)
+    hue(f"boss.{b}.aw10", "boss." + b, 240)
+    human(f"boss.{b}.aw20", p, S["boss." + b]["col"])
+
 # 道具：地城、墓穴的摆件（有动画的取动画）
 # 钉板：带木板底的那一组（只有钉子的那组缩小后是一团灰，看不出是机关）
 add("item.spikes", PUZ, grid(0, 48, 16, 16, 3), "#8a6038", pingpong=True)
@@ -155,6 +177,20 @@ add("ui.crate", DUN, [(512, 40, 16, 10)], "#b08040", trim=False)
 add("ui.crate2", DUN, [(448, 48, 16, 10)], "#b08040", trim=False)
 
 
+def _hue(im, deg):
+    """色相转 deg 度，明暗和透明不动；灰白像素染成 deg 那个色。"""
+    from PIL import Image
+    a = im.getchannel("A")
+    h, sat, v = im.convert("RGB").convert("HSV").split()
+    d = int(deg * 255 / 360)
+    grey = sat.point(lambda x: 255 if x < 48 else 0)  # 灰白的图转色相看不出，给这些像素染上颜色
+    h = Image.composite(Image.new("L", h.size, d), h.point(lambda x: (x + d) % 256), grey)
+    sat = Image.composite(sat.point(lambda x: max(x, 90)), sat, grey)
+    out = Image.merge("HSV", (h, sat, v)).convert("RGBA")
+    out.putalpha(a)
+    return out
+
+
 def _frames_real(Image):
     cache = {}
     def img(p):
@@ -179,6 +215,8 @@ def _frames_real(Image):
         else:
             src = img(d["src"])
             fr = [src.crop((x, y, x + w, y + h)) for (x, y, w, h) in d["rects"]]
+        if d.get("hue"):
+            fr = [_hue(f, d["hue"]) for f in fr]
         out[key] = fr
     # 同组共用裁切框（动作之间脚底对齐）
     boxes = {}

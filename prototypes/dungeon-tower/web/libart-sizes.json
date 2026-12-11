@@ -447,7 +447,49 @@
 41
 ]
 },
+"boss.doppel.aw10": {
+"n": 4,
+"wh": [
+26,
+41
+]
+},
+"boss.doppel.aw20": {
+"n": 4,
+"wh": [
+19,
+31
+]
+},
+"boss.doppel.aw5": {
+"n": 4,
+"wh": [
+26,
+41
+]
+},
 "boss.lich": {
+"n": 4,
+"wh": [
+35,
+48
+]
+},
+"boss.lich.aw10": {
+"n": 4,
+"wh": [
+35,
+48
+]
+},
+"boss.lich.aw20": {
+"n": 4,
+"wh": [
+19,
+30
+]
+},
+"boss.lich.aw5": {
 "n": 4,
 "wh": [
 35,
@@ -461,7 +503,49 @@
 43
 ]
 },
+"boss.manticore.aw10": {
+"n": 4,
+"wh": [
+35,
+43
+]
+},
+"boss.manticore.aw20": {
+"n": 4,
+"wh": [
+19,
+31
+]
+},
+"boss.manticore.aw5": {
+"n": 4,
+"wh": [
+35,
+43
+]
+},
 "boss.ratking": {
+"n": 4,
+"wh": [
+16,
+30
+]
+},
+"boss.ratking.aw10": {
+"n": 4,
+"wh": [
+16,
+30
+]
+},
+"boss.ratking.aw20": {
+"n": 4,
+"wh": [
+21,
+32
+]
+},
+"boss.ratking.aw5": {
 "n": 4,
 "wh": [
 16,
@@ -475,6 +559,27 @@
 45
 ]
 },
+"boss.salamander.aw10": {
+"n": 4,
+"wh": [
+30,
+45
+]
+},
+"boss.salamander.aw20": {
+"n": 4,
+"wh": [
+19,
+29
+]
+},
+"boss.salamander.aw5": {
+"n": 4,
+"wh": [
+30,
+45
+]
+},
 "boss.shade": {
 "n": 4,
 "wh": [
@@ -482,7 +587,49 @@
 37
 ]
 },
+"boss.shade.aw10": {
+"n": 4,
+"wh": [
+22,
+37
+]
+},
+"boss.shade.aw20": {
+"n": 4,
+"wh": [
+19,
+29
+]
+},
+"boss.shade.aw5": {
+"n": 4,
+"wh": [
+22,
+37
+]
+},
 "boss.succubus": {
+"n": 4,
+"wh": [
+24,
+32
+]
+},
+"boss.succubus.aw10": {
+"n": 4,
+"wh": [
+24,
+32
+]
+},
+"boss.succubus.aw20": {
+"n": 4,
+"wh": [
+19,
+32
+]
+},
+"boss.succubus.aw5": {
 "n": 4,
 "wh": [
 24,
@@ -1154,7 +1301,35 @@
 33
 ]
 },
+"mob.bat.nightcry": {
+"n": 4,
+"wh": [
+25,
+33
+]
+},
+"mob.bat.vampire": {
+"n": 4,
+"wh": [
+19,
+29
+]
+},
 "mob.mimic": {
+"n": 4,
+"wh": [
+21,
+20
+]
+},
+"mob.mimic.chestmaid": {
+"n": 4,
+"wh": [
+19,
+31
+]
+},
+"mob.mimic.maw": {
 "n": 4,
 "wh": [
 21,
@@ -1168,11 +1343,39 @@
 12
 ]
 },
+"mob.rat.ratman": {
+"n": 4,
+"wh": [
+19,
+30
+]
+},
+"mob.rat.swarm": {
+"n": 4,
+"wh": [
+23,
+12
+]
+},
 "mob.skeleton": {
 "n": 4,
 "wh": [
 15,
 33
+]
+},
+"mob.skeleton.shard": {
+"n": 4,
+"wh": [
+15,
+33
+]
+},
+"mob.skeleton.swordsman": {
+"n": 4,
+"wh": [
+19,
+29
 ]
 },
 "mob.slime": {
@@ -1182,6 +1385,20 @@
 19
 ]
 },
+"mob.slime.bog": {
+"n": 4,
+"wh": [
+15,
+19
+]
+},
+"mob.slime.slimegirl": {
+"n": 4,
+"wh": [
+19,
+27
+]
+},
 "mob.wisp": {
 "n": 4,
 "wh": [
@@ -1189,7 +1406,35 @@
 31
 ]
 },
+"mob.wisp.lantern": {
+"n": 4,
+"wh": [
+19,
+29
+]
+},
+"mob.wisp.swarm": {
+"n": 4,
+"wh": [
+14,
+31
+]
+},
 "mob.zombie": {
+"n": 4,
+"wh": [
+16,
+33
+]
+},
+"mob.zombie.doctor": {
+"n": 4,
+"wh": [
+19,
+31
+]
+},
+"mob.zombie.tide": {
 "n": 4,
 "wh": [
 16,

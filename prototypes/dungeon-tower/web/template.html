@@ -680,6 +680,9 @@ __ENGINE__
   }
   const icon = (key, cls) => { const px = cls === "xs" ? 16 : cls === "sm" ? 20 : 32; return `<div class="art-icon ${cls || ""}" data-k="${key}" data-px="${px}" style="${artStyle(key, px)}"></div>`; };
   const libN = key => (LIBM[key] ? LIBM[key].length : 0);
+  // 形态和觉醒换造型：有图用新图，没有退回本相
+  const mobKey = m => { const o = G.ownMob(m) || m, f = G.formOf(o), k = f && `mob.${o.id}.${f.id}`; return k && LIBM[k] ? k : "mob." + o.id; };
+  const bossKey = b => { const a = G.awOf(b), k = a && `boss.${b.id}.aw${a.lv}`; return k && LIBM[k] ? k : "boss." + b.id; };
   // 画一帧：x 是脚底中点，y 是脚底；sc 是放大倍数；flip 左右翻
   function drawLib(c, key, fr, x, y, sc, flip, alpha) {
     const f = LIBM[key]; if (!f || !LIBI.complete) return;
@@ -805,7 +808,7 @@ __ENGINE__
   function skillText(id) { const d = G.SKILLS[id]; return fxText(d.fx, 1, null) + " · " + t("t_s", { s: rt(d.cd) }); }
   const kindOf = { item: "items", mob: "mobs", boss: "bosses" };
   const findAny = (kind, uid) => kind === "item" ? G.findItem(uid) : kind === "mob" ? G.findMob(uid) : G.findBoss(uid);
-  const artOf = (kind, o) => kind + "." + o.id;
+  const artOf = (kind, o) => kind === "mob" ? mobKey(o) : kind === "boss" ? bossKey(o) : kind + "." + o.id;
   const nameOf = (kind, o) => t((kind === "item" ? "item." : kind === "mob" ? "mob." : "boss.") + o.id);
   const elemOf = (kind, o) => kind === "item" ? G.ITEMS[o.id].tag : kind === "mob" ? G.MOBS[o.id].elem : G.BOSSES[o.id].elem;
   const rarOf = (kind, o) => kind === "item" ? o.rar : kind === "mob" ? (o.rar ?? Math.min(3, (o.star || 1) - 1)) : 3;
@@ -1011,7 +1014,7 @@ __ENGINE__
       const rk = riseAt[uid] ? Math.max(0, 1 - (now - riseAt[uid]) / 420) : 0;
       const lp = lunges["m" + uid], lk = lp ? Math.max(0, 1 - (now - lp) / 190) : 0;
       const hk = hurtK("m" + uid, now);
-      const key = "mob." + m.id, h = libH(key, SC);
+      const key = mobKey(m), h = libH(key, SC);
       mpos[uid] = [sx, sy - h / 2];
       const fr = dead || RM ? 0 : Math.floor(now / (lk > 0 ? 90 : 210) + si * 1.3);
       if (!dead) { ctx.strokeStyle = "#6aa8ffb0"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(sx, sy - 1, 15, 5, 0, 0, Math.PI * 2); ctx.stroke(); }
@@ -1040,7 +1043,7 @@ __ENGINE__
       else {
         const dead = b.revive > 0, lp = lunges["b" + b.uid], lk = lp ? Math.max(0, 1 - (now - lp) / 220) : 0, hk = hurtK("b" + b.uid, now);
         const rk = riseAt[b.uid] ? Math.max(0, 1 - (now - riseAt[b.uid]) / 420) : 0;
-        const key = "boss." + b.id, bsc = BSC, h = libH(key, bsc);
+        const key = bossKey(b), bsc = BSC, h = libH(key, bsc);
         mpos[b.uid] = [sx, sy - h / 2];
         if (b.exposed && !dead) { ctx.fillStyle = "#d9554833"; ctx.fillRect(sx - 26, sy - h - 4, 52, h + 6); }
         const fr = dead || RM ? 0 : Math.floor(now / (lk > 0 ? 90 : 240));
