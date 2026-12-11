@@ -1393,7 +1393,7 @@
       huntInfo, setHunt, liveMobs, liveBoss, floorClear, mergeable, scrapValue, scrapMagic, cubeMergeable, cubeMerge,
       mobMergeable, mergeMob, bossFood, feedBoss, feedValue, lockItem, mergeAll, scrapAll, mobSkill, boss2,
       runeLv, runeCost, runeReqOk, canBuyRune, buyRune, packCap, packDropChance, packCdOf, packIn, offlineRate, offlineCapS, metrics, setAutoOpen, setAutoScrap,
-      rerollCost, socketGlyph, unsocketGlyph, mergeGlyph, glyphMergeable, findGlyph, wordOf, scrapMobValue, scrapMobMagic, power, markSeen, markAllSeen, autoScrapMax, autoScrapCap, socketsOf, sockKind, SOCK, usedSockets, pairOn, tierMax, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveMul,
+      rerollCost, socketGlyph, unsocketGlyph, carve: () => ({ ok: false }), carveCost: () => 0, mergeGlyph, glyphMergeable, findGlyph, wordOf, scrapMobValue, scrapMobMagic, power, markSeen, markAllSeen, autoScrapMax, autoScrapCap, socketsOf, sockKind, SOCK, usedSockets, pairOn, tierMax, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveMul,
       step, drainFx, magicPerSec, setRegion, startRaid, raidReady, openPack, install, uninstall,
       raidNeed, stopsIn, deployAll, deployCount, pw, setHeat, setAutoHeat, heatOf, heatMaxOf, heatCapOf, autoFill, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill,
       exportSave, loadSave, startNew
