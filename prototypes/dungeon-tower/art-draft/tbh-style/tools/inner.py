@@ -38,8 +38,10 @@ def stat(name,m,show=True):
     if show: print('\n'.join(m)); print()
     return inn,col
 if __name__=='__main__':
-    n4=Image.open('work/n4.png'); n7=Image.open('work/n7.png')
-    stat('TBH 弓手',classify(n4.crop((102,28,123,46)),sat.BG4))
-    stat('TBH 法师',classify(n4.crop((135,29,153,46)),sat.BG4,14))
-    KB=[sat.h(c) for c in '252422 262523 282523 272320 292522 2c2524 362c2a 41322d 44352c 2f231b 201c19 1c1c1a 1d1c1a 1e1a19 1f1b1a 211b19'.split()]
-    for n in sys.argv[1:]: stat(n,classify(Image.open(n)))
+    # 用法：python3 tools/inner.py 图.png …（透明底的自家小人）
+    # TBH 样本截图不进仓库；本地有 work/n4.png 时顺带量 TBH 弓手、法师做对照
+    if os.path.exists('work/n4.png'):
+        n4=Image.open('work/n4.png')
+        stat('TBH 弓手',classify(n4.crop((102,28,123,46)),sat.BG4),False)
+        stat('TBH 法师',classify(n4.crop((135,29,153,46)),sat.BG4,14),False)
+    for n in sys.argv[1:]: stat(n,classify(Image.open(n)),False)
