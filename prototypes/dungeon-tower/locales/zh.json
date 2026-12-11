@@ -414,7 +414,7 @@
     "wk_scrap_upto": "{r}及以下 ×{n}　+{d}尘",
     "wk_none": "点一件看详情",
     "wk_pair": "配合",
-    "wk_merge": "合成 {n}/3 → {r}",
+    "wk_merge": "同名合成 {n}/3 → {r}",
     "wk_nofood": "没有同名",
     "short_dust": "差 {n}尘",
     "why_placed": "已上阵",
@@ -431,7 +431,7 @@
     "lst_broken": "失守：小怪全倒，冒险者直接过去",
     "lst_revive": "小怪复活中",
     "short_magic": "差 {n}",
-    "wk_cube": "升阶 ▾",
+    "wk_cube": "五件升阶 ▾",
     "wk_cube_tip": "任选 {n} 件同阶散件合成一件高一阶的（锁定、上阵、独特的不用）",
     "wk_cube_go": "{a} → {b}　{n}/{m}"
   },
