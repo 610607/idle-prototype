@@ -46,44 +46,43 @@ for kind, p in ADV.items():
 def mon(key, f, bx, by, col, cw=60, ch=64):
     add(key, MON + f, grid(bx * cw * 3, by * ch * 4 + ch, cw, ch, 3), col, pingpong=True)
 
-mon("mob.skeleton", "monster4.png", 3, 0, "#d8d4c8")
-mon("mob.bat", "monster1.png", 3, 1, "#5a5f78")
-mon("mob.zombie", "monster4.png", 2, 0, "#c8b080")
-mon("mob.rat", "monster1.png", 1, 0, "#7a7a86")
-mon("mob.slime", "monster1.png", 0, 0, "#3fbf5a")
-mon("mob.wisp", "monster3.png", 0, 1, "#68a8f0")
-mon("mob.mimic", "monster3.png", 2, 1, "#9a6a3a")
-mon("mob.ghoul", "monster3.png", 3, 0, "#6a8a4a")
-mon("boss.shade", "monster4.png", 1, 0, "#6a7078")
-mon("boss.ratking", "monster4.png", 0, 1, "#b07a3a")
-mon("boss.succubus", "monster4.png", 2, 1, "#9a6ad8")
-mon("boss.manticore", "monster4.png", 3, 1, "#d04040")
-mon("boss.salamander", "monster_lizardman2.png", 0, 0, "#d04a3a", 47, 50)
-mon("boss.lich", "monster_lich.png", 0, 0, "#4a4a5a", 47, 50)
-mon("boss.doppel", "monster_dknight1.png", 0, 0, "#8a3030", 47, 50)
+# 部下、层主都是人形：借侧视战斗小人的站立 3 帧（原图朝左）
+def human(key, p, col, **kw):
+    st, n = p.split("/")
+    S[key] = dict(files=[(st, n, "idle1", i) for i in (1, 2, 3)], col=col, group=key, trim=True, sv=True, pp=True, **kw)
 
-# 形态和觉醒：中间形态换色，最后一形是人形（侧视战斗帧的站立 3 帧，原图朝左，和小怪同向）
 def hue(key, base, deg):
     S[key] = dict(S[base], hue=deg)
 
-def human(key, p, col):
-    st, n = p.split("/")
-    S[key] = dict(files=[(st, n, "idle1", i) for i in (1, 2, 3)], col=col, group=key, trim=True, sv=True, pp=True)
+# 转职：初始去一半饱和，一转原色，二转加金色描边
+MOBS = {"skeleton": ("set5/6", "#d8d4c8", "shard", "swordsman"), "bat": ("set4/4", "#5a5f78", "nightcry", "vampire"),
+        "zombie": ("set6/7", "#c8b080", "tide", "doctor"), "rat": ("set6/8", "#7a7a86", "swarm", "ratman"),
+        "slime": ("set3/4", "#3fbf5a", "bog", "slimegirl"), "wisp": ("set7/5", "#68a8f0", "swarm", "lantern"),
+        "mimic": ("set4/2", "#9a6a3a", "maw", "chestmaid"), "ghoul": ("set2/3", "#6a8a4a", "digger", "mortician")}
+for m, (p, col, f1, f2) in MOBS.items():
+    human(f"mob.{m}", p, col, sat=0.5)
+    S[f"mob.{m}"]["group"] = f"mob.{m}.*"
+    human(f"mob.{m}.{f1}", p, col)
+    S[f"mob.{m}.{f1}"]["group"] = f"mob.{m}.*"
+    human(f"mob.{m}.{f2}", p, col, outline="#ffd56a")
+    S[f"mob.{m}.{f2}"]["group"] = f"mob.{m}.*"
 
-FORMS = {"skeleton": ("shard", 200, "swordsman", "set5/6"), "zombie": ("tide", 150, "doctor", "set2/5"),
-         "bat": ("nightcry", 300, "vampire", "set4/4"), "rat": ("swarm", 40, "ratman", "set6/8"),
-         "slime": ("bog", 60, "slimegirl", "set5/8"), "wisp": ("swarm", 160, "lantern", "set7/3"),
-         "mimic": ("maw", 300, "chestmaid", "set3/8"),
-         "ghoul": ("digger", 200, "mortician", "set2/2")}
-for m, (f1, h, f2, p) in FORMS.items():
-    hue(f"mob.{m}.{f1}", "mob." + m, h)
-    human(f"mob.{m}.{f2}", p, S["mob." + m]["col"])
-AWAKE = {"shade": "set4/5", "ratking": "set6/2", "succubus": "set3/6", "manticore": "set4/8",
-         "salamander": "set3/5", "lich": "set1/5", "doppel": "set5/1"}
-for b, p in AWAKE.items():
-    hue(f"boss.{b}.aw5", "boss." + b, 120)
-    hue(f"boss.{b}.aw10", "boss." + b, 240)
-    human(f"boss.{b}.aw20", p, S["boss." + b]["col"])
+# 觉醒：原样、紫色描边、金色描边
+BOSSES = {"ratking": ("set6/2", "#b07a3a"), "shade": ("set4/5", "#6a7078"), "lich": ("set1/5", "#4a4a5a"),
+          "salamander": ("set3/5", "#d04a3a"), "manticore": ("set4/3", "#d04040"), "doppel": ("set5/1", "#8a3030"),
+          "succubus": ("set3/6", "#9a6ad8")}
+for bid, (p, col) in BOSSES.items():
+    for key, kw in ((f"boss.{bid}", {}), (f"boss.{bid}.aw5", {}), (f"boss.{bid}.aw10", {"outline": "#b48cff"}), (f"boss.{bid}.aw20", {"outline": "#ffd56a"})):
+        human(key, p, col, **kw)
+        S[key]["group"] = f"boss.{bid}.*"
+
+# 道具到传说档化身成人
+LEG = {"spikes": "set6/1", "torch": "set2/2", "chest": "set3/8", "skeleton_t": "set5/3", "bat_t": "set7/4", "altar": "set1/7",
+       "barrel": "set5/5", "brazier": "set1/4", "wisp_t": "set7/3", "ember": "set6/4", "shroom": "set3/1", "web": "set3/7",
+       "slime_t": "set2/5", "coffin": "set7/7", "wraith": "set3/3", "gallows": "set4/8", "weeping": "set2/4", "scales": "set2/8",
+       "maiden": "set5/2", "reliquary": "set6/5", "bell": "set4/1", "banner": "set4/7"}
+for it, p in LEG.items():
+    human(f"item.{it}.leg", p, "#f0c040")
 
 # 道具：地城、墓穴的摆件（有动画的取动画）
 # 钉板：带木板底的那一组（只有钉子的那组缩小后是一团灰，看不出是机关）
@@ -195,6 +194,34 @@ def _hue(im, deg):
     return out
 
 
+def _sat(im, k):
+    """饱和度乘 k，明暗和透明不动。"""
+    from PIL import Image
+    a = im.getchannel("A")
+    h, sat, v = im.convert("RGB").convert("HSV").split()
+    out = Image.merge("HSV", (h, sat.point(lambda x: int(x * k)), v)).convert("RGBA")
+    out.putalpha(a)
+    return out
+
+
+def _outline(im, col):
+    """在不透明像素外描一圈 1 像素的边（画布先各边扩 1 格）。"""
+    from PIL import Image
+    w, h = im.size
+    big = Image.new("RGBA", (w + 2, h + 2), (0, 0, 0, 0))
+    big.paste(im, (1, 1))
+    a = big.getchannel("A").point(lambda x: 255 if x > 0 else 0)
+    ring = Image.new("L", big.size, 0)
+    for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+        ring.paste(255, (0, 0), a.transform(big.size, Image.AFFINE, (1, 0, dx, 0, 1, dy)))
+    c = col.lstrip("#")
+    lay = Image.new("RGBA", big.size, tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)) + (255,))
+    out = Image.new("RGBA", big.size, (0, 0, 0, 0))
+    out.paste(lay, (0, 0), ring)
+    out.alpha_composite(big)
+    return out
+
+
 def _frames_real(Image):
     cache = {}
     def img(p):
@@ -221,6 +248,10 @@ def _frames_real(Image):
             fr = [src.crop((x, y, x + w, y + h)) for (x, y, w, h) in d["rects"]]
         if d.get("hue"):
             fr = [_hue(f, d["hue"]) for f in fr]
+        if d.get("sat"):
+            fr = [_sat(f, d["sat"]) for f in fr]
+        if d.get("outline"):
+            fr = [_outline(f, d["outline"]) for f in fr]
         out[key] = fr
     # 同组共用裁切框（动作之间脚底对齐）
     boxes = {}

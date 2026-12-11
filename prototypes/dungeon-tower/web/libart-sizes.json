@@ -443,197 +443,197 @@
 "boss.doppel": {
 "n": 4,
 "wh": [
-26,
-41
+21,
+33
 ]
 },
 "boss.doppel.aw10": {
 "n": 4,
 "wh": [
-26,
-41
+21,
+33
 ]
 },
 "boss.doppel.aw20": {
 "n": 4,
 "wh": [
-19,
-31
+21,
+33
 ]
 },
 "boss.doppel.aw5": {
 "n": 4,
 "wh": [
-26,
-41
+21,
+33
 ]
 },
 "boss.lich": {
-"n": 4,
-"wh": [
-35,
-48
-]
-},
-"boss.lich.aw10": {
-"n": 4,
-"wh": [
-35,
-48
-]
-},
-"boss.lich.aw20": {
-"n": 4,
-"wh": [
-19,
-30
-]
-},
-"boss.lich.aw5": {
-"n": 4,
-"wh": [
-35,
-48
-]
-},
-"boss.manticore": {
-"n": 4,
-"wh": [
-35,
-43
-]
-},
-"boss.manticore.aw10": {
-"n": 4,
-"wh": [
-35,
-43
-]
-},
-"boss.manticore.aw20": {
-"n": 4,
-"wh": [
-19,
-31
-]
-},
-"boss.manticore.aw5": {
-"n": 4,
-"wh": [
-35,
-43
-]
-},
-"boss.ratking": {
-"n": 4,
-"wh": [
-16,
-30
-]
-},
-"boss.ratking.aw10": {
-"n": 4,
-"wh": [
-16,
-30
-]
-},
-"boss.ratking.aw20": {
 "n": 4,
 "wh": [
 21,
 32
 ]
 },
+"boss.lich.aw10": {
+"n": 4,
+"wh": [
+21,
+32
+]
+},
+"boss.lich.aw20": {
+"n": 4,
+"wh": [
+21,
+32
+]
+},
+"boss.lich.aw5": {
+"n": 4,
+"wh": [
+21,
+32
+]
+},
+"boss.manticore": {
+"n": 4,
+"wh": [
+21,
+31
+]
+},
+"boss.manticore.aw10": {
+"n": 4,
+"wh": [
+21,
+31
+]
+},
+"boss.manticore.aw20": {
+"n": 4,
+"wh": [
+21,
+31
+]
+},
+"boss.manticore.aw5": {
+"n": 4,
+"wh": [
+21,
+31
+]
+},
+"boss.ratking": {
+"n": 4,
+"wh": [
+23,
+34
+]
+},
+"boss.ratking.aw10": {
+"n": 4,
+"wh": [
+23,
+34
+]
+},
+"boss.ratking.aw20": {
+"n": 4,
+"wh": [
+23,
+34
+]
+},
 "boss.ratking.aw5": {
 "n": 4,
 "wh": [
-16,
-30
+23,
+34
 ]
 },
 "boss.salamander": {
 "n": 4,
 "wh": [
-30,
-45
+21,
+31
 ]
 },
 "boss.salamander.aw10": {
 "n": 4,
 "wh": [
-30,
-45
+21,
+31
 ]
 },
 "boss.salamander.aw20": {
 "n": 4,
 "wh": [
-19,
-29
+21,
+31
 ]
 },
 "boss.salamander.aw5": {
 "n": 4,
 "wh": [
-30,
-45
+21,
+31
 ]
 },
 "boss.shade": {
 "n": 4,
 "wh": [
-22,
-37
+21,
+31
 ]
 },
 "boss.shade.aw10": {
 "n": 4,
 "wh": [
-22,
-37
+21,
+31
 ]
 },
 "boss.shade.aw20": {
 "n": 4,
 "wh": [
-19,
-29
+21,
+31
 ]
 },
 "boss.shade.aw5": {
 "n": 4,
 "wh": [
-22,
-37
+21,
+31
 ]
 },
 "boss.succubus": {
 "n": 4,
 "wh": [
-24,
-32
+21,
+34
 ]
 },
 "boss.succubus.aw10": {
 "n": 4,
 "wh": [
-24,
-32
+21,
+34
 ]
 },
 "boss.succubus.aw20": {
 "n": 4,
 "wh": [
-19,
-32
+21,
+34
 ]
 },
 "boss.succubus.aw5": {
 "n": 4,
 "wh": [
-24,
-32
+21,
+34
 ]
 },
 "chest.0": {
@@ -1161,11 +1161,25 @@
 13
 ]
 },
+"item.altar.leg": {
+"n": 4,
+"wh": [
+19,
+29
+]
+},
 "item.banner": {
 "n": 1,
 "wh": [
 26,
 26
+]
+},
+"item.banner.leg": {
+"n": 4,
+"wh": [
+19,
+32
 ]
 },
 "item.barrel": {
@@ -1175,11 +1189,25 @@
 20
 ]
 },
+"item.barrel.leg": {
+"n": 4,
+"wh": [
+20,
+29
+]
+},
 "item.bat_t": {
 "n": 1,
 "wh": [
 15,
 27
+]
+},
+"item.bat_t.leg": {
+"n": 4,
+"wh": [
+19,
+29
 ]
 },
 "item.bell": {
@@ -1189,11 +1217,25 @@
 20
 ]
 },
+"item.bell.leg": {
+"n": 4,
+"wh": [
+19,
+29
+]
+},
 "item.brazier": {
 "n": 4,
 "wh": [
 11,
 18
+]
+},
+"item.brazier.leg": {
+"n": 4,
+"wh": [
+19,
+29
 ]
 },
 "item.chest": {
@@ -1203,8 +1245,22 @@
 18
 ]
 },
+"item.chest.leg": {
+"n": 4,
+"wh": [
+19,
+31
+]
+},
 "item.coffin": {
 "n": 1,
+"wh": [
+19,
+31
+]
+},
+"item.coffin.leg": {
+"n": 4,
 "wh": [
 19,
 31
@@ -1217,11 +1273,25 @@
 26
 ]
 },
+"item.ember.leg": {
+"n": 4,
+"wh": [
+19,
+30
+]
+},
 "item.gallows": {
 "n": 4,
 "wh": [
 16,
 21
+]
+},
+"item.gallows.leg": {
+"n": 4,
+"wh": [
+19,
+31
 ]
 },
 "item.maiden": {
@@ -1231,11 +1301,25 @@
 19
 ]
 },
+"item.maiden.leg": {
+"n": 4,
+"wh": [
+19,
+29
+]
+},
 "item.reliquary": {
 "n": 1,
 "wh": [
 12,
 21
+]
+},
+"item.reliquary.leg": {
+"n": 4,
+"wh": [
+19,
+29
 ]
 },
 "item.scales": {
@@ -1245,11 +1329,25 @@
 29
 ]
 },
+"item.scales.leg": {
+"n": 4,
+"wh": [
+19,
+31
+]
+},
 "item.shroom": {
 "n": 1,
 "wh": [
 22,
 26
+]
+},
+"item.shroom.leg": {
+"n": 4,
+"wh": [
+19,
+30
 ]
 },
 "item.skeleton_t": {
@@ -1259,11 +1357,25 @@
 23
 ]
 },
+"item.skeleton_t.leg": {
+"n": 4,
+"wh": [
+19,
+30
+]
+},
 "item.slime_t": {
 "n": 1,
 "wh": [
 16,
 19
+]
+},
+"item.slime_t.leg": {
+"n": 4,
+"wh": [
+19,
+31
 ]
 },
 "item.spikes": {
@@ -1273,11 +1385,25 @@
 16
 ]
 },
+"item.spikes.leg": {
+"n": 4,
+"wh": [
+19,
+32
+]
+},
 "item.torch": {
 "n": 4,
 "wh": [
 12,
 27
+]
+},
+"item.torch.leg": {
+"n": 4,
+"wh": [
+19,
+30
 ]
 },
 "item.web": {
@@ -1287,6 +1413,13 @@
 24
 ]
 },
+"item.web.leg": {
+"n": 4,
+"wh": [
+19,
+29
+]
+},
 "item.weeping": {
 "n": 1,
 "wh": [
@@ -1294,10 +1427,24 @@
 22
 ]
 },
+"item.weeping.leg": {
+"n": 4,
+"wh": [
+19,
+30
+]
+},
 "item.wisp_t": {
 "n": 4,
 "wh": [
 13,
+29
+]
+},
+"item.wisp_t.leg": {
+"n": 4,
+"wh": [
+19,
 29
 ]
 },
@@ -1308,172 +1455,179 @@
 29
 ]
 },
+"item.wraith.leg": {
+"n": 4,
+"wh": [
+19,
+29
+]
+},
 "mob.bat": {
 "n": 4,
 "wh": [
-25,
-33
+21,
+31
 ]
 },
 "mob.bat.nightcry": {
 "n": 4,
 "wh": [
-25,
-33
+21,
+31
 ]
 },
 "mob.bat.vampire": {
 "n": 4,
 "wh": [
-19,
-29
+21,
+31
 ]
 },
 "mob.ghoul": {
 "n": 4,
 "wh": [
-23,
-28
+21,
+31
 ]
 },
 "mob.ghoul.digger": {
 "n": 4,
 "wh": [
-23,
-28
+21,
+31
 ]
 },
 "mob.ghoul.mortician": {
 "n": 4,
 "wh": [
-19,
-30
+21,
+31
 ]
 },
 "mob.mimic": {
 "n": 4,
 "wh": [
-21,
-20
+22,
+32
 ]
 },
 "mob.mimic.chestmaid": {
 "n": 4,
 "wh": [
-19,
-31
+22,
+32
 ]
 },
 "mob.mimic.maw": {
 "n": 4,
 "wh": [
-21,
-20
+22,
+32
 ]
 },
 "mob.rat": {
 "n": 4,
 "wh": [
-23,
-12
+21,
+32
 ]
 },
 "mob.rat.ratman": {
 "n": 4,
 "wh": [
-19,
-30
+21,
+32
 ]
 },
 "mob.rat.swarm": {
 "n": 4,
 "wh": [
-23,
-12
+21,
+32
 ]
 },
 "mob.skeleton": {
 "n": 4,
 "wh": [
-15,
-33
+21,
+31
 ]
 },
 "mob.skeleton.shard": {
 "n": 4,
 "wh": [
-15,
-33
+21,
+31
 ]
 },
 "mob.skeleton.swordsman": {
 "n": 4,
 "wh": [
-19,
-29
+21,
+31
 ]
 },
 "mob.slime": {
 "n": 4,
 "wh": [
-15,
-19
+21,
+31
 ]
 },
 "mob.slime.bog": {
 "n": 4,
 "wh": [
-15,
-19
+21,
+31
 ]
 },
 "mob.slime.slimegirl": {
 "n": 4,
 "wh": [
-19,
-27
+21,
+31
 ]
 },
 "mob.wisp": {
 "n": 4,
 "wh": [
-14,
-31
+21,
+32
 ]
 },
 "mob.wisp.lantern": {
 "n": 4,
 "wh": [
-19,
-29
+21,
+32
 ]
 },
 "mob.wisp.swarm": {
 "n": 4,
 "wh": [
-14,
-31
+21,
+32
 ]
 },
 "mob.zombie": {
 "n": 4,
 "wh": [
-16,
-33
+21,
+31
 ]
 },
 "mob.zombie.doctor": {
 "n": 4,
 "wh": [
-19,
+21,
 31
 ]
 },
 "mob.zombie.tide": {
 "n": 4,
 "wh": [
-16,
-33
+21,
+31
 ]
 },
 "ui.band": {

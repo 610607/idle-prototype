@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>深渊城主 · 挂机刷</title>
+<title>魔王的地下城</title>
 <style>
 :root {
   --bg:#110e14; --deep:#0b090e; --strip:#16121a; --panel:#18141d; --panel2:#221c29; --panel3:#2c2435; --line:#3e3347;
@@ -813,8 +813,9 @@ __ENGINE__
   function skillText(id) { const d = G.SKILLS[id]; return fxText(d.fx, 1, null) + " · " + t("t_s", { s: rt(d.cd) }); }
   const kindOf = { item: "items", mob: "mobs", boss: "bosses" };
   const findAny = (kind, uid) => kind === "item" ? G.findItem(uid) : kind === "mob" ? G.findMob(uid) : G.findBoss(uid);
-  const artOf = (kind, o) => kind === "mob" ? mobKey(o) : kind === "boss" ? bossKey(o) : kind + "." + o.id;
-  const nameOf = (kind, o) => t((kind === "item" ? "item." : kind === "mob" ? "mob." : "boss.") + o.id);
+  const itemKey = it => it.rar >= 3 && LIBM["item." + it.id + ".leg"] ? "item." + it.id + ".leg" : "item." + it.id;
+  const artOf = (kind, o) => kind === "mob" ? mobKey(o) : kind === "boss" ? bossKey(o) : kind === "item" ? itemKey(o) : kind + "." + o.id;
+  const nameOf = (kind, o) => kind === "item" && o.rar >= 3 && LOC.item_leg && LOC.item_leg[o.id] ? LOC.item_leg[o.id] : t((kind === "item" ? "item." : kind === "mob" ? "mob." : "boss.") + o.id);
   const elemOf = (kind, o) => kind === "item" ? G.ITEMS[o.id].tag : kind === "mob" ? G.MOBS[o.id].elem : G.BOSSES[o.id].elem;
   const rarOf = (kind, o) => kind === "item" ? o.rar : kind === "mob" ? (o.rar ?? Math.min(3, (o.star || 1) - 1)) : 3;
 
@@ -982,7 +983,7 @@ __ENGINE__
       ipos[fi + ":" + si] = [sx, sy - 16];
       hitList.push({ kind: "item", fi, si, x: sx - 22, y: sy - 46, w: 44, h: 52 });
       if (it) {
-        const key = "item." + it.id, lp = lunges["i" + uid], lk = lp ? Math.max(0, 1 - (now - lp) / 300) : 0;
+        const key = itemKey(it), lp = lunges["i" + uid], lk = lp ? Math.max(0, 1 - (now - lp) / 300) : 0;
         const n = libN(key);
         const fr = ANIM_ITEM[it.id] === "trig" ? (lk > 0 ? Math.floor((1 - lk) * n) : 0) : Math.floor(now / 140 + si * 1.7);
         shadow(sx, sy, 14);
