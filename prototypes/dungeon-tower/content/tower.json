@@ -196,7 +196,8 @@
   "party_heat_step": 3,
   "mob_regen": 0.03,
   "boss_regen": 0.02,
-  "boss_tal_per_lv": 1
+  "boss_tal_per_lv": 1,
+  "chain_cap": 3
  },
  "runes": [
   {
@@ -472,6 +473,50 @@
    "color": "#8c6943"
   }
  },
+ "tags": [
+  {
+   "id": "hurt"
+  },
+  {
+   "id": "hurt_prev",
+   "key": "hurtPrev"
+  },
+  {
+   "id": "laden"
+  },
+  {
+   "id": "oil"
+  },
+  {
+   "id": "dark"
+  },
+  {
+   "id": "burn",
+   "hold": "stack"
+  },
+  {
+   "id": "poison",
+   "hold": "stack",
+   "max": 10
+  },
+  {
+   "id": "fear_half",
+   "hold": "band",
+   "of": "sp",
+   "below": 0.5
+  },
+  {
+   "id": "maimed",
+   "hold": "band",
+   "of": "hp",
+   "below": 0.5
+  },
+  {
+   "id": "raid",
+   "hold": "role",
+   "key": "isRaid"
+  }
+ ],
  "reactions": [
   {
    "id": "fumble",
@@ -1694,11 +1739,20 @@
     "id": "shriek",
     "every": 4
    },
-   "rise": {
-    "hit": "dark",
-    "n": 1
-   },
-   "revive": 0.8
+   "revive": 0.8,
+   "say": [
+    {
+     "at": "rise",
+     "self": true,
+     "who": "fight",
+     "do": [
+      {
+       "hit": "dark",
+       "n": 1
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "zombie",
@@ -1711,10 +1765,20 @@
     "id": "bite",
     "poison": 2
    },
-   "rise": {
-    "poison": 2
-   },
-   "revive": 1.0
+   "revive": 1.0,
+   "say": [
+    {
+     "at": "rise",
+     "self": true,
+     "who": "fight",
+     "do": [
+      {
+       "tag": "poison",
+       "n": 2
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "rat",
@@ -1727,10 +1791,20 @@
     "id": "plague",
     "poison": 1
    },
-   "rise": {
-    "poison": 1
-   },
-   "revive": 0.6
+   "revive": 0.6,
+   "say": [
+    {
+     "at": "rise",
+     "self": true,
+     "who": "fight",
+     "do": [
+      {
+       "tag": "poison",
+       "n": 1
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "slime",
@@ -1743,10 +1817,20 @@
     "id": "goo",
     "every": 3
    },
-   "rise": {
-    "oil": 1
-   },
-   "revive": 1.0
+   "revive": 1.0,
+   "say": [
+    {
+     "at": "rise",
+     "self": true,
+     "who": "fight",
+     "do": [
+      {
+       "hit": "oil",
+       "n": 1
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "wisp",
@@ -1758,10 +1842,20 @@
    "skill": {
     "id": "flare"
    },
-   "rise": {
-    "burn": 1
-   },
-   "revive": 0.8
+   "revive": 0.8,
+   "say": [
+    {
+     "at": "rise",
+     "self": true,
+     "who": "fight",
+     "do": [
+      {
+       "tag": "burn",
+       "n": 1
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "mimic",
@@ -1800,6 +1894,12 @@
     "mob_atk",
     "rise_x",
     "mob_regen"
+   ],
+   "rx_bonus": [
+    {
+     "fear": true,
+     "mult": 0.3
+    }
    ]
   },
   {
@@ -1822,6 +1922,12 @@
     "mob_atk",
     "rise_x",
     "mob_revive"
+   ],
+   "rx_bonus": [
+    {
+     "on": "fire",
+     "mult": 0.3
+    }
    ]
   },
   {

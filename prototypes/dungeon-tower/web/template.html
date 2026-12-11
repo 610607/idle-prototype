@@ -777,7 +777,7 @@ __ENGINE__
   }
   function mobText(m) {
     const d = G.MOBS[m.id], mx = G.mobMax(m);
-    const rise = d.rise ? "。" + t("mob_rise." + m.id) : "";
+    const rise = (d.say || []).some(x => x.at === "rise") ? "。" + t("mob_rise." + m.id) : "";
     return { stat: t("mob_stat", { hp: nf(mx.hp), atk: nf(mx.atk), aspd: rt(mx.aspd) }), skill: t("tag." + d.elem) + " · " + t("mob_skill." + d.skill.id, G.mobSkill(m)) + rise };
   }
   function bossText(b) {

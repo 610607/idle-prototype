@@ -253,19 +253,21 @@
     }
 
     // ---------- 打出、反应 ----------
+    // 标签表（tower.json tags）：怎么读一个标签。flag 有无、stack 层数、band 生命/精神过线、role 冒险者自带的身份。
+    // 表里没有的当特质读（警觉、勇敢……也是标签）。
+    const TAGS = byId(DATA.tags || []);
     function has(v, need) {
-      switch (need) {
-        case "hurt": return v.st.hurt;
-        case "laden": return v.st.laden;
-        case "oil": return v.st.oil;
-        case "burn": return v.st.burn > 0;
-        case "poison": return v.st.poison > 0;
-        case "hurt_prev": return v.st.hurtPrev;
-        case "fear_half": return v.sp * 2 <= v.spMax;
-        case "raid": return v.isRaid;
-        case "dark": return v.st.dark;
+      if (Array.isArray(need)) return need.every(n => has(v, n));
+      if (need && typeof need === "object") return need.not ? !has(v, need.not) : true;
+      const T = TAGS[need];
+      if (!T) return v.traits.includes(need);
+      const key = T.key || need;
+      switch (T.hold) {
+        case "stack": return (v.st[key] || 0) > 0;
+        case "band": return v[T.of] <= v[T.of + "Max"] * T.below;
+        case "role": return !!v[key];
+        default: return !!v.st[key];
       }
-      return false;
     }
     const resisted = (v, tr) => v.traits.includes(tr);
     function harm(v, n, elem, ctx) {
@@ -287,6 +289,29 @@
     // 金、油按赏金换算（赏金已随地区涨），不再乘地区倍数
     const MONEY = { gold: 1, oil: 1 };
     const addPoison = (v, n) => { v.st.poison = Math.min(POISON_CAP, v.st.poison + n); };
+    // 施加一种状态：层数的加层（毒封顶），有无的置上。施加也是一件事
+    function addTag(ctx, id, n) {
+      const v = ctx.v, T = TAGS[id] || {}, key = T.key || id;
+      if (!v || v.done || n <= 0) return;
+      if (id === "poison") addPoison(v, n);
+      else if (T.hold === "stack") v.st[key] = Math.min(T.max || Infinity, (v.st[key] || 0) + n);
+      else v.st[key] = true;
+      creditTo(v, ctx.src);
+      emit("apply", { fi: ctx.fi, v, tag: id });
+    }
+    // 复活本层一只倒下的部下（招魂一类）
+    function raiseMob(fi, n) {
+      const fl = S.floors[fi]; if (!fl) return 0;
+      let k = 0;
+      for (const u of fl.mobs) {
+        const m = u && findMob(u);
+        if (!m || m.revive <= 0 || k >= n) continue;
+        m.revive = 0; m.hp = mobMax(m).hp; k++;
+        pushFx({ type: "revive", fi, uid: m.uid });
+        emit("rise", { fi, mob: m });
+      }
+      return k;
+    }
     // 金、油、底数跟着悬赏涨：悬赏就是收入档位
     const gold = n => Math.round(n * region().bounty / 5 * Math.pow(B.heat_gold, heatOf(S.region)));
     function creditTo(v, src) { if (src && src.uid) { const tag = src.kind + ":" + src.uid; if (!v.credit.includes(tag)) v.credit.push(tag); } }
@@ -317,14 +342,79 @@
       react(ctx, elem);
       if (ctx.gilded && elem === "gold") react(ctx, "blade");
     }
-    function react(ctx, on) {
-      const v = ctx.v, fl = S.floors[ctx.fi];
-      const cap = fl && floorHas(fl, "aftershock") ? 2 : 1;
-      for (const r of RX_BY_ON[on] || []) {
-        if (v.done || (v.rx[r.id] || 0) >= cap || !has(v, r.need)) continue;
-        v.rx[r.id] = (v.rx[r.id] || 0) + 1;
-        fireRx(ctx, r);
+    // ---------- 事件 ----------
+    // 一件事 = 事件名 + 角色（fi 哪层、v 哪个冒险者、mob 哪只部下、by 谁干的、elem 什么伤害、ctx 出手的来源）。
+    // 先进先出排队；一件事引出的事深一层，超过连锁上限就不再引出（docs/tags.md：一行只走一步，连锁封顶）。
+    const chainCap = () => (B.chain_cap ?? 3) + runeLv("chain");
+    let evQ = [], evDepth = 0, draining = false;
+    function emit(ev, e) {
+      e.ev = ev; e.d = evDepth + 1;
+      if (e.d > chainCap()) { S.chainCut = (S.chainCut || 0) + 1; return; }
+      S.evN ??= {}; S.evN[ev] = (S.evN[ev] || 0) + 1;
+      evQ.push(e);
+      if (draining) return;
+      draining = true;
+      try { while (evQ.length) { const x = evQ.shift(); evDepth = x.d; dispatch(x); } }
+      finally { draining = false; evDepth = 0; evQ = []; }
+    }
+    // 谁接这件事：反应行（标签碰标签）、本层小怪、道具、首领、在场冒险者的句子
+    function dispatch(e) {
+      const fl = S.floors[e.fi];
+      const key = e.ev === "hit" ? e.elem : e.ev;
+      if (e.v && e.ctx) {
+        const v = e.v, cap = fl && floorHas(fl, "aftershock") ? 2 : 1;
+        for (const r of RX_BY_ON[key] || []) {
+          if (v.done || (v.rx[r.id] || 0) >= cap || !has(v, r.need)) continue;
+          v.rx[r.id] = (v.rx[r.id] || 0) + 1;
+          fireRx(e.ctx, r);
+        }
       }
+      if (!fl) return;
+      for (const uid of fl.mobs) {
+        const m = uid && findMob(uid); if (!m) continue;
+        for (const sy of MOBS[m.id].say || []) if (sayFits(sy, e, m)) runSay(sy, e, { kind: "mob", o: m });
+      }
+      fl.items.forEach((uid, si) => {
+        const it = uid && findItem(uid); if (!it) return;
+        for (const sy of ITEMS[it.id].say || []) if (sayFits(sy, e, it)) runSay(sy, e, { kind: "item", o: it, si });
+      });
+      const b = fl.boss && findBoss(fl.boss);
+      if (b) for (const sy of BOSSES[b.id].say || []) if (sayFits(sy, e, b) && (!sy.tal || btLv(b, sy.tal) > 0)) runSay(sy, e, { kind: "boss", o: b });
+      for (const v of S.visitors) if (!v.done && v.fi === e.fi && v.entered) for (const sy of KINDS[v.kind].say || []) if (sayFits(sy, e, v)) runSay(sy, e, { kind: "visitor", o: v });
+    }
+    function sayFits(sy, e, o) {
+      if (sy.at !== e.ev) return false;
+      if (sy.elem && sy.elem !== e.elem) return false;
+      if (sy.self && e.mob !== o && e.v !== o) return false;
+      if (sy.other && (e.mob === o || e.v === o)) return false;
+      return true;
+    }
+    // 句子：对谁（who）、条件（if 读标签）、做什么（do，和道具的 fx 同一套写法）
+    function runSay(sy, e, who) {
+      const fi = e.fi;
+      const here = S.visitors.filter(v => !v.done && v.fi === fi && v.entered);
+      let tg = sy.who === "all" ? here : sy.who === "fight" ? fighters(fi) : sy.who === "by" ? (e.by && !e.by.done ? [e.by] : [])
+        : sy.who === "party" ? here.filter(v => who.o && v.party === who.o.party) : sy.who === "self" ? [who.o] : (e.v && !e.v.done ? [e.v] : []);
+      if (sy.if) tg = tg.filter(v => has(v, sy.if));
+      if (!tg.length) return;
+      let sc = 1, unit = pw();
+      if (who.kind === "mob") {
+        const lord = S.floors[fi].boss && findBoss(S.floors[fi].boss);
+        unit = mobMax(who.o).atk;
+        if (sy.at === "rise") sc = 1 + btK(lord, "rise_x");
+      } else if (who.kind === "item") sc = itemSc(who.o);
+      else if (who.kind === "boss") unit = bossMax(who.o).atk;
+      const src = { kind: who.kind, uid: who.o && who.o.uid, si: who.si };
+      for (const v of tg) {
+        if (v.done) continue;
+        runFx({ v, fi, sc, unit, src, item: who.kind === "item" ? who.o : null, say: true }, sy.do);
+        checkEnd(v, fi);
+      }
+      if (sy.fx) pushFx(Object.assign({ fi, uid: src.uid }, sy.fx));
+    }
+    // 打出一下伤害（或上一种状态）就是一件事：反应行按 elem 接
+    function react(ctx, on) {
+      emit(on === "enter" ? "enter" : "hit", { fi: ctx.fi, v: ctx.v, elem: on, ctx });
     }
     function fireRx(ctx, r) {
       const v = ctx.v, s = pw();
@@ -336,8 +426,8 @@
       if (r.burn) v.st.burn += r.burn;
       if (r.fear) scare(v, r.fear * s);
       const fl = S.floors[ctx.fi], boss = fl && liveBoss(fl);
-      if (boss && boss.id === "salamander" && (r.on === "fire")) mult += 0.3 * bossMax(boss).pow;
-      if (boss && boss.id === "shade" && r.fear) mult += 0.3 * bossMax(boss).pow;
+      // 首领加成写在数据里（bosses[].rx_bonus）：on 某种伤害的反应，或 fear 带惊吓的反应
+      if (boss) for (const x of BOSSES[boss.id].rx_bonus || []) if ((x.on && x.on === r.on) || (x.fear && r.fear)) mult += x.mult * bossMax(boss).pow;
       v.base += gold(r.base || 0); v.mult += mult; v.rxN++; v.rxTot = (v.rxTot || 0) + 1;
       if (fl) for (const uid of fl.items) { const it = uid && findItem(uid), d = it && ITEMS[it.id]; if (d && d.grow && d.grow.on === r.id) it.bonus = r2((it.bonus || 0) + d.grow.v); }
       creditTo(v, ctx.src);
@@ -394,6 +484,9 @@
         }
         if (op.fear_per_burn) { scare(v, v.st.burn * op.fear_per_burn * ctx.sc * pw()); react(ctx, "dark"); }
         if (op.double_poison) addPoison(v, Math.min(Math.round(op.double_poison * ctx.sc), v.st.poison));
+        if (op.tag) addTag(ctx, op.tag, Math.round((op.n || 1) * ctx.sc));
+        if (op.heal) { const k = op.heal === "sp" ? "sp" : "hp"; v[k] = Math.min(v[k + "Max"], v[k] + Math.round(v[k + "Max"] * (op.n || 0.1))); emit("heal", { fi: ctx.fi, v }); }
+        if (op.raise) raiseMob(ctx.fi, op.raise);
         if (op.items_again) itemsFx(v, ctx.fi, true);
       }
     }
@@ -452,7 +545,7 @@
     function enterFloor(v, fi) {
       const fl = S.floors[fi];
       v.rx = {}; v.resN = 0; v.multGot = {}; v.entered = true;
-      if (fi > 0) react({ v, fi, sc: 1, src: { kind: "enter", uid: 0 } }, "enter");
+      emit("enter", { fi, v, ctx: { v, fi, sc: 1, src: { kind: "enter", uid: 0 } } });
       if (fl.remains > 0) { fl.remains--; harm(v, v.hpMax * 0.1, null); pushFx({ type: "remains", fi, vid: v.id }); }
       const b2 = boss2(liveBoss(fl));
       if (b2 && b2.id === "echo_in" && !v.done) itemsFx(v, fi, true);
@@ -507,6 +600,7 @@
       } else S.escapes++;
       v.gained = gained;
       pushFx({ type: "settle", fi, vid: v.id, kind: v.kind, end, gained, raid: v.isRaid, mult: r2((1 + v.mult) * fin) });
+      if (end !== "escaped") emit(dead ? "down" : "flee", { fi, v, who: v });
     }
     function checkEnd(v, fi) {
       if (v.done || v.settling || (v.hp > 0 && v.sp > 0)) return;
@@ -577,7 +671,7 @@
       else if (sk.id === "raise") {
         const dead = fl.mobs.map(u => u && findMob(u)).filter(m => m && m.revive > 0);
         if (!dead.length) return false;
-        const m = dead[0]; m.revive = 0; m.hp = mobMax(m).hp; pushFx({ type: "revive", fi, uid: m.uid });
+        raiseMob(fi, 1);
       } else if (sk.id === "mirror") { for (const v of here) itemsFx(v, fi, true); }
       else if (sk.id === "charm") {
         const fs = fighters(fi); if (fs.length < 2) return false;
@@ -613,9 +707,11 @@
           : B.mob_revive_s * reviveMul() * (MOBS[tgt.id].revive || 1) * Math.max(0.2, 1 - btK(lordK, "mob_revive"));
         tgt.reviveMax = tgt.revive;
         pushFx({ type: isBoss ? "boss_down" : "mob_down", fi, uid: tgt.uid });
+        if (!isBoss) emit("mdown", { fi, mob: tgt, by: v });
       }
     }
     function moveOn(v) {
+      emit("leave", { fi: v.fi, v });
       if (v.st.poison > 0) v.st.poison = Math.floor(v.st.poison / 2);
       if (v.st.burn > 0 && S.floors[v.fi] && floorHas(S.floors[v.fi], "selfburn")) v.st.burn = Math.min(8, v.st.burn * 2);
       if (resisted(v, "purify")) { if (v.st.burn > 0) v.st.burn--; else v.st.laden = false; }
@@ -632,19 +728,7 @@
       const fl = S.floors[fi];
       const fb2 = boss2(liveBoss(fl)), rv = fb2 && fb2.id === "undying" ? fb2.n : 1;
       const lord = fl.boss && findBoss(fl.boss);
-      const rise = m => {
-        const r = MOBS[m.id].rise; if (!r) return;
-        const k = 1 + btK(lord, "rise_x"), src = { kind: "mob", uid: m.uid }, mx = mobMax(m);
-        for (const v of fighters(fi)) {
-          if (r.hit) hit({ v, fi, sc: k, src }, r.hit, (r.n || 1) * mx.atk);
-          if (r.poison) addPoison(v, Math.round(r.poison * k));
-          if (r.burn) v.st.burn += Math.round(r.burn * k);
-          if (r.oil) hit({ v, fi, sc: k, src }, "oil", r.oil);
-          checkEnd(v, fi);
-        }
-        pushFx({ type: "rise", fi, uid: m.uid });
-      };
-      for (const uid of fl.mobs) { const m = uid && findMob(uid); if (m) m.floorBoss2 = fb2 && fb2.id; if (m && m.revive > 0) { m.revive -= dt * rv; if (m.revive <= 0) { m.revive = 0; m.hp = mobMax(m).hp; pushFx({ type: "revive", fi, uid }); rise(m); } } }
+      for (const uid of fl.mobs) { const m = uid && findMob(uid); if (m) m.floorBoss2 = fb2 && fb2.id; if (m && m.revive > 0) { m.revive -= dt * rv; if (m.revive <= 0) { m.revive = 0; m.hp = mobMax(m).hp; pushFx({ type: "revive", fi, uid }); emit("rise", { fi, mob: m }); } } }
       // 回血：活着的小怪、首领每秒回最大生命的一定比例，打成持久战
       const mReg = (B.mob_regen || 0) + btK(lord, "mob_regen");
       for (const uid of fl.mobs) { const m = uid && findMob(uid); if (m && m.revive <= 0) { const mx = mobMax(m).hp; if (m.hp < mx) m.hp = Math.min(mx, m.hp + mx * mReg * dt); } }
@@ -666,6 +750,7 @@
           const d = BOSSES[b.id];
           if (d.enter_sp) for (const v of fighters(fi)) { scare(v, v.spMax * d.enter_sp * bossMax(b).pow); checkEnd(v, fi); }
           pushFx({ type: "boss_enter", fi, uid: b.uid });
+          emit("boss", { fi, boss: b });
         }
         b.atkT -= dt;
         if (b.atkT <= 0) { b.atkT = bossMax(b).aspd; bossAttack(b, fi); }
@@ -692,7 +777,7 @@
           if (dot > 0) { v.hp = Math.max(0, v.hp - Math.max(1, Math.round(dot * pw() * 0.5))); v.st.hurt = true; }
           if (v.skills.includes("heal") && (v.skillT.heal ?? 0) <= 0) {
             v.skillT.heal = DATA.vskills.heal.cd;
-            for (const o of fighters(fi)) o.hp = Math.min(o.hpMax, o.hp + Math.round(B.heal_n * region().scale));
+            for (const o of fighters(fi)) { o.hp = Math.min(o.hpMax, o.hp + Math.round(B.heal_n * region().scale)); emit("heal", { fi, v: o }); }
             pushFx({ type: "vskill", fi, vid: v.id, id: "heal" });
           }
           checkEnd(v, fi);
@@ -1459,7 +1544,7 @@
       rerollCost, socketGlyph, unsocketGlyph, mergeGlyph, glyphMergeable, findGlyph, wordOf, scrapMobValue, scrapMobMagic, power, markSeen, markAllSeen, autoScrapMax, autoScrapCap, socketsOf, sockKind, SOCK, usedSockets, pairOn, tierMax, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveMul,
       step, drainFx, magicPerSec, setRegion, startRaid, raidReady, openPack, install, uninstall,
       raidNeed, stopsIn, deployAll, deployCount, pw, setHeat, setAutoHeat, heatOf, heatMaxOf, heatCapOf, autoFill, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill,
-      exportSave, loadSave, startNew
+      exportSave, loadSave, startNew, has, TAGS, chainCap
     };
   }
   return { createGame };
