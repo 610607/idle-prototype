@@ -410,7 +410,18 @@
     "lock_mark": "锁",
     "pack_go": "去换上",
     "pack_pick_tip": "点一件看它和现役比；标 ↑ 的比身上的强",
-    "pack_empty_slot": "B{n} 有空槽"
+    "pack_empty_slot": "B{n} 有空槽",
+    "wk_unl": "未锁定",
+    "wk_scrap": "批量分解 ▾",
+    "wk_scrap_r0": "{r} ×{n}　+{d}尘",
+    "wk_scrap_upto": "{r}及以下 ×{n}　+{d}尘",
+    "wk_none": "点一件看详情",
+    "wk_pair": "配合",
+    "wk_merge": "合成 {n}/3 → {r}",
+    "wk_nofood": "没有同名",
+    "short_dust": "差 {n}尘",
+    "why_placed": "已上阵",
+    "why_locked": "已锁定"
   },
   "rune_branch": {
     "expand": "扩建",

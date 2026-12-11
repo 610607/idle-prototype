@@ -63,7 +63,7 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 #tower { flex:1 1 auto; min-width:0; height:128px; position:relative; overflow:hidden; background:#0b090e; }
 #cv { display:block; width:100%; height:100%; cursor:pointer; }
 #pagewrap { flex:1 1 auto; min-height:0; position:relative; display:flex; flex-direction:column; background:var(--panel); }
-#toast { position:absolute; left:50%; bottom:88px; transform:translateX(-50%); z-index:8; padding:4px 10px; background:#140f19f2; border:1.5px solid var(--gold); color:#fff2cc; font-size:12.5px; font-weight:700; pointer-events:none; opacity:0; transition:opacity .18s; width:max-content; max-width:min(480px, calc(100% - 16px)); }
+#toast { position:absolute; left:50%; top:-32px; transform:translateX(-50%); z-index:8; padding:4px 10px; background:#140f19f2; border:1.5px solid var(--gold); color:#fff2cc; font-size:12.5px; font-weight:700; pointer-events:none; opacity:0; transition:opacity .18s; width:max-content; max-width:min(480px, calc(100% - 16px)); }
 #toast.on { opacity:1; }
 #hint { position:absolute; left:50%; top:4px; transform:translateX(-50%); z-index:9; padding:4px 10px; background:#1a141ef5; border:1.5px solid var(--gold); color:#ffefc4; font-size:12.5px; font-weight:700; display:none; align-items:center; gap:6px; width:max-content; max-width:calc(100% - 16px); }
 #hint.on { display:flex; }
@@ -163,8 +163,6 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 .cand button { min-height:32px; }
 
 /* 页面 C：魔盒与背包（上魔盒操作条 + 左宽卡网格 + 右常驻详情） */
-.cube-top { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 10px; background:#141019; border:1px solid #392e42; border-radius:6px; margin-bottom:10px; }
-.bag-split { display:grid; grid-template-columns:minmax(0, 1fr) 330px; gap:12px; align-items:start; }
 .card-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(92px, 1fr)); gap:8px; align-content:start; }
 .card { display:flex; flex-direction:column; background:#241d2b; border:2px solid var(--r0); border-radius:5px; cursor:pointer; position:relative; transition:transform .12s, box-shadow .14s; min-height:108px; }
 .card.r1 { border-color:var(--r1); } .card.r2 { border-color:var(--r2); } .card.r3 { border-color:var(--r3); }
@@ -350,10 +348,57 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 .offer-pick { width:100%; min-height:40px; font-size:13px; color:#e0d4c0; text-align:center; line-height:1.5; }
 .offer-pick .up { color:#7dff95; } .offer-pick .dn { color:#ff8a7a; }
 
+/* 工坊页：筛选、操作行、仓库格子；详情卡桌面在右栏，手机是抽屉。按钮钉在卡底 */
+.wk { height:100%; position:relative; display:grid; grid-template-columns:708px minmax(0,1fr); grid-template-rows:36px 36px minmax(0,1fr); grid-template-areas:"filter detail" "ops detail" "grid detail"; column-gap:12px; }
+.wk-filter { grid-area:filter; display:flex; align-items:center; gap:6px; padding:0 2px; }
+.wk-filter .seg button, .wk-ops button { min-height:30px; }
+.wk-ops { grid-area:ops; display:flex; align-items:center; gap:6px; padding:0 2px; position:relative; }
+.wk-ops .dust { margin-left:auto; color:#cfe3ff; font-size:13px; font-weight:700; }
+.wk-menu { position:absolute; left:110px; top:34px; z-index:9; display:flex; flex-direction:column; gap:4px; padding:6px; background:#1b1620; border:1.5px solid var(--gold); box-shadow:0 8px 18px #000c; }
+.wk-menu button { min-width:180px; height:40px; text-align:left; }
+.wk-grid { grid-area:grid; min-height:0; overflow-y:auto; display:grid; grid-template-columns:repeat(9, 68px); grid-auto-rows:68px; gap:4px; align-content:start; padding:2px 2px 8px; overscroll-behavior:contain; }
+.wk-detail { grid-area:detail; min-height:0; padding:0 0 4px; }
+.wk-card { height:100%; display:flex; flex-direction:column; background:#141019; border:1px solid #3b3044; font-size:12.5px; }
+.wk-empty { display:grid; place-items:center; height:100%; color:var(--dim); font-size:13px; border:1px dashed #3b3044; }
+.wk-head { flex:none; display:flex; align-items:center; gap:8px; height:44px; padding:0 4px 0 8px; border-bottom:1px solid #2c2433; }
+.wk-head b { font-size:14px; } .wk-head .rr { font-size:11.5px; color:#cdbf9f; }
+.wk-head .x { margin-left:auto; width:44px; height:40px; display:none; }
+.wk-base { flex:none; padding:6px 8px 4px; color:#e0d4c0; line-height:1.5; }
+.wk-rows { flex:1 1 auto; min-height:0; overflow-y:auto; padding:2px 6px; }
+.wr { position:relative; display:flex; align-items:center; gap:5px; min-height:34px; margin:2px 0; padding:0 6px; color:#bcd6ff; border:1px solid transparent; background:#1a1520; }
+.wr.pick { cursor:pointer; } .wr.pick:hover { background:#221b29; }
+.wr .tx2 { min-width:0; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wr.on { background:#1f2a1f; border-color:#2f4a2f; }
+.wr.on .tx2 { white-space:normal; padding:4px 0; }
+.wr.on::after { content:""; position:absolute; inset:-1px; pointer-events:none;
+  background:linear-gradient(#5eff7a,#5eff7a) left top / 8px 2px no-repeat, linear-gradient(#5eff7a,#5eff7a) left top / 2px 8px no-repeat,
+  linear-gradient(#5eff7a,#5eff7a) right top / 8px 2px no-repeat, linear-gradient(#5eff7a,#5eff7a) right top / 2px 8px no-repeat,
+  linear-gradient(#5eff7a,#5eff7a) left bottom / 8px 2px no-repeat, linear-gradient(#5eff7a,#5eff7a) left bottom / 2px 8px no-repeat,
+  linear-gradient(#5eff7a,#5eff7a) right bottom / 8px 2px no-repeat, linear-gradient(#5eff7a,#5eff7a) right bottom / 2px 8px no-repeat; }
+.wr.fixed { color:#ffcf7a; background:transparent; } .wr.empty { color:#7a7468; } .wr.skill { color:#e0d4c0; background:transparent; }
+.wr.pair { color:#8f8478; background:transparent; } .wr.pair.on2 { color:#ffd56a; }
+.wr .pst { margin-left:auto; font-size:11px; }
+.wr.flash { animation:rowFlash .3s ease-out; } .wr.flash2 { animation:rowFlash .6s ease-out; }
+@keyframes rowFlash { 0% { background:#6a5214; } 100% { background:#1f2a1f; } }
+.tier-up { position:absolute; right:6px; top:-4px; color:#ffe08a; font-weight:900; text-shadow:0 1px 0 #000; animation:tierUp .6s ease-out forwards; pointer-events:none; }
+@keyframes tierUp { from { transform:translateY(0); opacity:1; } to { transform:translateY(-18px); opacity:0; } }
+.wk-extra { flex:none; display:flex; flex-wrap:wrap; gap:6px; padding:4px 8px; border-top:1px solid #2c2433; }
+.wk-extra:empty { display:none; }
+.wk-note { flex:none; padding:2px 8px 4px; color:var(--dim); font-size:11px; }
+.wk-btns { flex:none; display:flex; align-items:center; gap:6px; height:56px; padding:6px; border-top:1px solid #2c2433; background:#18131d; }
+.wk-btns button { height:44px; width:90px; padding:0 4px; font-weight:800; font-size:13px; white-space:nowrap; }
+.wk-btns button.wide { width:184px; }
+.wk-btns .right { margin-left:auto; display:flex; gap:6px; }
+.wk-btns .right button { width:86px; }
+.wk-btns button.short { opacity:.55; }
+.shake { animation:shake .25s; }
+@keyframes shake { 0%,100% { transform:none; } 25% { transform:translateX(-4px); } 75% { transform:translateX(4px); } }
+.dust-red { color:#ff6a5a !important; }
+
 /* 平板 */
 @media (max-width: 980px) {
   .rune-cols { grid-template-columns:repeat(2, minmax(0, 1fr)); }
-  .split-2, .bag-split, .reg-split { grid-template-columns:minmax(0, 1fr); }
+  .split-2, .reg-split { grid-template-columns:minmax(0, 1fr); }
 }
 /* 手机：顶栏两行 64，战斗条 128，底栏 56 */
 @media (max-width: 760px) {
@@ -373,7 +418,6 @@ button.sm { padding:3px 7px; font-size:11.5px; }
   #page-nav { padding-bottom:env(safe-area-inset-bottom); height:calc(56px + env(safe-area-inset-bottom)); }
   #page-nav .tab { flex:1 1 0; }
   #page-body { padding:10px; }
-  .bag-split > div:last-child { order:-1; }
   .rune-cols { grid-template-columns:minmax(0, 1fr); }
   .slot { width:70px; min-height:60px; }
   .fc { width:104px; min-height:134px; padding:6px; }
@@ -392,6 +436,16 @@ button.sm { padding:3px 7px; font-size:11.5px; }
   .pair-mini, .dk-bar > .dk-card { display:none; }
   .dk-sheet { display:block; position:absolute; left:0; right:0; bottom:76px; height:284px; z-index:5; overflow-y:auto; padding:8px 10px; background:#1b1620; border-top:2px solid var(--gold); box-shadow:0 -8px 20px #000a; }
   .dk-sheet .insp-box { position:static; }
+  .wk { grid-template-columns:minmax(0, 1fr); grid-template-rows:36px 36px minmax(0, 1fr); grid-template-areas:"filter" "ops" "grid"; column-gap:0; }
+  .wk-filter, .wk-ops { padding:0 9px; }
+  .wk-filter .seg button { padding:0 7px; }
+  .wk-grid { grid-template-columns:repeat(5, 68px); padding:2px 9px 8px; }
+  .wk-detail { position:absolute; left:0; right:0; top:236px; bottom:0; z-index:6; padding:0; box-shadow:0 -8px 20px #000a; }
+  .wk-detail.none { display:none; }
+  .wk-card { border-width:2px 0 0; border-color:var(--gold); background:#1b1620; }
+  .wk-head .x { display:block; }
+  .wk-btns button { width:82px; font-size:12px; } .wk-btns button.wide { width:170px; } .wk-btns .right button { width:76px; }
+  .wk-btns .right button:last-child { width:96px; }
   #offer { inset:192px 0 calc(56px + env(safe-area-inset-bottom)) 0; padding:0; align-items:stretch; }
   .offer-panel { width:100%; max-height:none; height:100%; border-width:2px 0; }
   .offer-cells { grid-template-columns:repeat(5, 68px); }
@@ -513,7 +567,7 @@ __ENGINE__
   addEventListener("pointerup", () => { setTimeout(() => { ptrDown = false; }, 0); }, true);
   addEventListener("pointercancel", () => { ptrDown = false; }, true);
 
-  let speed = 1, paused = false, tab = "here", bagKind = "item", filter = "all";
+  let speed = 1, paused = false, tab = "here", bagKind = "all", filter = "all";
   let activeFi = 0;
   let slotSel = null, sel = null, sheetCtx = null, dirty = true, toastTimer = null;
   const glowUids = new Set();
@@ -1235,7 +1289,7 @@ __ENGINE__
     const cls = `cell r${rarOf(kind, o)}${op.sel ? " sel" : ""}${op.dim ? " dim" : ""}${o.revive > 0 ? " dead" : ""}`;
     const tr = op.mark === "up" ? `<span class="c-tr up">↑</span>` : op.mark === "down" ? `<span class="c-tr down">↓</span>` : op.mark === "new" ? `<span class="c-tr nw">${t("new")}</span>` : "";
     const lv = kind === "boss" ? o.lv : (o.ilvl || 1);
-    return `<button class="${cls}" ${attrs} ${op.nodrag ? "" : 'data-drag="1"'}><div class="art-icon c-art" style="${artStyle(artOf(kind, o), 48)}"></div><span class="c-lv">${lv}</span>${tr}${op.tag ? `<span class="c-bl">${op.tag}</span>` : ""}${o.lock ? `<span class="c-br">${t("lock_mark")}</span>` : ""}<span class="c-nm">${nameOf(kind, o)}</span></button>`;
+    return `<button class="${cls}" ${attrs} ${op.nodrag ? "" : 'data-drag="1"'}><div class="art-icon c-art" style="${artStyle(artOf(kind, o), 48)}"></div><span class="c-lv">${lv}</span>${tr}${op.tag ? `<span class="c-bl">${op.tag}</span>` : ""}${o.lock ? `<span class="c-br">${t("lock_mark")}</span>` : op.count > 1 ? `<span class="c-br">×${op.count}</span>` : ""}<span class="c-nm">${nameOf(kind, o)}</span></button>`;
   }
   function curOf() { return slotSel ? findAny(slotSel.kind, slotOcc(slotSel.kind, slotSel.fi, slotSel.si)) : null; }
   function firstEmpty(kind, fi) {
@@ -1333,67 +1387,112 @@ __ENGINE__
     return { main: `${mini}<div class="bar-txt">${lines}</div>${PHONE() ? "" : `<div class="dk-card">${card}</div>`}<div class="bar-acts">${main}${sub}</div>`, card };
   }
 
-  // Page 3: 地城魔盒与背包
-  function cardHtml(kind, o) {
-    const placed = G.placeOf(kind, o.uid), rar = rarOf(kind, o), el = elemOf(kind, o);
-    const isSel = sel && sel.kind === kind && sel.uid === o.uid;
-    let lv = "", sub = "", badge = "";
-    if (kind === "item") { lv = (o.enh ? "+" + o.enh + " " : "") + ilvl(o); sub = LOC.rar[o.rar] + (o.affixes.length ? " · " + t("n_affix", { n: o.affixes.length }) : ""); if (G.mergeable(o.uid).length >= 2) badge = `<span class="bdg m">${t("can_merge")}</span>`; }
-    if (kind === "mob") { lv = ilvl(o); sub = LOC.rar[rar] + (o.affixes.length ? " · " + t("n_affix", { n: o.affixes.length }) : ""); if (G.mobMergeable(o.uid).length >= 2) badge = `<span class="bdg m">${t("can_merge")}</span>`; }
-    if (kind === "boss") { lv = t("lv", { n: o.lv }); sub = t("souls", { n: o.souls, need: G.bossSoulsNeed(o) === Infinity ? "—" : G.bossSoulsNeed(o) }); if (G.bossFood(o.uid).length && placed) badge = `<span class="bdg m">${t("can_feed")}</span>`; }
-    if (o.isNew) badge = `<span class="bdg">${t("new")}</span>`;
-    return `<div class="card r${rar} ${isSel ? "sel" : ""} ${placed ? "placed" : ""}" data-k="${kind}" data-uid="${o.uid}">${badge}${o.lock ? `<span class="lk">🔒</span>` : ""}
-      <div class="ct"><span class="cn">${nameOf(kind, o)}</span><span class="cl">${lv}</span></div>
-      <div class="ck">${sub}</div>
-      <div class="ca">${icon(artOf(kind, o))}</div>
-      <div class="cb tag-${el}"><span>${t("tag." + el)}</span><span>${placed ? "B" + (placed.fi + 1) : ""}</span></div></div>`;
-  }
-  function gearAffixHtml(o, placed, st, ro) {
-      const tb = a => `<i class="tb t${a.t || 1}">T${a.t || 1}</i>`;
-      const btns = ai => ro ? "" : ` <button class="sm" data-reroll="${o.uid}:${ai}" ${st.dust < G.rerollCost(o) ? "disabled" : ""}>${t("reroll", { c: G.rerollCost(o) })}</button><button class="sm" data-reforge="${o.uid}:${ai}" ${st.dust < B.reforge_dust ? "disabled" : ""}>${t("reforge", { c: B.reforge_dust })}</button>`;
-      const fixed = [], socks = [], pairs = [];
-      o.affixes.forEach((a, ai) => { const sl = G.AFFIX[a.id].slot; (a.id === "pair" ? pairs : sl === "special" || a.innate ? fixed : socks).push([a, ai]); });
-      const nS = G.socketsOf(o), sockRows = [];
-      for (let n = 0; n < Math.max(nS, socks.length); n++) {
-        const k = G.sockKind(n), lab = `<span class="sk sk-${k}">${t("sock." + k)}</span>`;
-        if (n < socks.length) { const [a, ai] = socks[n]; sockRows.push(`<div class="af">${lab}${tb(a)} ${affixText(a)}${btns(ai)}</div>`); }
-        else sockRows.push(`<div class="af empty">${lab}${t("sock_empty")}${ro ? "" : ` <button class="sm" data-carve="${o.uid}" ${st.dust < G.carveCost(o) ? "disabled" : ""}>${t("carve", { c: G.carveCost(o) })}</button>`}</div>`);
+  // ---------- 工坊页：仓库格子 + 详情卡（卡底两组按钮，位置固定） ----------
+  let wkUnl = false, affSel = null, scrapMenu = false, flash = null, wkLastSel = 0;
+  const gradeOf = (k, o) => k === "boss" ? 3 : rarOf(k, o);
+  const stackKey = (k, o) => [k, o.id, rarOf(k, o), o.ilvl || 0, o.enh || 0, o.lv || 0, o.star || 0, JSON.stringify(o.affixes || [])].join("|");
+  function wkList() {
+    const st = S(), kinds = bagKind === "all" ? ["item", "mob", "boss"] : [bagKind], out = [], stacks = new Map();
+    for (const k of kinds) for (const o of st[kindOf[k]]) {
+      if (wkUnl && o.lock) continue;
+      const pl = G.placeOf(k, o.uid);
+      if (!pl && !o.lock && !o.isNew && k !== "boss") {
+        const key = stackKey(k, o), hit = stacks.get(key);
+        if (hit) { hit.n++; if (sel && sel.uid === o.uid) hit.selIn = true; continue; }
+        const e = { k, o, pl, n: 1 }; stacks.set(key, e); out.push(e); continue;
       }
-      return         fixed.map(([a]) => `<div class="af ${G.AFFIX[a.id].slot === "special" ? "sp" : ""}">${a.innate ? tb(a) + " " : ""}${affixText(a)}</div>`).join("") +
-        (sockRows.length ? `<div class="sh">${t("sock_head", { n: socks.length, m: nS })}</div>` + sockRows.join("") : "") +
-        pairs.map(([a]) => `<div class="af pair ${placed && G.pairOn(placed.fi, a) ? "on" : ""}">${tb(a)} ${affixText(a)}</div>`).join("");
-  }
-  function inspectHtml() {
-    if (!sel) return `<div class="insp-box"><div class="small">${t("insp_tip")}</div></div>`;
-    const o = findAny(sel.kind, sel.uid);
-    if (!o) { sel = null; return inspectHtml(); }
-    const kind = sel.kind, placed = G.placeOf(kind, o.uid), st = S();
-    let h = `<div class="insp-box"><div class="ih">${icon(artOf(kind, o))}<div><b>${nameOf(kind, o)}</b> `;
-    let body = "", acts = "";
-    if (kind === "item") {
-      h += `<span class="rr rar${o.rar}">${LOC.rar[o.rar]}${o.enh ? " +" + o.enh : ""}${G.ITEMS[o.id].unique ? " · " + t("unique") : ""}</span> <span class="rr">${ilvl(o)}</span>`;
-      body = `<div class="tx">${itemText(o)}</div>` + gearAffixHtml(o, placed, st) +
-        `<div class="st">${t("trig", { n: nf(o.trig) })} · ${t("earned", { n: nf(o.earned) })}</div>`;
-      const mg = G.mergeable(o.uid).length, same = st.items.filter(x => x.id === o.id && x.rar === o.rar && x !== o).length;
-      acts = (o.rar < 3 && !G.ITEMS[o.id].unique ? `<button class="gold" data-merge="${o.uid}" ${mg >= 2 ? "" : "disabled"}>${t("merge_n", { n: Math.min(3, same + 1) })}</button>` : "") +
-        `<button class="sm" data-lock="${o.uid}">${o.lock ? t("unlock") : t("lock")}</button>` +
-        (placed ? `<button class="sm" data-off="item:${o.uid}">${t("remove")}</button>` : `<button class="sm" data-scrap="${o.uid}" ${o.lock ? "disabled" : ""}>${t("scrap_alch", { d: G.scrapValue(o), m: nf(G.scrapMagic(o)) })}</button>`);
-    } else if (kind === "mob") {
-      const tx = mobText(o), rar = rarOf("mob", o), same = st.mobs.filter(x => x.id === o.id && rarOf("mob", x) === rar && x !== o).length;
-      h += `<span class="rr rar${rar}">${LOC.rar[rar]}</span> <span class="rr">${ilvl(o)}</span>`;
-      body = `<div class="tx">${tx.stat}</div><div class="af">◇ ${tx.skill}</div>` + gearAffixHtml(o, placed, st) + `<div class="st">${t("earned", { n: nf(o.earned) })}</div>`;
-      acts = (rar < 3 ? `<button class="gold" data-mmerge="${o.uid}" ${G.mobMergeable(o.uid).length >= 2 ? "" : "disabled"}>${t("mob_merge_n", { n: Math.min(3, same + 1) })}</button>` : "") +
-        `<button class="sm" data-lock="${o.uid}">${o.lock ? t("unlock") : t("lock")}</button>` +
-        (placed ? `<button class="sm" data-off="mob:${o.uid}">${t("remove")}</button>` : `<button class="sm" data-scrapm="${o.uid}" ${o.lock ? "disabled" : ""}>${t("scrap", { n: 2 * (o.lv || 1) * (o.star || 1) })}</button>`);
-    } else {
-      const tx = bossText(o), need = G.bossSoulsNeed(o), food = G.bossFood(o.uid);
-      h += `<span class="rr rar3">${t("lv", { n: o.lv })} · ${need === Infinity ? t("max") : t("souls", { n: o.souls, need })}</span>`;
-      body = `<div class="tx">${tx.stat}</div><div class="af sp">◇ ${tx.skill}</div>${tx.pas ? `<div class="af">◇ ${tx.pas}</div>` : ""}<div class="af" style="color:${o.lv >= B.boss_skill2_lv ? "#ffcf7a" : "#7a6a5a"}">◇ ${tx.s2}${o.lv >= B.boss_skill2_lv ? "" : " · " + t("s2_at", { n: B.boss_skill2_lv })}</div>`;
-      acts = `<button class="gold" data-lvb="${o.uid}" ${o.souls >= need ? "" : "disabled"}>${t("boss_up")}</button>` +
-        (food.length ? `<button data-feed="${o.uid}">${t("feed", { n: G.feedValue(food[0]) })}</button>` : "") +
-        (placed ? `<button class="sm" data-off="boss:${o.uid}">${t("remove")}</button>` : "");
+      out.push({ k, o, pl, n: 1 });
     }
-    return h + `</div><button class="sm" data-desel="1">✕</button></div>${body}<div class="acts">${acts}</div></div>`;
+    return out.sort((a, b) => (b.o.isNew ? 1 : 0) - (a.o.isNew ? 1 : 0) || gradeOf(b.k, b.o) - gradeOf(a.k, a.o) || (b.o.ilvl || b.o.lv || 0) - (a.o.ilvl || a.o.lv || 0) || a.o.id.localeCompare(b.o.id) || a.o.uid - b.o.uid);
+  }
+  // 小怪分解得尘：引擎同式（2×等级×星×炼金加成）；炼金加成从道具的分解价反推
+  function alchK() {
+    const it = S().items[0]; if (!it) return 1;
+    const ri = Math.max(0, DATA.regions.findIndex(r => r.id === S().region));
+    return G.scrapValue(it) / (B.dust_rarity[it.rar] * (1 + Math.min(it.enh, B.item_enh_magic_max)) * (1 + ri));
+  }
+  const mobScrapDust = (m, k) => Math.round(2 * (m.lv || 1) * (m.star || 1) * (k ?? alchK()));
+  function scrapPreview(r) {
+    const st = S(), k = bagKind === "item" || bagKind === "mob" ? bagKind : null;
+    let n = 0, d = 0;
+    if (k !== "mob") for (const it of st.items) if (!it.lock && it.rar <= r && !G.ITEMS[it.id].unique && !G.placeOf("item", it.uid)) { n++; d += G.scrapValue(it); }
+    const ak = alchK();
+    if (k !== "item") for (const m of st.mobs) if (!m.lock && rarOf("mob", m) <= r && !G.placeOf("mob", m.uid)) { n++; d += mobScrapDust(m, ak); }
+    return { n, d };
+  }
+  function pageBag() {
+    const st = S(), counts = { item: st.items.length, mob: st.mobs.length, boss: st.bosses.length };
+    counts.all = counts.item + counts.mob + counts.boss;
+    if (sel && !findAny(sel.kind, sel.uid)) sel = null;
+    const list = wkList();
+    const cells = list.length ? list.map(({ k, o, pl, n, selIn }) => cellHtml(k, o, { nodrag: true, count: n, tag: pl ? t("floor", { n: st.floors[pl.fi].depth }) : "", mark: o.isNew ? "new" : "", sel: sel && (sel.uid === o.uid || selIn) })).join("")
+      : `<div class="dk-none">${t("dk_none")}${st.packs.length ? `<button class="sm gold" data-td="pack">${t("cap_open", { n: st.packs.length })}</button>` : ""}</div>`;
+    const canMerge = st.items.some(i => G.mergeable(i.uid).length >= 2) || st.mobs.some(m => G.mobMergeable(m.uid).length >= 2);
+    const menu = scrapMenu ? `<div class="wk-menu">${[0, 1, 2].map(r => { const p = scrapPreview(r); return `<button data-scrapall="${r}" ${p.n ? "" : "disabled"}>${t(r ? "wk_scrap_upto" : "wk_scrap_r0", { r: LOC.rar[r], n: p.n, d: nf(p.d) })}</button>`; }).join("")}</div>` : "";
+    return `<div class="wk">
+      <div class="wk-filter"><div class="seg">${["all", "item", "mob", "boss"].map(k => `<button class="sm ${bagKind === k ? "on" : ""}" data-bk="${k}">${t(k === "all" ? "f_all" : "tab_" + k)} ${counts[k]}</button>`).join("")}</div><button class="tog ${wkUnl ? "on" : ""}" data-unl="1">${t("wk_unl")}</button></div>
+      <div class="wk-ops"><button class="sm green" data-mergeall="1" ${canMerge ? "" : "disabled"}>${t("merge_all")}</button><button class="sm ${scrapMenu ? "on" : ""}" data-scrapmenu="1">${t("wk_scrap")}</button>${menu}<span class="dust" id="wk-dust">${t("dust", { n: nf(st.dust) })}</span></div>
+      <div class="wk-grid" id="wk-grid">${cells}</div>
+      <div class="wk-detail ${sel ? "" : "none"}">${sel ? wkCard(sel.kind, findAny(sel.kind, sel.uid)) : `<div class="wk-empty">${t("wk_none")}</div>`}</div>
+    </div>`;
+  }
+  function defAff(o) {
+    const socks = (o.affixes || []).map((a, ai) => [a, ai]).filter(([a]) => !a.innate && G.AFFIX[a.id].slot !== "special" && a.id !== "pair");
+    if (socks.length) return socks[0][1];
+    return G.usedSockets(o) < G.socketsOf(o) ? "e" : null;
+  }
+  function wkCard(kind, o) {
+    const st = S(), placed = G.placeOf(kind, o.uid), now = performance.now();
+    if (affSel == null || (affSel !== "e" && !(o.affixes || [])[affSel]) || (affSel === "e" && G.usedSockets(o) >= G.socketsOf(o))) affSel = kind === "boss" ? null : defAff(o);
+    const tb = a => `<i class="tb t${a.t || 1}">T${a.t || 1}</i>`;
+    const fl = ai => flash && flash.uid === o.uid && flash.ai === ai && now < flash.until ? (flash.up ? " flash2" : " flash") : "";
+    const up = ai => fl(ai) && flash.up ? `<span class="tier-up">${flash.up}</span>` : "";
+    const rows = [];
+    let base = "", extra = "";
+    if (kind === "boss") {
+      const tx = bossText(o);
+      base = tx.stat;
+      rows.push(`<div class="wr skill">◇ <span class="tx2">${tx.skill}</span></div>`);
+      if (tx.pas) rows.push(`<div class="wr skill">◇ <span class="tx2">${tx.pas}</span></div>`);
+      rows.push(`<div class="wr skill" style="color:${o.lv >= B.boss_skill2_lv ? "#ffcf7a" : "#7a6a5a"}">◇ <span class="tx2">${tx.s2}${o.lv >= B.boss_skill2_lv ? "" : " · " + t("s2_at", { n: B.boss_skill2_lv })}</span></div>`);
+    } else {
+      base = kind === "item" ? itemText(o) : (() => { const tx = mobText(o); rows.push(`<div class="wr skill">◇ <span class="tx2">${tx.skill}</span></div>`); return tx.stat; })();
+      const socks = [], pairs = [];
+      o.affixes.forEach((a, ai) => { const sl = G.AFFIX[a.id].slot; if (a.id === "pair") pairs.push([a, ai]); else if (sl === "special" || a.innate) rows.push(`<div class="wr fixed">${a.innate ? tb(a) : ""}<span class="tx2">${affixText(a)}</span></div>`); else socks.push([a, ai]); });
+      const nS = G.socketsOf(o);
+      for (let n = 0; n < Math.max(nS, socks.length); n++) {
+        const sk = G.sockKind(n), lab = `<span class="sk sk-${sk}">${t("sock." + sk)}</span>`;
+        if (n < socks.length) { const [a, ai] = socks[n]; rows.push(`<div class="wr pick ${affSel === ai ? "on" : ""}${fl(ai)}" data-aff="${ai}">${lab}${tb(a)}<span class="tx2">${affixText(a)}</span>${up(ai)}</div>`); }
+        else rows.push(`<div class="wr pick empty ${affSel === "e" && n === socks.length ? "on" : ""}" ${n === socks.length ? 'data-aff="e"' : ""}>${lab}<span class="tx2">${t("sock_empty")}</span></div>`);
+      }
+      for (const [a] of pairs) { const on = placed && G.pairOn(placed.fi, a); rows.push(`<div class="wr pair ${on ? "on2" : ""}"><span class="sk">${t("wk_pair")}</span>${tb(a)}<span class="tx2">${affixText(a)}</span><span class="pst">${t(on ? "pair_on" : "pair_off")}</span></div>`); }
+      if (kind === "item" && o.rar < 3 && !G.ITEMS[o.id].unique) { const m = G.mergeable(o.uid).length + 1; extra = `<button class="sm ${m >= 3 ? "gold" : ""}" data-merge="${o.uid}" ${m >= 3 ? "" : "disabled"}>${t("wk_merge", { n: Math.min(3, m), r: LOC.rar[o.rar + 1] })}</button>`; }
+      if (kind === "mob" && rarOf("mob", o) < 3) { const m = G.mobMergeable(o.uid).length + 1; extra = `<button class="sm ${m >= 3 ? "gold" : ""}" data-mmerge="${o.uid}" ${m >= 3 ? "" : "disabled"}>${t("wk_merge", { n: Math.min(3, m), r: LOC.rar[rarOf("mob", o) + 1] })}</button>`; }
+    }
+    // 卡底：左组跟着选中的词缀行，右组管整件
+    const cost = (c, attr, lab, cls) => st.dust >= c ? `<button class="${cls || ""}" ${attr}>${lab}</button>` : `<button class="short ${cls || ""}" data-short="${c - st.dust}">${t("short_dust", { n: nf(c - st.dust) })}</button>`;
+    let left = "", right = "";
+    if (kind === "boss") {
+      const need = G.bossSoulsNeed(o), food = G.bossFood(o.uid);
+      left = `<button class="gold" data-lvb="${o.uid}" ${o.souls >= need ? "" : "disabled"}>${t("boss_up")}</button><button data-feed="${o.uid}" ${food.length ? "" : "disabled"}>${food.length ? t("feed", { n: G.feedValue(food[0]) }) : t("wk_nofood")}</button>`;
+      right = placed ? `<button data-off="boss:${o.uid}">${t("remove")}</button>` : "";
+    } else {
+      if (affSel === "e") left = cost(G.carveCost(o), `data-carve="${o.uid}"`, t("carve", { c: G.carveCost(o) }), "wide gold");
+      else if (affSel != null) left = cost(G.rerollCost(o), `data-reroll="${o.uid}:${affSel}"`, t("reroll", { c: G.rerollCost(o) }), "gold") + cost(B.reforge_dust, `data-reforge="${o.uid}:${affSel}"`, t("reforge", { c: B.reforge_dust }));
+      const sv = kind === "item" ? G.scrapValue(o) : mobScrapDust(o);
+      const why = placed ? t("why_placed") : o.lock ? t("why_locked") : kind === "item" && G.ITEMS[o.id].unique ? t("unique") : "";
+      right = `<button data-lock="${o.uid}">${o.lock ? t("unlock") : t("lock")}</button>` + (why ? `<button disabled>${why}</button>` : `<button data-${kind === "item" ? "scrap" : "scrapm"}="${o.uid}">${t("scrap", { n: nf(sv) })}</button>`);
+    }
+    const sub = kind === "boss" ? `${t("lv", { n: o.lv })} · ${G.bossSoulsNeed(o) === Infinity ? t("max") : t("souls", { n: o.souls, need: G.bossSoulsNeed(o) })}` : `${LOC.rar[rarOf(kind, o)]} · ${ilvl(o)}${placed ? " · " + t("floor", { n: st.floors[placed.fi].depth }) : ""}`;
+    const note = kind === "item" ? `${t("trig", { n: nf(o.trig) })} · ${t("earned", { n: nf(o.earned) })}` : kind === "mob" ? t("earned", { n: nf(o.earned) }) : "";
+    return `<div class="wk-card">
+      <div class="wk-head">${icon(artOf(kind, o))}<div><b class="rar${gradeOf(kind, o)}">${nameOf(kind, o)}</b><div class="rr">${sub}</div></div><button class="sm x" data-desel="1">✕</button></div>
+      <div class="wk-base">${base}</div>
+      <div class="wk-rows">${rows.join("")}</div>
+      ${note ? `<div class="wk-note">${note}</div>` : ""}
+      <div class="wk-extra">${extra}</div>
+      <div class="wk-btns">${left}<div class="right">${right}</div></div>
+    </div>`;
   }
   // 设置页：自动化开关和存档
   function pageSet() {
@@ -1410,33 +1509,6 @@ __ENGINE__
       <textarea id="save-box" spellcheck="false" placeholder="${t("save_ph")}"></textarea>
       <div class="row-btns"><button data-exp="1">${t("save_export")}</button><button data-imp="1">${t("save_import")}</button><button class="sm" data-reset="1" style="margin-left:auto">${t("reset")}</button></div></div></div>`;
   }
-  function autoTogs() {
-    const st = S(), aoLv = G.runeLv("auto_open"), asLv = G.runeLv("auto_scrap");
-    return (aoLv > 0 ? `<button class="tog ${st.autoOpenOn ? "on" : ""}" data-toggle="open">${t("auto_open_btn")}·${t(aoLv >= 2 ? "auto_open_lv2" : "auto_open_lv1")}</button>` : "") +
-      (asLv > 0 ? `<button class="tog ${st.autoScrapOn ? "on" : ""}" data-toggle="scrap">${t("auto_scrap_btn")}·${t(asLv >= 2 ? "auto_scrap_lv2" : "auto_scrap_lv1")}</button>` : "");
-  }
-  function pageBag() {
-    const st = S(), need = B.cube_merge_n || 5;
-    const counts = { item: st.items.filter(i => !G.placeOf("item", i.uid)).length, mob: st.mobs.filter(m => !G.placeOf("mob", m.uid)).length, boss: st.bosses.filter(b => !G.placeOf("boss", b.uid)).length };
-    const cubeBtns = bagKind === "item" ? [0, 1, 2].map(r => {
-      const cnt = G.cubeMergeable(r).length;
-      return `<button class="sm ${cnt >= need ? "gold" : ""}" data-cube="${r}" ${cnt >= need ? "" : "disabled"}>${t("cube_merge", { n: need, r: LOC.rar[r] })} (${cnt})</button>`;
-    }).join("") + `<button class="sm" data-scrapall="0">${t("scrap_r", { r: LOC.rar[0] })}</button><button class="sm" data-scrapall="1">${t("scrap_r", { r: LOC.rar[1] })}</button>` : "";
-    let list = st[kindOf[bagKind]].slice();
-    if (filter === "bag") list = list.filter(o => !G.placeOf(bagKind, o.uid));
-    const grade = o => bagKind === "item" || bagKind === "mob" ? rarOf(bagKind, o) : 0;
-    list.sort((a, b) => grade(b) - grade(a) || a.id.localeCompare(b.id) || a.uid - b.uid);
-    const cards = list.length ? list.map(o => cardHtml(bagKind, o)).join("") : `<div class="small">${t("grid_empty_" + bagKind)}</div>`;
-    return `<div class="cube-top">
-      <div class="seg">${["item", "mob", "boss"].map(k => `<button class="sm ${bagKind === k ? "on" : ""}" data-bk="${k}">${t("tab_" + k)} ${counts[k]}</button>`).join("")}</div>
-      <div class="seg"><button class="sm ${filter === "all" ? "on" : ""}" data-filter="all">${t("f_all")}</button><button class="sm ${filter === "bag" ? "on" : ""}" data-filter="bag">${t("f_bag", { n: counts[bagKind] })}</button></div>
-      <button class="sm green" data-mergeall="1">${t("merge_all")}</button>
-      ${cubeBtns}
-      <span class="small" style="margin-left:auto">${t("dust", { n: nf(st.dust) })}</span>
-    </div>
-    <div class="bag-split"><div class="card-grid">${cards}</div><div>${inspectHtml()}</div></div>`;
-  }
-
   // Page 4: 地区与刷图效率
   const huntName = key => t(key.replace(":", "."));
   function pageRegion() {
@@ -1499,12 +1571,17 @@ __ENGINE__
     }
     if (tab === "region" && document.activeElement?.matches("select[data-hunt]")) return;
     if (tab === "set" && lastTab === "set") return;
-    $("page-body").classList.toggle("fixed", tab === "here");
+    $("page-body").classList.toggle("fixed", tab === "here" || tab === "bag");
     const html = tab === "here" ? hereHtml() : tab === "rune" ? pageRune() : tab === "bag" ? pageBag() : tab === "region" ? pageRegion() : pageSet();
     if (html !== pageHtml || lastTab !== tab) {
-      const body = $("page-body"), top = lastTab === tab ? body.scrollTop : 0, g0 = $("dk-grid"), gTop = lastTab === tab && g0 ? g0.scrollTop : 0;
+      const body = $("page-body"), top = lastTab === tab ? body.scrollTop : 0, g0 = $("dk-grid") || $("wk-grid"), gTop = lastTab === tab && g0 ? g0.scrollTop : 0;
+      const r0 = document.querySelector(".wk-rows"), rTop = r0 ? r0.scrollTop : 0;
       body.innerHTML = html; body.scrollTop = top;
-      const g1 = $("dk-grid"); if (g1) g1.scrollTop = gTop; markDrop();
+      const g1 = $("dk-grid") || $("wk-grid"); if (g1) g1.scrollTop = gTop; markDrop();
+      const r1 = document.querySelector(".wk-rows"); if (r1) r1.scrollTop = rTop;
+      // 手机：选中的格子滚进抽屉上面露出的两行
+      if (tab === "bag" && sel && sel.uid !== wkLastSel && g1) { const c = g1.querySelector(".cell.sel"); if (c && PHONE()) g1.scrollTop = c.offsetTop - g1.offsetTop - 4; }
+      wkLastSel = sel ? sel.uid : 0;
       pageHtml = html; lastTab = tab;
     }
     glowUids.clear();
@@ -1547,22 +1624,29 @@ __ENGINE__
       r = G.cubeMerge(+d.cube);
       if (r.ok) toast(t("cube_merged", { name: nameOf("item", r.item), r: LOC.rar[r.item.rar] }));
       else toast(t("cube_need", { n: B.cube_merge_n || 5, r: LOC.rar[+d.cube] }));
-    } else if (d.merge) r = G.merge(+d.merge);
+    } else if (d.short) { b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake"); const du = $("wk-dust"); if (du) { du.classList.add("dust-red"); setTimeout(() => du.classList.remove("dust-red"), 300); } return; }
+    else if (d.scrapmenu) { scrapMenu = !scrapMenu; dirty = true; return; }
+    else if (d.unl) wkUnl = !wkUnl;
+    else if (d.merge) r = G.merge(+d.merge);
     else if (d.mmerge) r = G.mergeMob(+d.mmerge);
     else if (d.feed) r = G.feedBoss(+d.feed);
     else if (d.lock) r = G.lockItem(+d.lock);
     else if (d.scrap) { r = G.scrap(+d.scrap); if (r.ok) { toast(t("scrap_got", { d: r.dust, m: nf(r.magic) })); setSel(null); } }
     else if (d.scrapm) { r = G.scrapMob(+d.scrapm); if (r.ok) { toast(t("scrap_got", { d: r.dust, m: nf(r.magic) })); setSel(null); } }
     else if (d.lvb) r = G.levelBoss(+d.lvb);
-    else if (d.reroll) { const [u, a] = d.reroll.split(":"), it = G.findGear(+u), before = affixText(it.affixes[+a]); r = G.reroll(+u, +a); if (r.ok) toast(before + " → " + affixText(it.affixes[+a])); }
-    else if (d.carve) { const it = G.findGear(+d.carve); r = G.carve(+d.carve); if (r.ok) toast(t("carved") + affixText(it.affixes[G.usedSockets(it) - 1])); }
-    else if (d.reforge) { const [u, a] = d.reforge.split(":"), it = G.findGear(+u), before = affixText(it.affixes[+a]); r = G.reforge(+u, +a); if (r.ok) toast(before + " → " + affixText(it.affixes[+a])); }
+    else if (d.reroll || d.reforge) {
+      // 结果写回原行：原行闪金，升档再飘一个“T3 → T4”；按钮不挪
+      const [u, a] = (d.reroll || d.reforge).split(":"), it = G.findGear(+u), t0 = it.affixes[+a].t || 1;
+      r = d.reroll ? G.reroll(+u, +a) : G.reforge(+u, +a);
+      if (r.ok) { const t1 = it.affixes[+a].t || 1; flash = { uid: +u, ai: +a, until: performance.now() + 700, up: t1 > t0 ? `T${t0} → T${t1}` : "" }; }
+    }
+    else if (d.carve) { const it = G.findGear(+d.carve); r = G.carve(+d.carve); if (r.ok) { affSel = G.usedSockets(it) - 1; flash = { uid: it.uid, ai: affSel, until: performance.now() + 700, up: "" }; } }
     else if (d.off) { const [k, u] = d.off.split(":"); r = G.uninstall(k, +u); }
     else if (d.setsk) { const [i, id] = d.setsk.split(":"); r = G.setSkill(+i, id); }
-    else if (d.mergeall) { if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = t("merge_all_confirm"); return; } r = G.mergeAll(); toast(r.ok ? (r.filled ? t("merged_filled", { n: r.n, m: r.filled }) : t("merged_n", { n: r.n })) : t("nothing_merge")); }
-    else if (d.scrapall != null) { r = G.scrapAll(+d.scrapall); toast(r.ok ? t("scrap_got", { d: r.dust, m: nf(r.magic) }) : t("nothing_scrap")); }
+    else if (d.mergeall) { r = G.mergeAll(); toast(r.ok ? (r.filled ? t("merged_filled", { n: r.n, m: r.filled }) : t("merged_n", { n: r.n })) : t("nothing_merge")); }
+    else if (d.scrapall != null) { scrapMenu = false; r = G.scrapAll(+d.scrapall, bagKind === "item" || bagKind === "mob" ? bagKind : undefined); toast(r.ok ? t("scrap_got", { d: r.dust, m: nf(r.magic) }) : t("nothing_scrap")); }
     else if (d.filter) filter = d.filter;
-    else if (d.bk) { bagKind = d.bk; filter = "all"; }
+    else if (d.bk) { bagKind = d.bk; filter = "all"; scrapMenu = false; }
     else if (d.slot) { const [k, fi, si] = d.slot.split(":"); slotSel = { kind: k, fi: +fi, si: +si }; setFloor(+fi); setSel(null); tab = "here"; dkKind = k; dirty = true; return; }
     else if (d.toggle) { if (d.toggle === "open") G.setAutoOpen(!S().autoOpenOn); else G.setAutoScrap(!S().autoScrapOn); lastTab = null; }
     else if (d.scraprar != null) { G.setAutoScrap(S().autoScrapOn, +d.scraprar); lastTab = null; }
@@ -1574,7 +1658,7 @@ __ENGINE__
     else if (d.do) {
       const k = slotSel ? slotSel.kind : pick && pick.kind;
       if (d.do === "detail") { dkDetail = !dkDetail; dirty = true; return; }
-      if (d.do === "forge") { const [kk, u] = d.u.split(":"); tab = "bag"; bagKind = kk; filter = "all"; setSel({ kind: kk, uid: +u }); lastTab = null; saveUi(); return; }
+      if (d.do === "forge") { const [kk, u] = d.u.split(":"); tab = "bag"; bagKind = "all"; affSel = null; filter = "all"; setSel({ kind: kk, uid: +u }); lastTab = null; saveUi(); return; }
       if (d.do === "off") { const u = slotOcc(slotSel.kind, slotSel.fi, slotSel.si); if (u) { r = G.uninstall(slotSel.kind, u); toast(t("drop_off")); } }
       if (d.do === "fill1") {
         const best = S()[kindOf[k]].filter(o => !G.placeOf(k, o.uid)).sort((a, b) => power(k, b) - power(k, a))[0];
@@ -1617,8 +1701,10 @@ __ENGINE__
         G.markSeen(u); dkDetail = false; dirty = true; return;
       }
     }
-    const c = e.target.closest(".card");
-    if (c && !e.target.closest("button")) { setSel(sel && sel.uid === +c.dataset.uid ? null : { kind: c.dataset.k, uid: +c.dataset.uid }); return; }
+    const wc = tab === "bag" && e.target.closest(".cell[data-uid]");
+    if (wc) { const u = +wc.dataset.uid; affSel = null; scrapMenu = false; setSel(sel && sel.uid === u ? null : { kind: wc.dataset.k, uid: u }); return; }
+    const row = tab === "bag" && e.target.closest(".wr[data-aff]");
+    if (row) { affSel = row.dataset.aff === "e" ? "e" : +row.dataset.aff; dirty = true; return; }
     const b = e.target.closest("button"); if (b) act(b);
   }
   $("page-body").addEventListener("click", onPanelClick);
@@ -1629,7 +1715,7 @@ __ENGINE__
   });
   $("page-nav").addEventListener("click", e => {
     const b = e.target.closest(".tab"); if (!b) return;
-    tab = b.dataset.w; filter = "all"; lastTab = null;
+    tab = b.dataset.w; filter = "all"; lastTab = null; scrapMenu = false;
     if (tab !== "bag") setSel(null);
     if (tab !== "here") { pick = null; dkDetail = false; }
     dirty = true; saveUi();
