@@ -677,7 +677,17 @@
       return tier;
     }
     function setAutoOpen(on) { S.autoOpenOn = !!on; return { ok: true }; }
-    function setAutoScrap(on) { S.autoScrapOn = !!on; return { ok: true }; }
+    // 自动分解：开关 + 档位（分解到哪个稀有度为止，不超过符文给的上限）
+    const autoScrapCap = () => runeLv("auto_scrap") - 1;
+    function setAutoScrap(on, maxRar) {
+      S.autoScrapOn = !!on;
+      if (maxRar != null) S.autoScrapRar = Math.max(0, Math.min(3, maxRar | 0));
+      return { ok: true, max: autoScrapMax() };
+    }
+    function autoScrapMax() {
+      if (!S.autoScrapOn || autoScrapCap() < 0) return -1;
+      return Math.min(autoScrapCap(), S.autoScrapRar ?? autoScrapCap());
+    }
     function shouldAutoOpen(pk) {
       if (pk.raid || !S.autoOpenOn) return false;
       const lv = runeLv("auto_open");
@@ -951,7 +961,7 @@
       const finds = S.finds[pk.region] ??= {};
       let found = false;
       const misses = S.huntMisses?.[pk.region]?.[pk.hunt] || 0;
-      const autoScrapMax = S.autoScrapOn && runeLv("auto_scrap") > 0 ? runeLv("auto_scrap") - 1 : -1;
+      const scrapMax = autoScrapMax();
       const scrapped = { n: 0, dust: 0, magic: 0 };
       for (let i = 0; i < picks; i++) {
         let e = wpick(R.pool);
@@ -962,21 +972,30 @@
         if (kind === "item") {
           const it = rollItem(id, pk.raid || tier >= 2, pk.region);
           const isHuntHit = !!(target && "item:" + id === pk.hunt);
-          if (autoScrapMax >= 0 && it.rar <= autoScrapMax && !ITEMS[id].unique && !isHuntHit) {
+          if (scrapMax >= 0 && it.rar <= scrapMax && !ITEMS[id].unique && !isHuntHit) {
             const d = scrapValue(it), mg = scrapMagic(it);
             S.dust += d; S.magic += mg; S.totalMagic += mg;
             scrapped.n++; scrapped.dust += d; scrapped.magic += mg;
             got.push({ kind: "scrapped", id, rar: it.rar, dust: d, magic: mg });
           } else {
+            it.isNew = true;
             S.items.push(it);
             got.push({ kind, uid: it.uid, id, rar: it.rar });
           }
         } else if (kind === "mob") {
           const m = rollMob(id, pk.raid || tier >= 2, pk.region);
-          got.push({ kind, uid: m.uid, id, rar: m.rar, dup: S.mobs.filter(x => x.id === id && x.rar === m.rar).length });
+          const isHuntHit = !!(target && "mob:" + id === pk.hunt);
+          if (scrapMax >= 0 && m.rar <= scrapMax && !isHuntHit) {
+            const r = scrapMob(m.uid);
+            scrapped.n++; scrapped.dust += r.dust; scrapped.magic += r.magic;
+            got.push({ kind: "scrapped", mob: true, id, rar: m.rar, dust: r.dust, magic: r.magic });
+          } else {
+            m.isNew = true;
+            got.push({ kind, uid: m.uid, id, rar: m.rar, dup: S.mobs.filter(x => x.id === id && x.rar === m.rar).length });
+          }
         } else if (kind === "boss") {
           const dup = S.bosses.some(b => b.id === id);
-          const b = newBoss(id); b.hp = bossMax(b).hp; S.bosses.push(b); got.push({ kind, uid: b.uid, id, dup });
+          const b = newBoss(id); b.hp = bossMax(b).hp; b.isNew = true; S.bosses.push(b); got.push({ kind, uid: b.uid, id, dup });
         } else if (kind === "soul") {
           if (S.bosses.length) { const b = pick(S.bosses); b.souls++; got.push({ kind, uid: b.uid, id: b.id, n: 1 }); }
           else { S.dust += 5; got.push({ kind: "dust", n: 5 }); }
@@ -1042,16 +1061,21 @@
       });
       return slots;
     }
+    // 统一强度：一键上阵、界面的“比现役强”都用它。底数 × 词缀（每条按档位 +40%×档位系数）
+    function power(kind, o) {
+      if (!o) return 0;
+      const af = 1 + (o.affixes || []).filter(a => !a.innate).reduce((n, a) => n + 0.4 * tierK(a.t), 0);
+      if (kind === "item") return itemSc(o) * af * (ITEMS[o.id].unique ? 1.5 : 1);
+      if (kind === "mob") { const m = mobMax(o); return Math.sqrt(m.hp * m.atk) * af; }
+      const b = bossMax(o); return Math.sqrt(b.hp * b.atk) * b.pow;
+    }
+    function markSeen(uid) { const g = findGear(uid) || findBoss(uid); if (g) delete g.isNew; return { ok: !!g }; }
+    function markAllSeen(kind) { for (const g of kind === "mob" ? S.mobs : kind === "boss" ? S.bosses : kind === "item" ? S.items : [...S.items, ...S.mobs, ...S.bosses]) delete g.isNew; return { ok: true }; }
     function fillPlan(kind) {
       const slots = vacantSlots(kind);
       if (!slots.length) return [];
       const pool = kind === "boss" ? S.bosses : kind === "item" ? S.items : S.mobs;
-      function rank(o) {
-        if (kind === "item") return itemSc(o) * (ITEMS[o.id].unique ? 1.5 : 1);
-        if (kind === "mob") return mobMax(o).atk;
-        return o.lv;
-      }
-      return pool.filter(o => !placeOf(kind, o.uid)).sort((a, b) => rank(b) - rank(a))
+      return pool.filter(o => !placeOf(kind, o.uid)).sort((a, b) => power(kind, b) - power(kind, a))
         .slice(0, slots.length).map((o, i) => ({ ...slots[i], kind, uid: o.uid }));
     }
     function applyFill(plan) {
@@ -1186,15 +1210,22 @@
       const filled = n && holes() > before ? deployAll().n : 0;
       return { ok: n > 0, n, filled };
     }
-    function scrapAll(maxRar) {
-      let dust = 0, magic = 0;
-      for (const it of S.items.slice()) {
+    // kind：省略=道具和小怪都分解，"item"/"mob" 只分一种；锁定、上阵、独特的不动
+    function scrapAll(maxRar, kind) {
+      let dust = 0, magic = 0, n = 0;
+      if (kind !== "mob") for (const it of S.items.slice()) {
         if (!it.lock && it.rar <= maxRar && !ITEMS[it.id].unique && !placeOf("item", it.uid)) {
           const r = scrap(it.uid);
-          dust += r.dust || 0; magic += r.magic || 0;
+          if (r.ok) { n++; dust += r.dust || 0; magic += r.magic || 0; }
         }
       }
-      return { ok: dust > 0 || magic > 0, dust, magic };
+      if (kind !== "item") for (const m of S.mobs.slice()) {
+        if (!m.lock && mobRar(m) <= maxRar && !placeOf("mob", m.uid)) {
+          const r = scrapMob(m.uid);
+          if (r.ok) { n++; dust += r.dust || 0; magic += r.magic || 0; }
+        }
+      }
+      return { ok: n > 0, n, dust, magic };
     }
     const rerollCost = it => B.reroll_dust * (1 + (gearKind(it) === "mob" ? mobRar(it) : it.rar));
     function reroll(uid, ai) {
@@ -1333,7 +1364,7 @@
       huntInfo, setHunt, liveMobs, liveBoss, floorClear, mergeable, scrapValue, scrapMagic, cubeMergeable, cubeMerge,
       mobMergeable, mergeMob, bossFood, feedBoss, feedValue, lockItem, mergeAll, scrapAll, mobSkill, boss2,
       runeLv, runeCost, runeReqOk, canBuyRune, buyRune, packCap, packDropChance, offlineRate, offlineCapS, metrics, setAutoOpen, setAutoScrap,
-      rerollCost, carve, carveCost, socketsOf, sockKind, SOCK, usedSockets, pairOn, tierMax, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveMul,
+      rerollCost, carve, carveCost, power, markSeen, markAllSeen, autoScrapMax, autoScrapCap, socketsOf, sockKind, SOCK, usedSockets, pairOn, tierMax, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveMul,
       step, drainFx, magicPerSec, setRegion, startRaid, raidReady, openPack, install, uninstall,
       raidNeed, stopsIn, deployAll, deployCount, pw, setHeat, setAutoHeat, heatOf, heatMaxOf, heatCapOf, autoFill, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill,
       exportSave, loadSave, startNew
