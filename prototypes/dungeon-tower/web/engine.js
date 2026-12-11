@@ -437,8 +437,8 @@
       for (const uid of fl.mobs) { const m = uid && findMob(uid); if (!m) continue; const o = ownMob(m); if (e.mob === m) tick(o, key); else if (!seen.has(o)) tick(o, "f:" + key); seen.add(o); }
       for (const uid of fl.items) tick(uid && findItem(uid), "f:" + key);
       const b = fl.boss && findBoss(fl.boss); if (b) tick(b, (e.boss === b ? "" : "f:") + key);
-      // 首领经验：本层每倒下一个冒险者 +1，满了自动升级（重复的首领给魂，另算）
-      if (b && key === "down" && b.lv < B.boss_lv_max) {
+      // 首领经验：本层每倒下或逃跑一个冒险者 +1，满了自动升级（重复的首领给魂，另算）
+      if (b && (key === "down" || key === "flee") && b.lv < B.boss_lv_max) {
         b.xp = (b.xp || 0) + 1;
         if (b.xp >= bossXpNeed(b)) { b.xp = 0; b.lv++; pushFx({ type: "levelup", kind: "boss", uid: b.uid }); }
       }
@@ -492,7 +492,7 @@
       for (const v of tg) {
         if (v.done) continue;
         runFx({ v, fi, sc, unit, src, item: who.kind === "item" ? who.o : null, say: true }, sy.do);
-        checkEnd(v, fi);
+        if (v.traits) checkEnd(v, fi);  // “对自己”的句子目标是说话的首领或小怪，不按冒险者结算
       }
       if (sy.fx) pushFx(Object.assign({ fi, uid: src.uid }, sy.fx));
     }
