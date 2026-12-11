@@ -1084,7 +1084,7 @@
     }
     function scrapMob(uid) {
       const m = findMob(uid);
-      if (!m || placeOf("mob", uid)) return { ok: false };
+      if (!m || m.lock || placeOf("mob", uid)) return { ok: false };
       const d = Math.round(2 * m.lv * (m.star || 1) * alchMult());
       const mg = Math.round(12 * m.lv * (m.star || 1) * alchMult());
       S.mobs = S.mobs.filter(x => x !== m); S.dust += d; S.magic += mg; S.totalMagic += mg;
@@ -1143,7 +1143,7 @@
       }
     }
     // 小怪：三只同名同星合成，升一星（等级取最高）
-    function mobMergeable(uid) { const m = findMob(uid); return m && mobRar(m) < 3 ? S.mobs.filter(x => x.id === m.id && mobRar(x) === mobRar(m) && x !== m).sort((a, b) => (placeOf("mob", a.uid) ? 1 : 0) - (placeOf("mob", b.uid) ? 1 : 0) || a.lv - b.lv).slice(0, 2) : []; }
+    function mobMergeable(uid) { const m = findMob(uid); return m && mobRar(m) < 3 ? S.mobs.filter(x => x.id === m.id && mobRar(x) === mobRar(m) && x !== m && !x.lock).sort((a, b) => (placeOf("mob", a.uid) ? 1 : 0) - (placeOf("mob", b.uid) ? 1 : 0) || a.lv - b.lv).slice(0, 2) : []; }
     function mergeMob(uid) {
       const m = findMob(uid), others = mobMergeable(uid);
       if (!m || others.length < 2) return { ok: false };
@@ -1171,7 +1171,7 @@
       pushFx({ type: "levelup", kind: "boss", uid, souls: feedValue(food) });
       return { ok: true };
     }
-    function lockItem(uid) { const it = findItem(uid); if (!it) return { ok: false }; it.lock = !it.lock; return { ok: true }; }
+    function lockItem(uid) { const it = findGear(uid); if (!it) return { ok: false }; it.lock = !it.lock; return { ok: true }; }
     // 一键：能合的都合，能升的首领都升
     function mergeAll() {
       let n = 0;
