@@ -98,6 +98,9 @@
         kills: 0, flees: 0, escapes: 0, partiesStopped: 0, partiesLost: 0, packsGot: 0, log: []
       };
       for (const [id, rar, af] of DATA.start.items) S.items.push(newItem(id, rar, af));
+      S.glyphs = [];
+      if (S.items[0] && B.start_sockets) S.items[0].sockets = B.start_sockets;
+      for (const gid of DATA.start.glyphs || []) S.glyphs.push(newGlyph(AFFIX[gid], 1));
       S.floors[0].items = S.items.slice(0, B.first_item_slots).map(i => i.uid);
       for (const id of DATA.start.mobs) { const m = newMob(id); m.ilvl = B.start_mob_ilvl || 1; m.hp = mobMax(m).hp; S.mobs.push(m); }
       S.floors[0].mobs = S.mobs.slice(0, B.first_mob_slots).map(m => m.uid);
@@ -327,13 +330,13 @@
       // 共鸣：本层起反应时，带共鸣的道具对他再出手一次（每层最多 3 次）
       if (fl) fl.items.forEach((uid, si) => {
         const it = uid && findItem(uid);
-        if (!it || !it.affixes.some(a => a.id === "resonance") || v.resN >= 3 || v.done) return;
+        if (!it || !hasSp(it, "resonance") || v.resN >= 3 || v.done) return;
         v.resN++;
         runItem(v, ctx.fi, it, si, true);
       });
       checkEnd(v, ctx.fi);
     }
-    function floorHas(fl, special) { return fl.items.some(uid => { const it = uid && findItem(uid); return it && it.affixes.some(a => a.id === special); }); }
+    function floorHas(fl, special) { return fl.items.some(uid => { const it = uid && findItem(uid); return it && hasSp(it, special); }); }
 
     function runFx(ctx, list) {
       for (const op of list || []) {
@@ -369,7 +372,7 @@
       const d = ITEMS[it.id];
       let sc = itemSc(it);
       for (const a of it.affixes) { const A = AFFIX[a.id]; if ((A.slot === "if" && has(v, A.cond)) || (A.slot === "pair" && pairOn(fi, a))) sc *= a.v; }
-      const ctx = { v, fi, sc, unit: pw(), item: it, src: { kind: "item", uid: it.uid, si }, gilded: it.affixes.some(a => a.id === "gilded") };
+      const ctx = { v, fi, sc, unit: pw(), item: it, src: { kind: "item", uid: it.uid, si }, gilded: hasSp(it, "gilded") };
       it.trig++;
       (v.seen = v.seen || []).push(it.uid);
       runFx(ctx, d.fx);
@@ -384,7 +387,7 @@
       fl.items.forEach((uid, si) => {
         const it = uid && findItem(uid);
         if (!it || v.done) return;
-        if (!again && !skipped && resisted(v, "wary") && !it.affixes.some(a => a.id === "decoy")) { skipped = true; pushFx({ type: "skip", fi, si, vid: v.id }); return; }
+        if (!again && !skipped && resisted(v, "wary") && !hasSp(it, "decoy")) { skipped = true; pushFx({ type: "skip", fi, si, vid: v.id }); return; }
         runItem(v, fi, it, si, again);
       });
     }
@@ -860,34 +863,74 @@
       return r2(v * Math.sqrt(k));
     }
     const rollAffix = (A, rar, tier) => ({ id: A.id, v: rollV(A, rar, tier), t: tier });
-    // 词缀槽：稀有度 +1 个，掉落时空一个，用魔尘刻
-    const isSocket = a => !a.innate && AFFIX[a.id].slot !== "special" && AFFIX[a.id].slot !== "pair";
-    const socketsOf = it => uniq(it) ? it.affixes.filter(isSocket).length : (gearKind(it) === "mob" ? mobRar(it) : it.rar) + 1;
+    // 符文镶嵌（设计者 12-11 选方案甲）：词条是独立的符文，插进装备的孔里生效，拔出来不损坏。
+    // 孔数看稀有度；一件道具上的符文凑齐某个组合就成为符文之语（原来的特殊词缀）。
+    const isSocket = a => !a.innate && AFFIX[a.id].slot !== "special";
+    const socketTable = g => gearKind(g) === "mob" ? (B.mob_sockets || [0, 1, 1, 2]) : (B.item_sockets || [0, 1, 2, 3]);
+    const socketsOf = it => it.sockets ?? (uniq(it) ? 1 : socketTable(it)[gearKind(it) === "mob" ? mobRar(it) : it.rar]);
     const usedSockets = it => it.affixes.filter(isSocket).length;
-    const carveCost = it => (B.carve_dust || 20) * (1 + (gearKind(it) === "mob" ? mobRar(it) : it.rar));
-    function insertAffix(it, a) { it.affixes.splice(usedSockets(it), 0, a); }
-    function carve(uid) {
-      const it = findGear(uid), owner = it && gearKind(it);
-      if (!it || usedSockets(it) >= socketsOf(it) || S.dust < carveCost(it)) return { ok: false };
-      const A = pickAffix(it.affixes.map(a => a.id), S.region, sockKind(usedSockets(it)), owner) || pickAffix(it.affixes.map(a => a.id), S.region, null, owner);
-      if (!A) return { ok: false };
-      S.dust -= carveCost(it);
-      const rar = owner === "mob" ? mobRar(it) : it.rar;
-      insertAffix(it, rollAffix(A, rar, tierFor(S.region, rar)));
-      pushFx({ type: "levelup", kind: owner, uid });
+    const glyphAllowed = (g, A) => !A.only || A.only === gearKind(g);
+    const findGlyph = uid => (S.glyphs || []).find(x => x.uid === uid) || null;
+    function newGlyph(A, tier, extra) { return Object.assign({ uid: S.uidSeq++, id: A.id, v: rollV(A, 0, tier), t: tier }, extra || {}); }
+    // 符文之语：一件道具上的符文含有组合里的全部种类（不看顺序）
+    function wordOf(it) {
+      if (gearKind(it) !== "item") return null;
+      const ids = it.affixes.filter(isSocket).map(a => a.id);
+      const w = (DATA.words || []).find(w => w.need.every(id => ids.includes(id)));
+      return w ? w.id : null;
+    }
+    function refreshWord(it) { const w = wordOf(it); if (w !== it.word) { it.word = w; if (w) pushFx({ type: "word", uid: it.uid, id: w }); } }
+    const hasSp = (it, id) => it.word === id || it.affixes.some(a => a.id === id);
+    function socketGlyph(gearUid, glyphUid) {
+      const g = findGear(gearUid), gl = findGlyph(glyphUid);
+      if (!g || !gl || usedSockets(g) >= socketsOf(g) || !glyphAllowed(g, AFFIX[gl.id]) || g.affixes.some(a => a.id === gl.id)) return { ok: false };
+      S.glyphs = S.glyphs.filter(x => x !== gl);
+      const a = Object.assign({}, gl); delete a.uid; a.gid = gl.uid;
+      g.affixes.splice(usedSockets(g), 0, a);
+      refreshWord(g);
+      pushFx({ type: "socket", kind: gearKind(g), uid: gearUid, glyph: gl.id });
+      return { ok: true, word: g.word || null };
+    }
+    function returnGlyph(a) { const gl = Object.assign({}, a); gl.uid = a.gid || S.uidSeq++; delete gl.gid; (S.glyphs ||= []).push(gl); return gl; }
+    function unsocketGlyph(gearUid, ai) {
+      const g = findGear(gearUid), a = g && g.affixes[ai];
+      if (!a || !isSocket(a)) return { ok: false };
+      g.affixes.splice(ai, 1);
+      const gl = returnGlyph(a);
+      refreshWord(g);
+      pushFx({ type: "unsocket", kind: gearKind(g), uid: gearUid, glyph: gl.id });
+      return { ok: true, glyph: gl };
+    }
+    // 装备被合成吃掉或分解时，孔里的符文退回符文栏
+    function freeGlyphs(g) { for (const a of g.affixes.filter(isSocket)) returnGlyph(a); g.affixes = g.affixes.filter(a => !isSocket(a)); }
+    // 三块同名同档 → 高一档
+    const glyphMergeable = uid => { const gl = findGlyph(uid); return gl && gl.t < tierMax() ? S.glyphs.filter(x => x !== gl && x.id === gl.id && x.t === gl.t && !x.lock).slice(0, 2) : []; };
+    function mergeGlyph(uid) {
+      const gl = findGlyph(uid), others = glyphMergeable(uid);
+      if (!gl || others.length < 2) return { ok: false };
+      S.glyphs = S.glyphs.filter(x => !others.includes(x));
+      gl.t++; gl.v = rollV(AFFIX[gl.id], 0, gl.t);
+      pushFx({ type: "levelup", kind: "glyph", uid });
       return { ok: true };
     }
-    // 配合句：点名本区掉落池里的一只小怪或一件道具，同层就加倍
-    function rollPair(it, rid, tier) {
-      const R = REGIONS[rid || S.region];
-      const opts = (R.pool || []).filter(e => (e[0] === "mob" || e[0] === "item") && e[1] && e[1] !== it.id && !(e[0] === "item" && ITEMS[e[1]] && ITEMS[e[1]].unique));
-      const e = opts.length ? pick(opts) : ["mob", pick(DATA.mobs).id];
-      const A = AFFIX.pair;
-      return { id: "pair", k: e[0], ref: e[1], v: rollV(A, it.rar ?? mobRar(it), tier), t: tier };
+    // 符文按装备等级解锁种类：等级越高能出的种类越多
+    const glyphLv = A => A.lv || 1;
+    function rollGlyph(rid, raid) {
+      const lv = ilvlAt(rid, raid), w = (REGIONS[rid || S.region].affix_w) || {};
+      const pool = DATA.affixes.filter(A => glyphLv(A) <= lv).map(A => [A, 0, w[A.id] ?? 1]);
+      if (!pool.length) return null;
+      const A = wpick(pool)[0], tier = tierFor(rid, 1, raid);
+      const gl = A.slot === "pair" ? Object.assign(newGlyph(A, tier), pairRef(rid)) : newGlyph(A, tier);
+      (S.glyphs ||= []).push(gl);
+      return gl;
     }
-    function addPair(it, rid, raid) {
-      const rar = gearKind(it) === "mob" ? mobRar(it) : it.rar;
-      if (rar >= 2 && AFFIX.pair && !it.affixes.some(a => a.id === "pair")) it.affixes.push(rollPair(it, rid, tierFor(rid, rar, raid)));
+    // 配合句：点名本区掉落池里的一只小怪或一件道具，同层就加倍
+    // 配合符文：点名本区掉落池里的一只小怪或一件道具，同层就加倍
+    function pairRef(rid) {
+      const R = REGIONS[rid || S.region];
+      const opts = (R.pool || []).filter(e => (e[0] === "mob" || e[0] === "item") && e[1] && !(e[0] === "item" && ITEMS[e[1]] && ITEMS[e[1]].unique));
+      const e = opts.length ? pick(opts) : ["mob", pick(DATA.mobs).id];
+      return { k: e[0], ref: e[1] };
     }
     function pairOn(fi, a) {
       const fl = S.floors[fi];
@@ -910,29 +953,16 @@
       return pool.length ? wpick(pool)[0] : null;
     }
     function rollItem(id, raid, rid) {
-      const rar = ITEMS[id].unique ? 3 : rollRar(raid), affixes = [];
-      for (let k = 0; k < rar; k++) {
-        const A = pickAffix(affixes.map(a => a.id), rid, sockKind(k)) || pickAffix(affixes.map(a => a.id), rid);
-        if (!A) break;
-        affixes.push(rollAffix(A, rar, tierFor(rid, rar, raid)));
-      }
-      if (!ITEMS[id].unique && (rar === 3 || (raid && rng() < 0.3))) affixes.push({ id: pick(DATA.specials).id, v: 0 });
-      const it = newItem(id, rar, affixes);
+      const rar = ITEMS[id].unique ? 3 : rollRar(raid);
+      const it = newItem(id, rar, []);
       it.ilvl = ilvlAt(rid, raid);
-      if (!ITEMS[id].unique) addPair(it, rid, raid);
       return it;
     }
     function rollMob(id, raid, rid) {
-      const rar = rollRar(raid, "mob"), affixes = [];
-      for (let k = 0; k < rar; k++) {
-        const A = pickAffix(affixes.map(a => a.id), rid, sockKind(k), "mob") || pickAffix(affixes.map(a => a.id), rid, null, "mob");
-        if (!A) break;
-        affixes.push(rollAffix(A, rar, tierFor(rid, rar, raid)));
-      }
-      const m = newMob(id, rar, affixes);
+      const rar = rollRar(raid, "mob");
+      const m = newMob(id, rar, []);
       m.ilvl = ilvlAt(rid, raid);
       S.mobs.push(m);
-      addPair(m, rid, raid);
       m.hp = mobMax(m).hp;
       return m;
     }
@@ -966,7 +996,11 @@
       const misses = S.huntMisses?.[pk.region]?.[pk.hunt] || 0;
       const scrapMax = autoScrapMax();
       const scrapped = { n: 0, dust: 0, magic: 0 };
+      // 符文：每件有一定几率换成一块符文，讨伐包另给一块；种类按装备等级解锁
+      const glyphHere = () => { const gl = rollGlyph(pk.region, pk.raid); if (gl) got.push({ kind: "glyph", uid: gl.uid, id: gl.id, t: gl.t }); };
+      if (pk.raid) glyphHere();
       for (let i = 0; i < picks; i++) {
+        if (!pk.raid && !(target && i === picks - 1) && rng() < (B.glyph_p ?? 0.3)) { glyphHere(); continue; }
         let e = wpick(R.pool);
         if (target && !found && i === picks - 1 && (misses >= 2 || rng() < 0.35)) e = target;
         if (pk.raid && i === 0) e = ["boss", pick(R.raid_boss), 1];
@@ -1106,6 +1140,7 @@
       const it = findItem(uid);
       if (!it || it.lock || placeOf("item", uid)) return { ok: false };
       const d = scrapValue(it), mg = scrapMagic(it);
+      freeGlyphs(it);
       S.items = S.items.filter(x => x !== it); S.dust += d; S.magic += mg; S.totalMagic += mg;
       return { ok: true, dust: d, magic: mg };
     }
@@ -1115,6 +1150,7 @@
       const m = findMob(uid);
       if (!m || m.lock || placeOf("mob", uid)) return { ok: false };
       const d = scrapMobValue(m), mg = scrapMobMagic(m);
+      freeGlyphs(m);
       S.mobs = S.mobs.filter(x => x !== m); S.dust += d; S.magic += mg; S.totalMagic += mg;
       return { ok: true, dust: d, magic: mg };
     }
@@ -1124,14 +1160,11 @@
       const it = findItem(uid), others = mergeable(uid);
       if (!it || others.length < 2) return { ok: false };
       takeSlot("item", it, others);
+      for (const o of others) freeGlyphs(o);
       S.items = S.items.filter(x => !others.includes(x));
-      it.rar++;
+      it.rar++; delete it.sockets;
       it.enh = Math.max(it.enh, ...others.map(o => o.enh));
       it.ilvl = Math.max(it.ilvl || 1, ...others.map(o => o.ilvl || 1));
-      const A = pickAffix(it.affixes.map(a => a.id), S.region, sockKind(usedSockets(it))) || pickAffix(it.affixes.map(a => a.id));
-      if (A && usedSockets(it) < socketsOf(it)) insertAffix(it, rollAffix(A, it.rar, tierFor(S.region, it.rar)));
-      addPair(it, S.region);
-      if (it.rar === 3 && !it.affixes.some(a => AFFIX[a.id].slot === "special")) it.affixes.push({ id: pick(DATA.specials).id, v: 0 });
       pushFx({ type: "levelup", kind: "item", uid });
       return { ok: true };
     }
@@ -1147,17 +1180,10 @@
       if (list.length < need) return { ok: false };
       const eat = list.slice(0, need);
       const baseId = pick(eat).id;
+      for (const o of eat) freeGlyphs(o);
       S.items = S.items.filter(x => !eat.includes(x));
-      const nextRar = rar + 1, affixes = [];
-      for (let k = 0; k < nextRar; k++) {
-        const A = pickAffix(affixes.map(a => a.id), S.region, sockKind(k)) || pickAffix(affixes.map(a => a.id), S.region);
-        if (!A) break;
-        affixes.push(rollAffix(A, nextRar, tierFor(S.region, nextRar)));
-      }
-      if (nextRar === 3) affixes.push({ id: pick(DATA.specials).id, v: 0 });
-      const it = newItem(baseId, nextRar, affixes);
+      const it = newItem(baseId, rar + 1, []);
       it.ilvl = Math.max(...eat.map(o => o.ilvl || 1));
-      addPair(it, S.region);
       S.items.push(it);
       pushFx({ type: "levelup", kind: "item", uid: it.uid });
       return { ok: true, item: it };
@@ -1176,14 +1202,12 @@
       const m = findMob(uid), others = mobMergeable(uid);
       if (!m || others.length < 2) return { ok: false };
       takeSlot("mob", m, others);
+      for (const o of others) freeGlyphs(o);
       S.mobs = S.mobs.filter(x => !others.includes(x));
       const veteran = [m, ...others].sort((a, b) => b.lv - a.lv || b.xp - a.xp)[0];
       m.rar = mobRar(m) + 1; m.star = m.rar + 1; m.lv = veteran.lv; m.xp = veteran.xp;
       m.ilvl = Math.max(m.ilvl || 1, ...others.map(o => o.ilvl || 1));
-      m.affixes = m.affixes || [];
-      const A = pickAffix(m.affixes.map(a => a.id), S.region, sockKind(usedSockets(m)), "mob");
-      if (A && usedSockets(m) < socketsOf(m)) insertAffix(m, rollAffix(A, m.rar, tierFor(S.region, m.rar)));
-      addPair(m, S.region);
+      m.affixes = m.affixes || []; delete m.sockets;
       if (m.revive <= 0) m.hp = mobMax(m).hp;
       pushFx({ type: "levelup", kind: "mob", uid, star: m.star });
       return { ok: true };
@@ -1369,7 +1393,7 @@
       huntInfo, setHunt, liveMobs, liveBoss, floorClear, mergeable, scrapValue, scrapMagic, cubeMergeable, cubeMerge,
       mobMergeable, mergeMob, bossFood, feedBoss, feedValue, lockItem, mergeAll, scrapAll, mobSkill, boss2,
       runeLv, runeCost, runeReqOk, canBuyRune, buyRune, packCap, packDropChance, packCdOf, packIn, offlineRate, offlineCapS, metrics, setAutoOpen, setAutoScrap,
-      rerollCost, carve, carveCost, scrapMobValue, scrapMobMagic, power, markSeen, markAllSeen, autoScrapMax, autoScrapCap, socketsOf, sockKind, SOCK, usedSockets, pairOn, tierMax, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveMul,
+      rerollCost, socketGlyph, unsocketGlyph, mergeGlyph, glyphMergeable, findGlyph, wordOf, scrapMobValue, scrapMobMagic, power, markSeen, markAllSeen, autoScrapMax, autoScrapCap, socketsOf, sockKind, SOCK, usedSockets, pairOn, tierMax, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveMul,
       step, drainFx, magicPerSec, setRegion, startRaid, raidReady, openPack, install, uninstall,
       raidNeed, stopsIn, deployAll, deployCount, pw, setHeat, setAutoHeat, heatOf, heatMaxOf, heatCapOf, autoFill, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill,
       exportSave, loadSave, startNew

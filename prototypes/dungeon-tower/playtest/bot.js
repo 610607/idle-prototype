@@ -31,6 +31,15 @@ function act() {
   g.mergeAll();
   for (let r = 0; r < 3; r++) while (g.cubeMerge(r).ok) {}
   g.deployAll();
+  // 符文：同名同档三合一，再按档位从高到低插进上阵装备的空孔
+  for (const gl of (st.glyphs || []).slice()) if (g.findGlyph(gl.uid)) while (g.mergeGlyph(gl.uid).ok) {}
+  for (const f of st.floors) for (const [kind, arr] of [["item", f.items], ["mob", f.mobs]]) for (const uid of arr) {
+    const gear = uid && g.findGear(uid); if (!gear) continue;
+    for (const gl of (st.glyphs || []).slice().sort((a, b) => b.t - a.t)) {
+      if (g.usedSockets(gear) >= g.socketsOf(gear)) break;
+      g.socketGlyph(gear.uid, gl.uid);
+    }
+  }
   // 同名道具换上底数更高的（装备等级/稀有度）
   st.floors.forEach((f, fi) => f.items.forEach((uid, si) => {
     const cur = uid && g.findItem(uid); if (!cur) return;

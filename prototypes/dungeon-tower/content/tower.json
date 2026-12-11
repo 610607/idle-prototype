@@ -1,5 +1,5 @@
 {
- "version": 5,
+ "version": 6,
  "balance": {
   "start_magic": 60,
   "walk_s": 1.25,
@@ -176,7 +176,21 @@
    2
   ],
   "start_mob_ilvl": 8,
-  "pack_first_s": 20
+  "pack_first_s": 20,
+  "item_sockets": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "mob_sockets": [
+   0,
+   1,
+   1,
+   2
+  ],
+  "glyph_p": 0.2,
+  "start_sockets": 1
  },
  "runes": [
   {
@@ -762,8 +776,8 @@
   },
   {
    "id": "trade",
-   "scale": 15,
-   "bounty": 24,
+   "scale": 8,
+   "bounty": 20,
    "party": [
     3,
     4
@@ -852,8 +866,8 @@
   },
   {
    "id": "outpost",
-   "scale": 120,
-   "bounty": 70,
+   "scale": 50,
+   "bounty": 55,
    "party": [
     3,
     5
@@ -946,8 +960,8 @@
   },
   {
    "id": "citadel",
-   "scale": 1000,
-   "bounty": 200,
+   "scale": 300,
+   "bounty": 150,
    "party": [
     4,
     5
@@ -1417,7 +1431,8 @@
    "range": [
     1,
     3
-   ]
+   ],
+   "lv": 1
   },
   {
    "id": "add_dark",
@@ -1428,7 +1443,8 @@
    "range": [
     1,
     3
-   ]
+   ],
+   "lv": 6
   },
   {
    "id": "add_fire",
@@ -1439,7 +1455,8 @@
    "range": [
     1,
     2
-   ]
+   ],
+   "lv": 1
   },
   {
    "id": "add_oil",
@@ -1450,7 +1467,8 @@
    "range": [
     1,
     3
-   ]
+   ],
+   "lv": 11
   },
   {
    "id": "add_gold",
@@ -1461,7 +1479,8 @@
    "range": [
     2,
     5
-   ]
+   ],
+   "lv": 11
   },
   {
    "id": "add_poison",
@@ -1472,7 +1491,8 @@
    "range": [
     1,
     3
-   ]
+   ],
+   "lv": 16
   },
   {
    "id": "vs_hurt",
@@ -1481,7 +1501,8 @@
    "range": [
     1.3,
     2.0
-   ]
+   ],
+   "lv": 1
   },
   {
    "id": "vs_laden",
@@ -1490,7 +1511,8 @@
    "range": [
     1.3,
     2.0
-   ]
+   ],
+   "lv": 11
   },
   {
    "id": "vs_burn",
@@ -1499,7 +1521,8 @@
    "range": [
     1.4,
     2.2
-   ]
+   ],
+   "lv": 16
   },
   {
    "id": "vs_raid",
@@ -1508,7 +1531,8 @@
    "range": [
     1.5,
     2.5
-   ]
+   ],
+   "lv": 6
   },
   {
    "id": "every",
@@ -1517,7 +1541,8 @@
     8,
     4
    ],
-   "only": "item"
+   "only": "item",
+   "lv": 21
   },
   {
    "id": "splash",
@@ -1525,7 +1550,8 @@
    "range": [
     0.4,
     0.8
-   ]
+   ],
+   "lv": 6
   },
   {
    "id": "pair",
@@ -1533,7 +1559,8 @@
    "range": [
     1.3,
     1.8
-   ]
+   ],
+   "lv": 11
   }
  ],
  "specials": [
@@ -1854,6 +1881,71 @@
   ],
   "skills": [
    "blood_rain"
+  ],
+  "glyphs": [
+   "add_blade"
   ]
- }
+ },
+ "words": [
+  {
+   "id": "aftershock",
+   "need": [
+    "add_blade",
+    "splash",
+    "vs_hurt"
+   ]
+  },
+  {
+   "id": "remains",
+   "need": [
+    "add_dark",
+    "vs_raid"
+   ]
+  },
+  {
+   "id": "decoy",
+   "need": [
+    "vs_raid",
+    "add_oil",
+    "splash"
+   ]
+  },
+  {
+   "id": "gilded",
+   "need": [
+    "add_gold",
+    "vs_laden"
+   ]
+  },
+  {
+   "id": "selfburn",
+   "need": [
+    "add_fire",
+    "add_oil",
+    "vs_burn"
+   ]
+  },
+  {
+   "id": "backtrack",
+   "need": [
+    "add_dark",
+    "vs_burn"
+   ]
+  },
+  {
+   "id": "resonance",
+   "need": [
+    "add_poison",
+    "every"
+   ]
+  },
+  {
+   "id": "mirror",
+   "need": [
+    "pair",
+    "every",
+    "splash"
+   ]
+  }
+ ]
 }
