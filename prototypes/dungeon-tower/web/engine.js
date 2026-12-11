@@ -437,7 +437,13 @@
       for (const uid of fl.mobs) { const m = uid && findMob(uid); if (!m) continue; const o = ownMob(m); if (e.mob === m) tick(o, key); else if (!seen.has(o)) tick(o, "f:" + key); seen.add(o); }
       for (const uid of fl.items) tick(uid && findItem(uid), "f:" + key);
       const b = fl.boss && findBoss(fl.boss); if (b) tick(b, (e.boss === b ? "" : "f:") + key);
+      // 首领经验：本层每倒下一个冒险者 +1，满了自动升级（重复的首领给魂，另算）
+      if (b && key === "down" && b.lv < B.boss_lv_max) {
+        b.xp = (b.xp || 0) + 1;
+        if (b.xp >= bossXpNeed(b)) { b.xp = 0; b.lv++; pushFx({ type: "levelup", kind: "boss", uid: b.uid }); }
+      }
     }
+    const bossXpNeed = b => (B.boss_xp_lv || 25) * b.lv;
     function recordRx(fl, id) {
       if (!fl) return;
       for (const o of new Set([...fl.mobs.map(u => u && ownMob(findMob(u))), ...fl.items.map(u => u && findItem(u)), fl.boss && findBoss(fl.boss)])) if (o) { o.rec ??= {}; o.rec["rx:" + id] = (o.rec["rx:" + id] || 0) + 1; }
@@ -1614,7 +1620,7 @@
       rerollCost, socketGlyph, unsocketGlyph, mergeGlyph, glyphMergeable, findGlyph, wordOf, scrapMobValue, scrapMobMagic, power, markSeen, markAllSeen, autoScrapMax, autoScrapCap, socketsOf, sockKind, SOCK, usedSockets, pairOn, tierMax, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveMul,
       step, drainFx, magicPerSec, setRegion, startRaid, raidReady, openPack, install, uninstall,
       raidNeed, stopsIn, deployAll, deployCount, pw, setHeat, setAutoHeat, heatOf, heatMaxOf, heatCapOf, autoFill, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill,
-      exportSave, loadSave, startNew, has, TAGS, chainCap, setForm, formOpen, formOf, recOf, awOf, mobSays, bossSays, whenOf, rosterNeed, ownMob, troopSize
+      exportSave, loadSave, startNew, has, TAGS, chainCap, setForm, formOpen, formOf, recOf, awOf, mobSays, bossSays, whenOf, rosterNeed, ownMob, troopSize, bossXpNeed
     };
   }
   return { createGame };

@@ -1901,7 +1901,7 @@ __ENGINE__
     let left = "", right = "";
     if (kind === "boss") {
       const need = G.bossSoulsNeed(o), food = G.bossFood(o.uid);
-      left = `<button class="gold" data-lvb="${o.uid}" ${o.souls >= need ? "" : "disabled"}>${t("boss_up")}</button><button data-feed="${o.uid}" ${food.length ? "" : "disabled"}>${food.length ? t("feed", { n: G.feedValue(food[0]) }) : t("wk_nofood")}</button>`;
+      left = `<button class="gold" data-lvb="${o.uid}" ${o.souls >= need ? "" : "disabled"}>${t("boss_up")}</button>${food.length ? `<button data-feed="${o.uid}">${t("feed", { n: G.feedValue(food[0]) })}</button>` : ""}`;
       left += `<button class="gold" data-btree="${o.uid}">${t("btal_open", { n: G.bossTalPoints(o) })}</button>`;
       right = placed ? `<button data-off="boss:${o.uid}">${t("remove")}</button>` : "";
     } else {
@@ -1911,7 +1911,7 @@ __ENGINE__
       const why = placed ? t("why_placed") : o.lock ? t("why_locked") : kind === "item" && G.ITEMS[o.id].unique ? t("unique") : "";
       right = `<button data-lock="${o.uid}">${o.lock ? t("unlock") : t("lock")}</button>` + (why ? `<button disabled>${why}</button>` : `<button data-${kind === "item" ? "scrap" : "scrapm"}="${o.uid}">${t("scrap", { n: nf(sv) })}</button>`);
     }
-    const sub = kind === "boss" ? `${t("lv", { n: o.lv })} · ${G.bossSoulsNeed(o) === Infinity ? t("max") : t("souls", { n: o.souls, need: G.bossSoulsNeed(o) })}` : `${LOC.rar[rarOf(kind, o)]} · ${ilvl(o)}${placed ? " · " + t("floor", { n: st.floors[placed.fi].depth }) : ""}`;
+    const sub = kind === "boss" ? `${t("lv", { n: o.lv })} · ${G.bossSoulsNeed(o) === Infinity ? t("max") : t("boss_xp", { n: o.xp || 0, need: G.bossXpNeed(o) }) + " · " + t("souls", { n: o.souls, need: G.bossSoulsNeed(o) })}` : `${LOC.rar[rarOf(kind, o)]} · ${ilvl(o)}${placed ? " · " + t("floor", { n: st.floors[placed.fi].depth }) : ""}`;
     const note = kind === "item" ? `${t("trig", { n: nf(o.trig) })} · ${t("earned", { n: nf(o.earned) })}` : kind === "mob" ? t("earned", { n: nf(o.earned) }) : "";
     return `<div class="wk-card">
       <div class="wk-head">${icon(artOf(kind, o))}<div><b class="rar${gradeOf(kind, o)}">${nameOf(kind, o)}</b><div class="rr">${sub}</div></div><button class="sm x" data-desel="1">✕</button></div>

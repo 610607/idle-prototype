@@ -199,7 +199,8 @@
   "boss_tal_per_lv": 1,
   "chain_cap": 3,
   "mob_roster": true,
-  "boss_roster": true
+  "boss_roster": true,
+  "boss_xp_lv": 25
  },
  "runes": [
   {
@@ -1851,7 +1852,7 @@
      "id": "shard",
      "need": {
       "key": "mdown",
-      "n": 150
+      "n": 40
      },
      "say": [
       {
@@ -1931,7 +1932,7 @@
      "id": "nightcry",
      "need": {
       "key": "rise",
-      "n": 150
+      "n": 40
      },
      "revive": 0.6,
      "say": [
@@ -2010,7 +2011,7 @@
      "id": "tide",
      "need": {
       "key": "rise",
-      "n": 150
+      "n": 40
      },
      "revive": 1.3,
      "say": [
@@ -2089,7 +2090,7 @@
      "id": "swarm",
      "need": {
       "key": "mdown",
-      "n": 150
+      "n": 40
      },
      "revive": 0.4,
      "say": [
@@ -2169,7 +2170,7 @@
      "id": "bog",
      "need": {
       "key": "rise",
-      "n": 150
+      "n": 40
      },
      "say": [
       {
@@ -2247,7 +2248,7 @@
      "id": "swarm",
      "need": {
       "key": "mdown",
-      "n": 150
+      "n": 40
      },
      "say": [
       {
@@ -2337,7 +2338,7 @@
      "id": "maw",
      "need": {
       "key": "f:down",
-      "n": 600
+      "n": 150
      },
      "say": [
       {
