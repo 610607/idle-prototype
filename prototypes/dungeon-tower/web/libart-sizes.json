@@ -1,0 +1,1094 @@
+{
+"adv.bounty.atk": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.bounty.cheer": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.bounty.down": {
+"n": 1,
+"wh": [
+48,
+48
+]
+},
+"adv.bounty.hit": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.bounty.idle": {
+"n": 4,
+"wh": [
+48,
+48
+]
+},
+"adv.bounty.magic": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.bounty.walk": {
+"n": 4,
+"wh": [
+48,
+48
+]
+},
+"adv.hunter.atk": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.hunter.cheer": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.hunter.down": {
+"n": 1,
+"wh": [
+48,
+48
+]
+},
+"adv.hunter.hit": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.hunter.idle": {
+"n": 4,
+"wh": [
+48,
+48
+]
+},
+"adv.hunter.magic": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.hunter.walk": {
+"n": 4,
+"wh": [
+48,
+48
+]
+},
+"adv.knight.atk": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.knight.cheer": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.knight.down": {
+"n": 1,
+"wh": [
+48,
+48
+]
+},
+"adv.knight.hit": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.knight.idle": {
+"n": 4,
+"wh": [
+48,
+48
+]
+},
+"adv.knight.magic": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.knight.walk": {
+"n": 4,
+"wh": [
+48,
+48
+]
+},
+"adv.mage.atk": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.mage.cheer": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.mage.down": {
+"n": 1,
+"wh": [
+48,
+48
+]
+},
+"adv.mage.hit": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.mage.idle": {
+"n": 4,
+"wh": [
+48,
+48
+]
+},
+"adv.mage.magic": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.mage.walk": {
+"n": 4,
+"wh": [
+48,
+48
+]
+},
+"adv.merchant.atk": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.merchant.cheer": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.merchant.down": {
+"n": 1,
+"wh": [
+48,
+48
+]
+},
+"adv.merchant.hit": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.merchant.idle": {
+"n": 4,
+"wh": [
+48,
+48
+]
+},
+"adv.merchant.magic": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.merchant.walk": {
+"n": 4,
+"wh": [
+48,
+48
+]
+},
+"adv.noble.atk": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.noble.cheer": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.noble.down": {
+"n": 1,
+"wh": [
+48,
+48
+]
+},
+"adv.noble.hit": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.noble.idle": {
+"n": 4,
+"wh": [
+48,
+48
+]
+},
+"adv.noble.magic": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.noble.walk": {
+"n": 4,
+"wh": [
+48,
+48
+]
+},
+"adv.novice.atk": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.novice.cheer": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.novice.down": {
+"n": 1,
+"wh": [
+48,
+48
+]
+},
+"adv.novice.hit": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.novice.idle": {
+"n": 4,
+"wh": [
+48,
+48
+]
+},
+"adv.novice.magic": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.novice.walk": {
+"n": 4,
+"wh": [
+48,
+48
+]
+},
+"adv.priest.atk": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.priest.cheer": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.priest.down": {
+"n": 1,
+"wh": [
+48,
+48
+]
+},
+"adv.priest.hit": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.priest.idle": {
+"n": 4,
+"wh": [
+48,
+48
+]
+},
+"adv.priest.magic": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.priest.walk": {
+"n": 4,
+"wh": [
+48,
+48
+]
+},
+"adv.torchbearer.atk": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.torchbearer.cheer": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.torchbearer.down": {
+"n": 1,
+"wh": [
+48,
+48
+]
+},
+"adv.torchbearer.hit": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.torchbearer.idle": {
+"n": 4,
+"wh": [
+48,
+48
+]
+},
+"adv.torchbearer.magic": {
+"n": 3,
+"wh": [
+48,
+48
+]
+},
+"adv.torchbearer.walk": {
+"n": 4,
+"wh": [
+48,
+48
+]
+},
+"boss.doppel": {
+"n": 4,
+"wh": [
+26,
+41
+]
+},
+"boss.lich": {
+"n": 4,
+"wh": [
+35,
+48
+]
+},
+"boss.manticore": {
+"n": 4,
+"wh": [
+35,
+43
+]
+},
+"boss.ratking": {
+"n": 4,
+"wh": [
+16,
+30
+]
+},
+"boss.salamander": {
+"n": 4,
+"wh": [
+30,
+45
+]
+},
+"boss.shade": {
+"n": 4,
+"wh": [
+22,
+37
+]
+},
+"boss.succubus": {
+"n": 4,
+"wh": [
+24,
+32
+]
+},
+"chest.0": {
+"n": 4,
+"wh": [
+19,
+19
+]
+},
+"chest.1": {
+"n": 4,
+"wh": [
+19,
+19
+]
+},
+"chest.2": {
+"n": 4,
+"wh": [
+19,
+19
+]
+},
+"chest.3": {
+"n": 4,
+"wh": [
+19,
+19
+]
+},
+"flame": {
+"n": 4,
+"wh": [
+8,
+13
+]
+},
+"fx.bite": {
+"n": 8,
+"wh": [
+14,
+37
+]
+},
+"fx.blade": {
+"n": 6,
+"wh": [
+27,
+44
+]
+},
+"fx.bolt": {
+"n": 6,
+"wh": [
+27,
+41
+]
+},
+"fx.boom": {
+"n": 8,
+"wh": [
+43,
+37
+]
+},
+"fx.claw": {
+"n": 6,
+"wh": [
+40,
+36
+]
+},
+"fx.dark": {
+"n": 10,
+"wh": [
+28,
+26
+]
+},
+"fx.fire": {
+"n": 4,
+"wh": [
+10,
+23
+]
+},
+"fx.gem": {
+"n": 4,
+"wh": [
+10,
+10
+]
+},
+"fx.heal": {
+"n": 9,
+"wh": [
+36,
+14
+]
+},
+"fx.holy": {
+"n": 9,
+"wh": [
+13,
+48
+]
+},
+"fx.impact": {
+"n": 6,
+"wh": [
+24,
+15
+]
+},
+"fx.poison": {
+"n": 8,
+"wh": [
+13,
+19
+]
+},
+"fx.ring": {
+"n": 6,
+"wh": [
+28,
+28
+]
+},
+"fx.skull": {
+"n": 8,
+"wh": [
+22,
+30
+]
+},
+"fx.smoke": {
+"n": 6,
+"wh": [
+16,
+23
+]
+},
+"fx.spark": {
+"n": 6,
+"wh": [
+21,
+12
+]
+},
+"fx.stars": {
+"n": 10,
+"wh": [
+20,
+32
+]
+},
+"icon.bag": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.boss": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.dust": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.glyph": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.gold": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.here": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.lock": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.region": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.rune": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.set": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.skill.blood_rain": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.skill.echo": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.skill.feast": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.skill.gold_rain": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.skill.nightmare": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.up": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"item.altar": {
+"n": 1,
+"wh": [
+21,
+13
+]
+},
+"item.barrel": {
+"n": 1,
+"wh": [
+14,
+20
+]
+},
+"item.bat_t": {
+"n": 1,
+"wh": [
+15,
+27
+]
+},
+"item.brazier": {
+"n": 4,
+"wh": [
+11,
+18
+]
+},
+"item.chest": {
+"n": 1,
+"wh": [
+19,
+18
+]
+},
+"item.coffin": {
+"n": 1,
+"wh": [
+19,
+31
+]
+},
+"item.ember": {
+"n": 4,
+"wh": [
+8,
+26
+]
+},
+"item.gallows": {
+"n": 4,
+"wh": [
+16,
+21
+]
+},
+"item.maiden": {
+"n": 1,
+"wh": [
+14,
+19
+]
+},
+"item.reliquary": {
+"n": 1,
+"wh": [
+12,
+21
+]
+},
+"item.scales": {
+"n": 4,
+"wh": [
+13,
+29
+]
+},
+"item.shroom": {
+"n": 1,
+"wh": [
+22,
+26
+]
+},
+"item.skeleton_t": {
+"n": 1,
+"wh": [
+40,
+23
+]
+},
+"item.slime_t": {
+"n": 1,
+"wh": [
+16,
+19
+]
+},
+"item.spikes": {
+"n": 4,
+"wh": [
+13,
+14
+]
+},
+"item.torch": {
+"n": 4,
+"wh": [
+12,
+27
+]
+},
+"item.web": {
+"n": 1,
+"wh": [
+30,
+24
+]
+},
+"item.weeping": {
+"n": 1,
+"wh": [
+16,
+22
+]
+},
+"item.wisp_t": {
+"n": 4,
+"wh": [
+13,
+29
+]
+},
+"item.wraith": {
+"n": 1,
+"wh": [
+14,
+29
+]
+},
+"mob.bat": {
+"n": 4,
+"wh": [
+25,
+33
+]
+},
+"mob.mimic": {
+"n": 4,
+"wh": [
+21,
+20
+]
+},
+"mob.rat": {
+"n": 4,
+"wh": [
+23,
+12
+]
+},
+"mob.skeleton": {
+"n": 4,
+"wh": [
+15,
+33
+]
+},
+"mob.slime": {
+"n": 4,
+"wh": [
+15,
+19
+]
+},
+"mob.wisp": {
+"n": 4,
+"wh": [
+14,
+31
+]
+},
+"mob.zombie": {
+"n": 4,
+"wh": [
+16,
+33
+]
+},
+"ui.band": {
+"n": 1,
+"wh": [
+32,
+8
+]
+},
+"ui.brick": {
+"n": 1,
+"wh": [
+16,
+24
+]
+},
+"ui.crate": {
+"n": 1,
+"wh": [
+16,
+10
+]
+},
+"ui.crate2": {
+"n": 1,
+"wh": [
+16,
+10
+]
+},
+"wall.blue.banner": {
+"n": 1,
+"wh": [
+32,
+48
+]
+},
+"wall.blue.brick": {
+"n": 1,
+"wh": [
+16,
+48
+]
+},
+"wall.blue.door": {
+"n": 1,
+"wh": [
+48,
+64
+]
+},
+"wall.blue.floor": {
+"n": 1,
+"wh": [
+16,
+16
+]
+},
+"wall.blue.floor2": {
+"n": 1,
+"wh": [
+16,
+16
+]
+},
+"wall.blue.pillar": {
+"n": 1,
+"wh": [
+16,
+52
+]
+},
+"wall.sand.banner": {
+"n": 1,
+"wh": [
+16,
+48
+]
+},
+"wall.sand.brick": {
+"n": 1,
+"wh": [
+16,
+48
+]
+},
+"wall.sand.door": {
+"n": 1,
+"wh": [
+32,
+48
+]
+},
+"wall.sand.floor": {
+"n": 1,
+"wh": [
+16,
+16
+]
+},
+"wall.sand.floor2": {
+"n": 1,
+"wh": [
+16,
+16
+]
+},
+"wall.white.banner": {
+"n": 1,
+"wh": [
+32,
+48
+]
+},
+"wall.white.brick": {
+"n": 1,
+"wh": [
+16,
+48
+]
+},
+"wall.white.door": {
+"n": 1,
+"wh": [
+48,
+64
+]
+},
+"wall.white.floor": {
+"n": 1,
+"wh": [
+16,
+16
+]
+},
+"wall.white.floor2": {
+"n": 1,
+"wh": [
+16,
+16
+]
+},
+"wall.white.pillar": {
+"n": 1,
+"wh": [
+16,
+52
+]
+}
+}

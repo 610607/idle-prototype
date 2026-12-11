@@ -250,7 +250,8 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 #offer.on { display:flex; }
 .offer-panel { width:min(580px, 96vw); max-height:90vh; overflow-y:auto; background:#1b161f; border:2px solid var(--gold); border-radius:8px; box-shadow:0 12px 36px #000d; padding:14px 16px; display:flex; flex-direction:column; align-items:center; gap:10px; }
 .offer-head { width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.offer-title { font-size:15.5px; font-weight:900; color:#ffe39e; }
+.offer-title { font-size:15.5px; font-weight:900; color:#ffe39e; flex:1; }
+.pk-anim { width:64px; height:48px; margin:-8px 0; flex:none; image-rendering:pixelated; }
 .live-tag { font-size:10.5px; padding:2px 7px; border-radius:10px; background:#1a3a26; border:1px solid var(--green); color:#a8f5be; font-weight:700; }
 .offer-sum { width:100%; padding:6px 10px; background:#130f17; border:1px solid #3a303f; border-radius:5px; font-size:12px; color:#d9cbb8; text-align:center; }
 .offer-cards { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; width:100%; }
@@ -482,6 +483,43 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 /* 硬边：照 docs/art-style.md，不用圆角和发光 */
 * { border-radius:0 !important; }
 .rnode.can, .fc.r2, .fc.r3, #pack-chip.ready { box-shadow:none !important; }
+
+/* 资产库皮肤（Time Fantasy 地城一套）：上下栏砖墙 + 蓝饰带，主按钮木箱，导航和货币用 tf-icons */
+#hud, #page-nav { background:#23222c var(--ui-brick) repeat; background-size:32px 48px; image-rendering:pixelated; }
+#hud { height:50px; border-bottom:6px solid transparent; border-image:var(--ui-band) 0 0 8 0 / 0 0 6px 0 repeat; }
+#page-nav { height:62px; border-top:6px solid transparent; border-image:var(--ui-band) 8 0 0 0 / 6px 0 0 0 repeat; }
+#page-nav .tab { height:56px; flex-direction:column; gap:1px; font-size:12px; color:#d8d0e0; text-shadow:0 1px 0 #000, 0 0 3px #000; }
+#page-nav .tab::before { content:""; width:28px; height:28px; background:center / 28px no-repeat; image-rendering:pixelated; filter:drop-shadow(0 1px 0 #000); }
+#page-nav .tab[data-w="here"]::before { background-image:var(--icon-here); }
+#page-nav .tab[data-w="bag"]::before { background-image:var(--icon-bag); }
+#page-nav .tab[data-w="rune"]::before { background-image:var(--icon-rune); }
+#page-nav .tab[data-w="region"]::before { background-image:var(--icon-region); }
+#page-nav .tab[data-w="set"]::before { background-image:var(--icon-set); }
+#page-nav .tab.on { background:#0009; color:#ffe08a; border-top-color:#ffd25a; }
+#page-nav .tab:not(.on)::before { filter:grayscale(.5) brightness(.8) drop-shadow(0 1px 0 #000); }
+.pill, .chip2, .seg button, .tog { background:#100e16d9; border-color:#4a4a66; }
+.pill.res { background:#100e16d9; border-color:#8a6a32; }
+.pill.res::before { background:var(--icon-gold) center / 20px no-repeat; width:20px; height:20px; }
+#dust-pill::before { content:""; width:18px; height:18px; background:var(--icon-dust) center / 18px no-repeat; image-rendering:pixelated; flex:none; }
+#pack-chip::before { content:""; width:20px; height:18px; background:var(--chest-3) center / 20px no-repeat; image-rendering:pixelated; flex:none; }
+#pack-chip.none::before { filter:grayscale(1) brightness(.7); }
+#stage { border-bottom:0; box-shadow:0 6px 0 -0px #0000; }
+#stage::after { content:none; }
+#ltabs { background:#14131b var(--ui-brick) repeat; background-size:32px 48px; border-right:3px solid #3a60c0; }
+.lt { background:#0d0c12cc; border-bottom:1px solid #2c3048; }
+.lt.on { background:#3a2c18e6; }
+#pagewrap { background:#17161e; border-top:6px solid transparent; border-image:var(--ui-band) 8 0 0 0 / 6px 0 0 0 repeat; }
+button.gold, .bar-acts .main.gold { background:linear-gradient(#e0b058, #b07a30); border:2px solid #2a1408; box-shadow:inset 0 2px 0 #ffe2a0, inset 0 -3px 0 #7a4a18; color:#2a1408; text-shadow:0 1px 0 #f6dc9a; border-radius:2px; }
+button.gold:hover:not(:disabled) { filter:brightness(1.1); }
+.cell { background:#131219; box-shadow:inset 0 0 0 1px #00000080, inset 0 -10px 14px #0000004d; }
+.cell.gl .g-rune, .cell.gl[class*=" t"] .g-rune, .g-rune.hd { background:var(--icon-glyph) center / 100% no-repeat; image-rendering:pixelated; box-shadow:none; border-radius:0; color:#2a2030; text-shadow:0 1px 0 #e8e0d0; }
+.cell.gl.t3 .g-rune, .cell.gl.t4 .g-rune, .g-rune.hd.t3, .g-rune.hd.t4 { filter:drop-shadow(0 0 3px #5fb0ff); }
+.cell.gl.t5 .g-rune, .cell.gl.t6 .g-rune, .cell.gl.t7 .g-rune, .g-rune.hd.t5, .g-rune.hd.t6, .g-rune.hd.t7 { filter:drop-shadow(0 0 4px #ffb040); }
+.sk { background:#100e16e6; border-color:#4a4a66; }
+@media (max-width: 760px) {
+  #hud { height:70px; }
+  #page-nav { height:calc(62px + env(safe-area-inset-bottom)); }
+}
 </style>
 </head>
 <body>
@@ -523,7 +561,7 @@ __ENGINE__
 </script>
 <script>
 (() => {
-  const DATA = __DATA__, LOC = __LOCALE__, SPRITES = __SPRITES__, ITEM_ART = __ITEM_ART__, ITEM_GRID = __ITEM_GRID__, ATLAS = __ATLAS__;
+  const DATA = __DATA__, LOC = __LOCALE__, LIBA = __LIBA__, LIBM = __LIBM__;
   const SAVE_KEY = "dicheng-tower-idle-v5";
   const $ = id => document.getElementById(id);
   const RM_SYS = matchMedia("(prefers-reduced-motion:reduce)").matches;
@@ -542,38 +580,49 @@ __ENGINE__
   const r2 = x => +(+x).toFixed(2);
   const CIRC = ["①", "②", "③", "④"];
 
-  const IMGS = {};
-  for (const [k, src] of Object.entries(SPRITES)) { const img = new Image(); img.src = src; IMGS[k] = img; }
-  function artStyle(key, px) {
-    const idx = ITEM_ART[key];
-    if (idx === undefined) return "";
-    const col = idx % ITEM_GRID.cols, row = Math.floor(idx / ITEM_GRID.cols), sc = px / ITEM_GRID.cell;
-    return `background-image:url(${SPRITES.items});background-size:${ITEM_GRID.cols * ITEM_GRID.cell * sc}px ${ITEM_GRID.rows * ITEM_GRID.cell * sc}px;background-position:${-col * px}px ${-row * px}px;`;
+  // 资产库图集（构建时拼好；没有资产库时是同尺寸色块）。LIBM[key] = [[x,y,w,h], ...] 每帧一项
+  const LIBI = new Image(); LIBI.src = LIBA;
+  let LIBW = 1024, LIBH = 1024;
+  // 界面皮肤：从图集切出小图，挂成 CSS 变量（--ui-brick、--ic-gold 等）
+  function skinVars() {
+    const root = document.documentElement.style;
+    for (const k of Object.keys(LIBM)) {
+      if (!/^(ui|icon|chest)\./.test(k)) continue;
+      const [x, y, w, h] = LIBM[k][0], c = document.createElement("canvas"); c.width = w; c.height = h;
+      c.getContext("2d").drawImage(LIBI, x, y, w, h, 0, 0, w, h);
+      root.setProperty("--" + k.replace(/\./g, "-"), `url(${c.toDataURL()})`);
+    }
   }
-  const icon = (key, cls) => `<div class="art-icon ${cls || ""}" style="${artStyle(key, cls === "xs" ? 16 : cls === "sm" ? 20 : 32)}"></div>`;
-  // 像素图只按整数倍画：道具、小怪、首领用 48（2 倍），冒险者 30×40 原大
-  function drawArt(c, key, x, y, size, alpha) {
-    const img = IMGS.items, idx = ITEM_ART[key];
-    if (!img || !img.complete || idx === undefined) return;
-    const col = idx % ITEM_GRID.cols, row = Math.floor(idx / ITEM_GRID.cols), cl = ITEM_GRID.cell;
-    const s = size >= cl ? cl : cl / 2;
+  LIBI.onload = () => { LIBW = LIBI.naturalWidth; LIBH = LIBI.naturalHeight; skinVars(); for (const el of document.querySelectorAll(".art-icon[data-k]")) el.setAttribute("style", artStyle(el.dataset.k, +el.dataset.px)); dirty = true; };
+  const ART2LIB = { upgrade: "icon.dust", "boss-seal": "icon.boss" };
+  for (const [list, pre] of [[DATA.items, "item."], [DATA.mobs, "mob."], [DATA.bosses, "boss."], [DATA.skills, "icon.skill."]]) for (const x of list || []) if (x.art) ART2LIB[x.art] = pre + x.id;
+  function libKey(key) {
+    if (LIBM[key]) return key;
+    if (ART2LIB[key]) return ART2LIB[key];
+    return null;
+  }
+  function artStyle(key, px) {
+    const k = libKey(key); if (!k) return "";
+    const [x, y, w, h] = LIBM[k][0];
+    let sc = Math.min(px / w, px / h); sc = sc >= 1 ? Math.floor(sc * 2) / 2 : sc;
+    const dw = w * sc, dh = h * sc, mx = (px - dw) / 2, my = (px - dh) / 2;
+    // 元素缩到图块大小、用外边距居中，免得露出图集里相邻的图
+    return `width:${dw}px;height:${dh}px;margin:${my}px ${mx}px;background-image:url(${LIBA});background-size:${LIBW * sc}px ${LIBH * sc}px;background-position:${-x * sc}px ${-y * sc}px;`;
+  }
+  const icon = (key, cls) => { const px = cls === "xs" ? 16 : cls === "sm" ? 20 : 32; return `<div class="art-icon ${cls || ""}" data-k="${key}" data-px="${px}" style="${artStyle(key, px)}"></div>`; };
+  const libN = key => (LIBM[key] ? LIBM[key].length : 0);
+  // 画一帧：x 是脚底中点，y 是脚底；sc 是放大倍数；flip 左右翻
+  function drawLib(c, key, fr, x, y, sc, flip, alpha) {
+    const f = LIBM[key]; if (!f || !LIBI.complete) return;
+    const [sx, sy, w, h] = f[((fr % f.length) + f.length) % f.length];
+    const dw = w * sc, dh = h * sc;
     c.imageSmoothingEnabled = false;
-    if (alpha != null) c.globalAlpha = alpha;
-    c.drawImage(img, col * cl, row * cl, cl, cl, Math.round(x - s / 2), Math.round(y - s), s, s);
+    if (alpha != null) c.globalAlpha = Math.max(0, alpha);
+    if (flip) { c.save(); c.translate(Math.round(x), 0); c.scale(-1, 1); c.drawImage(LIBI, sx, sy, w, h, -Math.round(dw / 2), Math.round(y - dh), dw, dh); c.restore(); }
+    else c.drawImage(LIBI, sx, sy, w, h, Math.round(x - dw / 2), Math.round(y - dh), dw, dh);
     c.globalAlpha = 1;
   }
-  function drawGuy(c, kind, x, y, phase, flip, alpha) {
-    const img = IMGS.atlas;
-    if (!img || !img.complete) return;
-    const job = Math.max(0, ATLAS.jobs.indexOf(kind)), frame = Math.floor(phase * 4) % 4;
-    const idx = job * 4 + frame, col = idx % ATLAS.per_row, row = Math.floor(idx / ATLAS.per_row), w = ATLAS.w, h = ATLAS.h;
-    c.imageSmoothingEnabled = false;
-    c.save();
-    if (alpha != null) c.globalAlpha = alpha;
-    if (flip) { c.translate(Math.round(x), 0); c.scale(-1, 1); c.drawImage(img, col * w, row * h, w, h, -Math.round(w / 2), Math.round(y - h), w, h); }
-    else c.drawImage(img, col * w, row * h, w, h, Math.round(x - w / 2), Math.round(y - h), w, h);
-    c.restore();
-  }
+  const libH = (key, sc) => (LIBM[key] ? LIBM[key][0][3] * sc : 0);
 
   // ---------- 开局与存档 ----------
   let saved = null;
@@ -668,7 +717,7 @@ __ENGINE__
   function skillText(id) { const d = G.SKILLS[id]; return fxText(d.fx, 1, null) + " · " + t("t_s", { s: d.cd }); }
   const kindOf = { item: "items", mob: "mobs", boss: "bosses" };
   const findAny = (kind, uid) => kind === "item" ? G.findItem(uid) : kind === "mob" ? G.findMob(uid) : G.findBoss(uid);
-  const artOf = (kind, o) => kind === "item" ? G.ITEMS[o.id].art : kind === "mob" ? G.MOBS[o.id].art : G.BOSSES[o.id].art;
+  const artOf = (kind, o) => kind + "." + o.id;
   const nameOf = (kind, o) => t((kind === "item" ? "item." : kind === "mob" ? "mob." : "boss.") + o.id);
   const elemOf = (kind, o) => kind === "item" ? G.ITEMS[o.id].tag : kind === "mob" ? G.MOBS[o.id].elem : G.BOSSES[o.id].elem;
   const rarOf = (kind, o) => kind === "item" ? o.rar : kind === "mob" ? (o.rar ?? Math.min(3, (o.star || 1) - 1)) : 3;
@@ -701,50 +750,54 @@ __ENGINE__
   const mobDeadAt = {}, riseAt = {};
   const RAR_COL = ["#8f857b", "#5ca8eb", "#c47ef0", "#f4a626"];
   const TIER_COL = ["#b0885a", "#d69454", "#9ec4f0", "#ffd559"];
-  // 每个地区一套墙和地面
-  const REGION_SET = {
-    village: { floor: "floor-cobble", wall: ["#3d3438", "#342c30", "#463c40", "#2f282b"], mortar: "#1d181a", cap: "#544850" },
-    border: { floor: "floor-plank", wall: ["#3e3128", "#352a22", "#48392d", "#30261f"], mortar: "#1b1410", cap: "#5c4836" },
-    trade: { floor: "floor-flag", wall: ["#4a3f33", "#40362b", "#54483a", "#3a3027"], mortar: "#1e1913", cap: "#6a5a44" },
-    outpost: { floor: "floor-flag-2", wall: ["#373a40", "#2f3238", "#41454b", "#2a2d32"], mortar: "#16181b", cap: "#565b63" },
-    citadel: { floor: "floor-carpet", wall: ["#4a4038", "#40372f", "#564b41", "#3a312a"], mortar: "#1d1814", cap: "#8a7448" }
-  };
-  const regionSet = () => REGION_SET[S().region] || REGION_SET.village;
-  // 道道：后排道具、中排小怪、前排冒险者（占地面深度的比例）
-  const LANE = { back: 0.37, mid: 0.68, front: 0.96 };
+  // 场景：资产库地城墙砖、地砖、火把；道具摆件、小怪行走帧、冒险者侧视战斗帧、战斗特效（全部来自资产库图集）
+  const SC = 1.5, BSC = 2;
+  const WALL_OF = { village: "sand", border: "blue", trade: "sand", outpost: "blue", citadel: "white" };
+  const TINT_OF = { village: null, border: null, trade: "rgba(255,200,120,0.10)", outpost: "rgba(80,110,170,0.16)", citadel: null };
+  const wallSet = () => WALL_OF[S().region] || "blue";
+  const WH = 46;
+  // 道道：后排道具、中排小怪、前排冒险者（离地面顶的距离）
+  const LANE = { back: 20, mid: 50, front: 76 };
   const ITEM_X = [0.085, 0.185, 0.285, 0.385];
   const MOB_X = [0.53, 0.625, 0.72, 0.815];
   const BOSS_X = 0.915;
   const FIGHT_X = [0.465, 0.405, 0.345, 0.285, 0.225];
   const MAX_VIS = 5;
+  const ANIM_ITEM = { spikes: "trig", gallows: "trig" };
+  const sfx = [], mpos = {};
 
-  const tileCache = {}, wallCache = {};
-  function floorPattern(set) {
-    if (tileCache[set.floor] !== undefined) return tileCache[set.floor];
-    const img = IMGS[set.floor];
-    if (!img || !img.complete || !img.naturalWidth) return null;
-    const off = document.createElement("canvas"); off.width = 64; off.height = 32;
+  const bgCache = {};
+  function sceneBg(set, W) {
+    const key = set + ":" + W;
+    if (bgCache[key] && bgCache[key].ok === LIBI.complete) return bgCache[key].c;
+    const aw = Math.ceil(W / SC), ah = Math.ceil(FH / SC), wb = Math.round(WH / SC);
+    const off = document.createElement("canvas"); off.width = aw; off.height = ah;
     const o = off.getContext("2d"); o.imageSmoothingEnabled = false;
-    // 素材 74×84，顶面菱形在 (5,39)-(69,71)
-    for (const [dx, dy] of [[0, 0], [-32, -16], [32, -16], [-32, 16], [32, 16]]) o.drawImage(img, 5, 39, 64, 32, dx, dy, 64, 32);
-    return (tileCache[set.floor] = ctx.createPattern(off, "repeat"));
-  }
-  function wallStrip(set, w, h) {
-    const key = set.floor + w + "x" + h;
-    if (wallCache[key]) return wallCache[key];
-    const off = document.createElement("canvas"); off.width = w; off.height = h;
-    const o = off.getContext("2d");
-    o.fillStyle = set.mortar; o.fillRect(0, 0, w, h);
-    const bh = 8, bw = 18;
-    for (let r = 0, y = h - bh; y > -bh; r++, y -= bh) {
-      for (let x = (r % 2) * -9; x < w; x += bw) {
-        const hsh = Math.abs(Math.sin(x * 12.9898 + r * 78.233) * 43758.5453) % 1;
-        o.fillStyle = set.wall[Math.floor(hsh * set.wall.length)];
-        o.fillRect(x + 1, y + 1, bw - 1, bh - 1);
-      }
+    const blit = (k, x, yb) => { const f = LIBM[k]; if (!f) return 0; const [sx, sy, w, h] = f[0]; o.drawImage(LIBI, sx, sy, w, h, x, yb - h, w, h); return w; };
+    // 地砖
+    const fl = LIBM["wall." + set + ".floor"], fl2 = LIBM["wall." + set + ".floor2"];
+    for (let y = wb - 4, r = 0; y < ah; y += 16, r++) for (let x = -(r % 2) * 8, c = 0; x < aw; x += 16, c++) {
+      const hs = Math.abs(Math.sin(c * 12.9898 + r * 78.233) * 43758.5453) % 1;
+      const f = hs < 0.12 && fl2 ? fl2[0] : fl && fl[0];
+      if (f) o.drawImage(LIBI, f[0], f[1], f[2], f[3], x, y, 16, 16);
     }
-    o.fillStyle = set.cap; o.fillRect(0, 0, w, 2);
-    return (wallCache[key] = off);
+    // 墙：平砖铺满，隔几块一根柱子，两面旗，左右两扇门
+    for (let x = 0; x < aw; x += 16) blit("wall." + set + ".brick", x, wb);
+    const n = Math.floor(aw / 16);
+    for (let i = 3; i < n - 2; i += 5) {
+      if (i === 8 || i === 18) blit("wall." + set + ".banner", i * 16 - 8, wb);
+      else blit("wall." + set + ".pillar", i * 16, wb + 4);
+    }
+    const dw = LIBM["wall." + set + ".door"] ? LIBM["wall." + set + ".door"][0][2] : 32;
+    const dh = LIBM["wall." + set + ".door"] ? LIBM["wall." + set + ".door"][0][3] : 48;
+    blit("wall." + set + ".door", -Math.round(dw * 0.35), wb + dh - 48);
+    blit("wall." + set + ".door", aw - Math.round(dw * 0.65), wb + dh - 48);
+    // 墙脚阴影、越往前越亮
+    const g = o.createLinearGradient(0, wb, 0, ah);
+    g.addColorStop(0, "rgba(0,0,0,0.55)"); g.addColorStop(0.18, "rgba(0,0,0,0.18)"); g.addColorStop(1, "rgba(0,0,0,0.05)");
+    o.fillStyle = g; o.fillRect(0, wb, aw, ah - wb);
+    bgCache[key] = { c: off, ok: LIBI.complete };
+    return off;
   }
 
   function drawBar(x, y, w, h, ratio, col) {
@@ -755,124 +808,141 @@ __ENGINE__
   function withFlash(k, fn) {
     if (k > 0.45 && !RM) { ctx.save(); ctx.filter = "brightness(2.6)"; fn(); ctx.restore(); } else fn();
   }
+  function spawnFx(key, x, y, opt) {
+    if (RM || !LIBM[key] || sfx.length > 40) return;
+    sfx.push({ key, x, y, t: performance.now() + ((opt && opt.delay) || 0), fps: (opt && opt.fps) || 16, sc: (opt && opt.sc) || SC, flip: opt && opt.flip, fi: opt && opt.fi });
+  }
+  const ELEM_FX = { blade: "fx.blade", fire: "fx.fire", poison: "fx.poison", dark: "fx.dark" };
+  function advAnim(v, now, lk, hk) {
+    const base = "adv." + v.kind + ".";
+    if (hk > 0.3) return [base + "hit", Math.min(2, Math.floor((1 - hk) * 3))];
+    if (lk > 0) return [base + "atk", Math.min(2, Math.floor((1 - lk) * 3))];
+    if (v.state === "walk") return [base + "walk", Math.floor(now / 150 + v.id)];
+    return [base + "idle", Math.floor(now / 260 + v.id * 0.7)];
+  }
+  function guyKey(kind, a) { return LIBM["adv." + kind + "." + a] ? "adv." + kind + "." + a : "adv.novice." + a; }
 
   function drawFloor(fi, W, now) {
     const st = S(), fl = st.floors[fi];
     if (!fl) return;
-    const set = regionSet(), y0 = fi * FH, WH = Math.round(FH * 0.28), EDGE = 5, fd = FH - WH - EDGE;
+    const set = wallSet(), y0 = fi * FH, EDGE = 4;
     const last = fi === st.floors.length - 1, clear = G.floorClear(fl);
     const want = drag && drag.on ? drag.kind : null;
     const pulse = 0.55 + 0.4 * Math.sin(now / 170);
-    const yBack = y0 + WH + Math.round(fd * LANE.back), yMid = y0 + WH + Math.round(fd * LANE.mid), yFront = y0 + WH + Math.round(fd * LANE.front);
+    const yBack = y0 + WH + LANE.back, yMid = y0 + WH + LANE.mid, yFront = y0 + WH + LANE.front;
     const X = u => Math.round(W * u);
     hitList.push({ kind: "floor", fi, x: 0, y: y0, w: W, h: FH });
 
-    // 后墙 + 45° 地面 + 前面的切口
-    ctx.drawImage(wallStrip(set, W, WH), 0, y0);
-    const pat = floorPattern(set);
-    ctx.save(); ctx.translate(0, y0 + WH); ctx.fillStyle = pat || "#2b2426"; ctx.fillRect(0, 0, W, fd); ctx.restore();
-    ctx.fillStyle = "#0000004d"; ctx.fillRect(0, y0 + WH, W, 4);
-    ctx.fillStyle = "#130e11"; ctx.fillRect(0, y0 + FH - EDGE, W, EDGE);
-    ctx.fillStyle = "#5a4a40"; ctx.fillRect(0, y0 + FH - EDGE, W, 1);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(sceneBg(set, W), 0, y0, Math.ceil(W / SC) * SC, Math.ceil(FH / SC) * SC);
+    const tint = TINT_OF[st.region];
+    if (tint) { ctx.fillStyle = tint; ctx.fillRect(0, y0, W, FH); }
     // 越深越暗
-    if (fi) { ctx.fillStyle = `rgba(8,5,12,${Math.min(0.34, fi * 0.12).toFixed(2)})`; ctx.fillRect(0, y0, W, FH - EDGE); }
+    if (fi) { ctx.fillStyle = `rgba(8,5,12,${Math.min(0.3, fi * 0.1).toFixed(2)})`; ctx.fillRect(0, y0, W, FH - EDGE); }
+    ctx.fillStyle = "#0b080e"; ctx.fillRect(0, y0 + FH - EDGE, W, EDGE);
 
-    // 火把（只有光会发亮）
-    const tm = IMGS["mount-torch-n"];
-    for (const tu of [0.3, 0.7]) {
-      const tx = X(tu), ty = y0 + Math.round(WH * 0.55);
-      const gr = ctx.createRadialGradient(tx, ty, 1, tx, ty, FH * 0.55);
-      gr.addColorStop(0, "#ffae4a30"); gr.addColorStop(1, "#ffae4a00");
-      ctx.fillStyle = gr; ctx.fillRect(tx - FH * 0.6, y0, FH * 1.2, FH - EDGE);
-      if (tm && tm.complete) { ctx.imageSmoothingEnabled = false; ctx.drawImage(tm, 45, 30, 7, 10, tx - 7, ty - 10, 14, 20); }
+    // 火把：墙上的火苗（4 帧）+ 一圈暖光
+    for (const tu of [0.22, 0.5, 0.78]) {
+      const tx = X(tu), ty = y0 + WH - 14;
+      const fl2 = 0.85 + 0.15 * Math.sin(now / 90 + tu * 9);
+      const gr = ctx.createRadialGradient(tx, ty - 8, 1, tx, ty - 8, FH * 0.5 * fl2);
+      gr.addColorStop(0, "#ffb85a40"); gr.addColorStop(1, "#ffb85a00");
+      ctx.fillStyle = gr; ctx.fillRect(tx - FH * 0.55, y0, FH * 1.1, FH - EDGE);
+      drawLib(ctx, "flame", Math.floor(now / 110 + tu * 7), tx, ty, SC);
     }
-    // 入口、出口（墙上的门洞）
-    const door = (u, danger) => {
-      const dx = X(u), dw = 18;
-      ctx.fillStyle = "#07050a"; ctx.fillRect(dx - dw / 2, y0 + 6, dw, WH - 6 + 6);
-      ctx.fillStyle = danger ? "#ff6b5a" : set.cap; ctx.fillRect(dx - dw / 2 - 2, y0 + 4, dw + 4, 2);
-    };
-    door(0.03, false); door(0.97, clear);
 
     const ff = flashes.find(f => f.fi === fi && now - f.t < 420);
     if (ff) { ctx.fillStyle = `rgba(${ff.rgb},${(0.22 * (1 - (now - ff.t) / 420)).toFixed(2)})`; ctx.fillRect(0, y0, W, FH - EDGE); }
 
-    // 后排：道具，固定①–④的位置，不加框
+    // 后排：道具摆件，固定①–④的位置
     fl.items.forEach((uid, si) => {
       const sx = X(ITEM_X[si] ?? 0.3), sy = yBack, it = uid && G.findItem(uid);
       const selHere = slotSel && slotSel.kind === "item" && slotSel.fi === fi && slotSel.si === si;
-      ipos[fi + ":" + si] = [sx, sy - 22];
+      ipos[fi + ":" + si] = [sx, sy - 16];
       hitList.push({ kind: "item", fi, si, x: sx - 22, y: sy - 46, w: 44, h: 52 });
       if (it) {
-        const lp = lunges["i" + uid], lk = lp ? Math.max(0, 1 - (now - lp) / 240) : 0;
-        ctx.fillStyle = "#0000005a"; ctx.beginPath(); ctx.ellipse(sx, sy, 14, 4, 0, 0, Math.PI * 2); ctx.fill();
-        drawArt(ctx, G.ITEMS[it.id].art, sx, sy + 2 - Math.round(lk * 6), 48);
+        const key = "item." + it.id, lp = lunges["i" + uid], lk = lp ? Math.max(0, 1 - (now - lp) / 300) : 0;
+        const n = libN(key);
+        const fr = ANIM_ITEM[it.id] === "trig" ? (lk > 0 ? Math.floor((1 - lk) * n) : 0) : Math.floor(now / 140 + si * 1.7);
+        ctx.fillStyle = "#0000004d"; ctx.beginPath(); ctx.ellipse(sx, sy - 1, 13, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+        if (lk > 0 && !RM) { ctx.fillStyle = `rgba(255,224,138,${(0.35 * lk).toFixed(2)})`; ctx.beginPath(); ctx.ellipse(sx, sy - 10, 18, 14, 0, 0, Math.PI * 2); ctx.fill(); }
+        drawLib(ctx, key, fr, sx, sy - Math.round(lk * 3), SC);
       }
       if (!it || selHere || want === "item") {
-        ctx.strokeStyle = selHere ? "#ffe08a" : want === "item" ? `rgba(255,212,102,${pulse.toFixed(2)})` : "#8c7a66";
+        ctx.strokeStyle = selHere ? "#ffe08a" : want === "item" ? `rgba(255,212,102,${pulse.toFixed(2)})` : "#c8b89a99";
         ctx.lineWidth = selHere || want === "item" ? 2 : 1.2;
         if (!it) ctx.setLineDash([3, 3]);
-        ctx.beginPath(); ctx.ellipse(sx, sy, 15, 5, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-        if (!it) { ctx.font = "900 14px sans-serif"; ctx.fillStyle = want === "item" ? "#ffe59c" : "#a8957c"; ctx.textAlign = "center"; ctx.fillText("+", sx, sy - 7); ctx.textAlign = "left"; }
+        ctx.beginPath(); ctx.ellipse(sx, sy - 1, 15, 5, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+        if (!it) { ctx.font = "900 14px sans-serif"; ctx.fillStyle = want === "item" ? "#ffe59c" : "#d8c8ac"; ctx.textAlign = "center"; ctx.fillText("+", sx, sy - 7); ctx.textAlign = "left"; }
       }
     });
 
-    // 中排：小怪站成一道防线
+    // 中排：小怪站成一道防线（行走帧原地踏步，朝左迎敌）
     fl.mobs.forEach((uid, si) => {
-      const sx = X(MOB_X[si] ?? 0.65), sy = yMid + (si % 2 ? 5 : -3), m = uid && G.findMob(uid);
+      const sx = X(MOB_X[si] ?? 0.65), sy = yMid + (si % 2 ? 4 : -2), m = uid && G.findMob(uid);
       const selHere = slotSel && slotSel.kind === "mob" && slotSel.fi === fi && slotSel.si === si;
       hitList.push({ kind: "mob", fi, si, x: sx - 20, y: sy - 48, w: 40, h: 54 });
       if (!m || selHere || want === "mob") {
-        ctx.strokeStyle = selHere ? "#ffe08a" : want === "mob" ? `rgba(255,212,102,${pulse.toFixed(2)})` : "#8a7a9c";
+        ctx.strokeStyle = selHere ? "#ffe08a" : want === "mob" ? `rgba(255,212,102,${pulse.toFixed(2)})` : "#c0b0d099";
         ctx.lineWidth = selHere || want === "mob" ? 2 : 1.2;
         if (!m) ctx.setLineDash([3, 3]);
-        ctx.beginPath(); ctx.ellipse(sx, sy, 15, 5, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-        if (!m) { ctx.font = "900 14px sans-serif"; ctx.fillStyle = want === "mob" ? "#ffe59c" : "#a495b8"; ctx.textAlign = "center"; ctx.fillText("+", sx, sy - 7); ctx.textAlign = "left"; return; }
+        ctx.beginPath(); ctx.ellipse(sx, sy - 1, 15, 5, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+        if (!m) { ctx.font = "900 14px sans-serif"; ctx.fillStyle = want === "mob" ? "#ffe59c" : "#d4c6e6"; ctx.textAlign = "center"; ctx.fillText("+", sx, sy - 7); ctx.textAlign = "left"; return; }
       }
       const mx = G.mobMax(m), dead = m.revive > 0;
-      if (dead && !mobDeadAt[uid]) mobDeadAt[uid] = now;
+      if (dead && !mobDeadAt[uid]) { mobDeadAt[uid] = now; spawnFx("fx.smoke", sx, sy - 14, { fps: 12 }); }
       if (!dead && mobDeadAt[uid]) { delete mobDeadAt[uid]; if (!RM) riseAt[uid] = now; }
       const fk = dead && !RM ? Math.min(1, (now - mobDeadAt[uid]) / 320) : dead ? 1 : 0;
       const rk = riseAt[uid] ? Math.max(0, 1 - (now - riseAt[uid]) / 420) : 0;
       const lp = lunges["m" + uid], lk = lp ? Math.max(0, 1 - (now - lp) / 190) : 0;
       const hk = hurtK("m" + uid, now);
-      const bob = RM || dead ? 0 : Math.round(Math.sin(now / 420 + si * 1.7));
-      ctx.fillStyle = "#0000005a"; ctx.beginPath(); ctx.ellipse(sx, sy, 13, 4, 0, 0, Math.PI * 2); ctx.fill();
-      withFlash(hk, () => drawArt(ctx, G.MOBS[m.id].art, sx - Math.round(lk * 9) + Math.round(hk * 3), sy + 2 + bob + Math.round(fk * 6 + rk * 10), 48, dead ? 1 - fk * 0.75 : 1 - rk * 0.7));
+      const key = "mob." + m.id, h = libH(key, SC);
+      mpos[uid] = [sx, sy - h / 2];
+      const fr = dead || RM ? 0 : Math.floor(now / (lk > 0 ? 90 : 210) + si * 1.3);
+      if (dead) { ctx.save(); ctx.filter = "grayscale(1) brightness(0.6)"; }
+      withFlash(hk, () => drawLib(ctx, key, fr, sx - Math.round(lk * 10) + Math.round(hk * 3), sy + Math.round(rk * 8), SC, false, dead ? 1 - fk * 0.6 : 1 - rk * 0.7));
+      if (dead) ctx.restore();
       if (dead) {
-        ctx.font = "800 10px sans-serif"; ctx.fillStyle = "#d8cbb8"; ctx.textAlign = "center";
-        ctx.fillText(secs(m.revive), sx, sy - 18); ctx.textAlign = "left";
-      } else if (m.hp < mx.hp) drawBar(sx - 11, sy - 44, 22, 3, m.hp / mx.hp, "#62c97a");
+        ctx.font = "800 10px sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 3; ctx.strokeStyle = "#09070c";
+        ctx.strokeText(secs(m.revive), sx, sy - h * 0.55); ctx.fillStyle = "#e8dcc8"; ctx.fillText(secs(m.revive), sx, sy - h * 0.55); ctx.textAlign = "left";
+      } else if (m.hp < mx.hp) drawBar(sx - 11, sy - h - 4, 22, 3, m.hp / mx.hp, "#62c97a");
     });
 
-    // 中排右端：首领台
+    // 中排右端：首领台（大一号，脚下一圈光）
     {
-      const sx = X(BOSS_X), sy = yMid + 2, b = fl.boss && G.findBoss(fl.boss);
+      const sx = X(BOSS_X), sy = yMid + 4, b = fl.boss && G.findBoss(fl.boss);
       const selHere = slotSel && slotSel.kind === "boss" && slotSel.fi === fi;
-      hitList.push({ kind: "boss", fi, si: 0, x: sx - 24, y: sy - 54, w: 48, h: 60 });
-      ctx.fillStyle = "#1a1316"; ctx.fillRect(sx - 20, sy - 2, 40, 6);
-      ctx.fillStyle = b ? G.BOSSES[b.id].color : "#6b5534"; ctx.fillRect(sx - 20, sy - 3, 40, 1);
+      hitList.push({ kind: "boss", fi, si: 0, x: sx - 26, y: sy - 70, w: 52, h: 76 });
+      const col = b ? G.BOSSES[b.id].color : "#6b5534";
+      const g = ctx.createRadialGradient(sx, sy - 2, 2, sx, sy - 2, 26);
+      g.addColorStop(0, col + "70"); g.addColorStop(1, col + "00");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(sx, sy - 2, 26, 8, 0, 0, Math.PI * 2); ctx.fill();
       if (selHere || want === "boss" || !b) {
-        ctx.strokeStyle = selHere ? "#ffe08a" : want === "boss" ? `rgba(255,212,102,${pulse.toFixed(2)})` : "#8a6d3c";
+        ctx.strokeStyle = selHere ? "#ffe08a" : want === "boss" ? `rgba(255,212,102,${pulse.toFixed(2)})` : "#c8a06099";
         ctx.lineWidth = selHere || want === "boss" ? 2 : 1.2; if (!b) ctx.setLineDash([3, 3]);
-        ctx.strokeRect(sx - 21, sy - 4, 42, 9); ctx.setLineDash([]);
+        ctx.beginPath(); ctx.ellipse(sx, sy - 2, 20, 6, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
       }
-      if (!b) drawArt(ctx, "boss-seal", sx, sy - 1, 24, 0.55);
+      if (!b) drawLib(ctx, "icon.boss", 0, sx, sy - 6, 0.75, false, 0.55);
       else {
         const dead = b.revive > 0, lp = lunges["b" + b.uid], lk = lp ? Math.max(0, 1 - (now - lp) / 220) : 0, hk = hurtK("b" + b.uid, now);
         const rk = riseAt[b.uid] ? Math.max(0, 1 - (now - riseAt[b.uid]) / 420) : 0;
-        if (b.exposed && !dead) { ctx.fillStyle = "#d9554833"; ctx.fillRect(sx - 24, sy - 50, 48, 50); }
-        withFlash(hk, () => drawArt(ctx, G.BOSSES[b.id].art, sx - Math.round(lk * 10) + Math.round(hk * 3), sy - 1 + Math.round(rk * 10), 48, dead ? 0.25 : 1 - rk * 0.7));
-        if (dead) { ctx.font = "800 10px sans-serif"; ctx.fillStyle = "#d8cbb8"; ctx.textAlign = "center"; ctx.fillText(secs(b.revive), sx, sy - 18); ctx.textAlign = "left"; }
+        const key = "boss." + b.id, bsc = LIBM[key] && LIBM[key][0][3] > 42 ? SC : BSC, h = libH(key, bsc);
+        mpos[b.uid] = [sx, sy - h / 2];
+        if (b.exposed && !dead) { ctx.fillStyle = "#d9554833"; ctx.fillRect(sx - 26, sy - h - 4, 52, h + 6); }
+        const fr = dead || RM ? 0 : Math.floor(now / (lk > 0 ? 90 : 240));
+        if (dead) { ctx.save(); ctx.filter = "grayscale(1) brightness(0.5)"; }
+        withFlash(hk, () => drawLib(ctx, key, fr, sx - Math.round(lk * 12) + Math.round(hk * 3), sy + Math.round(rk * 10), bsc, false, dead ? 0.35 : 1 - rk * 0.7));
+        if (dead) ctx.restore();
+        if (dead) { ctx.font = "800 10px sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 3; ctx.strokeStyle = "#09070c"; ctx.strokeText(secs(b.revive), sx, sy - h * 0.5); ctx.fillStyle = "#e8dcc8"; ctx.fillText(secs(b.revive), sx, sy - h * 0.5); ctx.textAlign = "left"; }
         else {
-          const bm = G.bossMax(b);
-          drawBar(sx - 16, sy - 52, 32, 3, b.hp / bm.hp, "#e86352");
-          drawBar(sx - 16, sy - 47, 32, 2, 1 - Math.max(0, Math.min(1, b.cd / bm.cd)), "#a382f0");
+          const bm = G.bossMax(b), by = Math.max(y0 + 3, sy - h - 8);
+          drawBar(sx - 16, by, 32, 3, b.hp / bm.hp, "#e86352");
+          drawBar(sx - 16, by + 5, 32, 2, 1 - Math.max(0, Math.min(1, b.cd / bm.cd)), "#a382f0");
         }
       }
     }
 
-    // 前排：冒险者排成单列，走到小怪前停下；最多画 5 个
+    // 前排：冒险者排成单列，走到小怪前停下；最多画 5 个（侧视战斗帧，翻成朝右）
     const vsHere = st.visitors.filter(v => !v.done && v.fi === fi && v.progress >= 0);
     const fighting = vsHere.filter(v => v.state !== "walk"), walking = vsHere.filter(v => v.state === "walk").sort((a, b) => b.progress - a.progress);
     const shown = fighting.slice(0, MAX_VIS).concat(walking.slice(0, Math.max(0, MAX_VIS - fighting.length)));
@@ -888,15 +958,16 @@ __ENGINE__
       vpos[v.id] = [sx, ty, fi];
       if (v.isRaid || v.elite) {
         ctx.strokeStyle = v.isRaid ? "#ff5b49" : "#ffd35a"; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.ellipse(sx, ty, 12, 4, 0, 0, Math.PI * 2); ctx.stroke();
-      } else { ctx.fillStyle = "#0000005a"; ctx.beginPath(); ctx.ellipse(sx, ty, 10, 3, 0, 0, Math.PI * 2); ctx.fill(); }
-      const lp = lunges["v" + v.id], lk = lp ? Math.max(0, 1 - (now - lp) / 170) : 0, hk = hurtK("v" + v.id, now);
-      withFlash(hk, () => drawGuy(ctx, v.kind, sx + Math.round(lk * 7) - Math.round(hk * 3), ty + 1, v.state === "walk" ? now / 220 + v.id : 0));
-      const bw = 22, bx = Math.round(sx - bw / 2), by = ty - 44;
+        ctx.beginPath(); ctx.ellipse(sx, ty - 3, 12, 4, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      const lp = lunges["v" + v.id], lk = lp ? Math.max(0, 1 - (now - lp) / 240) : 0, hk = hurtK("v" + v.id, now);
+      const [ak, fr] = advAnim(v, now, lk, hk);
+      withFlash(hk, () => drawLib(ctx, LIBM[ak] ? ak : guyKey(v.kind, ak.split(".").pop()), fr, sx + Math.round(lk * 6) - Math.round(hk * 3), ty + 4, SC, true));
+      const bw = 22, bx = Math.round(sx - bw / 2), by = ty - 50;
       ctx.fillStyle = "#09070ce8"; ctx.fillRect(bx - 1, by - 1, bw + 2, 7);
       ctx.fillStyle = "#e85042"; ctx.fillRect(bx, by, bw * Math.max(0, v.hp / v.hpMax), 2);
       ctx.fillStyle = "#a382f0"; ctx.fillRect(bx, by + 3, bw * Math.max(0, v.sp / v.spMax), 2);
-      if (v.treasure) { ctx.fillStyle = "#f4b93a"; ctx.fillRect(bx + bw + 2, by, 4, 4); }
+      if (v.treasure) drawLib(ctx, "chest.2", 0, bx + bw + 7, by + 8, 0.35);
       const dots = [];
       if (v.st.burn > 0) dots.push("#ff8338");
       if (v.st.poison > 0) dots.push("#7fd44a");
@@ -916,7 +987,7 @@ __ENGINE__
       const lbl = last ? t("floor_lord", { n: fl.depth }) : t("floor", { n: fl.depth });
       ctx.font = PHONE() ? "800 11px sans-serif" : "800 12px sans-serif";
       const w1 = ctx.measureText(lbl).width, w2 = ctx.measureText(why).width, bx = 24, by = y0 + 4;
-      ctx.fillStyle = "#0b080ee0"; ctx.fillRect(bx, by - 2, w1 + w2 + 18, 17);
+      ctx.fillStyle = "#0b080ed0"; ctx.fillRect(bx, by - 2, w1 + w2 + 18, 17);
       ctx.fillStyle = "#ffe5a3"; ctx.fillText(lbl, bx + 6, by + 11);
       ctx.fillStyle = cls === "ok" ? "#7de89a" : cls === "half" ? "#ffd07a" : "#ff8a7a"; ctx.fillText(why, bx + 12 + w1, by + 11);
     }
@@ -926,11 +997,11 @@ __ENGINE__
     for (let i = ghosts.length - 1; i >= 0; i--) {
       const g = ghosts[i], k = (now - g.t) / g.dur;
       if (k >= 1) { ghosts.splice(i, 1); continue; }
-      if (g.mode === "fall") drawGuy(ctx, g.kind, g.x, g.y + Math.round(k * 8), 0, false, 1 - k);
+      if (g.mode === "fall") drawLib(ctx, guyKey(g.kind, "down"), 0, g.x, g.y + 6, SC, true, 1 - k * k);
       else {
         const x = g.x - k * W * 0.25;
-        drawGuy(ctx, g.kind, x, g.y, now / 120, true, 1 - k * k);
-        ctx.font = "900 13px sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#ffe08a"; ctx.fillText("!", x, g.y - 44); ctx.textAlign = "left";
+        drawLib(ctx, guyKey(g.kind, "walk"), Math.floor(now / 90), x, g.y + 6, SC, false, 1 - k * k);
+        ctx.font = "900 13px sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#ffe08a"; ctx.fillText("!", x, g.y - 48); ctx.textAlign = "left";
       }
     }
     for (let i = beams.length - 1; i >= 0; i--) {
@@ -938,6 +1009,15 @@ __ENGINE__
       if (k >= 1) { beams.splice(i, 1); continue; }
       ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = b.col; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(b.x0, b.y0); ctx.lineTo(b.x1, b.y1); ctx.stroke(); ctx.restore();
+    }
+    // 资产库特效逐帧播
+    for (let i = sfx.length - 1; i >= 0; i--) {
+      const e = sfx[i], el = now - e.t;
+      if (el < 0) continue;
+      const fr = Math.floor(el / 1000 * e.fps), n = libN(e.key);
+      if (fr >= n) { sfx.splice(i, 1); continue; }
+      const h = LIBM[e.key][fr][3] * e.sc;
+      drawLib(ctx, e.key, fr, e.x, e.y + h / 2, e.sc, e.flip);
     }
     ctx.textAlign = "center";
     for (let i = pops.length - 1; i >= 0; i--) {
@@ -954,6 +1034,7 @@ __ENGINE__
       const b = bursts[i], k = (now - b.t) / 1080;
       if (k >= 1) { bursts.splice(i, 1); continue; }
       ctx.globalAlpha = k > 0.65 ? 1 - (k - 0.65) / 0.35 : 1;
+      drawLib(ctx, "icon.gold", 0, b.x - 4 - ctx.measureText("+" + b.txt).width / 2 - 8, b.y - k * 18 + 6, 0.4);
       ctx.font = "900 14px sans-serif"; ctx.lineWidth = 3.5; ctx.strokeStyle = "#09070c";
       ctx.strokeText(b.txt, b.x, b.y - k * 18); ctx.fillStyle = "#ffe08a"; ctx.fillText(b.txt, b.x, b.y - k * 18);
       ctx.font = "800 10px sans-serif";
@@ -963,7 +1044,7 @@ __ENGINE__
       const b = banners[i], k = (now - b.t) / 1000;
       if (k >= 1) { banners.splice(i, 1); continue; }
       ctx.globalAlpha = Math.min(1, 2.5 * (1 - k));
-      const y = b.fi * FH + Math.round(FH * 0.28) + 14;
+      const y = b.fi * FH + WH + 14;
       ctx.font = "900 13px sans-serif"; ctx.lineWidth = 3; ctx.strokeStyle = "#09070c";
       ctx.strokeText(b.txt, W * 0.62, y); ctx.fillStyle = b.col; ctx.fillText(b.txt, W * 0.62, y);
     }
@@ -1000,7 +1081,7 @@ __ENGINE__
       const e = k * k;
       const x = (1 - e) * (1 - e) * c.x0 + 2 * (1 - e) * e * c.cx + e * e * c.tx;
       const y = (1 - e) * (1 - e) * c.y0 + 2 * (1 - e) * e * c.cy + e * e * c.ty;
-      fctx.fillStyle = "#8ce0ff"; fctx.beginPath(); fctx.moveTo(x, y - 4); fctx.lineTo(x + 3.5, y); fctx.lineTo(x, y + 4); fctx.lineTo(x - 3.5, y); fctx.closePath(); fctx.fill();
+      drawLib(fctx, "icon.gold", 0, x, y + 6, 0.38);
     }
     for (let i = chests.length - 1; i >= 0; i--) {
       const c = chests[i], k = (now - c.t0) / c.dur;
@@ -1009,9 +1090,7 @@ __ENGINE__
       const e = 1 - Math.pow(1 - k, 2);
       const x = (1 - e) * (1 - e) * c.x0 + 2 * (1 - e) * e * c.cx + e * e * c.tx;
       const y = (1 - e) * (1 - e) * c.y0 + 2 * (1 - e) * e * c.cy + e * e * c.ty;
-      fctx.fillStyle = "#110d14"; fctx.fillRect(x - 7, y - 6, 14, 12);
-      fctx.fillStyle = TIER_COL[c.tier] || "#ffd559"; fctx.fillRect(x - 5, y - 4, 10, 8);
-      fctx.fillStyle = "#fff4cc"; fctx.fillRect(x - 2, y - 2, 4, 3);
+      drawLib(fctx, "chest." + Math.min(3, c.tier || 0), 0, x, y + 9, 0.75);
     }
   }
 
@@ -1073,12 +1152,15 @@ __ENGINE__
         if (fx.src === "mob") lunges["m" + fx.uid] = now;
         if (fx.src === "boss") lunges["b" + fx.uid] = now;
         hurts["v" + fx.vid] = now;
+        const vp = vpos[fx.vid];
+        if (vp && vp[2] === fx.fi && fx.fi === activeFi) spawnFx(fx.src === "item" ? (ELEM_FX[fx.elem] || "fx.impact") : fx.src === "boss" ? "fx.bite" : fx.src === "mob" ? "fx.claw" : (ELEM_FX[fx.elem] || "fx.impact"), vp[0], vp[1] - 22, { flip: true });
       } else if (fx.type === "mob_atk" || fx.type === "boss_atk") {
-        if (tier0(fx.fi)) { lunges[(fx.type === "mob_atk" ? "m" : "b") + fx.uid] = now; hurts["v" + fx.vid] = now; }
+        if (tier0(fx.fi)) { lunges[(fx.type === "mob_atk" ? "m" : "b") + fx.uid] = now; hurts["v" + fx.vid] = now; const vp = vpos[fx.vid]; if (vp && fx.fi === activeFi) spawnFx(fx.type === "boss_atk" ? "fx.bite" : "fx.claw", vp[0], vp[1] - 22); }
       } else if (fx.type === "v_atk") {
-        if (tier0(fx.fi)) { lunges["v" + fx.vid] = now; hurts[(fx.boss ? "b" : "m") + fx.uid] = now; }
+        if (tier0(fx.fi)) { lunges["v" + fx.vid] = now; hurts[(fx.boss ? "b" : "m") + fx.uid] = now; const mp = mpos[fx.uid]; if (mp && fx.fi === activeFi) spawnFx("fx.impact", mp[0] - 4, mp[1], { fps: 20 }); }
       } else if (fx.type === "revive") {
         if (!RM) riseAt[fx.uid] = now;
+        const mp = mpos[fx.uid]; if (mp && fx.fi === activeFi) spawnFx("fx.heal", mp[0], mp[1] + 12, { fps: 18 });
       } else if (fx.type === "react") {
         // 连锁逐环亮：每环间隔 420ms×0.85^i，最短 110ms
         const r = G.REACTIONS[fx.rid], p = vpos[fx.vid];
@@ -1089,11 +1171,13 @@ __ENGINE__
           at = Math.max(now, c.next); c.next = at + Math.max(110, 420 * Math.pow(0.85, c.i)); c.i++;
         }
         pop(fx.fi, p, lbl, (r && r.color) || "#ffe08a", true, null, at);
+        if (p && fx.fi === activeFi) spawnFx("fx.ring", p[0], p[1] - 22, { delay: at - now, fps: 18 });
       } else if (fx.type === "settle") {
         const pos = vpos[fx.vid];
         if (pos && !RM && (fx.end === "dead" || fx.end === "dual" || fx.end === "fled") && ghosts.length < 12 && speed < 10) {
           const v = { kind: fx.kind };
-          ghosts.push({ kind: v.kind, x: pos[0], y: pos[1], t: now, dur: fx.end === "fled" ? 700 : 520, mode: fx.end === "fled" ? "run" : "fall" });
+          ghosts.push({ kind: v.kind, x: pos[0], y: pos[1], t: now, dur: fx.end === "fled" ? 700 : 900, mode: fx.end === "fled" ? "run" : "fall" });
+          if (fx.end !== "fled" && fx.fi === activeFi) { spawnFx("fx.skull", pos[0], pos[1] - 30, { fps: 12 }); spawnFx("fx.spark", pos[0], pos[1] - 20, { fps: 14, delay: 120 }); }
         }
         if (fx.end !== "escaped") {
           if (pos && !bursts.some(b => Math.abs(b.x - pos[0]) < 44 && Math.abs(b.y - pos[1]) < 60 && now - b.t < 460)) {
@@ -1110,13 +1194,16 @@ __ENGINE__
         delete vpos[fx.vid]; delete lunges["v" + fx.vid]; delete hurts["v" + fx.vid]; delete chains[fx.vid];
       } else if (fx.type === "cast") {
         flashes.push({ fi: fx.fi, t: now, rgb: "175,150,255" });
+        if (fx.fi === activeFi) { let k = 0; for (const id in vpos) { const vp = vpos[id]; if (vp[2] === fx.fi && k < 5) spawnFx("fx.bolt", vp[0], vp[1] - 26, { delay: 60 * k++, fps: 18 }); } }
         if (!banners.some(b => b.fi === fx.fi && now - b.t < 900)) banners.push({ fi: fx.fi, txt: t("skill." + fx.id), col: "#dfd2ff", t: now });
         bump($("skillbar").children[fx.slot], "fire");
       } else if (fx.type === "boss_skill") {
         lunges["b" + fx.uid] = now;
+        if (fx.fi === activeFi) { let k = 0; for (const id in vpos) { const vp = vpos[id]; if (vp[2] === fx.fi && k < 5) spawnFx("fx.boom", vp[0], vp[1] - 22, { delay: 70 * k++, fps: 16 }); } }
         if (!banners.some(b => b.fi === fx.fi && now - b.t < 900)) banners.push({ fi: fx.fi, txt: t("boss_skill." + fx.id).split("：")[0], col: "#ffb08a", t: now });
       } else if (fx.type === "boss_enter") {
         flashes.push({ fi: fx.fi, t: now, rgb: "210,75,60" });
+        { const fl = S().floors[fx.fi], mp = fl && fl.boss && mpos[fl.boss]; if (mp && fx.fi === activeFi) spawnFx("fx.dark", mp[0], mp[1], { sc: 2, fps: 18 }); }
         banners.push({ fi: fx.fi, txt: t("exposed"), col: "#ff8a78", t: now });
       } else if (fx.type === "vskill") {
         pop(fx.fi, vpos[fx.vid], t("vskill." + fx.id), "#9fd0ff", true);
@@ -1152,6 +1239,7 @@ __ENGINE__
         toast(t("toast_goal", { kind: t("kind." + fx.kind), tier: fx.tier, n: Math.round(B.goal_bonus * 100) }));
       } else if (fx.type === "install" || fx.type === "uninstall" || fx.type === "levelup" || fx.type === "slot" || fx.type === "dig" || fx.type === "rune") {
         if (fx.fi != null) flashes.push({ fi: fx.fi, t: now, rgb: "255,224,138" });
+        if (fx.fi === activeFi && fx.uid) { const mp = mpos[fx.uid] || (fx.si != null && ipos[fx.fi + ":" + fx.si]); if (mp) spawnFx("fx.stars", mp[0], mp[1], { fps: 20 }); }
         if (fx.uid) glowUids.add(fx.uid);
         dirty = true;
       }
@@ -2012,6 +2100,17 @@ __ENGINE__
     };
     const el = $("offer");
     let picked = -1;
+    const chestTier = r.n ? 3 : Math.min(3, r.tier || 0), openT0 = performance.now();
+    // 宝箱开箱 4 帧 + 开盖时的闪光（资产库帧动画）
+    const playChest = () => {
+      const c = el.querySelector(".pk-anim"); if (!c) return;
+      const k = c.getContext("2d"), el2 = performance.now() - openT0;
+      k.setTransform(2, 0, 0, 2, 0, 0); k.clearRect(0, 0, 64, 48);
+      drawLib(k, "chest." + chestTier, RM ? 3 : Math.min(3, Math.floor(el2 / 110)), 32, 46, 1.5);
+      const sf = Math.floor((el2 - 330) / 60);
+      if (!RM && sf >= 0 && sf < libN("fx.spark")) drawLib(k, "fx.spark", sf, 32, 40, 0.75);
+      if (el2 < 1000 && el.querySelector(".pk-anim") === c) requestAnimationFrame(playChest);
+    };
     const render = () => {
       const g = shown[picked], o = g && gear(g);
       let info = `<div class="offer-pick small">${t("pack_pick_tip")}</div>`;
@@ -2021,7 +2120,7 @@ __ENGINE__
       }
       const goUp = g && g.up;
       el.innerHTML = `<div class="offer-panel">
-        <div class="offer-head"><div class="offer-title">${r.n ? t("pack_t_all", { n: r.n }) : LOC.tier[r.tier || 0] + " · " + t(r.raid ? "pack_t_raid" : "pack_t", { region: regionName(r.region) })}</div><span class="live-tag">${t("pack_live_note")}</span></div>
+        <div class="offer-head"><canvas class="pk-anim" width="128" height="96"></canvas><div class="offer-title">${r.n ? t("pack_t_all", { n: r.n }) : LOC.tier[r.tier || 0] + " · " + t(r.raid ? "pack_t_raid" : "pack_t", { region: regionName(r.region) })}</div><span class="live-tag">${t("pack_live_note")}</span></div>
         ${sumParts.length ? `<div class="offer-sum">${sumParts.join(" · ")}</div>` : ""}
         <div class="offer-cells">${shown.map(cellOf).join("")}</div>
         ${info}
@@ -2033,6 +2132,7 @@ __ENGINE__
         if (goUp) { G.markSeen(o.uid); tab = "here"; setFloor(g.up.fi); slotSel = { kind: g.kind, fi: g.up.fi, si: g.up.si }; dkKind = g.kind; pick = { kind: g.kind, uid: o.uid }; dkDetail = false; lastTab = null; saveUi(); }
       };
       const np = $("next-pack"); if (np) np.onclick = () => { close(); openPack(S().packs.length > 1); };
+      playChest();
     };
     const close = () => { el.classList.remove("on"); deployT = -1e9; dirty = true; renderHUD(); };
     el.onclick = e => { const c = e.target.closest("[data-gi]"); if (!c) return; picked = +c.dataset.gi === picked ? -1 : +c.dataset.gi; render(); };
