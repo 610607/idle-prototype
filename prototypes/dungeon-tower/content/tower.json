@@ -1,7 +1,7 @@
 {
  "version": 11,
  "balance": {
-    "fast_clear_s": 3,
+  "fast_clear_s": 3,
   "start_magic": 60,
   "walk_s": 1.25,
   "party_gap_s": 1.0,
@@ -195,7 +195,7 @@
    2
   ],
   "glyph_p": 0.2,
-  "start_sockets": 1,
+  "start_sockets": 0,
   "time_scale": 0.5,
   "item_cd_s": 3,
   "party_heat_step": 3,
@@ -259,7 +259,8 @@
    "soul",
    "boss_pt"
   ],
-  "ladder_souls": 2
+  "ladder_souls": 2,
+  "n_mob_say": false
  },
  "runes": [
   {
@@ -849,8 +850,8 @@
    "kinds": [
     "novice",
     "novice",
-    "hunter",
-    "merchant"
+    "novice",
+    "hunter"
    ],
    "pack_cd": 45,
    "pack_p": 0.12,
@@ -901,7 +902,8 @@
     "add_blade": 2
    },
    "flow_cap": 20,
-   "raid_stops": 30
+   "raid_stops": 30,
+   "no_traits": true
   },
   {
    "id": "border",
@@ -922,39 +924,9 @@
    "unlock": "village",
    "pool": [
     [
-     "item",
-     "torch",
-     2
-    ],
-    [
-     "item",
-     "chest",
-     2
-    ],
-    [
-     "mob",
-     "bat",
-     2
-    ],
-    [
      "mob",
      "rat",
      2
-    ],
-    [
-     "item",
-     "bat_t",
-     3
-    ],
-    [
-     "item",
-     "altar",
-     2
-    ],
-    [
-     "item",
-     "barrel",
-     3
     ],
     [
      "item",
@@ -972,11 +944,6 @@
      3
     ],
     [
-     "mob",
-     "slime",
-     2
-    ],
-    [
      "soul",
      null,
      2
@@ -984,6 +951,16 @@
     [
      "mob",
      "ghoul",
+     2
+    ],
+    [
+     "item",
+     "spikes",
+     2
+    ],
+    [
+     "item",
+     "skeleton_t",
      2
     ]
    ],
@@ -1075,6 +1052,41 @@
     [
      "item",
      "bell",
+     2
+    ],
+    [
+     "item",
+     "torch",
+     2
+    ],
+    [
+     "item",
+     "chest",
+     2
+    ],
+    [
+     "mob",
+     "bat",
+     2
+    ],
+    [
+     "item",
+     "bat_t",
+     3
+    ],
+    [
+     "item",
+     "altar",
+     2
+    ],
+    [
+     "item",
+     "barrel",
+     3
+    ],
+    [
+     "mob",
+     "slime",
      2
     ]
    ],
@@ -3833,21 +3845,11 @@
     {
      "at": "cast",
      "self": true,
-     "who": "self",
-     "do": [
-      {
-       "raise": 1
-      }
-     ]
-    },
-    {
-     "at": "cast",
-     "self": true,
      "who": "all",
      "do": [
       {
-       "tag": "poison",
-       "n": 1
+       "hit": "blade",
+       "n": 2
       }
      ]
     }
@@ -3872,18 +3874,8 @@
        "who": "all",
        "do": [
         {
-         "tag": "poison",
+         "hit": "blade",
          "n": 2
-        }
-       ]
-      },
-      {
-       "at": "mdown",
-       "who": "by",
-       "do": [
-        {
-         "hit": "poison",
-         "n": 1
         }
        ]
       }
@@ -4050,14 +4042,14 @@
     []
    ],
    [
-    "chest",
+    "spikes",
     0,
     []
    ]
   ],
   "mobs": [
    "skeleton",
-   "zombie"
+   "skeleton"
   ],
   "skills": [
    "blood_rain"
@@ -4067,9 +4059,7 @@
    "shade",
    "lich"
   ],
-  "glyphs": [
-   "add_blade"
-  ]
+  "glyphs": []
  },
  "words": [
   {

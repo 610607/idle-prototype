@@ -507,7 +507,8 @@
     "form_on": "使用中",
     "heat_low_tip": "冒险者进门就倒，提高难度收入更多",
     "armor_tag": "{name}，物理伤害 -{p}%",
-    "cube_odds": "等级 {lv}：{odds}"
+    "cube_odds": "等级 {lv}：{odds}",
+    "mob_plain": "只会普通攻击。{r}起：{d}"
   },
   "btal_branch": {
     "act": "技能",

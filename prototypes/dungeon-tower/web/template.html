@@ -801,7 +801,7 @@ __ENGINE__
     const o = G.ownMob(m), f = G.formOf(o);
     const nm = f ? t("form." + m.id + "_" + f.id) + " · " : "";
     const inn = G.mobInnate(m), base = G.mobSays(m).slice(0, G.mobSays(m).length - inn.length);
-    return { stat: t("mob_stat", { hp: nf(mx.hp), atk: nf(mx.atk), aspd: rt(mx.aspd) }), skill: nm + t("tag." + d.elem) + " · " + sayText(base), innate: inn.length ? t("innate", { r: LOC.rar[rarOf("mob", o)], d: sayText(inn) }) : "" };
+    return { stat: t("mob_stat", { hp: nf(mx.hp), atk: nf(mx.atk), aspd: rt(mx.aspd) }), skill: nm + t("tag." + d.elem) + " · " + (base.length ? sayText(base) : t("mob_plain", { r: LOC.rar[1], d: sayText(d.say || []) })), innate: inn.length ? t("innate", { r: LOC.rar[rarOf("mob", o)], d: sayText(inn) }) : "" };
   }
   function bossText(b) {
     const d = G.BOSSES[b.id], mx = G.bossMax(b), s = G.pw();

@@ -269,8 +269,9 @@
       const elite = !isRaid && rng() < Math.min(0.45, B.elite_p * (1 + bb));
       const jit = () => 1 + (rng() * 2 - 1) * B.visitor_jitter;
       const s = R.scale * (x || 1) * Math.pow(B.heat_hp, h) * (elite ? B.elite_hp : 1);
-      const traits = (k.traits || []).slice();
-      if (!isRaid && rng() < B.extra_trait_p) { const pool = B.extra_traits.filter(t => !traits.includes(t)); if (pool.length) traits.push(pick(pool)); }
+      // 新手村的冒险者不带特质（开局只有普通战斗）
+      const traits = R.no_traits ? [] : (k.traits || []).slice();
+      if (!isRaid && !R.no_traits && rng() < B.extra_trait_p) { const pool = B.extra_traits.filter(t => !traits.includes(t)); if (pool.length) traits.push(pick(pool)); }
       const hp = Math.round(k.hp * s * jit()), spRaw = Math.round(k.sp * s * jit());
       const sp = traits.includes("brave") ? Math.round(spRaw * (B.brave_sp || 1.5)) : spRaw;
       return {
@@ -498,7 +499,8 @@
     const formOf = m => m && formIdOf(m) && (MOBS[m.id].forms || []).find(f => f.id === formIdOf(m)) || null;
     // 小怪说哪几句：本相或形态那一句 + 稀有度对应的固有词条（精良、稀有、传说各不一样）
     const mobInnate = m => { m = ownMob(m); const r = mobRar(m); return B.innate_stack ? (MOBS[m.id].innate || []).slice(0, r).flat() : (r > 0 && (MOBS[m.id].innate || [])[r - 1]) || []; };
-    const mobSays = m => { m = ownMob(m); return ((formOf(m) && formOf(m).say) || MOBS[m.id].say || []).concat(mobInnate(m)); };
+    // 普通稀有度的部下不带句子，只有攻击；精良起才有本职那一句（开局只有普通战斗）
+    const mobSays = m => { m = ownMob(m); if (B.n_mob_say === false && mobRar(m) === 0 && !formOf(m)) return []; return ((formOf(m) && formOf(m).say) || MOBS[m.id].say || []).concat(mobInnate(m)); };
     // 首领说哪几句：技能（觉醒到哪一档就用那一档的）+ 天赋解锁的第二技能
     const awTier = b => B.aw_souls ? Math.min(b.aw || 0, (BOSSES[b.id].aw || []).filter(a => b.lv >= a.lv).length) : (BOSSES[b.id].aw || []).filter(a => b.lv >= a.lv).length;
     const awOf = b => (BOSSES[b.id].aw || [])[awTier(b) - 1] || null;
