@@ -37,7 +37,7 @@
       const innate = (ITEMS[id].innate || []).map(x => ({ id: x, v: 0, innate: true }));
       return { uid: S.uidSeq++, id, rar: rar || 0, enh: 0, affixes: (affixes || []).concat(innate), trig: 0, earned: 0, bonus: 0, lock: false };
     }
-    function newMob(id) { return { uid: S.uidSeq++, id, lv: 1, star: 1, hp: 0, revive: 0, atkT: 0, hits: 0, earned: 0 }; }
+    function newMob(id) { return { uid: S.uidSeq++, id, lv: 1, xp: 0, star: 1, hp: 0, revive: 0, atkT: 0, hits: 0, earned: 0 }; }
     function newBoss(id) { return { uid: S.uidSeq++, id, lv: 1, souls: 0, hp: 0, revive: 0, atkT: 0, cd: 2, earned: 0 }; }
     function newFloor(depth, ni, nm) { return { depth, items: Array(ni).fill(null), mobs: Array(nm).fill(null), boss: null, itemBuys: 0, mobBuys: 0, remains: 0 }; }
     function startNew(seed) {
@@ -46,7 +46,7 @@
       S = {
         version: DATA.version, seed, time: 0, uidSeq: 1, vidSeq: 1, pidSeq: 1,
         magic: B.start_magic, totalMagic: 0, dust: 0,
-        region: DATA.start.region, open: [DATA.start.region], cleared: [],
+        region: DATA.start.region, open: [DATA.start.region], visited: [DATA.start.region], cleared: [],
         floors: [newFloor(1, B.first_item_slots, B.first_mob_slots)], items: [], mobs: [], bosses: [],
         skills: DATA.start.skills.slice(), slots: [DATA.start.skills[0]], skillCd: [3],
         visitors: [], parties: [], spawnT: 1, packCd: {}, raidCd: {}, packs: [], raid: null,
@@ -87,6 +87,23 @@
       return { hp: Math.round(d.hp * k), atk: Math.round(d.atk * k), aspd: d.aspd, pow: 1 + B.boss_skill_step * (b.lv - 1), cd: d.skill.cd * Math.pow(0.95, b.lv - 1) };
     }
     const reviveMul = () => Math.pow(B.revive_lord_step, S.reviveLv);
+    const mobXpNeed = m => m.lv >= B.mob_lv_max ? Infinity : B.mob_xp_base + B.mob_xp_step * (m.lv - 1);
+    const garrison = () => S.floors.flatMap(f => f.mobs).filter(Boolean);
+    function awardMobXp(uid, amount) {
+      const m = findMob(uid);
+      if (!m || !amount || m.lv >= B.mob_lv_max) return;
+      const oldLv = m.lv, oldHp = mobMax(m).hp;
+      m.xp += amount;
+      while (m.xp >= mobXpNeed(m)) {
+        m.xp -= mobXpNeed(m);
+        m.lv++;
+      }
+      if (m.lv === B.mob_lv_max) m.xp = 0;
+      if (m.lv !== oldLv) {
+        if (m.revive <= 0) m.hp = Math.min(mobMax(m).hp, m.hp + mobMax(m).hp - oldHp);
+        pushFx({ type: "levelup", kind: "mob", uid, lv: m.lv });
+      }
+    }
     const bossSoulsNeed = b => b.lv >= B.boss_lv_max ? Infinity : b.lv;
     const boss2 = b => b && b.lv >= B.boss_skill2_lv ? BOSSES[b.id].skill2 : null;
     // 小怪技能随星级变强
@@ -136,7 +153,7 @@
         Array.from({ length: R.party[0] + Math.floor(rng() * (R.party[1] - R.party[0] + 1)) }, () => [pick(R.kinds), 1]);
       // 携宝队：整队背着宝物，全拦下必掉银箱以上
       const treasure = !isRaid && rng() < B.treasure_p;
-      const p = { id: S.pidSeq++, region: R.id, isRaid: !!isRaid, treasure, vids: [], done: false };
+      const p = { id: S.pidSeq++, region: R.id, isRaid: !!isRaid, treasure, defenders: garrison(), vids: [], done: false };
       members.forEach(([k, x], i) => {
         const v = makeVisitor(k, x, isRaid, p.id, { treasure });
         v.progress = -i * 0.22;
@@ -202,7 +219,10 @@
         if (ctx.src.kind === "mob" || ctx.src.kind === "boss") { dealt = harm(v, n, "poison", ctx); addPoison(v, 1); }
         else { dealt = Math.max(1, Math.round(n / pw())); addPoison(v, dealt); }
       }
-      else if (elem === "gold") { dealt = gold(n); v.base += dealt; v.st.laden = true; }
+      else if (elem === "gold") {
+        dealt = gold(n); v.base += dealt; v.st.laden = true;
+        if (ctx.item) v.purse = { uid: ctx.item.uid, fi: ctx.fi, si: ctx.src.si, value: dealt };
+      }
       else if (elem === "oil") { dealt = gold(n); v.base += dealt; v.st.oil = true; }
       creditTo(v, ctx.src);
       pushFx({ type: "hit", fi: ctx.fi, vid: v.id, elem, n: dealt, src: ctx.src.kind, uid: ctx.src.uid, si: ctx.src.si });
@@ -233,7 +253,22 @@
       v.base += gold(r.base || 0); v.mult += mult; v.rxN++; v.rxTot = (v.rxTot || 0) + 1;
       if (fl) for (const uid of fl.items) { const it = uid && findItem(uid), d = it && ITEMS[it.id]; if (d && d.grow && d.grow.on === r.id) it.bonus = r2((it.bonus || 0) + d.grow.v); }
       creditTo(v, ctx.src);
-      pushFx({ type: "react", fi: ctx.fi, vid: v.id, rid: r.id, mult: r2(mult) });
+      // 道具装进钱袋的魔力，可以由下一件刃机关当场打落，即使来客随后逃走。
+      const purse = v.purse;
+      let spill = 0;
+      if (r.id === "fumble" && ctx.item && purse && purse.uid !== ctx.item.uid) {
+        spill = Math.min(v.base, purse.value);
+        v.purse = null;
+        v.base -= spill;
+        S.magic += spill; S.totalMagic += spill;
+        S.recent.push({ t: S.time, m: spill });
+        const source = findItem(purse.uid);
+        const assisted = source ? Math.floor(spill / 2) : 0;
+        if (source) source.earned += assisted;
+        ctx.item.earned += spill - assisted;
+      }
+      pushFx({ type: "react", fi: ctx.fi, vid: v.id, rid: r.id, mult: r2(mult), spill,
+        fromFi: spill ? purse.fi : null, fromSlot: spill ? purse.si : null });
       // 共鸣：本层起反应时，带共鸣的道具对他再出手一次（每层最多 3 次）
       if (fl) fl.items.forEach((uid, si) => {
         const it = uid && findItem(uid);
@@ -343,14 +378,7 @@
       if (end !== "escaped") {
         // 跨层倍率：按这人一路起过几次反应算（封顶），不按活过几层，杀得快不吃亏
         const cross = 1 + B.cross_rx_step * Math.min(B.cross_rx_cap, v.rxTot || 0);
-        // 早拦加成：每少走一层乘一次
-        const early = Math.pow(B.early_x, Math.max(0, S.floors.length - 1 - fi));
-        // 守层的怪越强，倒在这层的人掉得越多：小怪和首领的等级×星级换成收成
-        const gfl = S.floors[fi], guards = gfl ? gfl.mobs.filter(Boolean).map(u => findMob(u)).filter(Boolean) : [];
-        const bossG = gfl && gfl.boss ? findBoss(gfl.boss) : null;
-        const power = guards.reduce((a, m) => a + m.lv * (m.star || 1), 0) + (bossG ? bossG.lv * B.guard_boss_w : 0);
-        const guard = 1 + B.guard_bonus * power;
-        const full = Math.max(1, Math.round((v.bounty + v.base) * (1 + v.mult) * cross * early * fin * guard * (1 + goalBonus(v.region))));
+        const full = Math.max(1, Math.round((v.bounty + v.base) * (1 + v.mult) * cross * fin * (1 + goalBonus(v.region))));
         // 先到手一部分，整队拦下再补齐（讨伐队直接全给）
         gained = v.isRaid ? full : Math.max(1, Math.round(full * B.party_hold_k));
         v.held = full - gained;
@@ -597,6 +625,7 @@
         if (vs.some(v => !v.done)) continue;
         p.done = true;
         const esc = vs.filter(v => v.end === "escaped");
+        for (const uid of p.defenders) awardMobXp(uid, esc.length ? B.mob_xp_defense : B.mob_xp_stop);
         if (esc.length) {
           S.partiesLost++;
           if (!p.isRaid) { S.streak = 0; S.heatRun = 0; if (S.autoHeat !== false && p.region === S.region) setHeat(heatOf(S.region) - 1, true); }
@@ -624,19 +653,19 @@
             const roll = cd <= C * (1 - B.pack_roll_from) && rng() < B.pack_roll_p, pity = cd <= -C * B.pack_pity_late;
             if (p.treasure && S.packs.length < B.pack_cap + 2) {
               const tier = Math.max(2, rollTier(vs));
-              S.packs.push({ region: p.region, raid: false, tier }); S.packsGot++;
+              S.packs.push(makeHuntPack(p.region, tier)); S.packsGot++;
               pushFx({ type: "pack_drop", region: p.region, tier, treasure: true });
             } else if ((roll || pity) && S.packs.length < B.pack_cap) {
               const tier = rollTier(vs);
-              S.packs.push({ region: p.region, raid: false, tier }); S.packCd[p.region] = C; S.packsGot++;
+              S.packs.push(makeHuntPack(p.region, tier)); S.packCd[p.region] = C; S.packsGot++;
               pushFx({ type: "pack_drop", region: p.region, tier });
             }
           }
         }
-        if (p.isRaid) { S.raid = null; if (esc.length) S.raidCd[p.region] = B.raid_cd_s / 3; }
+        if (p.isRaid) { S.raid = null; if (esc.length) S.raidCd[p.region] = B.raid_retry_s; }
       }
       S.parties = S.parties.filter(p => !p.done);
-      S.visitors = S.visitors.filter(v => !v.done);
+      S.visitors = S.visitors.filter(v => !v.done || S.parties.some(p => p.id === v.party));
     }
     function raidWon(rid) {
       if (!S.cleared.includes(rid)) {
@@ -651,19 +680,11 @@
 
     // ---------- 时钟 ----------
     function magicPerSec() { return S.recent.reduce((a, x) => a + x.m, 0) / Math.max(5, Math.min(30, S.time)); }
-    // 城力：上场小怪的平均强度。道具、首领技能、城主技能、反应的伤害都按它算，
-    // 所以小怪升级就是整座地城变强；地区和悬赏只让冒险者变硬
-    let PW = 1;
-    const pw = () => PW;
-    function calcPw() {
-      let n = 0, t = 0;
-      for (const fl of S.floors) for (const u of fl.mobs) { const m = u && findMob(u); if (m) { n++; t += Math.pow(B.mob_lv_step, m.lv - 1) * (1 + B.mob_star_step * ((m.star || 1) - 1)); } }
-      PW = n ? t / n : 1;
-    }
+    // 法术与机关以本地基础值结算，换上新守军不会改变其强度。
+    const pw = () => 1;
     function step(dt) {
       if (!S) return;
       S.time += dt;
-      calcPw();
       while (S.recent.length && S.time - S.recent[0].t > 30) S.recent.shift();
       const mps = magicPerSec();
       S.mpsAvg = S.time < 60 ? mps : S.mpsAvg * (1 - dt / 120) + mps * (dt / 120);
@@ -683,6 +704,8 @@
     // ---------- 玩家操作 ----------
     function setRegion(id) {
       if (!S.open.includes(id) || S.raid || id === S.region) return { ok: false };
+      S.visited ??= [S.region];
+      if (!S.visited.includes(id)) S.visited.push(id);
       S.region = id;
       for (const v of S.visitors) if (!v.done) { v.done = true; v.end = "left"; }
       S.parties = []; S.visitors = []; S.spawnT = 1.5;
@@ -729,13 +752,34 @@
       if (!ITEMS[id].unique && (rar === 3 || (raid && rng() < 0.3))) affixes.push({ id: pick(DATA.specials).id, v: 0 });
       return newItem(id, rar, affixes);
     }
+    // A pack keeps its place of origin and trail even if the player moves on before opening it.
+    function makeHuntPack(rid, tier) {
+      return { region: rid, raid: false, tier, hunt: S.huntTargets?.[rid] || "" };
+    }
+    function huntInfo(rid) {
+      const options = (REGIONS[rid]?.pool || []).filter(([kind]) => kind === "item" || kind === "mob").map(([kind, id]) => kind + ":" + id);
+      const key = S.huntTargets?.[rid] || "";
+      return { options, key, count: S.finds?.[rid]?.[key] || 0, misses: S.huntMisses?.[rid]?.[key] || 0 };
+    }
+    function setHunt(rid, key) {
+      if (!S.open.includes(rid) || (key !== "" && !huntInfo(rid).options.includes(key))) return { ok: false };
+      S.huntTargets ??= {};
+      S.huntTargets[rid] = key;
+      return { ok: true };
+    }
     function openPack() {
       const pk = S.packs.shift();
       if (!pk) return { ok: false };
       const R = REGIONS[pk.region], got = [], tier = pk.tier || 0;
       const picks = B.pack_tier_picks[tier];
+      const target = !pk.raid && pk.hunt && R.pool.find(([kind, id]) => kind + ":" + id === pk.hunt);
+      S.finds ??= {};
+      const finds = S.finds[pk.region] ??= {};
+      let found = false;
+      const misses = S.huntMisses?.[pk.region]?.[pk.hunt] || 0;
       for (let i = 0; i < picks; i++) {
         let e = wpick(R.pool);
+        if (target && !found && i === picks - 1 && (misses >= 2 || rng() < 0.35)) e = target;
         if (pk.raid && i === 0) e = ["boss", pick(R.raid_boss), 1];
         if (pk.raid && i === 1 && R.unique && rng() < B.unique_chance) e = ["item", R.unique, 1];
         const [kind, id] = e;
@@ -753,6 +797,19 @@
           if (!S.skills.includes(id)) { S.skills.push(id); got.push({ kind, id }); }
           else { S.dust += 4; got.push({ kind: "dust", n: 4 }); }
         }
+        if (kind === "mob" || kind === "item") {
+          const key = kind + ":" + id;
+          finds[key] = (finds[key] || 0) + 1;
+          if (target && key === pk.hunt) {
+            found = true;
+            got[got.length - 1].hunt = { region: pk.region, count: finds[key] };
+          }
+        }
+      }
+      if (target) {
+        S.huntMisses ??= {};
+        const trails = S.huntMisses[pk.region] ??= {};
+        trails[pk.hunt] = found ? 0 : misses + 1;
       }
       const dust = B.pack_tier_dust[tier] * (1 + regionIdx(pk.region));
       if (dust) { S.dust += dust; got.push({ kind: "dust", n: dust }); }
@@ -779,56 +836,35 @@
       pushFx({ type: "install", kind, fi, si, uid });
       return { ok: true, swapped: occ };
     }
-    // 自动补位：空位放背包里最好的；背包里有比场上更好的就换上
-    function autoFill(kind) {
-      const arr = kind === "item" ? "items" : "mobs", pool = kind === "item" ? S.items : S.mobs;
-      const val = o => kind === "item" ? o.rar * 1000 + o.enh * 10 + (ITEMS[o.id].unique ? 500 : 0) : (o.star || 1) * 1000 + o.lv;
-      let n = 0;
-      for (let guard = 0; guard < 200; guard++) {
-        const bag = pool.filter(o => !placeOf(kind, o.uid)).sort((a, b) => val(b) - val(a));
-        if (!bag.length) break;
-        let spot = null;
-        for (let fi = 0; fi < S.floors.length && !spot; fi++) { const si = S.floors[fi][arr].indexOf(null); if (si >= 0) spot = [fi, si]; }
-        if (!spot) {
-          let worst = null;
-          S.floors.forEach((f, fi) => f[arr].forEach((u, si) => { const o = u && (kind === "item" ? findItem(u) : findMob(u)); if (o && (!worst || val(o) < worst.v)) worst = { v: val(o), fi, si }; }));
-          if (!worst || val(bag[0]) <= worst.v) break;
-          spot = [worst.fi, worst.si];
-        }
-        install(kind, bag[0].uid, spot[0], spot[1]); n++;
+    // 补位只动空格，保留玩家选定的出手顺序。待办和执行读同一份安排。
+    function vacantSlots(kind) {
+      const slots = [];
+      S.floors.forEach((fl, fi) => {
+        const row = kind === "boss" ? [fl.boss] : kind === "item" ? fl.items : fl.mobs;
+        row.forEach((uid, si) => { if (uid == null) slots.push({ fi, si }); });
+      });
+      return slots;
+    }
+    function fillPlan(kind) {
+      const slots = vacantSlots(kind);
+      if (!slots.length) return [];
+      const pool = kind === "boss" ? S.bosses : kind === "item" ? S.items : S.mobs;
+      function rank(o) {
+        if (kind === "item") return o.rar * 1000 + o.enh * 10 + (ITEMS[o.id].unique ? 500 : 0);
+        if (kind === "mob") return (o.star || 1) * 1000 + o.lv;
+        return o.lv;
       }
-      return { ok: n > 0, n };
+      return pool.filter(o => !placeOf(kind, o.uid)).sort((a, b) => rank(b) - rank(a))
+        .slice(0, slots.length).map((o, i) => ({ ...slots[i], kind, uid: o.uid }));
     }
-    // 一键上阵：先合成，再把道具、小怪补位或换强的，空首领位放首领。返回换上的张数和动过的层
-    function bossFill() {
-      let n = 0;
-      for (const b of S.bosses.filter(b => !placeOf("boss", b.uid)).sort((a, b) => b.lv - a.lv)) {
-        const fi = S.floors.findIndex(f => !f.boss);
-        if (fi < 0) break;
-        install("boss", b.uid, fi, 0); n++;
-      }
-      return n;
+    function applyFill(plan) {
+      for (const { kind, uid, fi, si } of plan) install(kind, uid, fi, si);
+      return { ok: plan.length > 0, n: plan.length, floors: [...new Set(plan.map(row => row.fi))] };
     }
-    function deployAll() {
-      const m = mergeAll().n || 0;
-      const before = S.floors.map(f => JSON.stringify([f.items, f.mobs, f.boss]));
-      const n = (autoFill("item").n || 0) + (autoFill("mob").n || 0) + bossFill();
-      const floors = S.floors.map((f, fi) => before[fi] !== JSON.stringify([f.items, f.mobs, f.boss]) ? fi : -1).filter(fi => fi >= 0);
-      return { ok: n + m > 0, n, merged: m, floors };
-    }
-    // 不动局面，算一键上阵能换上几张（待办条用）
+    function autoFill(kind) { return applyFill(fillPlan(kind)); }
+    function deployAll() { return applyFill(["item", "mob", "boss"].flatMap(fillPlan)); }
     function deployCount() {
-      const keep = JSON.stringify(S), q = fxQ.length;
-      const r = deployAll();
-      S = JSON.parse(keep); fxQ.length = Math.min(fxQ.length, q);
-      return r.n + r.merged;
-    }
-    // 不动局面，算“全部升级”能升几次、花多少
-    function levelPreview(kind) {
-      const keep = JSON.stringify(S), q = fxQ.length, m0 = S.magic;
-      const r = levelAll(kind), c = m0 - S.magic;
-      S = JSON.parse(keep); fxQ.length = Math.min(fxQ.length, q);
-      return { n: r.n, cost: c };
+      return ["item", "mob", "boss"].reduce((n, kind) => n + fillPlan(kind).length, 0);
     }
     function uninstall(kind, uid) {
       const p = placeOf(kind, uid);
@@ -839,18 +875,6 @@
       return { ok: true };
     }
     const regionIdx = rid => Math.max(0, DATA.regions.findIndex(r => r.id === rid));
-    // +10 以前花魔力，之后花魔尘
-    const enhDust = it => it.enh >= B.item_enh_max ? null : it.enh >= B.item_enh_magic_max ? Math.round(B.enh_dust_base * Math.pow(B.enh_dust_mult, it.enh - B.item_enh_magic_max)) : null;
-    const enhCost = it => it.enh >= B.item_enh_magic_max ? null : Math.round(B.item_enh_cost * Math.pow(B.item_enh_mult, it.enh) * (1 + it.rar * 0.5));
-    function enhance(uid) {
-      const it = findItem(uid); if (!it) return { ok: false };
-      const d = enhDust(it), c = enhCost(it);
-      if (d != null) { if (S.dust < d) return { ok: false }; S.dust -= d; }
-      else { if (!c || S.magic < c) return { ok: false }; S.magic -= c; }
-      it.enh++; pushFx({ type: "levelup", kind: "item", uid }); return { ok: true };
-    }
-    const mobLvCost = m => Math.round(B.mob_lv_cost * Math.pow(B.mob_lv_mult, m.lv - 1));
-    function levelMob(uid) { const m = findMob(uid); if (!m || S.magic < mobLvCost(m)) return { ok: false }; S.magic -= mobLvCost(m); m.lv++; if (m.revive <= 0) m.hp = mobMax(m).hp; pushFx({ type: "levelup", kind: "mob", uid }); return { ok: true }; }
     function levelBoss(uid) { const b = findBoss(uid); if (!b || b.souls < bossSoulsNeed(b)) return { ok: false }; b.souls -= bossSoulsNeed(b); b.lv++; if (b.revive <= 0) b.hp = bossMax(b).hp; pushFx({ type: "levelup", kind: "boss", uid }); return { ok: true }; }
     const scrapValue = it => B.dust_rarity[it.rar] * (1 + Math.min(it.enh, B.item_enh_magic_max)) * (1 + regionIdx(S.region));
     function scrap(uid) {
@@ -896,7 +920,8 @@
       if (!m || others.length < 2) return { ok: false };
       takeSlot("mob", m, others);
       S.mobs = S.mobs.filter(x => !others.includes(x));
-      m.star++; m.lv = Math.max(m.lv, ...others.map(o => o.lv));
+      const veteran = [m, ...others].sort((a, b) => b.lv - a.lv || b.xp - a.xp)[0];
+      m.star++; m.lv = veteran.lv; m.xp = veteran.xp;
       if (m.revive <= 0) m.hp = mobMax(m).hp;
       pushFx({ type: "levelup", kind: "mob", uid, star: m.star });
       return { ok: true };
@@ -921,19 +946,6 @@
         const it = byPlaced("item", S.items).find(i => mergeable(i.uid).length >= 2);
         const m = byPlaced("mob", S.mobs).find(x => mobMergeable(x.uid).length >= 2);
         if (it) { merge(it.uid); n++; } else if (m) { mergeMob(m.uid); n++; } else break;
-      }
-      return { ok: n > 0, n };
-    }
-    // 一键升级：场上的小怪（或道具）挑最便宜的升，直到魔力不够
-    function levelAll(kind) {
-      let n = 0;
-      for (let guard = 0; guard < 2000; guard++) {
-        const list = S.floors.flatMap(f => kind === "item" ? f.items : f.mobs).filter(Boolean).map(u => kind === "item" ? findItem(u) : findMob(u)).filter(Boolean);
-        const cost = o => kind === "item" ? enhCost(o) : mobLvCost(o);
-        const best = list.filter(o => cost(o) != null).sort((a, b) => cost(a) - cost(b))[0];
-        if (!best || S.magic < cost(best)) break;
-        if (!(kind === "item" ? enhance(best.uid) : levelMob(best.uid)).ok) break;
-        n++;
       }
       return { ok: n > 0, n };
     }
@@ -988,9 +1000,6 @@
       S.slots[i] = id; S.skillCd[i] = id ? SKILLS[id].cd * 0.5 : 0;
       return { ok: true };
     }
-    const reviveCost = () => S.reviveLv >= B.revive_lord_max ? null : Math.round(B.revive_lord_cost * Math.pow(B.revive_lord_mult, S.reviveLv));
-    function buyRevive() { const c = reviveCost(); if (c == null || S.magic < c) return { ok: false }; S.magic -= c; S.reviveLv++; return { ok: true }; }
-
     function regionInfo(id) {
       const R = REGIONS[id];
       const kinds = [...new Set(R.kinds)].map(k => KINDS[k]);
@@ -1009,10 +1018,19 @@
         now = now ?? Date.now();
         const away = Math.min(B.offline_cap_s, Math.max(0, (now - (S.lastSeen || now)) / 1000));
         S.offline = null;
-        if (away > 60 && S.mpsAvg > 0) {
+        if (away > 60) {
           const gain = Math.round(S.mpsAvg * away * B.offline_rate);
           S.magic += gain; S.totalMagic += gain;
-          S.offline = { secs: Math.round(away), gain };
+          const finished = S.partiesStopped + S.partiesLost;
+          const xpRate = (S.partiesStopped * B.mob_xp_stop + S.partiesLost * B.mob_xp_defense) / Math.max(1, S.time);
+          const mobXp = finished ? Math.floor(xpRate * away * B.offline_rate) : 0;
+          for (const uid of garrison()) awardMobXp(uid, mobXp);
+          S.offline = { secs: Math.round(away), gain, mobXp };
+          if (away >= 300 && S.huntTargets?.[S.region] && stopsIn(S.region) > 0 && S.packs.length < B.pack_cap) {
+            S.packs.push(makeHuntPack(S.region, 0));
+            S.packsGot++;
+            S.offline.huntRegion = S.region;
+          }
         }
         S.lastSeen = now;
         return true;
@@ -1024,11 +1042,11 @@
     return {
       DATA, ITEMS, MOBS, BOSSES, KINDS, REGIONS, SKILLS, AFFIX, REACTIONS,
       get state() { return S; },
-      region, findItem, findMob, findBoss, placeOf, itemSc, mobMax, bossMax, bossSoulsNeed, goalTier, goalBonus, regionInfo,
-      liveMobs, liveBoss, floorClear, mergeable, scrapValue, mobMergeable, mergeMob, bossFood, feedBoss, feedValue, lockItem, mergeAll, scrapAll, mobSkill, boss2,
-      enhCost, mobLvCost, rerollCost, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveCost, reviveMul,
+      region, findItem, findMob, findBoss, placeOf, itemSc, mobMax, mobXpNeed, bossMax, bossSoulsNeed, goalTier, goalBonus, regionInfo,
+      huntInfo, setHunt, liveMobs, liveBoss, floorClear, mergeable, scrapValue, mobMergeable, mergeMob, bossFood, feedBoss, feedValue, lockItem, mergeAll, scrapAll, mobSkill, boss2,
+      rerollCost, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveMul,
       step, drainFx, magicPerSec, setRegion, startRaid, raidReady, openPack, install, uninstall,
-      raidNeed, stopsIn, deployAll, deployCount, levelPreview, pw: () => PW, setHeat, setAutoHeat, heatOf, heatMaxOf, heatCapOf, enhance, enhDust, levelMob, levelAll, autoFill, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill, buyRevive,
+      raidNeed, stopsIn, deployAll, deployCount, pw, setHeat, setAutoHeat, heatOf, heatMaxOf, heatCapOf, autoFill, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill,
       exportSave, loadSave, startNew
     };
   }

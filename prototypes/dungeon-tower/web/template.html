@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>深渊城主 · 挂机刷</title>
 <style>
@@ -51,6 +52,8 @@ button.sm { padding:2px 7px; font-size:11.5px; box-shadow:1px 1px 0 #000; }
 .slot.on { box-shadow:0 0 0 2px #ffe08a, 3px 3px 0 #000; background:#34291e; }
 .slot.dead { opacity:.55; }
 .slot .sl { font-size:10px; color:var(--gold); font-weight:700; }
+.slot .training { display:block; width:80%; height:3px; margin-top:2px; background:#41392e; }
+.slot .training i { display:block; height:100%; background:#99c68c; }
 .slot .sn { max-width:68px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .slot.buy { border-style:dashed; color:#ffe299; font-size:11px; background:#221b14; }
 .fp-c { margin-top:4px; border-top:1px solid var(--line); padding-top:8px; }
@@ -261,6 +264,11 @@ button.sm { padding:2px 7px; font-size:11.5px; box-shadow:1px 1px 0 #000; }
 .fc .fr .fn { font-size:14px; font-weight:900; color:#fff0cf; }
 .fc .fr .fd { font-size:11px; color:#d8cbb8; line-height:1.35; text-align:left; overflow:hidden; }
 .fc .fr .pb { font-size:10.5px; font-weight:800; padding:1px 6px; background:#274a31; color:#a4f5b8; }
+.hunt-pick { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.hunt-pick select { flex:1; min-width:90px; font:inherit; color:var(--ink); color-scheme:dark; background:#29211b; border:1px solid #756143; padding:7px; }
+.hunt-trail { color:#c1ae8e; font-size:12px; }
+.fc.hunt-hit .fr { border-color:#f1cf78; background:#382e20; box-shadow:inset 0 0 0 1px #a58647; }
+.fc.hunt-hit .fk { color:#ffdf90; }
 .fc .fr .pb.up { background:#594015; color:#ffe38f; }
 
 .modal { position:fixed; inset:0; z-index:48; background:#090706d8; display:none; align-items:center; justify-content:center; padding:12px; }
@@ -368,7 +376,7 @@ __ENGINE__
 <script>
 (() => {
   const DATA = __DATA__, LOC = __LOCALE__, SPRITES = __SPRITES__, ITEM_ART = __ITEM_ART__, ITEM_GRID = __ITEM_GRID__, ATLAS = __ATLAS__;
-  const SAVE_KEY = "dicheng-tower-idle";
+  const SAVE_KEY = "dicheng-tower-ten-minute";
   const $ = id => document.getElementById(id);
   const RM = matchMedia("(prefers-reduced-motion:reduce)").matches;
   const B = DATA.balance;
@@ -435,7 +443,6 @@ __ENGINE__
   const glowUids = new Set();
 
   // ---------- 文字 ----------
-  const HIT_COLOR = k => (DATA.hits[k] && DATA.hits[k].color) || "#ffe08a";
   const regionName = id => t("region." + id);
   function opNum(op, sc) {
     const R = G.region();
@@ -613,8 +620,74 @@ __ENGINE__
   const BOSS_AT = [3.25, 0.75], ENTRY = [0.75, 0.6], FIGHT = [1.75, 1.85], EXIT = [3.45, 3.4];
   const FLOOR_KEY = ["floor-flag", "floor-cobble", "floor-plank", "floor-carpet", "floor-water"];
   let lastCam = null, hitList = [];
-  const vpos = {}, mpos = {}, ipos = {};
+  const vpos = {}, mpos = {};
   const popGate = {}, pops = [], bursts = [], crystals = [], flashes = [], lunges = {}, banners = [];
+
+  // 每层只跟拍一次机关出手；来客当场结算时，仍能在原来的脚边看见结果。
+  const trapCues = new Map();
+  function queueTrap(fx, now, spikes) {
+    let cue = trapCues.get(fx.fi);
+    if (!cue || now - cue.time >= 760) {
+      cue = { vid: fx.vid, time: now, spikes, foot: null, spill: 0 };
+      trapCues.set(fx.fi, cue);
+    }
+    if (cue.vid !== fx.vid) return;
+    cue.spikes ||= spikes;
+    if (fx.rid === "ignite" || fx.rid === "spread_fire") cue.fire = true;
+    const pos = vpos[fx.vid];
+    if (pos && pos[2] === fx.fi) cue.foot = pos.slice(0, 2);
+    if (fx.spill) {
+      cue.spill = fx.spill;
+      cue.source = fx.fi === fx.fromFi ? ITEM_AT[fx.fromSlot] : ENTRY;
+    }
+  }
+  function drawTrapCue(fi, cx, cy, T, now) {
+    const cue = trapCues.get(fi);
+    if (!cue) return;
+    const phase = (now - cue.time) / 760;
+    if (phase >= 1) { trapCues.delete(fi); return; }
+    const pos = vpos[cue.vid];
+    if (pos && pos[2] === fi) cue.foot = pos.slice(0, 2);
+    // 进层立即结算，可能还没有绘制过此人。
+    const [x, y] = cue.foot || isoToScreen(ENTRY[0] * .65 + FIGHT[0] * .35, ENTRY[1] * .65 + FIGHT[1] * .35, cx, cy, T);
+    ctx.save();
+    if (cue.spill && cue.source && phase < .38) {
+      const [sx, sy] = isoToScreen(...cue.source, cx, cy, T);
+      diamond(cue.source[0] - .23, cue.source[1] - .23, cue.source[0] + .23, cue.source[1] + .23, cx, cy, T);
+      ctx.strokeStyle = "#ffe398"; ctx.lineWidth = 2; ctx.stroke();
+      if (!RM) {
+        const k = phase / .38;
+        ctx.fillStyle = "#ffe398";
+        ctx.fillRect(sx + (x - sx) * k - 2, sy + (y - sy) * k - Math.sin(k * Math.PI) * T * .18, 4, 3);
+      }
+    }
+    if (cue.spikes) {
+      const rise = RM ? .85 : Math.max(0, Math.min(1, (phase - .10) * 8, (1 - phase) * 4));
+      for (let i = -1; i <= 1; i++) {
+        const bx = x + i * T * .095 + T * .04, by = y + T * (.075 + i * .022);
+        ctx.fillStyle = "#302d38"; ctx.fillRect(bx - T * .055, by, T * .11, 3);
+        ctx.beginPath(); ctx.moveTo(bx - T * .045, by); ctx.lineTo(bx, by - T * .24 * rise); ctx.lineTo(bx + T * .045, by); ctx.closePath();
+        ctx.fillStyle = "#d3dfe2"; ctx.fill(); ctx.strokeStyle = "#494653"; ctx.lineWidth = 1; ctx.stroke();
+      }
+    }
+    if (cue.fire) {
+      const ember = RM ? .65 : Math.sin(phase * Math.PI);
+      for (let i = -1; i <= 1; i++) {
+        const dx = x + i * T * .11, dy = y + T * .05;
+        const height = T * (.14 + .1 * (1 - Math.abs(i))) * ember;
+        ctx.fillStyle = "#b44833"; ctx.fillRect(dx - 3, dy - height, 6, height);
+        ctx.fillStyle = "#ffc46a"; ctx.fillRect(dx - 1, dy - height, 3, height * .6);
+      }
+    }
+    if (cue.spill && (RM || phase > .26)) {
+      const hop = RM ? 0 : Math.sin((phase - .26) / .74 * Math.PI) * T * .12;
+      const px = x + T * .22, py = y + T * .19 - hop;
+      ctx.fillStyle = "#84dafe"; ctx.fillRect(px - 3, py - 3, 6, 6); ctx.fillStyle = "#e3f7ff"; ctx.fillRect(px - 2, py - 2, 2, 2);
+      ctx.font = "800 12px sans-serif"; ctx.lineWidth = 3; ctx.strokeStyle = "#181319"; ctx.fillStyle = "#b4eaff";
+      const text = "+" + nf(cue.spill); ctx.strokeText(text, px + 6, py + 4); ctx.fillText(text, px + 6, py + 4);
+    }
+    ctx.restore();
+  }
 
   // 每层不动的底（石台、地砖、墙、火把、地表摆设）画一次存起来，之后整张贴
   const baseCache = new Map();
@@ -691,7 +764,6 @@ __ENGINE__
         if (it) {
           const p = lunges["i" + uid], k = p ? Math.max(0, 1 - (now - p) / 280) : 0;
           drawArt(ctx, G.ITEMS[it.id].art, sx, sy + 2 - k * 6, T * 0.6);
-          ipos[uid] = [sx, sy - T * 0.5];
           if (it.enh) { ctx.font = "800 10px sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#16120ee6"; ctx.fillRect(sx - 13, sy + 6, 26, 12); ctx.fillStyle = "#ffe299"; ctx.fillText("+" + it.enh, sx, sy + 15); ctx.textAlign = "left"; }
         } else { ctx.font = "900 15px sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = want === "item" ? "#ffe59c" : "#8c7a66"; ctx.fillText("+", sx, sy + 6); ctx.textAlign = "left"; }
       } });
@@ -759,6 +831,7 @@ __ENGINE__
       } });
     }
     sprites.sort((a, b) => a.z - b.z).forEach(s => s.draw());
+    drawTrapCue(fi, cx, cy, T, now);
     const [lx, ly] = isoToScreen(0, 0, cx, cy, T);
     const title = (last ? t("floor_lord", { n: fl.depth }) : t("floor", { n: fl.depth })) + (clear ? " · " + t("open_floor") : "");
     ctx.font = "800 12.5px sans-serif"; const tw = ctx.measureText(title).width + 16;
@@ -787,28 +860,29 @@ __ENGINE__
         if (fx.src === "item") lunges["i" + fx.uid] = now;
         if (fx.src === "mob") lunges["m" + fx.uid] = now;
         if (fx.src === "boss") lunges["b" + fx.uid] = now;
-        if (fx.n > 0) pop(fx.fi, vpos[fx.vid], (fx.elem === "gold" || fx.elem === "oil" ? "+" : "") + nf(fx.n), HIT_COLOR(fx.elem), false, fx.vid);
+        if (fx.src === "item" && fx.elem === "blade" && fx.fi === f && front && G.findItem(fx.uid)?.id === "spikes") queueTrap(fx, now, true);
       } else if (fx.type === "v_atk") {
-        lunges["v" + fx.vid] = now; pop(fx.fi, mpos[fx.uid], nf(fx.n), "#f0e6d6", false, "u" + fx.uid);
+        lunges["v" + fx.vid] = now;
       } else if (fx.type === "react") {
         const r = G.REACTIONS[fx.rid], p = vpos[fx.vid];
-        pop(fx.fi, p && [p[0], p[1] - 34], t("reaction." + fx.rid) + (fx.mult ? " " + t("fx.mult", { n: fx.mult }) : ""), (r && r.color) || "#ffe08a", true, "r" + fx.fi + fx.rid);
+        if (fx.fi === f && front && (fx.spill || fx.rid === "ignite" || fx.rid === "spread_fire")) queueTrap(fx, now, false);
+        if (!fx.spill) pop(fx.fi, p && [p[0], p[1] - 34], t("reaction." + fx.rid) + (fx.mult ? " " + t("fx.mult", { n: fx.mult }) : ""), (r && r.color) || "#ffe08a", true, "r" + fx.fi + fx.rid);
       } else if (fx.type === "settle") {
         const pos = vpos[fx.vid];
         if (fx.end !== "escaped") {
-          if (fx.fi === f && pos) bursts.push({ x: pos[0], y: pos[1] - 40, txt: "+" + nf(fx.gained), sub: t("end_" + fx.end) + " ×" + fx.mult, end: fx.end, t: now });
+          if (fx.fi === f && pos && !bursts.some(b => now - b.t < 700)) bursts.push({ x: pos[0], y: pos[1] - 40, txt: "+" + nf(fx.gained), sub: t("end_" + fx.end) + " ×" + fx.mult, end: fx.end, t: now });
           flashFloor(fx.fi);
-          if (!RM) {
+          if (!RM && crystals.length < 10) {
             const br = brGet(), mp = mpGet();
             const x0 = fx.fi === f && pos ? br.left + pos[0] : br.left + 40, y0 = fx.fi === f && pos ? br.top + pos[1] - 30 : br.top + 40;
             for (let k = 0; k < Math.min(6, 2 + Math.floor(Math.log10(fx.gained + 1))); k++)
               crystals.push({ x0, y0, tx: mp.left + 18, ty: mp.top + 14, cx: (x0 + mp.left) / 2 + (Math.random() - 0.5) * 120, cy: Math.min(y0, mp.top) - 30 - Math.random() * 40, t0: now + k * 40, dur: 560 });
           }
         }
-        delete vpos[fx.vid];
+        delete vpos[fx.vid]; delete lunges["v" + fx.vid];
       } else if (fx.type === "cast") {
         flashes.push({ fi: fx.fi, t: now, rgb: "190,170,255" });
-        if (fx.fi === f) banners.push({ txt: t("skill." + fx.id), col: "#d8ccff", t: now });
+        if (fx.fi === f && !banners.some(b => now - b.t < 900)) banners.push({ txt: t("skill." + fx.id), col: "#d8ccff", t: now });
         bump($("skillbar").children[fx.slot], "fire");
       } else if (fx.type === "boss_skill") {
         lunges["b" + fx.uid] = now;
@@ -929,7 +1003,7 @@ __ENGINE__
   window.__hits = () => { const r = cv.getBoundingClientRect(); return hitList.map(h => ({ kind: h.kind, fi: h.fi, si: h.si, cx: r.left + h.x, cy: r.top + h.y })); };
   function clickSlot(h, cx, cy) {
     const fl = S().floors[h.fi], occ = h.kind === "item" ? fl.items[h.si] : h.kind === "mob" ? fl.mobs[h.si] : fl.boss;
-    if (sel && sel.kind === h.kind && !G.placeOf(sel.kind, sel.uid)) { place(sel.kind, sel.uid, h.fi, h.si); return; }
+    if (sel && sel.kind === h.kind && sel.uid !== occ) { place(sel.kind, sel.uid, h.fi, h.si); return; }
     // 点地图上的格子 = 在本层页选中这个格子，下面出候选
     tab = "floor"; slotSel = { kind: h.kind, fi: h.fi, si: h.si };
     setSel(null);
@@ -937,9 +1011,12 @@ __ENGINE__
     dirty = true;
   }
   function place(kind, uid, fi, si) {
+    const from = G.placeOf(kind, uid);
+    if (from && from.fi === fi && from.si === si) return;
     const r = G.install(kind, uid, fi, si);
     if (!r.ok) { toast(t("slot_full")); return; }
-    if (r.swapped) toast(t("swapped", { name: nameOf(kind, findAny(kind, r.swapped)) }));
+    if (r.swapped && from) toast(t("positions_swapped", { a: nameOf(kind, findAny(kind, uid)), b: nameOf(kind, findAny(kind, r.swapped)) }));
+    else if (r.swapped) toast(t("swapped", { name: nameOf(kind, findAny(kind, r.swapped)) }));
     fresh.delete(uid); setSel(null); save(); dirty = true;
   }
   let pan = null;
@@ -1097,7 +1174,7 @@ __ENGINE__
       <div class="ca">${icon(artOf(kind, o))}</div>
       <div class="cb tag-${el}"><span>${t("tag." + el)}</span><span>${placed ? "B" + (placed.fi + 1) : ""}</span></div></div>`;
   }
-  let gridHtml = "", toolsHtml = "", inspectHtml = "";
+  let gridHtml = "", gridTab = null, toolsHtml = "", inspectHtml = "";
   // 卡的强弱：换装比较用
   const power = (kind, o) => !o ? 0 : kind === "item" ? G.itemSc(o) * (1 + o.affixes.length * 0.4) * (G.ITEMS[o.id].unique ? 1.5 : 1) : kind === "mob" ? Math.pow(B.mob_lv_step, o.lv - 1) * (1 + B.mob_star_step * ((o.star || 1) - 1)) : o.lv;
   function cmpMark(kind, o, cur) {
@@ -1134,15 +1211,24 @@ __ENGINE__
       g.classList.add("page");
       html = tab === "floor" ? floorHtml() : tab === "region" ? regionHtml() : lordHtml();
     }
-    if (html !== gridHtml) { const top = g.scrollTop; g.innerHTML = html; g.scrollTop = top; gridHtml = html; }
+    // Keep the native picker open while combat updates the rest of the region page.
+    if (tab === "region" && document.activeElement?.matches("select[data-hunt]")) return;
+    if (html !== gridHtml || gridTab !== tab) { const top = gridTab === tab ? g.scrollTop : 0; g.innerHTML = html; g.scrollTop = top; gridHtml = html; gridTab = tab; }
     glowUids.clear();
   }
   // 本层页：这层的道具格、小怪格、首领格；点格子出候选，和格子上的比
+  function mobExperience(m, compact) {
+    const need = G.mobXpNeed(m);
+    const label = Number.isFinite(need) ? t("mob_xp", { n: m.xp, need }) : t("mob_xp_max");
+    if (!compact) return label;
+    const percent = Number.isFinite(need) ? Math.round(m.xp / need * 100) : 100;
+    return `<span class="training" title="${label}" aria-label="${label}"><i style="width:${percent}%"></i></span>`;
+  }
   function slotBtn(kind, fi, si, uid) {
     const o = uid && findAny(kind, uid), on = slotSel && slotSel.kind === kind && slotSel.fi === fi && slotSel.si === si;
     if (!o) return `<button class="slot empty ${on ? "on" : ""}" data-slot="${kind}:${fi}:${si}">＋</button>`;
     const lv = kind === "item" ? (o.enh ? "+" + o.enh : "") : t("lv", { n: o.lv }) + (kind === "mob" ? " " + "★".repeat(o.star || 1) : "");
-    return `<button class="slot r${rarOf(kind, o)} ${on ? "on" : ""} ${o.revive > 0 ? "dead" : ""}" data-slot="${kind}:${fi}:${si}">${icon(artOf(kind, o), "sm")}<span class="sn">${nameOf(kind, o)}</span><span class="sl">${lv}</span></button>`;
+    return `<button class="slot r${rarOf(kind, o)} ${on ? "on" : ""} ${o.revive > 0 ? "dead" : ""}" data-slot="${kind}:${fi}:${si}">${icon(artOf(kind, o), "sm")}<span class="sn">${nameOf(kind, o)}</span><span class="sl">${lv}</span>${kind === "mob" ? mobExperience(o, true) : ""}</button>`;
   }
   function floorHtml() {
     const st = S(), fi = curFi(), fl = st.floors[fi];
@@ -1161,17 +1247,49 @@ __ENGINE__
       for (const o of st[kindOf[k]].filter(o => o.uid !== curUid && !G.placeOf(k, o.uid)).sort((a, b) => power(k, b) - power(k, a))) { const g = sig(o); if (seen[g]) seen[g].n++; else { seen[g] = { o, n: 1 }; cands.push(seen[g]); } }
       cands.splice(8);
       h += `<div class="fp-c"><div class="lsec-h">${t("cand_h", { slot: t("slot_" + k) })}<span class="dim">${cur ? t("cand_vs", { name: nameOf(k, cur) }) : ""}</span></div>`;
+      if (k === "item") {
+        const si = slotSel.si;
+        const swaps = fl.items.flatMap((uid, index) => {
+          if (si === index || !uid) return [];
+          const name = nameOf(k, G.findItem(uid));
+          return [`<button class="sm" data-reorder="${uid}">${t(cur ? "swap_item_slot" : "move_item_slot", { n: index + 1, name })}</button>`];
+        });
+        if (swaps.length) h += `<div class="row-btns">${swaps.join("")}</div>`;
+      }
       h += cands.length ? cands.map(({ o, n }) => `<div class="cand">${icon(artOf(k, o), "sm")}<div class="cn2"><b class="${k === "item" ? "rar" + o.rar : ""}">${nameOf(k, o)} ${k === "item" ? (o.enh ? "+" + o.enh : "") : t("lv", { n: o.lv })}${k === "mob" ? " " + "★".repeat(o.star || 1) : ""}${n > 1 ? " ×" + n : ""}</b><div>${k === "item" ? itemText(o) + (o.affixes.length ? " · " + t("n_affix", { n: o.affixes.length }) : "") : k === "mob" ? mobText(o).stat : bossText(o).skill}</div></div>${cmpMark(k, o, cur)}<button class="gold" data-put="${k}:${o.uid}">${t(cur ? "swap_in" : "put_in")}</button></div>`).join("") : `<div class="small">${t("bag_empty_" + k)}</div>`;
       if (cur) h += `<div class="row-btns" style="margin-top:4px"><button class="sm" data-info="${k}:${cur.uid}">${t("cur_info", { name: nameOf(k, cur) })}</button><button class="sm" data-off="${k}:${cur.uid}">${t("remove")}</button></div>`;
       h += `</div>`;
     } else h += `<div class="small">${t("slot_tip")}</div>`;
     return h;
   }
+  const huntName = key => t(key.replace(":", "."));
+  function huntHtml(rid) {
+    const hunt = G.huntInfo(rid);
+    const choices = hunt.options.map(key => `<option value="${key}" ${hunt.key === key ? "selected" : ""}>${huntName(key)}</option>`).join("");
+    const trail = [];
+    if (hunt.key) {
+      trail.push(t("hunt.finds", { n: hunt.count }));
+      const [kind, id] = hunt.key.split(":");
+      if (kind === "mob") {
+        const copies = S().mobs.filter(m => m.id === id && m.star === 1).length;
+        trail.push(t("hunt.copies", { n: Math.min(3, copies) }));
+      }
+      if (hunt.misses) trail.push(t("hunt.tracks", { n: hunt.misses }));
+    }
+    return `<div class="lsec"><div class="lsec-h">${t("hunt.ground", { region: regionName(rid) })}</div><label class="hunt-pick">${t("hunt.tag")}<select data-hunt="${rid}"><option value="">${t("hunt.none")}</option>${choices}</select></label><div class="hunt-trail">${trail.join(" · ")}</div></div>`;
+  }
+  $("grid").addEventListener("change", e => {
+    if (!e.target.matches("select[data-hunt]")) return;
+    G.setHunt(e.target.dataset.hunt, e.target.value);
+    e.target.blur();
+    save();
+    dirty = true;
+  });
   // 地区页：悬赏阶梯、讨伐门槛、地区列表、累计目标
   function regionHtml() {
     const st = S(), rid = st.region, R = G.region(), hn = G.heatOf(rid), hm = G.heatMaxOf(rid), cap = G.heatCapOf(rid), auto = st.autoHeat !== false;
     const top = Math.max(B.raid_gate, cap === Infinity ? hm + 3 : cap);
-    let h = `<div class="lsec"><div class="lsec-h">${t("heat_h", { n: hn })}<span class="dim">${cap === Infinity ? t("heat_nocap", { m: hm }) : t("heat_cap", { m: hm, c: cap })}</span></div>`;
+    let h = huntHtml(rid) + `<div class="lsec"><div class="lsec-h">${t("heat_h", { n: hn })}<span class="dim">${cap === Infinity ? t("heat_nocap", { m: hm }) : t("heat_cap", { m: hm, c: cap })}</span></div>`;
     h += `<div class="ladder">${Array.from({ length: top + 1 }, (_, i) => `<i class="${i === hn ? "cur" : i <= hm ? "got" : ""} ${i === B.raid_gate && !st.cleared.includes(rid) ? "gate" : ""}">${i}</i>`).join("")}</div>`;
     h += `<div class="row-btns"><button data-heat="-1" ${hn <= 0 || st.raid ? "disabled" : ""}>${t("heat_down")}</button><button data-heat="1" ${hn >= hm || st.raid ? "disabled" : ""}>${t("heat_up")}</button><button class="${auto ? "gold" : ""}" data-autoheat="1">${t(auto ? "auto_on" : "auto_off")}</button></div>`;
     if (hn >= hm && hm < cap) h += `<div class="need no">${t(auto ? "heat_up_why_auto" : "heat_up_why", { n: hm + 1, k: B.heat_auto_run })}</div>`;
@@ -1180,18 +1298,18 @@ __ENGINE__
     h += `<div class="lsec"><div class="lsec-h">${t("raid_t", { region: regionName(rid) })}<span class="dim">${st.cleared.includes(rid) ? t("raid_done") : next ? t("raid_need", { next: regionName(next.id) }) : ""}</span></div>`;
     h += `<div class="need ${hm >= B.raid_gate ? "ok" : "no"}">${hm >= B.raid_gate ? "✓" : "✗"} ${t("need_heat", { n: B.raid_gate, m: hm })}</div>`;
     h += `<div class="need ${got >= need ? "ok" : "no"}">${got >= need ? "✓" : "✗"} ${t("need_stops", { n: Math.min(got, need), m: need })}</div>`;
-    const fc = forecast ? (forecast.res === "win" ? t("fc_win") : t("fc_lose", { n: forecast.deepest + 1 })) : "";
-    if (fc) h += `<div class="need ${forecast.res === "win" ? "ok" : "no"}">${fc}</div>`;
     h += `<div class="row-btns" style="margin-top:6px"><button class="gold" data-raid="1" ${G.raidReady() ? "" : "disabled"}>${st.raid ? t("raid_live") : rcd > 0 ? t("raid_cd", { s: secs(rcd) }) : t("raid_go")}</button></div></div>`;
     h += `<div class="lsec"><div class="lsec-h">${t("region_t")}<span class="dim"><button class="sm" data-regdetail="1">${t("region_detail")}</button></span></div>`;
     for (const r of DATA.regions) {
       const open = st.open.includes(r.id), cur = r.id === rid;
-      h += `<div class="rgrow ${cur ? "cur" : ""} ${open ? "" : "locked"}"><b>${regionName(r.id)}</b><span class="small">${open ? t("heat_short", { n: G.heatOf(r.id), m: G.heatMaxOf(r.id) }) + (st.cleared.includes(r.id) ? " · " + t("cleared") : "") : t("region_locked", { prev: regionName(r.unlock) })}</span>${cur ? `<span class="chip">${t("region_cur")}</span>` : open ? `<button class="sm gold" data-go="${r.id}" ${st.raid ? "disabled" : ""}>${t("region_go")}</button>` : ""}</div>`;
+      const hunt = G.huntInfo(r.id), firstItem = hunt.options.find(k => k.startsWith("item:")), firstMob = hunt.options.find(k => k.startsWith("mob:"));
+      const localLoot = hunt.key ? t("hunt.tracking", { name: huntName(hunt.key) }) : [firstItem, firstMob].filter(Boolean).map(huntName).join("、");
+      h += `<div class="rgrow ${cur ? "cur" : ""} ${open ? "" : "locked"}"><b>${regionName(r.id)}</b><span class="small">${open ? t("heat_short", { n: G.heatOf(r.id), m: G.heatMaxOf(r.id) }) + (st.cleared.includes(r.id) ? " · " + t("cleared") : "") : t("region_locked", { prev: regionName(r.unlock) })}<br>${localLoot}</span>${cur ? `<span class="chip">${t("region_cur")}</span>` : open ? `<button class="sm gold" data-go="${r.id}" ${st.raid ? "disabled" : ""}>${t("region_go")}</button>` : ""}</div>`;
     }
     return h + `</div>` + goalsHtml();
   }
   function lordHtml() {
-    const st = S(), dc = G.digCost(), sc = G.skillSlotCost(), rc = G.reviveCost();
+    const st = S(), dc = G.digCost(), sc = G.skillSlotCost();
     let h = `<div class="lsec"><div class="lsec-h">${t("skill_t")}</div>`;
     st.slots.forEach((id, i) => {
       h += `<div class="small" style="margin:6px 0 3px">${t("skill_pick", { n: i + 1 })}${id ? "" : " · " + t("skill_pick_tip")}</div><div class="row-btns">` + st.skills.map(s => `<button class="sm ${s === id ? "gold" : ""}" data-setsk="${i}:${s}">${t("skill." + s)}</button>`).join("") + `</div>`;
@@ -1200,14 +1318,13 @@ __ENGINE__
     if (sc != null) h += `<div style="margin-top:8px"><button class="sm" data-cost="${sc}" data-sslot="1">${t("skill_slot", { c: nf(sc) })}</button></div>`;
     h += `</div><div class="lsec"><div class="lsec-h">${t("lord_build")}</div><div class="row-btns">`;
     h += dc != null ? `<button class="gold" data-cost="${dc}" data-dig="1">${t("dig", { c: nf(dc) })}</button>` : `<button disabled>${t("dig_done")}</button>`;
-    h += rc != null ? `<button data-cost="${rc}" data-revive="1">${t("revive", { c: nf(rc) })}</button>` : "";
     h += `</div><div class="small" style="margin-top:6px">${t("slots_h")}</div><div class="row-btns" style="margin-top:4px">`;
     st.floors.forEach((fl, fi) => {
       const a = G.itemSlotCost(fl), b = G.mobSlotCost(fl);
       if (a != null) h += `<button class="sm" data-cost="${a}" data-islot="${fi}">${t("buy_item_slot", { n: fl.depth, c: nf(a) })}</button>`;
       if (b != null) h += `<button class="sm" data-cost="${b}" data-mslot="${fi}">${t("buy_mob_slot", { n: fl.depth, c: nf(b) })}</button>`;
     });
-    h += `</div><div class="small" style="margin-top:6px">${t("revive_lv", { n: r2(G.reviveMul()) })} · ${t("stat_line", { stop: st.partiesStopped, esc: st.escapes })}</div></div>`;
+    h += `</div><div class="small" style="margin-top:6px">${t("stat_line", { stop: st.partiesStopped, esc: st.escapes })}</div></div>`;
     h += `<div class="small">${t("help")}</div><div class="row-btns" style="margin-top:8px"><button class="sm" data-reset="1">${t("reset")}</button></div>`;
     return h;
   }
@@ -1234,19 +1351,15 @@ __ENGINE__
         const A = G.AFFIX[a.id], sp = A.slot === "special";
         return `<div class="af ${sp ? "sp" : ""}">◇ ${affixText(a)}${!sp && !a.innate ? ` <button class="sm" data-dust="${G.rerollCost(o)}" data-reroll="${o.uid}:${ai}">${t("reroll", { c: G.rerollCost(o) })}</button><button class="sm" data-dust="${B.reforge_dust}" data-reforge="${o.uid}:${ai}">${t("reforge", { c: B.reforge_dust })}</button>` : ""}</div>`;
       }).join("") + (o.affixes.some(a => G.AFFIX[a.id].slot !== "special" && !a.innate) && S().dust < G.rerollCost(o) ? `<div class="st">${t("dust_short", { n: S().dust })}</div>` : "") + `<div class="st">${t("trig", { n: nf(o.trig) })} · ${t("earned", { n: nf(o.earned) })}</div>`;
-      const c = G.enhCost(o), mg = G.mergeable(o.uid).length, same = st.items.filter(x => x.id === o.id && x.rar === o.rar && x !== o).length;
-      const ed = G.enhDust(o);
-      acts = (c ? `<button class="gold" data-cost="${c}" data-enh="${o.uid}">${t("enhance", { c: nf(c) })}</button>` : ed != null ? `<button class="gold" data-dust="${ed}" data-enh="${o.uid}">${t("enhance_dust", { c: ed })}</button>` : `<button disabled>${t("max")}</button>`) +
-        (o.rar < 3 && !G.ITEMS[o.id].unique ? `<button data-merge="${o.uid}" ${mg >= 2 ? "" : "disabled"}>${t("merge_n", { n: Math.min(3, same + 1) })}</button>` : "") +
+      const mg = G.mergeable(o.uid).length, same = st.items.filter(x => x.id === o.id && x.rar === o.rar && x !== o).length;
+      acts = (o.rar < 3 && !G.ITEMS[o.id].unique ? `<button data-merge="${o.uid}" ${mg >= 2 ? "" : "disabled"}>${t("merge_n", { n: Math.min(3, same + 1) })}</button>` : "") +
         `<button class="sm" data-lock="${o.uid}">${o.lock ? t("unlock") : t("lock")}</button>` +
         (placed ? `<button class="sm" data-off="item:${o.uid}">${t("remove")}</button>` : `<button class="sm" data-scrap="${o.uid}" ${o.lock ? "disabled" : ""}>${t("scrap", { n: G.scrapValue(o) })}</button>`);
     } else if (kind === "mob") {
       const tx = mobText(o), same = st.mobs.filter(x => x.id === o.id && x.star === o.star && x !== o).length;
       h += `<span class="rr" style="color:#ffd36a">${"★".repeat(o.star || 1)} ${t("lv", { n: o.lv })}</span>`;
-      body = `<div class="tx">${tx.stat}</div><div class="af">◇ ${tx.skill}</div>${o.revive > 0 ? `<div class="st">${t("reviving", { s: secs(o.revive) })}</div>` : ""}<div class="st">${t("earned", { n: nf(o.earned) })} · ${t("star_tip")}</div>`;
-      const c = G.mobLvCost(o);
-      acts = `<button class="gold" data-cost="${c}" data-lvm="${o.uid}">${t("level_up", { c: nf(c) })}</button>` +
-        (o.star < B.mob_star_max ? `<button data-mmerge="${o.uid}" ${G.mobMergeable(o.uid).length >= 2 ? "" : "disabled"}>${t("star_up", { n: Math.min(3, same + 1) })}</button>` + (same < 2 ? `<span class="small">${t("need_more", { n: 2 - same, star: o.star })}</span>` : "") : "") +
+      body = `<div class="tx">${tx.stat}</div><div class="st">${mobExperience(o, false)}</div><div class="af">◇ ${tx.skill}</div>${o.revive > 0 ? `<div class="st">${t("reviving", { s: secs(o.revive) })}</div>` : ""}<div class="st">${t("earned", { n: nf(o.earned) })} · ${t("star_tip")}</div>`;
+      acts = (o.star < B.mob_star_max ? `<button data-mmerge="${o.uid}" ${G.mobMergeable(o.uid).length >= 2 ? "" : "disabled"}>${t("star_up", { n: Math.min(3, same + 1) })}</button>` + (same < 2 ? `<span class="small">${t("need_more", { n: 2 - same, star: o.star })}</span>` : "") : "") +
         (placed ? `<button class="sm" data-off="mob:${o.uid}">${t("remove")}</button>` : `<button class="sm" data-scrapm="${o.uid}">${t("scrap", { n: 2 * o.lv * (o.star || 1) })}</button>`);
     } else {
       const tx = bossText(o), need = G.bossSoulsNeed(o), food = G.bossFood(o.uid);
@@ -1271,15 +1384,13 @@ __ENGINE__
   function act(b) {
     const d = b.dataset;
     let r = { ok: true };
-    if (d.enh) r = G.enhance(+d.enh);
-    else if (d.merge) r = G.merge(+d.merge);
+    if (d.merge) r = G.merge(+d.merge);
     else if (d.mmerge) r = G.mergeMob(+d.mmerge);
     else if (d.feed) r = G.feedBoss(+d.feed);
     else if (d.lock) r = G.lockItem(+d.lock);
     else if ((d.scrap || d.scrapm) && !b.dataset.armed && needConfirm(d)) { b.dataset.armed = "1"; b.classList.add("armed"); toast(t("scrap_confirm")); return; }
     else if (d.scrap) { r = G.scrap(+d.scrap); if (r.ok) { toast(t("got_dust", { n: r.dust })); setSel(null); } }
     else if (d.scrapm) { r = G.scrapMob(+d.scrapm); if (r.ok) setSel(null); }
-    else if (d.lvm) r = G.levelMob(+d.lvm);
     else if (d.lvb) r = G.levelBoss(+d.lvb);
     else if (d.reroll) { const [u, a] = d.reroll.split(":"), it = G.findItem(+u), before = affixText(it.affixes[+a]); r = G.reroll(+u, +a); if (r.ok) toast(before + " → " + affixText(it.affixes[+a])); }
     else if (d.reforge) { const [u, a] = d.reforge.split(":"), it = G.findItem(+u), before = affixText(it.affixes[+a]); r = G.reforge(+u, +a); if (r.ok) toast(before + " → " + affixText(it.affixes[+a])); }
@@ -1288,16 +1399,18 @@ __ENGINE__
     else if (d.mslot) r = G.buySlot(+d.mslot, "mob");
     else if (d.dig) { r = G.dig(); if (r.ok) { const dp = G.deployAll(); setLayer(layerCount() - 1); deployT = -1e9; toast(dp.n ? t("dug_filled", { n: dp.n }) : t("dug_empty")); } }
     else if (d.sslot) r = G.buySkillSlot();
-    else if (d.revive) r = G.buyRevive();
     else if (d.setsk) { const [i, id] = d.setsk.split(":"); r = G.setSkill(+i, id); }
     else if (d.scrapall && !b.dataset.armed) { b.dataset.armed = "1"; b.classList.add("armed"); toast(t("scrap_all_confirm", { n: S().items.filter(i => !i.lock && i.rar <= +d.scrapall && !G.ITEMS[i.id].unique && !G.placeOf("item", i.uid)).length })); setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.classList.remove("armed"); } }, 3000); return; }
     else if (d.fill) { r = G.autoFill(d.fill); toast(r.ok ? t("filled_n", { n: r.n }) : t("nothing_fill")); }
-    else if (d.lvall) { const m0 = S().magic; r = G.levelAll(d.lvall); toast(r.ok ? t(d.lvall === "item" ? "enh_all_n" : "lv_all_n", { n: r.n, c: nf(m0 - S().magic) }) : t("no_magic")); }
     else if (d.mergeall) { r = G.mergeAll(); toast(r.ok ? t("merged_n", { n: r.n }) : t("nothing_merge")); }
     else if (d.scrapall) { r = G.scrapAll(+d.scrapall); toast(r.ok ? t("got_dust", { n: r.dust }) : t("nothing_scrap")); }
     else if (d.filter) { filter = d.filter; }
     else if (d.bk) { bagKind = d.bk; filter = "all"; }
     else if (d.slot) { const [k, fi, si] = d.slot.split(":"); const same = slotSel && slotSel.kind === k && slotSel.fi === +fi && slotSel.si === +si; slotSel = same ? null : { kind: k, fi: +fi, si: +si }; setSel(null); dirty = true; if (slotSel) setTimeout(() => { renderGrid(); const c = $("grid").querySelector(".fp-c"); if (c) c.scrollIntoView({ block: "nearest" }); }, 30); return; }
+    else if (d.reorder) {
+      if (slotSel && slotSel.kind === "item") place("item", +d.reorder, slotSel.fi, slotSel.si);
+      return;
+    }
     else if (d.info) { const [k, u] = d.info.split(":"); setSel({ kind: k, uid: +u }); return; }
     else if (d.put) { const [k, u] = d.put.split(":"); if (slotSel) place(k, +u, slotSel.fi, slotSel.si); return; }
     else if (d.heat) { r = G.setHeat(G.heatOf(S().region) + +d.heat); if (r.ok) toast(t("heat_set", { n: G.heatOf(S().region) })); }
@@ -1384,36 +1497,34 @@ __ENGINE__
 
   // ---------- 顶栏、卡包货架、讨伐条 ----------
   // 待办条：回来要办的事，每件一个大按钮，办完就消失
-  let deployN = 0, deployT = -1e9, lvPrev = null;
+  let deployN = 0, deployT = -1e9;
   function todos() {
     const st = S(), list = [];
     if (st.packs.length) { const best = Math.max(...st.packs.map(p => p.tier || 0)); list.push(["pack", `${t("td_pack", { n: st.packs.length })}<small>${LOC.tier[best]}</small>`, "pk"]); }
-    if (performance.now() - deployT > 900) { deployT = performance.now(); deployN = G.deployCount(); lvPrev = G.levelPreview("mob"); }
+    if (performance.now() - deployT > 900) { deployT = performance.now(); deployN = G.deployCount(); }
     if (deployN) list.push(["deploy", t("td_deploy", { n: deployN }), "go"]);
     const dc0 = G.digCost(); if (dc0 != null && st.magic >= dc0) list.push(["dig", t("td_dig", { c: nf(dc0) }), "go"]);
-    if (lvPrev && lvPrev.n) list.push(["level", `${t("td_level_n", { n: lvPrev.n })}<small>${t("td_cost", { c: nf(lvPrev.cost) })}</small>`, "go"]);
     if (G.raidReady() && !st.cleared.includes(st.region)) list.push(["raid", t("td_raid"), "raid"]);
-    const newer = DATA.regions.filter(r => st.open.includes(r.id) && r.bounty > G.region().bounty).pop();
+    const newer = DATA.regions.filter(r => st.open.includes(r.id) && !(st.visited || []).includes(r.id) && r.bounty > G.region().bounty).pop();
     if (newer && st.cleared.includes(st.region) && !st.raid) list.push(["region:" + newer.id, t("td_region", { name: regionName(newer.id) }), "go"]);
     return list;
   }
   // 下个大节点：讨伐门槛或挖层，写还差什么
   function milestone() {
-    const st = S(), rid = st.region, next = DATA.regions.find(r => r.unlock === rid);
-    if (next && !st.cleared.includes(rid)) {
-      if (G.heatMaxOf(rid) < B.raid_gate) return ["region", t("ms_heat", { n: B.raid_gate, m: G.heatOf(rid) })];
+    const st = S(), rid = st.region;
+    if (!st.cleared.includes(rid)) {
+      if (G.heatMaxOf(rid) < B.raid_gate) return ["region", t("ms_heat", { n: B.raid_gate, m: G.heatMaxOf(rid) })];
       const left = G.raidNeed(rid) - G.stopsIn(rid);
       if (left > 0) return ["region", t("ms_stops", { n: left })];
       return ["region", G.raidReady() ? t("ms_raid") : t("ms_raid_cd", { s: secs(st.raidCd[rid] || 0) })];
     }
     const dc = G.digCost(); if (dc != null) return ["lord", t("ms_dig", { n: st.floors.length + 1, c: nf(Math.max(0, dc - st.magic)) })];
-    return ["region", t("ms_climb")];
+    return ["region", t("ms_region_clear", { name: regionName(rid) })];
   }
   function doTodo(k) {
     const st = S();
     if (k === "pack") openPack(st.packs.length > 1);
-    else if (k === "deploy") { const r = G.deployAll(); deployT = -1e9; toast(r.ok ? t("deployed", { n: r.n, m: r.merged }) : t("nothing_fill")); for (const fi of r.floors || []) flashFloor(fi); save(); dirty = true; }
-    else if (k === "level") { const m0 = S().magic; const r = G.levelAll("mob"); toast(r.ok ? t("lv_all_n", { n: r.n, c: nf(m0 - S().magic) }) : t("no_magic")); save(); dirty = true; }
+    else if (k === "deploy") { const r = G.deployAll(); deployT = -1e9; toast(r.ok ? t("deployed", { n: r.n }) : t("nothing_fill")); for (const fi of r.floors || []) flashFloor(fi); save(); dirty = true; }
     else if (k === "raid") { const b = document.createElement("button"); b.dataset.raid = "1"; act(b); }
     else if (k.startsWith("region:")) { const id = k.slice(7); if (G.setRegion(id).ok) { toast(t("region_now", { name: regionName(id) })); save(); dirty = true; } }
     else if (k === "dig") { const b = document.createElement("button"); b.dataset.dig = "1"; act(b); }
@@ -1424,23 +1535,6 @@ __ENGINE__
     const l = todos();
     const h = l.length ? l.map(([k, txt, cls]) => `<button class="td ${cls}" data-td="${k}">${txt}</button>`).join("") : `<span class="td-none">${t("td_none")}</span>`;
     if (h !== todoHtml) { $("todo").innerHTML = h; todoHtml = h; }
-  }
-  let forecast = null, forecastT = -1e9;
-  function runForecast() {
-    const st = S();
-    if (st.raid || !G.raidReady()) { forecast = null; return; }
-    const t0 = performance.now();
-    const sim = TowerEngine.createGame(DATA, G.exportSave(), { now: Date.now(), seed: 7 });
-    const ss = sim.state; ss.visitors = []; ss.parties = []; ss.raidCd = {}; ss.raid = null; ss.packs = [];
-    if (!sim.startRaid().ok) { forecast = null; return; }
-    let res = null, deepest = 0;
-    for (let i = 0; i < 900 && !res; i++) {
-      sim.step(0.2);
-      for (const v of ss.visitors) if (v.isRaid && !v.done) deepest = Math.max(deepest, v.fi);
-      for (const f of sim.drainFx()) { if (f.type === "raid_win") res = "win"; else if (f.type === "party_lost" && f.raid) res = "lose"; }
-    }
-    forecast = { res: res || "lose", deepest, ms: performance.now() - t0 };
-    window.__forecast = forecast;
   }
   function renderHUD() {
     const st = S(), rid = st.region;
@@ -1457,7 +1551,6 @@ __ENGINE__
     if ($("pack-chip").textContent !== pk) $("pack-chip").textContent = pk;
     $("pack-chip").classList.toggle("ready", st.packs.length > 0);
     const ms = milestone()[1]; if ($("next-chip").textContent !== ms) $("next-chip").textContent = ms;
-    if (performance.now() - forecastT > 8000) { forecastT = performance.now(); (window.requestIdleCallback || setTimeout)(runForecast, { timeout: 1500 }); }
     renderTodo();
   }
   $("heat-chip").addEventListener("click", () => { tab = "region"; if (drawerMQ.matches && drawer === "peek") setDrawer("half"); dirty = true; });
@@ -1465,7 +1558,7 @@ __ENGINE__
   $("pack-chip").addEventListener("click", () => { if (S().packs.length) openPack(S().packs.length > 1); });
   $("spd").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; speed = +b.dataset.s; for (const x of $("spd").children) x.classList.toggle("on", x === b); });
   $("pause").addEventListener("click", () => { paused = !paused; renderHUD(); });
-  addEventListener("keydown", e => { if (e.code === "Space") { e.preventDefault(); paused = !paused; renderHUD(); } if (e.key === "Escape") { setSel(null); closeSheet(); } });
+  addEventListener("keydown", e => { if (e.code === "Space" && !overlayOpen() && !e.target.closest("button")) { e.preventDefault(); paused = !paused; renderHUD(); } if (e.key === "Escape") { setSel(null); closeSheet(); } });
   window.__speed = s => { speed = s; for (const x of $("spd").children) x.classList.toggle("on", +x.dataset.s === s); };
 
   // ---------- 卡包：翻牌，全部收下 ----------
@@ -1478,20 +1571,21 @@ __ENGINE__
     return { art: "upgrade", k: "", n: t("got_dust", { n: g.n }), rar: 0, d: "", badge: "" };
   }
   function openPack(all) {
+    if (overlayOpen()) return;
     let r = G.openPack();
     if (!r.ok) return;
     if (all) { let n = 1; for (;;) { const r2 = G.openPack(); if (!r2.ok) break; r.got = r.got.concat(r2.got); r.raid = r.raid || r2.raid; n++; } r.n = n; }
     save();
     for (const g of r.got) if (g.uid && g.kind !== "soul") fresh.add(g.uid);
-    const cards = r.got.map(gotCard), el = $("offer");
+    const cards = r.got.map(g => ({ ...gotCard(g), hunt: g.hunt })).sort((a, b) => Number(!!b.hunt) - Number(!!a.hunt)), el = $("offer");
     el.innerHTML = `<div class="offer-panel"><div class="offer-title">${r.n ? t("pack_t_all", { n: r.n }) : LOC.tier[r.tier || 0] + " · " + t(r.raid ? "pack_t_raid" : "pack_t", { region: regionName(r.region) })}</div>
-      <div class="offer-cards ${cards.length > 4 ? "many" : ""}">${cards.map(c => `<div class="fc"><div class="face bk">${icon(r.raid ? "pack-dark" : "pack-mixed")}</div>
-        <div class="face fr r${c.rar}"><div class="fk">${c.k}</div>${icon(c.art)}<div class="fn">${c.n}</div>${c.badge}<div class="fd">${c.d}</div></div></div>`).join("")}</div>
+      <div class="offer-cards ${cards.length > 4 ? "many" : ""}">${cards.map(c => `<div class="fc${c.hunt ? " hunt-hit" : ""}"><div class="face bk">${icon(r.raid ? "pack-dark" : "pack-mixed")}</div>
+        <div class="face fr r${c.rar}"><div class="fk">${c.hunt ? t("hunt.found", { region: regionName(c.hunt.region) }) : c.k}</div>${icon(c.art)}<div class="fn">${c.n}</div>${c.badge}<div class="fd">${c.d}</div></div></div>`).join("")}</div>
       <div class="row-btns"><button class="gold" id="take-all">${t("take_all")}</button>${S().packs.length ? `<button id="next-pack">${t("open_next", { n: S().packs.length })}</button>` : ""}</div></div>`;
-    el.classList.add("on"); paused = true;
+    el.classList.add("on");
     [...el.querySelectorAll(".fc")].forEach((c, i) => setTimeout(() => c.classList.add("open"), RM ? 0 : cards.length > 4 ? 120 + (i % 6) * 25 : 160 + i * 240));
     const close = () => {
-      el.classList.remove("on"); paused = false;
+      el.classList.remove("on"); revealRaidResult();
       for (const g of r.got) if (g.uid) glowUids.add(g.uid);
       deployT = -1e9; flashTab("bag"); dirty = true; renderHUD();
     };
@@ -1518,9 +1612,9 @@ __ENGINE__
         <div class="rs">${t("region_affix")}：${aff.join("、")} · ${t("region_unique")}：${t("item." + R.unique)} · ${t("region_raid_boss")}：${R.raid_boss.map(b => t("boss." + b)).join("、")}</div></div>`;
     }
     $("mbox").innerHTML = h;
-    $("modal").classList.add("on"); modalPause();
+    $("modal").classList.add("on");
   }
-  function closeModal() { $("modal").classList.remove("on"); if (modalPaused) { paused = false; modalPaused = false; renderHUD(); } }
+  function closeModal() { $("modal").classList.remove("on"); revealRaidResult(); renderHUD(); }
   $("modal").addEventListener("click", e => {
     const b = e.target.closest("button");
     if (e.target === $("modal") || (b && b.dataset.close)) { closeModal(); return; }
@@ -1559,23 +1653,29 @@ __ENGINE__
     raidFollow = false;
     if (raidSpeed != null) { setSpeed(raidSpeed); raidSpeed = null; }
     const lines = raidLines();
-    setTimeout(() => showRaidResult(win, rid, lines), RM ? 0 : 1200);
+    setTimeout(() => { pendingRaidResult = { win, rid, lines }; revealRaidResult(); }, RM ? 0 : 1200);
   }
   function showRaidResult(win, rid, lines) {
     const st = S(), next = DATA.regions.find(r => r.unlock === (rid || st.region));
     const empty = st.floors.filter(f => !f.mobs.some(Boolean) && !f.boss).map(f => "B" + f.depth);
     const placed = st.floors.flatMap(f => f.mobs).filter(Boolean).map(u => G.findMob(u));
     const avg = placed.length ? Math.round(placed.reduce((a, m) => a + m.lv, 0) / placed.length) : 0;
-    const body = win ? t("raid_win_s", { next: next ? regionName(next.id) : "—" }) : t("raid_lost_s") + (empty.length ? "<br>" + t("raid_lost_empty", { list: empty.join("、") }) : "") + "<br>" + t("raid_lost_lv", { lv: avg, m: nf(st.magic) });
+    const body = win ? (next ? t("raid_win_s", { next: regionName(next.id) }) : t("raid_final_s", { name: regionName(rid || st.region) })) : t("raid_lost_s") + (empty.length ? "<br>" + t("raid_lost_empty", { list: empty.join("、") }) : "") + "<br>" + t("raid_lost_lv", { lv: avg });
     $("mbox").innerHTML = `<div class="mhead"><h2>${win ? t("toast_raid_win") : t("toast_raid_lost")}</h2></div><div style="font-size:14px;margin:8px 0 10px;line-height:1.6">${body}</div>${lines}<div style="height:10px"></div><div class="row-btns">${win && next && S().open.includes(next.id) && S().region !== next.id ? `<button class="gold" data-go="${next.id}">${t("go_next", { name: regionName(next.id) })}</button>` : ""}<button class="${win ? "" : "gold"}" data-close="1">${t("ok")}</button></div>`;
-    $("modal").classList.add("on"); modalPause();
+    $("modal").classList.add("on");
   }
-  function modalPause() { if (!paused) { paused = true; modalPaused = true; renderHUD(); } }
-  let modalPaused = false;
+  let pendingRaidResult = null;
+  function overlayOpen() { return $("modal").classList.contains("on") || $("offer").classList.contains("on"); }
+  function revealRaidResult() {
+    if (!pendingRaidResult || overlayOpen()) return;
+    const { win, rid, lines } = pendingRaidResult;
+    pendingRaidResult = null;
+    showRaidResult(win, rid, lines);
+  }
   function showOffline() {
     const o = S().offline; if (!o) return;
     const hh = Math.floor(o.secs / 3600), mm = Math.floor(o.secs % 3600 / 60);
-    $("mbox").innerHTML = `<div class="mhead"><h2>${t("offline_t")}</h2></div><div style="font-size:14px;margin:8px 0 14px">${t("offline_s", { t: hh ? t("t_h", { h: hh, m: mm }) : t("t_m", { m: mm }), n: nf(o.gain) })}</div><button class="gold" data-close="1">${t("ok")}</button>`;
+    $("mbox").innerHTML = `<div class="mhead"><h2>${t("offline_t")}</h2></div><div style="font-size:14px;margin:8px 0 14px">${t("offline_s", { t: hh ? t("t_h", { h: hh, m: mm }) : t("t_m", { m: mm }), n: nf(o.gain) })}${o.mobXp > 0 ? `<br>${t("offline_xp", { n: o.mobXp })}` : ""}${o.huntRegion ? `<br>${t("hunt.returned", { region: regionName(o.huntRegion) })}` : ""}</div><button class="gold" data-close="1">${t("ok")}</button>`;
     $("modal").classList.add("on");
     S().offline = null;
   }
@@ -1586,7 +1686,8 @@ __ENGINE__
     const dt = Math.min(0.25, (now - last) / 1000); last = now;
     frameAvg += (Math.min(100, dt * 1000) - frameAvg) * 0.03;
     if (!lite && frameAvg > 22) { lite = true; window.__lite = true; } else if (lite && frameAvg < 14) { lite = false; window.__lite = false; }
-    if (!paused) {
+    const running = !paused && !overlayOpen();
+    if (running) {
       acc += dt * speed;
       let n = 0;
       while (acc >= 0.1 && n < 40) { G.step(0.1); acc -= 0.1; n++; }
@@ -1598,7 +1699,7 @@ __ENGINE__
     slowT += dt; saveT += dt;
     if (dirty && !ptrDown) { dirty = false; renderGrid(); renderInspect(); renderFloors(); syncCosts(document.body); saveUi(); }
     if (slowT > 0.3 && !ptrDown) { slowT = 0; renderHUD(); renderFloors(); renderInspect(); if (tab !== "bag") renderGrid(); syncCosts(document.body); }
-    sampleRaid(dt * (paused ? 0 : speed));
+    sampleRaid(running ? dt * speed : 0);
     if (saveT > 5) { saveT = 0; save(); }
     requestAnimationFrame(loop);
   }
@@ -1610,7 +1711,7 @@ __ENGINE__
   updateLayerMenu();
   renderHUD(); renderGrid(); renderFloors();
   showOffline();
-  try { if (!saved && !localStorage.getItem(SAVE_KEY + "-intro")) { localStorage.setItem(SAVE_KEY + "-intro", "1"); $("mbox").innerHTML = `<div class="mhead"><h2>${t("intro_t")}</h2></div><div style="font-size:14px;line-height:1.8;margin-bottom:12px">${t("intro_s")}</div><button class="gold" data-close="1">${t("intro_go")}</button>`; $("modal").classList.add("on"); modalPause(); } } catch (e) {}
+  try { if (!saved && !localStorage.getItem(SAVE_KEY + "-intro")) { localStorage.setItem(SAVE_KEY + "-intro", "1"); $("mbox").innerHTML = `<div class="mhead"><h2>${t("intro_t")}</h2></div><div style="font-size:14px;line-height:1.8;margin-bottom:12px">${t("intro_s")}</div><button class="gold" data-close="1">${t("intro_go")}</button>`; $("modal").classList.add("on"); } } catch (e) {}
   requestAnimationFrame(loop);
 })();
 </script>
