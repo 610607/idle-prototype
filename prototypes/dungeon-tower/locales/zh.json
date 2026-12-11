@@ -194,7 +194,7 @@
     "goal_place": "把新卡放上地图",
     "goal_merge": "有卡能合成",
     "goal_raid": "迎战讨伐队，开新地区",
-    "goal_dig": "攒到 {c} 往下挖一层",
+    "goal_dig": "开第 {n} 层：还差 {c} 金币",
     "goal_dig_now": "往下挖一层",
     "goal_lord": "去城主页加位置",
     "open_all": "全部打开 {n}",
@@ -222,7 +222,7 @@
     "raid_lost_lv": "这次上阵的小怪平均 Lv.{lv}。",
     "merge_all_tip": "三张同名同品质（小怪同星）合成一张，场上的那张优先留下",
     "scrap_all_confirm": "再点一次：分解 {n} 张",
-    "soul_tip": "经验：本层每打倒或吓跑一个冒险者加 1，满了自动升级。魂：宝箱开出重复首领时得到，也可以吞噬背包里的同名首领。",
+    "soul_tip": "经验：全塔每打倒或吓跑一个冒险者，在场首领加 1、替补加三分之一，满了自动升级。到级后花魂觉醒；魂来自重复首领、悬赏阶梯和讨伐。",
     "hint_full2": "这层的位满了，放上去会换下原来那张。",
     "buy_slot_here": "B{n} 加位 {c}",
     "auto_fill": "自动补位",
@@ -468,6 +468,13 @@
     "dk_sum_boss_dead": "层主 {s} 后复活",
     "dk_sum_boss_ok": "层主在场",
     "goal_h": "接下来",
+    "souls_pool": "魂 {n}",
+    "awaken_btn": "觉醒 · 魂 {c}（有 {n}）",
+    "awaken_at": "{n} 级可觉醒",
+    "awaken_done": "觉醒了",
+    "gl_scrap": "分解 · 魔尘 {n}",
+    "gl_scrapped": "分解得魔尘 {n}",
+    "chain_full": "连锁已满，后面的效果没触发",
     "ilvl_up": "提到 {n} 级 · 魔尘 {c}",
     "ilvl_done": "装备等级提到 {n} 级",
     "ladder_got": "悬赏 {n} 级奖励：{what}",
@@ -475,7 +482,6 @@
     "form_prev": "先解锁上一个形态",
     "goal_aw": "{name} {n} 级觉醒：现 {lv} 级，经验 {x}/{need}",
     "goal_form": "{name}→{form}：{what} {n}/{need}",
-    "goal_dig": "开第 {n} 层：还差 {c} 金币",
     "goal_dig_ok": "开第 {n} 层：金币够了，点左边的 ＋",
     "dk_sum_none": "仓库里没有比现在更强的。点格子看详情。",
     "lm_none": "无主",
@@ -552,7 +558,10 @@
     "legion_atk": "攻击",
     "legion_hp": "生命",
     "legion_trap": "机关",
-    "legion_xp": "精炼"
+    "legion_xp": "精炼",
+    "chain": "连锁 +1",
+    "sock_item": "道具符文孔",
+    "sock_mob": "小怪符文孔"
   },
   "rune_desc": {
     "slot_cap": "每层 +1 道具位、+1 小怪位",
@@ -571,7 +580,10 @@
     "legion_atk": "小怪、首领攻击每级 ×{x}，现在 ×{k}",
     "legion_hp": "小怪、首领生命每级 ×{x}，现在 ×{k}，复活更快",
     "legion_trap": "道具、反应、城主技能伤害每级 ×{x}，现在 ×{k}",
-    "legion_xp": "掉落的道具和小怪装备等级每级 +{n}"
+    "legion_xp": "掉落的道具和小怪装备等级每级 +{n}",
+    "chain": "一件事能多连一环",
+    "sock_item": "每件道具 +1 符文孔",
+    "sock_mob": "每只小怪 +1 符文孔"
   },
   "rar": [
     "普通",
@@ -605,7 +617,8 @@
     "raise": "复活 {n} 只倒下的部下",
     "raise_all": "复活全部倒下的部下",
     "heal_hp": "回复 {n}% 生命",
-    "heal_sp": "回复 {n}% 精神"
+    "heal_sp": "回复 {n}% 精神",
+    "emit_down": "算作有人倒下"
   },
   "affix": {
     "add_blade": "附带 刃 {v}",
@@ -737,7 +750,9 @@
     "weeping": "哭泣圣像",
     "scales": "黄金天平",
     "maiden": "铁处女",
-    "reliquary": "圣骸匣"
+    "reliquary": "圣骸匣",
+    "bell": "丧钟",
+    "banner": "战旗"
   },
   "mob": {
     "skeleton": "骷髅",
@@ -746,7 +761,8 @@
     "rat": "老鼠",
     "slime": "史莱姆",
     "wisp": "鬼火",
-    "mimic": "宝箱怪"
+    "mimic": "宝箱怪",
+    "ghoul": "食尸鬼"
   },
   "mob_rise": {
     "bat": "复活快。复活时尖叫，暗打交战的冒险者",
@@ -879,7 +895,8 @@
     "who_party": "全队",
     "who_self": "",
     "if": "若{cond}，",
-    "if_tag": "施加的是[{tag}]时，"
+    "if_tag": "施加的是[{tag}]时，",
+    "at_pulse": "每隔一阵，"
   },
   "form": {
     "skeleton_shard": "碎骨",
@@ -895,12 +912,15 @@
     "wisp_swarm": "鬼火群",
     "wisp_lantern": "提灯女",
     "mimic_maw": "贪口",
-    "mimic_chestmaid": "宝箱娘"
+    "mimic_chestmaid": "宝箱娘",
+    "ghoul_digger": "掘墓者",
+    "ghoul_mortician": "入殓师"
   },
   "ladder": {
     "chest": "金宝箱",
     "boss_pt": "所有首领天赋点 +1",
-    "skill": "新城主技能"
+    "skill": "新城主技能",
+    "soul": "魂 +2"
   },
   "rec": {
     "mdown": "自己倒下",
@@ -913,6 +933,7 @@
     "rx_plague_blast": "在场时毒爆",
     "rx_ignite": "在场时油火",
     "rx_spread_fire": "在场时延烧",
-    "rx_fumble": "在场时失手"
+    "rx_fumble": "在场时失手",
+    "part": "参与拦下"
   }
 }

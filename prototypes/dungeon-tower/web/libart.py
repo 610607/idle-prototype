@@ -53,6 +53,7 @@ mon("mob.rat", "monster1.png", 1, 0, "#7a7a86")
 mon("mob.slime", "monster1.png", 0, 0, "#3fbf5a")
 mon("mob.wisp", "monster3.png", 0, 1, "#68a8f0")
 mon("mob.mimic", "monster3.png", 2, 1, "#9a6a3a")
+mon("mob.ghoul", "monster3.png", 3, 0, "#6a8a4a")
 mon("boss.shade", "monster4.png", 1, 0, "#6a7078")
 mon("boss.ratking", "monster4.png", 0, 1, "#b07a3a")
 mon("boss.succubus", "monster4.png", 2, 1, "#9a6ad8")
@@ -72,7 +73,8 @@ def human(key, p, col):
 FORMS = {"skeleton": ("shard", 200, "swordsman", "set5/6"), "zombie": ("tide", 150, "doctor", "set2/5"),
          "bat": ("nightcry", 300, "vampire", "set4/4"), "rat": ("swarm", 40, "ratman", "set6/8"),
          "slime": ("bog", 60, "slimegirl", "set5/8"), "wisp": ("swarm", 160, "lantern", "set7/3"),
-         "mimic": ("maw", 300, "chestmaid", "set3/8")}
+         "mimic": ("maw", 300, "chestmaid", "set3/8"),
+         "ghoul": ("digger", 200, "mortician", "set2/2")}
 for m, (f1, h, f2, p) in FORMS.items():
     hue(f"mob.{m}.{f1}", "mob." + m, h)
     human(f"mob.{m}.{f2}", p, S["mob." + m]["col"])
@@ -105,6 +107,8 @@ add("item.weeping", CASTLE, [(336, 533, 16, 22)], "#608080")
 add("item.scales", PUZ, grid(48, 160, 16, 32, 3), "#f0d050", pingpong=True)
 add("item.maiden", CASTLE, [(392, 661, 14, 19)], "#806050")
 add("item.reliquary", CASTLE, [(306, 538, 12, 21)], "#7090a0")
+add("item.bell", ICON % 419, [(0, 0, 32, 32)], "#a08860")
+add("item.banner", ICON % 833, [(0, 0, 32, 32)], "#a04040")
 
 # 宝箱四档：木、铜、银、金，4 帧开箱
 for t, bx in enumerate([0, 1, 2, 3]):

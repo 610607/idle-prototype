@@ -1,5 +1,5 @@
 {
- "version": 9,
+ "version": 10,
  "balance": {
   "start_magic": 60,
   "walk_s": 1.25,
@@ -9,7 +9,7 @@
   "finish_dead_mult": 1.8,
   "finish_dual_mult": 2.5,
   "cross_floor_mult": 1.25,
-  "cross_rx_step": 0.15,
+  "cross_rx_step": 0,
   "cross_rx_cap": 12,
   "mob_revive_s": 14,
   "boss_revive_s": 70,
@@ -37,7 +37,7 @@
   ],
   "mob_lv_step": 1.13,
   "boss_lv_step": 1.1,
-  "boss_skill_step": 0.2,
+  "boss_skill_step": 0,
   "item_slot_cost": 150,
   "item_slot_mult": 4,
   "item_slot_cap": 4,
@@ -124,7 +124,7 @@
   "boss_feed_souls": 2,
   "unique_chance": 0.5,
   "heat_hp": 1.25,
-  "heat_gold": 1.14,
+  "heat_gold": 1.25,
   "visitor_jitter": 0.2,
   "elite_p": 0.07,
   "elite_hp": 2.2,
@@ -142,7 +142,7 @@
   "heat_cap": 10,
   "heat_auto_run": 3,
   "raid_gate": 8,
-  "raid_heat": 2,
+  "raid_heat": 9,
   "item_dmg_k": 0.4,
   "party_hold_k": 0.5,
   "mob_xp_base": 6,
@@ -203,30 +203,58 @@
   "boss_xp_lv": 30,
   "boss_xp_bench": 0.333,
   "say_w": {
-   "apply": 0.3,
+   "enter": 0.7,
+   "strike": 0.6,
+   "strike_self": 1.15,
+   "cast": 3.7,
+   "apply": 0.4,
+   "down": 1.1,
+   "mdown": 0.9,
+   "mdown_self": 1.75,
+   "rise": 0.9,
+   "rise_self": 1.75,
+   "boss": 4.0,
+   "leave": 0.95,
    "heal": 0.45,
-   "strike": 0.45,
-   "strike_self": 1.5,
-   "enter": 0.6,
-   "leave": 0.8,
-   "down": 0.9,
-   "mdown": 1,
-   "mdown_self": 3,
-   "rise": 1,
-   "rise_self": 3,
-   "cast": 1.6,
-   "boss": 2.8,
-   "flee": 4
+   "flee": 2.15,
+   "pulse": 1.0
   },
   "form_step": 0.5,
   "ilvl_dust": 6,
   "heat_rewards": {
    "2": "chest",
-   "4": "boss_pt",
+   "4": "soul",
    "6": "skill",
-   "8": "chest",
-   "10": "boss_pt"
-  }
+   "8": "boss_pt",
+   "10": "chest"
+  },
+  "gold_k": 0.25,
+  "dot_k": 0.3,
+  "boss_skill_k": 0.25,
+  "mob_glyph_k": 0.3,
+  "rx_bonus_aw": 0.5,
+  "innate_stack": true,
+  "aw_souls": [
+   3,
+   8,
+   20
+  ],
+  "raid_souls": 2,
+  "glyph_dust": 5,
+  "armor_pct": [
+   0,
+   0.2,
+   0.3,
+   0.5
+  ],
+  "brave_sp": 2,
+  "ilvl_over": 1.15,
+  "heat_endless": [
+   "chest",
+   "soul",
+   "boss_pt"
+  ],
+  "ladder_souls": 2
  },
  "runes": [
   {
@@ -235,7 +263,7 @@
    "max": 2,
    "costs": [
     300,
-    3200
+    8000
    ],
    "step": 1,
    "pos": [
@@ -248,7 +276,7 @@
    "branch": "expand",
    "max": 1,
    "costs": [
-    650
+    800
    ],
    "step": 1,
    "pos": [
@@ -261,8 +289,8 @@
    "branch": "expand",
    "max": 2,
    "costs": [
-    800,
-    4800
+    1500,
+    10000000
    ],
    "step": 1,
    "pos": [
@@ -278,7 +306,7 @@
     "dig_b2": 1
    },
    "costs": [
-    18000
+    60000
    ],
    "step": 1,
    "pos": [
@@ -365,11 +393,10 @@
   {
    "id": "greed_magic",
    "branch": "greed",
-   "max": 200,
-   "base": 80,
-   "mult": 1.7,
-   "step": 0.12,
-   "compound": true,
+   "max": 20,
+   "base": 120,
+   "mult": 2.0,
+   "step": 0.1,
    "pos": [
     1,
     0
@@ -378,14 +405,13 @@
   {
    "id": "greed_bounty",
    "branch": "greed",
-   "max": 200,
+   "max": 10,
    "req": {
     "greed_magic": 1
    },
-   "base": 280,
-   "mult": 1.75,
-   "step": 0.12,
-   "compound": true,
+   "base": 400,
+   "mult": 2.6,
+   "step": 0.1,
    "pos": [
     2,
     0
@@ -426,8 +452,8 @@
    "branch": "legion",
    "max": 200,
    "base": 100,
-   "mult": 1.6,
-   "step": 0.1,
+   "mult": 2.5,
+   "step": 0.25,
    "compound": true,
    "pos": [
     0,
@@ -441,9 +467,9 @@
    "req": {
     "legion_atk": 1
    },
-   "base": 180,
-   "mult": 1.6,
-   "step": 0.1,
+   "base": 150,
+   "mult": 2.5,
+   "step": 0.25,
    "compound": true,
    "pos": [
     0,
@@ -457,9 +483,9 @@
    "req": {
     "legion_atk": 1
    },
-   "base": 220,
-   "mult": 1.65,
-   "step": 0.1,
+   "base": 200,
+   "mult": 2.5,
+   "step": 0.25,
    "compound": true,
    "pos": [
     1,
@@ -469,16 +495,56 @@
   {
    "id": "legion_xp",
    "branch": "legion",
-   "max": 20,
+   "max": 10,
    "req": {
     "legion_hp": 1
    },
-   "base": 480,
-   "mult": 2.2,
+   "base": 2000,
+   "mult": 3.0,
    "step": 1,
    "pos": [
     0,
     3
+   ]
+  },
+  {
+   "id": "chain",
+   "branch": "expand",
+   "max": 2,
+   "costs": [
+    2000000,
+    3000000000
+   ],
+   "step": 1,
+   "pos": [
+    1,
+    -3
+   ]
+  },
+  {
+   "id": "sock_item",
+   "branch": "expand",
+   "max": 1,
+   "costs": [
+    60000000
+   ],
+   "step": 1,
+   "pos": [
+    2,
+    -2
+   ]
+  },
+  {
+   "id": "sock_mob",
+   "branch": "expand",
+   "max": 1,
+   "costs": [
+    400000000
+   ],
+   "step": 1,
+   "pos": [
+    2,
+    -3
    ]
   }
  ],
@@ -521,7 +587,8 @@
   },
   {
    "id": "burn",
-   "hold": "stack"
+   "hold": "stack",
+   "max": 10
   },
   {
    "id": "poison",
@@ -552,8 +619,8 @@
    "on": "blade",
    "need": "laden",
    "harm": 2,
-   "base": 3,
-   "mult": 0.4,
+   "base": 0,
+   "mult": 0.5,
    "color": "#e3a23c"
   },
   {
@@ -561,8 +628,8 @@
    "on": "dark",
    "need": "hurt",
    "fear": 2,
-   "base": 2,
-   "mult": 0.5,
+   "base": 0,
+   "mult": 0.3,
    "color": "#8e74d4"
   },
   {
@@ -570,8 +637,8 @@
    "on": "dark",
    "need": "laden",
    "fear": 2,
-   "base": 3,
-   "mult": 0.4,
+   "base": 0,
+   "mult": 0.25,
    "color": "#9d7ae0"
   },
   {
@@ -579,8 +646,8 @@
    "on": "dark",
    "need": "hurt_prev",
    "fear": 3,
-   "base": 3,
-   "mult": 0.6,
+   "base": 0,
+   "mult": 0.35,
    "color": "#b36be8"
   },
   {
@@ -588,20 +655,21 @@
    "on": "fire",
    "need": "oil",
    "consume": "oil",
-   "harm": 2,
-   "burn": 3,
-   "base": 3,
-   "mult": 0.6,
-   "color": "#eb6734"
+   "harm": 6.0,
+   "burn": 4,
+   "base": 0,
+   "mult": 0.35,
+   "color": "#eb6734",
+   "all": 2
   },
   {
    "id": "plague_blast",
    "on": "fire",
    "need": "poison",
    "consume": "poison",
-   "harm_per": 2,
-   "mult_per": 0.4,
-   "base": 3,
+   "harm_per": 1.0,
+   "mult_per": 0.06,
+   "base": 0,
    "color": "#a8c938"
   },
   {
@@ -609,10 +677,11 @@
    "on": "enter",
    "need": "burn",
    "burn": 1,
-   "harm_burn": 1,
-   "base": 2,
-   "mult": 0.3,
-   "color": "#ff8338"
+   "harm_burn": 2,
+   "base": 0,
+   "mult": 0.2,
+   "color": "#ff8338",
+   "burn_all": 3
   },
   {
    "id": "despair",
@@ -735,6 +804,9 @@
    "armor": 2,
    "skills": [
     "behead"
+   ],
+   "traits": [
+    "res_poison"
    ]
   },
   {
@@ -824,12 +896,12 @@
     "add_blade": 2
    },
    "flow_cap": 20,
-   "raid_stops": 45
+   "raid_stops": 30
   },
   {
    "id": "border",
    "scale": 6,
-   "bounty": 12,
+   "bounty": 30,
    "party": [
     1,
     3
@@ -903,6 +975,11 @@
      "soul",
      null,
      2
+    ],
+    [
+     "mob",
+     "ghoul",
+     2
     ]
    ],
    "raid": [
@@ -939,12 +1016,13 @@
   {
    "id": "trade",
    "scale": 36,
-   "bounty": 30,
+   "bounty": 200,
    "party": [
     2,
     3
    ],
    "kinds": [
+    "merchant",
     "merchant",
     "mage",
     "bounty",
@@ -988,6 +1066,11 @@
      "soul",
      null,
      2
+    ],
+    [
+     "item",
+     "bell",
+     2
     ]
    ],
    "raid": [
@@ -1024,7 +1107,7 @@
   {
    "id": "outpost",
    "scale": 216,
-   "bounty": 75,
+   "bounty": 1200,
    "party": [
     2,
     4
@@ -1073,6 +1156,16 @@
      "soul",
      null,
      3
+    ],
+    [
+     "item",
+     "banner",
+     2
+    ],
+    [
+     "mob",
+     "ghoul",
+     2
     ]
    ],
    "raid": [
@@ -1113,7 +1206,7 @@
   {
    "id": "citadel",
    "scale": 1300,
-   "bounty": 190,
+   "bounty": 8000,
    "party": [
     3,
     5
@@ -1282,7 +1375,7 @@
      "do": [
       {
        "hit": "gold",
-       "n": 2
+       "n": 5
       }
      ]
     }
@@ -1337,7 +1430,7 @@
      "n": 1
     },
     {
-     "mult_per_burn": 0.1
+     "mult_per_burn": 0.04
     }
    ]
   },
@@ -1561,6 +1654,40 @@
      ]
     }
    ]
+  },
+  {
+   "id": "bell",
+   "tag": "dark",
+   "art": "bell",
+   "cd": 6,
+   "say": [
+    {
+     "at": "pulse",
+     "self": true,
+     "who": "self",
+     "do": [
+      {
+       "raise": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "banner",
+   "tag": "dark",
+   "art": "banner",
+   "say": [
+    {
+     "at": "flee",
+     "who": "self",
+     "do": [
+      {
+       "emit": "down"
+      }
+     ]
+    }
+   ]
   }
  ],
  "affixes": [
@@ -1619,8 +1746,8 @@
     "hit": "gold"
    },
    "range": [
-    2,
-    5
+    1,
+    2
    ],
    "lv": 11
   },
@@ -1869,8 +1996,8 @@
      "id": "swordsman",
      "human": true,
      "need": {
-      "key": "kill",
-      "n": 75
+      "key": "part",
+      "n": 1200
      },
      "say": [
       {
@@ -1990,8 +2117,8 @@
      "id": "vampire",
      "human": true,
      "need": {
-      "key": "kill",
-      "n": 75
+      "key": "part",
+      "n": 1200
      },
      "say": [
       {
@@ -2109,8 +2236,8 @@
      "id": "doctor",
      "human": true,
      "need": {
-      "key": "kill",
-      "n": 75
+      "key": "part",
+      "n": 1200
      },
      "say": [
       {
@@ -2228,8 +2355,8 @@
      "id": "ratman",
      "human": true,
      "need": {
-      "key": "kill",
-      "n": 75
+      "key": "part",
+      "n": 1200
      },
      "say": [
       {
@@ -2312,9 +2439,20 @@
    "revive": 1.0,
    "say": [
     {
+     "at": "strike",
+     "self": true,
+     "who": "it",
+     "do": [
+      {
+       "tag": "oil",
+       "n": 1
+      }
+     ]
+    },
+    {
      "at": "mdown",
      "self": true,
-     "who": "by",
+     "who": "all",
      "do": [
       {
        "hit": "oil",
@@ -2348,8 +2486,8 @@
      "id": "slimegirl",
      "human": true,
      "need": {
-      "key": "kill",
-      "n": 75
+      "key": "part",
+      "n": 1200
      },
      "say": [
       {
@@ -2422,8 +2560,8 @@
    "id": "wisp",
    "art": "wisp",
    "elem": "fire",
-   "hp": 24,
-   "atk": 4,
+   "hp": 28,
+   "atk": 5,
    "aspd": 1.2,
    "skill": {
     "id": "flare"
@@ -2478,8 +2616,8 @@
      "id": "lantern",
      "human": true,
      "need": {
-      "key": "kill",
-      "n": 75
+      "key": "part",
+      "n": 1200
      },
      "say": [
       {
@@ -2568,6 +2706,10 @@
       {
        "hit": "blade",
        "n": 1
+      },
+      {
+       "hit": "gold",
+       "n": 2
       }
      ]
     }
@@ -2589,6 +2731,10 @@
         {
          "hit": "blade",
          "n": 1
+        },
+        {
+         "hit": "gold",
+         "n": 2
         }
        ]
       },
@@ -2598,7 +2744,7 @@
        "do": [
         {
          "hit": "gold",
-         "n": 2
+         "n": 3
         }
        ]
       }
@@ -2608,8 +2754,8 @@
      "id": "chestmaid",
      "human": true,
      "need": {
-      "key": "kill",
-      "n": 75
+      "key": "part",
+      "n": 1200
      },
      "say": [
       {
@@ -2635,7 +2781,7 @@
       "do": [
        {
         "hit": "gold",
-        "n": 1
+        "n": 2
        }
       ]
      }
@@ -2660,6 +2806,127 @@
        {
         "hit": "gold",
         "n": 3
+       }
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "id": "ghoul",
+   "art": "ghoul",
+   "elem": "blade",
+   "hp": 55,
+   "atk": 5,
+   "aspd": 1.4,
+   "skill": {
+    "id": "devour"
+   },
+   "revive": 1.0,
+   "say": [
+    {
+     "at": "down",
+     "who": "self",
+     "do": [
+      {
+       "raise": 1
+      }
+     ]
+    }
+   ],
+   "forms": [
+    {
+     "id": "digger",
+     "need": {
+      "key": "strike",
+      "n": 80
+     },
+     "say": [
+      {
+       "at": "down",
+       "who": "self",
+       "do": [
+        {
+         "raise": 1
+        }
+       ]
+      },
+      {
+       "at": "flee",
+       "who": "self",
+       "do": [
+        {
+         "raise": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "mortician",
+     "human": true,
+     "need": {
+      "key": "part",
+      "n": 1200
+     },
+     "say": [
+      {
+       "at": "down",
+       "who": "self",
+       "do": [
+        {
+         "raise": 2
+        }
+       ]
+      },
+      {
+       "at": "flee",
+       "who": "self",
+       "do": [
+        {
+         "raise": 1
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "innate": [
+    [
+     {
+      "at": "strike",
+      "self": true,
+      "who": "it",
+      "do": [
+       {
+        "hit": "blade",
+        "n": 1
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "mdown",
+      "other": true,
+      "who": "by",
+      "do": [
+       {
+        "hit": "blade",
+        "n": 2
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "rise",
+      "other": true,
+      "who": "all",
+      "do": [
+       {
+        "hit": "blade",
+        "n": 1
        }
       ]
      }
@@ -2748,7 +3015,7 @@
        ]
       }
      ],
-     "pow_x": 1.5
+     "pow_x": 2.0
     },
     {
      "lv": 10,
@@ -2788,7 +3055,7 @@
        ]
       }
      ],
-     "pow_x": 2.5
+     "pow_x": 4.0
     },
     {
      "lv": 20,
@@ -2829,7 +3096,7 @@
        ]
       }
      ],
-     "pow_x": 4
+     "pow_x": 8.0
     }
    ]
   },
@@ -2904,7 +3171,7 @@
        ]
       }
      ],
-     "pow_x": 1.5
+     "pow_x": 2.0
     },
     {
      "lv": 10,
@@ -2936,7 +3203,7 @@
        ]
       }
      ],
-     "pow_x": 2.5
+     "pow_x": 4.0
     },
     {
      "lv": 20,
@@ -2969,7 +3236,7 @@
        ]
       }
      ],
-     "pow_x": 4
+     "pow_x": 8.0
     }
    ]
   },
@@ -3019,9 +3286,19 @@
          "raise": 2
         }
        ]
+      },
+      {
+       "at": "rise",
+       "who": "all",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 2
+        }
+       ]
       }
      ],
-     "pow_x": 1.5
+     "pow_x": 2.0
     },
     {
      "lv": 10,
@@ -3045,9 +3322,19 @@
          "raise": 9
         }
        ]
+      },
+      {
+       "at": "rise",
+       "who": "all",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 2
+        }
+       ]
       }
      ],
-     "pow_x": 2.5
+     "pow_x": 4.0
     },
     {
      "lv": 20,
@@ -3072,9 +3359,19 @@
          "raise": 9
         }
        ]
+      },
+      {
+       "at": "rise",
+       "who": "all",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 3
+        }
+       ]
       }
      ],
-     "pow_x": 4
+     "pow_x": 8.0
     }
    ]
   },
@@ -3144,7 +3441,7 @@
        ]
       }
      ],
-     "pow_x": 1.5
+     "pow_x": 2.0
     },
     {
      "lv": 10,
@@ -3176,7 +3473,7 @@
        ]
       }
      ],
-     "pow_x": 2.5
+     "pow_x": 4.0
     },
     {
      "lv": 20,
@@ -3209,7 +3506,7 @@
        ]
       }
      ],
-     "pow_x": 4
+     "pow_x": 8.0
     }
    ]
   },
@@ -3266,13 +3563,13 @@
        "who": "all",
        "do": [
         {
-         "items_again": 1
+         "items_again": 1.5
         }
        ]
       }
      ],
      "cd_x": 0.8,
-     "pow_x": 1.5
+     "pow_x": 2.0
     },
     {
      "lv": 10,
@@ -3283,7 +3580,7 @@
        "who": "all",
        "do": [
         {
-         "items_again": 1
+         "items_again": 2
         }
        ]
       },
@@ -3293,12 +3590,12 @@
        "who": "all",
        "do": [
         {
-         "items_again": 1
+         "items_again": 2
         }
        ]
       }
      ],
-     "pow_x": 2.5
+     "pow_x": 4.0
     },
     {
      "lv": 20,
@@ -3310,7 +3607,7 @@
        "who": "all",
        "do": [
         {
-         "items_again": 1
+         "items_again": 3
         }
        ]
       },
@@ -3320,7 +3617,7 @@
        "who": "all",
        "do": [
         {
-         "items_again": 1
+         "items_again": 3
         }
        ]
       },
@@ -3329,12 +3626,12 @@
        "who": "it",
        "do": [
         {
-         "items_again": 1
+         "items_again": 3
         }
        ]
       }
      ],
-     "pow_x": 4
+     "pow_x": 8.0
     }
    ]
   },
@@ -3423,7 +3720,7 @@
        ]
       }
      ],
-     "pow_x": 1.5
+     "pow_x": 2.0
     },
     {
      "lv": 10,
@@ -3462,7 +3759,7 @@
        ]
       }
      ],
-     "pow_x": 2.5
+     "pow_x": 4.0
     },
     {
      "lv": 20,
@@ -3502,7 +3799,7 @@
        ]
       }
      ],
-     "pow_x": 4
+     "pow_x": 8.0
     }
    ]
   },
@@ -3574,9 +3871,19 @@
          "n": 2
         }
        ]
+      },
+      {
+       "at": "mdown",
+       "who": "by",
+       "do": [
+        {
+         "hit": "poison",
+         "n": 1
+        }
+       ]
       }
      ],
-     "pow_x": 1.5
+     "pow_x": 2.0
     },
     {
      "lv": 10,
@@ -3601,9 +3908,19 @@
          "n": 2
         }
        ]
+      },
+      {
+       "at": "mdown",
+       "who": "by",
+       "do": [
+        {
+         "hit": "poison",
+         "n": 2
+        }
+       ]
       }
      ],
-     "pow_x": 2.5
+     "pow_x": 4.0
     },
     {
      "lv": 20,
@@ -3639,9 +3956,19 @@
          "raise": 9
         }
        ]
+      },
+      {
+       "at": "mdown",
+       "who": "by",
+       "do": [
+        {
+         "hit": "poison",
+         "n": 2
+        }
+       ]
       }
      ],
-     "pow_x": 4
+     "pow_x": 8.0
     }
    ]
   }

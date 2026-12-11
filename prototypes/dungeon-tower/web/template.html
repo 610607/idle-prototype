@@ -764,6 +764,7 @@ __ENGINE__
       if (op.double_poison) parts.push(t("fx.double_poison", { n: Math.round(op.double_poison * sc) }));
       if (op.items_again) parts.push(t("fx.items_again"));
       if (op.tag) parts.push(t("fx.tag", { n: Math.round((op.n || 1) * sc), tag: t("cond." + op.tag) }));
+      if (op.emit) parts.push(t("fx.emit_" + op.emit));
       if (op.raise) parts.push(op.raise >= 9 ? t("fx.raise_all") : t("fx.raise", { n: op.raise }));
       if (op.heal) parts.push(t(op.heal === "sp" ? "fx.heal_sp" : "fx.heal_hp", { n: Math.round((op.n || 0.1) * 100) }));
     }
@@ -1258,7 +1259,7 @@ __ENGINE__
   window.__hits = () => { const r = cv.getBoundingClientRect(); return hitList.filter(h => h.kind !== "floor").map(h => ({ kind: h.kind, fi: h.fi, si: h.si, cx: r.left + h.x + h.w / 2, cy: r.top + h.y - activeFi * FH + h.h / 2 })); };
 
   // ---------- 引擎事件消费 ----------
-  let lastEscToast = -1e9, lastLostToast = -1e9;
+  let lastEscToast = -1e9, lastLostToast = -1e9, lastChainToast = -1e9, chainSeen = -1;
   function ingestFx() {
     const now = performance.now();
     let mpR = null, pkR = null, cvR = null;
@@ -1278,6 +1279,8 @@ __ENGINE__
       if (pops.length > 18) pops.shift();
       pops.push({ fi, x: pos[0] + (Math.random() - 0.5) * 6, y: baseY - Math.min(stack, 2) * 14, txt, col, big, t: at ?? now });
     };
+    const cc = S().chainCut || 0;
+    if (cc > chainSeen) { if (chainSeen >= 0 && now - lastChainToast > 60000) { lastChainToast = now; toast(t("chain_full")); } chainSeen = cc; } else if (chainSeen < 0) chainSeen = cc;
     for (const fx of G.drainFx()) {
       if (fx.type === "hit") {
         if (!tier0(fx.fi)) continue;
@@ -1611,8 +1614,8 @@ __ENGINE__
       <div class="tdet-d">${t("btal_desc." + btSel, { p: Math.round(n.step * 100), s: sk })}</div>${reqs ? `<div class="tdet-req">${reqs}</div>` : ""}
       <div class="tdet-f">${lv >= n.max ? `<button disabled>${t("rune_max")}</button>` : `<button class="${can ? "gold" : ""}" data-btal="${btSel}" ${can ? "" : "disabled"}>${pts ? t("btal_buy") : t("btal_nopt")}</button>`}</div></div>`;
     $("mbox").innerHTML = `<div class="mhead"><h2>${t("btal_t", { name: nameOf("boss", b), lv: b.lv })}</h2><button class="sm" data-close="1">✕</button></div>
-      <div class="small" style="margin:-4px 0 8px">${t("btal_pts", { n: pts })} · ${t("souls", { n: b.souls, need: G.bossSoulsNeed(b) === Infinity ? "—" : G.bossSoulsNeed(b) })}
-      <button class="sm gold" data-btlv="1" ${b.souls >= G.bossSoulsNeed(b) ? "" : "disabled"}>${t("boss_up")}</button> <button class="sm" data-btreset="1">${t("btal_reset")}</button></div>
+      <div class="small" style="margin:-4px 0 8px">${t("btal_pts", { n: pts })} · ${t("souls_pool", { n: S().souls || 0 })}
+      <button class="sm" data-btreset="1">${t("btal_reset")}</button></div>
       <div class="tpage modal-t"><div class="twrap">${tree}</div>${det}</div>`;
   }
 
@@ -1864,7 +1867,7 @@ __ENGINE__
       <div class="wk-head"><span class="g-rune hd t${gl.t || 1}">${t("affix_name." + gl.id).slice(-1)}</span><div><b>${t("affix_name." + gl.id)}</b><div class="rr">${t("tab_glyph")} · T${gl.t || 1}</div></div><button class="sm x" data-desel="1">✕</button></div>
       <div class="wk-base">${t("gl_how")}</div>
       <div class="wk-rows">${rows.join("")}</div>
-      <div class="wk-btns">${canM ? `<button class="wide ${m >= 3 ? "gold" : ""}" data-gmerge="${gl.uid}" ${m >= 3 ? "" : "disabled"}>${t("gl_merge", { n: Math.min(3, m), t: (gl.t || 1) + 1 })}</button>` : `<button class="wide" disabled>${t("gl_top")}</button>`}</div>
+      <div class="wk-btns">${canM ? `<button class="wide ${m >= 3 ? "gold" : ""}" data-gmerge="${gl.uid}" ${m >= 3 ? "" : "disabled"}>${t("gl_merge", { n: Math.min(3, m), t: (gl.t || 1) + 1 })}</button>` : `<button class="wide" disabled>${t("gl_top")}</button>`}<button data-gscrap="${gl.uid}">${t("gl_scrap", { n: Math.round((B.glyph_dust || 5) * (gl.t || 1) * (1 + DATA.regions.findIndex(r => r.id === S().region))) })}</button></div>
     </div>`;
   }
   let gpick = false;
@@ -1888,7 +1891,7 @@ __ENGINE__
       if (tx.pas) rows.push(`<div class="wr skill">◇ <span class="tx2">${tx.pas}</span></div>`);
       { const on = G.btLv(o, "skill2") > 0; rows.push(`<div class="wr skill" style="color:${on ? "#ffcf7a" : "#7a6a5a"}">◇ <span class="tx2">${tx.s2}${on ? "" : " · " + t("s2_tal")}</span></div>`); }
       rows.push(`<div class="wr skill" style="color:#8a7a68"><span class="tx2">${t("soul_tip")}</span></div>`);
-      for (const a of G.BOSSES[o.id].aw || []) { const on = o.lv >= a.lv; rows.push(`<div class="wr skill" style="color:${on ? "#ffcf7a" : "#7a6a5a"}">${on ? "★" : "☆"} <span class="tx2">${t("aw_lv", { n: a.lv })}${a.human ? " · " + t("human") : ""}：${sayText(a.say, G.bossMax(o).pow)}</span></div>`); }
+      for (const [ai, a] of (G.BOSSES[o.id].aw || []).entries()) { const on = ai < G.awTier(o); rows.push(`<div class="wr skill" style="color:${on ? "#ffcf7a" : "#7a6a5a"}">${on ? "★" : "☆"} <span class="tx2">${t("aw_lv", { n: a.lv })}${a.human ? " · " + t("human") : ""}：${sayText(a.say, G.bossMax(o).pow)}</span></div>`); }
     } else {
       base = kind === "item" ? itemText(o) : (() => { const tx = mobText(o); rows.push(`<div class="wr skill">◇ <span class="tx2">${tx.skill}</span></div>`); if (tx.innate) rows.push(`<div class="wr skill" style="color:#9ad0ff">◆ <span class="tx2">${tx.innate}</span></div>`); return tx.stat; })();
       if (kind === "mob") {
@@ -1932,7 +1935,8 @@ __ENGINE__
     let left = "", right = "";
     if (kind === "boss") {
       const need = G.bossSoulsNeed(o), food = G.bossFood(o.uid);
-      left = `<button class="gold" data-lvb="${o.uid}" ${o.souls >= need ? "" : "disabled"}>${t("boss_up")}</button>${food.length ? `<button data-feed="${o.uid}">${t("feed", { n: G.feedValue(food[0]) })}</button>` : ""}`;
+      const ac = G.awCost(o), nx = (G.BOSSES[o.id].aw || [])[o.aw || 0];
+      left = (ac != null ? `<button class="gold" data-awk="${o.uid}" ${(st.souls || 0) >= ac ? "" : "disabled"}>${t("awaken_btn", { c: ac, n: st.souls || 0 })}</button>` : nx ? `<button disabled>${t("awaken_at", { n: nx.lv })}</button>` : "") + `${food.length ? `<button data-feed="${o.uid}">${t("feed", { n: G.feedValue(food[0]) })}</button>` : ""}`;
       left += `<button class="gold" data-btree="${o.uid}">${t("btal_open", { n: G.bossTalPoints(o) })}</button>`;
       right = placed ? `<button data-off="boss:${o.uid}">${t("remove")}</button>` : "";
     } else {
@@ -1943,7 +1947,7 @@ __ENGINE__
       const why = placed ? t("why_placed") : o.lock ? t("why_locked") : kind === "item" && G.ITEMS[o.id].unique ? t("unique") : "";
       right = `<button data-lock="${o.uid}">${o.lock ? t("unlock") : t("lock")}</button>` + (why ? `<button disabled>${why}</button>` : `<button data-${kind === "item" ? "scrap" : "scrapm"}="${o.uid}">${t("scrap", { n: nf(sv) })}</button>`);
     }
-    const sub = kind === "boss" ? `${t("lv", { n: o.lv })} · ${G.bossSoulsNeed(o) === Infinity ? t("max") : t("boss_xp", { n: o.xp || 0, need: G.bossXpNeed(o) }) + " · " + t("souls", { n: o.souls, need: G.bossSoulsNeed(o) })}` : `${LOC.rar[rarOf(kind, o)]} · ${ilvl(o)}${placed ? " · " + t("floor", { n: st.floors[placed.fi].depth }) : ""}`;
+    const sub = kind === "boss" ? `${t("lv", { n: o.lv })} · ${G.bossSoulsNeed(o) === Infinity ? t("max") : t("boss_xp", { n: o.xp || 0, need: G.bossXpNeed(o) }) + " · " + t("souls_pool", { n: st.souls || 0 })}` : `${LOC.rar[rarOf(kind, o)]} · ${ilvl(o)}${placed ? " · " + t("floor", { n: st.floors[placed.fi].depth }) : ""}`;
     const note = kind === "item" ? `${t("trig", { n: nf(o.trig) })} · ${t("earned", { n: nf(o.earned) })}` : kind === "mob" ? t("earned", { n: nf(o.earned) }) : "";
     return `<div class="wk-card">
       <div class="wk-head">${icon(artOf(kind, o))}<div><b class="rar${gradeOf(kind, o)}">${nameOf(kind, o)}</b><div class="rr">${sub}</div></div><button class="sm x" data-desel="1">✕</button></div>
@@ -2112,6 +2116,8 @@ __ENGINE__
     else if (d.scrap) { r = G.scrap(+d.scrap); if (r.ok) { toast(t("scrap_got", { d: r.dust, m: nf(r.magic) })); setSel(null); } }
     else if (d.scrapm) { r = G.scrapMob(+d.scrapm); if (r.ok) { toast(t("scrap_got", { d: r.dust, m: nf(r.magic) })); setSel(null); } }
     else if (d.lvb) r = G.levelBoss(+d.lvb);
+    else if (d.awk) { r = G.awaken(+d.awk); if (r.ok) toast(t("awaken_done")); }
+    else if (d.gscrap) { r = G.scrapGlyph(+d.gscrap); if (r.ok) { toast(t("gl_scrapped", { n: r.dust })); sel = null; } }
     else if (d.ilvl) { r = G.raiseIlvl(+d.ilvl); if (r.ok) toast(t("ilvl_done", { n: G.ilvlTarget() })); }
     else if (d.form != null) { const [u, id] = d.form.split(":"); r = G.setForm(+u, id || null); }
     else if (d.reroll || d.reforge) {

@@ -25,7 +25,7 @@
     const RX_BY_ON = {};
     for (const r of DATA.reactions) (RX_BY_ON[r.on] = RX_BY_ON[r.on] || []).push(r);
 
-    let S = null, rng = mulberry32(1), fxQ = [];
+    let S = null, rng = mulberry32(1), fxQ = []; const ST = (k, n) => { const o = (S.stat ??= {}); o[k] = (o[k] || 0) + (n == null ? 1 : n); };
     const pushFx = ev => { fxQ.push(Object.assign({ at: S.time }, ev)); if (fxQ.length > 400) fxQ.shift(); };
     const drainFx = () => { const o = fxQ; fxQ = []; return o; };
     const pick = a => a[Math.floor(rng() * a.length)];
@@ -197,7 +197,7 @@
     function resetBossTal(uid) { const b = findBoss(uid); if (!b) return { ok: false }; b.tal = {}; if (b.revive <= 0) b.hp = Math.min(b.hp, bossMax(b).hp); return { ok: true }; }
     function bossMax(b) {
       const d = BOSSES[b.id], k = Math.pow(B.boss_lv_step, b.lv - 1);
-      const aw = (d.aw || []).filter(a => b.lv >= a.lv).pop(), awx = (aw && aw.pow_x) || 1;
+      const aw = awOf(b), awx = (aw && aw.pow_x) || 1;
       return { hp: Math.round(d.hp * k * hpMult() * (1 + btK(b, "hp"))), atk: Math.round(d.atk * k * atkMult()), aspd: d.aspd, pow: (1 + B.boss_skill_step * (b.lv - 1)) * (1 + btK(b, "pow")) * awx, cd: d.skill.cd * Math.pow(0.95, b.lv - 1) * Math.max(0.3, 1 - btK(b, "cd")) };
     }
     const reviveMul = () => Math.pow(B.revive_lord_step, runeLv("legion_hp"));
@@ -248,12 +248,13 @@
       const tab = B.heat_rewards || {}, last = DATA.regions[DATA.regions.length - 1].id === rid;
       for (let lv = from + 1; lv <= to; lv++) {
         let k = tab[lv];
-        if (!k && last && lv > B.heat_cap && lv % 2 === 0) k = (lv / 2) % 2 ? "chest" : "boss_pt";
+        if (!k && last && lv > B.heat_cap) k = B.heat_endless ? B.heat_endless[(lv - B.heat_cap - 1) % B.heat_endless.length] : lv % 2 === 0 ? ((lv / 2) % 2 ? "chest" : "boss_pt") : null;
         if (!k) continue;
         S.ladder ??= {}; const key = rid + ":" + lv; if (S.ladder[key]) continue; S.ladder[key] = k;
         let got = { kind: k };
         if (k === "chest") { S.packs.push({ region: rid, tier: 3 }); S.packsGot++; }
         else if (k === "boss_pt") S.bossPtBonus = (S.bossPtBonus || 0) + 1;
+        else if (k === "soul") S.souls = (S.souls || 0) + (B.ladder_souls || 2);
         else if (k === "skill") { const left = DATA.skills.map(x => x.id).filter(id => !S.skills.includes(id)); if (left.length) { const id = left[Math.floor(rng() * left.length)]; S.skills.push(id); got.id = id; } else { S.packs.push({ region: rid, tier: 3 }); S.packsGot++; got.kind = "chest"; } }
         pushFx({ type: "ladder", region: rid, n: lv, got });
       }
@@ -271,10 +272,10 @@
       const traits = (k.traits || []).slice();
       if (!isRaid && rng() < B.extra_trait_p) { const pool = B.extra_traits.filter(t => !traits.includes(t)); if (pool.length) traits.push(pick(pool)); }
       const hp = Math.round(k.hp * s * jit()), spRaw = Math.round(k.sp * s * jit());
-      const sp = traits.includes("brave") ? Math.round(spRaw * 1.5) : spRaw;
+      const sp = traits.includes("brave") ? Math.round(spRaw * (B.brave_sp || 1.5)) : spRaw;
       return {
         id: S.vidSeq++, kind: kindId, party, isRaid: !!isRaid, region: R.id,
-        elite, treasure: !!opt.treasure, hpMax: hp, hp, spMax: sp, sp, atk: Math.max(1, Math.round(k.atk * s * jit())), aspd: k.aspd, armor: Math.round((k.armor || 0) * Math.sqrt(s)),
+        elite, treasure: !!opt.treasure, hpMax: hp, hp, spMax: sp, sp, atk: Math.max(1, Math.round(k.atk * s * jit())), aspd: k.aspd, armor: 0, armorPct: (B.armor_pct || [])[k.armor || 0] || 0,
         traits, skills: (k.skills || []).slice(), skillT: {}, bounty: Math.round(R.bounty * (k.bounty_x || 1) * (isRaid ? 3 : 1) * Math.pow(B.heat_gold, h) * (1 + bb * 0.5) * (elite ? B.elite_gold : 1) * jit()),
         st: { hurt: false, laden: !!k.laden || !!opt.treasure, oil: false, dark: false, burn: 0, poison: 0, hurtPrev: false },
         base: 0, mult: 0, trig: 0, rx: {}, rxN: 0, rxTot: 0, credit: [], resN: 0, multGot: {},
@@ -289,7 +290,7 @@
       const treasure = !isRaid && rng() < Math.min(0.3, B.treasure_p * (1 + bountyBonus()));
       const p = { id: S.pidSeq++, region: R.id, isRaid: !!isRaid, treasure, defenders: garrison(), vids: [], done: false, spawnAt: S.time };
       members.forEach(([k, x], i) => {
-        const v = makeVisitor(k, x, isRaid, p.id, { treasure });
+        const v = makeVisitor(k, x, isRaid, p.id, { treasure }); ST("spawn"); ST("spawnhp", v.hpMax); ST("spawnsp", v.spMax);
         v.progress = -i * 0.22;
         p.vids.push(v.id); S.visitors.push(v);
       });
@@ -316,11 +317,14 @@
       }
     }
     const resisted = (v, tr) => v.traits.includes(tr);
+    const powOf = ctx => (ctx.unit || pw()) * (ctx.pk ?? 1) * (ctx.src && ctx.src.kind === "item" ? B.item_dmg_k : 1);
+    const stackMax = id => (TAGS[id] && TAGS[id].max) || 10;
+    function addStack(v, id, n, p) { v.st[id] = Math.min(stackMax(id), (v.st[id] || 0) + n); v.dp ??= {}; v.dp[id] = Math.max(v.dp[id] || 0, p || pw()); }
     function harm(v, n, elem, ctx) {
       if (n <= 0 || v.done) return 0;
       let val = n;
       if (elem && resisted(v, "res_" + elem)) val *= 0.5;
-      if (ctx && ctx.armor) val -= v.armor;
+      if (elem === "blade" && v.armorPct) val *= 1 - v.armorPct;
       val = Math.max(1, Math.round(val));
       v.hp = Math.max(0, v.hp - val); v.st.hurt = true;
       return val;
@@ -334,13 +338,12 @@
     const POISON_CAP = 10;
     // 金、油按赏金换算（赏金已随地区涨），不再乘地区倍数
     const MONEY = { gold: 1, oil: 1 };
-    const addPoison = (v, n) => { v.st.poison = Math.min(POISON_CAP, v.st.poison + n); };
+    const addPoison = (v, n, p) => addStack(v, "poison", n, p);
     // 施加一种状态：层数的加层（毒封顶），有无的置上。施加也是一件事
     function addTag(ctx, id, n) {
       const v = ctx.v, T = TAGS[id] || {}, key = T.key || id;
       if (!v || v.done || n <= 0) return;
-      if (id === "poison") addPoison(v, n);
-      else if (T.hold === "stack") v.st[key] = Math.min(T.max || Infinity, (v.st[key] || 0) + n);
+      if (T.hold === "stack") addStack(v, key, n, powOf(ctx));
       else v.st[key] = true;
       creditTo(v, ctx.src);
       emit("apply", { fi: ctx.fi, v, tag: id });
@@ -356,35 +359,36 @@
         pushFx({ type: "revive", fi, uid: m.uid });
         emit("rise", { fi, mob: m });
       }
-      return k;
+      ST("raiseCall"); ST("raised", k); return k;
     }
     // 金、油、底数跟着悬赏涨：悬赏就是收入档位
     const gold = n => Math.round(n * region().bounty / 5 * Math.pow(B.heat_gold, heatOf(S.region)));
     function creditTo(v, src) { if (src && src.uid) { const tag = src.kind + ":" + src.uid; if (!v.credit.includes(tag)) v.credit.push(tag); } }
     // ctx: { v, fi, sc, src:{kind, uid, si}, gilded, armor }
-    const once = (v, ctx, k) => { if (ctx.src.kind === "skill") return true; const key = ctx.src.kind + ":" + ctx.src.uid + ":" + k; if (v.multGot[key]) return false; v.multGot[key] = 1; return true; };
+    const once = (v, ctx, k) => { const key = ctx.src.kind + ":" + ctx.src.uid + ":" + k + (ctx.rep || ""); if (v.multGot[key]) return false; v.multGot[key] = 1; return true; };
     function hit(ctx, elem, n) {
       const v = ctx.v;
       if (v.done) return;
-      n = n * ctx.sc;
+      const raw = n; n = n * ctx.sc;
       // 道具管“每人值多少”，小怪和首领管“拦不拦得住”：道具的直接伤害打折
       // 而且不跟地区涨（换区后靠小怪），金、油、毒层照旧
       if (ctx.src.kind === "item" && (elem === "blade" || elem === "fire" || elem === "dark")) n *= B.item_dmg_k;
       let dealt = 0;
       if (elem === "blade") dealt = harm(v, n, "blade", ctx);
       else if (elem === "dark") { dealt = scare(v, n); v.st.dark = true; }
-      else if (elem === "fire") { dealt = harm(v, n, "fire", ctx); v.st.burn += 1; }
+      else if (elem === "fire") { dealt = harm(v, n, "fire", ctx); addStack(v, "burn", 1, powOf(ctx)); }
       else if (elem === "poison") {
         // 毒是层数（最多 10 层）：小怪、首领的毒先按伤害打一下再挂一层，道具和技能按数挂层
-        if (ctx.src.kind === "mob" || ctx.src.kind === "boss") { dealt = harm(v, n, "poison", ctx); addPoison(v, 1); }
-        else { dealt = Math.max(1, Math.round(n / pw())); addPoison(v, dealt); }
+        if (ctx.src.kind === "mob" || ctx.src.kind === "boss") { dealt = harm(v, n, "poison", ctx); addPoison(v, 1, powOf(ctx)); }
+        else { dealt = Math.max(1, Math.round(raw / (ctx.unit || pw()) * (ctx.wt ?? 1))); addPoison(v, dealt, powOf(ctx)); }
       }
       else if (elem === "gold") {
         // 财、油照倍率的办法：每件东西对每人每层只加一次底数，重复出手只挂状态（收入跟强度走，不跟“活多久”走）
-        dealt = once(v, ctx, "gold") ? gold(n) : 0; v.base += dealt; v.st.laden = true;
+        dealt = once(v, ctx, "gold") ? Math.round(v.bounty * raw * (ctx.gsc ?? 1) * B.gold_k) : 0; v.base += dealt; v.st.laden = true;
         if (ctx.item) v.purse = { uid: ctx.item.uid, fi: ctx.fi, si: ctx.src.si, value: dealt };
       }
-      else if (elem === "oil") { dealt = once(v, ctx, "oil") ? gold(n) : 0; v.base += dealt; v.st.oil = true; }
+      else if (elem === "oil") { dealt = 0; v.st.oil = true; }
+      ST("dmg:" + ctx.src.kind + ":" + elem, dealt); ST("n:" + ctx.src.kind + ":" + elem);
       creditTo(v, ctx.src);
       pushFx({ type: "hit", fi: ctx.fi, vid: v.id, elem, n: dealt, src: ctx.src.kind, uid: ctx.src.uid, si: ctx.src.si });
       react(ctx, elem);
@@ -420,7 +424,7 @@
       if (!fl) return;
       record(e, fl);
       for (const uid of fl.mobs) {
-        const m = uid && findMob(uid); if (!m) continue;
+        const m = uid && findMob(uid); if (!m || (m.revive > 0 && e.mob !== m)) continue;
         for (const sy of mobSays(m)) if (sayFits(sy, e, m)) runSay(sy, e, { kind: "mob", o: m });
       }
       fl.items.forEach((uid, si) => {
@@ -429,8 +433,8 @@
         // 时机符文：道具本来定时出手的那句，改成这件事发生时对本层所有人出手
         const w = whenOf(it);
         if (w && w.at === e.ev && ITEMS[it.id].fx) {
-          for (const v of S.visitors.filter(x => !x.done && x.fi === e.fi && x.entered)) runItem(v, e.fi, it, si, true);
-          pushFx({ type: "item_when", fi: e.fi, si, uid: it.uid, at: e.ev });
+          for (const v of S.visitors.filter(x => !x.done && x.fi === e.fi && x.entered)) runItem(v, e.fi, it, si, true, sayW({ at: e.ev }) / (B.say_w.pulse || 1));
+          ST("when:" + e.ev); pushFx({ type: "item_when", fi: e.fi, si, uid: it.uid, at: e.ev });
         }
       });
       const b = fl.boss && findBoss(fl.boss);
@@ -440,7 +444,7 @@
     function sayFits(sy, e, o) {
       if (sy.at !== e.ev) return false;
       if (sy.elem && sy.elem !== e.elem) return false;
-      const me = e.mob === o || e.v === o || e.boss === o;
+      const me = e.mob === o || e.v === o || e.boss === o || e.item === o;
       if (sy.self && !me) return false;
       if (sy.other && me) return false;
       if (sy.nth && (!o.hits || o.hits % sy.nth)) return false;
@@ -486,10 +490,13 @@
     // 小怪说哪几句：当前形态的句子（形态没写 say 就用本来的）
     const formOf = m => m && m.form && (MOBS[m.id].forms || []).find(f => f.id === m.form) || null;
     // 小怪说哪几句：本相或形态那一句 + 稀有度对应的固有词条（精良、稀有、传说各不一样）
-    const mobInnate = m => { m = ownMob(m); const r = mobRar(m); return (r > 0 && (MOBS[m.id].innate || [])[r - 1]) || []; };
+    const mobInnate = m => { m = ownMob(m); const r = mobRar(m); return B.innate_stack ? (MOBS[m.id].innate || []).slice(0, r).flat() : (r > 0 && (MOBS[m.id].innate || [])[r - 1]) || []; };
     const mobSays = m => { m = ownMob(m); return ((formOf(m) && formOf(m).say) || MOBS[m.id].say || []).concat(mobInnate(m)); };
     // 首领说哪几句：技能（觉醒到哪一档就用那一档的）+ 天赋解锁的第二技能
-    const awOf = b => (BOSSES[b.id].aw || []).filter(a => b.lv >= a.lv).pop() || null;
+    const awTier = b => B.aw_souls ? Math.min(b.aw || 0, (BOSSES[b.id].aw || []).filter(a => b.lv >= a.lv).length) : (BOSSES[b.id].aw || []).filter(a => b.lv >= a.lv).length;
+    const awOf = b => (BOSSES[b.id].aw || [])[awTier(b) - 1] || null;
+    const awCost = b => { const i = b.aw || 0, a = (BOSSES[b.id].aw || [])[i]; return a && b.lv >= a.lv ? B.aw_souls[i] : null; };
+    function awaken(uid) { const b = findBoss(uid), c = b && awCost(b); if (c == null || (S.souls || 0) < c) return { ok: false }; S.souls -= c; b.aw = (b.aw || 0) + 1; if (b.revive <= 0) b.hp = bossMax(b).hp; pushFx({ type: "awaken", uid, n: b.aw }); return { ok: true }; }
     function bossSays(b) {
       const d = BOSSES[b.id], a = awOf(b);
       const sk = (a && a.say) || d.say || [];
@@ -505,21 +512,23 @@
       let tg = sy.who === "all" ? here : sy.who === "fight" ? fighters(fi) : sy.who === "by" ? (e.by && !e.by.done ? [e.by] : [])
         : sy.who === "party" ? here.filter(v => who.o && v.party === who.o.party) : sy.who === "self" ? [who.o] : (e.v && !e.v.done ? [e.v] : []);
       if (sy.if) tg = tg.filter(v => has(v, sy.if));
-      if (!tg.length) return;
-      let sc = 1, unit = pw();
+      if (!tg.length) { ST('say0:' + who.kind + ':' + sy.at); return; }
+      ST('say:' + who.kind + ':' + sy.at); ST('sayT:' + who.kind + ':' + sy.at, tg.length);
+      let sc = 1, unit = pw(), pk = 1, w = sayW(sy);
       if (who.kind === "mob") {
         const lord = S.floors[fi].boss && findBoss(S.floors[fi].boss);
-        unit = mobMax(who.o).atk;
-        if (sy.at === "rise") sc = 1 + btK(lord, "rise_x");
-      } else if (who.kind === "item") sc = itemSc(who.o);
-      else if (who.kind === "boss") { unit = pw(); sc = bossMax(who.o).pow; }
-      sc *= sayW(sy);
-      // 形态越往后越强：第 k 个形态的句子 ×(1+form_step×k)
-      if (who.kind === "mob") { const o = ownMob(who.o), fs = MOBS[o.id].forms || [], k = o.form ? fs.findIndex(f => f.id === o.form) + 1 : 0; sc *= 1 + (B.form_step || 0) * k; }
+        unit = mobMax(who.o).atk * (1 + btK(lord, "mob_atk"));
+        if (sy.at === "rise") w *= 1 + btK(lord, "rise_x");
+        const o = ownMob(who.o), fs = MOBS[o.id].forms || [], k = o.form ? fs.findIndex(f => f.id === o.form) + 1 : 0; w *= 1 + (B.form_step || 0) * k;
+      } else if (who.kind === "item") { pk = itemSc(who.o); }
+      else if (who.kind === "boss") { const bm = bossMax(who.o); unit = bm.atk * B.boss_skill_k; pk = bm.pow; }
+      else if (who.kind === "visitor") w = 1;
+      sc = pk * w;
+      const gsc = w * (who.kind === "item" ? Math.sqrt(pk / ilvlMul(who.o)) : 1);
       const src = { kind: who.kind, uid: who.o && who.o.uid, si: who.si };
       for (const v of tg) {
         if (v.done) continue;
-        runFx({ v, fi, sc, unit, src, item: who.kind === "item" ? who.o : null, say: true }, sy.do);
+        runFx({ v, fi, sc, unit, pk, gsc, wt: w, e, src, item: who.kind === "item" ? who.o : null, say: true }, sy.do);
         if (v.traits) checkEnd(v, fi);  // “对自己”的句子目标是说话的首领或小怪，不按冒险者结算
       }
       if (sy.fx) pushFx(Object.assign({ fi, uid: src.uid }, sy.fx));
@@ -529,19 +538,22 @@
       emit(on === "enter" ? "enter" : "hit", { fi: ctx.fi, v: ctx.v, elem: on, ctx });
     }
     function fireRx(ctx, r) {
-      const v = ctx.v, s = pw();
+      const v = ctx.v, s0 = powOf(ctx), dp = v.dp || {};
+      const s = r.on === "enter" ? (dp.burn || s0) : s0;
       let mult = r.mult || 0;
       if (r.consume === "oil") v.st.oil = false;
-      if (r.harm_per) { const p = v.st.poison; v.st.poison = 0; harm(v, p * r.harm_per * s, "poison"); mult += p * (r.mult_per || 0); }
-      if (r.harm) harm(v, r.harm * s, null);
-      if (r.harm_burn) harm(v, (v.st.burn + (r.burn || 0)) * s, "fire");
-      if (r.burn) v.st.burn += r.burn;
-      if (r.fear) scare(v, r.fear * s);
+      if (r.harm_per) { const p = v.st.poison; v.st.poison = 0; ST("dmg:rx:hp", harm(v, p * r.harm_per * Math.max(s, dp.poison || 0), "poison")); mult += p * (r.mult_per || 0); }
+      if (r.harm) ST("dmg:rx:hp", harm(v, r.harm * s, null));
+      if (r.harm_burn) ST("dmg:rx:hp", harm(v, (v.st.burn + (r.burn || 0)) * s, "fire"));
+      if (r.burn) addStack(v, "burn", r.burn, s);
+      if (r.all) for (const o of S.visitors) if (o !== v && !o.done && o.fi === ctx.fi && o.entered) { addStack(o, "burn", r.all, s); ST("dmg:rx:hp", harm(o, r.harm * s * 0.5, "fire")); }
+      if (r.burn_all) for (const o of S.visitors) if (o !== v && !o.done && o.fi === ctx.fi && o.entered) addStack(o, "burn", r.burn_all, s);
+      if (r.fear) ST("dmg:rx:sp", scare(v, r.fear * s));
       const fl = S.floors[ctx.fi], boss = fl && liveBoss(fl);
       // 首领加成写在数据里（bosses[].rx_bonus）：on 某种伤害的反应，或 fear 带惊吓的反应
-      if (boss) for (const x of BOSSES[boss.id].rx_bonus || []) if ((x.on && x.on === r.on) || (x.fear && r.fear)) mult += x.mult * bossMax(boss).pow;
-      v.base += gold(r.base || 0); v.mult += mult; v.rxN++; v.rxTot = (v.rxTot || 0) + 1;
-      recordRx(fl, r.id);
+      if (boss) for (const x of BOSSES[boss.id].rx_bonus || []) if ((x.on && x.on === r.on) || (x.fear && r.fear)) mult += x.mult * (1 + (B.rx_bonus_aw || 0) * awTier(boss));
+      v.base += Math.round(v.bounty * (r.base || 0) * B.gold_k); v.mult += mult; v.rxN++; v.rxTot = (v.rxTot || 0) + 1;
+      recordRx(fl, r.id); ST("rx:" + r.id);
       if (fl) for (const uid of fl.items) { const it = uid && findItem(uid), d = it && ITEMS[it.id]; if (d && d.grow && d.grow.on === r.id) it.bonus = r2((it.bonus || 0) + d.grow.v); }
       creditTo(v, ctx.src);
       // 道具装进钱袋的魔力，可以由下一件刃机关当场打落，即使来客随后逃走。
@@ -582,12 +594,12 @@
           else hit(ctx, op.hit, op.n * (MONEY[op.hit] ? 1 : ctx.unit || 1));
           continue;
         }
-        if (op.base_x) { v.base = Math.round(v.base * op.base_x); creditTo(v, ctx.src); }
+        if (op.base_x && once(v, ctx, "bx")) { v.base = Math.round(v.base * op.base_x); creditTo(v, ctx.src); }
         if (op.base) v.base += gold(op.base * ctx.sc);
         // 倍率每件道具每层只给一次（重复出手只加伤害），品质按开方算
         if (op.mult) {
-          const key = ctx.src.kind + ":" + ctx.src.uid;
-          if (!v.multGot[key]) { v.multGot[key] = 1; v.mult += op.mult * Math.sqrt(ctx.sc); creditTo(v, ctx.src); }
+          const key = ctx.src.kind + ":" + ctx.src.uid + (ctx.rep || "");
+          if (!v.multGot[key]) { v.multGot[key] = 1; v.mult += op.mult * (ctx.gsc ?? 1); creditTo(v, ctx.src); }
         }
         if (op.bonus && ctx.item) {
           const b = ctx.item.bonus || 0;
@@ -596,21 +608,23 @@
           else if (op.bonus === "fear") scare(v, b * pw());
         }
         // 读标签不积分：目标身上每层燃烧给一点倍率，每件每人每层一次
-        if (op.mult_per_burn && v.st.burn && once(v, ctx, "mpb")) { v.mult += op.mult_per_burn * v.st.burn * Math.sqrt(ctx.sc); creditTo(v, ctx.src); }
+        if (op.mult_per_burn && v.st.burn && once(v, ctx, "mpb")) { v.mult += op.mult_per_burn * v.st.burn * (ctx.gsc ?? 1); creditTo(v, ctx.src); }
         if (op.fear_per_burn) { scare(v, v.st.burn * op.fear_per_burn * ctx.sc * pw()); react(ctx, "dark"); }
-        if (op.double_poison) addPoison(v, Math.min(Math.round(op.double_poison * ctx.sc), v.st.poison));
-        if (op.tag) addTag(ctx, op.tag, Math.max(1, Math.round((op.n || 1) * ctx.sc)));
+        if (op.double_poison) addPoison(v, Math.min(op.double_poison, v.st.poison), powOf(ctx));
+        if (op.tag) addTag(ctx, op.tag, Math.max(1, Math.round((op.n || 1) * (ctx.wt ?? 1))));
+        if (op.emit && ctx.e) emit(op.emit, Object.assign({}, ctx.e, { ev: undefined }));
         if (op.heal) { const k = op.heal === "sp" ? "sp" : "hp"; v[k] = Math.min(v[k + "Max"], v[k] + Math.round(v[k + "Max"] * (op.n || 0.1))); emit("heal", { fi: ctx.fi, v }); }
         if (op.raise) raiseMob(ctx.fi, op.raise);
-        if (op.items_again) itemsFx(v, ctx.fi, true);
+        if (op.items_again) itemsFx(v, ctx.fi, true, "+", op.items_again);
       }
     }
     // 道具出手：底版句 + 词缀句
-    function runItem(v, fi, it, si, again) {
+    function runItem(v, fi, it, si, again, wx, rep) {
       const d = ITEMS[it.id];
       let sc = itemSc(it);
       for (const a of it.affixes) { const A = AFFIX[a.id]; if ((A.slot === "if" && has(v, A.cond)) || (A.slot === "pair" && pairOn(fi, a))) sc *= a.v; }
-      const ctx = { v, fi, sc, unit: pw(), item: it, src: { kind: "item", uid: it.uid, si }, gilded: hasSp(it, "gilded") };
+      const base = itemSc(it), cond = sc / base; sc *= (wx || 1);
+      const ctx = { v, fi, sc, unit: pw(), pk: base, gsc: Math.sqrt(base / ilvlMul(it)) * cond * (wx || 1), wt: wx || 1, rep, item: it, src: { kind: "item", uid: it.uid, si }, gilded: hasSp(it, "gilded") };
       it.trig++;
       (v.seen = v.seen || []).push(it.uid);
       runFx(ctx, d.fx);
@@ -622,14 +636,14 @@
     // 道具触发冷却：出手一次后要等一会儿才能再打下一个人（局内秒）
     const itemCd = it => (ITEMS[it.id].cd ?? B.item_cd_s ?? 0);
     const itemReady = it => !(it.cdT > 0);
-    function itemsFx(v, fi, again) {
+    function itemsFx(v, fi, again, rep, wx) {
       const fl = S.floors[fi];
       let skipped = false;
       fl.items.forEach((uid, si) => {
         const it = uid && findItem(uid);
         if (!it || v.done) return;
         if (!again && !skipped && resisted(v, "wary") && !hasSp(it, "decoy")) { skipped = true; pushFx({ type: "skip", fi, si, vid: v.id }); return; }
-        runItem(v, fi, it, si, again);
+        runItem(v, fi, it, si, again, wx || 1, rep);
       });
     }
     // 道具是定时的群体效果：冷却好了、本层有人，就对本层所有人出手一次
@@ -641,6 +655,7 @@
         const it = uid && findItem(uid);
         if (!it) return;
         if (it.cdT > 0) it.cdT = Math.max(0, it.cdT - dt);
+        if (!ITEMS[it.id].fx && (ITEMS[it.id].say || []).some(x => x.at === "pulse") && !(it.cdT > 0) && here.length) { it.cdT = itemCd(it); emit("pulse", { fi, item: it }); return; }
         if (!ITEMS[it.id].fx || whenOf(it)) return;
         if (!(it.cdT > 0) && here.length) {
           it.cdT = itemCd(it);
@@ -660,7 +675,7 @@
 
     function enterFloor(v, fi) {
       const fl = S.floors[fi];
-      v.rx = {}; v.resN = 0; v.multGot = {}; v.entered = true;
+      v.rx = {}; v.resN = 0; v.multGot = {}; v.entered = true; v.t0 ??= S.time;
       emit("enter", { fi, v, ctx: { v, fi, sc: 1, src: { kind: "enter", uid: 0 } } });
       if (fl.remains > 0) { fl.remains--; harm(v, v.hpMax * 0.1, null); pushFx({ type: "remains", fi, vid: v.id }); }
       checkEnd(v, fi);
@@ -680,18 +695,20 @@
         S.floors[fi].items.forEach((uid, si) => { const it = uid && findItem(uid); if (it && !(v.seen || []).includes(uid)) runItem(v, fi, it, si, true); });
         v.settling = false;
       }
-      if (end === "dual") for (const r of RX_BY_ON.finish || []) { v.base += gold(r.base || 0); v.mult += r.mult || 0; pushFx({ type: "react", fi, vid: v.id, rid: r.id, mult: r.mult || 0 }); }
-      v.done = true; v.end = end;
+      if (end === "dual") for (const r of RX_BY_ON.finish || []) { v.base += Math.round(v.bounty * (r.base || 0) * B.gold_k); v.mult += r.mult || 0; pushFx({ type: "react", fi, vid: v.id, rid: r.id, mult: r.mult || 0 }); }
+      v.done = true; v.end = end; if (!v.traits) ST("BUG:settle_nonvisitor"); else { ST("end:" + end); ST("endfi:" + end + ":" + fi); ST("life", S.time - (v.t0 || S.time)); }
       let gained = 0;
       if (end !== "escaped") {
         // 跨层倍率：按这人一路起过几次反应算（封顶），不按活过几层，杀得快不吃亏
         const cross = 1 + B.cross_rx_step * Math.min(B.cross_rx_cap, v.rxTot || 0);
         const full = Math.max(1, Math.round((v.bounty + v.base) * (1 + v.mult) * cross * fin * (1 + goalBonus(v.region)) * magicMult()));
         // 先到手一部分，整队拦下再补齐（讨伐队直接全给）
+        ST("inc:bounty", v.bounty); ST("inc:base", v.base); ST("inc:multsum", v.mult); ST("inc:cross", cross); ST("inc:fin", fin); ST("inc:n"); ST("inc:full", full);
         gained = v.isRaid ? full : Math.max(1, Math.round(full * B.party_hold_k));
         v.held = full - gained;
         S.magic += gained; S.totalMagic += gained;
         S.recent.push({ t: S.time, m: gained });
+        for (const c of v.credit) { const [k, u] = c.split(":"); if (k === "mob") { const o = ownMob(findMob(+u)); if (o) { o.rec ??= {}; o.rec.part = (o.rec.part || 0) + 1; } } }
         const share = v.credit.length ? gained / v.credit.length : 0;
         for (const c of v.credit) {
           const [k, u] = c.split(":"), uid = +u;
@@ -749,12 +766,12 @@
       let sc = 1;
       const own = ownMob(m);
       for (const a of own.affixes || []) { const A = AFFIX[a.id]; if ((A.slot === "if" && has(v, A.cond)) || (A.slot === "pair" && pairOn(fi, a))) sc *= a.v; }
-      const ctx = { v, fi, sc, armor: true, src };
+      const ctx = { v, fi, sc, armor: true, src, unit: n };
       hit(ctx, d.elem, n);
       if (v.hp <= 0 && !v.killBy) { v.killBy = m.uid; own.rec ??= {}; own.rec.kill = (own.rec.kill || 0) + 1; }
-      for (const a of own.affixes || []) { const A = AFFIX[a.id]; if (A.slot === "do" && !v.done) hit({ v, fi, sc, src }, A.op.hit, a.v * (MONEY[A.op.hit] ? 1 : pw())); }
+      for (const a of own.affixes || []) { const A = AFFIX[a.id]; if (A.slot === "do" && !v.done) hit({ v, fi, sc, src, unit: n * B.mob_glyph_k, gsc: sc }, A.op.hit, a.v * (MONEY[A.op.hit] ? 1 : n * B.mob_glyph_k)); }
       const sp = (own.affixes || []).find(a => a.id === "splash");
-      if (sp) for (const o of fighters(fi)) if (o !== v && !o.done) hit({ v: o, fi, sc: sc * sp.v, armor: true, src }, d.elem, n);
+      if (sp) for (const o of fighters(fi)) if (o !== v && !o.done) hit({ v: o, fi, sc: sc * sp.v, armor: true, src, unit: n }, d.elem, n);
       const nth = (mobSays(m).find(x => x.at === "strike" && x.nth && m.hits % x.nth === 0));
       pushFx({ type: "mob_atk", fi, uid: m.uid, vid: v.id, skill: nth ? d.skill.id : null });
       emit("strike", { fi, v, mob: m });
@@ -763,7 +780,7 @@
     function bossAttack(b, fi) {
       const d = BOSSES[b.id], v = frontVisitor(fi);
       if (!v) return;
-      hit({ v, fi, sc: 1, armor: true, src: { kind: "boss", uid: b.uid } }, d.elem, bossMax(b).atk);
+      hit({ v, fi, sc: 1, armor: true, unit: bossMax(b).atk, src: { kind: "boss", uid: b.uid } }, d.elem, bossMax(b).atk);
       pushFx({ type: "boss_atk", fi, uid: b.uid, vid: v.id });
       emit("strike", { fi, v, boss: b });
       checkEnd(v, fi);
@@ -785,7 +802,7 @@
       if (!tgt) return;
       let n = v.atk;
       if (v.skills.includes("fireball") && (v.skillT.fireball ?? 0) <= 0) {
-        n *= B.fireball_x; v.skillT.fireball = DATA.vskills.fireball.cd; v.st.burn += 1;
+        n *= B.fireball_x; v.skillT.fireball = DATA.vskills.fireball.cd; addStack(v, "burn", 1, pw());
         pushFx({ type: "vskill", fi, vid: v.id, id: "fireball" });
       }
       tgt.hp -= n;
@@ -796,7 +813,7 @@
         tgt.revive = isBoss ? B.boss_revive_s * reviveMul() * Math.max(0.2, 1 - btK(tgt, "revive"))
           : B.mob_revive_s * reviveMul() * ((formOf(ownMob(tgt)) && formOf(ownMob(tgt)).revive) || MOBS[tgt.id].revive || 1) * Math.max(0.2, 1 - btK(lordK, "mob_revive"));
         tgt.reviveMax = tgt.revive;
-        pushFx({ type: isBoss ? "boss_down" : "mob_down", fi, uid: tgt.uid });
+        ST(isBoss ? "bossdown" : "mobdown"); pushFx({ type: isBoss ? "boss_down" : "mob_down", fi, uid: tgt.uid });
         if (!isBoss) emit("mdown", { fi, mob: tgt, by: v });
       }
     }
@@ -804,7 +821,7 @@
       emit("leave", { fi: v.fi, v });
       if (v.st.poison > 0) v.st.poison = Math.floor(v.st.poison / 2);
       if (v.st.burn > 0 && S.floors[v.fi] && floorHas(S.floors[v.fi], "selfburn")) v.st.burn = Math.min(8, v.st.burn * 2);
-      if (resisted(v, "purify")) { if (v.st.burn > 0) v.st.burn--; else v.st.laden = false; }
+      if (resisted(v, "purify")) { v.st.burn = Math.floor(v.st.burn / 2); v.st.poison = Math.floor(v.st.poison / 2); }
       if (v.rxN > 0) v.trig++;
       v.st.hurtPrev = v.st.hurt;
       v.rxN = 0;
@@ -862,8 +879,9 @@
         v.tickT -= dt;
         if (v.tickT <= 0) {
           v.tickT += B.tick_s;
+          const dp = v.dp || {};
           const dot = v.st.poison + v.st.burn;
-          if (dot > 0) { v.hp = Math.max(0, v.hp - Math.max(1, Math.round(dot * pw() * 0.5))); v.st.hurt = true; }
+          if (dot > 0) { const dd = Math.max(1, Math.round((v.st.poison * (dp.poison || pw()) * (resisted(v, "res_poison") ? 0.5 : 1) + v.st.burn * (dp.burn || pw()) * (resisted(v, "res_fire") ? 0.5 : 1)) * B.dot_k)); ST("dmg:dot:" + (v.st.poison ? "poison" : "burn"), Math.min(v.hp, dd)); v.hp = Math.max(0, v.hp - dd); v.st.hurt = true; }
           if (v.skills.includes("heal") && (v.skillT.heal ?? 0) <= 0) {
             v.skillT.heal = DATA.vskills.heal.cd;
             for (const o of fighters(fi)) { o.hp = Math.min(o.hpMax, o.hp + Math.round(B.heal_n * region().scale)); emit("heal", { fi, v: o }); }
@@ -1002,7 +1020,7 @@
     }
     function raidWon(rid) {
       if (!S.cleared.includes(rid)) {
-        S.cleared.push(rid);
+        S.cleared.push(rid); S.souls = (S.souls || 0) + (B.raid_souls || 0);
         const next = DATA.regions.find(r => r.unlock === rid);
         if (next && !S.open.includes(next.id)) { S.open.push(next.id); pushFx({ type: "region_open", id: next.id }); }
       }
@@ -1104,7 +1122,7 @@
     // 孔数看稀有度；一件道具上的符文凑齐某个组合就成为符文之语（原来的特殊词缀）。
     const isSocket = a => !a.innate && AFFIX[a.id].slot !== "special";
     const socketTable = g => gearKind(g) === "mob" ? (B.mob_sockets || [0, 1, 1, 2]) : (B.item_sockets || [0, 1, 2, 3]);
-    const socketsOf = it => it.sockets ?? (uniq(it) ? 1 : socketTable(it)[gearKind(it) === "mob" ? mobRar(it) : it.rar]);
+    const socketsOf = it => (it.sockets ?? (uniq(it) ? 1 : socketTable(it)[gearKind(it) === "mob" ? mobRar(it) : it.rar])) + runeLv(gearKind(it) === "mob" ? "sock_mob" : "sock_item");
     const usedSockets = it => it.affixes.filter(isSocket).length;
     const glyphAllowed = (g, A) => !A.only || A.only === gearKind(g);
     const findGlyph = uid => (S.glyphs || []).find(x => x.uid === uid) || null;
@@ -1150,6 +1168,7 @@
       pushFx({ type: "levelup", kind: "glyph", uid });
       return { ok: true };
     }
+    function scrapGlyph(uid) { const gl = findGlyph(uid); if (!gl || gl.lock) return { ok: false }; S.glyphs = S.glyphs.filter(x => x !== gl); const d = Math.round((B.glyph_dust || 5) * gl.t * (1 + regionIdx(S.region))); S.dust += d; return { ok: true, dust: d }; }
     // 符文按装备等级解锁种类：等级越高能出的种类越多
     const glyphLv = A => A.lv || 1;
     function rollGlyph(rid, raid) {
@@ -1224,7 +1243,7 @@
       if (S.autoFeed.length > 10) S.autoFeed.length = 10;
     }
     function openSinglePack(pk, isAuto) {
-      const R = REGIONS[pk.region], got = [], tier = pk.tier || 0;
+      const R = REGIONS[pk.region], got = [], tier = pk.tier || 0; ST("pack:tier" + tier); if (isAuto) ST("pack:auto");
       const picks = B.pack_tier_picks[tier];
       const target = !pk.raid && pk.hunt && R.pool.find(([kind, id]) => kind + ":" + id === pk.hunt);
       S.finds ??= {};
@@ -1242,14 +1261,14 @@
         if (target && !found && i === picks - 1 && (misses >= 2 || rng() < 0.35)) e = target;
         if (pk.raid && i === 0) e = ["boss", pick(R.raid_boss), 1];
         if (pk.raid && i === 1 && R.unique && rng() < B.unique_chance) e = ["item", R.unique, 1];
-        const [kind, id] = e;
+        const [kind, id] = e; ST("pick:" + kind);
         if (kind === "item") {
-          const it = rollItem(id, pk.raid || tier >= 2, pk.region);
+          const it = rollItem(id, pk.raid || tier >= 2, pk.region); ST("drop:item:" + it.rar);
           const isHuntHit = !!(target && "item:" + id === pk.hunt);
           if (scrapMax >= 0 && it.rar <= scrapMax && !ITEMS[id].unique && !isHuntHit) {
             const d = scrapValue(it), mg = scrapMagic(it);
             S.dust += d; S.magic += mg; S.totalMagic += mg;
-            scrapped.n++; scrapped.dust += d; scrapped.magic += mg;
+            scrapped.n++; scrapped.dust += d; scrapped.magic += mg; ST("autoscrap");
             got.push({ kind: "scrapped", id, rar: it.rar, dust: d, magic: mg });
           } else {
             it.isNew = true;
@@ -1262,7 +1281,7 @@
           absorbMob(own, m);
           got.push({ kind, uid: own.uid, id, rar: own.rar, absorbed: true, copies: own.copies });
         } else if (kind === "mob") {
-          const m = rollMob(id, pk.raid || tier >= 2, pk.region);
+          const m = rollMob(id, pk.raid || tier >= 2, pk.region); ST("drop:mob:" + m.rar);
           const isHuntHit = !!(target && "mob:" + id === pk.hunt);
           if (scrapMax >= 0 && m.rar <= scrapMax && !isHuntHit) {
             const r = scrapMob(m.uid);
@@ -1274,12 +1293,12 @@
           }
         } else if (kind === "boss" && B.boss_roster && S.bosses.some(b => b.id === id)) {
           // 名册：首领每种一个，再来的同名变成魂
-          const b = S.bosses.find(x => x.id === id); b.souls += B.boss_feed_souls; got.push({ kind: "soul", uid: b.uid, id, n: B.boss_feed_souls });
+          const b = S.bosses.find(x => x.id === id); S.souls = (S.souls || 0) + B.boss_feed_souls; got.push({ kind: "soul", uid: b.uid, id, n: B.boss_feed_souls });
         } else if (kind === "boss") {
           const dup = S.bosses.some(b => b.id === id);
           const b = newBoss(id); b.hp = bossMax(b).hp; b.isNew = true; S.bosses.push(b); got.push({ kind, uid: b.uid, id, dup });
         } else if (kind === "soul") {
-          if (S.bosses.length) { const b = pick(S.bosses); b.souls++; got.push({ kind, uid: b.uid, id: b.id, n: 1 }); }
+          if (S.bosses.length) { const b = pick(S.bosses); S.souls = (S.souls || 0) + 1; got.push({ kind, uid: b.uid, id: b.id, n: 1 }); }
           else { S.dust += 5; got.push({ kind: "dust", n: 5 }); }
         } else if (kind === "skill") {
           if (!S.skills.includes(id)) { S.skills.push(id); got.push({ kind, id }); }
@@ -1378,7 +1397,7 @@
       return { ok: true };
     }
     const regionIdx = rid => Math.max(0, DATA.regions.findIndex(r => r.id === rid));
-    function levelBoss(uid) { const b = findBoss(uid); if (!b || b.souls < bossSoulsNeed(b)) return { ok: false }; b.souls -= bossSoulsNeed(b); b.lv++; if (b.revive <= 0) b.hp = bossMax(b).hp; pushFx({ type: "levelup", kind: "boss", uid }); return { ok: true }; }
+    function levelBoss(uid) { const b = findBoss(uid); if (B.aw_souls || !b || b.souls < bossSoulsNeed(b)) return { ok: false }; b.souls -= bossSoulsNeed(b); b.lv++; if (b.revive <= 0) b.hp = bossMax(b).hp; pushFx({ type: "levelup", kind: "boss", uid }); return { ok: true }; }
     const scrapValue = it => Math.round(B.dust_rarity[it.rar] * (1 + Math.min(it.enh, B.item_enh_magic_max)) * (1 + regionIdx(S.region)) * alchMult());
     const scrapMagic = it => Math.round(((B.alch_magic_base && B.alch_magic_base[it.rar]) || 10) * (1 + regionIdx(S.region) * 0.6) * alchMult());
     function scrap(uid) {
@@ -1407,7 +1426,7 @@
       takeSlot("item", it, others);
       for (const o of others) freeGlyphs(o);
       S.items = S.items.filter(x => !others.includes(x));
-      it.rar++; delete it.sockets;
+      it.rar++; delete it.sockets; ST("merge:item:" + it.rar);
       it.enh = Math.max(it.enh, ...others.map(o => o.enh));
       it.ilvl = Math.max(it.ilvl || 1, ...others.map(o => o.ilvl || 1));
       pushFx({ type: "levelup", kind: "item", uid });
@@ -1427,7 +1446,7 @@
       const baseId = pick(eat).id;
       for (const o of eat) freeGlyphs(o);
       S.items = S.items.filter(x => !eat.includes(x));
-      const it = newItem(baseId, rar + 1, []);
+      ST("cube:item:" + (rar + 1)); const it = newItem(baseId, rar + 1, []);
       it.ilvl = Math.max(...eat.map(o => o.ilvl || 1));
       S.items.push(it);
       pushFx({ type: "levelup", kind: "item", uid: it.uid });
@@ -1450,7 +1469,7 @@
       for (const o of others) freeGlyphs(o);
       S.mobs = S.mobs.filter(x => !others.includes(x));
       const veteran = [m, ...others].sort((a, b) => b.lv - a.lv || b.xp - a.xp)[0];
-      m.rar = mobRar(m) + 1; m.star = m.rar + 1; m.lv = veteran.lv; m.xp = veteran.xp;
+      m.rar = mobRar(m) + 1; ST("merge:mob:" + m.rar); m.star = m.rar + 1; m.lv = veteran.lv; m.xp = veteran.xp;
       m.ilvl = Math.max(m.ilvl || 1, ...others.map(o => o.ilvl || 1));
       // 养成：三只的战绩加在一起，已解锁的形态不丢
       for (const o of others) for (const [k, n] of Object.entries(o.rec || {})) { m.rec ??= {}; m.rec[k] = (m.rec[k] || 0) + n; }
@@ -1527,11 +1546,11 @@
     }
     // 魔尘把老兵、旧道具的装备等级提到本区当前水平（战绩、形态不丢）
     const ilvlTarget = () => ilvlAt(S.region);
-    const ilvlUpCost = o => { const d = ilvlTarget() - (o.ilvl || 1); return d > 0 ? Math.ceil(d * B.ilvl_dust * (1 + (gearKind(o) === "mob" ? mobRar(o) : o.rar))) : 0; };
+    const ilvlUpCost = o => { const d = ilvlTarget() - (o.ilvl || 1), k = B.ilvl_dust * (1 + (gearKind(o) === "mob" ? mobRar(o) : o.rar)); return d > 0 ? Math.ceil(d * k) : B.ilvl_over ? Math.ceil(k * Math.pow(B.ilvl_over, 1 - d)) : 0; };
     function raiseIlvl(uid) {
       const o = findItem(uid) || findMob(uid); if (!o) return { ok: false };
       const c = ilvlUpCost(o); if (!c || S.dust < c) return { ok: false, need: c };
-      S.dust -= c; const was = gearKind(o) === "mob" ? mobMax(o).hp : 0; o.ilvl = ilvlTarget();
+      S.dust -= c; const was = gearKind(o) === "mob" ? mobMax(o).hp : 0; o.ilvl = Math.max(ilvlTarget(), (o.ilvl || 1) + 1);
       if (gearKind(o) === "mob" && o.revive <= 0) o.hp = Math.min(mobMax(o).hp, o.hp + mobMax(o).hp - was);
       pushFx({ type: "levelup", kind: gearKind(o), uid });
       return { ok: true };
@@ -1668,7 +1687,7 @@
       rerollCost, socketGlyph, unsocketGlyph, mergeGlyph, glyphMergeable, findGlyph, wordOf, scrapMobValue, scrapMobMagic, power, markSeen, markAllSeen, autoScrapMax, autoScrapCap, socketsOf, sockKind, SOCK, usedSockets, pairOn, tierMax, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveMul,
       step, drainFx, magicPerSec, setRegion, startRaid, raidReady, openPack, install, uninstall,
       raidNeed, stopsIn, deployAll, deployCount, pw, setHeat, setAutoHeat, heatOf, heatMaxOf, heatCapOf, autoFill, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill,
-      exportSave, loadSave, startNew, has, TAGS, chainCap, setForm, formOpen, formOf, recOf, awOf, mobSays, bossSays, whenOf, rosterNeed, ownMob, troopSize, bossXpNeed, mobInnate, sayW, raiseIlvl, ilvlUpCost, ilvlTarget, nextLadder
+      exportSave, loadSave, startNew, has, TAGS, chainCap, setForm, formOpen, formOf, recOf, awOf, mobSays, bossSays, whenOf, rosterNeed, ownMob, troopSize, bossXpNeed, mobInnate, sayW, raiseIlvl, ilvlUpCost, ilvlTarget, nextLadder, awaken, awCost, awTier, scrapGlyph
     };
   }
   return { createGame };
