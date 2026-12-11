@@ -1417,19 +1417,12 @@ __ENGINE__
     const rk = e => wkRank.get(e.o.uid) ?? 1e9;
     return out.map((e, i) => [e, i]).sort((a, b) => rk(a[0]) - rk(b[0]) || a[1] - b[1]).map(x => x[0]);
   }
-  // 小怪分解得尘：引擎同式（2×等级×星×炼金加成）；炼金加成从道具的分解价反推
-  function alchK() {
-    const it = S().items[0]; if (!it) return 1;
-    const ri = Math.max(0, DATA.regions.findIndex(r => r.id === S().region));
-    return G.scrapValue(it) / (B.dust_rarity[it.rar] * (1 + Math.min(it.enh, B.item_enh_magic_max)) * (1 + ri));
-  }
-  const mobScrapDust = (m, k) => Math.round(2 * (m.lv || 1) * (m.star || 1) * (k ?? alchK()));
+  const mobScrapDust = m => G.scrapMobValue(m);
   function scrapPreview(r) {
     const st = S(), k = bagKind === "item" || bagKind === "mob" ? bagKind : null;
     let n = 0, d = 0;
     if (k !== "mob") for (const it of st.items) if (!it.lock && it.rar <= r && !G.ITEMS[it.id].unique && !G.placeOf("item", it.uid)) { n++; d += G.scrapValue(it); }
-    const ak = alchK();
-    if (k !== "item") for (const m of st.mobs) if (!m.lock && rarOf("mob", m) <= r && !G.placeOf("mob", m.uid)) { n++; d += mobScrapDust(m, ak); }
+    if (k !== "item") for (const m of st.mobs) if (!m.lock && rarOf("mob", m) <= r && !G.placeOf("mob", m.uid)) { n++; d += mobScrapDust(m); }
     return { n, d };
   }
   function pageBag() {
