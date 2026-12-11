@@ -389,6 +389,8 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 .word-pop small { display:block; margin-top:4px; font-size:12.5px; font-weight:600; color:#e0d4c0; }
 .cell.locked { border:2px dashed #3a3140; background:#0e0c11; }
 .cell.locked .c-ph { color:#b09a78; }
+.bar-tip.goal { color:#d8c49a; }
+.cell.locked.off { opacity:.6; } .cell.locked.off small { font-size:10px; color:#8a7a68; }
 .cell.void { border:0; background:transparent; pointer-events:none; }
 .cell.fillk { border:2px solid var(--gold); background:#3a2a12; color:#ffe9b0; font-size:12px; font-weight:800; line-height:1.3; padding:2px; }
 .cell.fillk:disabled { opacity:.35; }
@@ -1415,6 +1417,7 @@ __ENGINE__
     if (lh !== ltabsHtml) { $("ltabs").innerHTML = lh; ltabsHtml = lh; }
     if (performance.now() - deployT > 800) { deployT = performance.now(); deployN = G.deployCount(); }
   }
+  $("dust-pill").addEventListener("click", () => toast(t("dust_tip")));
   $("ltabs").addEventListener("click", e => {
     const b = e.target.closest(".lt"); if (!b) return;
     if (b.dataset.dig) {
@@ -1456,6 +1459,19 @@ __ENGINE__
     if (b.dataset.sk) { G.setSkill(sheetCtx.skill, b.dataset.sk); save(); dirty = true; closeSheet(); }
   });
 
+  // 本层接下来：首领下一次觉醒、部下下一个形态、开新层（中段干等时有个盼头）
+  function goals(fl) {
+    const out = [], b = fl.boss && G.findBoss(fl.boss);
+    if (b) { const a = (G.BOSSES[b.id].aw || []).find(x => b.lv < x.lv); if (a) out.push(t("goal_aw", { name: nameOf("boss", b), n: a.lv, lv: b.lv, x: b.xp || 0, need: G.bossXpNeed(b) })); }
+    const seen = new Set();
+    for (const u of fl.mobs) {
+      const m = u && G.findMob(u), o = m && G.ownMob(m); if (!o || seen.has(o)) continue; seen.add(o);
+      const f = (G.MOBS[o.id].forms || []).find(x => !G.formOpen(o, x)); if (!f) continue;
+      out.push(t("goal_form", { name: nameOf("mob", o), form: t("form." + o.id + "_" + f.id), what: t("rec." + f.need.key.replace(":", "_")), n: Math.min(G.recOf(o, f.need), f.need.n), need: f.need.n }));
+    }
+    const dc = G.digCost(); if (dc != null) out.push(dc <= S().magic ? t("goal_dig_ok", { n: S().floors.length + 1 }) : t("goal_dig", { n: S().floors.length + 1, c: nf(dc - S().magic) }));
+    return out;
+  }
   // ---------- 顶栏：魔力、地区悬赏、卡包、下个目标 ----------
   function milestone() {
     const st = S(), rid = st.region;
@@ -1664,9 +1680,16 @@ __ENGINE__
       if (!o) return `<button class="cell empty${isSel(k, si) ? " sel" : ""}" data-slot="${key}"><span class="c-ph">${t("tab_" + k)}</span></button>`;
       return cellHtml(k, o, { slot: key, sel: isSel(k, si), tag: o.revive > 0 ? secs(o.revive) : "" });
     };
+    // 本层有部队人数没站满（升星后多出来的人等空位）
+    const troopShort = fl => fl.mobs.some(u => { const m = u && G.findMob(u); return m && !m.body && fl.mobs.filter(x => { const b = x && G.findMob(x); return b && G.ownMob(b) === m; }).length < G.troopSize(m); });
     const lockCell = k => {
       const c = k === "item" ? G.itemSlotCost(fl) : G.mobSlotCost(fl);
-      return c == null ? `<span class="cell void"></span>` : `<button class="cell locked" data-buy="${k}:${fi}"><span class="c-ph">${t("slot_buy")}<br>${nf(c)}</span></button>`;
+      if (c == null) return `<span class="cell void"></span>`;
+      // 有空格、或者仓库里没有闲着的，就先不让开格（试玩里有人开了格没东西放）
+      const arr = k === "item" ? fl.items : fl.mobs, spare = S()[kindOf[k]].some(o => !G.placeOf(k, o.uid)) || (k === "mob" && troopShort(fl));
+      const why = arr.some(u => !u) ? "slot_fill_first" : !spare ? "slot_no_spare" : null;
+      if (why) return `<span class="cell locked off"><span class="c-ph">${t("slot_buy")} ${nf(c)}<br><small>${t(why)}</small></span></span>`;
+      return `<button class="cell locked" data-buy="${k}:${fi}"><span class="c-ph">${t("slot_buy")}<br>${nf(c)}</span></button>`;
     };
     const row = (k, arr) => Array.from({ length: 4 }, (_, si) => si < arr.length ? slotCell(k, si, arr[si]) : si === arr.length ? lockCell(k) : `<span class="cell void"></span>`).join("");
     // 仓库：跟着选中的槽过滤，按强度排；比槽里强的标 ↑，弱的压暗
@@ -1735,8 +1758,9 @@ __ENGINE__
       const fl = S().floors[fi], pw = (k, u) => { const o = u && findAny(k, u); return o ? power(k, o) : 0; };
       const tot = fl.items.reduce((a, u) => a + pw("item", u), 0) + fl.mobs.reduce((a, u) => a + pw("mob", u), 0) + pw("boss", fl.boss);
       const b = fl.boss && G.findBoss(fl.boss);
-      if (PHONE()) return { main: `<div class="bar-sum ph"><div class="bar-l">${t("dk_sum_pw", { n: nf(tot) })}${b && b.revive > 0 ? " · " + t("dk_sum_boss_dead", { s: secs(b.revive) }) : ""}</div><div class="bar-tip">${t("dk_sum_none")}</div></div>` };
-      return { main: `<div class="bar-sum"><b>${t("dk_sum_t")}</b><div class="bar-l">${t("dk_sum_pw", { n: nf(tot) })}</div><div class="bar-l">${t("dk_sum_slots", { i: fl.items.filter(Boolean).length, mi: fl.items.length, m: fl.mobs.filter(Boolean).length, mm: fl.mobs.length })}</div>${b ? `<div class="bar-l">${b.revive > 0 ? t("dk_sum_boss_dead", { s: secs(b.revive) }) : t("dk_sum_boss_ok")}</div>` : ""}<div class="bar-tip">${t("dk_sum_none")}</div></div>` };
+      const gl = goals(fl).slice(0, PHONE() ? 2 : 4), gh = gl.length ? gl.map(g => `<div class="bar-tip goal">▸ ${g}</div>`).join("") : `<div class="bar-tip">${t("dk_sum_none")}</div>`;
+      if (PHONE()) return { main: `<div class="bar-sum ph"><div class="bar-l">${t("dk_sum_pw", { n: nf(tot) })}${b && b.revive > 0 ? " · " + t("dk_sum_boss_dead", { s: secs(b.revive) }) : ""}</div>${gh}</div>` };
+      return { main: `<div class="bar-sum"><b>${t("dk_sum_t")}</b><div class="bar-l">${t("dk_sum_pw", { n: nf(tot) })}</div><div class="bar-l">${t("dk_sum_slots", { i: fl.items.filter(Boolean).length, mi: fl.items.length, m: fl.mobs.filter(Boolean).length, mm: fl.mobs.length })}</div>${b ? `<div class="bar-l">${b.revive > 0 ? t("dk_sum_boss_dead", { s: secs(b.revive) }) : t("dk_sum_boss_ok")}</div>` : ""}<div class="bar-l"><b>${t("goal_h")}</b></div>${gh}</div>` };
     }
     const btn = (act, lab, cls, dis) => `<button class="${cls || ""}" data-do="${act}" ${dis ? "disabled" : ""}>${lab}</button>`;
     let lines = "", main = "";
@@ -1858,13 +1882,14 @@ __ENGINE__
       rows.push(`<div class="wr skill">◇ <span class="tx2">${tx.skill}</span></div>`);
       if (tx.pas) rows.push(`<div class="wr skill">◇ <span class="tx2">${tx.pas}</span></div>`);
       { const on = G.btLv(o, "skill2") > 0; rows.push(`<div class="wr skill" style="color:${on ? "#ffcf7a" : "#7a6a5a"}">◇ <span class="tx2">${tx.s2}${on ? "" : " · " + t("s2_tal")}</span></div>`); }
+      rows.push(`<div class="wr skill" style="color:#8a7a68"><span class="tx2">${t("soul_tip")}</span></div>`);
       for (const a of G.BOSSES[o.id].aw || []) { const on = o.lv >= a.lv; rows.push(`<div class="wr skill" style="color:${on ? "#ffcf7a" : "#7a6a5a"}">${on ? "★" : "☆"} <span class="tx2">${t("aw_lv", { n: a.lv })}${a.human ? " · " + t("human") : ""}：${sayText(a.say, G.bossMax(o).pow)}</span></div>`); }
     } else {
       base = kind === "item" ? itemText(o) : (() => { const tx = mobText(o); rows.push(`<div class="wr skill">◇ <span class="tx2">${tx.skill}</span></div>`); return tx.stat; })();
       if (kind === "mob") {
         // 名册：部队人数、形态（战绩到数解锁，随时换）
         const ow = G.ownMob(o), cur = ow.form || null;
-        rows.push(`<div class="wr skill"><span class="tx2">${t("troop", { n: G.troopSize(ow), c: ow.copies || 1, need: G.rosterNeed(rarOf("mob", ow)) })}</span></div>`);
+        rows.push(`<div class="wr skill"><span class="tx2">${t("troop", { n: G.troopSize(ow), c: ow.copies || 1, need: G.rosterNeed(rarOf("mob", ow)) })}</span></div><div class="wr skill" style="color:#8a7a68"><span class="tx2">${t("troop_tip")}</span></div>`);
         const forms = [{ id: null }].concat(G.MOBS[o.id].forms || []);
         for (const f of forms) {
           const open = !f.id || G.formOpen(ow, f), on = cur === f.id;
@@ -1894,7 +1919,7 @@ __ENGINE__
         if (!nS && !socks.length) rows.push(`<div class="wr skill"><span class="tx2">${t("gl_no_sock")}</span></div>`);
       }
       if (kind === "item" && o.rar < 3 && !G.ITEMS[o.id].unique) { const m = G.mergeable(o.uid).length + 1; extra = `<button class="sm ${m >= 3 ? "gold" : ""}" data-merge="${o.uid}" ${m >= 3 ? "" : "disabled"}>${t("wk_merge", { n: Math.min(3, m), r: LOC.rar[o.rar + 1] })}</button>`; }
-      if (kind === "mob" && rarOf("mob", o) < 3) { const m = G.mobMergeable(o.uid).length + 1; extra = `<button class="sm ${m >= 3 ? "gold" : ""}" data-mmerge="${o.uid}" ${m >= 3 ? "" : "disabled"}>${t("wk_merge", { n: Math.min(3, m), r: LOC.rar[rarOf("mob", o) + 1] })}</button>`; }
+      if (kind === "mob" && rarOf("mob", o) < 3 && !B.mob_roster) { const m = G.mobMergeable(o.uid).length + 1; extra = `<button class="sm ${m >= 3 ? "gold" : ""}" data-mmerge="${o.uid}" ${m >= 3 ? "" : "disabled"}>${t("wk_merge", { n: Math.min(3, m), r: LOC.rar[rarOf("mob", o) + 1] })}</button>`; }
     }
     // 卡底：左组跟着选中的词缀行，右组管整件
     const cost = (c, attr, lab, cls) => st.dust >= c ? `<button class="${cls || ""}" ${attr}>${lab}</button>` : `<button class="short ${cls || ""}" data-short="${c - st.dust}">${t("short_dust", { n: nf(c - st.dust) })}</button>`;
