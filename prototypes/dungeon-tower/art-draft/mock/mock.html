@@ -1,0 +1,130 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>mock6</title>
+<style>@font-face{font-family:FP;src:url(fp12.ttf)}html,body{margin:0;background:#000}canvas{display:block;image-rendering:pixelated}</style></head>
+<body><canvas id="cv"></canvas>
+<script src="px.js"></script>
+<script>
+// 一个像素格：美术和界面框都画在 195×422 的小画布上，整张放大 2 倍；字单独按 1 倍画在上面
+const S = 2, LW = 195, LH = 422;
+const cv = document.getElementById("cv"); cv.width = LW * S; cv.height = LH * S; cv.style.width = LW * S + "px"; cv.style.height = LH * S + "px";
+const c2 = cv.getContext("2d"); c2.imageSmoothingEnabled = false;
+const lo = document.createElement("canvas"); lo.width = LW; lo.height = LH; const c = lo.getContext("2d"); c.imageSmoothingEnabled = false;
+const texts = []; const TX = (s, x, y, col, o = {}) => texts.push([s, x * S, y * S, col, o]);
+// 灰阶 + 暖棕红：照参考图收色
+const G = ["#050505", "#111111", "#191919", "#222222", "#2e2e2e", "#484848", "#575757", "#7a7a7a"];
+const BR = ["#1c0f0a", "#3b1d12", "#5b2e1e", "#7d4426", "#a35f32", "#d08a4a", "#f0c27a"];
+const RD = ["#2a0a0a", "#4e1414", "#74251f", "#9c3a2a", "#c85a3a"];
+const RARF = [[G[3], G[4], G[2]], ["#1f3c66", "#3a6fb0", "#142a4a"], ["#3e2466", "#6a44a8", "#2a1846"], ["#8a4418", "#d0782c", "#5e2c0e"]];
+
+function rect(x, y, w, h, col) { c.fillStyle = col; c.fillRect(x, y, w, h); }
+function px(x, y, col) { c.fillStyle = col; c.fillRect(x, y, 1, 1); }
+// 面板：外墨线、亮灰一线、暗底，内圈一条回纹带
+function frame(x, y, w, h) {
+  rect(x, y, w, h, G[0]); rect(x + 1, y + 1, w - 2, h - 2, G[5]); rect(x + 2, y + 2, w - 4, h - 4, G[1]);
+  rect(x + 3, y + 3, w - 6, h - 6, G[2]);
+  // 回纹：每 6 格一个钩
+  for (let i = x + 5; i < x + w - 6; i += 6) for (const yy of [y + 3, y + h - 6]) { rect(i, yy, 4, 1, G[4]); rect(i + 3, yy, 1, 3, G[4]); rect(i + 1, yy + 2, 3, 1, G[4]); px(i + 1, yy + 1, G[4]); }
+  for (let j = y + 5; j < y + h - 6; j += 6) for (const xx of [x + 3, x + w - 6]) { rect(xx, j, 1, 4, G[4]); rect(xx, j + 3, 3, 1, G[4]); rect(xx + 2, j + 1, 1, 3, G[4]); px(xx + 1, j + 1, G[4]); }
+  rect(x + 7, y + 7, w - 14, h - 14, G[1]); rect(x + 8, y + 8, w - 16, h - 16, "#1a1816");
+  for (const [cx, cy] of [[x + 1, y + 1], [x + w - 6, y + 1], [x + 1, y + h - 6], [x + w - 6, y + h - 6]]) { rect(cx, cy, 5, 5, G[0]); rect(cx + 1, cy + 1, 3, 3, G[6]); px(cx + 2, cy + 2, G[0]); }
+}
+// 羊皮纸底：暖黄褐
+function parch(x, y, w, h) {
+  rect(x, y, w, h, G[0]); rect(x + 1, y + 1, w - 2, h - 2, "#5e4a34"); rect(x + 2, y + 2, w - 4, h - 4, "#8f7856");
+  for (let j = y + 3; j < y + h - 3; j++) for (let i = x + 3; i < x + w - 3; i++) { const r = hash(i, j, 5); if (r < 0.05) px(i, j, "#7f6a4c"); else if (r > 0.97) px(i, j, "#9e8762"); }
+  rect(x + 2, y + 2, w - 4, 1, "#a8916a");
+}
+// 标题旗：红布、铜边、两头尖角
+function banner(cx, y, w, label) {
+  const x = cx - w / 2;
+  rect(x, y, w, 12, G[0]); rect(x + 1, y + 1, w - 2, 10, BR[4]); rect(x + 2, y + 2, w - 4, 8, RD[2]); rect(x + 2, y + 2, w - 4, 1, RD[3]); rect(x + 2, y + 9, w - 4, 1, RD[1]);
+  for (const [sx, d] of [[x - 5, 1], [x + w + 4, -1]]) for (let k = 0; k < 5; k++) { rect(sx + d * k, y + 6 - k, 1, 1 + 2 * k > 12 ? 12 : 1 + 2 * k, k ? BR[3] : G[0]); }
+  TX(label, cx, y + 3, "#f2d48a", { al: "c", sh: "#2a0a0a" });
+}
+// 格子：墨线、稀有度底色（亮上左、暗内角），里面放 24 像素的图
+function slot(x, y, o) {
+  const Z = 34;
+  rect(x, y, Z, Z, G[0]);
+  if (!o || !o.k) { rect(x + 1, y + 1, Z - 2, Z - 2, "#121212"); rect(x + 1, y + 1, Z - 2, 1, G[0]); rect(x + 1, y + Z - 2, Z - 2, 1, G[3]); rect(x + Z - 2, y + 1, 1, Z - 2, G[3]); return; }
+  const f = RARF[o.r || 0];
+  rect(x + 1, y + 1, Z - 2, Z - 2, f[0]); rect(x + 1, y + 1, Z - 2, 1, f[1]); rect(x + 1, y + 1, 1, Z - 2, f[1]);
+  rect(x + 3, y + 3, Z - 6, Z - 6, f[2]); rect(x + 4, y + 4, Z - 7, Z - 7, f[0]);
+  const ICON = { rat: "rat_i", skeleton: "skel_i", bat: "bat_i", slime: "slime_i" }; const im = IMG[ICON[o.k] || o.k]; c.drawImage(im, x + 1 + ((32 - im.width) >> 1), y + 1 + ((32 - im.height) >> 1));
+  if (o.pips) for (let i = 0; i < o.pips; i++) { rect(x + 3 + i * 4, y + Z - 6, 3, 3, G[0]); rect(x + 4 + i * 4, y + Z - 5, 1, 1, "#f0c27a"); }
+  if (o.sel) { for (const [a, b] of [[0, 0], [Z - 4, 0], [0, Z - 4], [Z - 4, Z - 4]]) { rect(x - 2 + a, y - 2 + b, 6, 2, "#8fe07a"); rect(x - 2 + a + (a ? 4 : 0), y - 2 + b, 2, 6, "#8fe07a"); } }
+  if (o.lv) TX(o.lv, x + Z - 1, y + Z - 13, "#fbe8a0", { al: "r", ol: "#050505" });
+  if (o.ml) TX(o.ml, x + 2, y + Z - 13, "#bfe4ff", { ol: "#050505" });
+}
+// 八角按钮：棕底铜圈
+function octa(x, y, k, on) {
+  const w = 30, h = 30;
+  const shape = (inset, col) => { for (let j = inset; j < h - inset; j++) { const cut = Math.max(0, 7 - inset - Math.min(j - inset, h - 1 - inset - j)); rect(x + inset + cut, y + j, w - 2 * inset - 2 * cut, 1, col); } };
+  shape(0, G[0]); shape(1, on ? BR[5] : BR[3]); shape(2, on ? RD[3] : BR[2]); shape(3, on ? RD[2] : BR[1]);
+  c.drawImage(IMG[k], x + 3, y + 2);
+}
+function brick(x, y, w, h, pal) {
+  rect(x, y, w, h, pal[0]);
+  for (let r = 0; r * 4 < h; r++) for (let bx = (r % 2 ? -4 : 0); bx < w; bx += 8) { const v = hash(bx, r, 2); rect(x + bx + 1, y + r * 4 + 1, 7, 3, v < 0.15 ? pal[2] : pal[1]); rect(x + bx + 1, y + r * 4 + 1, 7, 1, v < 0.15 ? pal[3] : pal[2]); }
+}
+function bot(im) { if (im._b != null) return im._b; const cv = document.createElement("canvas"); cv.width = im.width; cv.height = im.height; const x = cv.getContext("2d"); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, im.width, im.height).data; let b = 0; for (let yy = 0; yy < im.height; yy++) for (let xx = 0; xx < im.width; xx++) if (d[(yy * im.width + xx) * 4 + 3] > 200) b = yy; return im._b = b; }
+function stand(k, x, gy, lift) { const im = IMG[k]; c.drawImage(im, x, gy - bot(im) - 1 - (lift || 0)); return gy - bot(im) - (lift || 0); }
+function hp(x, y, w, frac, col) { rect(x, y, w, 3, "#1a1014"); rect(x + 1, y + 1, Math.max(1, Math.round((w - 2) * frac)), 1, col); }
+function floor(y, f) {
+  // TBH 式：不画后墙，一条土地面 + 下面一排树根剪影；小人 Q 版，血条浮在头顶
+  const W = LW, H = 48, GY = y + 36;
+  const E = ["#3a2414", "#5e3c1e", "#86592c", "#a87838", "#c89a52"];
+  rect(0, GY, W, 5, E[2]); rect(0, GY + 5, W, 6, E[1]); rect(0, GY + 9, W, 2, E[0]);
+  for (let x = 0; x < W; x += 2) { const v = hash(x, y, 7); if (v < 0.3) rect(x, GY + 1 + (v * 10 | 0) % 4, 3, 1, E[1]); else if (v > 0.8) rect(x, GY + 1, 2, 1, E[3]); if (v > 0.55 && v < 0.7) rect(x, GY + 6, 2, 1, E[2]); }
+  rect(0, GY, W, 1, E[4]); rect(0, GY + 5, W, 1, E[3]);
+  for (let x = 2; x < W; x += 9) { const v = hash(x, y, 3), d = 2 + (v * 4 | 0); rect(x, GY + 11 - d, 2, d, "#120a08"); rect(x + (v > .5 ? 2 : -1), GY + 12 - d + 1, 1, 1, "#120a08"); rect(x + 4, GY + 9, 1 + (v * 3 | 0), 2, "#120a08"); }
+  rect(0, GY + 11, W, 1, "#050403");
+  // 后排道具（略压暗）、中间小怪、前排冒险者
+  c.globalAlpha = 1;
+  f.items.forEach((k, i) => { if (!k) return; stand(k, 4 + i * 26, GY + 1); });
+  const Q = { rat: "rat_q", skeleton: "skel_q", slime: "slime_q", bat: "bat_q" };
+  f.mobs.forEach((k, i) => { const sx = 104 + i * 20, top = stand(Q[k], sx, GY + 1, k === "bat" ? 10 : 0); hp(sx + 4, top - 5, 14, [1, .6, .8, .3][i], "#e0483c"); });
+  (f.guys || []).forEach((g, i) => { const sx = 90 - i * 14, top = stand("knight_q", sx - 12, GY + 1); hp(sx - 6, top - 5, 14, [1, .7, .9, .5][i], "#6cd46c"); });
+  rect(4, y + 3, 40, 9, G[0]); rect(5, y + 4, 38, 7, "#1a1412"); rect(5, y + 4, 38, 1, BR[3]);
+  TX(f.name, 8, y + 4, "#f2d48a", {}); TX(f.st, 24, y + 4, "#8fe07a", {});
+  if (f.pop) { TX(f.pop, 70, y + 2, "#fbe8a0", { s: 2, ol: "#050505", al: "c" }); TX(f.chain, 120, y + 4, "#ff9a78", { ol: "#050505", al: "c" }); }
+  if (f.active) for (const [a, b, sa, sb] of [[0, y, 1, 1], [W - 1, y, -1, 1], [0, y + H - 1, 1, -1], [W - 1, y + H - 1, -1, -1]]) { rect(Math.min(a, a + sa * 5), b, 6, 1, "#f2d48a"); rect(a, Math.min(b, b + sb * 5), 1, 6, "#f2d48a"); }
+}
+
+shadow = function () {}; // 素材自带落地影
+const srcs = {};
+for (const n of ["rat", "skeleton", "slime", "chest", "spikes", "brazier", "bat", "knight", "knight2", "wall", "ground"]) srcs[n] = "h-" + n + ".png";
+for (const k of ["knight_q", "rat_q", "skel_q", "slime_q", "bat_q"]) srcs[k] = "h-" + k + ".png";
+for (const k of ["rat_i", "skel_i", "bat_i", "slime_i"]) srcs[k] = "h-" + k + ".png";
+for (const k of ["pack-mixed", "upgrade", "expand", "bounty", "merchant"]) srcs[k] = "r24-" + k + ".png";
+Promise.all(Object.entries(srcs).map(([k, s]) => new Promise(r => { const i = new Image(); i.onload = () => { IMG[k] = i; r(); }; i.src = s; }))).then(() => document.fonts.load("12px FP")).then(() => {
+  rect(0, 0, LW, LH, "#0c0b0a");
+  // 顶栏
+  rect(0, 0, LW, 15, G[0]); rect(0, 1, LW, 13, G[2]); rect(0, 1, LW, 1, G[4]); rect(0, 14, LW, 1, G[5]);
+  TX("157.66M", 6, 2, "#fbe8a0", { sh: "#000" }); TX("+8.65M/分", 50, 2, "#a8987c", { sh: "#000" }); TX("边境镇 悬赏18", 108, 2, "#ff9a78", { sh: "#000" }); TX("卡包 84", 160, 2, "#f2d48a", { sh: "#000" });
+  const F = [
+    { name: "B1", st: "守住", items: ["chest", "spikes", "brazier"], mobs: ["skeleton", "rat", "rat", "slime"], guys: [1, 2, 3, 4], pop: "+8942", chain: "连锁 ×3", active: 1 },
+    { name: "B2", st: "守住", items: ["spikes", "chest", "spikes"], mobs: ["bat", "bat", "skeleton", "slime"] },
+    { name: "B3", st: "守住", items: ["brazier", "chest"], mobs: ["slime", "rat", "bat", "skeleton"] },
+  ];
+  F.forEach((f, i) => floor(16 + i * 50, f));
+  // 本层
+  const hy = 16 + 150 + 8;
+  frame(2, hy, 191, 94); banner(97, hy - 4, 60, "B1 守住");
+  const sx = 8;
+  [{ k: "chest", r: 1, lv: "+2", s: ["do", "if", "-do"], sel: 1 }, { k: "spikes", r: 0, lv: "+4", s: ["do", "-do"] }, { k: "brazier", r: 3, lv: "+6", s: ["when", "do", "who", "sp"] }, null].forEach((o, i) => slot(sx + 18 + i * 36, hy + 12, o));
+  [{ k: "skeleton", r: 2, ml: "20", pips: 3, s: ["do", "-do"] }, { k: "rat", r: 1, ml: "20", pips: 2, s: ["do"] }, { k: "rat", r: 1, ml: "20", pips: 2, s: ["do"] }, { k: "slime", r: 0, ml: "20", pips: 1 }, null].forEach((o, i) => slot(sx + i * 36, hy + 52, o));
+  TX("冒险者 6", 188, hy + 4, "#7a7a7a", { al: "r" });
+  // 背包格
+  const by = hy + 102;
+  frame(2, by, 191, 84); banner(97, by - 4, 50, "背包");
+  const bag = [["brazier", 2], ["chest", 3], ["spikes", 1], ["bat", 1], ["slime", 2], ["skeleton", 0], ["rat", 0], ["chest", 0]];
+  bag.forEach((b, i) => slot(8 + (i % 5) * 36, by + 10 + Math.floor(i / 5) * 36, b ? { k: b[0], r: b[1], sel: i === 0 } : null));
+  // 底部八角按钮
+  const dy = LH - 36;
+  rect(0, dy - 4, LW, 40, "#120c0a"); rect(0, dy - 4, LW, 1, BR[2]);
+  ["pack-mixed", "upgrade", "expand", "bounty", "merchant"].forEach((k, i) => octa(5 + i * 38, dy, k, i === 0));
+  ["背包", "工坊", "天赋", "地区", "日志"].forEach((l, i) => TX(l, 20 + i * 38, dy + 26, i ? "#d0a070" : "#fbe8a0", { al: "c", ol: "#050505" }));
+  c2.drawImage(lo, 0, 0, LW * S, LH * S);
+  for (const [s, x, y, col, o] of texts) T(c2, s, x, y, col, o);
+  document.title = "ok";
+});
+</script></body></html>
