@@ -242,7 +242,6 @@
     "goal_heat": "提高悬赏到 {n} 级",
     "elite": "精英",
     "toast_treasure": "来了一队携宝冒险者，全拦下必掉稀有卡包以上",
-    "toast_treasure_pack": "拦下携宝队，得到{tier}",
     "tab_floor": "本层",
     "tab_bag": "背包",
     "tab_region": "地区",
@@ -309,8 +308,6 @@
     "eff_packs": "{n} 卡包/分",
     "eff_stop": "拦截 {p}%",
     "eff_clear": "清队 {s}s",
-    "eff_drop": "卡包掉率 {p}%",
-    "eff_pity": "保底 {n}/{m}",
     "cube_h": "合成",
     "cube_merge": "任意 {n} 件{r} → 合成",
     "cube_merged": "合成：{name}（{r}）",
@@ -421,7 +418,12 @@
     "wk_nofood": "没有同名",
     "short_dust": "差 {n}尘",
     "why_placed": "已上阵",
-    "why_locked": "已锁定"
+    "why_locked": "已锁定",
+    "cap_next": "下个卡包 {s}",
+    "cap_wait": "拦下这队掉卡包",
+    "eff_cd": "卡包冷却 {cd} 秒",
+    "pack_up": "拦下携宝队，下一个卡包至少是{tier}",
+    "wk_scrap_safe": "锁定、上阵、独特的不动"
   },
   "rune_branch": {
     "expand": "扩建",
