@@ -157,7 +157,10 @@
    "do",
    "if",
    "mod"
-  ]
+  ],
+  "ilvl_mult": 1.08,
+  "ilvl_per_region": 5,
+  "ilvl_raid": 2
  },
  "runes": [
   {

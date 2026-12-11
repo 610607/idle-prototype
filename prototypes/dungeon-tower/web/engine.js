@@ -116,7 +116,10 @@
     }
 
     // ---------- 数值 ----------
-    const itemSc = it => B.item_rarity_mult[it.rar] * (1 + B.item_enh_step * it.enh);
+    // 装备等级：掉落地区序号 × ilvl_per_region + 当时悬赏级 + 1，每级底数 ×ilvl_mult；本区稀有约等于后一两区的普通
+    const ilvlMul = it => Math.pow(B.ilvl_mult || 1, (it.ilvl || 1) - 1);
+    const itemSc = it => B.item_rarity_mult[it.rar] * (1 + B.item_enh_step * it.enh) * ilvlMul(it);
+    const ilvlAt = (rid, raid) => regionIdx(rid || S.region) * (B.ilvl_per_region || 5) + heatOf(rid || S.region) + (raid ? (B.ilvl_raid || 2) : 0) + 1;
     function mobMax(m) {
       const d = MOBS[m.id], k = Math.pow(B.mob_lv_step, m.lv - 1) * (1 + B.mob_star_step * ((m.star || 1) - 1));
       const lich = m.floorBoss2 === "rally" ? 0.8 : 1;
@@ -888,6 +891,7 @@
       }
       if (!ITEMS[id].unique && (rar === 3 || (raid && rng() < 0.3))) affixes.push({ id: pick(DATA.specials).id, v: 0 });
       const it = newItem(id, rar, affixes);
+      it.ilvl = ilvlAt(rid, raid);
       if (!ITEMS[id].unique) addPair(it, rid, raid);
       return it;
     }
@@ -1015,7 +1019,7 @@
       if (!slots.length) return [];
       const pool = kind === "boss" ? S.bosses : kind === "item" ? S.items : S.mobs;
       function rank(o) {
-        if (kind === "item") return o.rar * 1000 + o.enh * 10 + (ITEMS[o.id].unique ? 500 : 0);
+        if (kind === "item") return itemSc(o) * (ITEMS[o.id].unique ? 1.5 : 1);
         if (kind === "mob") return (o.star || 1) * 1000 + o.lv;
         return o.lv;
       }
@@ -1067,6 +1071,7 @@
       S.items = S.items.filter(x => !others.includes(x));
       it.rar++;
       it.enh = Math.max(it.enh, ...others.map(o => o.enh));
+      it.ilvl = Math.max(it.ilvl || 1, ...others.map(o => o.ilvl || 1));
       const A = pickAffix(it.affixes.map(a => a.id), S.region, sockKind(usedSockets(it))) || pickAffix(it.affixes.map(a => a.id));
       if (A && usedSockets(it) < socketsOf(it)) insertAffix(it, rollAffix(A, it.rar, tierFor(S.region, it.rar)));
       addPair(it, S.region);
@@ -1095,6 +1100,7 @@
       }
       if (nextRar === 3) affixes.push({ id: pick(DATA.specials).id, v: 0 });
       const it = newItem(baseId, nextRar, affixes);
+      it.ilvl = Math.max(...eat.map(o => o.ilvl || 1));
       addPair(it, S.region);
       S.items.push(it);
       pushFx({ type: "levelup", kind: "item", uid: it.uid });
