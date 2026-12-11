@@ -876,7 +876,7 @@ __ENGINE__
   window.__hits = () => { const r = cv.getBoundingClientRect(); return hitList.filter(h => h.kind !== "floor").map(h => ({ kind: h.kind, fi: h.fi, si: h.si, cx: r.left + h.x + h.w / 2, cy: r.top + h.y + h.h / 2 })); };
 
   // ---------- 引擎事件消费 ----------
-  let lastEscToast = -1e9;
+  let lastEscToast = -1e9, lastLostToast = -1e9;
   function ingestFx() {
     const now = performance.now();
     let mpR = null, pkR = null, cvR = null;
@@ -962,6 +962,8 @@ __ENGINE__
         }
         if (fx.type === "pack_drop" && (fx.tier >= 2 || fx.treasure)) toast(t(fx.treasure ? "toast_treasure_pack" : "toast_pack_t", { tier: LOC.tier[fx.tier || 0] }));
         dirty = true;
+      } else if (fx.type === "pack_lost") {
+        if (now - lastLostToast > 15000) { lastLostToast = now; toast(t("pack_full_tip")); }
       } else if (fx.type === "heat_open") {
         bump($("heat-chip"), "pulse");
         if (fx.n === B.raid_gate || fx.n % 5 === 0) toast(t("heat_open", { n: fx.n }));
@@ -1396,7 +1398,7 @@ __ENGINE__
     else if (d.reforge) { const [u, a] = d.reforge.split(":"), it = G.findItem(+u), before = affixText(it.affixes[+a]); r = G.reforge(+u, +a); if (r.ok) toast(before + " → " + affixText(it.affixes[+a])); }
     else if (d.off) { const [k, u] = d.off.split(":"); r = G.uninstall(k, +u); }
     else if (d.setsk) { const [i, id] = d.setsk.split(":"); r = G.setSkill(+i, id); }
-    else if (d.mergeall) { if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = t("merge_all_confirm"); return; } r = G.mergeAll(); toast(r.ok ? t("merged_n", { n: r.n }) : t("nothing_merge")); }
+    else if (d.mergeall) { if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = t("merge_all_confirm"); return; } r = G.mergeAll(); toast(r.ok ? (r.filled ? t("merged_filled", { n: r.n, m: r.filled }) : t("merged_n", { n: r.n })) : t("nothing_merge")); }
     else if (d.scrapall != null) { r = G.scrapAll(+d.scrapall); toast(r.ok ? t("scrap_got", { d: r.dust, m: nf(r.magic) }) : t("nothing_scrap")); }
     else if (d.filter) filter = d.filter;
     else if (d.bk) { bagKind = d.bk; filter = "all"; }

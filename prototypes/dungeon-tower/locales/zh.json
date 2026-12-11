@@ -360,7 +360,8 @@
     "put_done": "放上了{name}",
     "merge_all_confirm": "再点一次：全部合成",
     "pack_none_tip": "还没有卡包。整队拦下冒险者会掉。",
-    "pack_full_tip": "卡包满了，再掉的会丢"
+    "pack_full_tip": "卡包满了，刚掉的丢了。先开卡包",
+    "merged_filled": "合成了 {n} 次，空位补上了 {m} 张"
   },
   "rune_branch": {
     "expand": "扩建",
