@@ -692,6 +692,62 @@
 32
 ]
 },
+"icon.react.despair": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.react.dread_gold": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.react.fumble": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.react.ignite": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.react.plague_blast": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.react.scare": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.react.spread_fire": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
+"icon.react.terror_break": {
+"n": 1,
+"wh": [
+32,
+32
+]
+},
 "icon.region": {
 "n": 1,
 "wh": [
@@ -856,8 +912,8 @@
 "item.spikes": {
 "n": 4,
 "wh": [
-13,
-14
+16,
+16
 ]
 },
 "item.torch": {

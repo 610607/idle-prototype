@@ -62,7 +62,8 @@ mon("boss.lich", "monster_lich.png", 0, 0, "#4a4a5a", 47, 50)
 mon("boss.doppel", "monster_dknight1.png", 0, 0, "#8a3030", 47, 50)
 
 # 道具：地城、墓穴的摆件（有动画的取动画）
-add("item.spikes", PUZ, grid(0, 16, 16, 16, 3), "#8a8f98", pingpong=True)
+# 钉板：带木板底的那一组（只有钉子的那组缩小后是一团灰，看不出是机关）
+add("item.spikes", PUZ, grid(0, 48, 16, 16, 3), "#8a6038", pingpong=True)
 add("item.torch", CASTLE, grid(928, 560, 16, 32, 4, dx=0, dy=32), "#f0a040")
 add("item.chest", CHESTS, grid(378, 0, 42, 36, 1), "#e0b040")
 add("item.skeleton_t", CASTLE, [(372, 564, 40, 23)], "#d8d0b8")
@@ -134,6 +135,9 @@ add("flame", TORCH, grid(0, 0, 16, 20, 4, dx=0, dy=20), "#ffb040")
 ICONS = {"here": 6, "bag": 41, "rune": 420, "region": 21, "set": 22, "gold": 10, "dust": 914, "glyph": 849,
          "skill.blood_rain": 227, "skill.nightmare": 134, "skill.gold_rain": 11, "skill.feast": 323, "skill.echo": 13,
          "lock": 37, "up": 98, "boss": 409}
+# 反应：飘字改成头顶闪一下小图标
+ICONS.update({"react.fumble": 219, "react.scare": 195, "react.dread_gold": 133, "react.terror_break": 134,
+              "react.ignite": 146, "react.plague_blast": 210, "react.spread_fire": 147, "react.despair": 213})
 for k, n in ICONS.items():
     add("icon." + k, ICON % n, [(0, 0, 32, 32)], "#c0a060", trim=False)
 
