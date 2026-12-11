@@ -40,8 +40,7 @@ test("preview and filling vacancies preserve chosen trap order and earned drops"
     const count = game.deployCount();
     assert.equal(game.deployAll().n, count);
     assert.deepEqual(game.state.floors[0].items, [chest.uid, spikes.uid]);
-    assert.equal(game.digCost(), null);
-    assert.equal(game.dig().ok, false);
+    assert.equal(game.digCost(), 18000);
     assert.equal(content.regions.length, 2);
     return [game.state.items, game.state.mobs, game.state.magic];
   }
@@ -79,4 +78,55 @@ test("earned packs retain their regional target after switching targets and load
   const catches = draws.flatMap(pack => pack.got).filter(drop => drop.hunt);
   assert.ok(catches.length > 0);
   assert.ok(catches.every(drop => drop.id === "bat" && drop.hunt.region === "village"));
+});
+
+test("rune tree scales trap power, expands floors/slots, and unlocks auto-open + auto-scrap", () => {
+  const game = createGame(content, null, { seed: 42 });
+  game.state.magic = 50000;
+  assert.equal(game.buyRune("dig_b3").ok, false); // requires dig_b2
+  assert.ok(game.buyRune("slot_cap").ok);
+  assert.equal(game.state.floors[0].items.length, 3);
+  assert.ok(game.buyRune("dig_b2").ok);
+  assert.equal(game.state.floors.length, 2);
+  assert.equal(game.state.floors[1].items.length, 3);
+  assert.ok(game.buyRune("dig_b3").ok);
+  assert.equal(game.state.floors.length, 3);
+
+  const basePw = game.pw();
+  assert.ok(game.buyRune("legion_atk").ok);
+  assert.ok(game.buyRune("legion_trap").ok);
+  assert.ok(game.pw() > basePw);
+
+  // Unlock loot automation: drop_rate -> pack_luck -> auto_open -> auto_scrap
+  assert.ok(game.buyRune("drop_rate").ok);
+  assert.ok(game.buyRune("pack_luck").ok);
+  assert.ok(game.buyRune("auto_open").ok);
+  assert.ok(game.buyRune("auto_scrap").ok);
+  let autoEvents = 0;
+  simulate(game, 360, ev => { if (ev.type === "pack_auto") autoEvents++; });
+  assert.ok(autoEvents > 0);
+  assert.ok(game.state.autoFeed.length > 0);
+  assert.ok(game.state.dust > 0);
+});
+
+test("cube 5-to-1 merges mixed-base items and offline settlement grants stacked packs", () => {
+  const game = createGame(content, null, { seed: 99 });
+  simulate(game, 240);
+  while (game.state.packs.length) game.openPack();
+  while (game.cubeMergeable(0).length < 5) {
+    game.state.packs.push({ region: "village", raid: false, tier: 0 });
+    game.openPack();
+  }
+  const before = game.cubeMergeable(0).length;
+  const r = game.cubeMerge(0);
+  assert.ok(r.ok);
+  assert.equal(r.item.rar, 1);
+  assert.equal(game.cubeMergeable(0).length, before - 5);
+
+  const raw = game.exportSave();
+  const future = Date.now() + 3600 * 1000;
+  const resumed = createGame(content, raw, { now: future });
+  assert.ok(resumed.state.offline);
+  assert.ok(resumed.state.offline.gain > 0);
+  assert.ok(resumed.state.offline.packs >= 1);
 });

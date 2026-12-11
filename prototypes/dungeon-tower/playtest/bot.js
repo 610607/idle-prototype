@@ -1,28 +1,34 @@
-// 通过玩家可用的开包、部署、扩建、讨伐入口跑两区流程。
-// node playtest/bot.js [分钟=10] [种子=7] [idle]   idle = 每 5 分钟才操作一次
+// 通过玩家可用的符文树、开箱、魔盒、部署、讨伐入口跑挂机主干曲线。
+// node playtest/bot.js [分钟=10] [种子=7] [idle]
 const fs = require("fs"), path = require("path");
 const DATA = JSON.parse(fs.readFileSync(path.join(__dirname, "../content/tower.json"), "utf8"));
 const { createGame } = require("../web/engine.js");
 const MIN = +(process.argv[2] || 10), SEED = +(process.argv[3] || 7), IDLE = process.argv[4] === "idle";
 const g = createGame(DATA, null, { seed: SEED });
 const S = () => g.state;
+
+const RUNE_PRIO = [
+  "greed_magic", "legion_atk", "drop_rate", "slot_cap", "dig_b2",
+  "legion_hp", "legion_trap", "pack_luck", "skill_slot", "auto_open",
+  "greed_bounty", "auto_scrap", "greed_alch", "legion_xp", "pack_stash",
+  "dig_b3", "greed_offline"
+];
+
 function act() {
   const st = S();
   while (st.packs.length) g.openPack();
-  const dc = g.digCost();
-  if (dc !== null && st.magic >= dc) g.dig();
-  g.deployAll();
-  for (const [fi, floor] of st.floors.entries()) {
-    for (const kind of ["item", "mob"]) {
-      const pool = kind === "item" ? st.items : st.mobs;
-      const cost = kind === "item" ? g.itemSlotCost(floor) : g.mobSlotCost(floor);
-      if (cost !== null && cost <= st.magic && pool.some(o => !g.placeOf(kind, o.uid))) {
-        g.buySlot(fi, kind);
-        g.deployAll();
-      }
-    }
+  // 优先点最便宜的可用符文（带轻微分支偏好）
+  for (let guard = 0; guard < 20; guard++) {
+    const avail = RUNE_PRIO
+      .filter(id => g.canBuyRune(id))
+      .map(id => ({ id, cost: g.runeCost(id), lv: g.runeLv(id) }))
+      .sort((a, b) => a.cost - b.cost);
+    if (!avail.length) break;
+    g.buyRune(avail[0].id);
   }
-  if (st.skills.length > st.slots.length && g.skillSlotCost() !== null) g.buySkillSlot();
+  g.mergeAll();
+  for (let r = 0; r < 3; r++) while (g.cubeMerge(r).ok) {}
+  g.deployAll();
   for (const [i, id] of st.slots.entries()) {
     const available = st.skills.find(s => !st.slots.includes(s));
     if (!id && available) g.setSkill(i, available);
@@ -37,6 +43,7 @@ function act() {
   if (last !== st.region && !st.raid) g.setRegion(last);
   if (g.raidReady() && !st.cleared.includes(st.region)) g.startRaid();
 }
+
 const rows = [];
 const decisionInterval = (IDLE ? 300 : 15) * 10;
 let prevMagic = 0;
@@ -44,10 +51,24 @@ for (let t = 0; t < MIN * 60 * 10; t++) {
   g.step(0.1); g.drainFx();
   if (t % decisionInterval === 0) act();
   if (t % 600 === 599) {
-    const s = S();
-    rows.push({ min: Math.round(s.time / 60), mps: Math.round((s.totalMagic - prevMagic) / 60), total: s.totalMagic, floors: s.floors.length, region: s.region, open: s.open.length, packs: s.packsGot, stop: s.partiesStopped, lost: s.partiesLost, esc: s.escapes, heat: g.heatOf(s.region) + "/" + g.heatMaxOf(s.region), mobLv: Math.round(s.mobs.reduce((a, m) => a + m.lv, 0) / Math.max(1, s.mobs.length)), dust: Math.round(s.dust) });
+    const s = S(), m = g.metrics();
+    const runeSum = Object.values(s.runes || {}).reduce((a, b) => a + b, 0);
+    rows.push({
+      min: Math.round(s.time / 60),
+      mpm: Math.round(s.totalMagic - prevMagic),
+      magic: Math.round(s.magic),
+      total: Math.round(s.totalMagic),
+      runes: runeSum,
+      fl: s.floors.length,
+      reg: s.region,
+      ppm: m.packsPerMin,
+      packs: s.packsGot,
+      stopPct: m.stopRate,
+      heat: g.heatOf(s.region) + "/" + g.heatMaxOf(s.region),
+      mobLv: Math.round(s.mobs.reduce((a, x) => a + x.lv, 0) / Math.max(1, s.mobs.length))
+    });
     prevMagic = s.totalMagic;
   }
 }
-if (process.env.BRIEF) { const at = []; rows.forEach(r => { if (!at[r.open - 1]) at[r.open - 1] = r.min; }); console.log("开区（分钟）", at.join(" "), "末分钟收入", rows[rows.length - 1].mps, "小怪均级", rows[rows.length - 1].mobLv, "悬赏", rows[rows.length - 1].heat); } else console.table(rows);
+console.table(rows);
 if (process.env.SAVE_OUT) fs.writeFileSync(process.env.SAVE_OUT, g.exportSave());

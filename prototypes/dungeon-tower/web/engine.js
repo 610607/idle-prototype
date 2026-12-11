@@ -19,6 +19,7 @@
     const byId = l => Object.fromEntries(l.map(x => [x.id, x]));
     const ITEMS = byId(DATA.items), MOBS = byId(DATA.mobs), BOSSES = byId(DATA.bosses);
     const KINDS = byId(DATA.kinds), REGIONS = byId(DATA.regions), SKILLS = byId(DATA.skills);
+    const RUNES = byId(DATA.runes || []);
     const REF_HP = DATA.kinds.reduce((a, k) => a + k.hp, 0) / DATA.kinds.length, REF_SP = DATA.kinds.reduce((a, k) => a + k.sp, 0) / DATA.kinds.length;
     const AFFIX = byId(DATA.affixes.concat(DATA.specials.map(s => Object.assign({ slot: "special" }, s)))), REACTIONS = byId(DATA.reactions);
     const RX_BY_ON = {};
@@ -31,6 +32,41 @@
     const wpick = list => { const tot = list.reduce((s, x) => s + x[2], 0); let r = rng() * tot; for (const x of list) { r -= x[2]; if (r <= 0) return x; } return list[list.length - 1]; };
     const region = () => REGIONS[S.region];
     const r2 = x => Math.round(x * 100) / 100;
+
+    // ---------- 城主符文树 ----------
+    const runeLv = id => (S && S.runes && S.runes[id]) || 0;
+    const runeStep = id => (RUNES[id] && RUNES[id].step) || 0;
+    function runeCost(id) {
+      const r = RUNES[id];
+      if (!r) return null;
+      const lv = runeLv(id);
+      if (lv >= r.max) return null;
+      if (r.costs) return r.costs[lv] ?? null;
+      return Math.round(r.base * Math.pow(r.mult, lv));
+    }
+    function runeReqOk(id) {
+      const r = RUNES[id];
+      if (!r || !r.req) return true;
+      for (const [k, need] of Object.entries(r.req)) if (runeLv(k) < need) return false;
+      return true;
+    }
+    const canBuyRune = id => { const c = runeCost(id); return c != null && runeReqOk(id) && S.magic >= c; };
+    const magicMult = () => 1 + runeLv("greed_magic") * runeStep("greed_magic");
+    const bountyBonus = () => runeLv("greed_bounty") * runeStep("greed_bounty");
+    const alchMult = () => 1 + runeLv("greed_alch") * runeStep("greed_alch");
+    const offlineRate = () => B.offline_rate + runeLv("greed_offline") * runeStep("greed_offline");
+    const offlineCapS = () => B.offline_cap_s + runeLv("pack_stash") * 7200;
+    const packCap = () => B.pack_cap + runeLv("pack_stash") * runeStep("pack_stash");
+    const packLuckMult = () => 1 + runeLv("pack_luck") * runeStep("pack_luck");
+    const atkMult = () => 1 + runeLv("legion_atk") * runeStep("legion_atk");
+    const hpMult = () => 1 + runeLv("legion_hp") * runeStep("legion_hp");
+    const xpMult = () => 1 + runeLv("legion_xp") * runeStep("legion_xp");
+    const pw = () => r2(1 + runeLv("legion_trap") * runeStep("legion_trap"));
+    function packDropChance(rid) {
+      const R = REGIONS[rid || S.region];
+      const base = (R && R.pack_p != null ? R.pack_p : B.pack_base_p) + heatOf(rid || S.region) * (B.pack_heat_p || 0);
+      return Math.min(0.88, base * (1 + runeLv("drop_rate") * runeStep("drop_rate")));
+    }
 
     // ---------- 开局 ----------
     function newItem(id, rar, affixes) {
@@ -49,7 +85,9 @@
         region: DATA.start.region, open: [DATA.start.region], visited: [DATA.start.region], cleared: [],
         floors: [newFloor(1, B.first_item_slots, B.first_mob_slots)], items: [], mobs: [], bosses: [],
         skills: DATA.start.skills.slice(), slots: [DATA.start.skills[0]], skillCd: [3],
-        visitors: [], parties: [], spawnT: 1, packCd: {}, raidCd: {}, packs: [], raid: null,
+        runes: {}, autoOpenOn: true, autoScrapOn: true, noPackStops: 0,
+        recentParties: [], autoFeed: [], packsPerMinAvg: 0,
+        visitors: [], parties: [], spawnT: 0.6, packCd: {}, raidCd: {}, packs: [], raid: null,
         goals: {}, reviveLv: 0, digs: 0, recent: [], mpsAvg: 0, lastSeen: Date.now(),
         kills: 0, flees: 0, escapes: 0, partiesStopped: 0, partiesLost: 0, packsGot: 0, log: []
       };
@@ -80,20 +118,21 @@
     function mobMax(m) {
       const d = MOBS[m.id], k = Math.pow(B.mob_lv_step, m.lv - 1) * (1 + B.mob_star_step * ((m.star || 1) - 1));
       const lich = m.floorBoss2 === "rally" ? 0.8 : 1;
-      return { hp: Math.round(d.hp * k), atk: Math.max(1, Math.round(d.atk * k)), aspd: r2(d.aspd * lich) };
+      return { hp: Math.round(d.hp * k * hpMult()), atk: Math.max(1, Math.round(d.atk * k * atkMult())), aspd: r2(d.aspd * lich) };
     }
     function bossMax(b) {
       const d = BOSSES[b.id], k = Math.pow(B.boss_lv_step, b.lv - 1);
-      return { hp: Math.round(d.hp * k), atk: Math.round(d.atk * k), aspd: d.aspd, pow: 1 + B.boss_skill_step * (b.lv - 1), cd: d.skill.cd * Math.pow(0.95, b.lv - 1) };
+      return { hp: Math.round(d.hp * k * hpMult()), atk: Math.round(d.atk * k * atkMult()), aspd: d.aspd, pow: 1 + B.boss_skill_step * (b.lv - 1), cd: d.skill.cd * Math.pow(0.95, b.lv - 1) };
     }
-    const reviveMul = () => Math.pow(B.revive_lord_step, S.reviveLv);
+    const reviveMul = () => Math.pow(B.revive_lord_step, runeLv("legion_hp"));
     const mobXpNeed = m => m.lv >= B.mob_lv_max ? Infinity : B.mob_xp_base + B.mob_xp_step * (m.lv - 1);
     const garrison = () => S.floors.flatMap(f => f.mobs).filter(Boolean);
     function awardMobXp(uid, amount) {
       const m = findMob(uid);
       if (!m || !amount || m.lv >= B.mob_lv_max) return;
+      const gain = Math.max(1, Math.round(amount * xpMult()));
       const oldLv = m.lv, oldHp = mobMax(m).hp;
-      m.xp += amount;
+      m.xp += gain;
       while (m.xp >= mobXpNeed(m)) {
         m.xp -= mobXpNeed(m);
         m.lv++;
@@ -130,8 +169,9 @@
     function makeVisitor(kindId, x, isRaid, party, opt) {
       opt = opt || {};
       const k = KINDS[kindId], R = region(), h = isRaid ? B.raid_heat : heatOf(R.id);
+      const bb = bountyBonus();
       // 每人属性上下浮动；少数是精英（更硬、赏金更多）；有的多带一个随机特质
-      const elite = !isRaid && rng() < B.elite_p;
+      const elite = !isRaid && rng() < Math.min(0.45, B.elite_p * (1 + bb));
       const jit = () => 1 + (rng() * 2 - 1) * B.visitor_jitter;
       const s = R.scale * (x || 1) * Math.pow(B.heat_hp, h) * (elite ? B.elite_hp : 1);
       const traits = (k.traits || []).slice();
@@ -141,7 +181,7 @@
       return {
         id: S.vidSeq++, kind: kindId, party, isRaid: !!isRaid, region: R.id,
         elite, treasure: !!opt.treasure, hpMax: hp, hp, spMax: sp, sp, atk: Math.max(1, Math.round(k.atk * s * jit())), aspd: k.aspd, armor: Math.round((k.armor || 0) * Math.sqrt(s)),
-        traits, skills: (k.skills || []).slice(), skillT: {}, bounty: Math.round(R.bounty * (k.bounty_x || 1) * (isRaid ? 3 : 1) * Math.pow(B.heat_gold, h) * (elite ? B.elite_gold : 1) * jit()),
+        traits, skills: (k.skills || []).slice(), skillT: {}, bounty: Math.round(R.bounty * (k.bounty_x || 1) * (isRaid ? 3 : 1) * Math.pow(B.heat_gold, h) * (1 + bb * 0.5) * (elite ? B.elite_gold : 1) * jit()),
         st: { hurt: false, laden: !!k.laden || !!opt.treasure, oil: false, dark: false, burn: 0, poison: 0, hurtPrev: false },
         base: 0, mult: 0, trig: 0, rx: {}, rxN: 0, rxTot: 0, credit: [], resN: 0, multGot: {},
         fi: 0, progress: 0, entered: false, state: "walk", fightT: 0, atkT: k.aspd * 0.5, tickT: B.tick_s, done: false, end: null, gained: 0
@@ -152,8 +192,8 @@
       const members = isRaid ? R.raid.map(m => [m.kind, m.x]) :
         Array.from({ length: R.party[0] + Math.floor(rng() * (R.party[1] - R.party[0] + 1)) }, () => [pick(R.kinds), 1]);
       // 携宝队：整队背着宝物，全拦下必掉银箱以上
-      const treasure = !isRaid && rng() < B.treasure_p;
-      const p = { id: S.pidSeq++, region: R.id, isRaid: !!isRaid, treasure, defenders: garrison(), vids: [], done: false };
+      const treasure = !isRaid && rng() < Math.min(0.3, B.treasure_p * (1 + bountyBonus()));
+      const p = { id: S.pidSeq++, region: R.id, isRaid: !!isRaid, treasure, defenders: garrison(), vids: [], done: false, spawnAt: S.time };
       members.forEach(([k, x], i) => {
         const v = makeVisitor(k, x, isRaid, p.id, { treasure });
         v.progress = -i * 0.22;
@@ -378,7 +418,7 @@
       if (end !== "escaped") {
         // 跨层倍率：按这人一路起过几次反应算（封顶），不按活过几层，杀得快不吃亏
         const cross = 1 + B.cross_rx_step * Math.min(B.cross_rx_cap, v.rxTot || 0);
-        const full = Math.max(1, Math.round((v.bounty + v.base) * (1 + v.mult) * cross * fin * (1 + goalBonus(v.region))));
+        const full = Math.max(1, Math.round((v.bounty + v.base) * (1 + v.mult) * cross * fin * (1 + goalBonus(v.region)) * magicMult()));
         // 先到手一部分，整队拦下再补齐（讨伐队直接全给）
         gained = v.isRaid ? full : Math.max(1, Math.round(full * B.party_hold_k));
         v.held = full - gained;
@@ -604,11 +644,11 @@
       }
     }
 
-    // 宝箱等级：木 铜 银 金。本队有人崩解或倒在 B2 以下，银金更容易；连拦多队再加；保底
+    // 宝箱等级：木 铜 银 金。本队有人崩解或倒在 B2 以下，银金更容易；连拦多队及符文再加；保底
     function rollTier(vs) {
       const w = B.pack_tier_w.slice();
-      const good = vs.filter(v => v.end === "dual" || (v.end !== "escaped" && v.fi >= 1)).length;
-      let k = Math.min(B.pack_tier_boost_cap, Math.pow(B.pack_tier_boost, good));
+      const good = (vs || []).filter(v => v.end === "dual" || (v.end !== "escaped" && v.fi >= 1)).length;
+      let k = Math.min(B.pack_tier_boost_cap, Math.pow(B.pack_tier_boost, good)) * packLuckMult();
       if ((S.streak || 0) >= B.pack_streak_n) k *= B.pack_streak_boost;
       w[2] *= k; w[3] *= k;
       let tier = 0, r = rng() * w.reduce((a, b) => a + b, 0);
@@ -619,12 +659,22 @@
       S.noGold = tier === 3 ? 0 : (S.noGold || 0) + 1;
       return tier;
     }
+    function setAutoOpen(on) { S.autoOpenOn = !!on; return { ok: true }; }
+    function setAutoScrap(on) { S.autoScrapOn = !!on; return { ok: true }; }
+    function shouldAutoOpen(pk) {
+      if (pk.raid || !S.autoOpenOn) return false;
+      const lv = runeLv("auto_open");
+      return lv >= 2 || (lv === 1 && (pk.tier || 0) <= 1);
+    }
     function finishParties() {
+      S.recentParties = S.recentParties || [];
       for (const p of S.parties) {
         const vs = p.vids.map(id => S.visitors.find(v => v.id === id)).filter(Boolean);
         if (vs.some(v => !v.done)) continue;
         p.done = true;
         const esc = vs.filter(v => v.end === "escaped");
+        const clearS = Math.max(0.5, S.time - (p.spawnAt || S.time));
+        let gotPack = 0;
         for (const uid of p.defenders) awardMobXp(uid, esc.length ? B.mob_xp_defense : B.mob_xp_stop);
         if (esc.length) {
           S.partiesLost++;
@@ -645,23 +695,36 @@
               S.heatRun = (S.heatRun || 0) + 1;
               if (S.heatRun >= B.heat_auto_run) {
                 if (S.autoHeat !== false) setHeat(heatOf(S.region) + 1, true);
-                // 手动时只开下一级，不自己升
                 else if (heatMaxOf(S.region) < heatCapOf(S.region)) { S.heatMax = S.heatMax || {}; S.heatMax[S.region] = heatMaxOf(S.region) + 1; S.heatRun = 0; pushFx({ type: "heat_open", region: S.region, n: S.heatMax[S.region] }); }
               }
             }
-            const C = REGIONS[p.region].pack_cd, cd = S.packCd[p.region];
-            const roll = cd <= C * (1 - B.pack_roll_from) && rng() < B.pack_roll_p, pity = cd <= -C * B.pack_pity_late;
-            if (p.treasure && S.packs.length < B.pack_cap + 2) {
-              const tier = Math.max(2, rollTier(vs));
-              S.packs.push(makeHuntPack(p.region, tier)); S.packsGot++;
-              pushFx({ type: "pack_drop", region: p.region, tier, treasure: true });
-            } else if ((roll || pity) && S.packs.length < B.pack_cap) {
-              const tier = rollTier(vs);
-              S.packs.push(makeHuntPack(p.region, tier)); S.packCd[p.region] = C; S.packsGot++;
-              pushFx({ type: "pack_drop", region: p.region, tier });
+            // 拦截驱动掉箱：每全拦一队即判定，清得越快刷箱越快，附连空保底
+            let dropTier = null;
+            if (p.treasure) {
+              dropTier = Math.max(2, rollTier(vs));
+              S.noPackStops = 0;
+            } else {
+              S.noPackStops = (S.noPackStops || 0) + 1;
+              if (rng() < packDropChance(p.region) || S.noPackStops >= (B.pack_pity_stops || 6)) {
+                dropTier = rollTier(vs);
+                S.noPackStops = 0;
+              }
+            }
+            if (dropTier != null) {
+              const pk = makeHuntPack(p.region, dropTier);
+              const cap = packCap();
+              if (shouldAutoOpen(pk)) {
+                S.packsGot++; gotPack = 1;
+                const res = openSinglePack(pk, true);
+                pushFx({ type: "pack_auto", region: p.region, tier: dropTier, treasure: p.treasure, got: res.got, scrapped: res.scrapped });
+              } else if (S.packs.length < cap + (p.treasure ? 4 : 0)) {
+                S.packs.push(pk); S.packsGot++; gotPack = 1;
+                pushFx({ type: "pack_drop", region: p.region, tier: dropTier, treasure: p.treasure });
+              }
             }
           }
         }
+        if (!p.isRaid) S.recentParties.push({ t: S.time, ok: !esc.length, packs: gotPack, clearS });
         if (p.isRaid) { S.raid = null; if (esc.length) S.raidCd[p.region] = B.raid_retry_s; }
       }
       S.parties = S.parties.filter(p => !p.done);
@@ -673,27 +736,47 @@
         const next = DATA.regions.find(r => r.unlock === rid);
         if (next && !S.open.includes(next.id)) { S.open.push(next.id); pushFx({ type: "region_open", id: next.id }); }
       }
-      if (S.packs.length < B.pack_cap + 2) { S.packs.push({ region: rid, raid: true, tier: 2 }); S.packsGot++; }
+      if (S.packs.length < packCap() + 4) { S.packs.push({ region: rid, raid: true, tier: 2 }); S.packsGot++; }
       S.raidCd[rid] = B.raid_cd_s;
       pushFx({ type: "raid_win", region: rid });
     }
 
-    // ---------- 时钟 ----------
+    // ---------- 时钟与刷图效率 ----------
     function magicPerSec() { return S.recent.reduce((a, x) => a + x.m, 0) / Math.max(5, Math.min(30, S.time)); }
-    // 法术与机关以本地基础值结算，换上新守军不会改变其强度。
-    const pw = () => 1;
+    function metrics() {
+      const rp = S.recentParties || [];
+      const win = Math.max(10, Math.min(60, S.time));
+      const total = rp.length;
+      const stopped = rp.filter(x => x.ok);
+      const packs = rp.reduce((a, x) => a + x.packs, 0);
+      const avgClearS = stopped.length ? r2(stopped.reduce((a, x) => a + x.clearS, 0) / stopped.length) : 0;
+      return {
+        magicPerMin: Math.round(magicPerSec() * 60),
+        packsPerMin: r2(packs * 60 / win),
+        stopsPerMin: r2(stopped.length * 60 / win),
+        stopRate: total ? Math.round(stopped.length / total * 100) : 100,
+        avgClearS,
+        dropPct: Math.round(packDropChance(S.region) * 100),
+        pity: [S.noPackStops || 0, B.pack_pity_stops || 6],
+        packCap: packCap()
+      };
+    }
     function step(dt) {
       if (!S) return;
       S.time += dt;
       while (S.recent.length && S.time - S.recent[0].t > 30) S.recent.shift();
+      S.recentParties = S.recentParties || [];
+      while (S.recentParties.length && S.time - S.recentParties[0].t > 60) S.recentParties.shift();
       const mps = magicPerSec();
       S.mpsAvg = S.time < 60 ? mps : S.mpsAvg * (1 - dt / 120) + mps * (dt / 120);
+      const ppm = metrics().packsPerMin;
+      S.packsPerMinAvg = S.time < 60 ? ppm : (S.packsPerMinAvg || ppm) * (1 - dt / 120) + ppm * (dt / 120);
       if (S.packCd[S.region] > -REGIONS[S.region].pack_cd) S.packCd[S.region] -= dt;
       for (const r in S.raidCd) if (S.raidCd[r] > 0) S.raidCd[r] -= dt;
       S.spawnT -= dt;
-      const crowded = S.visitors.some(v => !v.done && v.fi === 0 && v.progress < 0.9);
+      const crowded = S.visitors.filter(v => !v.done && v.fi === 0).length >= 6;
       if (S.spawnT <= 0 && !S.raid && S.parties.length < B.max_parties && !crowded) {
-        const p = spawnParty(false), cap = region().flow_cap || 120;
+        const p = spawnParty(false), cap = region().flow_cap || 180;
         S.spawnT = Math.max(B.party_gap_s, p.vids.length * 60 / cap);
       }
       for (let fi = S.floors.length - 1; fi >= 0; fi--) tickFloor(fi, dt);
@@ -767,9 +850,12 @@
       S.huntTargets[rid] = key;
       return { ok: true };
     }
-    function openPack() {
-      const pk = S.packs.shift();
-      if (!pk) return { ok: false };
+    function pushFeed(entry) {
+      S.autoFeed = S.autoFeed || [];
+      S.autoFeed.unshift(Object.assign({ t: S.time }, entry));
+      if (S.autoFeed.length > 10) S.autoFeed.length = 10;
+    }
+    function openSinglePack(pk, isAuto) {
       const R = REGIONS[pk.region], got = [], tier = pk.tier || 0;
       const picks = B.pack_tier_picks[tier];
       const target = !pk.raid && pk.hunt && R.pool.find(([kind, id]) => kind + ":" + id === pk.hunt);
@@ -777,14 +863,27 @@
       const finds = S.finds[pk.region] ??= {};
       let found = false;
       const misses = S.huntMisses?.[pk.region]?.[pk.hunt] || 0;
+      const autoScrapMax = S.autoScrapOn && runeLv("auto_scrap") > 0 ? runeLv("auto_scrap") - 1 : -1;
+      const scrapped = { n: 0, dust: 0, magic: 0 };
       for (let i = 0; i < picks; i++) {
         let e = wpick(R.pool);
         if (target && !found && i === picks - 1 && (misses >= 2 || rng() < 0.35)) e = target;
         if (pk.raid && i === 0) e = ["boss", pick(R.raid_boss), 1];
         if (pk.raid && i === 1 && R.unique && rng() < B.unique_chance) e = ["item", R.unique, 1];
         const [kind, id] = e;
-        if (kind === "item") { const it = rollItem(id, pk.raid || tier >= 2, pk.region); S.items.push(it); got.push({ kind, uid: it.uid, id, rar: it.rar }); }
-        else if (kind === "mob") {
+        if (kind === "item") {
+          const it = rollItem(id, pk.raid || tier >= 2, pk.region);
+          const isHuntHit = !!(target && "item:" + id === pk.hunt);
+          if (autoScrapMax >= 0 && it.rar <= autoScrapMax && !ITEMS[id].unique && !isHuntHit) {
+            const d = scrapValue(it), mg = scrapMagic(it);
+            S.dust += d; S.magic += mg; S.totalMagic += mg;
+            scrapped.n++; scrapped.dust += d; scrapped.magic += mg;
+            got.push({ kind: "scrapped", id, rar: it.rar, dust: d, magic: mg });
+          } else {
+            S.items.push(it);
+            got.push({ kind, uid: it.uid, id, rar: it.rar });
+          }
+        } else if (kind === "mob") {
           const m = newMob(id); m.hp = mobMax(m).hp; S.mobs.push(m);
           got.push({ kind, uid: m.uid, id, dup: S.mobs.filter(x => x.id === id && x.star === 1).length });
         } else if (kind === "boss") {
@@ -813,8 +912,18 @@
       }
       const dust = B.pack_tier_dust[tier] * (1 + regionIdx(pk.region));
       if (dust) { S.dust += dust; got.push({ kind: "dust", n: dust }); }
-      pushFx({ type: "pack_open", region: pk.region, got, tier });
-      return { ok: true, got, raid: pk.raid, region: pk.region, tier };
+      if (isAuto) {
+        const highlights = got.filter(g => g.hunt || g.kind === "boss" || g.kind === "skill" || (g.kind === "item" && g.rar >= 2));
+        pushFeed({ region: pk.region, tier, highlights, scrapped, kept: got.filter(g => g.kind === "item" || g.kind === "mob").length });
+      }
+      return { ok: true, got, raid: pk.raid, region: pk.region, tier, scrapped };
+    }
+    function openPack() {
+      const pk = S.packs.shift();
+      if (!pk) return { ok: false };
+      const res = openSinglePack(pk, false);
+      pushFx({ type: "pack_open", region: pk.region, got: res.got, tier: res.tier });
+      return res;
     }
 
     function install(kind, uid, fi, si) {
@@ -876,19 +985,22 @@
     }
     const regionIdx = rid => Math.max(0, DATA.regions.findIndex(r => r.id === rid));
     function levelBoss(uid) { const b = findBoss(uid); if (!b || b.souls < bossSoulsNeed(b)) return { ok: false }; b.souls -= bossSoulsNeed(b); b.lv++; if (b.revive <= 0) b.hp = bossMax(b).hp; pushFx({ type: "levelup", kind: "boss", uid }); return { ok: true }; }
-    const scrapValue = it => B.dust_rarity[it.rar] * (1 + Math.min(it.enh, B.item_enh_magic_max)) * (1 + regionIdx(S.region));
+    const scrapValue = it => Math.round(B.dust_rarity[it.rar] * (1 + Math.min(it.enh, B.item_enh_magic_max)) * (1 + regionIdx(S.region)) * alchMult());
+    const scrapMagic = it => Math.round(((B.alch_magic_base && B.alch_magic_base[it.rar]) || 10) * (1 + regionIdx(S.region) * 0.6) * alchMult());
     function scrap(uid) {
       const it = findItem(uid);
       if (!it || it.lock || placeOf("item", uid)) return { ok: false };
-      const d = scrapValue(it);
-      S.items = S.items.filter(x => x !== it); S.dust += d;
-      return { ok: true, dust: d };
+      const d = scrapValue(it), mg = scrapMagic(it);
+      S.items = S.items.filter(x => x !== it); S.dust += d; S.magic += mg; S.totalMagic += mg;
+      return { ok: true, dust: d, magic: mg };
     }
     function scrapMob(uid) {
       const m = findMob(uid);
       if (!m || placeOf("mob", uid)) return { ok: false };
-      const d = 2 * m.lv * (m.star || 1); S.mobs = S.mobs.filter(x => x !== m); S.dust += d;
-      return { ok: true, dust: d };
+      const d = Math.round(2 * m.lv * (m.star || 1) * alchMult());
+      const mg = Math.round(12 * m.lv * (m.star || 1) * alchMult());
+      S.mobs = S.mobs.filter(x => x !== m); S.dust += d; S.magic += mg; S.totalMagic += mg;
+      return { ok: true, dust: d, magic: mg };
     }
     // 合成：同底版同品质三件 → 高一档（保留第一件的强化和词缀，加一条新词缀）
     function mergeable(uid) { const it = findItem(uid); return it && it.rar < 3 && !ITEMS[it.id].unique ? S.items.filter(x => x.id === it.id && x.rar === it.rar && x !== it && !x.lock).sort((a, b) => (placeOf("item", a.uid) ? 1 : 0) - (placeOf("item", b.uid) ? 1 : 0) || a.enh - b.enh).slice(0, 2) : []; }
@@ -904,6 +1016,31 @@
       if (it.rar === 3 && !it.affixes.some(a => AFFIX[a.id].slot === "special")) it.affixes.push({ id: pick(DATA.specials).id, v: 0 });
       pushFx({ type: "levelup", kind: "item", uid });
       return { ok: true };
+    }
+    // 魔盒升阶：任意 5 件未锁定、未上阵的同阶散件 → 1 件高一阶装备
+    function cubeMergeable(rar) {
+      if (rar < 0 || rar >= 3) return [];
+      return S.items.filter(x => x.rar === rar && !x.lock && !ITEMS[x.id].unique && !placeOf("item", x.uid))
+        .sort((a, b) => a.enh - b.enh || a.affixes.length - b.affixes.length);
+    }
+    function cubeMerge(rar) {
+      const need = B.cube_merge_n || 5;
+      const list = cubeMergeable(rar);
+      if (list.length < need) return { ok: false };
+      const eat = list.slice(0, need);
+      const baseId = pick(eat).id;
+      S.items = S.items.filter(x => !eat.includes(x));
+      const nextRar = rar + 1, affixes = [];
+      for (let k = 0; k < nextRar; k++) {
+        const A = pickAffix(affixes.map(a => a.id), S.region);
+        if (!A) break;
+        affixes.push({ id: A.id, v: rollV(A, nextRar) });
+      }
+      if (nextRar === 3) affixes.push({ id: pick(DATA.specials).id, v: 0 });
+      const it = newItem(baseId, nextRar, affixes);
+      S.items.push(it);
+      pushFx({ type: "levelup", kind: "item", uid: it.uid });
+      return { ok: true, item: it };
     }
     // 合成吃掉场上的那只时，合成结果接它的位置
     function takeSlot(kind, main, others) {
@@ -950,9 +1087,14 @@
       return { ok: n > 0, n };
     }
     function scrapAll(maxRar) {
-      let dust = 0;
-      for (const it of S.items.slice()) if (!it.lock && it.rar <= maxRar && !ITEMS[it.id].unique && !placeOf("item", it.uid)) dust += scrap(it.uid).dust || 0;
-      return { ok: dust > 0, dust };
+      let dust = 0, magic = 0;
+      for (const it of S.items.slice()) {
+        if (!it.lock && it.rar <= maxRar && !ITEMS[it.id].unique && !placeOf("item", it.uid)) {
+          const r = scrap(it.uid);
+          dust += r.dust || 0; magic += r.magic || 0;
+        }
+      }
+      return { ok: dust > 0 || magic > 0, dust, magic };
     }
     const rerollCost = it => B.reroll_dust * (1 + it.rar);
     function reroll(uid, ai) {
@@ -972,6 +1114,41 @@
       pushFx({ type: "levelup", kind: "item", uid });
       return { ok: true };
     }
+
+    // ---------- 城主符文树购买与扩建 ----------
+    function buyRune(id) {
+      if (!canBuyRune(id)) return { ok: false };
+      const cost = runeCost(id);
+      const oldHpMult = hpMult();
+      S.magic -= cost;
+      S.runes = S.runes || {};
+      S.runes[id] = runeLv(id) + 1;
+      if (id === "slot_cap") {
+        for (const fl of S.floors) {
+          if (fl.items.length < B.item_slot_cap) fl.items.push(null);
+          if (fl.mobs.length < B.mob_slot_cap) fl.mobs.push(null);
+        }
+        pushFx({ type: "slot", fi: 0, kind: "both" });
+      } else if (id === "dig_b2" || id === "dig_b3") {
+        const target = id === "dig_b2" ? 2 : 3;
+        const ni = Math.min(B.item_slot_cap, B.first_item_slots + runeLv("slot_cap"));
+        const nm = Math.min(B.mob_slot_cap, B.first_mob_slots + runeLv("slot_cap"));
+        while (S.floors.length < target) {
+          S.floors.push(newFloor(S.floors.length + 1, ni, nm));
+          S.digs = S.floors.length - 1;
+          pushFx({ type: "dig", fi: S.floors.length - 1 });
+        }
+      } else if (id === "skill_slot") {
+        const target = Math.min(B.skill_slot_costs.length, 1 + S.runes[id]);
+        while (S.slots.length < target) { S.slots.push(null); S.skillCd.push(1); }
+      } else if (id === "legion_hp") {
+        const ratio = hpMult() / oldHpMult;
+        for (const m of S.mobs) if (m.revive <= 0) m.hp = Math.min(mobMax(m).hp, Math.round(m.hp * ratio));
+        for (const b of S.bosses) if (b.revive <= 0) b.hp = Math.min(bossMax(b).hp, Math.round(b.hp * ratio));
+      }
+      pushFx({ type: "rune", id, lv: S.runes[id] });
+      return { ok: true, id, lv: S.runes[id] };
+    }
     const itemSlotCost = fl => fl.items.length >= B.item_slot_cap ? null : Math.round(B.item_slot_cost * Math.pow(B.item_slot_mult, fl.itemBuys + fl.depth - 1));
     const mobSlotCost = fl => fl.mobs.length >= B.mob_slot_cap ? null : Math.round(B.mob_slot_cost * Math.pow(B.mob_slot_mult, fl.mobBuys + fl.depth - 1));
     function buySlot(fi, kind) {
@@ -983,16 +1160,11 @@
       pushFx({ type: "slot", fi, kind });
       return { ok: true };
     }
-    const digCost = () => S.digs < B.dig_costs.length ? B.dig_costs[S.digs] : null;
-    function dig() {
-      const c = digCost(); if (c == null || S.magic < c) return { ok: false };
-      S.magic -= c; S.digs++;
-      S.floors.push(newFloor(S.floors.length + 1, 1, 1));
-      pushFx({ type: "dig", fi: S.floors.length - 1 });
-      return { ok: true };
-    }
-    const skillSlotCost = () => S.slots.length < B.skill_slot_costs.length ? B.skill_slot_costs[S.slots.length] : null;
-    function buySkillSlot() { const c = skillSlotCost(); if (c == null || S.magic < c) return { ok: false }; S.magic -= c; S.slots.push(null); S.skillCd.push(1); return { ok: true }; }
+    const nextDigRune = () => S.floors.length === 1 ? "dig_b2" : S.floors.length === 2 ? "dig_b3" : null;
+    const digCost = () => { const id = nextDigRune(); return id ? runeCost(id) : null; };
+    function dig() { const id = nextDigRune(); return id ? buyRune(id) : { ok: false }; }
+    const skillSlotCost = () => runeCost("skill_slot");
+    function buySkillSlot() { return buyRune("skill_slot"); }
     function setSkill(i, id) {
       if (i < 0 || i >= S.slots.length || (id && !S.skills.includes(id))) return { ok: false };
       const j = id ? S.slots.indexOf(id) : -1;
@@ -1003,7 +1175,7 @@
     function regionInfo(id) {
       const R = REGIONS[id];
       const kinds = [...new Set(R.kinds)].map(k => KINDS[k]);
-      return { id, scale: R.scale, bounty: R.bounty, packCd: R.pack_cd, party: R.party, unlock: R.unlock, kinds: kinds.map(k => k.id), traits: [...new Set(kinds.flatMap(k => k.traits || []))], skills: [...new Set(kinds.flatMap(k => k.skills || []))], open: S.open.includes(id), cleared: S.cleared.includes(id), raid: R.raid, raidBoss: R.raid_boss, pool: R.pool };
+      return { id, scale: R.scale, bounty: R.bounty, packCd: R.pack_cd, packP: R.pack_p ?? B.pack_base_p, party: R.party, unlock: R.unlock, kinds: kinds.map(k => k.id), traits: [...new Set(kinds.flatMap(k => k.traits || []))], skills: [...new Set(kinds.flatMap(k => k.skills || []))], open: S.open.includes(id), cleared: S.cleared.includes(id), raid: R.raid, raidBoss: R.raid_boss, pool: R.pool };
     }
 
     // ---------- 存档、离线 ----------
@@ -1013,24 +1185,33 @@
         const d = typeof raw === "string" ? JSON.parse(raw) : raw;
         if (!d || !d.S || d.S.version !== DATA.version) return false;
         S = d.S;
+        S.runes = S.runes || {};
+        S.recentParties = S.recentParties || [];
+        S.autoFeed = S.autoFeed || [];
+        if (S.autoOpenOn === undefined) S.autoOpenOn = true;
+        if (S.autoScrapOn === undefined) S.autoScrapOn = true;
         rng = mulberry32((S.seed + Math.floor(S.time * 1000)) >>> 0);
         fxQ = [];
         now = now ?? Date.now();
-        const away = Math.min(B.offline_cap_s, Math.max(0, (now - (S.lastSeen || now)) / 1000));
+        const away = Math.min(offlineCapS(), Math.max(0, (now - (S.lastSeen || now)) / 1000));
         S.offline = null;
         if (away > 60) {
-          const gain = Math.round(S.mpsAvg * away * B.offline_rate);
+          const rate = offlineRate();
+          const gain = Math.round(S.mpsAvg * away * rate);
           S.magic += gain; S.totalMagic += gain;
           const finished = S.partiesStopped + S.partiesLost;
           const xpRate = (S.partiesStopped * B.mob_xp_stop + S.partiesLost * B.mob_xp_defense) / Math.max(1, S.time);
-          const mobXp = finished ? Math.floor(xpRate * away * B.offline_rate) : 0;
+          const mobXp = finished ? Math.floor(xpRate * away * rate) : 0;
           for (const uid of garrison()) awardMobXp(uid, mobXp);
-          S.offline = { secs: Math.round(away), gain, mobXp };
-          if (away >= 300 && S.huntTargets?.[S.region] && stopsIn(S.region) > 0 && S.packs.length < B.pack_cap) {
-            S.packs.push(makeHuntPack(S.region, 0));
+          const cap = packCap();
+          const ppm = S.packsPerMinAvg || (stopsIn(S.region) > 0 ? 0.5 : 0);
+          let offlinePacks = Math.min(Math.max(0, cap - S.packs.length), Math.floor(ppm * (away / 60) * rate));
+          if (offlinePacks === 0 && away >= 300 && stopsIn(S.region) > 0 && S.packs.length < cap) offlinePacks = 1;
+          for (let i = 0; i < offlinePacks; i++) {
+            S.packs.push(makeHuntPack(S.region, rollTier([])));
             S.packsGot++;
-            S.offline.huntRegion = S.region;
           }
+          S.offline = { secs: Math.round(away), gain, mobXp, packs: offlinePacks, huntRegion: offlinePacks > 0 && S.huntTargets?.[S.region] ? S.region : null };
         }
         S.lastSeen = now;
         return true;
@@ -1040,10 +1221,12 @@
     if (!(saved && loadSave(saved, opts && opts.now))) startNew(opts && opts.seed);
 
     return {
-      DATA, ITEMS, MOBS, BOSSES, KINDS, REGIONS, SKILLS, AFFIX, REACTIONS,
+      DATA, ITEMS, MOBS, BOSSES, KINDS, REGIONS, SKILLS, AFFIX, REACTIONS, RUNES,
       get state() { return S; },
       region, findItem, findMob, findBoss, placeOf, itemSc, mobMax, mobXpNeed, bossMax, bossSoulsNeed, goalTier, goalBonus, regionInfo,
-      huntInfo, setHunt, liveMobs, liveBoss, floorClear, mergeable, scrapValue, mobMergeable, mergeMob, bossFood, feedBoss, feedValue, lockItem, mergeAll, scrapAll, mobSkill, boss2,
+      huntInfo, setHunt, liveMobs, liveBoss, floorClear, mergeable, scrapValue, scrapMagic, cubeMergeable, cubeMerge,
+      mobMergeable, mergeMob, bossFood, feedBoss, feedValue, lockItem, mergeAll, scrapAll, mobSkill, boss2,
+      runeLv, runeCost, runeReqOk, canBuyRune, buyRune, packCap, packDropChance, offlineRate, offlineCapS, metrics, setAutoOpen, setAutoScrap,
       rerollCost, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveMul,
       step, drainFx, magicPerSec, setRegion, startRaid, raidReady, openPack, install, uninstall,
       raidNeed, stopsIn, deployAll, deployCount, pw, setHeat, setAutoHeat, heatOf, heatMaxOf, heatCapOf, autoFill, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill,
