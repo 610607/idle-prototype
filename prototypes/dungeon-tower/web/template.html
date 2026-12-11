@@ -1247,7 +1247,8 @@ __ENGINE__
       h += `<span class="rr rar${rar}">${LOC.rar[rar]}</span> <span class="rr">${ilvl(o)}</span>`;
       body = `<div class="tx">${tx.stat}</div><div class="af">◇ ${tx.skill}</div>` + gearAffixHtml(o, placed, st) + `<div class="st">${t("earned", { n: nf(o.earned) })}</div>`;
       acts = (rar < 3 ? `<button class="gold" data-mmerge="${o.uid}" ${G.mobMergeable(o.uid).length >= 2 ? "" : "disabled"}>${t("mob_merge_n", { n: Math.min(3, same + 1) })}</button>` : "") +
-        (placed ? `<button class="sm" data-off="mob:${o.uid}">${t("remove")}</button>` : `<button class="sm" data-scrapm="${o.uid}">${t("scrap", { n: 2 * (o.lv || 1) * (o.star || 1) })}</button>`);
+        `<button class="sm" data-lock="${o.uid}">${o.lock ? t("unlock") : t("lock")}</button>` +
+        (placed ? `<button class="sm" data-off="mob:${o.uid}">${t("remove")}</button>` : `<button class="sm" data-scrapm="${o.uid}" ${o.lock ? "disabled" : ""}>${t("scrap", { n: 2 * (o.lv || 1) * (o.star || 1) })}</button>`);
     } else {
       const tx = bossText(o), need = G.bossSoulsNeed(o), food = G.bossFood(o.uid);
       h += `<span class="rr rar3">${t("lv", { n: o.lv })} · ${need === Infinity ? t("max") : t("souls", { n: o.souls, need })}</span>`;
