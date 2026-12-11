@@ -63,7 +63,7 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 #tower { flex:1 1 auto; min-width:0; height:128px; position:relative; overflow:hidden; background:#0b090e; }
 #cv { display:block; width:100%; height:100%; cursor:pointer; }
 #pagewrap { flex:1 1 auto; min-height:0; position:relative; display:flex; flex-direction:column; background:var(--panel); }
-#toast { position:absolute; left:50%; top:4px; transform:translateX(-50%); z-index:8; padding:4px 10px; background:#140f19f2; border:1.5px solid var(--gold); color:#fff2cc; font-size:12.5px; font-weight:700; pointer-events:none; opacity:0; transition:opacity .18s; width:max-content; max-width:min(480px, calc(100% - 16px)); }
+#toast { position:absolute; left:50%; bottom:88px; transform:translateX(-50%); z-index:8; padding:4px 10px; background:#140f19f2; border:1.5px solid var(--gold); color:#fff2cc; font-size:12.5px; font-weight:700; pointer-events:none; opacity:0; transition:opacity .18s; width:max-content; max-width:min(480px, calc(100% - 16px)); }
 #toast.on { opacity:1; }
 #hint { position:absolute; left:50%; top:4px; transform:translateX(-50%); z-index:9; padding:4px 10px; background:#1a141ef5; border:1.5px solid var(--gold); color:#ffefc4; font-size:12.5px; font-weight:700; display:none; align-items:center; gap:6px; width:max-content; max-width:calc(100% - 16px); }
 #hint.on { display:flex; }
@@ -310,6 +310,7 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 .pm.cur small::before { content:attr(data-l); margin-right:4px; color:#c8b490; }
 .dk-card { flex:1 1 auto; min-height:0; overflow-y:auto; margin-top:6px; }
 .dk-card .insp-box { position:static; }
+.cur-h { margin:8px 0 4px; font-size:12px; color:#c8b490; }
 .dk-sheet { display:none; }
 .cell { width:68px; height:68px; padding:0; position:relative; display:block; background:#16141d; border:2px solid var(--r0); color:#fff; overflow:hidden; -webkit-touch-callout:none; touch-action:pan-y; }
 .cell:hover:not(:disabled) { filter:brightness(1.12); border-color:inherit; }
@@ -338,7 +339,9 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 .cell.drop-ok { border-color:#5eff7a !important; border-style:solid; }
 .cell.drop-no { filter:brightness(.4); }
 .cell.src { opacity:.35; }
-.ghost { position:fixed; left:0; top:0; z-index:70; pointer-events:none; margin:0; }
+.ghost { position:fixed; left:0; top:0; z-index:70; pointer-events:none; margin:0; opacity:.92; box-shadow:0 6px 14px #000c, 0 0 0 2px #ffe08a; }
+.ghost .c-tr { display:none; }
+.lt.drop-ok { box-shadow:inset 0 0 0 2px #5eff7a; }
 .drop-txt { position:fixed; z-index:71; pointer-events:none; font-size:20px; font-weight:900; color:#ffe08a; text-shadow:0 2px 0 #000, 0 0 3px #000; transform:translate(-50%, -50%); white-space:nowrap; }
 .drop-txt.no { color:#ff8a7a; }
 /* 开包结果格 */
@@ -1325,7 +1328,7 @@ __ENGINE__
     else main = firstEmpty(k, fi) ? btn("put", t(G.placeOf(k, cand.uid) ? "dk_move" : "dk_put"), "gold main") : btn("put", t("dk_pick_slot"), "main", true);
     const show = cand || occ;
     const sub = show && PHONE() ? btn("detail", t("dk_detail"), "sub") : "";
-    const card = show ? readCard(k, show) : "";
+    const card = show ? readCard(k, show) + (cand && occ && !PHONE() ? `<div class="cur-h">${t("cmp_cur")}</div>` + readCard(k, occ) : "") : "";
     const mini = !PHONE() && cand && occ ? `<div class="pair-mini"><div class="pm cur">${icon(artOf(k, occ))}<div><b class="rar${rarOf(k, occ)}">${nameOf(k, occ)}</b><small data-l="${t("cmp_cur")}">${k === "boss" ? t("lv", { n: occ.lv }) : ilvl(occ)}</small></div></div><div class="pm">${icon(artOf(k, cand))}<div><b class="rar${rarOf(k, cand)}">${nameOf(k, cand)}</b><small>${k === "boss" ? t("lv", { n: cand.lv }) : ilvl(cand)}</small></div></div></div>` : "";
     return { main: `${mini}<div class="bar-txt">${lines}</div>${PHONE() ? "" : `<div class="dk-card">${card}</div>`}<div class="bar-acts">${main}${sub}</div>`, card };
   }
@@ -1501,7 +1504,7 @@ __ENGINE__
     if (html !== pageHtml || lastTab !== tab) {
       const body = $("page-body"), top = lastTab === tab ? body.scrollTop : 0, g0 = $("dk-grid"), gTop = lastTab === tab && g0 ? g0.scrollTop : 0;
       body.innerHTML = html; body.scrollTop = top;
-      const g1 = $("dk-grid"); if (g1) g1.scrollTop = gTop;
+      const g1 = $("dk-grid"); if (g1) g1.scrollTop = gTop; markDrop();
       pageHtml = html; lastTab = tab;
     }
     glowUids.clear();
@@ -1603,6 +1606,7 @@ __ENGINE__
     if (cell) {
       if (cell.dataset.slot) {
         const [k, fi, si] = cell.dataset.slot.split(":"), same = slotSel && slotSel.kind === k && slotSel.fi === +fi && slotSel.si === +si;
+        if (pick && pick.kind === k && !same && slotOcc(k, +fi, +si) !== pick.uid) { place(k, pick.uid, +fi, +si); pick = null; slotSel = { kind: k, fi: +fi, si: +si }; onlyBetter = null; dkDetail = false; dirty = true; return; }
         slotSel = same ? null : { kind: k, fi: +fi, si: +si }; onlyBetter = null;
         if (!same) { dkKind = k; if (pick && pick.kind !== k) pick = null; }
         dkDetail = false; dirty = true; return;
@@ -1658,16 +1662,29 @@ __ENGINE__
     g.classList.add("ghost"); g.classList.remove("sel", "dim"); g.style.width = r.width + "px"; g.style.height = r.height + "px";
     document.body.appendChild(g); d.ghost = g;
     d.el.classList.add("src");
-    for (const c of $("page-body").querySelectorAll(".cell[data-slot]")) c.classList.add(c.dataset.slot.startsWith(d.kind + ":") ? "drop-ok" : "drop-no");
-    if (d.from && $("dk-grid")) $("dk-grid").classList.add("drop-ok");
+    markDrop();
     try { navigator.vibrate && navigator.vibrate(8); } catch (e) {}
     moveGhost();
+  }
+  // 拖着时高亮能放的槽；层签也能放：停在层签上一会儿就切到那层
+  function markDrop() {
+    const d = drag; if (!d || !d.on) return;
+    for (const c of $("page-body").querySelectorAll(".cell[data-slot]")) c.classList.add(c.dataset.slot.startsWith(d.kind + ":") ? "drop-ok" : "drop-no");
+    if (d.from && $("dk-grid")) $("dk-grid").classList.add("drop-ok");
+    for (const c of $("page-body").querySelectorAll(".cell[data-uid]")) if (+c.dataset.uid === d.uid) c.classList.add("src");
+    for (const c of document.querySelectorAll(".lt")) c.classList.add("drop-ok");
+  }
+  function hoverTab(x, y) {
+    const el = document.elementFromPoint(x, y), lt = el && el.closest(".lt"), fi = lt ? +lt.dataset.fi : -1;
+    if (fi === drag.tabFi) return;
+    clearTimeout(drag.tabT); drag.tabFi = fi;
+    if (fi >= 0 && fi !== activeFi) drag.tabT = setTimeout(() => { if (drag && drag.on) { setFloor(fi); slotSel = null; renderPage(); renderStrip(); } }, 350);
   }
   const ghostXY = () => [drag.lx, drag.ly - (drag.touch ? 40 : 0)];
   function moveGhost() { const [x, y] = ghostXY(); drag.ghost.style.transform = `translate(${x - 34}px,${y - 34}px)`; }
   function endDrag() {
     const d = drag; if (!d) return;
-    clearTimeout(d.timer);
+    clearTimeout(d.timer); clearTimeout(d.tabT);
     if (d.ghost) d.ghost.remove();
     for (const c of document.querySelectorAll(".drop-ok,.drop-no,.src")) c.classList.remove("drop-ok", "drop-no", "src");
     drag = null; dirty = true;
@@ -1675,8 +1692,8 @@ __ENGINE__
   function dropText(x, y, txt, bad) {
     const el = document.createElement("div"); el.className = "drop-txt" + (bad ? " no" : ""); el.textContent = txt;
     el.style.left = x + "px"; el.style.top = y + "px"; document.body.appendChild(el);
-    if (el.animate && !RM) el.animate([{ transform: "translate(-50%,-50%)", opacity: 1 }, { transform: "translate(-50%,calc(-50% - 24px))", opacity: 0 }], { duration: 600, easing: "ease-out" }).onfinish = () => el.remove();
-    else setTimeout(() => el.remove(), 600);
+    if (el.animate && !RM) el.animate([{ transform: "translate(-50%,-50%)", opacity: 1 }, { transform: "translate(-50%,calc(-50% - 24px))", opacity: 0 }], { duration: 600, easing: "ease-out", fill: "forwards" });
+    setTimeout(() => el.remove(), 650);
   }
   function dropAt() {
     const d = drag, [x, y] = ghostXY();
@@ -1691,7 +1708,7 @@ __ENGINE__
       if (!r.ok) dropText(x, y, t("drop_no"), true);
       else {
         dropText(x, y, t(d.from ? (r.swapped ? "drop_swap" : "drop_move") : wasPlaced ? "drop_move" : "drop_put"));
-        G.markSeen(d.uid); slotSel = { kind: k, fi: +fi, si: +si }; pick = null; save();
+        G.markSeen(d.uid); slotSel = null; pick = null; save();
       }
     } else if (toGrid && d.from) { G.uninstall(d.kind, d.uid); dropText(x, y, t("drop_off")); save(); }
     else if (d.ghost.animate && !RM) {
@@ -1709,7 +1726,7 @@ __ENGINE__
       if (!far) return;
       startDrag();
     }
-    moveGhost();
+    moveGhost(); hoverTab(...ghostXY());
   });
   addEventListener("pointerup", e => { if (!drag || e.pointerId !== drag.id) return; if (drag.on) dropAt(); else endDrag(); });
   addEventListener("pointercancel", e => { if (drag && e.pointerId === drag.id && !drag.on) endDrag(); });
@@ -1746,7 +1763,8 @@ __ENGINE__
     const gear = g => (g.kind === "item" || g.kind === "mob" || g.kind === "boss") && g.uid ? findAny(g.kind, g.uid) : null;
     for (const g of keep) { const o = gear(g); g.up = o && !G.placeOf(g.kind, o.uid) ? upTarget(g.kind, o) : null; }
     const score = g => (g.hunt ? 1000 : 0) + (g.kind === "boss" ? 500 : g.kind === "skill" ? 400 : 0) + (g.up ? 200 : 0) + (g.kind === "item" || g.kind === "mob" ? (g.rar || 0) * 20 : 0);
-    keep.sort((a, b) => score(b) - score(a));
+    const pw = g => { const o = gear(g); return o ? power(g.kind, o) : 0; };
+    keep.sort((a, b) => score(b) - score(a) || pw(b) - pw(a));
     const cap = PHONE() ? 15 : 14, shown = keep.slice(0, cap), folded = keep.length - shown.length;
     const sumParts = [];
     if (folded > 0) sumParts.push(t("pack_summary", { n: folded }));
