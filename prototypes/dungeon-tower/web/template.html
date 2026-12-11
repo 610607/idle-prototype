@@ -533,6 +533,7 @@ button.gold:hover:not(:disabled) { filter:brightness(1.1); }
 #pack-chip.none .pk-bar { background:#ffd56a; }
 .bar-sum { display:flex; flex-direction:column; gap:4px; font-size:12.5px; }
 .bar-sum b { color:#ffe5a3; font-size:13.5px; }
+.bar-sum.ph { gap:2px; font-size:12px; min-width:0; }
 @media (max-width: 760px) {
   #hud { height:70px; }
   #page-nav { height:calc(62px + env(safe-area-inset-bottom)); }
@@ -652,7 +653,7 @@ __ENGINE__
   function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ tab, bagKind, activeFi, rmUser })); } catch (e) {} }
   function save() { try { localStorage.setItem(SAVE_KEY, G.exportSave()); } catch (e) {} }
   window.__export = () => G.exportSave();
-  window.__import = raw => { if (G.loadSave(raw)) { save(); dirty = true; return true; } return false; };
+  window.__import = raw => { if (G.loadSave(raw)) { save(); dirty = true; dkAuto = true; slotSel = null; return true; } return false; };
   window.__reset = () => { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(UI_KEY); location.reload(); };
   window.__drawer = () => {};
   addEventListener("pagehide", save);
@@ -1507,7 +1508,7 @@ __ENGINE__
       const best = pool.reduce((a, o) => power(k, o) > power(k, a) ? o : a, pool[0]), bp = power(k, best);
       for (let si = 0; si < slots.length; si++) {
         const cur = slots[si] && findAny(k, slots[si]);
-        if (!cur || bp > power(k, cur) * UP) { slotSel = { kind: k, fi, si }; dkKind = k; pick = { kind: k, uid: best.uid }; return true; }
+        if (!cur || bp > power(k, cur) * UP) { slotSel = { kind: k, fi, si }; dkKind = k; pick = { kind: k, uid: best.uid, auto: fi }; return true; }
       }
     }
     return false;
@@ -1516,6 +1517,7 @@ __ENGINE__
     const st = S(), fi = Math.min(activeFi, st.floors.length - 1), fl = st.floors[fi];
     if (slotSel && (slotSel.fi !== fi || slotSel.fi >= st.floors.length)) slotSel = null;
     if (pick && !findAny(pick.kind, pick.uid)) pick = null;
+    if (pick && pick.auto != null && pick.auto !== fi) pick = null;  // 自动选的那件只管它那一层
     if (dkAuto) { dkAuto = false; if (!slotSel && !pick) autoPick(fi); }
     const [cls, why] = floorWhy(fl), vs = st.visitors.filter(v => !v.done && v.fi === fi && v.progress >= 0).length;
     const title = fi === st.floors.length - 1 ? t("floor_lord", { n: fl.depth }) : t("floor", { n: fl.depth });
@@ -1588,6 +1590,7 @@ __ENGINE__
       const fl = S().floors[fi], pw = (k, u) => { const o = u && findAny(k, u); return o ? power(k, o) : 0; };
       const tot = fl.items.reduce((a, u) => a + pw("item", u), 0) + fl.mobs.reduce((a, u) => a + pw("mob", u), 0) + pw("boss", fl.boss);
       const b = fl.boss && G.findBoss(fl.boss);
+      if (PHONE()) return { main: `<div class="bar-sum ph"><div class="bar-l">${t("dk_sum_pw", { n: nf(tot) })}${b && b.revive > 0 ? " · " + t("dk_sum_boss_dead", { s: secs(b.revive) }) : ""}</div><div class="bar-tip">${t("dk_sum_none")}</div></div>` };
       return { main: `<div class="bar-sum"><b>${t("dk_sum_t")}</b><div class="bar-l">${t("dk_sum_pw", { n: nf(tot) })}</div><div class="bar-l">${t("dk_sum_slots", { i: fl.items.filter(Boolean).length, mi: fl.items.length, m: fl.mobs.filter(Boolean).length, mm: fl.mobs.length })}</div>${b ? `<div class="bar-l">${b.revive > 0 ? t("dk_sum_boss_dead", { s: secs(b.revive) }) : t("dk_sum_boss_ok")}</div>` : ""}<div class="bar-tip">${t("dk_sum_none")}</div></div>` };
     }
     const btn = (act, lab, cls, dis) => `<button class="${cls || ""}" data-do="${act}" ${dis ? "disabled" : ""}>${lab}</button>`;
