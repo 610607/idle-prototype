@@ -215,3 +215,27 @@ test("勇者队长：开前哨后降服的队长收编成层主，已有同名�
   assert.equal(game.recruit(2).kind, "soul");
   assert.ok(st.souls > souls);
 });
+
+test("火狐和月蛾可以追踪、开箱、上阵、化形并打出对应属性", () => {
+  const game = createGame(content, null, { seed: 7 }), st = game.state;
+  st.open.push("border", "trade");
+  for (const [slot, id, region] of [[0, "fox", "border"], [1, "moth", "trade"]]) {
+    const hunt = "mob:" + id;
+    assert.ok(game.setHunt(region, hunt).ok);
+    for (let i = 0; i < 40 && !st.mobs.some(m => m.id === id); i++) {
+      st.packs.push({ region, hunt, tier: 1, raid: false });
+      game.openPack();
+    }
+    const mob = st.mobs.find(m => m.id === id);
+    assert.ok(mob);
+    assert.ok(game.install("mob", mob.uid, 0, slot).ok);
+    st.mrec ??= {};
+    st.mrec[id] = { strike: 80, part: 1200 };
+    assert.ok(game.setForm(mob.uid, game.MOBS[id].forms[1].id).ok);
+  }
+  const elements = new Set();
+  simulate(game, 24, event => {
+    if (event.type === "hit" && event.src === "mob") elements.add(event.elem);
+  });
+  assert.ok(elements.has("fire") && elements.has("dark"));
+});

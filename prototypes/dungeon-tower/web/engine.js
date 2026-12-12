@@ -691,7 +691,13 @@
       });
     }
 
+    // Snapshots at crossings include the last hit even when a whole fight fits in one frame.
+    function raidSnapshot(v, fi, phase) {
+      if (v.isRaid) pushFx({type:"raid_snapshot", party:v.party, vid:v.id, fi, phase,
+        hp:v.hp, sp:v.sp, hpMax:v.hpMax, spMax:v.spMax});
+    }
     function enterFloor(v, fi) {
+      raidSnapshot(v, fi, "enter");
       const fl = S.floors[fi];
       v.rx = {}; v.resN = 0; v.multGot = {}; v.entered = true; v.t0 ??= S.time;
       emit("enter", { fi, v, ctx: { v, fi, sc: 1, src: { kind: "enter", uid: 0 } } });
@@ -751,6 +757,7 @@
         }
       } else S.escapes++;
       v.gained = gained;
+      raidSnapshot(v, fi, end === "escaped" ? "pass" : "stop");
       pushFx({ type: "settle", fi, vid: v.id, kind: v.kind, end, gained, raid: v.isRaid, mult: r2((1 + v.mult) * fin) });
       if (end !== "escaped") {
         emit(dead ? "down" : "flee", { fi, v, who: v });
@@ -802,6 +809,7 @@
       if (v.done || v.settling || (v.hp > 0 && v.sp > 0)) return;
       // 回头路：在这层被吓跑、生命还在的人掉头，把上一层再走一遍（每人一次）
       if (v.sp <= 0 && v.hp > 0 && fi > 0 && !v.backed && S.floors[fi] && floorHas(S.floors[fi], "backtrack")) {
+        raidSnapshot(v, fi, "stop");
         v.backed = true; v.sp = Math.round(v.spMax * 0.3); v.fi = fi - 1; v.progress = 0; v.entered = false; v.state = "walk"; v.fightT = 0;
         pushFx({ type: "backtrack", fi, vid: v.id });
         return;
@@ -970,7 +978,7 @@
       v.st.hurtPrev = v.st.hurt;
       v.rxN = 0;
       if (v.fi + 1 >= S.floors.length) { settle(v, v.fi); pushFx({ type: "escape", vid: v.id }); return; }
-      // 牧师层间治疗
+      raidSnapshot(v, v.fi, "pass");
       v.fi++; v.progress = 0; v.entered = false; v.state = "walk"; v.fightT = 0;
       pushFx({ type: "down", vid: v.id, fi: v.fi });
     }

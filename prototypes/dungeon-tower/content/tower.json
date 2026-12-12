@@ -1282,7 +1282,12 @@
     [
      "mob",
      "wisp",
-     3
+     2
+    ],
+    [
+     "mob",
+     "fox",
+     1
     ],
     [
      "soul",
@@ -1409,7 +1414,12 @@
     [
      "mob",
      "bat",
-     2
+     1
+    ],
+    [
+     "mob",
+     "moth",
+     1
     ],
     [
      "item",
@@ -3318,6 +3328,298 @@
     ]
    ],
    "sp": 33,
+   "armor": 0,
+   "traits": []
+  },
+  {
+   "id": "fox",
+   "art": "fox",
+   "elem": "fire",
+   "hp": 36,
+   "atk": 4,
+   "aspd": 1.1,
+   "skill": {
+    "id": "kindle"
+   },
+   "revive": 0.55,
+   "say": [
+    {
+     "at": "strike",
+     "self": true,
+     "who": "it",
+     "do": [
+      {
+       "tag": "burn",
+       "n": 1
+      }
+     ],
+     "if": "burn"
+    }
+   ],
+   "forms": [
+    {
+     "id": "flare",
+     "need": {
+      "key": "strike",
+      "n": 80
+     },
+     "say": [
+      {
+       "at": "strike",
+       "self": true,
+       "who": "it",
+       "do": [
+        {
+         "tag": "burn",
+         "n": 1
+        }
+       ],
+       "if": "burn"
+      },
+      {
+       "at": "rise",
+       "self": true,
+       "who": "fight",
+       "do": [
+        {
+         "hit": "fire",
+         "n": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "kitsune",
+     "human": true,
+     "need": {
+      "key": "part",
+      "n": 1200
+     },
+     "say": [
+      {
+       "at": "strike",
+       "self": true,
+       "who": "it",
+       "do": [
+        {
+         "tag": "burn",
+         "n": 1
+        }
+       ],
+       "if": "burn"
+      },
+      {
+       "at": "rise",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "fire",
+         "n": 1
+        }
+       ]
+      },
+      {
+       "at": "down",
+       "who": "all",
+       "do": [
+        {
+         "hit": "fire",
+         "n": 1
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "innate": [
+    [
+     {
+      "at": "strike",
+      "self": true,
+      "who": "it",
+      "do": [
+       {
+        "tag": "burn",
+        "n": 1
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "down",
+      "who": "all",
+      "do": [
+       {
+        "hit": "fire",
+        "n": 1
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "rise",
+      "self": true,
+      "who": "all",
+      "do": [
+       {
+        "tag": "burn",
+        "n": 2
+       }
+      ]
+     }
+    ]
+   ],
+   "sp": 22,
+   "armor": 0,
+   "traits": []
+  },
+  {
+   "id": "moth",
+   "art": "moth",
+   "elem": "dark",
+   "hp": 26,
+   "atk": 3,
+   "aspd": 1,
+   "skill": {
+    "id": "dust"
+   },
+   "revive": 0.55,
+   "say": [
+    {
+     "at": "strike",
+     "self": true,
+     "who": "it",
+     "do": [
+      {
+       "hit": "dark",
+       "n": 1
+      }
+     ],
+     "if": "poison"
+    }
+   ],
+   "forms": [
+    {
+     "id": "mist",
+     "need": {
+      "key": "strike",
+      "n": 80
+     },
+     "say": [
+      {
+       "at": "strike",
+       "self": true,
+       "who": "it",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 1
+        }
+       ],
+       "if": "poison"
+      },
+      {
+       "at": "rise",
+       "self": true,
+       "who": "fight",
+       "do": [
+        {
+         "tag": "poison",
+         "n": 2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "luna",
+     "human": true,
+     "need": {
+      "key": "part",
+      "n": 1200
+     },
+     "say": [
+      {
+       "at": "strike",
+       "self": true,
+       "who": "it",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 1
+        }
+       ],
+       "if": "poison"
+      },
+      {
+       "at": "rise",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "tag": "poison",
+         "n": 2
+        }
+       ]
+      },
+      {
+       "at": "flee",
+       "who": "all",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 1
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "innate": [
+    [
+     {
+      "at": "strike",
+      "self": true,
+      "who": "it",
+      "do": [
+       {
+        "tag": "poison",
+        "n": 1
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "flee",
+      "who": "all",
+      "do": [
+       {
+        "tag": "poison",
+        "n": 2
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "apply",
+      "tag": "poison",
+      "who": "it",
+      "do": [
+       {
+        "hit": "dark",
+        "n": 1
+       }
+      ]
+     }
+    ]
+   ],
+   "sp": 16,
    "armor": 0,
    "traits": []
   }

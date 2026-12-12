@@ -331,6 +331,11 @@ def build():
     else:
         sizes = json.load(open(SIZES, encoding="utf-8")) if os.path.exists(SIZES) else {}
         frames = _frames_placeholder(Image, ImageDraw, sizes)
+    return (*pack(frames), real)
+
+
+def pack(frames):
+    from PIL import Image
     # 简单装箱：按高度排，一行行放，宽 1024
     items = sorted(((k, i, f) for k, fr in frames.items() for i, f in enumerate(fr)), key=lambda t: -t[2].size[1])
     W, x, y, rowh, pos = 1024, 0, 0, 0, {}
@@ -347,7 +352,7 @@ def build():
     meta = {k: [list(pos[(k, i)]) for i in range(len(fr))] for k, fr in frames.items()}
     buf = io.BytesIO()
     atlas.save(buf, "PNG", optimize=True)
-    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode(), meta, real
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode(), meta
 
 
 if __name__ == "__main__":

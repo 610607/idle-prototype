@@ -1,0 +1,50 @@
+/* 浮层、开箱、弹窗（永不暂停战斗） */
+#sheet { display:none; position:fixed; z-index:55; width:min(320px, calc(100vw - 14px)); max-height:min(58vh, 420px); overflow:auto; background:#1c1720fa; border:2px solid #967c52; border-radius:6px; box-shadow:0 8px 24px #000c; padding:9px 11px; font-size:12.5px; }
+#sheet.on { display:block; }
+#sheet .sh-h { display:flex; align-items:center; gap:6px; margin-bottom:6px; padding-bottom:5px; border-bottom:1px solid #3f3442; }
+#sheet .sh-h b { font-size:13.5px; color:#ffe4a3; flex:1; }
+#sheet .pick { display:flex; align-items:center; gap:7px; width:100%; text-align:left; margin-bottom:5px; padding:5px 7px; }
+#sheet .pick .pn { font-weight:800; color:#fff0cf; }
+#sheet .pick .ps { font-size:11px; color:var(--dim); }
+
+#offer { position:fixed; inset:0; z-index:45; background:#09070ba8; display:none; align-items:center; justify-content:center; padding:12px; }
+#offer.on { display:flex; }
+.offer-panel { width:min(580px, 96vw); max-height:90vh; overflow-y:auto; background:#1b161f; border:2px solid var(--gold); border-radius:8px; box-shadow:0 12px 36px #000d; padding:14px 16px; display:flex; flex-direction:column; align-items:center; gap:10px; }
+.offer-head { width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.offer-title { font-size:15.5px; font-weight:900; color:#ffe39e; flex:1; }
+.pk-anim { width:64px; height:48px; margin:-8px 0; flex:none; image-rendering:pixelated; }
+.live-tag { font-size:10.5px; padding:2px 7px; border-radius:10px; background:#1a3a26; border:1px solid var(--green); color:#a8f5be; font-weight:700; }
+.offer-sum { width:100%; padding:6px 10px; background:#130f17; border:1px solid #3a303f; border-radius:5px; font-size:12px; color:#d9cbb8; text-align:center; }
+.offer-cards { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; width:100%; }
+.fc { width:126px; min-height:150px; padding:7px; border-radius:6px; background:#251f2a; border:2px solid var(--r0); display:flex; flex-direction:column; align-items:center; text-align:center; gap:4px; animation:cardpop .2s ease-out both; }
+@keyframes cardpop { from { opacity:0; transform:scale(.9) translateY(6px); } to { opacity:1; transform:none; } }
+.fc.r1 { border-color:var(--r1); } .fc.r2 { border-color:var(--r2); box-shadow:0 0 12px #c47ef044; } .fc.r3 { border-color:var(--r3); box-shadow:0 0 16px #f4a62677; }
+.fc.hunt-hit { border-color:#ffe082; background:#362c22; }
+.fc .fk { font-size:10px; color:var(--dim); }
+.fc.hunt-hit .fk { color:#ffe082; font-weight:800; }
+.fc .fn { font-size:13px; font-weight:900; color:#fff0cf; }
+.fc .fd { font-size:10.5px; color:#cfc2b4; line-height:1.35; text-align:left; width:100%; }
+.fc .pb { font-size:10px; font-weight:800; padding:1px 6px; border-radius:3px; background:#254530; color:#a4f5b8; }
+.fc .pb.up { background:#594015; color:#ffe38f; }
+
+.modal { position:fixed; inset:0; z-index:48; background:#09070bc4; display:none; align-items:center; justify-content:center; padding:12px; }
+.modal.on { display:flex; }
+.mbox { width:min(680px, 96vw); max-height:86vh; overflow-y:auto; background:#1b161f; border:2px solid var(--gold); border-radius:8px; box-shadow:0 12px 36px #000d; padding:14px 16px; }
+.mhead { display:flex; align-items:center; gap:8px; margin-bottom:10px; padding-bottom:7px; border-bottom:1px solid var(--line); }
+.mhead h2 { font-size:16px; color:#ffe39e; flex:1; }
+.rg { padding:9px 10px; background:#231d27; border:1.5px solid var(--line); border-radius:5px; margin-bottom:8px; }
+.rg.cur { border-color:var(--gold); background:#31271e; }
+.rg.locked { opacity:.52; }
+.rg .rh { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.rg .rs { font-size:11.5px; color:var(--dim); margin-top:3px; line-height:1.5; }
+.rl { width:100%; border-collapse:collapse; font-size:12.5px; margin-bottom:6px; }
+.rl th, .rl td { border-bottom:1px solid #3f3442; padding:4px 6px; text-align:left; }
+.rl th { color:var(--gold); font-weight:800; }
+#fxc { position:fixed; inset:0; z-index:9; pointer-events:none; }
+#fxc.off { display:none; }
+
+.rl small { display:block; font-size:11px; color:var(--dim); white-space:nowrap; }
+.rl button { min-height:36px; padding:0 6px; color:var(--gold); }
+@media(max-width:400px) {
+  .rl th,.rl td { padding:4px 2px; font-size:12px; }
+}

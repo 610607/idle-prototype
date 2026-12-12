@@ -1,0 +1,36 @@
+  const pages = { here:hereHtml, team:pageTeam, bag:pageBag, rune:pageRune, region:pageRegion, set:pageSet };
+  let pageHtml = "", lastTab = null;
+  function renderPage() {
+    const rBuy = affordableRuneCount(), st = S();
+    const nFresh = st.items.filter(o => o.isNew).length + st.mobs.filter(o => o.isNew).length + st.bosses.filter(o => o.isNew).length;
+    const raidDot = G.raidReady() && !st.cleared.includes(st.region);
+    const canMergeAny = ["item", "mob"].some(k => [0, 1, 2].some(r => G.cubeMergeable(r, k).length >= G.cubeNeed(k)));
+    const awDot = st.bosses.some(b => { const c = G.awCost(b); return (c != null && (st.souls || 0) >= c) || (G.placeOf("boss", b.uid) && G.bossTalPoints(b) > 0); });
+    for (const b of $("page-nav").querySelectorAll(".tab")) {
+      const w = b.dataset.w;
+      // 角标只用点：数字（能点的天赋、新到的卡）容易让人以为是“能做几次”
+      const bdg = w === "rune" && rBuy ? `<span class="bd g dot"></span>` : w === "bag" && (nFresh || canMergeAny) ? `<span class="bd dot"></span>` : w === "team" && awDot ? `<span class="bd dot"></span>` : w === "region" && raidDot ? `<span class="bd dot"></span>` : "";
+      const html = t(TAB_LABEL[w]) + bdg;
+      if (b.innerHTML !== html) b.innerHTML = html;
+      b.classList.toggle("on", w === tab);
+    }
+    $("coach").hidden = tab !== "here";
+    if (tab === "region" && document.activeElement?.matches("select[data-hunt]")) return;
+    if (tab === "set" && lastTab === "set") return;
+    $("page-body").dataset.page = tab;
+    $("page-body").classList.toggle("fixed", tab === "here" || tab === "bag");
+    if (tab === "here") deployN = G.deployCount();
+    const html = pages[tab]();
+    if (html !== pageHtml || lastTab !== tab) {
+      const body = $("page-body"), top = lastTab === tab ? body.scrollTop : 0, g0 = $("dk-grid") || $("wk-grid"), gTop = lastTab === tab && g0 ? g0.scrollTop : 0;
+      const r0 = document.querySelector(".wk-rows"), rTop = r0 ? r0.scrollTop : 0;
+      body.innerHTML = html; body.scrollTop = top;
+      const g1 = $("dk-grid") || $("wk-grid"); if (g1) g1.scrollTop = gTop; markDrop();
+      const r1 = document.querySelector(".wk-rows"); if (r1) r1.scrollTop = rTop;
+      // 手机：选中的格子滚进抽屉上面露出的两行
+      if (tab === "bag" && sel && sel.uid !== wkLastSel && g1) { const c = g1.querySelector(".cell.sel"); if (c && PHONE()) g1.scrollTop = c.offsetTop - g1.offsetTop - 4; }
+      wkLastSel = sel ? sel.uid : 0;
+      pageHtml = html; lastTab = tab;
+    }
+    glowUids.clear();
+  }

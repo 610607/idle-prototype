@@ -35,6 +35,15 @@ function createParty48(roster, rgba, portraits) {
     return look.variant * 9 + c;
   }
 
+  // Metal inlay follows the wearer. Keep the original contour, gems and gilding.
+  const inlays = [null, [0xff905c3b,0xffffc07a,0xffffedd0], [0xff705599,0xffac9ff8,0xffddedff]];
+  function inlay(c, variant){
+    if(!variant || !c) return c;
+    const r=c&255,g=(c>>>8)&255,b=(c>>>16)&255;
+    const value=(r+g+b)/3;
+    return value<78 || value>239 || Math.max(r,g,b)-Math.min(r,g,b)>48 ? c
+      : inlays[variant][value<124 ? 0 : value<187 ? 1 : 2];
+  }
   const clips = {
     idle: [200,170,180,160,170,180],
     walk: [95,80,85,85,95,80,85,85],
@@ -205,7 +214,7 @@ function createParty48(roster, rgba, portraits) {
         dot(u+k,v+j,z===2?ink:j===1?band:skin);
       }
     };
-    if(gear)stamp(gear.gear,gx,gy);
+    if(gear)for(const [u,v,c] of gear.gear)dot(gx+u,gy+v,inlay(c,look.variant));
     if(!['bash','cast'].includes(track))grip(gx,gy);
     if(active&&track==='draw'){
       const ox=[0,27,22,16,13,14,16,0][i];
@@ -234,20 +243,37 @@ function createParty48(roster, rgba, portraits) {
       for(let j=0;j<13;j++)dot(x+16+j,35+y-Math.round(j/12),j%2?0xff877080:0xffe7c9c7);
     }
     if(fx&&active){
+      const accent = inlays[look.variant]?.[1] || gold;
       if(i===2)star(40,24,white);
       if(i>=3&&i<=5){
         const k=i-3;
         if(track==='slash'||track==='fan'||track==='sweep'){
           const a=[[37,16],[43,21],[46,29],[44,36],[38,41],[29,43]];
-          for(let j=k;j<k+3;j++)line(...a[j],...a[j+1],track==='sweep'?0xff3586ff:gold,1);
+          for(let j=k;j<k+3;j++)line(...a[j],...a[j+1],track==='sweep'?0xff3586ff:accent,1);
           for(let j=k;j<k+3;j++)line(...a[j],...a[j+1],white);
         }else if(track==='draw'||track==='shoot'){
           if(k>0){line(31+k*4,gy,47,gy,white);line(39,gy-2,46,gy-4,0xff85ff82)}
+        }else if(track==='bash'){
+          // Shield contact compresses, then throws a fan of steel chips.
+          for(let j=-2;j<=2;j++){
+            const u=39+k*2-Math.abs(j), v=31+j*(k+2);
+            line(u,v,u+2,v+j,0xffffce6b);
+            dot(u+3,v+j,white);
+          }
+        }else if(track==='bless'){
+          const u=38,v=30-k*3;
+          line(u-4,v,u+4,v,gold,1);line(u,v-5,u,v+5,gold,1);
+          line(u-4,v,u+4,v,white);line(u,v-5,u,v+5,white);
         }else{
-          const c=track==='cast'?0xfffd9ab8:track==='bash'?0xffffce6b:gold;
+          const c=track==='cast'?0xfffd9ab8:accent;
           for(let j=0;j<6;j++){
             const a=j*Math.PI/3+k*.2,r=3+k*2;
-            star(39+Math.round(Math.cos(a)*r),29+Math.round(Math.sin(a)*r),c);
+            const u=39+Math.round(Math.cos(a)*r),v=29+Math.round(Math.sin(a)*r);
+            if(track==='cast'){
+              const b=a+Math.PI/3;
+              line(u,v,39+Math.round(Math.cos(b)*r),29+Math.round(Math.sin(b)*r),0xffc24797);
+            }
+            star(u,v,c);
           }
         }
       }
@@ -304,7 +330,7 @@ function createParty48(roster, rgba, portraits) {
       for(let j=0;j<16;j++)for(let k=0;k<16;k++){
         let c=0;
         for(const [a,b] of [[1,1],[0,1],[1,0],[2,1],[1,2]])c ||= at(27+kit,k*3+a,j*3+b);
-        if(c)icons.push([31+k,31+j,c]);
+        if(c)icons.push([31+k,31+j,inlay(c,look.variant)]);
       }
       for(const [x,y] of icons)for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)put(x+dx,y+dy,ink);
       for(const p of icons)put(...p);

@@ -35,7 +35,7 @@ function partyLayer(roster, url, faceUrl, ready) {
   const badges = new Map();
   function badge(look, body = false) {
     if (!look) return null;
-    const key = ["party",rig.face(look),look.role,look.cape,+look.elite,+look.captain,body?"body":"head"].join("-");
+    const key = ["party",rig.face(look),look.role,look.cape,look.outfit,look.gear,+look.elite,+look.captain,body?"body":"head"].join("-");
     if (!badges.has(key)) {
       const tile = document.createElement("canvas");
       tile.width = tile.height = 48;
@@ -98,7 +98,16 @@ function partyLayer(roster, url, faceUrl, ready) {
         clip = "attack"; frame = Math.min(3, rig.frameAt(clip, 333-until));
       } else frame = rig.frameAt(clip, time);
     }
-    return draw(ctx, look, clip, frame, x, y, ally, 1, !reduced && rate < 1);
+    const direction = ally ? -1 : 1;
+    if (!reduced && rate < 3 && lunge > 0) {
+      const track = roster.find(entry => entry[0] === look.gear)?.[3];
+      const melee = ["slash","bash","sweep","fan"].includes(track);
+      // Inertia for melee, recoil for ranged. Preserve the original foot anchor at rest.
+      const kick = Math.round(lunge*lunge*(melee ? 5 : -3));
+      if (melee && lunge > .5 && rate < 1) draw(ctx,look,clip,3,x-direction*3,y,ally,.22,false);
+      x += direction*kick;
+    }
+    return draw(ctx, look, clip, frame, x, y, ally, 1, !reduced && rate < 3);
   }
 
   function depart(ctx, ghost, t, x, now) {
