@@ -899,14 +899,8 @@ __ENGINE__
     if (kind === "boss") return dolls.member(o, G.BOSSES[o.id]?.from, "lord", S().seed);
     return null;
   }
-  function artOf(kind, o, body = false) {
-    const look = allyLook(kind, o);
-    if (look) {
-      const status = body ? null : { hp:o.hp, revive:o.revive, hpMax:(kind === "mob" ? G.mobMax(o) : G.bossMax(o)).hp };
-      return dolls.badge(look,body,status);
-    }
-    return kind === "mob" ? mobKey(o) : kind === "boss" ? bossKey(o) : kind === "item" ? itemKey(o) : kind + "." + o.id;
-  }
+  const artOf = (kind, o, body = false) => dolls.badge(allyLook(kind, o), body) ||
+    (kind === "mob" ? mobKey(o) : kind === "boss" ? bossKey(o) : kind === "item" ? itemKey(o) : kind + "." + o.id);
   function drawAlly(look, o, now, x, y, attack, hurt, fi) {
     if (!look) return false;
     const engaged = look.role === "lord" ? o.exposed :
@@ -939,27 +933,21 @@ __ENGINE__
     toastTimer = setTimeout(() => { watched = null; el.classList.remove("on"); }, 2200);
   }
   function watchVisitor(v, look) {
-    const key = dolls.badge(look,false,v);
-    toast("", key);
+    toast("", dolls.badge(look));
     const label = document.createElement("span");
     $("toast").append(label);
-    watched = { v, look, label, key, next:0 };
+    watched = { v, label, next:0 };
     updateWatch(performance.now());
   }
   function updateWatch(now) {
     if (!watched || watched.next > now) return;
-    const { v, look, label } = watched;
+    const { v, label } = watched;
     if (v.done || v.fi !== activeFi || !S().visitors.includes(v)) {
       watched = null;
       $("toast").classList.remove("on");
       return;
     }
     watched.next = now + 150;
-    const key = dolls.badge(look,false,v);
-    if (watched.key !== key) {
-      watched.key = key;
-      $("toast").firstChild.style.cssText = dolls.style(key,48);
-    }
     const name = [advName(v),t("kind." + v.kind)].filter(Boolean).join(" · ");
     label.textContent = name + "\n" + t("hp") + " " + nf(v.hp) + " / " + nf(v.hpMax)
       + "　" + t("sp") + " " + nf(v.sp) + " / " + nf(v.spMax);
@@ -1595,7 +1583,7 @@ __ENGINE__
     const dc = G.digCost(), nf2 = st.floors.length + (dc != null ? 1 : 0), th = Math.min(44, Math.floor(128 / Math.max(1, nf2)));
     let lh = st.floors.map((fl, fi) => {
       const s = floorState(fl, fi), alarm = s === "broken" || s === "boss", b = fl.boss && G.findBoss(fl.boss);
-      const face = b ? `<div class="lt-face${b.revive > 0 ? " dead" : ""}">${icon(dolls.badge(allyLook("boss", b)) || bossKey(b), "sm")}</div>` : `<div class="lt-face none">?</div>`;
+      const face = b ? `<div class="lt-face${b.revive > 0 ? " dead" : ""}">${icon(artOf("boss", b), "sm")}</div>` : `<div class="lt-face none">?</div>`;
       return `<button class="lt s-${s}${fi === activeFi ? " on" : ""}${alarm ? " alarm" : ""}" data-fi="${fi}" title="${(b ? nameOf("boss", b) : t("lm_none")) + " · " + t("lst_" + s)}" style="height:${th}px">${face}<b>${t("floor", { n: fl.depth })}</b></button>`;
     }).join("");
     if (dc != null) lh += `<button class="lt dig${st.magic >= dc ? " can" : ""}" data-dig="1" title="${t("lm_dig_tip", { n: st.floors.length + 1 })}" style="height:${th}px"><b>＋</b><i>${nf(dc)}</i></button>`;

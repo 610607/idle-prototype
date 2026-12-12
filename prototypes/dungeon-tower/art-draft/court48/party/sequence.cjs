@@ -1,5 +1,5 @@
 function sequence(rig,look,effects,write){
-  const card={look48:look,cell:48,expression:rig.mood(look),expressions:rig.expressions,pivot:[20,46],effects,rows:[]}
+  const card={look48:look,cell:48,pivot:[20,46],effects,rows:[]}
   for(const [key,seq] of Object.entries(rig.clips)){
     const frames=[]
     for(let i=0;i<seq.length;i++){

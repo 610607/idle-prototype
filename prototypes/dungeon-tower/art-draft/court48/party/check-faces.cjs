@@ -5,7 +5,7 @@ const {PNG}=require('pngjs')
 const {read,png,save}=require('../sample.cjs')
 const {sources,findLip,findEye}=require('./detect.cjs')
 const people=require('./people.json')
-const rig=require('../../../web/party48.js')(people,read('../../web/party48.png').data,read('../../web/faces48.png').data)
+const rig=require('./experimental-faces.cjs')(require('../../../web/party48.js')(people,read('../../web/party48.png').data,read('../../web/faces48.png').data))
 const dir='party/out',file='party/face-lock.json'
 const digest=data=>createHash('sha256').update(data).digest('hex').slice(0,24)
 
@@ -96,5 +96,29 @@ function run(){
   else if(process.argv.includes('--accept'))fs.writeFileSync(file,JSON.stringify(hashes,null,2)+'\n')
   else if(report.some(r=>r.changed))process.exitCode=1
 }
-if(require.main===module)run()
+if(require.main===module){
+  run()
+  selfTest()
+}
+function selfTest(){
+  const assert=require('node:assert/strict')
+  const refs=sources()
+  function audit(n,mutate,problem){
+    const {kind,row,at}=refs[n],lip=findLip(at),eye=findEye(at,lip)
+    const images=rig.expressions.map(k=>new Uint32Array(rig.portrait(rig.identity({kind,id:row}),false,k).buffer))
+    const verify=()=>inspect(kind+'-'+row,images,lip,eye).problems
+    assert.deepEqual(verify(),[])
+    mutate(images[0],images[rig.expressions.indexOf('yield')])
+    assert(verify().includes(problem),'missed '+problem)
+  }
+  audit(11,(base,p)=>{
+    for(let y=23;y<=26;y++)for(let x=31;x<=38;x++)p[y*48+x]=base[y*48+x]
+    p[27*48+35]=p[27*48+36]=0xff141214
+  },'lip:yield')
+  audit(4,(_,p)=>{p[19*48+31]=0xff261231},'occlusion')
+  audit(0,(base,p)=>{
+    for(let y=16;y<22;y++)for(let x=27;x<=35;x++)p[y*48+x]=base[y*48+x]
+  },'eye:yield')
+  console.log('Caught shifted lip, covered rim and missing eyelid')
+}
 module.exports={inspect}

@@ -15,13 +15,7 @@ for(const [kind,title,,,names] of roster)for(let id=0;id<names.length;id++){
     const path=kind+'-'+id+'/'+role
     fs.mkdirSync(root+'/'+path,{recursive:true})
     const tile=png(),sheet=png(384,288)
-    const strip=png(48*rig.expressions.length,48)
-    rig.expressions.forEach((key,i)=>{
-      tile.data.set(rig.portrait(look,true,key))
-      PNG.bitblt(tile,strip,0,0,48,48,i*48,0)
-    })
-    save(root+'/'+path+'/expressions.png',strip)
-    tile.data.set(rig.portrait(look,true,rig.mood(look)))
+    tile.data.set(rig.portrait(look))
     save(root+'/'+path+'/face.png',tile)
     const card=sequence(rig,look,true,(pose,x,y)=>{
       tile.data.set(pose.pixels)
