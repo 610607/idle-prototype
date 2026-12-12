@@ -32,6 +32,17 @@ async function run(browser,width,height) {
   await shot("region");
   assert.equal(await page.evaluate(()=>__T.huntInfo("village").key),"");
   await click('[data-w=team]');
+  await click('[data-team="mob:skeleton"]');
+  const portrait=page.locator('[data-team="mob:skeleton"] .art-icon');
+  const model=page.locator('.team-pic .big .art-icon');
+  for(const el of [portrait,model]) assert((await el.getAttribute("style")).includes("--atlas"));
+  const source = el => el.evaluate(node => {
+    const s = node.style;
+    const scale = parseFloat(s.backgroundSize) / 1024;
+    return [s.backgroundPositionX,s.backgroundPositionY].map(v=>Math.round(-parseFloat(v)/scale));
+  });
+  assert.notDeepEqual(await source(portrait),await source(model));
+  await shot("skeleton");
   await click('[data-team="mob:moth"]');
   await shot("roster");
   await click('[data-w=rune]');

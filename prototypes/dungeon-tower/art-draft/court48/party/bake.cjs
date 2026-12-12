@@ -3,6 +3,7 @@ const {PNG}=require('pngjs'),fs=require('node:fs'),assert=require('node:assert/s
 const {createHash}=require('node:crypto')
 const {boxes,read,png,sample,save}=require('../sample.cjs')
 const {reduce}=require('../palette.cjs')
+const selected=require('../faces/selected.cjs')
 const people=require('./people.json'),fit=require('../src/fit.json')
 const cast=require('../out/manifest.json')
 const web='../../web/'
@@ -22,8 +23,8 @@ function cut([pic,box],body){
 let n=0
 people.forEach(([id,,,,names],col)=>{
  const idx=cast.findIndex(c=>c.group==='kind'&&c.id===id),c=cast[idx]
- add(sheet,col,read(c.dir+'/body.png'))
- add(faces,col,read(c.dir+'/portrait.png'))
+ add(sheet,col,selected(id,true)||read(c.dir+'/body.png'))
+ add(faces,col,selected(id)||read(c.dir+'/portrait.png'))
  add(faces,col+27,read(c.dir+'/icon.png'))
  for(let row=1;row<names.length;row++,n++){
   const portrait=cut(portraits[n],false),body=cut(bodies[n],true)

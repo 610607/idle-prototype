@@ -11,6 +11,7 @@ const sheets={
   icon:{cols:6,rows:4,ys:[0,269,517,754,1024],xs:[[0,278,527,767,1020,1278,1536],[0,272,512,769,1016,1225,1536]]},
   leg:{cols:6,rows:4,ys:[0,254,511,761,1024],xs:[null,[0,250,514,764,1018,1266,1536],[0,256,512,751,1014,1270,1536]]}
 }
+const selected=require('../faces/selected.cjs')
 const output=png(12*48,9*48)
 function sample(p,x0,y0,w,h,W,H,opaque=false){
   const result=png(W,H), {data}=result
@@ -36,6 +37,7 @@ let slot=0
 for(const [name,{cols,rows,xs,ys}] of Object.entries(sheets)){
   const p=read('src/'+name+'.png')
   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+    if(slot===24){slot++;continue} // Replaced by the G model below.
     const X=k=>xs?.[j]?.[k]??k*p.width/cols,Y=k=>ys?.[k]??k*p.height/rows
     let l=X(i+1),r=0,t=Y(j+1),b=0
     for(let y=Y(j);y<Y(j+1);y++)for(let x=X(i);x<X(i+1);x++){
@@ -50,6 +52,16 @@ for(const [name,{cols,rows,xs,ys}] of Object.entries(sheets)){
     slot++
   }
 }
+// Slot 24 faces invading parties on the left. Keep the last row clear
+// as in the rest of the mob atlas. Slot 100 holds the unmirrored portrait.
+assert.equal(slot,100)
+const soldier=selected('skeleton',true)
+for(let x=0;x<48;x++){
+  assert.equal(soldier.data[4*(47*48+x)+3],0,'Foot would be clipped')
+  PNG.bitblt(soldier,output,x,0,1,47,47-x,2*48+1)
+}
+PNG.bitblt(selected('skeleton'),output,0,0,48,48,4*48,8*48)
+slot++
 function publish(file,p){
   if(process.argv.includes('--publish'))save(target+file+'.png',p)
   else assert.deepEqual(read(target+file+'.png').data,p.data,file)

@@ -1,6 +1,6 @@
 # 月蚀王庭 · 三种面部采样
 
-见习剑士、精灵弓手、骷髅兵各有初版、E、F、G 四组 48 × 48 头像和持装全身图。这是独立美术试稿，只写入 faces/out，不修改游戏图集、动作或表情。
+见习剑士、精灵弓手、骷髅兵各有初版、E、F、G 四组 48 × 48 头像和持装全身图。三人均已选定 G。对照脚本只写入 faces/out，保留第一卷和 E、F 试稿。游戏中希昂、青羽的纸娃娃和骷髅兵的基础形态使用 [定稿图集](selected.png)。其他面孔及骷髅兵最终形态沿用原图。
 
 | 版本 | 剑士和弓手 | 骷髅兵 |
 | --- | --- | --- |
@@ -23,6 +23,7 @@ sha256sum -c checksums.sha256
 node bake.cjs
 node plate.cjs
 node check.cjs
+node selected.cjs
 ```
 
 打开 out/index.html，可离线切换头像、全身和头像特写。每张下方按原尺寸并排放置两个精灵。check.cjs 对照第一卷检查 24 张 PNG 的尺寸、透明度、脸外像素、版本差异，在 960、390、350 像素宽度检查三个视图，并将截图保存到 out。
@@ -32,3 +33,18 @@ node check.cjs
 - [输入图](src/input.png) 从第一卷的 p3、m3 第 6 和 7 格及 p1、m1 第 1 格取出。按 out/manifest.json 的 sourceBoxes 裁切，分别居中放入 320 × 320 格，头像在上，全身在下。
 - [单次实际请求](src/request.json) 包含原始英文提示词和相对 src 的输入、输出路径。[未处理的结果](src/studies.png) 上排为 E 的参考，下排为 F 的参考。未设置随机种子。复现脚本读取归档图，无需重新请求生成。
 - 第一卷的生成记录见 [原提示词档案](../prompts/v1/requests.json)。外部游戏参考只用于观察画法，未作为图像输入或打包素材。
+
+## 发布 G 版
+
+selected.cjs 默认逐像素核对定稿，按剑士、弓手、骷髅兵三列排列，上排头像，下排模型。脚本对照初版持装图，仅把变化转到两名冒险者的空手底图，避免动作中出现两件装备。骷髅兵保留持装原图，由 treasury 在导出时匹配守方朝向和脚底位置。图鉴的基础形态与第一次进阶使用同一张头像，后者增加原有蓝边。
+
+重新选定稿时先运行上方对照流程并检查输出。从上一级 court48 执行以下命令更新游戏素材。第一卷的图鉴仍作为原始基准。
+
+```sh
+node faces/selected.cjs --publish
+node party/bake.cjs --publish
+node treasury/bake.cjs --publish
+npm run party
+python3 ../../web/build.py
+npm run test:party
+```

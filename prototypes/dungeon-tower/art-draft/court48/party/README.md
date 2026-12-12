@@ -20,7 +20,7 @@ npm run test:party
 
 ## 常态头像
 
-游戏、试衣间和批量导出统一沿用原稿五官。点来袭者可查看头像、生命和士气，战斗中只更新数字。收编、换装和觉醒可改变披风、冠饰及装备，人物动作独立播放。旧版导出目录可能还留有 expressions.png，打包时按 manifest.json 取每套的 face.png、sheet.png 和 card.json。
+游戏、试衣间和批量导出共用常态头像。希昂与青羽的头像和身体头部采用 [G 版](../faces/README.md)，同职业其他面孔保持原样。点来袭者可查看头像、生命和士气，战斗中只更新数字。收编、换装和觉醒可改变披风、冠饰及装备，人物动作独立播放。旧版导出目录可能还留有 expressions.png，打包时按 manifest.json 取每套的 face.png、sheet.png 和 card.json。
 
 ## 离线表情实验（已停用）
 

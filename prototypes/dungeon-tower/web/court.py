@@ -39,6 +39,9 @@ def build(data):
         first, last = mob["forms"]
         tile(key + "." + first["id"], 24 + i, "#95d5fa")
         tile(key + "." + last["id"], 36 + i)
+        if mob["id"] == "skeleton":
+            tile(key + ".portrait", 100)
+            tile(key + "." + first["id"] + ".portrait", 100, "#95d5fa")
     for name, i in BOSSES.items():
         key = "boss." + name
         tile(key, i)

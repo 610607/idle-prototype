@@ -7,7 +7,11 @@
     const mobIds = Object.keys(G.MOBS).filter(id => !G.MOBS[id].from || owned(id));
     if (!teamSel) teamSel = bossIds.length ? { kind: "boss", id: bossIds[0] } : { kind: "mob", id: mobIds[0] };
     const head = (kind, id, art, name, on, dim, dot) => `<button class="team-head${on ? " on" : ""}${dim ? " off" : ""}" data-team="${kind}:${id}">${dot ? `<span class="bd"></span>` : ""}<div class="art-icon" style="${artStyle(art, 40)}"></div><span class="team-name">${name}</span></button>`;
-    const mobArt = id => { if (G.MOBS[id].from) return artOf("mob", bestRecruit(id)); const f = G.formOf({ id }); const k = f && `mob.${id}.${f.id}`; return k && LIBM[k] ? k : "mob." + id; };
+    const mobArt = id => {
+      if (G.MOBS[id].from) return artOf("mob", bestRecruit(id));
+      const key = mobKey({ id });
+      return LIBM[key + ".portrait"] ? key + ".portrait" : key;
+    };
     const canNext = id => { const fs = G.MOBS[id].forms || []; const cur = G.formIdOf({ id }); return fs.some(f => G.formOpen({ id }, f)) && !cur; };
     let h = `<div class="team-h">${t("tab_boss")}</div><div class="team-row">${bossIds.map(id => { const b = st.bosses.filter(x => x.id === id).sort((a, c) => c.lv - a.lv)[0]; return head("boss", id, artOf("boss", b), t("boss." + id), teamSel.kind === "boss" && teamSel.id === id, false, G.awCost(b) != null && (st.souls || 0) >= G.awCost(b)); }).join("")}</div>`;
     h += `<div class="team-h">${t("tab_mob")}</div><div class="team-row">${mobIds.map(id => head("mob", id, mobArt(id), G.formOf({ id }) ? t("form." + id + "_" + G.formOf({ id }).id) : t("mob." + id), teamSel.kind === "mob" && teamSel.id === id, !owned(id), canNext(id))).join("")}</div>`;
