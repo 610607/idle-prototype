@@ -590,6 +590,13 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 .team-pic .big { width:160px; height:160px; display:flex; align-items:center; justify-content:center; background:radial-gradient(circle,#3a2c4a 0,#15121c 70%); }
 .team-pic .next { filter:brightness(0) opacity(.55); }
 .team-h { color:#ffcf7a; font-weight:800; margin:0 0 4px; }
+.jail { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:6px; margin-bottom:10px; }
+.jail-c { display:flex; gap:8px; align-items:center; padding:6px 8px; border:1px solid #4a3a5a; background:#140f1a; border-radius:4px; min-height:58px; }
+.jail-c.empty { border-style:dashed; opacity:.75; }
+.jail-c .art-icon { flex:none; }
+.jail-t { min-width:0; line-height:1.35; }
+.jail-b { display:flex; gap:6px; margin-top:4px; flex-wrap:wrap; }
+.jail-note { margin:-2px 0 10px; }
 .team-ab .wr { padding:3px 0; border-bottom:1px solid #221d2a; }
 .prog { height:6px; background:#2a2434; margin:2px 0 6px; } .prog span { display:block; height:100%; background:#7fd47f; }
 @media (max-width:760px) { .team-det { grid-template-columns:minmax(0,1fr); } .team-pic .big { width:128px; height:128px; } }
@@ -828,6 +835,24 @@ __ENGINE__
       return at + cond + who + fxText(sy.do, (sc || 1) * G.sayW(sy), null);
     }).join("。");
   }
+  // 技能句子（冒险者和收编的部下通用）：给了 atk 写成数，没给写倍数
+  function actText(acts, atk, elem) {
+    return (acts || []).map(a => {
+      const who = t("act.who_" + a.who);
+      return t("act.at_" + a.at, { s: rt(a.s || 0) }) + a.do.map(op => {
+        if (op.hit) { const e = op.hit === "own" ? elem : op.hit; return atk ? t("act.hit", { who, n: nf(Math.round(atk * (op.x || 1))), elem: t("tag." + e) }) : t("act.hit_x", { who, x: op.x || 1, elem: t("tag." + e) }); }
+        if (op.heal) return t(op.heal === "sp" ? "act.heal_sp" : "act.heal_hp", { who, p: Math.round((op.n || 0.1) * 100) });
+        if (op.haste) return t("act.haste", { who, p: Math.round(op.haste * 100), s: rt(op.s || 6) });
+        if (op.self_burn) return t("act.self_burn", { n: op.self_burn });
+        return "";
+      }).filter(Boolean).join("，");
+    }).join("。");
+  }
+  function kindAbility(k, atk, rar) {
+    const inn = rar ? (k.innate || []).slice(0, rar).flat() : [];
+    return [k.taunt && t("act.taunt"), k.aim === "top" && t("act.aim_top"), actText((k.act || []).concat(inn), atk, k.elem || "blade")].filter(Boolean).join("。") || t("act.none");
+  }
+  const advName = o => o && o.nm != null && LOC.adv_names ? LOC.adv_names[o.nm % LOC.adv_names.length] : "";
   function itemText(it) {
     const d = G.ITEMS[it.id];
     if (!d.fx) return sayText(d.say, G.itemSc(it));
@@ -847,6 +872,7 @@ __ENGINE__
   }
   function mobText(m) {
     const d = G.MOBS[m.id], mx = G.mobMax(m);
+    if (d.from) { const o = G.ownMob(m), k = G.KINDS[d.from], r = rarOf("mob", o); return { stat: t("mob_stat", { hp: nf(mx.hp), atk: nf(mx.atk), aspd: rt(mx.aspd) }), skill: (advName(o) ? advName(o) + " · " : "") + t("tag." + d.elem) + " · " + kindAbility(k, mx.atk, 0), innate: r ? t("innate", { r: LOC.rar[r], d: actText((k.innate || []).slice(0, r).flat(), mx.atk, d.elem) }) : "" }; }
     const o = G.ownMob(m), f = G.formOf(o);
     const nm = f ? t("form." + m.id + "_" + f.id) + " · " : "";
     const inn = G.mobInnate(m), base = G.mobSays(m).slice(0, G.mobSays(m).length - inn.length);
@@ -857,7 +883,8 @@ __ENGINE__
     const aw = G.awOf(b), sk = (aw && aw.say) || d.say;
     const pas = LOC.boss_passive[b.id] ? t("boss_passive." + b.id, { m: r2(0.3 * mx.pow) }) : "";
     const s2 = d.skill2.say ? sayText(d.skill2.say, mx.pow) : t("boss_skill2." + d.skill2.id);
-    return { stat: t("boss_stat", { hp: nf(mx.hp), atk: nf(mx.atk), cd: rt(mx.cd) }), skill: (aw ? t("aw_lv", { n: aw.lv }) + " · " : "") + sayText(sk, mx.pow), pas, s2 };
+    const act = d.act ? "。" + actText(d.act, mx.atk, d.elem) : "";
+    return { stat: t("boss_stat", { hp: nf(mx.hp), atk: nf(mx.atk), cd: rt(mx.cd) }), skill: (advName(b) ? advName(b) + " · " : "") + (aw ? t("aw_lv", { n: aw.lv }) + " · " : "") + sayText(sk, mx.pow) + act, pas, s2 };
   }
   function skillText(id) { const d = G.SKILLS[id]; return fxText(d.fx, 1, null) + " · " + t("t_s", { s: rt(d.cd) }); }
   const kindOf = { item: "items", mob: "mobs", boss: "bosses" };
@@ -1146,6 +1173,7 @@ __ENGINE__
       ctx.fillStyle = "#e85042"; ctx.fillRect(bx, by, bw * Math.max(0, v.hp / v.hpMax), 2);
       ctx.fillStyle = "#a382f0"; ctx.fillRect(bx, by + 3, bw * Math.max(0, v.sp / v.spMax), 2);
       if (v.treasure) drawLib(ctx, "chest.2", 0, bx + bw + 7, by + 8, 0.35);
+      if (v.rar) { const nm = advName(v); ctx.font = "bold 9px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.lineWidth = 3; ctx.strokeStyle = "#09070c"; const ny = by - (v.traits && v.traits.length ? 12 : 2); ctx.strokeText(nm, sx, ny); ctx.fillStyle = RAR_COL[v.rar]; ctx.fillText(nm, sx, ny); }
       if (v.armorPct > 0) { const a = Math.round(v.armorPct * 10); ctx.fillStyle = "#09070ce8"; ctx.fillRect(bx - 9, by - 2, 8, 9); ctx.fillStyle = a >= 5 ? "#e8e4dc" : a >= 3 ? "#b8b2a6" : "#8a8478"; ctx.beginPath(); ctx.moveTo(bx - 8, by - 1); ctx.lineTo(bx - 2, by - 1); ctx.lineTo(bx - 2, by + 3); ctx.lineTo(bx - 5, by + 6); ctx.lineTo(bx - 8, by + 3); ctx.closePath(); ctx.fill(); }
       if (v.traits && v.traits.length) { ctx.font = "bold 8px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "top"; let tx2 = bx; for (const tr of v.traits) { const c = LOC.trait_short[tr]; if (!c) continue; ctx.fillStyle = "#09070ce8"; ctx.fillRect(tx2 - 1, by - 11, 10, 10); ctx.fillStyle = "#ffd98a"; ctx.fillText(c, tx2, by - 10); tx2 += 11; } }
       const dots = [];
@@ -1316,7 +1344,7 @@ __ENGINE__
   window.__hits = () => { const r = cv.getBoundingClientRect(); return hitList.filter(h => h.kind !== "floor").map(h => ({ kind: h.kind, fi: h.fi, si: h.si, cx: r.left + (h.x + h.w / 2) * ZK, cy: r.top + (h.y - activeFi * FH + h.h / 2) * ZK })); };
 
   // ---------- 引擎事件消费 ----------
-  let lastEscToast = -1e9, lastLostToast = -1e9, lastChainToast = -1e9, chainSeen = -1, lastHeatTip = -1e9;
+  let lastJailToast = -1e9, lastEscToast = -1e9, lastLostToast = -1e9, lastChainToast = -1e9, chainSeen = -1, lastHeatTip = -1e9;
   function ingestFx() {
     const now = performance.now();
     let mpR = null, pkR = null, cvR = null;
@@ -1377,7 +1405,7 @@ __ENGINE__
         if (p && fx.fi === activeFi) spawnFx("fx.ring", p[0], p[1] - 22, { delay: at - now, fps: 18 });
       } else if (fx.type === "settle") {
         const pos = vpos[fx.vid];
-        if (pos && !RM && (fx.end === "dead" || fx.end === "dual" || fx.end === "fled") && ghosts.length < 12 && speed < 10) {
+        if (pos && !RM && (fx.end === "dead" || fx.end === "dual" || fx.end === "captured" || fx.end === "fled") && ghosts.length < 12 && speed < 10) {
           const v = { kind: fx.kind };
           ghosts.push({ kind: v.kind, x: pos[0], y: pos[1], t: now, dur: fx.end === "fled" ? 700 : 900, mode: fx.end === "fled" ? "run" : "fall" });
           if (fx.end !== "fled" && fx.fi === activeFi) { spawnFx("fx.skull", pos[0], pos[1] - 30, { fps: 12 }); spawnFx("fx.spark", pos[0], pos[1] - 20, { fps: 14, delay: 120 }); }
@@ -1420,6 +1448,15 @@ __ENGINE__
         dirty = true;
       } else if (fx.type === "word") {
         wordPop(fx.id);
+      } else if (fx.type === "capture") {
+        toast(t("cap_t", { name: advName(fx) || t("kind." + fx.kind) })); bump($("page-nav").querySelector('[data-w="team"]'), "pulse"); dirty = true;
+      } else if (fx.type === "jail_full") {
+        if (now - lastJailToast > 30000) { lastJailToast = now; toast(t("cap_full_t")); }
+      } else if (fx.type === "recruit") {
+        const o = fx.kind === "boss" ? G.findBoss(fx.uid) : fx.kind === "mob" ? G.findMob(fx.uid) : null;
+        toast(fx.kind === "soul" ? t("recruit_soul_t") : t(fx.kind === "boss" ? "recruit_boss_t" : "recruit_mob_t", { name: advName(o) || nameOf(fx.kind, o) })); dirty = true;
+      } else if (fx.type === "ransom") {
+        toast(t("ransom_t", { g: nf(fx.n) })); dirty = true;
       } else if (fx.type === "pack_up") {
         toast(t("pack_up", { tier: LOC.tier[2] }));
       } else if (fx.type === "pack_lost") {
@@ -2100,8 +2137,8 @@ __ENGINE__
   function pageTeam() {
     const st = S();
     const bossIds = [...new Set(st.bosses.map(b => b.id))];
-    const mobIds = Object.keys(G.MOBS);
     const owned = id => st.mobs.some(m => m.id === id);
+    const mobIds = Object.keys(G.MOBS).filter(id => !G.MOBS[id].from || owned(id));
     if (!teamSel) teamSel = bossIds.length ? { kind: "boss", id: bossIds[0] } : { kind: "mob", id: mobIds[0] };
     const head = (kind, id, art, name, on, dim, dot) => `<button class="team-head${on ? " on" : ""}${dim ? " off" : ""}" data-team="${kind}:${id}">${dot ? `<span class="bd"></span>` : ""}<div class="art-icon" style="${artStyle(art, 40)}"></div><span class="tn">${name}</span></button>`;
     const mobArt = id => { const f = G.formOf({ id }); const k = f && `mob.${id}.${f.id}`; return k && LIBM[k] ? k : "mob." + id; };
@@ -2109,11 +2146,33 @@ __ENGINE__
     let h = `<div class="team-h">${t("tab_boss")}</div><div class="team-row">${bossIds.map(id => { const b = st.bosses.filter(x => x.id === id).sort((a, c) => c.lv - a.lv)[0]; return head("boss", id, artOf("boss", b), t("boss." + id), teamSel.kind === "boss" && teamSel.id === id, false, G.awCost(b) != null && (st.souls || 0) >= G.awCost(b)); }).join("")}</div>`;
     h += `<div class="team-h">${t("tab_mob")}</div><div class="team-row">${mobIds.map(id => head("mob", id, mobArt(id), G.formOf({ id }) ? t("form." + id + "_" + G.formOf({ id }).id) : t("mob." + id), teamSel.kind === "mob" && teamSel.id === id, !owned(id), canNext(id))).join("")}</div>`;
     h += teamSel.kind === "boss" ? teamBoss(teamSel.id) : teamMob(teamSel.id);
-    return `<div class="team">${h}</div>`;
+    return `<div class="team">${jailHtml()}${h}</div>`;
+  }
+  // 牢房：降服的人，花魔石收编（商人、贵族只换赎金），或放掉换赎金
+  function jailHtml() {
+    const st = S(), cap = G.jailCap(), list = st.jail || [];
+    if (!G.captureOpen()) return `<div class="team-h">${t("jail_h", { n: 0, m: 0 })}</div><div class="small dim jail-note">${t("jail_locked")}</div>`;
+    const cards = list.map(e => {
+      const k = G.KINDS[e.kind], c = G.recruitCost(e), hero = e.leader && G.heroOf(e.kind), dup = hero && st.bosses.some(b => b.id === hero.id);
+      const name = advName(e), title = (name ? name + " · " : "") + t("kind." + e.kind);
+      const note = hero ? t(dup ? "jail_leader_dup" : "jail_leader") : c == null ? t("jail_ransom_only") : kindAbility(k, 0, e.rar);
+      const rb = c == null ? "" : `<button class="sm gold" data-recruit="${e.id}" ${st.magic >= c ? "" : "disabled"}>${t("jail_recruit", { c: nf(c) })}</button>`;
+      return `<div class="jail-c"><div class="art-icon" style="${artStyle(LIBM["mob." + e.kind] ? "mob." + e.kind : guyKey(e.kind, "idle"), 52, 2)}"></div><div class="jail-t"><b style="color:${RAR_COL[e.rar || 0]}">${title}</b> <span class="small">${LOC.rar[e.rar || 0]}</span><div class="small">${note}</div><div class="jail-b">${rb}<button class="sm" data-release="${e.id}">${t("jail_release", { g: nf(G.ransomOf(e)) })}</button></div></div></div>`;
+    });
+    for (let i = list.length; i < cap; i++) cards.push(`<div class="jail-c empty"><div class="small dim">${t("jail_empty")}</div></div>`);
+    return `<div class="team-h">${t("jail_h", { n: list.length, m: cap })}</div><div class="jail">${cards.join("")}</div>${G.runeLv("jail") < (G.RUNES.jail || {}).max ? `<div class="small dim jail-note">${t("jail_tip")}</div>` : ""}`;
   }
   const whereFrom = (kind, id) => DATA.regions.filter(R => R.pool.some(([k, x]) => k === kind && x === id) || (kind === "boss" && (R.raid_boss || []).includes(id))).map(R => regionName(R.id));
   function teamMob(id) {
     const d = G.MOBS[id], fs = d.forms || [], cur = G.formIdOf({ id }), o = { id };
+    if (d.from) {
+      const k = G.KINDS[d.from], best = S().mobs.filter(m => m.id === id).sort((a, b) => (b.rar || 0) - (a.rar || 0))[0];
+      const left = `<div><div class="team-h">${t("team_how")}</div><div class="small">${t("team_where_jail")}</div></div>`;
+      const mid = `<div class="team-pic"><div class="big"><div class="art-icon" style="${artStyle("mob." + id, 140, 3)}"></div></div><b>${advName(best) || t("mob." + id)}</b><span class="small">${t("mob." + id)}</span></div>`;
+      const inn = (k.innate || []).map((x, i) => x.length ? `<div class="wr" style="color:#9ad0ff">${LOC.rar[i + 1]}：<small>${actText(x, 0, k.elem)}</small></div>` : "");
+      const right = `<div class="team-ab"><div class="team-h">${t("team_ab")}</div><div class="wr">◆ <b>${t("form_base")}</b><br><small>${kindAbility(k)}</small></div>${inn.join("")}</div>`;
+      return `<div class="team-det">${left}${mid}${right}</div>`;
+    }
     const nextF = fs.find(f => !G.formOpen(o, f));
     const left = `<div><div class="team-h">${t("team_how")}</div><div class="small">${t("team_where", { r: whereFrom("mob", id).join("、") || "—" })}</div>
       ${fs.map(f => { const n = Math.min(G.recOf(o, f.need), f.need.n); return `<div class="small" style="margin-top:6px">${t("form." + id + "_" + f.id)}：${t("rec." + f.need.key.replace(":", "_"))} ${n}/${f.need.n}</div><div class="prog"><span style="width:${n / f.need.n * 100}%"></span></div>`; }).join("")}
@@ -2292,6 +2351,8 @@ __ENGINE__
     else if (d.scrap) { r = G.scrap(+d.scrap); if (r.ok) { toast(t("scrap_got", { d: r.dust, m: nf(r.magic) })); setSel(null); } }
     else if (d.scrapm) { r = G.scrapMob(+d.scrapm); if (r.ok) { toast(t("scrap_got", { d: r.dust, m: nf(r.magic) })); setSel(null); } }
     else if (d.lvb) r = G.levelBoss(+d.lvb);
+    else if (d.recruit) { r = G.recruit(+d.recruit); if (r.ok && r.kind !== "soul") teamSel = { kind: r.kind, id: (r.kind === "boss" ? G.findBoss(r.uid) : G.findMob(r.uid)).id }; }
+    else if (d.release) r = G.release(+d.release);
     else if (d.awk) { const b0 = G.findBoss(+d.awk), a0 = b0 && artOf("boss", b0), s0 = b0 && bossText(b0).skill; r = G.awaken(+d.awk); if (r.ok) awakenPop(b0, a0, s0); }
     else if (d.gscrap) { r = G.scrapGlyph(+d.gscrap); if (r.ok) { toast(t("gl_scrapped", { n: r.dust })); sel = null; } }
     else if (d.ilvl) { r = G.raiseIlvl(+d.ilvl); if (r.ok) toast(t("ilvl_done", { n: G.ilvlTarget() })); }
@@ -2656,7 +2717,7 @@ __ENGINE__
       h += `<div class="rg ${cur ? "cur" : ""}"><div class="rh"><b>${regionName(R.id)}</b>${cur ? `<span class="chip">${t("region_cur")}</span>` : `<button class="sm gold" data-go="${R.id}" ${st.raid ? "disabled" : ""}>${t("region_go")}</button>`}</div>
         <div class="rs">${t("region_scale", { n: R.scale })} · ${t("region_bounty", { n: R.bounty })} · ${t("region_pack_p", { p: Math.round(info.packP * 100) })}</div>
         <div class="rs">${t("region_kinds")}：${info.kinds.map(k => { const a = (G.KINDS[k] || {}).armor || 0; return t("kind." + k) + (a ? `（${t("armor_tag", { name: LOC.armor_name[a], p: Math.round((B.armor_pct[a] || 0) * 100) })}）` : ""); }).join("、")}</div>
-        <div class="rs">${info.traits.map(x => `<span class="chip">${t("trait." + x)}：${t("trait_desc." + x, { x: B.brave_sp })}</span>`).join("")}${info.skills.map(x => `<span class="chip vsk">${t("vskill." + x)}：${t("vskill_desc." + x, { s: rt(B.dash_s), cd: rt((DATA.vskills[x] || {}).cd || 0), x: B.fireball_x })}</span>`).join("")}</div>
+        <div class="rs">${info.traits.map(x => `<span class="chip">${t("trait." + x)}：${t("trait_desc." + x, { x: B.brave_sp })}</span>`).join("")}${info.kinds.map(k => G.KINDS[k]).filter(k => (k.act || []).length || k.taunt || k.aim).map(k => `<span class="chip vsk">${t("kind." + k.id)}：${kindAbility(k)}</span>`).join("")}</div>
         <div class="rs">${t("region_drops")}：${drops.join("、")}</div>
         <div class="rs">${t("region_affix")}：${aff.join("、")} · ${t("region_unique")}：${t("item." + R.unique)} · ${t("region_raid_boss")}：${R.raid_boss.map(b => t("boss." + b)).join("、")}</div></div>`;
     }

@@ -1,5 +1,5 @@
 {
- "version": 11,
+ "version": 12,
  "balance": {
   "fast_clear_s": 3,
   "start_magic": 60,
@@ -117,9 +117,6 @@
    6400
   ],
   "goal_bonus": 0.05,
-  "fireball_x": 4,
-  "heal_n": 6,
-  "dash_s": 6,
   "raid_cd_s": 180,
   "raid_retry_s": 15,
   "mob_star_step": 0.6,
@@ -132,7 +129,6 @@
   "heat_gold": 1.25,
   "visitor_jitter": 0.2,
   "elite_p": 0.07,
-  "elite_hp": 2.2,
   "elite_gold": 3,
   "extra_trait_p": 0.25,
   "extra_traits": [
@@ -260,7 +256,31 @@
    "boss_pt"
   ],
   "ladder_souls": 2,
-  "n_mob_say": false
+  "n_mob_say": false,
+  "elite_rar_w": [
+   0,
+   70,
+   30,
+   0
+  ],
+  "jail_cap": 1,
+  "recruit_x": [
+   12,
+   24,
+   48,
+   96
+  ],
+  "ransom_k": 4,
+  "capture_unlock": "trade",
+  "leader_unlock": "outpost",
+  "leader_lv": [
+   1,
+   3,
+   6,
+   10,
+   14
+  ],
+  "side_x": 1
  },
  "runes": [
   {
@@ -552,6 +572,23 @@
     2,
     -3
    ]
+  },
+  {
+   "id": "jail",
+   "max": 2,
+   "costs": [
+    4000,
+    40000
+   ],
+   "branch": "legion",
+   "pos": [
+    -1,
+    3
+   ],
+   "req": {
+    "legion_hp": 1
+   },
+   "open": "trade"
   }
  ],
  "hits": {
@@ -705,7 +742,47 @@
    "hp": 30,
    "sp": 20,
    "atk": 3,
-   "aspd": 1.4
+   "aspd": 1.4,
+   "elem": "blade",
+   "act": [],
+   "innate": [
+    [
+     {
+      "at": "strike",
+      "who": "front",
+      "do": [
+       {
+        "hit": "own",
+        "x": 0.5
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "ally_down",
+      "who": "ally",
+      "do": [
+       {
+        "heal": "hp",
+        "n": 0.05
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "enter",
+      "who": "self",
+      "do": [
+       {
+        "haste": 0.3,
+        "s": 6
+       }
+      ]
+     }
+    ]
+   ]
   },
   {
    "id": "hunter",
@@ -716,6 +793,47 @@
    "armor": 1,
    "traits": [
     "wary"
+   ],
+   "elem": "blade",
+   "act": [],
+   "innate": [
+    [
+     {
+      "at": "strike",
+      "who": "last",
+      "do": [
+       {
+        "hit": "own",
+        "x": 0.5
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "every",
+      "who": "foe",
+      "do": [
+       {
+        "hit": "own",
+        "x": 0.5
+       }
+      ],
+      "s": 6
+     }
+    ],
+    [
+     {
+      "at": "enter",
+      "who": "last",
+      "do": [
+       {
+        "hit": "own",
+        "x": 2
+       }
+      ]
+     }
+    ]
    ]
   },
   {
@@ -725,7 +843,15 @@
    "atk": 1,
    "aspd": 1.6,
    "bounty_x": 3,
-   "laden": true
+   "laden": true,
+   "elem": "blade",
+   "act": [],
+   "ransom_x": 3,
+   "innate": [
+    [],
+    [],
+    []
+   ]
   },
   {
    "id": "torchbearer",
@@ -736,8 +862,57 @@
    "traits": [
     "res_fire"
    ],
-   "skills": [
-    "dash"
+   "elem": "fire",
+   "act": [
+    {
+     "at": "enter",
+     "who": "self",
+     "do": [
+      {
+       "haste": 0.5,
+       "s": 6
+      }
+     ],
+     "id": "dash"
+    }
+   ],
+   "innate": [
+    [
+     {
+      "at": "strike",
+      "who": "front",
+      "do": [
+       {
+        "hit": "fire",
+        "x": 0.5
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "enter",
+      "who": "foe",
+      "do": [
+       {
+        "hit": "fire",
+        "x": 1
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "ally_down",
+      "who": "self",
+      "do": [
+       {
+        "haste": 0.5,
+        "s": 6
+       }
+      ]
+     }
+    ]
    ]
   },
   {
@@ -750,32 +925,59 @@
    "traits": [
     "brave"
    ],
-   "skills": [
-    "taunt"
-   ],
-   "say": [
+   "elem": "blade",
+   "taunt": true,
+   "act": [
     {
-     "at": "down",
-     "who": "party",
-     "other": true,
+     "at": "ally_down",
+     "who": "ally",
      "do": [
       {
        "heal": "sp",
        "n": 0.15
       }
-     ]
-    },
-    {
-     "at": "flee",
-     "who": "party",
-     "other": true,
-     "do": [
-      {
-       "heal": "sp",
-       "n": 0.15
-      }
-     ]
+     ],
+     "id": "taunt"
     }
+   ],
+   "innate": [
+    [
+     {
+      "at": "ally_down",
+      "who": "ally",
+      "do": [
+       {
+        "heal": "hp",
+        "n": 0.05
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "every",
+      "who": "ally",
+      "do": [
+       {
+        "heal": "sp",
+        "n": 0.1
+       }
+      ],
+      "s": 8
+     }
+    ],
+    [
+     {
+      "at": "strike",
+      "who": "front",
+      "do": [
+       {
+        "hit": "own",
+        "x": 0.5
+       }
+      ]
+     }
+    ]
    ]
   },
   {
@@ -787,8 +989,59 @@
    "traits": [
     "purify"
    ],
-   "skills": [
-    "heal"
+   "elem": "blade",
+   "act": [
+    {
+     "at": "every",
+     "who": "ally",
+     "do": [
+      {
+       "heal": "hp",
+       "n": 0.06
+      }
+     ],
+     "s": 5,
+     "id": "heal"
+    }
+   ],
+   "innate": [
+    [
+     {
+      "at": "every",
+      "who": "self",
+      "do": [
+       {
+        "heal": "hp",
+        "n": 0.1
+       }
+      ],
+      "s": 8
+     }
+    ],
+    [
+     {
+      "at": "ally_down",
+      "who": "ally",
+      "do": [
+       {
+        "heal": "hp",
+        "n": 0.06
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "enter",
+      "who": "ally",
+      "do": [
+       {
+        "heal": "hp",
+        "n": 0.08
+       }
+      ]
+     }
+    ]
    ]
   },
   {
@@ -797,8 +1050,62 @@
    "sp": 30,
    "atk": 3,
    "aspd": 1.4,
-   "skills": [
-    "fireball"
+   "elem": "fire",
+   "act": [
+    {
+     "at": "every",
+     "who": "front",
+     "do": [
+      {
+       "hit": "fire",
+       "x": 3
+      },
+      {
+       "self_burn": 1
+      }
+     ],
+     "s": 6,
+     "id": "fireball"
+    }
+   ],
+   "innate": [
+    [
+     {
+      "at": "strike",
+      "who": "front",
+      "do": [
+       {
+        "hit": "fire",
+        "x": 0.5
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "enter",
+      "who": "foe",
+      "do": [
+       {
+        "hit": "fire",
+        "x": 1
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "every",
+      "who": "foe",
+      "do": [
+       {
+        "hit": "fire",
+        "x": 1
+       }
+      ],
+      "s": 6
+     }
+    ]
    ]
   },
   {
@@ -808,11 +1115,49 @@
    "atk": 6,
    "aspd": 1.2,
    "armor": 2,
-   "skills": [
-    "behead"
-   ],
    "traits": [
     "res_poison"
+   ],
+   "elem": "blade",
+   "aim": "top",
+   "act": [],
+   "innate": [
+    [
+     {
+      "at": "strike",
+      "who": "top",
+      "do": [
+       {
+        "hit": "own",
+        "x": 0.5
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "ally_down",
+      "who": "self",
+      "do": [
+       {
+        "haste": 0.5,
+        "s": 6
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "at": "enter",
+      "who": "lord",
+      "do": [
+       {
+        "hit": "own",
+        "x": 2
+       }
+      ]
+     }
+    ]
    ]
   },
   {
@@ -822,22 +1167,17 @@
    "atk": 1,
    "aspd": 1.8,
    "bounty_x": 5,
-   "laden": true
+   "laden": true,
+   "elem": "blade",
+   "act": [],
+   "ransom_x": 5,
+   "innate": [
+    [],
+    [],
+    []
+   ]
   }
  ],
- "vskills": {
-  "dash": {
-   "cd": 6
-  },
-  "taunt": {},
-  "heal": {
-   "cd": 5
-  },
-  "fireball": {
-   "cd": 6
-  },
-  "behead": {}
- },
  "regions": [
   {
    "id": "village",
@@ -880,7 +1220,8 @@
    "raid": [
     {
      "kind": "hunter",
-     "x": 1.0
+     "x": 1.0,
+     "leader": true
     },
     {
      "kind": "knight",
@@ -967,7 +1308,8 @@
    "raid": [
     {
      "kind": "knight",
-     "x": 1.0
+     "x": 1.0,
+     "leader": true
     },
     {
      "kind": "torchbearer",
@@ -1093,7 +1435,8 @@
    "raid": [
     {
      "kind": "mage",
-     "x": 1.0
+     "x": 1.0,
+     "leader": true
     },
     {
      "kind": "bounty",
@@ -1188,7 +1531,8 @@
    "raid": [
     {
      "kind": "knight",
-     "x": 1.0
+     "x": 1.0,
+     "leader": true
     },
     {
      "kind": "bounty",
@@ -1278,7 +1622,8 @@
    "raid": [
     {
      "kind": "knight",
-     "x": 1.0
+     "x": 1.0,
+     "leader": true
     },
     {
      "kind": "bounty",
@@ -2082,7 +2427,10 @@
       ]
      }
     ]
-   ]
+   ],
+   "sp": 36,
+   "armor": 1,
+   "traits": []
   },
   {
    "id": "bat",
@@ -2201,7 +2549,10 @@
       ]
      }
     ]
-   ]
+   ],
+   "sp": 13,
+   "armor": 0,
+   "traits": []
   },
   {
    "id": "zombie",
@@ -2320,7 +2671,10 @@
       ]
      }
     ]
-   ]
+   ],
+   "sp": 54,
+   "armor": 0,
+   "traits": []
   },
   {
    "id": "rat",
@@ -2441,7 +2795,10 @@
       ]
      }
     ]
-   ]
+   ],
+   "sp": 10,
+   "armor": 0,
+   "traits": []
   },
   {
    "id": "slime",
@@ -2571,7 +2928,10 @@
       ]
      }
     ]
-   ]
+   ],
+   "sp": 42,
+   "armor": 0,
+   "traits": []
   },
   {
    "id": "wisp",
@@ -2700,6 +3060,11 @@
       ]
      }
     ]
+   ],
+   "sp": 17,
+   "armor": 0,
+   "traits": [
+    "res_fire"
    ]
   },
   {
@@ -2827,7 +3192,10 @@
       ]
      }
     ]
-   ]
+   ],
+   "sp": 30,
+   "armor": 1,
+   "traits": []
   },
   {
    "id": "ghoul",
@@ -2948,7 +3316,10 @@
       ]
      }
     ]
-   ]
+   ],
+   "sp": 33,
+   "armor": 0,
+   "traits": []
   }
  ],
  "bosses": [
@@ -3115,7 +3486,10 @@
      ],
      "pow_x": 8.0
     }
-   ]
+   ],
+   "sp": 120,
+   "armor": 0,
+   "traits": []
   },
   {
    "id": "salamander",
@@ -3255,6 +3629,11 @@
      ],
      "pow_x": 8.0
     }
+   ],
+   "sp": 132,
+   "armor": 0,
+   "traits": [
+    "res_fire"
    ]
   },
   {
@@ -3390,7 +3769,10 @@
      ],
      "pow_x": 8.0
     }
-   ]
+   ],
+   "sp": 108,
+   "armor": 0,
+   "traits": []
   },
   {
    "id": "manticore",
@@ -3525,7 +3907,10 @@
      ],
      "pow_x": 8.0
     }
-   ]
+   ],
+   "sp": 144,
+   "armor": 0,
+   "traits": []
   },
   {
    "id": "doppel",
@@ -3650,7 +4035,10 @@
      ],
      "pow_x": 8.0
     }
-   ]
+   ],
+   "sp": 120,
+   "armor": 0,
+   "traits": []
   },
   {
    "id": "succubus",
@@ -3818,7 +4206,10 @@
      ],
      "pow_x": 8.0
     }
-   ]
+   ],
+   "sp": 114,
+   "armor": 0,
+   "traits": []
   },
   {
    "id": "ratking",
@@ -3966,6 +4357,544 @@
       }
      ],
      "pow_x": 8.0
+    }
+   ],
+   "sp": 126,
+   "armor": 0,
+   "traits": []
+  },
+  {
+   "id": "hero_knight",
+   "from": "knight",
+   "art": "hero_knight",
+   "color": "#7a6a9a",
+   "hp": 260,
+   "atk": 9,
+   "aspd": 1.5,
+   "elem": "blade",
+   "sp": 156,
+   "armor": 3,
+   "traits": [],
+   "skill": {
+    "id": "guard",
+    "cd": 6
+   },
+   "skill2": {
+    "id": "fall",
+    "say": [
+     {
+      "at": "strike",
+      "who": "it",
+      "do": [
+       {
+        "hit": "dark",
+        "n": 0.3
+       }
+      ]
+     }
+    ]
+   },
+   "own": [
+    "mob_regen",
+    "mob_atk",
+    "mob_revive"
+   ],
+   "say": [
+    {
+     "at": "cast",
+     "self": true,
+     "who": "fight",
+     "do": [
+      {
+       "hit": "blade",
+       "n": 5
+      }
+     ]
+    }
+   ],
+   "aw": [
+    {
+     "lv": 5,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "fight",
+       "do": [
+        {
+         "hit": "blade",
+         "n": 5
+        }
+       ]
+      }
+     ],
+     "pow_x": 2
+    },
+    {
+     "lv": 10,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "fight",
+       "do": [
+        {
+         "hit": "blade",
+         "n": 5
+        }
+       ]
+      },
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 3
+        }
+       ]
+      }
+     ],
+     "pow_x": 4
+    },
+    {
+     "lv": 20,
+     "human": true,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "fight",
+       "do": [
+        {
+         "hit": "blade",
+         "n": 5
+        }
+       ]
+      },
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 3
+        }
+       ]
+      }
+     ],
+     "pow_x": 8
+    }
+   ]
+  },
+  {
+   "id": "hero_priest",
+   "from": "priest",
+   "art": "hero_priest",
+   "color": "#7a6a9a",
+   "hp": 180,
+   "atk": 6,
+   "aspd": 1.6,
+   "elem": "blade",
+   "sp": 108,
+   "armor": 0,
+   "traits": [],
+   "skill": {
+    "id": "mend",
+    "cd": 6
+   },
+   "skill2": {
+    "id": "fall",
+    "say": [
+     {
+      "at": "strike",
+      "who": "it",
+      "do": [
+       {
+        "hit": "dark",
+        "n": 0.3
+       }
+      ]
+     }
+    ]
+   },
+   "own": [
+    "mob_revive",
+    "mob_regen",
+    "rise_x"
+   ],
+   "say": [
+    {
+     "at": "cast",
+     "self": true,
+     "who": "all",
+     "do": [
+      {
+       "hit": "blade",
+       "n": 3
+      }
+     ]
+    }
+   ],
+   "aw": [
+    {
+     "lv": 5,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "blade",
+         "n": 3
+        }
+       ]
+      }
+     ],
+     "pow_x": 2
+    },
+    {
+     "lv": 10,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "blade",
+         "n": 3
+        }
+       ]
+      },
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 3
+        }
+       ]
+      }
+     ],
+     "pow_x": 4
+    },
+    {
+     "lv": 20,
+     "human": true,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "blade",
+         "n": 3
+        }
+       ]
+      },
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 3
+        }
+       ]
+      }
+     ],
+     "pow_x": 8
+    }
+   ],
+   "act": [
+    {
+     "at": "every",
+     "who": "ally",
+     "s": 5,
+     "do": [
+      {
+       "heal": "hp",
+       "n": 0.06
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hero_mage",
+   "from": "mage",
+   "art": "hero_mage",
+   "color": "#7a6a9a",
+   "hp": 170,
+   "atk": 9,
+   "aspd": 1.4,
+   "elem": "fire",
+   "sp": 102,
+   "armor": 0,
+   "traits": [],
+   "skill": {
+    "id": "inferno",
+    "cd": 6
+   },
+   "skill2": {
+    "id": "fall",
+    "say": [
+     {
+      "at": "strike",
+      "who": "it",
+      "do": [
+       {
+        "hit": "dark",
+        "n": 0.3
+       }
+      ]
+     }
+    ]
+   },
+   "own": [
+    "mob_atk",
+    "rise_x",
+    "mob_regen"
+   ],
+   "say": [
+    {
+     "at": "cast",
+     "self": true,
+     "who": "all",
+     "do": [
+      {
+       "hit": "fire",
+       "n": 5
+      }
+     ]
+    }
+   ],
+   "aw": [
+    {
+     "lv": 5,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "fire",
+         "n": 5
+        }
+       ]
+      }
+     ],
+     "pow_x": 2
+    },
+    {
+     "lv": 10,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "fire",
+         "n": 5
+        }
+       ]
+      },
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 3
+        }
+       ]
+      }
+     ],
+     "pow_x": 4
+    },
+    {
+     "lv": 20,
+     "human": true,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "fire",
+         "n": 5
+        }
+       ]
+      },
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 3
+        }
+       ]
+      }
+     ],
+     "pow_x": 8
+    }
+   ]
+  },
+  {
+   "id": "hero_bounty",
+   "from": "bounty",
+   "art": "hero_bounty",
+   "color": "#7a6a9a",
+   "hp": 220,
+   "atk": 11,
+   "aspd": 1.2,
+   "elem": "blade",
+   "sp": 132,
+   "armor": 2,
+   "traits": [
+    "res_poison"
+   ],
+   "skill": {
+    "id": "hunt",
+    "cd": 6
+   },
+   "skill2": {
+    "id": "fall",
+    "say": [
+     {
+      "at": "strike",
+      "who": "it",
+      "do": [
+       {
+        "hit": "dark",
+        "n": 0.3
+       }
+      ]
+     }
+    ]
+   },
+   "own": [
+    "mob_atk",
+    "mob_revive",
+    "rise_x"
+   ],
+   "say": [
+    {
+     "at": "cast",
+     "self": true,
+     "who": "fight",
+     "do": [
+      {
+       "hit": "blade",
+       "n": 6
+      },
+      {
+       "tag": "poison",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "aw": [
+    {
+     "lv": 5,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "fight",
+       "do": [
+        {
+         "hit": "blade",
+         "n": 6
+        },
+        {
+         "tag": "poison",
+         "n": 2
+        }
+       ]
+      }
+     ],
+     "pow_x": 2
+    },
+    {
+     "lv": 10,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "fight",
+       "do": [
+        {
+         "hit": "blade",
+         "n": 6
+        },
+        {
+         "tag": "poison",
+         "n": 2
+        }
+       ]
+      },
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 3
+        }
+       ]
+      }
+     ],
+     "pow_x": 4
+    },
+    {
+     "lv": 20,
+     "human": true,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "fight",
+       "do": [
+        {
+         "hit": "blade",
+         "n": 6
+        },
+        {
+         "tag": "poison",
+         "n": 2
+        }
+       ]
+      },
+      {
+       "at": "cast",
+       "self": true,
+       "who": "all",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 3
+        }
+       ]
+      }
+     ],
+     "pow_x": 8
     }
    ]
   }

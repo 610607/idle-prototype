@@ -65,6 +65,17 @@ for bid, (p, col) in BOSSES.items():
     for key, kw in ((f"boss.{bid}", {"sat": 0.5}), (f"boss.{bid}.aw5", {}), (f"boss.{bid}.aw10", {"outline": "#b48cff"}), (f"boss.{bid}.aw20", {"outline": "#ffd56a"})):
         tpl(key, "boss." + bid, "idle", col, group=f"boss.{bid}.*", trim=True, **kw)
 
+# 收编的冒险者当部下：同一套小人（脸朝左，不翻），描一圈暗紫边表示站在我方
+RECRUIT = ["novice", "hunter", "torchbearer", "knight", "priest", "mage", "bounty"]
+for kind in RECRUIT:
+    tpl(f"mob.{kind}", "adv." + kind, "idle", "#6a8fd8", trim=True, outline="#3c2a5a")
+
+# 人形层主（勇者队长收编）：觉醒走堕落，5 级压暗，10 级再暗加紫边，20 级最暗加红边
+for kind in ("knight", "priest", "mage", "bounty"):
+    for key, kw in ((f"boss.hero_{kind}", {"outline": "#3c2a5a"}), (f"boss.hero_{kind}.aw5", {"dark": 0.8, "outline": "#3c2a5a"}),
+                    (f"boss.hero_{kind}.aw10", {"dark": 0.65, "outline": "#b48cff"}), (f"boss.hero_{kind}.aw20", {"dark": 0.5, "outline": "#e04848"})):
+        tpl(key, "adv." + kind, "idle", "#7a6a9a", group=f"boss.hero_{kind}.*", trim=True, **kw)
+
 # 道具到传说档化身成人（cast.py 的 leg.*）
 LEG = ["spikes", "torch", "chest", "skeleton_t", "bat_t", "altar", "barrel", "brazier", "wisp_t", "ember", "shroom", "web",
        "slime_t", "coffin", "wraith", "gallows", "weeping", "scales", "maiden", "reliquary", "bell", "banner"]
@@ -173,6 +184,16 @@ def _sat(im, k):
     return out
 
 
+def _dark(im, k):
+    """压暗：明度乘 k，饱和度略降（堕落、站我方）。"""
+    from PIL import Image
+    a = im.getchannel("A")
+    h, sat, v = im.convert("RGB").convert("HSV").split()
+    out = Image.merge("HSV", (h, sat.point(lambda x: int(x * (0.5 + k / 2))), v.point(lambda x: int(x * k)))).convert("RGBA")
+    out.putalpha(a)
+    return out
+
+
 def _outline(im, col):
     """在不透明像素外描一圈 1 像素的边（画布先各边扩 1 格）。"""
     from PIL import Image
@@ -223,6 +244,8 @@ def _frames_real(Image):
             fr = [_hue(f, d["hue"]) for f in fr]
         if d.get("sat"):
             fr = [_sat(f, d["sat"]) for f in fr]
+        if d.get("dark"):
+            fr = [_dark(f, d["dark"]) for f in fr]
         if d.get("outline"):
             fr = [_outline(f, d["outline"]) for f in fr]
         out[key] = fr
@@ -273,6 +296,8 @@ def _frames_placeholder(Image, ImageDraw, sizes):
             fr = _tpl(*d["tpl"]) if d.get("tpl") else _prop(d["prop"])
             if d.get("sat"):
                 fr = [_sat(f, d["sat"]) for f in fr]
+            if d.get("dark"):
+                fr = [_dark(f, d["dark"]) for f in fr]
             if d.get("outline"):
                 fr = [_outline(f, d["outline"]) for f in fr]
             out[key] = fr
