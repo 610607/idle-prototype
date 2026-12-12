@@ -172,6 +172,12 @@ function createParty48(roster, rgba, portraits, court) {
       if(v<25 || v<=jaw && u>=14 && u<right) front.push(pixel);
       else if((v<=bottom && u<left) || (u>=right && v<=29) || (v<=jaw && u<14)) back.push(pixel);
     }
+    // Keep a one-pixel shadow under the jaw where the cut removed its outline.
+    const under=[];
+    for(const [u,v,c] of front){
+      const light=(c&255)+((c>>8)&255)+((c>>16)&255);
+      if(v===jaw && u>cx+1 && u<cx+10 && light>255) under.push([u,v+1,ink]);
+    }
     // Only retain strands that join the head. Isolated ends of sleeves stay behind.
     const connected=new Set(front.map(([u,v])=>u+v*48));
     for(let i=0;i<back.length;i++){
@@ -180,11 +186,35 @@ function createParty48(roster, rgba, portraits, court) {
     }
     const hair=back.filter(([u,v])=>connected.has(u+v*48));
     // Prepare the garment only once. Exclude its original wearer's hair and chin.
+    // Trim the old neckline and any disconnected tips left by the crop.
     part.garment=part.body.filter(([u,v])=>!((u<left && v<=bottom) ||
-      (u>=right && v<=29) || (v<=jaw && u>=18)));
-    // Keep a constant head offset throughout the full -1..+4 motion envelope.
+      (u>=right && v<=29) || (v<=jaw && u>=18) ||
+      (v<=28 && (u<10 || u>=v)) || (v===29 && u>29)));
+    // The shared collar is centered on column 21. Reserve room for movement
+    // before fitting, so that a lunge never shifts the head relative to the chest.
     const all=front.concat(hair);
-    part.fit={cx,jaw,front,back:hair,min:(n<27?1:0)-Math.min(...all.map(p=>p[0])),max:43-Math.max(...all.map(p=>p[0]))};
+    const minX=(n<27?1:0)-Math.min(...all.map(p=>p[0]));
+    const maxX=43-Math.max(...all.map(p=>p[0]));
+    const minY=1-Math.min(...all.map(p=>p[1]));
+    const dx=Math.min(maxX,Math.max(minX,21-cx)),dy=Math.max(minY,24-jaw);
+    part.fit={dx,dy,front:under.concat(front),back:hair,neck:neckPixels(n,front,cx,jaw)};
+  }
+  function neckPixels(n,front,cx,jaw){
+    // Scarves, helmets, exposed bone and hoods already cover the throat.
+    if([3,6,24,27,28,30,39,41].includes(n)) return [];
+    // Use the dominant cheek colour in shadow, including non-human palettes.
+    const counts=new Map();
+    let tone=ink, best=0;
+    for(const [u,v,c] of front){
+      if(u<cx+1 || u>cx+7 || v<jaw-4 || v>jaw) continue;
+      if(Math.max(c&255,(c>>8)&255,(c>>16)&255)<112) continue;
+      const count=(counts.get(c)||0)+1;
+      counts.set(c,count);
+      if(count>best){ tone=c; best=count; }
+    }
+    const mix=(a,b)=>(((a&0xfefefe)>>>1)+((b&0xfefefe)>>>1)+0xff000000)>>>0;
+    const shade=mix(tone,ink), light=mix(tone,shade);
+    return [[21,25,light],[22,25,shade],[22,26,light],[23,26,shade]];
   }
   slices.slice(0,27).forEach(fitHead);
   courtParts.forEach((part,i)=>fitHead(part,i+27));
@@ -194,6 +224,52 @@ function createParty48(roster, rgba, portraits, court) {
     sun:[0xff293368,0xff314bcc,0xff418aff],
     dusk:[0xff42111c,0xff5720a2,0xff7154ef],
     pine:[0xff3e2a10,0xff7a6313,0xffc7cb45]
+  };
+  // Stamp these small inserts over the donor's cut neckline, below hands and hair.
+  function collar(pattern,bright,mid,shade,startX=16){
+    const parts=[],colors={'#':ink,'+':shade,'-':mid,'*':bright,'o':gold};
+    pattern.forEach((row,j)=>{
+      for(let i=0;i<row.length;i++)if(colors[row[i]])parts.push([i+startX,j+24,colors[row[i]]]);
+    });
+    return parts;
+  }
+  const metal=[
+    "  #######     ",
+    "  #*#++#      ",
+    "  #o*#+++#    ",
+    "   #o*#++##   ",
+    "   #+oo*o#-#  ",
+    "    #--+#     ",
+    "      ##      "
+  ];
+  const cloth=[
+    "  #######     ",
+    " #**##++##    ",
+    "  #***####    ",
+    "  #+-****-#   ",
+    "   #++---+o#  ",
+    "     ##++#o#  ",
+    "       ## #   "
+  ];
+  const mantle=[
+    "   #######",
+    "  #**##++##",
+    "## #***####",
+    "+*o#+-****-#",
+    "*o##++---+o#",
+    "o#   ##++#o#",
+    "#      ## #"
+  ];
+  const collars={
+    novice:collar(cloth,0xff5358fa,0xff2618bf,0xff421665),
+    hunter:collar(mantle,0xff93e8a6,0xff4b9b43,0xff355328,15),
+    torchbearer:collar(cloth,0xff53cbff,0xff406bcc,0xff28266e),
+    bounty:collar(cloth,0xfff975df,0xff8b1977,0xff490e40),
+    mage:collar(metal,0xfff5aa7f,0xffa05238,0xff541e2a),
+    priest:collar(metal,0xffeef6ff,0xff61aff5,0xff4c3b7b),
+    knight:collar(metal,0xfffbdcff,0xff95628d,0xff4e2449),
+    merchant:collar(cloth,0xffee7cbd,0xff9e486a,0xff4b174a),
+    noble:collar(metal,0xfff4ecff,0xff5139b0,0xff431656),
   };
   function render(look,clip,i,fx=true){
     const who=face(look), royal=courtParts[who-27], person=royal||slices[who], captive=look.role==='captive';
@@ -223,8 +299,8 @@ function createParty48(roster, rgba, portraits, court) {
     const active=clip==='attack'&&i>=1&&i<=6;
     const reaches=active&&['draw','shoot','cast','bless'].includes(track);
     const changed=coat!==person, fit=person.fit;
-    const hx=changed ? x+Math.min(fit.max,Math.max(fit.min,coat.fit.cx-fit.cx)) : x;
-    const hy=changed ? y+26-fit.jaw : y;
+    const hx=changed ? x+fit.dx : x;
+    const hy=changed ? y+fit.dy : y;
     if(changed){
       stamp(fit.back,hx,hy);
     }else if(royal) stamp(royal.back,x,Math.min(y,4));
@@ -255,10 +331,6 @@ function createParty48(roster, rgba, portraits, court) {
     };
     arm(25+x,31+y,gx,gy);
     // A kneeling pose tucks the lower hem behind the boots.
-    if(changed){
-      // A dark inset behind the jaw covers the V in an open collar.
-      for(let j=0;j<4;j++) line(x+17+j,y+25+j,x+28-j,y+25+j,ink);
-    }
     for(const [u,v,c] of changed ? coat.garment : coat.body){
       if(v+y>44)continue;
       const oldFist=reaches&&u>=10&&u<=18&&v>=32;
@@ -280,6 +352,10 @@ function createParty48(roster, rgba, portraits, court) {
       line(x+12,y+28,x+16,y+29,cape[1],1);
       line(x+11,y+27,x+16,y+28,gold);
       star(x+15,y+29,white);
+    }
+    if(changed){
+      stamp(collars[look.outfit],x,y);
+      stamp(fit.neck,x,y);
     }
     const grip=(u,v)=>{
       // Keep the original hand complexion when mixing outfits.
