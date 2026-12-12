@@ -15,6 +15,9 @@ TALENTS = {
     "pack_stash": 70, "auto_open": skills["open"], "auto_scrap": skills["break"], "greed_magic": 59, "greed_bounty": 66,
     "greed_alch": 60, "greed_offline": skills["hourglass"], "legion_atk": 74, "legion_hp": skills["heart"], "legion_trap": 0,
     "legion_xp": 53, "root": 52, "chain": skills["chain"], "sock_item": skills["ring"], "sock_mob": 63, "jail": skills["jail"],
+    # 12-12 新解锁节点先借现有图标（art/registry 记 borrowed）
+    "rx_echo": skills["burst"], "rx_overburn": 7, "rx_toxic": 10, "syn_when": skills["clock"], "syn_and": skills["cards"], "syn_ally": 24,
+    "auto_merge": 23, "auto_deploy": 74, "auto_socket": skills["ring"], "auto_raid": skills["wing"], "auto_region": 22,
 }
 BOSS_TALENTS = dict(pow=skills["burst"], cd=skills["clock"], skill2=skills["cards"], hp=skills["heart"], regen=skills["potion"], revive=skills["wing"], mob_atk=24, mob_regen=skills["potion"], mob_revive=skills["wing"], rise_x=62)
 
@@ -37,7 +40,7 @@ def build(data):
         ("boss_tree", data["boss_tree"], BOSS_TALENTS),
         ("skills", data["skills"], {k.removeprefix("skill.") for k in ICONS if k.startswith("skill.")}),
     ):
-        missing = {o["id"] for o in nodes}.difference(icons)
+        missing = {o.get("stat", o["id"]) for o in nodes}.difference(icons)
         if missing:
             raise ValueError(f"Missing {group} icons: {missing}")
 

@@ -31,8 +31,8 @@
     if (d.rune) {
       r = G.buyRune(d.rune);
       if (r.ok) {
-        toast(t("rune_bought", { name: t("rune." + d.rune), lv: r.lv }));
-        if (d.rune === "dig_b2" || d.rune === "dig_b3" || d.rune === "slot_cap") { const dp = G.deployAll(); if (dp.n) toast(t("dug_filled", { n: dp.n })); }
+        toast(t("rune_bought", { name: runeName(r.id), lv: r.lv }));
+        if (r.stat === "dig_b2" || r.stat === "dig_b3" || r.stat === "slot_cap") { const dp = G.deployAll(); if (dp.n) toast(t("dug_filled", { n: dp.n })); }
       }
     } else if (d.cube != null) {
       const [ck, cr] = d.cube.split(":");
@@ -76,6 +76,7 @@
     else if (d.bk) { bagKind = d.bk; filter = "all"; scrapMenu = cubeMenu = gpick = false; if (sel && (sel.kind === "glyph") !== (bagKind === "glyph")) sel = null; }
     else if (d.gjump) { const [k, fi, si] = d.gjump.split(":"); slotSel = { kind: k, fi: +fi, si: +si }; setFloor(+fi); setSel(null); tab = "here"; dkKind = k; pick = null; dkDetail = true; lastTab = null; saveUi(); dirty = true; return; }
     else if (d.slot) { const [k, fi, si] = d.slot.split(":"); slotSel = { kind: k, fi: +fi, si: +si }; setFloor(+fi); setSel(null); tab = "here"; dkKind = k; dirty = true; return; }
+    else if (d.feat) { G.setAutoFeat(d.feat, !G.autoOn(d.feat)); lastTab = null; }
     else if (d.toggle) { if (d.toggle === "open") G.setAutoOpen(!S().autoOpenOn); else G.setAutoScrap(!S().autoScrapOn); lastTab = null; }
     else if (d.scraprar != null) { G.setAutoScrap(S().autoScrapOn, +d.scraprar); lastTab = null; }
     else if (d.rmtog) { rmUser = !rmUser; RM = RM_SYS || rmUser; document.documentElement.classList.toggle("still",RM); saveUi(); lastTab = null; dirty = true; return; }
@@ -197,7 +198,7 @@
   let runeHold = null;
   $("page-body").addEventListener("pointerdown", e => {
     const b = tab === "rune" && e.target.closest("[data-rune]"); if (!b || b.disabled) return;
-    const id = b.dataset.rune, n0 = G.runeLv(id);
+    const id = b.dataset.rune, n0 = G.nodeLv(id);
     runeHold = { id, n: 0, t: setTimeout(function tick() {
       if (!runeHold) return;
       const r = G.buyRune(id);
@@ -206,5 +207,5 @@
       runeHold.t = setTimeout(tick, 100);
     }, 400) };
   });
-  function stopHold() { if (!runeHold) return; clearTimeout(runeHold.t); if (runeHold.n) { const id = runeHold.id; toast(t("rune_bought", { name: t("rune." + id), lv: G.runeLv(id) })); dirty = true; } runeHold = null; }
+  function stopHold() { if (!runeHold) return; clearTimeout(runeHold.t); if (runeHold.n) { const id = runeHold.id; toast(t("rune_bought", { name: runeName(id), lv: G.nodeLv(id) })); dirty = true; } runeHold = null; }
   addEventListener("pointerup", stopHold); addEventListener("pointercancel", stopHold);

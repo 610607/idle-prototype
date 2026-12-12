@@ -28,7 +28,7 @@
       return `<div class="jail-c"><div class="art-icon" style="${artStyle(dolls.badge(dolls.member(e, e.kind, "captive", st.seed)) || (LIBM["mob." + e.kind] ? "mob." + e.kind : guyKey(e.kind)), 52, 2)}"></div><div class="jail-t"><b style="color:${RAR_COL[e.rar || 0]}">${title}</b> <span class="small">${LOC.rar[e.rar || 0]}</span><div class="small">${note}</div><div class="jail-b">${rb}<button class="sm" data-release="${e.id}">${t("jail_release", { g: nf(G.ransomOf(e)) })}</button></div></div></div>`;
     });
     for (let i = list.length; i < cap; i++) cards.push(`<div class="jail-c empty"><div class="small dim">${t("jail_empty")}</div></div>`);
-    return `<div class="team-h">${t("jail_h", { n: list.length, m: cap })}</div><div class="jail">${cards.join("")}</div>${G.runeLv("jail") < (G.RUNES.jail || {}).max ? `<div class="small dim jail-note">${t("jail_tip")}</div>` : ""}`;
+    return `<div class="team-h">${t("jail_h", { n: list.length, m: cap })}</div><div class="jail">${cards.join("")}</div>${G.runeLv("jail") < G.statMax("jail") ? `<div class="small dim jail-note">${t("jail_tip")}</div>` : ""}`;
   }
   const whereFrom = (kind, id) => DATA.regions.filter(R => R.pool.some(([k, x]) => k === kind && x === id) || (kind === "boss" && (R.raid_boss || []).includes(id))).map(R => regionName(R.id));
   function representative(kind, id) {

@@ -1,5 +1,5 @@
 {
- "version": 12,
+ "version": 13,
  "balance": {
   "fast_clear_s": 3,
   "start_magic": 60,
@@ -280,22 +280,1286 @@
    10,
    14
   ],
-  "side_x": 1
+  "side_x": 1,
+  "rune_cost_k": 1,
+  "offline_stash_s": 1800,
+  "overburn_k": 2,
+  "syn_and_x": 1.5,
+  "syn_ally_nth": 3,
+  "auto_every_s": 15,
+  "auto_region_back_s": 180,
+  "auto_region_fwd_s": 60,
+  "auto_region_retry_s": 300
  },
  "runes": [
   {
-   "id": "slot_cap",
-   "branch": "expand",
-   "max": 2,
+   "id": "drop_rate_1",
+   "stat": "drop_rate",
+   "branch": "loot",
+   "max": 5,
    "costs": [
-    300,
-    8000
+    120,
+    132,
+    144,
+    156,
+    168
+   ],
+   "step": 0.12,
+   "pos": [
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "pack_luck_1",
+   "stat": "pack_luck",
+   "branch": "loot",
+   "max": 5,
+   "costs": [
+    380,
+    418,
+    456,
+    494,
+    532
+   ],
+   "step": 0.25,
+   "pos": [
+    -2,
+    0
+   ],
+   "req": {
+    "drop_rate_1": 1
+   }
+  },
+  {
+   "id": "drop_rate_2",
+   "stat": "drop_rate",
+   "branch": "loot",
+   "max": 5,
+   "costs": [
+    720,
+    792,
+    864,
+    936,
+    1008
+   ],
+   "step": 0.12,
+   "pos": [
+    -3,
+    0
+   ],
+   "req": {
+    "pack_luck_1": 1
+   }
+  },
+  {
+   "id": "auto_open_1",
+   "stat": "auto_open",
+   "branch": "loot",
+   "max": 1,
+   "costs": [
+    1600
+   ],
+   "step": 1,
+   "pos": [
+    -4,
+    0
+   ],
+   "req": {
+    "drop_rate_2": 1
+   }
+  },
+  {
+   "id": "pack_luck_2",
+   "stat": "pack_luck",
+   "branch": "loot",
+   "max": 5,
+   "costs": [
+    2280,
+    2508,
+    2736,
+    2964,
+    3192
+   ],
+   "step": 0.25,
+   "pos": [
+    -5,
+    0
+   ],
+   "req": {
+    "auto_open_1": 1
+   }
+  },
+  {
+   "id": "drop_rate_3",
+   "stat": "drop_rate",
+   "branch": "loot",
+   "max": 5,
+   "costs": [
+    4320,
+    4752,
+    5184,
+    5616,
+    6048
+   ],
+   "step": 0.12,
+   "pos": [
+    -6,
+    0
+   ],
+   "req": {
+    "pack_luck_2": 1
+   }
+  },
+  {
+   "id": "auto_scrap_1",
+   "stat": "auto_scrap",
+   "branch": "loot",
+   "max": 1,
+   "costs": [
+    4500
+   ],
+   "step": 1,
+   "pos": [
+    -7,
+    0
+   ],
+   "req": {
+    "drop_rate_3": 1
+   }
+  },
+  {
+   "id": "drop_rate_4",
+   "stat": "drop_rate",
+   "branch": "loot",
+   "max": 5,
+   "costs": [
+    25920,
+    28512,
+    31104,
+    33696,
+    36288
+   ],
+   "step": 0.12,
+   "pos": [
+    -8,
+    0
+   ],
+   "req": {
+    "auto_scrap_1": 1
+   }
+  },
+  {
+   "id": "pack_stash_1",
+   "stat": "pack_stash",
+   "branch": "loot",
+   "max": 5,
+   "costs": [
+    450,
+    495,
+    540,
+    585,
+    630
+   ],
+   "step": 10,
+   "pos": [
+    -2,
+    -1
+   ],
+   "req": {
+    "pack_luck_1": 1
+   }
+  },
+  {
+   "id": "pack_stash_2",
+   "stat": "pack_stash",
+   "branch": "loot",
+   "max": 5,
+   "costs": [
+    2700,
+    2970,
+    3240,
+    3510,
+    3780
+   ],
+   "step": 10,
+   "pos": [
+    -3,
+    -1
+   ],
+   "req": {
+    "pack_stash_1": 1
+   }
+  },
+  {
+   "id": "pack_luck_3",
+   "stat": "pack_luck",
+   "branch": "loot",
+   "max": 5,
+   "costs": [
+    13680,
+    15048,
+    16416,
+    17784,
+    19152
+   ],
+   "step": 0.25,
+   "pos": [
+    -4,
+    -1
+   ],
+   "req": {
+    "pack_stash_2": 1
+   }
+  },
+  {
+   "id": "auto_open_2",
+   "stat": "auto_open",
+   "branch": "loot",
+   "max": 1,
+   "costs": [
+    16000
+   ],
+   "step": 1,
+   "pos": [
+    -5,
+    -1
+   ],
+   "req": {
+    "pack_luck_3": 1
+   }
+  },
+  {
+   "id": "pack_stash_3",
+   "stat": "pack_stash",
+   "branch": "loot",
+   "max": 5,
+   "costs": [
+    16200,
+    17820,
+    19440,
+    21060,
+    22680
+   ],
+   "step": 10,
+   "pos": [
+    -6,
+    -1
+   ],
+   "req": {
+    "auto_open_2": 1
+   }
+  },
+  {
+   "id": "auto_scrap_2",
+   "stat": "auto_scrap",
+   "branch": "loot",
+   "max": 1,
+   "costs": [
+    36000
+   ],
+   "step": 1,
+   "pos": [
+    -7,
+    -1
+   ],
+   "req": {
+    "pack_stash_3": 1
+   }
+  },
+  {
+   "id": "pack_stash_4",
+   "stat": "pack_stash",
+   "branch": "loot",
+   "max": 5,
+   "costs": [
+    97200,
+    106920,
+    116640,
+    126360,
+    136080
+   ],
+   "step": 10,
+   "pos": [
+    -8,
+    -1
+   ],
+   "req": {
+    "auto_scrap_2": 1
+   }
+  },
+  {
+   "id": "pack_luck_4",
+   "stat": "pack_luck",
+   "branch": "loot",
+   "max": 5,
+   "costs": [
+    82080,
+    90288,
+    98496,
+    106704,
+    114912
+   ],
+   "step": 0.25,
+   "pos": [
+    -8,
+    1
+   ],
+   "req": {
+    "drop_rate_4": 1
+   }
+  },
+  {
+   "id": "drop_rate_5",
+   "stat": "drop_rate",
+   "branch": "loot",
+   "max": 5,
+   "costs": [
+    155520,
+    171072,
+    186624,
+    202176,
+    217728
+   ],
+   "step": 0.12,
+   "pos": [
+    -7,
+    1
+   ],
+   "req": {
+    "pack_luck_4": 1
+   }
+  },
+  {
+   "id": "pack_luck_5",
+   "stat": "pack_luck",
+   "branch": "loot",
+   "max": 5,
+   "costs": [
+    492480,
+    541728,
+    590976,
+    640224,
+    689472
+   ],
+   "step": 0.25,
+   "pos": [
+    -6,
+    1
+   ],
+   "req": {
+    "drop_rate_5": 1
+   }
+  },
+  {
+   "id": "drop_rate_6",
+   "stat": "drop_rate",
+   "branch": "loot",
+   "max": 5,
+   "costs": [
+    933120,
+    1026432,
+    1119744,
+    1213056,
+    1306368
+   ],
+   "step": 0.12,
+   "pos": [
+    -5,
+    1
+   ],
+   "req": {
+    "pack_luck_5": 1
+   }
+  },
+  {
+   "id": "drop_rate_7",
+   "stat": "drop_rate",
+   "branch": "loot",
+   "max": 5,
+   "costs": [
+    5598720,
+    6158592,
+    6718464,
+    7278336,
+    7838208
+   ],
+   "step": 0.12,
+   "pos": [
+    -4,
+    1
+   ],
+   "req": {
+    "drop_rate_6": 1
+   }
+  },
+  {
+   "id": "drop_rate_8",
+   "stat": "drop_rate",
+   "branch": "loot",
+   "max": 5,
+   "costs": [
+    33592320,
+    36951552,
+    40310784,
+    43670016,
+    47029248
+   ],
+   "step": 0.12,
+   "pos": [
+    -3,
+    1
+   ],
+   "req": {
+    "drop_rate_7": 1
+   }
+  },
+  {
+   "id": "drop_rate_9",
+   "stat": "drop_rate",
+   "branch": "loot",
+   "max": 5,
+   "costs": [
+    201553920,
+    221709312,
+    241864704,
+    262020096,
+    282175488
+   ],
+   "step": 0.12,
+   "pos": [
+    -2,
+    1
+   ],
+   "req": {
+    "drop_rate_8": 1
+   }
+  },
+  {
+   "id": "greed_magic_1",
+   "stat": "greed_magic",
+   "branch": "greed",
+   "max": 5,
+   "costs": [
+    120,
+    132,
+    144,
+    156,
+    168
+   ],
+   "step": 0.1,
+   "pos": [
+    1,
+    0
+   ]
+  },
+  {
+   "id": "greed_bounty_1",
+   "stat": "greed_bounty",
+   "branch": "greed",
+   "max": 5,
+   "costs": [
+    400,
+    440,
+    480,
+    520,
+    560
+   ],
+   "step": 0.1,
+   "pos": [
+    2,
+    0
+   ],
+   "req": {
+    "greed_magic_1": 1
+   }
+  },
+  {
+   "id": "greed_alch_1",
+   "stat": "greed_alch",
+   "branch": "greed",
+   "max": 5,
+   "costs": [
+    550,
+    605,
+    660,
+    715,
+    770
+   ],
+   "step": 0.25,
+   "pos": [
+    3,
+    0
+   ],
+   "req": {
+    "greed_bounty_1": 1
+   }
+  },
+  {
+   "id": "greed_magic_2",
+   "stat": "greed_magic",
+   "branch": "greed",
+   "max": 5,
+   "costs": [
+    720,
+    792,
+    864,
+    936,
+    1008
+   ],
+   "step": 0.1,
+   "pos": [
+    4,
+    0
+   ],
+   "req": {
+    "greed_alch_1": 1
+   }
+  },
+  {
+   "id": "greed_offline_1",
+   "stat": "greed_offline",
+   "branch": "greed",
+   "max": 5,
+   "costs": [
+    900,
+    990,
+    1080,
+    1170,
+    1260
+   ],
+   "step": 0.1,
+   "pos": [
+    5,
+    0
+   ],
+   "req": {
+    "greed_magic_2": 1
+   }
+  },
+  {
+   "id": "greed_bounty_2",
+   "stat": "greed_bounty",
+   "branch": "greed",
+   "max": 5,
+   "costs": [
+    2400,
+    2640,
+    2880,
+    3120,
+    3360
+   ],
+   "step": 0.1,
+   "pos": [
+    6,
+    0
+   ],
+   "req": {
+    "greed_offline_1": 1
+   }
+  },
+  {
+   "id": "greed_alch_2",
+   "stat": "greed_alch",
+   "branch": "greed",
+   "max": 5,
+   "costs": [
+    3300,
+    3630,
+    3960,
+    4290,
+    4620
+   ],
+   "step": 0.25,
+   "pos": [
+    7,
+    0
+   ],
+   "req": {
+    "greed_bounty_2": 1
+   }
+  },
+  {
+   "id": "greed_magic_3",
+   "stat": "greed_magic",
+   "branch": "greed",
+   "max": 5,
+   "costs": [
+    4320,
+    4752,
+    5184,
+    5616,
+    6048
+   ],
+   "step": 0.1,
+   "pos": [
+    8,
+    0
+   ],
+   "req": {
+    "greed_alch_2": 1
+   }
+  },
+  {
+   "id": "greed_offline_2",
+   "stat": "greed_offline",
+   "branch": "greed",
+   "max": 5,
+   "costs": [
+    5400,
+    5940,
+    6480,
+    7020,
+    7560
+   ],
+   "step": 0.1,
+   "pos": [
+    8,
+    -1
+   ],
+   "req": {
+    "greed_magic_3": 1
+   }
+  },
+  {
+   "id": "greed_bounty_3",
+   "stat": "greed_bounty",
+   "branch": "greed",
+   "max": 5,
+   "costs": [
+    14400,
+    15840,
+    17280,
+    18720,
+    20160
+   ],
+   "step": 0.1,
+   "pos": [
+    7,
+    -1
+   ],
+   "req": {
+    "greed_offline_2": 1
+   }
+  },
+  {
+   "id": "greed_alch_3",
+   "stat": "greed_alch",
+   "branch": "greed",
+   "max": 5,
+   "costs": [
+    19800,
+    21780,
+    23760,
+    25740,
+    27720
+   ],
+   "step": 0.25,
+   "pos": [
+    6,
+    -1
+   ],
+   "req": {
+    "greed_bounty_3": 1
+   }
+  },
+  {
+   "id": "greed_magic_4",
+   "stat": "greed_magic",
+   "branch": "greed",
+   "max": 5,
+   "costs": [
+    25920,
+    28512,
+    31104,
+    33696,
+    36288
+   ],
+   "step": 0.1,
+   "pos": [
+    5,
+    -1
+   ],
+   "req": {
+    "greed_alch_3": 1
+   }
+  },
+  {
+   "id": "greed_offline_3",
+   "stat": "greed_offline",
+   "branch": "greed",
+   "max": 5,
+   "costs": [
+    32400,
+    35640,
+    38880,
+    42120,
+    45360
+   ],
+   "step": 0.1,
+   "pos": [
+    4,
+    -1
+   ],
+   "req": {
+    "greed_magic_4": 1
+   }
+  },
+  {
+   "id": "greed_bounty_4",
+   "stat": "greed_bounty",
+   "branch": "greed",
+   "max": 5,
+   "costs": [
+    86400,
+    95040,
+    103680,
+    112320,
+    120960
+   ],
+   "step": 0.1,
+   "pos": [
+    3,
+    -1
+   ],
+   "req": {
+    "greed_offline_3": 1
+   }
+  },
+  {
+   "id": "greed_magic_5",
+   "stat": "greed_magic",
+   "branch": "greed",
+   "max": 5,
+   "costs": [
+    155520,
+    171072,
+    186624,
+    202176,
+    217728
+   ],
+   "step": 0.1,
+   "pos": [
+    2,
+    -1
+   ],
+   "req": {
+    "greed_bounty_4": 1
+   }
+  },
+  {
+   "id": "greed_magic_6",
+   "stat": "greed_magic",
+   "branch": "greed",
+   "max": 5,
+   "costs": [
+    933120,
+    1026432,
+    1119744,
+    1213056,
+    1306368
+   ],
+   "step": 0.1,
+   "pos": [
+    1,
+    -1
+   ],
+   "req": {
+    "greed_magic_5": 1
+   }
+  },
+  {
+   "id": "legion_atk_1",
+   "stat": "legion_atk",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    100,
+    110,
+    120,
+    130,
+    140
+   ],
+   "step": 0.5,
+   "pos": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "legion_hp_1",
+   "stat": "legion_hp",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    150,
+    165,
+    180,
+    195,
+    210
+   ],
+   "step": 0.5,
+   "pos": [
+    0,
+    2
+   ],
+   "req": {
+    "legion_atk_1": 1
+   }
+  },
+  {
+   "id": "legion_trap_1",
+   "stat": "legion_trap",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    200,
+    220,
+    240,
+    260,
+    280
+   ],
+   "step": 0.5,
+   "pos": [
+    0,
+    3
+   ],
+   "req": {
+    "legion_hp_1": 1
+   }
+  },
+  {
+   "id": "legion_atk_2",
+   "stat": "legion_atk",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    600,
+    660,
+    720,
+    780,
+    840
+   ],
+   "step": 0.5,
+   "pos": [
+    0,
+    4
+   ],
+   "req": {
+    "legion_trap_1": 1
+   }
+  },
+  {
+   "id": "legion_hp_2",
+   "stat": "legion_hp",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    900,
+    990,
+    1080,
+    1170,
+    1260
+   ],
+   "step": 0.5,
+   "pos": [
+    0,
+    5
+   ],
+   "req": {
+    "legion_atk_2": 1
+   }
+  },
+  {
+   "id": "legion_trap_2",
+   "stat": "legion_trap",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    1200,
+    1320,
+    1440,
+    1560,
+    1680
+   ],
+   "step": 0.5,
+   "pos": [
+    0,
+    6
+   ],
+   "req": {
+    "legion_hp_2": 1
+   }
+  },
+  {
+   "id": "legion_xp_1",
+   "stat": "legion_xp",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    2000,
+    2200,
+    2400,
+    2600,
+    2800
+   ],
+   "step": 1,
+   "pos": [
+    0,
+    7
+   ],
+   "req": {
+    "legion_trap_2": 1
+   }
+  },
+  {
+   "id": "legion_atk_3",
+   "stat": "legion_atk",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    3600,
+    3960,
+    4320,
+    4680,
+    5040
+   ],
+   "step": 0.5,
+   "pos": [
+    0,
+    8
+   ],
+   "req": {
+    "legion_xp_1": 1
+   }
+  },
+  {
+   "id": "legion_hp_3",
+   "stat": "legion_hp",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    5400,
+    5940,
+    6480,
+    7020,
+    7560
+   ],
+   "step": 0.5,
+   "pos": [
+    1,
+    8
+   ],
+   "req": {
+    "legion_atk_3": 1
+   }
+  },
+  {
+   "id": "legion_trap_3",
+   "stat": "legion_trap",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    7200,
+    7920,
+    8640,
+    9360,
+    10080
+   ],
+   "step": 0.5,
+   "pos": [
+    1,
+    7
+   ],
+   "req": {
+    "legion_hp_3": 1
+   }
+  },
+  {
+   "id": "legion_xp_2",
+   "stat": "legion_xp",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    12000,
+    13200,
+    14400,
+    15600,
+    16800
+   ],
+   "step": 1,
+   "pos": [
+    1,
+    6
+   ],
+   "req": {
+    "legion_trap_3": 1
+   }
+  },
+  {
+   "id": "legion_atk_4",
+   "stat": "legion_atk",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    21600,
+    23760,
+    25920,
+    28080,
+    30240
+   ],
+   "step": 0.5,
+   "pos": [
+    1,
+    5
+   ],
+   "req": {
+    "legion_xp_2": 1
+   }
+  },
+  {
+   "id": "legion_hp_4",
+   "stat": "legion_hp",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    32400,
+    35640,
+    38880,
+    42120,
+    45360
+   ],
+   "step": 0.5,
+   "pos": [
+    1,
+    4
+   ],
+   "req": {
+    "legion_atk_4": 1
+   }
+  },
+  {
+   "id": "legion_trap_4",
+   "stat": "legion_trap",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    43200,
+    47520,
+    51840,
+    56160,
+    60480
+   ],
+   "step": 0.5,
+   "pos": [
+    1,
+    3
+   ],
+   "req": {
+    "legion_hp_4": 1
+   }
+  },
+  {
+   "id": "jail_1",
+   "stat": "jail",
+   "branch": "legion",
+   "max": 1,
+   "costs": [
+    4000
+   ],
+   "step": 1,
+   "pos": [
+    1,
+    2
+   ],
+   "req": {
+    "legion_trap_4": 1
+   },
+   "open": "trade"
+  },
+  {
+   "id": "jail_2",
+   "stat": "jail",
+   "branch": "legion",
+   "max": 1,
+   "costs": [
+    40000
+   ],
+   "step": 1,
+   "pos": [
+    1,
+    1
+   ],
+   "req": {
+    "jail_1": 1
+   },
+   "open": "trade"
+  },
+  {
+   "id": "rx_echo",
+   "branch": "legion",
+   "max": 1,
+   "costs": [
+    20000
+   ],
+   "step": 1,
+   "pos": [
+    -1,
+    2
+   ],
+   "req": {
+    "legion_hp_1": 1
+   }
+  },
+  {
+   "id": "legion_xp_3",
+   "stat": "legion_xp",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    72000,
+    79200,
+    86400,
+    93600,
+    100800
+   ],
+   "step": 1,
+   "pos": [
+    -1,
+    3
+   ],
+   "req": {
+    "rx_echo": 1
+   }
+  },
+  {
+   "id": "rx_overburn",
+   "branch": "legion",
+   "max": 1,
+   "costs": [
+    500000
+   ],
+   "step": 1,
+   "pos": [
+    -1,
+    4
+   ],
+   "req": {
+    "legion_xp_3": 1
+   }
+  },
+  {
+   "id": "rx_toxic",
+   "branch": "legion",
+   "max": 1,
+   "costs": [
+    5000000
+   ],
+   "step": 1,
+   "pos": [
+    -1,
+    5
+   ],
+   "req": {
+    "rx_overburn": 1
+   }
+  },
+  {
+   "id": "slot_cap_1",
+   "stat": "slot_cap",
+   "branch": "expand",
+   "max": 1,
+   "costs": [
+    300
    ],
    "step": 1,
    "pos": [
     0,
     -1
    ]
+  },
+  {
+   "id": "skill_slot_1",
+   "stat": "skill_slot",
+   "branch": "expand",
+   "max": 1,
+   "costs": [
+    1500
+   ],
+   "step": 1,
+   "pos": [
+    0,
+    -2
+   ],
+   "req": {
+    "slot_cap_1": 1
+   }
+  },
+  {
+   "id": "syn_when",
+   "branch": "expand",
+   "max": 1,
+   "costs": [
+    3000
+   ],
+   "step": 1,
+   "pos": [
+    0,
+    -3
+   ],
+   "req": {
+    "skill_slot_1": 1
+   }
+  },
+  {
+   "id": "slot_cap_2",
+   "stat": "slot_cap",
+   "branch": "expand",
+   "max": 1,
+   "costs": [
+    8000
+   ],
+   "step": 1,
+   "pos": [
+    0,
+    -4
+   ],
+   "req": {
+    "syn_when": 1
+   }
+  },
+  {
+   "id": "sock_item",
+   "branch": "expand",
+   "max": 1,
+   "costs": [
+    100000
+   ],
+   "step": 1,
+   "pos": [
+    0,
+    -5
+   ],
+   "req": {
+    "slot_cap_2": 1
+   }
+  },
+  {
+   "id": "chain_1",
+   "stat": "chain",
+   "branch": "expand",
+   "max": 1,
+   "costs": [
+    1000000
+   ],
+   "step": 1,
+   "pos": [
+    0,
+    -6
+   ],
+   "req": {
+    "sock_item": 1
+   }
   },
   {
    "id": "dig_b2",
@@ -307,288 +1571,186 @@
    "step": 1,
    "pos": [
     -1,
-    -2
+    -1
    ]
   },
   {
-   "id": "skill_slot",
+   "id": "auto_merge",
    "branch": "expand",
-   "max": 2,
+   "max": 1,
    "costs": [
-    1500,
-    10000000
+    2500
    ],
    "step": 1,
    "pos": [
-    1,
+    -1,
     -2
-   ]
+   ],
+   "req": {
+    "dig_b2": 1
+   }
+  },
+  {
+   "id": "auto_deploy",
+   "branch": "expand",
+   "max": 1,
+   "costs": [
+    6000
+   ],
+   "step": 1,
+   "pos": [
+    -1,
+    -3
+   ],
+   "req": {
+    "auto_merge": 1
+   }
+  },
+  {
+   "id": "auto_socket",
+   "branch": "expand",
+   "max": 1,
+   "costs": [
+    30000
+   ],
+   "step": 1,
+   "pos": [
+    -1,
+    -4
+   ],
+   "req": {
+    "auto_deploy": 1
+   }
   },
   {
    "id": "dig_b3",
    "branch": "expand",
    "max": 1,
-   "req": {
-    "dig_b2": 1
-   },
    "costs": [
     60000
    ],
    "step": 1,
    "pos": [
     -1,
-    -3
-   ]
-  },
-  {
-   "id": "drop_rate",
-   "branch": "loot",
-   "max": 10,
-   "base": 120,
-   "mult": 2.35,
-   "step": 0.12,
-   "pos": [
-    -1,
-    0
-   ]
-  },
-  {
-   "id": "pack_luck",
-   "branch": "loot",
-   "max": 8,
-   "req": {
-    "drop_rate": 1
-   },
-   "base": 380,
-   "mult": 2.5,
-   "step": 0.25,
-   "pos": [
-    -2,
-    0
-   ]
-  },
-  {
-   "id": "pack_stash",
-   "branch": "loot",
-   "max": 6,
-   "req": {
-    "drop_rate": 1
-   },
-   "base": 450,
-   "mult": 2.6,
-   "step": 10,
-   "pos": [
-    -1,
-    1
-   ]
-  },
-  {
-   "id": "auto_open",
-   "branch": "loot",
-   "max": 2,
-   "req": {
-    "pack_luck": 1
-   },
-   "costs": [
-    1600,
-    16000
+    -5
    ],
-   "step": 1,
-   "pos": [
-    -3,
-    0
-   ]
-  },
-  {
-   "id": "auto_scrap",
-   "branch": "loot",
-   "max": 2,
    "req": {
-    "auto_open": 1
-   },
-   "costs": [
-    4500,
-    36000
-   ],
-   "step": 1,
-   "pos": [
-    -4,
-    0
-   ]
+    "auto_socket": 1
+   }
   },
   {
-   "id": "greed_magic",
-   "branch": "greed",
-   "max": 20,
-   "base": 120,
-   "mult": 2.0,
-   "step": 0.1,
-   "pos": [
-    1,
-    0
-   ]
-  },
-  {
-   "id": "greed_bounty",
-   "branch": "greed",
-   "max": 10,
-   "req": {
-    "greed_magic": 1
-   },
-   "base": 400,
-   "mult": 2.6,
-   "step": 0.1,
-   "pos": [
-    2,
-    0
-   ]
-  },
-  {
-   "id": "greed_alch",
-   "branch": "greed",
-   "max": 10,
-   "req": {
-    "greed_magic": 2
-   },
-   "base": 550,
-   "mult": 2.4,
-   "step": 0.25,
-   "pos": [
-    1,
-    1
-   ]
-  },
-  {
-   "id": "greed_offline",
-   "branch": "greed",
-   "max": 8,
-   "req": {
-    "greed_bounty": 1
-   },
-   "base": 900,
-   "mult": 2.5,
-   "step": 0.1,
-   "pos": [
-    3,
-    0
-   ]
-  },
-  {
-   "id": "legion_atk",
-   "branch": "legion",
-   "max": 200,
-   "base": 100,
-   "mult": 2.5,
-   "step": 0.25,
-   "compound": true,
-   "pos": [
-    0,
-    1
-   ]
-  },
-  {
-   "id": "legion_hp",
-   "branch": "legion",
-   "max": 200,
-   "req": {
-    "legion_atk": 1
-   },
-   "base": 150,
-   "mult": 2.5,
-   "step": 0.25,
-   "compound": true,
-   "pos": [
-    0,
-    2
-   ]
-  },
-  {
-   "id": "legion_trap",
-   "branch": "legion",
-   "max": 200,
-   "req": {
-    "legion_atk": 1
-   },
-   "base": 200,
-   "mult": 2.5,
-   "step": 0.25,
-   "compound": true,
-   "pos": [
-    1,
-    2
-   ]
-  },
-  {
-   "id": "legion_xp",
-   "branch": "legion",
-   "max": 10,
-   "req": {
-    "legion_hp": 1
-   },
-   "base": 2000,
-   "mult": 3.0,
-   "step": 1,
-   "pos": [
-    0,
-    3
-   ]
-  },
-  {
-   "id": "chain",
-   "branch": "expand",
-   "max": 2,
-   "costs": [
-    2000000,
-    3000000000
-   ],
-   "step": 1,
-   "pos": [
-    1,
-    -3
-   ]
-  },
-  {
-   "id": "sock_item",
+   "id": "auto_raid",
    "branch": "expand",
    "max": 1,
    "costs": [
-    60000000
+    60000
    ],
    "step": 1,
    "pos": [
-    2,
+    -1,
+    -6
+   ],
+   "req": {
+    "dig_b3": 1
+   }
+  },
+  {
+   "id": "auto_region",
+   "branch": "expand",
+   "max": 1,
+   "costs": [
+    500000
+   ],
+   "step": 1,
+   "pos": [
+    -1,
+    -7
+   ],
+   "req": {
+    "auto_raid": 1
+   }
+  },
+  {
+   "id": "syn_and",
+   "branch": "expand",
+   "max": 1,
+   "costs": [
+    200000
+   ],
+   "step": 1,
+   "pos": [
+    1,
     -2
-   ]
+   ],
+   "req": {
+    "skill_slot_1": 1
+   }
+  },
+  {
+   "id": "skill_slot_2",
+   "stat": "skill_slot",
+   "branch": "expand",
+   "max": 1,
+   "costs": [
+    3000000
+   ],
+   "step": 1,
+   "pos": [
+    1,
+    -3
+   ],
+   "req": {
+    "syn_and": 1
+   }
   },
   {
    "id": "sock_mob",
    "branch": "expand",
    "max": 1,
    "costs": [
-    400000000
+    3000000
    ],
    "step": 1,
    "pos": [
-    2,
-    -3
-   ]
-  },
-  {
-   "id": "jail",
-   "max": 2,
-   "costs": [
-    4000,
-    40000
-   ],
-   "branch": "legion",
-   "pos": [
-    -1,
-    3
+    1,
+    -4
    ],
    "req": {
-    "legion_hp": 1
-   },
-   "open": "trade"
+    "skill_slot_2": 1
+   }
+  },
+  {
+   "id": "syn_ally",
+   "branch": "expand",
+   "max": 1,
+   "costs": [
+    5000000
+   ],
+   "step": 1,
+   "pos": [
+    1,
+    -5
+   ],
+   "req": {
+    "sock_mob": 1
+   }
+  },
+  {
+   "id": "chain_2",
+   "stat": "chain",
+   "branch": "expand",
+   "max": 1,
+   "costs": [
+    30000000
+   ],
+   "step": 1,
+   "pos": [
+    1,
+    -6
+   ],
+   "req": {
+    "syn_ally": 1
+   }
   }
  ],
  "hits": {
@@ -734,6 +1896,17 @@
    "mult": 0.5,
    "mana": 1,
    "color": "#ffd36a"
+  },
+  {
+   "id": "toxic_burst",
+   "on": "poison_full",
+   "need": "poison",
+   "consume": "poison",
+   "harm_per": 1.5,
+   "mult_per": 0.05,
+   "base": 0,
+   "color": "#7fd34a",
+   "gate": "rx_toxic"
   }
  ],
  "kinds": [
@@ -2212,7 +3385,8 @@
     1
    ],
    "only": "item",
-   "lv": 1
+   "lv": 1,
+   "gate": "syn_when"
   },
   {
    "id": "when_rise",
@@ -2223,7 +3397,8 @@
     1
    ],
    "only": "item",
-   "lv": 6
+   "lv": 6,
+   "gate": "syn_when"
   },
   {
    "id": "when_flee",
@@ -2234,7 +3409,8 @@
     1
    ],
    "only": "item",
-   "lv": 11
+   "lv": 11,
+   "gate": "syn_when"
   },
   {
    "id": "when_down",
@@ -2245,7 +3421,8 @@
     1
    ],
    "only": "item",
-   "lv": 11
+   "lv": 11,
+   "gate": "syn_when"
   },
   {
    "id": "when_heal",
@@ -2256,7 +3433,8 @@
     1
    ],
    "only": "item",
-   "lv": 16
+   "lv": 16,
+   "gate": "syn_when"
   },
   {
    "id": "when_boss",
@@ -2267,7 +3445,8 @@
     1
    ],
    "only": "item",
-   "lv": 16
+   "lv": 16,
+   "gate": "syn_when"
   },
   {
    "id": "when_apply",
@@ -2278,7 +3457,8 @@
     1
    ],
    "only": "item",
-   "lv": 6
+   "lv": 6,
+   "gate": "syn_when"
   },
   {
    "id": "when_leave",
@@ -2289,7 +3469,8 @@
     1
    ],
    "only": "item",
-   "lv": 11
+   "lv": 11,
+   "gate": "syn_when"
   }
  ],
  "specials": [

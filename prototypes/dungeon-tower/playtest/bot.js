@@ -7,12 +7,8 @@ const MIN = +(process.argv[2] || 10), SEED = +(process.argv[3] || 7), IDLE = pro
 const g = createGame(DATA, null, { seed: SEED });
 const S = () => g.state;
 
-const RUNE_PRIO = [
-  "greed_magic", "legion_atk", "drop_rate", "slot_cap", "dig_b2",
-  "legion_hp", "legion_trap", "pack_luck", "skill_slot", "auto_open",
-  "greed_bounty", "auto_scrap", "greed_alch", "legion_xp", "pack_stash",
-  "dig_b3", "greed_offline"
-];
+// 天赋树都是无损的：所有节点按价格从低到高点
+const RUNE_PRIO = DATA.runes.map(r => r.id);
 
 let regionT = 0;
 const retryT = {};

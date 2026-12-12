@@ -583,7 +583,10 @@
     "team_where_jail": "从牢房收编",
     "elite_tag": "精英",
     "leader_tag": "队长",
-    "v_card": "{name} · {kind} · {r}"
+    "v_card": "{name} · {kind} · {r}",
+    "rune_seg": "{name} {n}",
+    "rune_stat_tot": "这种加成一共 Lv.{n}/{m}",
+    "rune_open_need": "{name}开放后能点"
   },
   "btal_branch": {
     "act": "技能",
@@ -641,30 +644,52 @@
     "chain": "连串触发上限 +1",
     "sock_item": "道具符文孔",
     "sock_mob": "部下符文孔",
-    "jail": "牢房"
+    "jail": "牢房",
+    "rx_echo": "余波",
+    "rx_overburn": "烈焰惊魂",
+    "rx_toxic": "毒满引爆",
+    "syn_when": "时机符文",
+    "syn_and": "条件叠加",
+    "syn_ally": "呼应",
+    "auto_merge": "自动合成",
+    "auto_deploy": "自动上阵",
+    "auto_socket": "自动镶嵌",
+    "auto_raid": "自动讨伐",
+    "auto_region": "自动换区"
   },
   "rune_desc": {
     "slot_cap": "每层 +1 道具位、+1 部下位",
     "dig_b2": "多一层，冒险者要多闯一层",
     "skill_slot": "+1 魔王技能槽",
     "dig_b3": "再多一层",
-    "drop_rate": "宝箱掉率 +{p}%",
-    "pack_luck": "稀有、传说宝箱更常见 +{p}%",
-    "pack_stash": "宝箱上限 +{n}，离线时长 +2 小时",
-    "auto_open": "Lv.1 自动开普通、精良宝箱；Lv.2 稀有以下全开",
-    "auto_scrap": "Lv.1 自动分解普通道具；Lv.2 普通和精良",
-    "greed_magic": "金币每级 ×{x}，现在 ×{k}",
-    "greed_bounty": "精英、携宝冒险者更常见，赏金每级 ×{x}，现在 ×{k}",
-    "greed_alch": "分解所得 +{p}%",
-    "greed_offline": "离线收益 +{p}%",
-    "legion_atk": "部下、层主攻击每级 ×{x}，现在 ×{k}",
-    "legion_hp": "部下、层主生命每级 ×{x}，现在 ×{k}，复活更快",
-    "legion_trap": "道具、反应、魔王技能伤害每级 ×{x}，现在 ×{k}",
+    "drop_rate": "宝箱掉率每级 +{p}%，合计 +{s}%",
+    "pack_luck": "稀有、传说宝箱更常见，每级 +{p}%，合计 +{s}%",
+    "pack_stash": "宝箱上限每级 +{n}，离线时长也变长",
+    "auto_open": "第一个：自动开普通、精良宝箱；第二个：稀有以下全开",
+    "auto_scrap": "第一个：自动分解普通道具；第二个：普通和精良",
+    "greed_magic": "金币每级 +{p}%，合计 ×{k}",
+    "greed_bounty": "精英、携宝冒险者更常见，赏金每级 +{p}%，合计 ×{k}",
+    "greed_alch": "分解所得每级 +{p}%，合计 ×{k}",
+    "greed_offline": "离线收益每级 +{p}%",
+    "legion_atk": "部下、层主攻击每级 +{p}%，合计 ×{k}",
+    "legion_hp": "部下、层主生命每级 +{p}%，合计 ×{k}，复活更快",
+    "legion_trap": "道具、反应、魔王技能伤害每级 +{p}%，合计 ×{k}",
     "legion_xp": "掉落的道具和部下装备等级每级 +{n}",
     "chain": "一件事能多连一环",
     "sock_item": "每件道具 +1 符文孔",
     "sock_mob": "每只部下 +1 符文孔",
-    "jail": "牢房 +1 格；开商道后能点"
+    "jail": "牢房 +1 格",
+    "rx_echo": "同一种反应对同一个冒险者在一层里能多起一次",
+    "rx_overburn": "燃烧满了还在加时，多出来的层数变成惊吓",
+    "rx_toxic": "中毒叠满时引爆：清掉毒，每层毒造成伤害、加倍率",
+    "syn_when": "宝箱开始掉“当……时”的时机符文：道具改成在那件事发生时出手",
+    "syn_and": "一件装备同时满足两条以上条件符文时，伤害再乘一次",
+    "syn_ally": "插了符文的部下每打几下，本层另一个部下跟着出手一次",
+    "auto_merge": "定时把能合的装备、符文合掉",
+    "auto_deploy": "定时把更好的装备换上空位",
+    "auto_socket": "定时把符文插进上阵装备的空孔",
+    "auto_raid": "讨伐队能叫时自动叫",
+    "auto_region": "拦不住就退回上一区，拦得住就往下一区走"
   },
   "rar": [
     "普通",
@@ -907,7 +932,8 @@
     "ignite": "点燃",
     "plague_blast": "毒爆",
     "spread_fire": "蔓延",
-    "despair": "绝望"
+    "despair": "绝望",
+    "toxic_burst": "毒满引爆"
   },
   "reaction_desc": {
     "fumble": "物理 + 携宝 → 伤 +{harm}，倍率 +{mult}",
@@ -917,7 +943,8 @@
     "ignite": "火 + 沾油 → 燃烧 +{burn}，伤 +{harm}，倍率 +{mult}",
     "plague_blast": "火 + 中毒 → 每层毒 伤 +{harm_per}、倍率 +{mult_per}",
     "spread_fire": "带着燃烧进下一层 → 燃烧 +{burn}，倍率 +{mult}",
-    "despair": "一条见底、另一条也快见底 → 结局 ×{fin}"
+    "despair": "一条见底、另一条也快见底 → 结局 ×{fin}",
+    "toxic_burst": "中毒叠满 → 每层毒 伤 +{harm_per}、倍率 +{mult_per}"
   },
   "boss_skill2": {
     "nightfall": "夜幕：本层部下攻击附带 暗",

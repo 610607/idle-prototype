@@ -39,44 +39,56 @@
     const r2 = x => Math.round(x * 100) / 100;
 
     // ---------- 城主符文树 ----------
-    const runeLv = id => (S && S.runes && S.runes[id]) || 0;
-    const runeStep = id => (RUNES[id] && RUNES[id].step) || 0;
-    // 叠乘的符文：每级乘一次（1+step），给长线不封顶的成长；其余按级数相加
-    const runeK = id => RUNES[id] && RUNES[id].compound ? Math.pow(1 + runeStep(id), runeLv(id)) : 1 + runeLv(id) * runeStep(id);
+    // 节点（S.runes 按节点 id 记级数）和加成（stat）分开：同一种加成可以拆成好几个节点散在树上，
+    // 效果按加成把各节点的级数加起来。节点不写 stat 时，加成就是它自己的 id。
+    const statOf = id => (RUNES[id] && RUNES[id].stat) || id;
+    const STAT_NODES = {};
+    for (const r of DATA.runes) (STAT_NODES[statOf(r.id)] ||= []).push(r);
+    const nodeLv = id => (S && S.runes && S.runes[id]) || 0;
+    const runeLv = stat => STAT_NODES[stat] ? STAT_NODES[stat].reduce((a, r) => a + nodeLv(r.id), 0) : nodeLv(stat);
+    const statSum = stat => (STAT_NODES[stat] || []).reduce((a, r) => a + nodeLv(r.id) * (r.step || 0), 0);
+    const statMax = stat => (STAT_NODES[stat] || []).reduce((a, r) => a + r.max, 0);
+    // 加成一律按级相加（照 TBH：不乘，有上限，整棵树都能点满）
+    const runeK = stat => 1 + statSum(stat);
+    // 按加成名点：取这种加成里第一个能点的节点（测试和快捷入口用）
+    const nodeOf = id => RUNES[id] ? id : ((STAT_NODES[id] || []).find(r => nodeLv(r.id) < r.max && runeReqOk(r.id)) || (STAT_NODES[id] || []).find(r => nodeLv(r.id) < r.max) || {}).id;
     function runeCost(id) {
+      id = nodeOf(id);
       const r = RUNES[id];
       if (!r) return null;
-      const lv = runeLv(id);
+      const lv = nodeLv(id);
       if (lv >= r.max) return null;
-      if (r.costs) return r.costs[lv] ?? null;
-      return Math.round(r.base * Math.pow(r.mult, lv));
+      const c = r.costs ? r.costs[lv] : Math.round(r.base * Math.pow(r.mult, lv));
+      return c == null ? null : Math.round(c * (B.rune_cost_k ?? 1));
     }
     function runeReqOk(id) {
       const r = RUNES[id];
       if (!r || !r.req) return true;
-      for (const [k, need] of Object.entries(r.req)) if (runeLv(k) < need) return false;
+      for (const [k, need] of Object.entries(r.req)) if (nodeLv(k) < need) return false;
       return true;
     }
     const runeOpen = id => !RUNES[id] || !RUNES[id].open || S.open.includes(RUNES[id].open);
-    const canBuyRune = id => { const c = runeCost(id); return c != null && runeReqOk(id) && runeOpen(id) && S.magic >= c; };
+    const canBuyRune = id => { id = nodeOf(id); const c = runeCost(id); return c != null && runeReqOk(id) && runeOpen(id) && S.magic >= c; };
     const magicMult = () => runeK("greed_magic");
     const bountyBonus = () => runeK("greed_bounty") - 1;
     const alchMult = () => runeK("greed_alch");
-    const offlineRate = () => B.offline_rate + runeLv("greed_offline") * runeStep("greed_offline");
-    const offlineCapS = () => B.offline_cap_s + runeLv("pack_stash") * 7200;
-    const packCap = () => B.pack_cap + runeLv("pack_stash") * runeStep("pack_stash");
-    const packLuckMult = () => 1 + runeLv("pack_luck") * runeStep("pack_luck");
+    const offlineRate = () => B.offline_rate + statSum("greed_offline");
+    const offlineCapS = () => B.offline_cap_s + runeLv("pack_stash") * (B.offline_stash_s ?? 1800);
+    const packCap = () => B.pack_cap + statSum("pack_stash");
+    const packLuckMult = () => 1 + statSum("pack_luck");
     const atkMult = () => runeK("legion_atk");
     const hpMult = () => runeK("legion_hp");
     const xpMult = () => runeK("legion_xp");
     const pw = () => r2(runeK("legion_trap"));
+    // 解锁类节点：点过就有（新反应、新句法、自动化）
+    const unlocked = stat => runeLv(stat) > 0;
     // 卡包像 TBH 宝箱一样按冷却掉：在本区刷满 packCdOf 秒后，下一队全拦下就掉一个，计时重来
-    const packCdOf = rid => Math.round(REGIONS[rid || S.region].pack_cd / (1 + runeLv("drop_rate") * runeStep("drop_rate")));
+    const packCdOf = rid => Math.round(REGIONS[rid || S.region].pack_cd / (1 + statSum("drop_rate")));
     const packIn = rid => Math.max(0, Math.ceil((S.packT && S.packT[rid || S.region]) ?? 0));
     function packDropChance(rid) {
       const R = REGIONS[rid || S.region];
       const base = (R && R.pack_p != null ? R.pack_p : B.pack_base_p) + heatOf(rid || S.region) * (B.pack_heat_p || 0);
-      return Math.min(0.88, base * (1 + runeLv("drop_rate") * runeStep("drop_rate")));
+      return Math.min(0.88, base * (1 + statSum("drop_rate")));
     }
 
     // ---------- 开局 ----------
@@ -170,7 +182,7 @@
     // 装备等级：掉落地区序号 × ilvl_per_region + 当时悬赏级 + 1，每级底数 ×ilvl_mult；本区稀有约等于后一两区的普通
     const ilvlMul = it => Math.pow(B.ilvl_mult || 1, (it.ilvl || 1) - 1);
     const itemSc = it => B.item_rarity_mult[it.rar] * (1 + B.item_enh_step * it.enh) * ilvlMul(it);
-    const ilvlAt = (rid, raid) => regionIdx(rid || S.region) * (B.ilvl_per_region || 5) + Math.floor(heatOf(rid || S.region) * (B.ilvl_heat ?? 1)) + (raid ? (B.ilvl_raid || 2) : 0) + Math.round(runeLv("legion_xp") * runeStep("legion_xp")) + 1;
+    const ilvlAt = (rid, raid) => regionIdx(rid || S.region) * (B.ilvl_per_region || 5) + Math.floor(heatOf(rid || S.region) * (B.ilvl_heat ?? 1)) + (raid ? (B.ilvl_raid || 2) : 0) + Math.round(statSum("legion_xp")) + 1;
     function mobMax(m) {
       const fa = m.floorAspdX; m = ownMob(m);
       const d = MOBS[m.id], k = Math.pow(B.mob_lv_step, m.lv - 1) * B.item_rarity_mult[mobRar(m)] * ilvlMul(m);
@@ -329,7 +341,12 @@
     const resisted = (v, tr) => v.traits.includes(tr);
     const powOf = ctx => (ctx.unit || pw()) * (ctx.pk ?? 1) * (ctx.src && ctx.src.kind === "item" ? B.item_dmg_k : 1);
     const stackMax = id => (TAGS[id] && TAGS[id].max) || 10;
-    function addStack(v, id, n, p) { v.st[id] = Math.min(stackMax(id), (v.st[id] || 0) + n); v.dp ??= {}; v.dp[id] = Math.max(v.dp[id] || 0, p || pw()); }
+    function addStack(v, id, n, p) {
+      const over = (v.st[id] || 0) + n - stackMax(id);
+      v.st[id] = Math.min(stackMax(id), (v.st[id] || 0) + n); v.dp ??= {}; v.dp[id] = Math.max(v.dp[id] || 0, p || pw());
+      // 天赋“烈焰惊魂”：燃烧满了还在加，多出来的层数变成惊吓
+      if (id === "burn" && over > 0 && unlocked("rx_overburn") && !v.done) { ST("dmg:rx:sp", scare(v, over * (p || pw()) * (B.overburn_k ?? 2))); ST("rx:overburn"); }
+    }
     function harm(v, n, elem, ctx) {
       if (n <= 0 || v.done) return 0;
       let val = n;
@@ -383,7 +400,7 @@
       // 道具管“每人值多少”，小怪和首领管“拦不拦得住”：道具的直接伤害打折
       // 而且不跟地区涨（换区后靠小怪），金、油、毒层照旧
       if (ctx.src.kind === "item" && (elem === "blade" || elem === "fire" || elem === "dark")) n *= B.item_dmg_k;
-      let dealt = 0;
+      let dealt = 0, full = false;
       if (elem === "blade") dealt = harm(v, n, "blade", ctx);
       else if (elem === "dark") { dealt = scare(v, n); v.st.dark = true; }
       else if (elem === "fire") { dealt = harm(v, n, "fire", ctx); addStack(v, "burn", 1, powOf(ctx)); }
@@ -391,6 +408,7 @@
         // 毒是层数（最多 10 层）：小怪、首领的毒先按伤害打一下再挂一层，道具和技能按数挂层
         if (ctx.src.kind === "mob" || ctx.src.kind === "boss") { dealt = harm(v, n, "poison", ctx); addPoison(v, 1, powOf(ctx)); }
         else { dealt = Math.max(1, Math.round(raw / (ctx.unit || pw()) * (ctx.wt ?? 1))); addPoison(v, dealt, powOf(ctx)); }
+        if (v.st.poison >= stackMax("poison")) full = true;
       }
       else if (elem === "gold") {
         // 财、油照倍率的办法：每件东西对每人每层只加一次底数，重复出手只挂状态（收入跟强度走，不跟“活多久”走）
@@ -403,6 +421,7 @@
       pushFx({ type: "hit", fi: ctx.fi, vid: v.id, elem, n: dealt, src: ctx.src.kind, uid: ctx.src.uid, si: ctx.src.si });
       react(ctx, elem);
       if (ctx.gilded && elem === "gold") react(ctx, "blade");
+      if (full) react(ctx, "poison_full");
     }
     // ---------- 事件 ----------
     // 一件事 = 事件名 + 角色（fi 哪层、v 哪个冒险者、mob 哪只部下、by 谁干的、elem 什么伤害、ctx 出手的来源）。
@@ -424,9 +443,10 @@
       const fl = S.floors[e.fi];
       const key = e.ev === "hit" ? e.elem : e.ev;
       if (e.v && e.ctx) {
-        const v = e.v, cap = fl && floorHas(fl, "aftershock") ? 2 : 1;
+        // 同一种反应对同一个人在一层里起几次：本来一次，道具“余震”、天赋“余波”各多一次
+        const v = e.v, cap = 1 + (fl && floorHas(fl, "aftershock") ? 1 : 0) + runeLv("rx_echo");
         for (const r of RX_BY_ON[key] || []) {
-          if (v.done || (v.rx[r.id] || 0) >= cap || !has(v, r.need)) continue;
+          if (v.done || (r.gate && !unlocked(r.gate)) || (v.rx[r.id] || 0) >= cap || !has(v, r.need)) continue;
           v.rx[r.id] = (v.rx[r.id] || 0) + 1;
           fireRx(e.ctx, r);
         }
@@ -636,11 +656,18 @@
         if (op.items_again) itemsFx(v, ctx.fi, true, "+", op.items_again);
       }
     }
+    // 条件符文：满足一条乘一次；点了天赋“且”，同时满足两条以上再乘一次
+    function condSc(v, fi, affixes) {
+      let sc = 1, n = 0;
+      for (const a of affixes) { const A = AFFIX[a.id]; if ((A.slot === "if" && has(v, A.cond)) || (A.slot === "pair" && pairOn(fi, a))) { sc *= a.v; n++; } }
+      if (n >= 2 && unlocked("syn_and")) { sc *= B.syn_and_x ?? 1.5; ST("syn:and"); }
+      return sc;
+    }
     // 道具出手：底版句 + 词缀句
     function runItem(v, fi, it, si, again, wx, rep) {
       const d = ITEMS[it.id];
       let sc = itemSc(it);
-      for (const a of it.affixes) { const A = AFFIX[a.id]; if ((A.slot === "if" && has(v, A.cond)) || (A.slot === "pair" && pairOn(fi, a))) sc *= a.v; }
+      sc *= condSc(v, fi, it.affixes);
       const base = itemSc(it), cond = sc / base; sc *= (wx || 1);
       const ctx = { v, fi, sc, unit: pw(), pk: base, gsc: Math.sqrt(base / ilvlMul(it)) * cond * (wx || 1), wt: wx || 1, rep, item: it, src: { kind: "item", uid: it.uid, si }, gilded: hasSp(it, "gilded") };
       it.trig++;
@@ -920,7 +947,7 @@
       if (!isBoss) emit("mdown", { fi, mob: tgt, by });
       for (const o of oursLive(fi)) runActs(o, "o", fi, "ally_down");
     }
-    function mobAttack(m, fi) {
+    function mobAttack(m, fi, echo) {
       const d = MOBS[m.id], mx = mobMax(m);
       const aim = (kindRow(ownMob(m)) || {}).aim;
       const v = aim === "top" ? fighters(fi).sort((a, b) => b.hp - a.hp)[0] : frontVisitor(fi);
@@ -930,7 +957,7 @@
       const src = { kind: "mob", uid: m.uid };
       let sc = 1;
       const own = ownMob(m);
-      for (const a of own.affixes || []) { const A = AFFIX[a.id]; if ((A.slot === "if" && has(v, A.cond)) || (A.slot === "pair" && pairOn(fi, a))) sc *= a.v; }
+      sc *= condSc(v, fi, own.affixes || []);
       const ctx = { v, fi, sc, armor: true, src, unit: n };
       hit(ctx, d.elem, n);
       if (v.hp <= 0 && !v.killBy) { v.killBy = m.uid; recAdd(own, "kill"); }
@@ -941,6 +968,11 @@
       pushFx({ type: "mob_atk", fi, uid: m.uid, vid: v.id, skill: nth ? d.skill.id : null });
       emit("strike", { fi, v, mob: m });
       runActs(m, "o", fi, "strike");
+      // 天赋“呼应”：插了符文的部下每打几下，本层另一个部下跟着出手一次（跟着出手的不再引出呼应）
+      if (unlocked("syn_ally") && !echo && (own.affixes || []).some(isSocket) && m.hits % (B.syn_ally_nth ?? 3) === 0 && !v.done) {
+        const fl = S.floors[fi], mates = fl.mobs.map(u => u && findMob(u)).filter(o => o && o !== m && o.revive <= 0);
+        if (mates.length) { const o = pick(mates); ST("syn:ally"); pushFx({ type: "ally_echo", fi, uid: m.uid, to: o.uid }); mobAttack(o, fi, true); }
+      }
       checkEnd(v, fi);
     }
     function bossAttack(b, fi) {
@@ -1223,6 +1255,42 @@
       for (let fi = S.floors.length - 1; fi >= 0; fi--) tickFloor(fi, dt);
       castSkills(dt);
       finishParties();
+      S.autoT = (S.autoT ?? 0) - dt;
+      if (S.autoT <= 0) { S.autoT = B.auto_every_s ?? 15; autoRun(); }
+    }
+    // ---------- 天赋解锁的自动化（设置页能关） ----------
+    const AUTO_FEATS = ["auto_merge", "auto_socket", "auto_deploy", "auto_raid", "auto_region"];
+    const autoOn = id => unlocked(id) && !(S.autoOff && S.autoOff[id]);
+    function setAutoFeat(id, on) { if (!AUTO_FEATS.includes(id)) return { ok: false }; (S.autoOff ||= {})[id] = !on; return { ok: true }; }
+    function autoRun() {
+      if (autoOn("auto_merge")) {
+        const r = mergeAll(); let g = 0;
+        for (const gl of (S.glyphs || []).slice()) if (findGlyph(gl.uid) && !gl.lock) while (mergeGlyph(gl.uid).ok) g++;
+        if (r.n + g) pushFx({ type: "auto", id: "auto_merge", n: r.n + g });
+      }
+      if (autoOn("auto_deploy")) { const r = deployAll(); if (r.n) pushFx({ type: "auto", id: "auto_deploy", n: r.n }); }
+      if (autoOn("auto_socket")) {
+        let n = 0;
+        for (const f of S.floors) for (const uid of [...f.items, ...f.mobs]) {
+          const g = uid && findGear(uid); if (!g) continue;
+          for (const gl of (S.glyphs || []).slice().sort((a, b) => b.t - a.t)) {
+            if (usedSockets(g) >= socketsOf(g)) break;
+            if (socketGlyph(g.uid, gl.uid).ok) n++;
+          }
+        }
+        if (n) pushFx({ type: "auto", id: "auto_socket", n });
+      }
+      if (autoOn("auto_raid") && raidReady() && !S.cleared.includes(S.region)) { startRaid(); pushFx({ type: "auto", id: "auto_raid", n: 1 }); }
+      // 自动换区：近一分钟拦下不到一半就退回上一区，过一会儿再试；拦得住就往下一区走
+      if (autoOn("auto_region") && !S.raid) {
+        const A = S.autoReg ||= { t: S.time, retry: {} };
+        const order = DATA.regions.map(r => r.id).filter(id => S.open.includes(id));
+        const i = order.indexOf(S.region), rate = metrics().stopRate;
+        let to = null;
+        if (S.time - A.t > (B.auto_region_back_s ?? 180) && rate < 50 && i > 0) { A.retry[S.region] = S.time + (B.auto_region_retry_s ?? 300); to = order[i - 1]; }
+        else if (S.time - A.t > (B.auto_region_fwd_s ?? 60) && rate >= 85 && i < order.length - 1 && S.time >= (A.retry[order[i + 1]] || 0)) to = order[i + 1];
+        if (to && setRegion(to).ok) { A.t = S.time; pushFx({ type: "auto", id: "auto_region", n: 1, region: to }); }
+      }
     }
 
     // ---------- 玩家操作 ----------
@@ -1231,6 +1299,7 @@
       S.visited ??= [S.region];
       if (!S.visited.includes(id)) S.visited.push(id);
       S.region = id;
+      if (S.autoReg) S.autoReg.t = S.time;
       for (const v of S.visitors) if (!v.done) { v.done = true; v.end = "left"; }
       S.parties = []; S.visitors = []; S.spawnT = 1.5;
       pushFx({ type: "region", id });
@@ -1320,9 +1389,11 @@
     function scrapGlyph(uid) { const gl = findGlyph(uid); if (!gl || gl.lock) return { ok: false }; S.glyphs = S.glyphs.filter(x => x !== gl); const d = Math.round((B.glyph_dust || 5) * gl.t * (1 + regionIdx(S.region))); S.dust += d; return { ok: true, dust: d }; }
     // 符文按装备等级解锁种类：等级越高能出的种类越多
     const glyphLv = A => A.lv || 1;
+    // 有的符文要先点天赋才会掉（新句法）
+    const glyphGateOk = A => !A.gate || unlocked(A.gate);
     function rollGlyph(rid, raid) {
       const lv = ilvlAt(rid, raid), w = (REGIONS[rid || S.region].affix_w) || {};
-      const pool = DATA.affixes.filter(A => glyphLv(A) <= lv).map(A => [A, 0, w[A.id] ?? 1]);
+      const pool = DATA.affixes.filter(A => glyphLv(A) <= lv && glyphGateOk(A)).map(A => [A, 0, w[A.id] ?? 1]);
       if (!pool.length) return null;
       const A = wpick(pool)[0], tier = tierFor(rid, 1, raid);
       const gl = A.slot === "pair" ? Object.assign(newGlyph(A, tier), pairRef(rid)) : newGlyph(A, tier);
@@ -1354,7 +1425,7 @@
     const sockKind = n => (B.socket_kinds || ["do", "if", "mod"])[n % (B.socket_kinds || ["do", "if", "mod"]).length];
     function pickAffix(exclude, rid, kind, owner) {
       const w = (REGIONS[rid || S.region].affix_w) || {};
-      const pool = DATA.affixes.filter(A => A.slot !== "pair" && !exclude.includes(A.id) && (!kind || SOCK[A.slot] === kind) && (!A.only || A.only === (owner || "item"))).map(A => [A, 0, w[A.id] ?? 1]);
+      const pool = DATA.affixes.filter(A => A.slot !== "pair" && glyphGateOk(A) && !exclude.includes(A.id) && (!kind || SOCK[A.slot] === kind) && (!A.only || A.only === (owner || "item"))).map(A => [A, 0, w[A.id] ?? 1]);
       return pool.length ? wpick(pool)[0] : null;
     }
     function rollItem(id, raid, rid) {
@@ -1749,20 +1820,21 @@
 
     // ---------- 城主符文树购买与扩建 ----------
     function buyRune(id) {
-      if (!canBuyRune(id)) return { ok: false };
-      const cost = runeCost(id);
+      id = nodeOf(id);
+      if (!id || !canBuyRune(id)) return { ok: false };
+      const cost = runeCost(id), stat = statOf(id);
       const oldHpMult = hpMult();
       S.magic -= cost;
       S.runes = S.runes || {};
-      S.runes[id] = runeLv(id) + 1;
-      if (id === "slot_cap") {
+      S.runes[id] = nodeLv(id) + 1;
+      if (stat === "slot_cap") {
         for (const fl of S.floors) {
           if (fl.items.length < B.item_slot_cap) fl.items.push(null);
           if (fl.mobs.length < B.mob_slot_cap) fl.mobs.push(null);
         }
         pushFx({ type: "slot", fi: 0, kind: "both" });
-      } else if (id === "dig_b2" || id === "dig_b3") {
-        const target = id === "dig_b2" ? 2 : 3;
+      } else if (stat === "dig_b2" || stat === "dig_b3") {
+        const target = stat === "dig_b2" ? 2 : 3;
         const ni = Math.min(B.item_slot_cap, B.first_item_slots + runeLv("slot_cap"));
         const nm = Math.min(B.mob_slot_cap, B.first_mob_slots + runeLv("slot_cap"));
         while (S.floors.length < target) {
@@ -1771,16 +1843,16 @@
           giveLord(S.floors.length - 1, (DATA.start.dig_bosses || [])[S.floors.length - 2]);
           pushFx({ type: "dig", fi: S.floors.length - 1 });
         }
-      } else if (id === "skill_slot") {
-        const target = Math.min(B.skill_slot_costs.length, 1 + S.runes[id]);
+      } else if (stat === "skill_slot") {
+        const target = Math.min(B.skill_slot_costs.length, 1 + runeLv("skill_slot"));
         while (S.slots.length < target) { S.slots.push(null); S.skillCd.push(1); }
-      } else if (id === "legion_hp") {
+      } else if (stat === "legion_hp") {
         const ratio = hpMult() / oldHpMult;
         for (const m of S.mobs) if (m.revive <= 0) m.hp = Math.min(mobMax(m).hp, Math.round(m.hp * ratio));
         for (const b of S.bosses) if (b.revive <= 0) b.hp = Math.min(bossMax(b).hp, Math.round(b.hp * ratio));
       }
-      pushFx({ type: "rune", id, lv: S.runes[id] });
-      return { ok: true, id, lv: S.runes[id] };
+      pushFx({ type: "rune", id, stat, lv: S.runes[id] });
+      return { ok: true, id, stat, lv: S.runes[id] };
     }
     const itemSlotCost = fl => fl.items.length >= B.item_slot_cap ? null : Math.round(B.item_slot_cost * Math.pow(B.item_slot_mult, fl.itemBuys + fl.depth - 1));
     const mobSlotCost = fl => fl.mobs.length >= B.mob_slot_cap ? null : Math.round(B.mob_slot_cost * Math.pow(B.mob_slot_mult, fl.mobBuys + fl.depth - 1));
@@ -1862,7 +1934,7 @@
       region, findItem, findMob, findGear, gearKind, findBoss, placeOf, itemSc, mobMax, mobXpNeed, bossMax, itemCd, BT, bossTree, btNode, btLv, bossTalPoints, bossTalReqOk, canBossTal, buyBossTal, resetBossTal, bossSoulsNeed, goalTier, goalBonus, regionInfo,
       huntInfo, setHunt, liveMobs, liveBoss, floorClear, mergeable, scrapValue, scrapMagic, cubeMergeable, cubeMerge,
       mobMergeable, mergeMob, bossFood, feedBoss, feedValue, lockItem, mergeAll, scrapAll, cubeOdds, cubeNeed, reforgeCost, formIdOf, mobSkill, boss2,
-      runeLv, runeCost, runeReqOk, canBuyRune, buyRune, packCap, packDropChance, packCdOf, packIn, offlineRate, offlineCapS, metrics, setAutoOpen, setAutoScrap,
+      AUTO_FEATS, autoOn, setAutoFeat, runeLv, nodeLv, statOf, statSum, statMax, unlocked, runeCost, runeReqOk, canBuyRune, buyRune, packCap, packDropChance, packCdOf, packIn, offlineRate, offlineCapS, metrics, setAutoOpen, setAutoScrap,
       rerollCost, socketGlyph, unsocketGlyph, mergeGlyph, glyphMergeable, findGlyph, wordOf, scrapMobValue, scrapMobMagic, power, markSeen, markAllSeen, autoScrapMax, autoScrapCap, socketsOf, sockKind, SOCK, usedSockets, pairOn, tierMax, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveMul,
       step, drainFx, magicPerSec, setRegion, startRaid, raidReady, openPack, install, uninstall,
       raidNeed, stopsIn, deployAll, deployCount, pw, setHeat, setAutoHeat, heatOf, heatMaxOf, heatCapOf, autoFill, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill,
