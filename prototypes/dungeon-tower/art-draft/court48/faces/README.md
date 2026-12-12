@@ -41,8 +41,8 @@ node selected.cjs
 
 ## 生成记录
 
-- [输入图](src/input.png) 从第一卷的 p3、m3 第 6 和 7 格及 p1、m1 第 1 格取出。按 out/manifest.json 的 sourceBoxes 裁切，分别居中放入 320 × 320 格，头像在上，全身在下。
-- [单次实际请求](src/request.json) 包含原始英文提示词和相对 src 的输入、输出路径。[未处理的结果](src/studies.png) 上排为 E 的参考，下排为 F 的参考。未设置随机种子。复现脚本读取归档图，无需重新请求生成。
+- 输入图（`src/input.png`） 从第一卷的 p3、m3 第 6 和 7 格及 p1、m1 第 1 格取出。按 out/manifest.json 的 sourceBoxes 裁切，分别居中放入 320 × 320 格，头像在上，全身在下。
+- [单次实际请求](src/request.json) 包含原始英文提示词和相对 src 的输入、输出路径。未处理的结果（`src/studies.png`） 上排为 E 的参考，下排为 F 的参考。未设置随机种子。复现脚本读取归档图，无需重新请求生成。
 - 第一卷的生成记录见 [原提示词档案](../prompts/v1/requests.json)。外部游戏参考只用于观察画法，未作为图像输入或打包素材。
 
 ## 发布 G 版
