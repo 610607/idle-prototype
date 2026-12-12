@@ -1,0 +1,8 @@
+{
+  "prompt": "Edit this exact image of an original orange-haired young fantasy swordsman. Keep this identical bust, exact same framing, scale, green background, hair spikes, vivid blue eye, red scarf, silver armor, face profile, pose and precise retro anime pixel clusters. Make only a tiny local change to the mouth area on the right-facing cheek. The thin warm russet closed mouth seam should be legible and relaxed, at its existing location under the nose, nearly horizontal, no smile or frown. For an experiment in classic Japanese RPG lip shading, add a tiny warm ivory reflected light on the lower lip, and one small soft warm peach shadow directly below it towards the chin. Keep the lower face clean, beautiful, restrained and youthful. No lipstick, no thick lips, no black ink on the lips, no teeth, no blush, no other changes. Single square sprite, crisp pixel art, same acid green background.",
+  "transparent_background": false,
+  "referenced_image_paths": [
+    "input.png"
+  ],
+  "output": "lip.png"
+}
