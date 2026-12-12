@@ -1,2 +1,8 @@
 dist/
 __pycache__/
+
+# 截图、参考图不进仓库（#621），放项目文件夹 repo-media/
+playtest/*.png
+playtest/*.webp
+art-draft/ref/
+art-draft/mock/*.png

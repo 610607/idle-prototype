@@ -26,3 +26,5 @@
 ## 小人画法标准
 
 `tbh-style/STANDARD.md` 是 tower 战斗小人的画法标准（设计者 2026-12-11 定），样例在 `tbh-style/examples/`。
+
+> 截图和参考图 2026-12-12 起不进仓库（#621），原样放在项目文件夹 `repo-media/dungeon-branch/` 下，路径和这里相同。
