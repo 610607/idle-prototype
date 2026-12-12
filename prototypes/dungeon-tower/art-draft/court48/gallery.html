@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>月蚀王庭 · 角色图鉴</title>
+<style>
+*{box-sizing:border-box}body{background:#10101d;color:#f4eefb;margin:0;font:14px/1.55 system-ui,"Noto Sans CJK SC",sans-serif}main{width:min(1080px,100%);margin:auto;padding:25px 22px 48px}header,nav,.row,.title{display:flex;align-items:center;gap:8px}header,.title{justify-content:space-between}header{margin-bottom:18px}h1,h2,p{margin:0}h1{color:#ffe3aa;font:700 24px/1.45 "Noto Serif CJK SC",serif;letter-spacing:1px}h2{font-size:18px}small,header span,#meta,.muted,p{font-size:12px;color:#bcb4d1}section,details{border-radius:10px;background:#1c192b;border:1px solid #393550;min-width:0}button,input,select{font:inherit;border:1px solid #484260;border-radius:6px;color:inherit;background:#2a263d;min-height:36px;padding:6px 11px}button,select,summary{cursor:pointer}button:hover{border-color:#e0bd79}button.on,.on{background:#45313b;color:#ffdb94;border-color:#d7ab61}button:focus-visible{outline:2px solid #8cfbdb}button:active{transform:translateY(1px)}canvas{display:block;image-rendering:pixelated}#library{display:grid;grid-template-columns:1.22fr 1fr;gap:14px;align-items:start}section{padding:16px}.roster{grid-area:1/1}nav{gap:6px;flex-wrap:wrap;margin:14px 0 10px}nav button{flex:1;font-size:13px;padding:5px;white-space:nowrap}#search{width:46%;min-width:0;font-size:13px}#grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;max-height:533px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#514969 #1a182a;padding:2px}#grid button{display:grid;justify-items:center;align-items:center;padding:5px 0;gap:3px;background:#141325;border-color:#35324c;position:relative;min-width:0;font-size:12px}#grid button:hover,#grid button.on{border-color:#edbd72;background:#3a2d3c}#grid button.on:after{position:absolute;content:'◆';right:3px;top:-2px;font-size:11px}#grid button span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.portrait{display:grid;grid-template-columns:repeat(3,1fr);align-items:end;text-align:center;gap:5px;margin:15px 0}.portrait div{min-width:0}.portrait canvas{width:100%;height:auto;aspect-ratio:1;max-width:144px;margin:auto}.portrait div{border-radius:7px;overflow:hidden;background:linear-gradient(180deg,#221e35,#3d3153)}.portrait span{display:block;background:#151426;color:#ebe4fd;font-size:13px;padding:7px 0}.portrait div:nth-child(2){background:linear-gradient(180deg,#382b42,#574050)}.bar{display:flex;align-items:center;justify-content:space-between;gap:5px}.bar select{min-width:0;font-size:13px;flex:1}.bar button{font-size:13px}.gold{background:#efca84;color:#181324;font-weight:bold;border-color:#efca84}#native{gap:10px;background:#131223;padding:8px 12px;border-radius:6px;margin:12px 0}#native span{margin-left:auto;color:#bcb4d1;font-size:12px}.tag{color:#9ce9d0}#tabs{display:flex;gap:6px;margin:14px 0 9px}#tabs button{flex:1;padding:4px 6px;font-size:13px}.copy button{font-size:13px}#ref,#hint{margin-top:8px;overflow-wrap:anywhere}textarea{height:140px;display:block;resize:vertical;width:100%;background:#121122;border:1px solid #393550;border-radius:5px;color:#e7e2fa;padding:12px;line-height:1.6;font-family:ui-monospace,monospace;font-size:13px;margin:8px 0}#panel{border-top:1px solid #433a56;margin-top:16px;padding-top:16px}details{margin-top:14px;padding:14px 17px}summary{color:#ffdb94}details p{margin-top:7px;font-size:13px}#empty{grid-column:1/-1;margin:20px}#counter{color:#b7add2;font-size:12px;margin-top:12px}.copy select{min-width:0;max-width:60%;font-size:12px}#hint{color:#c1b6d7}.tabsLabel{font-weight:600}#id{font:12px monospace;color:#b6b0d0;overflow-wrap:anywhere}#grid .on span{color:#ffde9e}
+@media(max-width:1000px){#grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:840px){main{max-width:600px;padding:14px 12px}header{margin-bottom:12px}h1{font-size:20px}header span{font-size:11px}#library{display:flex;flex-direction:column;gap:10px}section{width:100%;padding:12px}.roster{order:0}.viewer{order:1}#grid{max-height:184px}#counter{display:none}nav{margin:8px 0}#native{margin:9px 0}#panel{margin-top:10px;padding-top:10px}.portrait{margin:10px 0}nav button{font-size:12px;padding:4px}#tabs{margin:10px 0}#grid button{font-size:11px}.row{gap:4px}.bar button{padding:5px 8px}.title h2{font-size:16px}}
+@media(max-width:370px){#grid{grid-template-columns:repeat(4,minmax(0,1fr))}header span{display:none}nav{gap:3px}nav button{padding:3px}.bar button,.bar select{font-size:12px}#native{padding:6px 7px}}
+</style></head>
+<body><main>
+<header><h1>月蚀王庭　/　角色图鉴</h1><span>48 × 48　 ·　第一卷</span></header>
+<div id="library"><section class="roster">
+<div class="title"><h2 id="count"></h2><input id="search" placeholder="搜角色、装备或 ID" aria-label="搜索角色或装备"></div>
+<nav id="cats"></nav><div id="grid"></div><div id="counter">上下滚动查看更多角色，点击头像查看生成记录</div>
+</section>
+<section class="viewer"><div class="title"><h2 id="name"></h2><span class="tag" id="group"></span></div><div id="id"></div>
+<div class="portrait" id="large"></div>
+<div class="row" id="native"></div>
+<div class="bar"><button id="off"></button><select id="layer" aria-label="导出图层"></select><button id="save" class="gold">导出 PNG</button></div>
+<div id="panel"><div class="title"><span class="tabsLabel">提示词档案</span><small id="meta"></small></div>
+<div id="tabs"></div>
+<div class="bar copy"><select id="version" aria-label="提示词版本"><option>批次原文 · v1</option><option>单张补图模板</option><option>角色描述</option></select><button id="copy">复制</button><button id="txt">存为 TXT</button></div>
+<p id="ref"></p><textarea readonly id="prompt" aria-label="提示词" spellcheck="false"></textarea><p id="hint"></p></div>
+</section></div>
+<details><summary>复用提示词与素材</summary>
+<p>批次原文会生成整张 4 × 4 母图。按所列顺序附上素材包里的参考图，保持角色顺序不变。单张模板用于补图，未用于本批原图。只改描述即可制作新角色。</p>
+<p>模型按空手本体、手持物、前景遮挡的顺序合成。眼部和手指有局部遮挡保护。当前仅含朝右静态模型，临时的装备名称用于识别美术素材。</p>
+<p>同一提示词重新生图会有差异。精确复现像素版本时使用已保存母图和脚本。城主与酒馆老板娘为候选设计。</p>
+</details></main>
+<script>
+const {data,requests,images,one}=@@DATA@@
+const $=id=>document.getElementById(id),groups={all:'全部',mob:'部下',boss:'层主',item_leg:'道具拟人',kind:'冒险者',extra:'候选'}
+const types={portrait:'头像',equipped:'装备模型',body:'空手模型',icon:'装备图标',held:'手持层',front:'遮挡层'}
+let selected=data[0],cat='all',tab=0,equipped=true,art={}
+function button(id,label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;$(id).append(b);return b}
+function on(b,yes){b.classList.toggle('on',yes);b.setAttribute('aria-pressed',yes)}
+function sprite(k,c=selected){const a=document.createElement('canvas');a.width=a.height=48;a.getContext('2d').drawImage(art[k],...c.rect,0,0,48,48);a.title=c.name+' · '+types[k];return a}
+function render(){
+ const term=$('search').value.trim().toLowerCase()
+ const list=data.filter(c=>(cat==='all'||c.group===cat)&&[c.name,c.id,c.gear].some(v=>v.includes(term)))
+ $('count').textContent='角色名录　'+list.length
+ $('grid').replaceChildren()
+ if(list.length&&!list.includes(selected))selected=list[0]
+ for(let c of list){
+  const b=button('grid','',()=>{selected=c;update()})
+  const name=document.createElement('span');name.textContent=c.name;b.dataset.id=c.id;b.append(sprite('portrait',c),name)
+ }
+ if(!list.length){const t=document.createElement('p');t.id='empty';t.textContent='没有匹配的角色，试试其他名称。';$('grid').append(t)}
+ Array.from($('cats').children).forEach((b,i)=>on(b,Object.keys(groups)[i]===cat))
+ $('grid').scrollTop=0;update()
+}
+function update(){
+ const c=selected
+ for(let b of $('grid').querySelectorAll('button'))on(b,b.dataset.id===c.id)
+ $('name').textContent=c.name
+ $('group').textContent=groups[c.group]+'　/　'+c.gear
+ $('id').textContent=c.group+' / '+c.id
+ const ks=['portrait',equipped?'equipped':'body','icon']
+ $('large').replaceChildren();$('native').replaceChildren()
+ for(let k of ks){
+  const item=document.createElement('div'),label=document.createElement('span')
+  label.textContent=k==='icon'?c.gear:types[k]
+  item.append(sprite(k),label);$('large').append(item);$('native').append(sprite(k))
+ }
+ const t=document.createElement('span');t.textContent='原寸 1×';$('native').append(t)
+ $('off').textContent=equipped?'卸下装备':'装上装备'
+ describe()
+}
+function describe(){
+ const c=selected,key='pmg'[tab]+c.sheet,req=requests[key],v=$('version').selectedIndex,patch=one[c.id][key]
+ $('meta').textContent=key+'　·　第 '+Math.ceil(c.slot/4)+' 行 '+((c.slot-1)%4+1)+' 列'
+ $('ref').textContent=['依次附图　'+req.referenced_image_paths.join(' → '),'参考　'+patch.reference,'角色条目　'+c.id][v]
+ $('prompt').value=[req.prompt,patch.prompt,tab===2?c.item:c.appearance][v]
+ $('prompt').scrollTop=0
+ $('hint').textContent=['原始整批提示词，含 16 个格位。参考图在完整包的 src 目录。','单张补图用的派生模板。新模型需要配套的头像作参考。','可替换的内容描述。全身造型由对应的头像约束。'][v]
+ Array.from($('tabs').children).forEach((b,i)=>on(b,i===tab))
+}
+function download(name,url){const a=document.createElement('a');a.href=url;a.download=name;a.click()}
+async function init(){
+ await Promise.all(Object.entries(images).map(async([k,v])=>{let i=new Image();i.src='data:image/png;base64,'+v;await i.decode();art[k]=i}))
+ for(let [k,v] of Object.entries(groups))button('cats',v,()=>{cat=k;$('search').value='';render()})
+ for(const [k,v] of Object.entries(types))$('layer').add(new Option(v,k))
+ $('layer').value='equipped'
+ ;['头像','全身','装备'].forEach((s,j)=>button('tabs',s,()=>{tab=j;describe()}))
+ $('version').onchange=describe;$('search').oninput=render
+ $('off').onclick=()=>{equipped=!equipped;$('layer').value=equipped?'equipped':'body';update()}
+ $('save').onclick=()=>{let k=$('layer').value;download(selected.id+'-'+k+'.png',sprite(k).toDataURL())}
+ $('txt').onclick=()=>download(selected.id+'-'+'pmg'[tab]+selected.sheet+'-'+$('version').selectedIndex+'.txt','data:text/plain;charset=utf-8,'+encodeURIComponent($('prompt').value))
+ $('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('prompt').value);$('hint').textContent='已复制到剪贴板'}
+  catch{const t=$('prompt');t.focus();t.select();$('hint').textContent=document.execCommand('copy')?'已复制到剪贴板':'已选中全文，可手动复制'}
+ }
+ render()
+}
+init()
+</script></body></html>

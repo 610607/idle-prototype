@@ -1,0 +1,16 @@
+{
+ "note": "鼠的弓背、长吻、圆耳与卷尾。",
+ "shapes": [
+  {"ellipsoid": [0, 2, 0], "r": [4.7, 3.35, 3.4], "mat": "fur-grey"},
+  {"ellipsoid": [2.9, 0.1, 2.1], "r": [3.2, 2.8, 3], "mat": "fur-grey"},
+  {"ellipsoid": [3.8, 1, 4.7], "r": [2, 1.4, 1.8], "mat": "fur-grey"},
+  {"sphere": [4.1, 1, 6], "r": 0.65, "mat": "knit-rose"},
+  {"ellipsoid": [1.3, -2.1, 1], "r": [1.4, 1.8, 0.9], "mat": "knit-rose"},
+  {"ellipsoid": [4.5, -2.1, 1], "r": [1.4, 1.8, 0.9], "mat": "knit-rose"},
+  {"sphere": [4.7, 0, 4], "r": 0.7, "mat": "ink"},
+  {"capsule": [[-3.8, 2, -1], [-6.8, 3, -3]], "r": 0.75, "mat": "knit-rose"},
+  {"capsule": [[-6.8, 3, -3], [-7.8, 0.8, -4]], "r": 0.65, "mat": "knit-rose"},
+  {"ellipsoid": [-2, 4.7, 1.4], "r": [1.7, 0.7, 1], "mat": "leather"},
+  {"ellipsoid": [3, 4.7, 1.4], "r": [1.7, 0.7, 1], "mat": "leather"}
+ ]
+}

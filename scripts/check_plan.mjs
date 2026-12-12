@@ -36,6 +36,8 @@ const RULES = [
   [/^\.github\//, 'full', '自动检查的配置'],
   // 文档：docs/ 下的一切（包括 docs/prototypes/ 里的网页草图）和任何地方的 .md。
   [/^docs\//, [], '文档'],
+  // 原型（dungeon 分支）：自己有 .github/workflows/proto.yml，主游戏的检查不用跑（#620）。
+  [/^prototypes\//, [], '原型，见 proto.yml'],
   [/\.md$/, [], '文档'],
   // 引擎外围：实验程序和测试只影响 cargo test 编不编得过、过不过。
   [/^engine\/(examples|tests)\//, ['engine'], '引擎的实验程序和测试'],

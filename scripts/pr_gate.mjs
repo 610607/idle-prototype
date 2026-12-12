@@ -15,6 +15,7 @@ const AREAS = {
   '区域:网页': ['web/'],
   '区域:美术': ['art/', 'icons/', 'scripts/art.mjs', 'web/public/', 'web/src/assets/'],
   '区域:文档': ['docs/'],
+  '区域:原型': ['prototypes/'],  // dungeon 分支上的原型（#620）
 };
 // 谁都会顺带动到的：文档、文字、参考轨迹和基线、根目录的说明、存档的旧代码（archive/，不编译）。
 const SHARED = [/^docs\//, /^archive\//, /^locales\//, /^engine\/eval\//, /^web\/audit\/baseline\.json$/, /^art\/registry\.json$/, /^[^/]+\.md$/];

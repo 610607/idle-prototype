@@ -1,0 +1,7 @@
+{
+  "prompt": "Create the clean collar and neck reference layer for this square 2x2 paper doll sheet. ONLY remove the hair, accessories and hair shadows from all four busts. Preserve the same poses, eyes, face, ears, complexions, shoulders, necks and clothing. No changes to the subject's position, scale or framing at all. Fully bald heads, reveal the entire back of each collar and both shoulders behind the hair. No remaining ponytails, stubble or sideburns. Keep the exact same palette, lighting, angle and chunky pixel art style. Flat #ff00ff magenta background. Each character still fills the entire square cell, preserve all original costume details.",
+  "transparent_background": false,
+  "referenced_image_paths": [
+    "quartet.png"
+  ]
+}

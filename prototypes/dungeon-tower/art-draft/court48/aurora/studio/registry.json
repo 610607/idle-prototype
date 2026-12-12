@@ -1,0 +1,25 @@
+{
+  "id": "aurora-studio",
+  "status": "unwired",
+  "size": 48,
+  "cast": [
+    "mira",
+    "suri"
+  ],
+  "views": [
+    "bust",
+    "doll"
+  ],
+  "masters": [
+    "duo"
+  ],
+  "references": [
+    "../light-study/connected.png",
+    "../raw/team-sockets.png"
+  ],
+  "plates": {
+    "cranium": "head",
+    "under": "collar",
+    "rear": "back hair"
+  }
+}

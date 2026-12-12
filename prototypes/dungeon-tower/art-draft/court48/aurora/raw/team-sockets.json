@@ -1,0 +1,10 @@
+{
+  "prompt": "Make an equipment layer sprite atlas using the four supplied original adventurer reference sheets. EXACTLY FOUR separate outfit pieces in a row on a wide 2:1 canvas. In each column, place a full body version of the clothing from the small standing sprite, from collar to boots, WITH a small round skin neck peg rising out of the collar. Fill in the back of every collar that was obscured by head and hair. NO heads or hair at all. Same order as input: first navy cape, star and blue tunic with brass cuffs; second red watchman's coat silver shoulder pad and brown boots; third yellow treasure hunter jacket, white cravat, dark brown skin and pouch; fourth green and cream embroidered healer long coat with gold clasp. Keep their hands and their original stances. No large portraits. Four game wardrobe graphics only, very crisp pixel art on the same uniform hot magenta backdrop. No typography or borders.",
+  "transparent_background": false,
+  "referenced_image_paths": [
+    "mira-v1.png",
+    "ren.png",
+    "suri.png",
+    "luz.png"
+  ]
+}

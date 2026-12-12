@@ -1,0 +1,19 @@
+{
+  "dress_hair": "发型",
+  "dress_hat": "头饰",
+  "hat_none": "无头饰",
+  "hat_pin": "翡翠簪",
+  "hat_cap": "青羽帽",
+  "crew_join": "上阵 · 第 {n} 层",
+  "crew_active": "已在第 {n} 层",
+  "crew_replace": "第 {n} 层换人",
+  "crew_title": "六人演武",
+  "crew_note": "演示装备仅供试穿，实战外观可在收编后更换。",
+  "crew_close": "返回",
+  "crew_idle": "待机",
+  "crew_walk": "行走",
+  "crew_attack": "出手",
+  "crew_hurt": "受击",
+  "crew_down": "倒地",
+  "crew_cheer": "庆祝"
+}

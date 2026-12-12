@@ -1,0 +1,16 @@
+{
+  "surface-grass": "art/out/town/floor-grass.png",
+  "surface-meadow": "art/out/town/floor-grass-2.png",
+  "surface-cobble": "art/out/town/floor-cobble.png",
+  "surface-stone": "art/out/town/floor-flag.png",
+  "surface-oak": "art/out/town/prop-oak.png",
+  "surface-pine": "art/out/town/prop-pine.png",
+  "surface-keg": "art/out/town/prop-keg-s.png",
+  "surface-board": "art/out/town/prop-board.png",
+  "surface-anvil": "art/out/town/prop-anvil.png",
+  "surface-lantern": "art/out/town/prop-lamp.png",
+  "surface-bush": "art/out/town/prop-bush.png",
+  "surface-barrel": "art/out/town/prop-barrel.png",
+  "surface-forge": "art/out/town/prop-forge-s.png",
+  "surface-flowers": "art/out/town/deco-flower-yellow.png"
+}
