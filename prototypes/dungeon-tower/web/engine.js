@@ -766,7 +766,8 @@
       S.jail ??= [];
       if (S.jail.length >= jailCap()) { ST("jail_full"); pushFx({ type: "jail_full", vid: v.id, kind: v.kind }); return false; }
       const hero = v.leader && heroOf(v.kind);
-      const e = { id: S.uidSeq++, kind: v.kind, rar: v.rar || 0, nm: v.nm, ilvl: ilvlAt(v.region, v.isRaid), bounty: v.bounty, region: v.region, leader: !!hero, lv: hero ? (B.leader_lv || [])[regionIdx(v.region)] || 1 : 0 };
+      // 保留来袭时的身份。牢房、部下和层主各自使用新的 uid。
+      const e = { id: S.uidSeq++, visitorId: v.id, kind: v.kind, rar: v.rar || 0, nm: v.nm, ilvl: ilvlAt(v.region, v.isRaid), bounty: v.bounty, region: v.region, leader: !!hero, lv: hero ? (B.leader_lv || [])[regionIdx(v.region)] || 1 : 0 };
       S.jail.push(e); ST("capture");
       pushFx({ type: "capture", vid: v.id, kind: v.kind, rar: e.rar, nm: e.nm, leader: e.leader });
       return true;
@@ -782,11 +783,11 @@
       if (e.leader) {
         const h = heroOf(e.kind), dup = S.bosses.find(b => b.id === h.id);
         if (dup) { S.souls = (S.souls || 0) + (B.boss_feed_souls || 2); pushFx({ type: "recruit", kind: "soul", id: h.id, uid: dup.uid }); return { ok: true, kind: "soul", uid: dup.uid }; }
-        const b = newBoss(h.id); b.lv = e.lv || 1; b.nm = e.nm; b.hp = bossMax(b).hp; b.isNew = true; S.bosses.push(b);
+        const b = newBoss(h.id); b.lv = e.lv || 1; b.nm = e.nm; b.visitorId = e.visitorId ?? e.id; b.hp = bossMax(b).hp; b.isNew = true; S.bosses.push(b);
         pushFx({ type: "recruit", kind: "boss", id: h.id, uid: b.uid });
         return { ok: true, kind: "boss", uid: b.uid };
       }
-      const m = newMob(e.kind, e.rar, []); m.ilvl = e.ilvl || 1; m.nm = e.nm; m.hp = mobMax(m).hp; m.isNew = true; S.mobs.push(m);
+      const m = newMob(e.kind, e.rar, []); m.ilvl = e.ilvl || 1; m.nm = e.nm; m.visitorId = e.visitorId ?? e.id; m.hp = mobMax(m).hp; m.isNew = true; S.mobs.push(m);
       pushFx({ type: "recruit", kind: "mob", id: e.kind, uid: m.uid });
       return { ok: true, kind: "mob", uid: m.uid };
     }

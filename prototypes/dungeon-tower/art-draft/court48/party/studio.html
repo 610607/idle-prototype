@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>月蚀王庭 · 冒险者名册</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#463958;--gold:#ffd994;--muted:#bcaecd}
+body{margin:auto;max-width:1060px;padding:30px 20px;background:radial-gradient(ellipse at top,#221b34,#100e1d 80%) fixed;color:#fcf1e0;font:15px system-ui,sans-serif}
+header,.row,.title{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{margin-bottom:18px}
+h1,h2,p{margin:0}
+h1{letter-spacing:2px;font-size:23px}
+h2{font-size:16px}
+em{color:var(--gold);font-style:normal}
+small,p,footer{color:var(--muted);font-size:13px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 342px;gap:18px}
+section{background:#1c182b;border:1px solid var(--line);border-radius:12px;overflow:hidden;min-width:0}
+.pad{padding:17px}
+button,select{background:#2b233f;padding:7px 10px;font:inherit;border:1px solid #504062;color:inherit;border-radius:6px;min-height:40px;cursor:pointer;touch-action:manipulation}
+select{min-width:0}
+button:hover,select:hover{border-color:#ccaa87}
+button[aria-pressed=true]{color:#ffdd9e;border-color:#efbd78;background:#483047;box-shadow:inset 0 -2px #ba7752}
+:disabled{opacity:.37;cursor:default}
+canvas{image-rendering:pixelated;display:block}
+#stage{position:relative;height:344px;overflow:hidden;background:#1a172b;border-bottom:1px solid var(--line)}
+#view{position:absolute;left:50%;transform:translateX(-50%)}
+#tag,#moment{position:absolute;left:14px;top:12px;background:#130e24d9;border-radius:5px;padding:6px 10px;font-size:14px}
+#moment{left:auto;right:14px;top:auto;bottom:12px;color:var(--gold);font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:6px}
+.grid button{padding:6px 1px;display:grid;gap:3px;place-items:center;font-size:14px}
+#faces canvas{width:86px;max-width:100%}
+#roles{--n:4}
+#clips{--n:6}
+#roles canvas{width:72px;max-width:100%}
+.title{margin:15px 0 9px}
+hr{border:0;border-top:1px solid var(--line);margin:15px 0}
+label.row{margin:8px 0;color:var(--muted)}
+label select{width:70%;color:#ffefd6}
+#policy{font-size:12px;margin-top:9px;line-height:1.6}
+label{cursor:pointer}
+input{accent-color:#ffd18e;vertical-align:middle}
+footer{margin-top:15px;text-align:center}
+#transport{margin-top:9px;justify-content:start;gap:6px;font-size:14px}
+#transport label{margin-left:auto}
+#mini{display:none}
+#roles canvas{width:64px}
+#roles canvas+canvas{width:48px}
+#roles button{background-image:linear-gradient(#251e37,transparent)}
+#exports{--n:3}
+@media(max-width:840px){#mini{display:block;width:120px;background:#302842;border-radius:8px}body{max-width:670px;padding:14px 10px}main{display:flex;flex-direction:column;gap:10px}h1{font-size:18px}header{margin-bottom:10px}.pad{padding:12px}#stage{height:302px}#view{top:-22px}#faces canvas{width:76px}#roles canvas{width:58px}#transport button,#transport select{padding:6px}header small{font-size:11px}.grid{gap:4px}.title{margin-top:10px}#transport{gap:4px}.grid button{font-size:13px}}
+</style>
+<header><h1><em>☾ 月蚀王庭</em> · 冒险者名册</h1><small>25 人　48 × 48</small></header>
+<main>
+<section>
+<div id="stage"><canvas id="view" width="640" height="344"></canvas><span id="tag"></span><span id="moment"></span></div>
+<div class="pad">
+<div class="grid" id="clips"></div>
+<div class="row" id="transport">
+<button id="play">暂停</button><button id="step">下一帧</button><button id="flip">转身</button>
+<select id="speed" aria-label="播放速度"><option value=".5">½ 倍</option><option value="1" selected>1 倍</option><option value="3">3 倍</option></select>
+<label><input type="checkbox" id="fx" checked>特效</label>
+</div>
+<hr>
+<div class="title"><h2>头像与身份</h2><small id="hint"></small></div>
+<div id="roles" class="grid"></div>
+<p id="policy"></p>
+</div>
+</section>
+<section class="pad">
+<div class="row"><h2>同职业差分</h2><select id="kind" aria-label="职业"></select></div>
+<div class="title"><small>选择一张面孔</small><label><input type="checkbox" id="captain">勇者队长</label></div>
+<div id="faces" class="grid"></div>
+<hr>
+<div class="row"><h2>换装</h2><canvas id="mini" width="48" height="48"></canvas><button id="reset">恢复原装</button></div>
+<label class="row">衣装<select id="outfit"></select></label>
+<label class="row">披风<select id="cape"></select></label>
+<label class="row">手持<select id="gear"></select></label>
+<div class="row"><canvas id="icon" width="48" height="48"></canvas><em id="move"></em><label><input type="checkbox" id="elite">精英</label></div>
+<hr>
+<div class="grid" id="exports"><button id="head">头像 PNG</button><button id="png">动作图集</button><button id="json">角色卡 JSON</button></div>
+<p id="policyNote" style="margin-top:10px">图集统一朝右，每行一个动作，从待机到庆祝。角色卡记录外观、时长和手部锚点。</p>
+</section>
+</main>
+<footer>外观试衣间 · 角色名为示例，身份切换仅供预览，不写入游戏存档。</footer>
+<script>
+@@RIG@@
+@@SEQUENCE@@
+const {leaders,roster,atlas,portraits}=@@DATA@@
+const el=id=>document.getElementById(id)
+const make=(w=48,h=48)=>Object.assign(document.createElement('canvas'),{width:w,height:h})
+const ctx=el('view').getContext('2d')
+ctx.imageSmoothingEnabled=false
+const img=async src=>{
+  const im=new Image()
+  im.src='data:image/png;base64,'+src
+  await im.decode()
+  return im
+}
+const scene=make(320,172),g=scene.getContext('2d')
+function paint(){
+ let seed=66
+ const rnd=n=>{seed=seed*16807%2147483647;return seed%n}
+ const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)}
+ const disc=(x,y,r,c)=>{for(let j=-r;j<=r;j++){const a=Math.round(Math.sqrt(r*r-j*j));box(x-a,y+j,a*2+1,1,c)}}
+ for(let i=0;i<16;i++)box(0,i*10,320,10,'hsl('+(246+i*1.7)+' 36% '+(14+i*1.6)+'%)')
+ for(let i=0;i<122;i++){let x=rnd(320),y=rnd(100);box(x,y,1,1,['#51446d','#9b80b2','#deccee'][i%3])}
+ disc(203,38,22,'#574576');disc(203,38,19,'#d8b9af');disc(203,38,18,'#ffdfa5');disc(196,33,18,'#392d5a')
+ for(let i=0;i<18;i++){let x=rnd(310),y=50+rnd(54);box(x,y,10+rnd(42),1,'#765389');box(x+8,y-1,9,1,'#855b92')}
+ for(let i=0;i<2;i++){
+  let c=['#44355f','#302747'][i]
+  for(let x=0;x<320;){
+   let w=6+rnd(15),y=81+i*19-rnd(24)
+   box(x,y,w,137-y,c)
+   if(i===0||rnd(2)===0){for(let j=0;j<w;j++)box(x+Math.floor(j/2),y-j,w-j,1,c);box(x+(w>>1),y-w-4,1,6,c)}
+   for(let j=0;j<4;j++)box(x+2+rnd(w-3),y+4+rnd(25),1,2,i?'#94606b':'#775278')
+   x+=w
+  }
+ }
+ for(let i=0;i<320;i+=16){box(i,117,15,20,'#211d35');box(i,117,15,2,'#49395b');box(i,113,9,4,'#332842')}
+ for(let side of [-1,1]){
+  let x=160+side*93
+  box(x-12,0,24,138,'#19172c');box(x-9,0,18,138,'#302744')
+  for(let y=0;y<133;y+=17){box(x-8,y,5,16,'#433353');box(x+4,y,4,16,'#211e38');box(x-7,y,15,1,'#241f39')}
+  for(let y of [18,108,128]){box(x-15,y,30,7,'#19162b');box(x-14,y,28,2,'#594565');box(x-13,y+2,26,3,'#3e304e')}
+  for(let k=0;k<16;k++){let t=x+side*(k*4);box(t-3,0,5,26+k*5,'#161427')}
+  let a=160+side*72
+  box(a-3,100,7,34,'#1b152a');box(a-2,104,2,29,'#724159')
+  for(let i=0;i<5;i++)box(a-8+i,98+i,17-i*2,1,['#ffcd7e','#c46d54','#623550','#793d56','#3c223f'][i])
+  disc(a,91,11,'#743951');disc(a,92,8,'#b44b4a')
+  for(let i=0;i<20;i++)box(a-6+Math.floor(i/3)+Math.round(Math.sin(i/2)),97-i,Math.ceil((20-i)*.65),1,i<6?'#ffed9b':i<13?'#ff953e':'#fb5836')
+  for(let i=0;i<8;i++)box(a-6+rnd(13),67+rnd(14),1,2,'#ffb966')
+ }
+ box(0,132,320,40,'#221d35')
+ for(let j=0;j<5;j++)for(let x=-20;x<320;x+=36){
+  let u=x+(j%2)*18,v=132+j*9
+  box(u,v,35,8,['#483854','#392f4b','#413450'][rnd(3)]);box(u,v,35,1,'#584564')
+  box(u+rnd(23),v+4,4+rnd(8),1,'#322940')
+ }
+ for(let i=0;i<6;i++){let d=i*3;box(94+d,153+i,132-d*2,1,'#171529')}
+ box(94,142,132,10,'#211b32');box(94,142,132,2,'#98705e')
+ for(let j=0;j<7;j++)box(95+j*19,145,17,6,'#44314a')
+ for(let j=-5;j<=5;j++){let d=Math.round(59*Math.sqrt(1-j*j/36));box(160-d,140+j,d*2,1,'#9a7275');box(163-d,140+j,d*2-6,1,'#59435c')}
+ for(let i=0;i<5;i++)box(124+i*3,139+i,72-i*6,1,'#2c233c')
+}
+const stages={visitor:'来袭',captive:'降服',guard:'部下',lord:'层主'}
+const acts={idle:'待机',walk:'行走',attack:'出手',hurt:'受击',down:'倒下',cheer:'庆祝'}
+const actions={slash:'挥斩',draw:'引弓',sweep:'火光横扫',shoot:'连弩',cast:'咏唱',bless:'祝福',bash:'盾击',toss:'抛金',fan:'扇风',unarmed:'空手'}
+let rig,faces,look,clip='attack',frame=0,elapsed=0,flipped=false,last=0
+let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches
+const tile=make(),brush=tile.getContext('2d')
+function choose(box,key,label,select,canvas){
+  const b=document.createElement('button')
+  if(canvas)b.append(canvas)
+  b.append(label)
+  b.value=key
+  b.onclick=()=>select(key)
+  el(box).append(b)
+  return b
+}
+function active(box,key){
+  for(const b of el(box).children)b.setAttribute('aria-pressed',String(b.value===String(key)))
+}
+function portrait(c,n){
+  const g=c.getContext('2d')
+  g.clearRect(0,0,48,48)
+  if(n>=0)g.drawImage(faces,n%9*48,Math.floor(n/9)*48,48,48,0,0,48,48)
+}
+function blit(c,pose,x=0,y=0){
+  c.putImageData(new ImageData(pose.pixels,48,48),x,y)
+}
+function draw(){
+  const p=rig.render(look,clip,frame,el('fx').checked)
+  blit(brush,p)
+  blit(el("mini").getContext("2d"),p)
+  el("mini").style.transform=flipped?"scaleX(-1)":""
+  ctx.drawImage(scene,0,0,640,344)
+  ctx.save()
+  ctx.translate(320,280)
+  if(flipped)ctx.scale(-1,1)
+  ctx.drawImage(tile,-100,-230,240,240)
+  ctx.restore()
+  el('moment').textContent=(p.event?'✦  ':'')+acts[clip]+'　'+(frame+1)+' / '+rig.clips[clip].length
+  el('move').textContent=look.role==='captive'?'暂存装备':actions[p.track]
+}
+function tick(now){
+  if(playing){
+    elapsed+=Math.min(120,now-last)*Number(el('speed').value)
+    const next=rig.frameAt(clip,elapsed)
+    if(frame!==next){frame=next;draw()}
+  }
+  last=now
+  requestAnimationFrame(tick)
+}
+function play(on){
+  playing=on
+  el('play').textContent=on?'暂停':'播放'
+}
+function seek(i){
+  elapsed=rig.clips[clip].slice(0,i).reduce((a,b)=>a+b,0)
+  frame=i
+  active('clips',clip)
+  draw()
+}
+function change(role){
+  if(look.role==='captive' && role!=='captive')clip='cheer'
+  look=rig.uniform(look,role)
+  refresh()
+}
+function refresh(){
+  const [kind,title,,,names]=roster.find(r=>r[0]===look.kind)
+  const eligible=!['merchant','noble'].includes(kind),captive=look.role==='captive'
+  for(const id of ['kind','outfit','cape','gear'])el(id).value=look[id]
+  for(const id of ['captain','elite'])el(id).checked=look[id]
+  el('captain').disabled=!leaders.includes(kind)
+  el('gear').disabled=el('cape').disabled=captive
+  el('hint').textContent=eligible?'同一人 · 不同身份':'仅可赎回'
+  el('policy').textContent=!eligible?'商人和贵族只能赎回。':captive?'装备暂时收起。切回部下或来袭时恢复。':
+    !leaders.includes(kind)?'该职业可收编为部下。':look.captain?'队长可成为层主。部下栏展示同职业的普通收编外观。':'勾选「勇者队长」可预演层主外观。'
+  el('tag').textContent=names[look.variant]+'　·　'+title+'　/　'+stages[look.role]
+  el('roles').replaceChildren()
+  for(const [key,label] of Object.entries(stages)){
+    const alt=key===look.role?look:rig.uniform(look,key),c=make()
+    const b=choose('roles',key,label,key=>{if(key!==look.role)change(key)},c)
+    if(alt){
+      blit(c.getContext('2d'),rig.render(alt,'idle',0))
+      const head=make()
+      blit(head.getContext('2d'),{pixels:rig.portrait(alt)})
+      b.prepend(head)
+    }
+    else {b.disabled=true;c.getContext('2d').fillStyle='#978aaa';c.getContext('2d').fillRect(17,24,14,2)}
+  }
+  active('roles',look.role)
+  active('faces',look.variant)
+  for(const [variant,c] of [...el('faces').querySelectorAll('canvas')].entries())
+    blit(c.getContext('2d'),{pixels:rig.portrait({...look,variant})})
+  const item=roster.findIndex(row=>row[0]===look.gear)
+  portrait(el('icon'),item<0||captive?-1:item+27)
+  for(const b of el('clips').children)b.disabled=captive&&['attack','cheer'].includes(b.value)
+  if(captive&&['attack','cheer'].includes(clip))clip='idle'
+  seek(0)
+}
+function select(kind,variant=0){
+  const col=roster.findIndex(row=>row[0]===kind),names=roster[col][4]
+  look=rig.identity({kind,id:variant,captain:leaders.includes(kind)&&el('captain').checked,elite:el('elite').checked})
+  el('faces').replaceChildren()
+  el('faces').style.setProperty('--n',names.length)
+  names.forEach((name,i)=>{
+    const c=make()
+    choose('faces',i,name,()=>{
+      const fresh=rig.identity({...look,id:i})
+      look={...look,origin:fresh.origin,variant:fresh.variant}
+      refresh()
+    },c)
+  })
+  refresh()
+}
+function download(json){
+  const sheet=make(384,288),gc=sheet.getContext('2d')
+  const card=sequence(rig,look,el('fx').checked,(pose,x,y)=>blit(gc,pose,x,y))
+  card.previewFlipped=flipped
+  const a=document.createElement('a')
+  a.download=look.kind+'-'+look.variant+'-'+look.role+(json?'.json':'.png')
+  a.href=json?URL.createObjectURL(new Blob([JSON.stringify(card,null,2)],{type:'application/json'})):sheet.toDataURL()
+  a.click()
+  if(json)setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+async function init(){
+  const source=make(432,576).getContext('2d')
+  source.drawImage(await img(atlas),0,0)
+  faces=await img(portraits)
+  const art=make(432,192).getContext('2d')
+  art.drawImage(faces,0,0)
+  rig=createParty48(roster,source.getImageData(0,0,432,576).data,art.getImageData(0,0,432,192).data)
+  paint()
+  for(const [key,label] of Object.entries(acts))choose('clips',key,label,key=>{clip=key;seek(0)})
+  el('outfit').add(new Option('本人原装','own'))
+  el('gear').add(new Option('空手','none'))
+  for(const [kind,label,gear] of roster){
+    el('kind').add(new Option(label,kind))
+    el('outfit').add(new Option(label,kind))
+    el('gear').add(new Option(gear,kind))
+  }
+  for(const [value,label] of Object.entries({none:'无',court:'王庭紫',moon:'月光蓝',sun:'赤金',pine:'松绿',dusk:'暗蚀'}))
+    el('cape').add(new Option(label,value))
+  el('kind').onchange=e=>select(e.target.value)
+  for(const k of ['outfit','cape'])el(k).onchange=e=>{look[k]=e.target.value;refresh()}
+  el('gear').onchange=e=>{look.gear=e.target.value;clip='attack';refresh()}
+  el('captain').onchange=e=>{
+    look.captain=e.target.checked
+    if(look.role==='visitor')look=rig.uniform(look,look.role)
+    if(!look.captain&&look.role==='lord')change('guard')
+    else refresh()
+  }
+  el('elite').onchange=e=>{look.elite=e.target.checked;change(look.role)}
+  el('reset').onclick=()=>{look.outfit='own';look.gear=look.kind;change(look.role)}
+  el('play').onclick=()=>play(!playing)
+  el('step').onclick=()=>{play(false);seek((frame+1)%rig.clips[clip].length)}
+  el('flip').onclick=()=>{flipped=!flipped;draw()}
+  el('fx').onchange=draw
+  el('head').onclick=()=>{
+    const c=make(),a=document.createElement('a')
+    blit(c.getContext('2d'),{pixels:rig.portrait(look)})
+    a.download=look.kind+'-'+look.variant+'-'+look.role+'-face.png'
+    a.href=c.toDataURL()
+    a.click()
+  }
+  el('json').onclick=()=>download(true)
+  el('png').onclick=()=>download(false)
+  play(playing)
+  el('captain').checked=true
+  select('mage',1)
+  requestAnimationFrame(tick)
+}
+init()
+</script>
+</html>

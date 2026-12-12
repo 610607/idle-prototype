@@ -6,7 +6,9 @@
     "verify": "node prompt.cjs check",
     "build": "node prompt.cjs check && node build.cjs && node gallery.cjs",
     "test": "npm run build && node qa.cjs --assets",
-    "test:gallery": "node qa.cjs"
+    "test:gallery": "node qa.cjs",
+    "party": "npm run build && node party/bake.cjs && node party/studio.cjs && node party/export.cjs",
+    "test:party": "node party/test.cjs && node party/test-web.cjs"
   },
   "dependencies": {
     "pngjs": "7.0.0"

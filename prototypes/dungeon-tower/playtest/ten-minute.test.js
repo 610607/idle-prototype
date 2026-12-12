@@ -166,6 +166,10 @@ test("降服：商道开放前只给赏金，开放后进牢房；收编成部�
   assert.ok(r.ok);
   const m = game.findMob(r.uid);
   assert.equal(m.id, e.kind);
+  assert.equal(e.visitorId, v1.id);
+  assert.equal(m.visitorId, v1.id);
+  const restored = createGame(content, game.exportSave());
+  assert.equal(restored.findMob(m.uid).visitorId, v1.id);
   assert.equal(game.MOBS[m.id].from, e.kind);
   assert.equal(st.jail.length, 0);
   // 商人不收编，只换赎金
@@ -205,6 +209,7 @@ test("勇者队长：开前哨后降服的队长收编成层主，已有同名�
   assert.equal(r.kind, "boss");
   const b = game.findBoss(r.uid);
   assert.equal(b.id, "hero_knight");
+  assert.equal(b.visitorId, 1, "旧牢房记录沿用牢房编号");
   assert.equal(b.lv, 6);
   const souls = st.souls || 0;
   assert.equal(game.recruit(2).kind, "soul");
