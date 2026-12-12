@@ -20,10 +20,6 @@ with open(os.path.join(ROOT, "web/engine.js"), encoding="utf-8") as f:
 with open(os.path.join(ROOT, "web/template.html"), encoding="utf-8") as f:
     tpl = f.read()
 
-with open(os.path.join(ROOT, "art-draft/court48/party/people.json"), encoding="utf-8") as f:
-    roster = json.load(f)
-with open(os.path.join(ROOT, "art-draft/court48/treasury/layout.json"), encoding="utf-8") as f:
-    component_layout = json.dumps(json.load(f))
 party_code = []
 company = "--company" in sys.argv
 court_dir = Path(ROOT) / "art-draft/court48"
@@ -33,20 +29,34 @@ output = court_dir / "out/company/battle"
 def read(file):
     return file.read_text(encoding="utf-8")
 
-# Normal builds use the published assets. Only the review build needs
-# a fresh local art export and a separate, accelerated starting save.
-assets = output.parent if company else Path(ROOT) / "web/company48"
+# Normal builds only read web/: art scripts publish the runtime files and assets
+# into web/company48 (art-draft/court48/aurora/battle/release.cjs, #642).
+# Only the review build (--company) reads the art sources, a fresh local art
+# export and a separate, accelerated starting save.
+published = Path(ROOT) / "web/company48"
+if company:
+    assets = output.parent
+    runtime = {name: court_dir / src for name, src in (
+        ("standard.js", "fitting/motion/standard.js"), ("skeleton.js", "fitting/motion/skeleton.js"),
+        ("rig.js", "fitting/motion/rig.js"), ("adapter.js", "aurora/battle/adapter.js"),
+        ("assemble.cjs", "aurora/studio/assemble.cjs"), ("dresser.js", "aurora/company/dresser.js"),
+        ("portraits.js", "aurora/battle/portraits.js"), ("link.js", "aurora/battle/link.js"),
+        ("stage.js", "aurora/battle/stage.js"), ("stage.css", "aurora/battle/stage.css"),
+        ("people.json", "party/people.json"), ("layout.json", "treasury/layout.json"))}
+else:
+    assets = published
+    runtime = {name: published / name for name in (
+        "standard.js", "skeleton.js", "rig.js", "adapter.js", "assemble.cjs", "dresser.js",
+        "portraits.js", "link.js", "stage.js", "stage.css", "people.json", "layout.json")}
+
+roster = json.loads(read(runtime["people.json"]))
+component_layout = json.dumps(json.loads(read(runtime["layout.json"])))
 library = (read(output / "library.json") if company else
            gzip.decompress((assets / "library.json.gz").read_bytes()).decode("utf-8"))
-loc["ui"].update(json.loads(read(battle / "zh.json")))
 party_code.append("const six48=(()=>{")
-for src in ("standard.js", "skeleton.js", "rig.js"):
-    party_code.append(read(court_dir / "fitting/motion" / src))
-party_code.append(read(battle / "adapter.js"))
-party_code.append(read(court_dir / "aurora/studio/assemble.cjs"))
-party_code.append(read(court_dir / "aurora/company/dresser.js"))
-party_code.append(read(battle / "portraits.js"))
-party_code.append(read(battle / "link.js")
+for src in ("standard.js", "skeleton.js", "rig.js", "adapter.js", "assemble.cjs", "dresser.js", "portraits.js"):
+    party_code.append(read(runtime[src]))
+party_code.append(read(runtime["link.js"])
     .replace("__SIX_CATALOG__", read(assets / "catalog.json"))
     .replace("__SIX_ART__", library)
     .replace("__SIX_PORTRAITS__", json.dumps(data_uri(assets / "bust-parts.png"))))
@@ -71,8 +81,8 @@ styles = bundle("shell pages dialogs inventory responsive skin court formation c
 scripts = bundle(
     "atlas wardrobe descriptions stage feedback hud talents cells court-panels formation workshop "
     "collection settings region navigation actions drag rewards reports", ".js")
-styles += "\n" + read(battle / "stage.css")
-scripts += "\n" + read(battle / "stage.js")
+styles += "\n" + read(runtime["stage.css"])
+scripts += "\n" + read(runtime["stage.js"])
 if company:
     scripts = read(battle / "start.js") + scripts
 height = max(y + h for group in libm.values() for x, y, w, h in group)

@@ -2,7 +2,16 @@
 
 当前游戏使用 G 版。头像、静态全身、纸娃娃动作帧和物件都在 48 × 48 像素画布上交付。原稿与实际生成请求一起保存。重发提示词会有随机差异，改色、调整采样和检查回归都从保存的原稿开始。
 
-> 母图不在仓库里（#635）：`court48/` 下的生成母图、原始出图和参考图（单张超过 100 KB 的 43 张，约 82 MB）放在项目文件夹 `incremental-lab/tower/court48-masters/`。游戏构建（`web/build.py`）不用它们；要跑这里的美术校验或重新出图，先把那里的 `masters.tar` 放到本目录 `tar xf masters.tar` 还原，`.gitignore` 会挡住它们不再提交。
+> 母图不在仓库里（#635）：`court48/` 下的生成母图、原始出图和参考图（单张超过 100 KB 的 43 张，约 82 MB）放在项目文件夹 `incremental-lab/tower/court48-masters/`，清单和校验值在 [masters.sha256](court48/masters.sha256)。游戏构建（`web/build.py`）不用它们。
+>
+> 美术脚本（`npm run` 的各项）先过 [masters.cjs](court48/masters.cjs)（#642）：母图齐了照常跑；缺了而环境变量 `COURT48_MASTERS` 指向 `masters.tar` 所在目录（或 `masters.tar` 本身），先解包、验哈希再跑；两样都没有就打印“跳过”、退出码 0。`.gitignore` 挡住母图，不会再提交。
+>
+> ```sh
+> export COURT48_MASTERS=/path/to/court48-masters   # Windows：set COURT48_MASTERS=D:\court48-masters
+> npm run masters                                   # 只还原、检查
+> ```
+>
+> 游戏只读 `web/`：运行要的脚本和数据（动作骨架、战斗适配、头像、舞台、名录、槽位表）由 `npm run release` 从这里拷进 `web/company48/`，同时重写发布清单 `web/company48/manifest.sha256`（发布件和运行脚本的 sha256）。改了这些源文件、或用 `--publish` 重发了 `web/` 下的图，跑一次 `npm run release` 一起提交；`npm run publish:battle` 最后会自动跑。自动检查用 `node aurora/battle/release.cjs` 核对清单，源改了没发布、图换了没记清单都会拦。战斗面板的文字在 `locales/zh.json` 的 `ui` 下（`crew_*`、`dress_*`、`hat_*`）。
 
 ## 从名录到画面
 
@@ -39,6 +48,7 @@ flowchart TD
 ```sh
 cd art-draft/court48
 npm ci --ignore-scripts
+export COURT48_MASTERS=/path/to/court48-masters
 npm run verify:game
 npm run test:gallery
 python3 ../../web/build.py

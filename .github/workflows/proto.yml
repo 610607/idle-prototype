@@ -1,12 +1,14 @@
 # 原型的最小检查（#620，第二期周报 Q2，设计者 2026-12-12）：dungeon 分支上的合并请求和推送，
-# 只在 prototypes/ 改了时跑。地城：cargo test；tower：打包（没有素材库时画色块）、JS 语法、十分钟回归测试、机器人跑 5 分钟不报错。
+# 只在 prototypes/ 改了时跑。地城：cargo test；tower：王庭发布清单（#642）、打包（没有素材库时画色块）、JS 语法、十分钟回归测试、机器人跑 5 分钟不报错。
+# dungeon 合回 main 以后（#637）进 main 的原型改动也跑。aurora/battle/test.cjs 要母图出的 out/，仓库里没有母图，
+# 只能在美术那边跑（npm run publish:battle 先跑它再发布）；这里核对发布清单，保证游戏读到的是发布过的那一版。
 name: proto
 on:
   pull_request:
-    branches: [dungeon]
+    branches: [dungeon, main]
     paths: ['prototypes/**', '.github/workflows/proto.yml']
   push:
-    branches: [dungeon]
+    branches: [dungeon, main]
     paths: ['prototypes/**', '.github/workflows/proto.yml']
 concurrency:
   group: proto-${{ github.ref }}
@@ -32,6 +34,8 @@ jobs:
         with:
           node-version: 22
       - run: pip install pillow
+      - run: node art-draft/court48/aurora/battle/release.cjs
+        working-directory: prototypes/dungeon-tower
       - run: node --check web/engine.js
         working-directory: prototypes/dungeon-tower
       - run: python3 web/build.py
