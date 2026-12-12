@@ -3,12 +3,12 @@ import json
 import os
 import libart
 
-with open(os.path.join(libart.HERE, '../art-draft/court48/treasury/layout.json')) as source:
+with open(os.path.join(libart.HERE, 'company48/layout.json')) as source:
     layout = json.load(source)
 ITEMS = layout["items"]
 MOBS = layout["mobs"]
 ICONS = "here team bag rune region gear sack gold dust lock up boss skill.blood_rain skill.nightmare skill.gold_rain skill.feast skill.echo bolt".split()
-with open(os.path.join(libart.HERE, '../art-draft/court48/treasury/talents.json')) as source:
+with open(os.path.join(libart.HERE, 'company48/talents.json')) as source:
     skills = {name: i for i, name in enumerate(json.load(source)["ids"], 128)}
 TALENTS = {
     "slot_cap": 62, "dig_b2": skills["pick"], "dig_b3": skills["stair"], "skill_slot": 55, "drop_rate": skills["search"], "pack_luck": skills["luck"],

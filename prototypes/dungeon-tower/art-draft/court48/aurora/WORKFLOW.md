@@ -67,4 +67,4 @@ node ../../playtest/wardrobe.js
 node aurora/battle/live.cjs
 ```
 
-发布会写入 [web/company48](../../../web/company48) 下的 catalog.json、bust-parts.png 和 library.json.gz。Python 构建时解压动作库，头像由浏览器按需组装。源文件和三个发布文件一起提交，out、dist、试玩截图与依赖目录留在本地。批次登记表记录当时的试作状态，当前接入范围以[发布登记](battle/registry.json)为准。
+发布会写入 [web/company48](../../../web/company48) 下的 catalog.json、bust-parts.png 和 library.json.gz，再由 `release.cjs` 把运行脚本拷过去、重写 `manifest.sha256`（#642）。Python 构建只读 web/，构建时解压动作库，头像由浏览器按需组装。源文件、发布文件和清单一起提交，out、dist、试玩截图与依赖目录留在本地。批次登记表记录当时的试作状态，当前接入范围以[发布登记](battle/registry.json)为准。
