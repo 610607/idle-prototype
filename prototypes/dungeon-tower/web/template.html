@@ -43,6 +43,7 @@ __STYLE__
 <canvas id="fxc" class="off"></canvas>
 <div id="sheet"></div>
 <div id="offer"></div>
+<dialog id="wardrobe" aria-labelledby="ward-title"></dialog>
 <div class="modal" id="modal"><div class="mbox" id="mbox"></div></div>
 
 <script>
@@ -52,7 +53,7 @@ __ENGINE__
 (() => {
   __PARTY_CODE__
   __COMPONENTS__
-  const dolls = partyLayer(__PARTY_DATA__, __PARTY_IMG__, __FACE_IMG__, () => { dirty = true; });
+  const dolls = partyLayer(__PARTY_DATA__, __PARTY_IMG__, __FACE_IMG__, __COURT_IMG__, () => { dirty = true; });
   const DATA = __DATA__, LOC = __LOCALE__, LIBA = __LIBA__, LIBM = __LIBM__;
   const SAVE_KEY = "dicheng-tower-idle-v5";
   const $ = id => document.getElementById(id);

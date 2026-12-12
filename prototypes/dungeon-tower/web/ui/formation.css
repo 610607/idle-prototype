@@ -107,3 +107,25 @@
 @media(max-width:365px) {
   .milestone { gap:2px 4px; padding-inline:4px; font-size:11px; }
 }
+
+/* Keep the miniature party below the lord's face, even in a four-slot hall. */
+.hall-stage { display:grid; position:relative; container-type:inline-size; }
+.hall-stage .lm { width:100%; }
+.flank {
+  position:absolute; bottom:43px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+  width:min(108px, 32%); justify-items:center; align-items:end; row-gap:2px;
+}
+.flank.mob { left:2%; }
+.flank.item { right:2%; direction:rtl; }
+.flank .stand {
+  display:grid; place-items:center; position:relative; width:100%; aspect-ratio:1;
+  background:none; border:0; padding:0; min-width:0; min-height:0; box-shadow:none;
+}
+.stand::before { content:""; position:absolute; bottom:0; width:82%; height:15%; border-radius:50%; background:#0a031dcc; }
+.stand .art-icon { position:absolute; transform:scale(var(--doll-scale,1)); pointer-events:none; }
+.stand.fallen .art-icon { filter:grayscale(1) brightness(.62); }
+.stand[aria-pressed=true]::before,.stand:focus-visible::before { box-shadow:0 0 0 2px var(--gold); background:#e6a03e99; }
+@media(hover:hover) { .stand:hover .art-icon { translate:0 -3px; } }
+@container (width < 306px) { .flank { --doll-scale:.8; } }
+@container (width < 230px) { .flank { --doll-scale:.65; } }
+.flank.mob .art-icon:not([style*="--party-"]) { scale:-1 1; }

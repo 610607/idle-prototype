@@ -67,7 +67,6 @@
 .drop-txt.no { color:#ff8a7a; }
 /* 开包结果格 */
 .offer-cells { display:grid; grid-template-columns:repeat(7, 68px); gap:6px; justify-content:center; width:100%; }
-.offer-cells .cell { animation:cardpop .2s ease-out both; }
 .offer-pick { width:100%; min-height:40px; font-size:13px; color:#e0d4c0; text-align:center; line-height:1.5; }
 .offer-pick .up { color:#7dff95; } .offer-pick .dn { color:#ff8a7a; }
 

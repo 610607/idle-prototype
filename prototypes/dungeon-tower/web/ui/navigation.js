@@ -1,5 +1,5 @@
   const pages = { here:hereHtml, team:pageTeam, bag:pageBag, rune:pageRune, region:pageRegion, set:pageSet };
-  let pageHtml = "", lastTab = null;
+  let pageHtml = "", lastTab = null, revealForm = false;
   function renderPage() {
     const rBuy = affordableRuneCount(), st = S();
     const nFresh = st.items.filter(o => o.isNew).length + st.mobs.filter(o => o.isNew).length + st.bosses.filter(o => o.isNew).length;
@@ -15,6 +15,7 @@
       b.classList.toggle("on", w === tab);
     }
     $("coach").hidden = tab !== "here";
+    if (tab === "team" && document.activeElement?.matches("select[data-wearer]")) return;
     if (tab === "region" && document.activeElement?.matches("select[data-hunt]")) return;
     if (tab === "set" && lastTab === "set") return;
     $("page-body").dataset.page = tab;
@@ -34,6 +35,10 @@
         }
       }
       body.innerHTML = html; body.scrollTop = top;
+      if (revealForm) {
+        body.querySelector(".team-pic .big")?.classList.add("evolving");
+        revealForm = false;
+      }
       for (const [selector, y] of offsets) {
         const panel = body.querySelector(selector);
         if (panel) panel.scrollTop = y;

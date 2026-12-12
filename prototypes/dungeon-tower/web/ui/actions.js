@@ -25,6 +25,7 @@
   function act(b) {
     const d = b.dataset;
     let r = { ok: true };
+    if (d.dress) { const [kind,uid] = d.dress.split(":"); openWardrobe(kind, +uid); return; }
     if (d.tnode) { runeSel = d.tnode; dirty = true; return; }
     if (d.btree) { openBossTree(+d.btree); return; }
     if (d.rune) {
@@ -54,7 +55,7 @@
     else if (d.awk) { const b0 = G.findBoss(+d.awk), a0 = b0 && artOf("boss", b0), s0 = b0 && bossText(b0).skill; r = G.awaken(+d.awk); if (r.ok) awakenPop(b0, a0, s0); }
     else if (d.gscrap) { r = G.scrapGlyph(+d.gscrap); if (r.ok) { toast(t("gl_scrapped", { n: r.dust })); sel = null; } }
     else if (d.ilvl) { r = G.raiseIlvl(+d.ilvl); if (r.ok) toast(t("ilvl_done", { n: G.ilvlTarget() })); }
-    else if (d.form != null) { const [u, id] = d.form.split(":"); r = G.setForm(isNaN(+u) ? u : +u, id || null); }
+    else if (d.form != null) { const [u, id] = d.form.split(":"); r = G.setForm(isNaN(+u) ? u : +u, id || null); revealForm = r.ok && !RM && tab === "team"; }
     else if (d.team) { const [k, id] = d.team.split(":"); teamSel = { kind: k, id }; dirty = true; return; }
     else if (d.reroll || d.reforge) {
       // 结果写回原行：原行闪金，升档再飘一个“T3 → T4”；按钮不挪
@@ -115,7 +116,7 @@
   function onPanelClick(e) {
     const ls = tab === "here" && e.target.closest("[data-lsock]");
     if (ls) { act(ls); return; }
-    const cell = tab === "here" && e.target.closest(".cell");
+    const cell = tab === "here" && formationCell(e.target);
     if (cell) {
       if (cell.dataset.slot) {
         const [k, fi, si] = cell.dataset.slot.split(":"), same = slotSel && slotSel.kind === k && slotSel.fi === +fi && slotSel.si === +si;
@@ -148,6 +149,13 @@
   }
   $("page-body").addEventListener("click", onPanelClick);
   $("page-body").addEventListener("change", e => {
+    const kind = e.target.dataset.wearer;
+    if (kind) {
+      e.target.blur();
+      const unit = findAny(kind, +e.target.value);
+      if (unit) { teamSel = {kind,id:unit.id,uid:unit.uid}; dirty = true; }
+      return;
+    }
     if (!e.target.matches("select[data-hunt]")) return;
     G.setHunt(e.target.dataset.hunt, e.target.value);
     e.target.blur(); save(); dirty = true;
@@ -162,6 +170,7 @@
     dirty = true; saveUi();
   });
   addEventListener("keydown", e => {
+    if (wardrobe.open) return;
     if (e.code === "Space" && !e.target.closest("button,select")) { e.preventDefault(); paused = !paused; renderHUD(); }
     if (e.key === "ArrowUp" && !e.target.closest("select")) setFloor(activeFi - 1);
     if (e.key === "ArrowDown" && !e.target.closest("select")) setFloor(activeFi + 1);

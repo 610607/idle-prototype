@@ -16,6 +16,14 @@ function drawCue(c, key, x, y, k, scale = 1, flip = false) {
     c.fillStyle=col;
     c.fillRect(Math.round(u),Math.round(v),w,h);
   };
+  if (k<.28 && ["impact","claw","blade","bite"].includes(kind)) {
+    const r = Math.ceil(8*(1-k/.28));
+    for(let i=-r;i<=r;i++) {
+      dot(i,-i,2,2,color);
+      dot(i*.5,i*.5,2,2,"#fff8cb");
+    }
+    dot(-1,-1,4,4,"#fff");
+  }
   if (kind === "claw" || kind === "blade" || kind === "bite") {
     const count = kind === "claw" ? 3 : 1;
     for(let i=0;i<count;i++) for(let j=0;j<13;j++){

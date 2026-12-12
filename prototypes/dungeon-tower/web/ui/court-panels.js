@@ -6,7 +6,28 @@
   function sprite(key, size) {
     return `<span class="art-icon" aria-hidden="true" style="${artStyle(key, size, 3)}"></span>`;
   }
+  // The miniature and its slot share click, drag and drop handling.
+  function formationCell(target) {
+    const stand = target.closest("[data-stand]");
+    return stand ? $("page-body").querySelector(`[data-slot="${stand.dataset.stand}"]`) : target.closest(".cell");
+  }
+  function entourage(kind, fi, slots) {
+    const actors = [];
+    slots.forEach((uid, si) => {
+      const unit = uid && findAny(kind, uid);
+      if (!unit) return;
+      const key = artOf(kind, unit, true);
+      const active = slotSel?.fi === fi && slotSel.kind === kind && slotSel.si === si;
+      actors.push(`<button class="stand${unit.revive > 0 ? " fallen" : ""}" data-stand="${kind}:${fi}:${si}"
+        aria-label="${nameOf(kind,unit)}" aria-pressed="${active}">${sprite(key,48)}</button>`);
+    });
+    return actors.length ? `<div class="flank ${kind}">${actors.join("")}</div>` : "";
+  }
   function throne(fi, b, selected) {
+    const fl = S().floors[fi];
+    return `<div class="hall-stage">${royalSeat(fi,b,selected)}${entourage("mob",fi,fl.mobs)}${entourage("item",fi,fl.items)}</div>`;
+  }
+  function royalSeat(fi, b, selected) {
     const attrs = `data-slot="boss:${fi}:0" aria-pressed="${selected}"`;
     const cls = "cell lm" + (selected ? " sel" : "");
     if (!b) {

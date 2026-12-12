@@ -45,9 +45,9 @@ button:disabled { opacity:.55; }
 .intro-art { height:clamp(100px,16vh,170px); margin:-8px -8px 14px; background:var(--hall) center / cover; image-rendering:pixelated; border-bottom:2px solid #91613d; }
 .mbox:has(.intro-art) { max-width:510px; }
 .intro-art ~ button { width:100%; min-height:42px; }
-.offer-panel,.modal.on .mbox { animation:arrive .18s steps(5); }
-.offer-cells .cell { animation:unseal .3s steps(6) both; }
-.offer-cells .cell.r3::after { content:""; position:absolute; width:12px; height:120%; top:-10%; left:-30px; background:#fff8cd77; transform:skew(-20deg); animation:glint .65s ease-out .3s; pointer-events:none; }
+.offer-panel.debut,.modal.on .mbox { animation:arrive .18s steps(5); }
+.debut .offer-cells .cell { animation:unseal .3s steps(6) both; }
+.debut .offer-cells .cell.r3::after { content:""; position:absolute; width:12px; height:120%; top:-10%; left:-30px; background:#fff8cd77; transform:skew(-20deg); animation:glint .65s ease-out .3s; pointer-events:none; }
 @keyframes unseal { from { opacity:0;transform:translateY(9px) scaleX(.45) } 70% { transform:translateY(-3px) scaleX(1.03) } }
 @keyframes glint { to { left:150%; } }
 @keyframes arrive { from { opacity:.55; transform:translateY(5px) } }

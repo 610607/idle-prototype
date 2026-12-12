@@ -1,5 +1,5 @@
 // Shared, deterministic cosmetic layer. Does not read the game RNG or mutate a character.
-function createParty48(roster, rgba, portraits) {
+function createParty48(roster, rgba, portraits, court) {
   const kinds = roster.map(row => row[0]);
   const tracks = roster.map(row => row[3]);
   const index = kind => kinds.indexOf(kind);
@@ -29,6 +29,7 @@ function createParty48(roster, rgba, portraits) {
       : role === 'visitor' && (look.elite || look.captain) ? 'sun' : 'none' };
   }
   function face(look) {
+    if (Number.isInteger(look.court) && courtParts[look.court]) return 27 + look.court;
     const c = index(look.kind);
     if (look.version !== 1 || c < 0 || !Number.isInteger(look.variant) || !roster[c][4][look.variant])
       throw Error('Invalid appearance');
@@ -124,6 +125,69 @@ function createParty48(roster, rgba, portraits) {
     return data;
   }
   const slices=Array.from({length:108},(_,i)=>split(i));
+  // Court heads keep their original crowns and distinctive silhouettes.
+  const native = court && new Uint32Array(court.buffer,court.byteOffset,court.byteLength/4);
+  const royalPixel = (n,x,y) => native[(Math.floor(n/9)*48+y)*432+n%9*48+x];
+  const courtParts = [];
+  if (native) {
+    if (native.length !== 432*288) throw Error("Invalid court atlas");
+    for (let n=0;n<18;n++) {
+      const part={head:[],back:[],body:[],far:[],near:[],hand:[],gear:[],right:0,bottom:0};
+      for (let y=0;y<48;y++) for (let x=0;x<48;x++) {
+        const c=royalPixel(n,x,y), held=royalPixel(n+36,x,y);
+        if (held) {
+          part.gear.push([x-32,y-34,held]);
+          part.right=Math.max(part.right,x-32);
+          part.bottom=Math.max(part.bottom,y-34);
+        }
+        if (!c) continue;
+        // Wings and tails move with the head rather than with borrowed clothing.
+        const rear = (n===9 || n===10) && x<14 && y>=27;
+        const zone = rear?'back':y<27?'head':y>=39?(x<22?'far':'near'):
+          x>=29 && y>=30?'hand':'body';
+        part[zone].push([x,y,c]);
+      }
+      courtParts.push(part);
+    }
+  }
+  // Neck x, last jaw row, rear lock right/bottom edges, optional front lock.
+  // A single registration per identity, shared by every outfit and motion.
+  const neckline = [
+    [21,25], [23,26,15,35,33], [22,26], [21,25], [22,26], [22,25], [22,26,10,27], [22,26], [23,25,14,36],
+    [23,26,15,36,32], [22,26,13,35,31], [22,26,14,31], [23,26,14,36,33], [23,26,14,35,33],
+    [23,26,15,36,33], [24,26,15,35,33], [22,26,14,36,32], [22,26,13,34],
+    [21,25], [23,27,15,31,33], [22,26], [22,27], [22,26], [24,26,13,31], [22,25],
+    null,null,
+    [23,26], [22,26,10,28], [22,25], [23,26,14,29], [21,25], [23,27,16,35,32],
+    [23,26,14,33,33], [22,26], [23,26,14,36,33], [25,26,14,38,35], [23,26,15,38,33],
+    [22,26,14,29], [22,27,13,34], [23,26,14,35,33], [22,26,14,32], [22,26,14,35,33],
+    [21,26], [23,26,15,37,33]
+  ];
+  function fitHead(part,n){
+    if(!neckline[n])return;
+    const [cx,jaw,left=0,bottom=0,right=48]=neckline[n];
+    const front=[],back=[];
+    for(const pixel of [...part.head,...(part.back||[]),...part.body,...part.hand,...part.near,...part.far]){
+      const [u,v]=pixel;
+      if(v<25 || v<=jaw && u>=14 && u<right) front.push(pixel);
+      else if((v<=bottom && u<left) || (u>=right && v<=29) || (v<=jaw && u<14)) back.push(pixel);
+    }
+    // Only retain strands that join the head. Isolated ends of sleeves stay behind.
+    const connected=new Set(front.map(([u,v])=>u+v*48));
+    for(let i=0;i<back.length;i++){
+      const [u,v]=back[i], k=u+48*v;
+      if(connected.has(k-49)||connected.has(k-48)||connected.has(k-47)||connected.has(k-1))connected.add(k);
+    }
+    const hair=back.filter(([u,v])=>connected.has(u+v*48));
+    // Prepare the garment only once. Exclude its original wearer's hair and chin.
+    part.garment=part.body.filter(([u,v])=>!((u<left && v<=bottom) ||
+      (u>=right && v<=29) || (v<=jaw && u>=18)));
+    // Keep a constant head offset throughout the full -1..+4 motion envelope.
+    const all=front.concat(hair);
+    part.fit={cx,jaw,front,back:hair,min:(n<27?1:0)-Math.min(...all.map(p=>p[0])),max:43-Math.max(...all.map(p=>p[0]))};
+  }
+  slices.slice(0,27).forEach(fitHead);
+  courtParts.forEach((part,i)=>fitHead(part,i+27));
   const colors={
     court:[0xff641650,0xffb53f82,0xffe191e0],
     moon:[0xff642931,0xffb84c59,0xfff4a683],
@@ -132,12 +196,14 @@ function createParty48(roster, rgba, portraits) {
     pine:[0xff3e2a10,0xff7a6313,0xffc7cb45]
   };
   function render(look,clip,i,fx=true){
-    const who=face(look), person=slices[who], captive=look.role==='captive';
+    const who=face(look), royal=courtParts[who-27], person=royal||slices[who], captive=look.role==='captive';
     const kit=captive||look.gear==='none'?-1:index(look.gear);
-    const track=tracks[kit]||'unarmed';
+    const original=royal&&look.gear==='own';
+    const track=original&&royal.gear.length?'slash':tracks[kit]||'unarmed';
     const coat=look.outfit==='own'?person:slices[index(look.outfit)];
     if(!coat||!clips[clip]?.[i])throw Error('Invalid outfit or pose');
-    const p=pose(clip,i,track),{x,y,wind}=p;
+    const p=pose(clip,i,track),{y,wind}=p;
+    const x=royal?Math.max(0,p.x):p.x;
     const layer=new Uint32Array(2304);
     let overflow=0;
     const dot=(u,v,c)=>{
@@ -156,6 +222,12 @@ function createParty48(roster, rgba, portraits) {
     const cape=colors[look.cape];
     const active=clip==='attack'&&i>=1&&i<=6;
     const reaches=active&&['draw','shoot','cast','bless'].includes(track);
+    const changed=coat!==person, fit=person.fit;
+    const hx=changed ? x+Math.min(fit.max,Math.max(fit.min,coat.fit.cx-fit.cx)) : x;
+    const hy=changed ? y+26-fit.jaw : y;
+    if(changed){
+      stamp(fit.back,hx,hy);
+    }else if(royal) stamp(royal.back,x,Math.min(y,4));
     if(cape&&!captive){
       for(let j=0;j<16;j++){
         const u=18+x-j, v=26+y+Math.round(j*.36)-Math.round(wind*j/10);
@@ -165,7 +237,7 @@ function createParty48(roster, rgba, portraits) {
     }
     // Opposing steps, with the planted foot anchored to the floor.
     const gap=clip==='attack'&&p.pull>=3&&p.pull<=5?2:0;
-    const rear=p.stride-gap,lead=-p.stride+gap;
+    const rear=coat===royal?Math.max(0,p.stride-gap):p.stride-gap,lead=-p.stride+gap;
     // Bridge the hips and the legs through the passing pose, keeping both soles intact.
     for (const [dx,lift,u] of [[rear,Math.max(0,p.lift),16],[lead,Math.max(0,-p.lift),26]]) {
       const bend=Math.round((x+dx)*.5);
@@ -175,7 +247,7 @@ function createParty48(roster, rgba, portraits) {
     }
     stamp(coat.far,rear,-Math.max(0,p.lift));
     stamp(coat.near,lead,-Math.max(0,-p.lift));
-    const gear=kit<0?null:slices[(3+p.angle)*9+kit];
+    const gear=original?royal:kit<0?null:slices[(3+p.angle)*9+kit];
     const gx=Math.min(p.gx,47-(gear?.right||0)),gy=Math.min(p.gy,45-(gear?.bottom||0));
     const band=cape?.[1]||0xff714337;
     const arm=(a,b,u,v)=>{
@@ -183,7 +255,11 @@ function createParty48(roster, rgba, portraits) {
     };
     arm(25+x,31+y,gx,gy);
     // A kneeling pose tucks the lower hem behind the boots.
-    for(const [u,v,c] of coat.body){
+    if(changed){
+      // A dark inset behind the jaw covers the V in an open collar.
+      for(let j=0;j<4;j++) line(x+17+j,y+25+j,x+28-j,y+25+j,ink);
+    }
+    for(const [u,v,c] of changed ? coat.garment : coat.body){
       if(v+y>44)continue;
       const oldFist=reaches&&u>=10&&u<=18&&v>=32;
       dot(u+x,v+y,oldFist?0xff472c44:c);
@@ -214,7 +290,8 @@ function createParty48(roster, rgba, portraits) {
         dot(u+k,v+j,z===2?ink:j===1?band:skin);
       }
     };
-    if(gear)for(const [u,v,c] of gear.gear)dot(gx+u,gy+v,inlay(c,look.variant));
+    const resting=original && coat===royal && clip==='idle';
+    if(gear&&!resting)for(const [u,v,c] of gear.gear)dot(gx+u,gy+v,inlay(c,look.variant));
     if(!['bash','cast'].includes(track))grip(gx,gy);
     if(active&&track==='draw'){
       const ox=[0,27,22,16,13,14,16,0][i];
@@ -227,17 +304,22 @@ function createParty48(roster, rgba, portraits) {
       const u=x+[0,18,21,23,25,22,18,0][i],v=y+(track==='shoot'?33:30);
       arm(14+x,32+y,u,v);grip(u,v);
     }
-    stamp(person.head,x,y);
-    if(look.role==='lord'||look.captain&&look.role==='visitor'){
+    if(resting){
+      stamp(person.hand,x,y);
+      stamp(royal.gear,32+x,34+y);
+    }
+    if(changed) stamp(fit.front,hx,hy);
+    else stamp(person.head,x,y);
+    if((look.role==='lord' && look.court==null) || (look.captain && look.role==='visitor')){
       // Crown fixed to the rear hairline, clear of the eye line.
       for(let j=0;j<12;j++){
-        const u=x+6+j,v=y+12-Math.floor(j/3);
+        const u=hx+6+j,v=Math.max(-1,hy)+12-Math.floor(j/3);
         const h=1+[5,3,1,2,4,6,4,2,1,3,5,7][j];
         line(u,v-h,u,v,ink);line(u,v-h+1,u,v-1,gold);
         if(j>1&&j<10)dot(u,v-2,cape?.[1]||0xffb64d90);
       }
-      star(x+12,y+6,white);
-    }else if(look.elite)star(x+10,y+12,gold);
+      star(hx+12,hy+6,white);
+    }else if(look.elite)star(hx+10,hy+12,gold);
     if(captive){
       line(x+16,35+y,x+28,34+y,ink,1);
       for(let j=0;j<13;j++)dot(x+16+j,35+y-Math.round(j/12),j%2?0xff877080:0xffe7c9c7);
@@ -291,7 +373,7 @@ function createParty48(roster, rgba, portraits) {
   function portrait(look,showItem=true){
     const n=face(look), layer=new Uint32Array(2304);
     const put=(x,y,c)=>{layer[x+y*48]=c};
-    for(let y=0;y<48;y++)for(let x=0;x<48;x++)put(x,y,at(n,x,y));
+    for(let y=0;y<48;y++)for(let x=0;x<48;x++)put(x,y,n>=27?royalPixel(n-27+18,x,y):at(n,x,y));
     const captive=look.role==='captive',cape=!captive&&colors[look.cape];
     if(look.outfit!=='own'){
       const uniform=index(look.outfit);
@@ -317,7 +399,7 @@ function createParty48(roster, rgba, portraits) {
       }
       if(captive)for(let x=0;x<27;x++)put(x,40+Math.floor(Math.abs(13-x)*.32),x%2?ink:0xffd6ccc6);
     }
-    if(look.role==='lord'||look.captain&&look.role==='visitor'){
+    if((look.role==='lord' && look.court==null) || (look.captain && look.role==='visitor')){
       for(let x=0;x<15;x++){
         const y=13-Math.floor(x/3),h=[7,5,3,2,3,5,7,9,7,5,3,2,3,5,7][x];
         for(let j=0;j<=h;j++)put(5+x,y-j,!j||j===h?ink:j===1?0xff3284bf:gold);
@@ -337,6 +419,6 @@ function createParty48(roster, rgba, portraits) {
     }
     return new Uint8ClampedArray(layer.buffer);
   }
-  return {identity,uniform,face,render,frameAt,clips,portrait};
+  return {identity,uniform,face,render,frameAt,clips,portrait, hasGear: i => !!courtParts[i]?.gear.length};
 }
 if(typeof module==='object'&&module.exports)module.exports=createParty48;

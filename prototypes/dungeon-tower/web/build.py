@@ -21,6 +21,8 @@ with open(os.path.join(ROOT, "web/template.html"), encoding="utf-8") as f:
 
 with open(os.path.join(ROOT, "art-draft/court48/party/people.json"), encoding="utf-8") as f:
     roster = json.load(f)
+with open(os.path.join(ROOT, "art-draft/court48/treasury/layout.json"), encoding="utf-8") as f:
+    component_layout = json.dumps(json.load(f))
 party_code = []
 for filename in ("party48.js", "party-layer.js"):
     with open(os.path.join(ROOT, "web", filename), encoding="utf-8") as f:
@@ -34,9 +36,9 @@ def bundle(names, ext):
     return "\n".join(component(name + ext) for name in names.split())
 
 # Plain script fragments share the closure in template.html. Keep relative script order explicit.
-styles = bundle("shell pages dialogs inventory responsive skin court formation collection", ".css")
+styles = bundle("shell pages dialogs inventory responsive skin court formation collection wardrobe", ".css")
 scripts = bundle(
-    "atlas descriptions stage feedback hud talents cells court-panels formation workshop "
+    "atlas wardrobe descriptions stage feedback hud talents cells court-panels formation workshop "
     "collection settings region navigation actions drag rewards reports", ".js")
 height = max(y + h for group in libm.values() for x, y, w, h in group)
 
@@ -50,6 +52,8 @@ out = (
        .replace("__PARTY_CODE__", "\n".join(party_code))
        .replace("__PARTY_DATA__", json.dumps(roster, ensure_ascii=False))
        .replace("__PARTY_IMG__", json.dumps(data_uri(os.path.join(ROOT, "web", "party48.png"))))
+       .replace("__COURT_IMG__", json.dumps(data_uri(os.path.join(ROOT, "web", "wardrobe48.png"))))
+       .replace("__LAYOUT__", component_layout)
        .replace("__FACE_IMG__", json.dumps(data_uri(os.path.join(ROOT, "web", "faces48.png"))))
        .replace("__DATA__", json.dumps(data, ensure_ascii=False))
        .replace("__LOCALE__", json.dumps(loc, ensure_ascii=False))

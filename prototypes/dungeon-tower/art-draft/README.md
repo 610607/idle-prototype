@@ -27,7 +27,7 @@ flowchart TD
 | 分离 | [sample.cjs](court48/sample.cjs) 在预期行列附近找空隙，去掉绿底，按有效轮廓等比采样。头像长边 47 格，全身长边 43 格，脚底锚点 y=46。透明底物件按 alpha 裁边，长边 46 格。禁止从截图二次缩图。 |
 | 压色与脸部 | [palette.cjs](court48/palette.cjs) 让头像与身体共用 62 色预算，手持与图标共用 40 色预算。[G 版规则](court48/faces/README.md) 保留眼睛与刘海，按角色从高清稿局部取回嘴线或齿缝。短线可只占一个像素，胡须和面甲保留。新面孔仍需校准取样框。 |
 | 组装 | 先画空手身体，再叠手持和前景遮挡。第一卷 48 人在 out/g，冒险者另有 16 名差分。25 个身份共用一副骨架，按来袭、降服、收编、层主输出 83 套。头像沿用常态脸。装备和姿势见 [纸娃娃说明](court48/party/README.md)。 |
-| 游戏分发 | [treasury](court48/treasury/README.md) 用第一卷持装图和四组新进阶形态拼守方，战斗图向左，头像保留原方向。基础兽形保留剪影。新进阶形态直接持装，不计入可换装身份。 |
+| 游戏分发 | [treasury](court48/treasury/README.md) 用第一卷持装图和四组新进阶形态拼守方，战斗图向左，头像保留原方向。基础兽形保留剪影。[王庭分层](court48/party/court.cjs) 从同一批源图分出骷髅兵、十种进阶人形和七位层主供换装。 |
 | 页面 | web/court.py 将命名图块打包并复用相同像素，web/build.py 内嵌游戏图集、纸娃娃和背景。编队用全身，图鉴列表与成长卡用头像，详情用全身。界面从引擎读取进度，渲染不消耗战斗随机数。 |
 
 ## 重建与检查
@@ -44,9 +44,10 @@ npm run test:party
 cd ../..
 node --test playtest/ten-minute.test.js
 node playtest/court.js /tmp/court-review
+node playtest/wardrobe.js /tmp/court-wardrobe
 ```
 
 - verify:game 校对第一卷提示词、原图、图层合成、两卷面部、纸娃娃图集、三名定稿和静态游戏图集。校验模式不覆盖 web 下的素材。
-- 检查 out/g/review.html 的头像与全身、out/g/evolution.png 的四组进阶、party/out/index.html 的换装与动作。重点看原尺寸的眼口、轮廓漏绿、持物遮脸和脚底漂移。
+- 检查 out/g/review.html 的头像与全身、out/g/evolution.png 的四组进阶、party/out/index.html 的换装与动作。party/out/fit.png 每行一个角色，左起为原装和九套职业装。重点看原尺寸的眼口、衣领衔接、轮廓漏绿、持物遮脸和脚底漂移。
 - 试玩检查仓库与追踪是否独立、选择状态是否清除、图鉴头像是否对应全身、首次开箱与跨层上阵是否可用。进阶全览使用测试进度，游戏开局没有提前解锁。
-- 确认变更后，按影响范围运行 node party/bake.cjs --publish 或 node treasury/bake.cjs --publish，重新构建和校验。历史请求引用的母图应按批次存档。淘汰试稿可从 Git 历史查找，不再进入构建或分发。
+- 确认变更后，按影响范围运行 node party/bake.cjs --publish、node party/court.cjs --publish 或 node treasury/bake.cjs --publish，重新构建和校验。历史请求引用的母图应按批次存档。淘汰试稿可从 Git 历史查找，不再进入构建或分发。

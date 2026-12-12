@@ -46,6 +46,16 @@
     ctx.fillStyle = col; ctx.fillRect(x, y, Math.max(0, Math.min(1, ratio)) * w, h);
   }
   const hurtK = (key, now) => { const t0 = hurts[key]; return t0 ? Math.max(0, 1 - (now - t0) / 180) : 0; };
+  // Static sprites lean back during the last tick and hold the impact briefly.
+  // Only the drawing moves. Hitboxes, formation and engine ticks stay fixed.
+  function stance(unit,engaged,attack,hurt,reach) {
+    if (RM || speed >= 10) return 0;
+    if (speed >= 3) return -Math.round(attack*reach*.5);
+    if (attack > 0) return -Math.round(reach * Math.min(1,attack*1.32)**2);
+    if (hurt > 0) return Math.round(5*hurt*hurt);
+    const until=(Math.ceil(unit.atkT*10)/10-acc)/TS;
+    return engaged && until>0 && until<.2 ? Math.round(4*(1-until/.2)) : 0;
+  }
   function withFlash(k, fn) {
     if (k > 0.45 && !RM) { ctx.save(); ctx.filter = "brightness(2.6)"; fn(); ctx.restore(); } else fn();
   }
@@ -89,6 +99,8 @@
   function drawFloor(fi, W, now) {
     const st = S(), fl = st.floors[fi];
     if (!fl) return;
+    const vsHere = st.visitors.filter(v => !v.done && v.fi === fi && v.progress >= 0);
+    const engaged = vsHere.some(v => v.state === "fight");
     const y0 = fi * FH, EDGE = 4;
     const last = fi === st.floors.length - 1, clear = G.floorClear(fl);
     const want = drag && drag.on ? drag.kind : null;
@@ -162,10 +174,10 @@
       mpos[uid] = [sx, sy - h / 2];
       const fr = dead || RM ? 0 : Math.floor(now / (lk > 0 ? 90 : 210) + si * 1.3);
       if (!dead) { ctx.strokeStyle = "#6aa8ffb0"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(sx, sy - 1, 15, 5, 0, 0, Math.PI * 2); ctx.stroke(); }
-      if (dead) { if (!drawAlly(look, m, now, sx, sy, 0, 0, fi)) drawSil(key, 0, sx, sy, scale); reviveRing(uid, sx, sy, m.revive); return; }
+      if (dead) { if (!drawAlly(look, m, now, sx, sy, 0, 0, engaged)) drawSil(key, 0, sx, sy, scale); reviveRing(uid, sx, sy, m.revive); return; }
       delete reviveMax[uid];
       shadow(sx, sy, 14);
-      if (!drawAlly(look, m, now, sx, sy, lk, hk, fi)) withFlash(hk, () => drawLib(ctx, key, fr, sx - Math.round(lk * 10) + Math.round(hk * 3), sy + Math.round(rk * 8) - idleLift(m, now), scale, false, 1 - rk * 0.7));
+      if (!drawAlly(look, m, now, sx, sy, lk, hk, engaged)) withFlash(hk, () => drawLib(ctx, key, fr, sx + stance(m,engaged,lk,hk,10), sy + Math.round(rk * 8) - idleLift(m, now), scale, false, 1 - rk * 0.7));
       if (m.hp < mx.hp) drawBar(sx - 11, Math.max(y0 + 2, sy - h - 4), 22, 3, m.hp / mx.hp, "#62c97a");
     });
 
@@ -191,11 +203,11 @@
         mpos[b.uid] = [sx, sy - h / 2];
         if (b.exposed && !dead) { ctx.fillStyle = "#d9554833"; ctx.fillRect(sx - 26, sy - h - 4, 52, h + 6); }
         const fr = dead || RM ? 0 : Math.floor(now / (lk > 0 ? 90 : 240));
-        if (dead) { if (!drawAlly(look, b, now, sx, sy, 0, 0, fi)) drawSil(key, 0, sx, sy, bsc); reviveRing(b.uid, sx, sy, b.revive); }
+        if (dead) { if (!drawAlly(look, b, now, sx, sy, 0, 0, b.exposed)) drawSil(key, 0, sx, sy, bsc); reviveRing(b.uid, sx, sy, b.revive); }
         else {
           delete reviveMax[b.uid];
           shadow(sx, sy, 18);
-          if (!drawAlly(look, b, now, sx, sy, lk, hk, fi)) withFlash(hk, () => drawLib(ctx, key, fr, sx - Math.round(lk * 12) + Math.round(hk * 3), sy + Math.round(rk * 10) - idleLift(b, now), bsc, false, 1 - rk * 0.7));
+          if (!drawAlly(look, b, now, sx, sy, lk, hk, b.exposed)) withFlash(hk, () => drawLib(ctx, key, fr, sx + stance(b,b.exposed,lk,hk,12), sy + Math.round(rk * 10) - idleLift(b, now), bsc, false, 1 - rk * 0.7));
           const bm = G.bossMax(b), by = Math.max(y0 + 3, Math.min(sy - h - 8, y0 + FH - 30));
           drawBar(sx - 16, by, 32, 3, b.hp / bm.hp, "#e86352");
           drawBar(sx - 16, by + 5, 32, 2, 1 - Math.max(0, Math.min(1, b.cd / bm.cd)), "#a382f0");
@@ -204,7 +216,6 @@
     }
 
     // 前排：冒险者排成单列，走到小怪前停下；最多画 5 个（侧视战斗帧，翻成朝右）
-    const vsHere = st.visitors.filter(v => !v.done && v.fi === fi && v.progress >= 0);
     const fighting = vsHere.filter(v => v.state !== "walk"), walking = vsHere.filter(v => v.state === "walk").sort((a, b) => b.progress - a.progress);
     // 手机条窄，2 倍图只放得下 3 个冒险者，其余记在左边 +N
     const mv = W < 420 ? 3 : MAX_VIS, FX = W < 420 ? [0.47, 0.35, 0.23] : FIGHT_X;
@@ -266,7 +277,8 @@
       const g = ghosts[i], k = (now - g.t) / g.dur;
       if (k >= 1) { ghosts.splice(i, 1); continue; }
       if (g.mode === "fall") {
-        if (!dolls.depart(ctx, g, k, g.x, now)) drawLib(ctx, guyKey(g.kind), 0, g.x, g.y, 1, false, 1 - k * k);
+        const x = g.x - Math.round(9*(1-(1-Math.min(k*3,1))**3));
+        if (!dolls.depart(ctx, g, k, x, now)) drawLib(ctx, guyKey(g.kind), 0, x, g.y, 1, false, 1 - k * k);
       } else {
         const x = g.x - k * W * 0.25;
         if (!dolls.depart(ctx, g, k, x, now)) drawLib(ctx, guyKey(g.kind), 0, x, g.y, 1, true, 1 - k * k);

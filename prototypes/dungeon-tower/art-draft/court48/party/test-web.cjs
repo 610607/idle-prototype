@@ -109,6 +109,12 @@ async function exercise(browser,width){
   const face=captive.match(/--party-(\d+)-captive/)[1]
   await click('[data-recruit="'+first[2]+'"]')
   assert((await style('.team-pic .art-icon')).includes('--party-'+face+'-guard'))
+  await click('.team-pic [data-dress]')
+  await click('[data-choice=noble]')
+  await click('[data-cat=gear]')
+  await click('[data-choice=mage]')
+  await click('[data-wear]')
+  await style('.team-pic .art-icon[style*="-guard-court-noble-mage"]')
   const mob=await p.evaluate(id=>{
     const g=__T,s=g.state
     const m=s.mobs.find(o=>o.visitorId===id)
@@ -134,7 +140,7 @@ async function exercise(browser,width){
   await click('[data-w=here]')
   await p.waitForTimeout(350)
   assert((await style('.lm-pic .art-icon')).includes(lord.match(/--party-\d+-lord/)[0]))
-  assert(await p.locator('[data-slot^="mob:"] .art-icon[style*="--party-'+face+'-guard"]').count())
+  assert(await p.locator('[data-slot^="mob:"] .art-icon[style*="--party-'+face+'-guard-court-noble-mage"]').count())
   await p.screenshot({path:'party/out/formation-'+width+'.png'})
   await click('[data-w=team]')
   await p.screenshot({path:'party/out/team-'+width+'.png'})

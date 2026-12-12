@@ -1,5 +1,5 @@
 // Cache only the poses actually visible. The static atlas covers startup and unknown kinds.
-function partyLayer(roster, url, faceUrl, ready) {
+function partyLayer(roster, url, faceUrl, courtUrl, ready) {
   const cache = new Map(), appearances = new WeakMap();
   let rig;
   async function pixels(src) {
@@ -12,8 +12,8 @@ function partyLayer(roster, url, faceUrl, ready) {
     context.drawImage(image, 0, 0);
     return context.getImageData(0, 0, sheet.width, sheet.height).data;
   }
-  Promise.all([pixels(url),pixels(faceUrl)]).then(([body,faces]) => {
-    rig = createParty48(roster, body, faces);
+  Promise.all([pixels(url),pixels(faceUrl),pixels(courtUrl)]).then(([body,faces,court]) => {
+    rig = createParty48(roster, body, faces, court);
     ready();
   }).catch(error => console.warn("Party atlas unavailable",error));
   // Combat and card views share an appearance. Extra troop members use their owner's id.
@@ -101,12 +101,12 @@ function partyLayer(roster, url, faceUrl, ready) {
     const direction = ally ? -1 : 1;
     if (!reduced && rate < 3 && lunge > 0) {
       const track = roster.find(entry => entry[0] === look.gear)?.[3];
-      const melee = ["slash","bash","sweep","fan"].includes(track);
+      const melee = !track || ["slash","bash","sweep","fan"].includes(track);
       // Inertia for melee, recoil for ranged. Preserve the original foot anchor at rest.
-      const kick = Math.round(lunge*lunge*(melee ? 5 : -3));
+      const kick = Math.round(Math.min(1,lunge*1.32)**2*(melee ? 6 : -3));
       if (melee && lunge > .5 && rate < 1) draw(ctx,look,clip,3,x-direction*3,y,ally,.22,false);
       x += direction*kick;
-    }
+    } else if (!reduced && rate < 1 && hurt > 0) x -= direction*Math.round(5*hurt*hurt);
     return draw(ctx, look, clip, frame, x, y, ally, 1, !reduced && rate < 3);
   }
 
@@ -122,5 +122,20 @@ function partyLayer(roster, url, faceUrl, ready) {
     if (!appearances.has(v)) appearances.set(v, rig.identity(v, seed));
     return appearances.get(v);
   }
-  return { appearance, member, badge, style, actor, depart };
+  // Previews use a local canvas. Only committed looks enter the shared caches.
+  const previewTile = document.createElement("canvas");
+  previewTile.width = previewTile.height = 48;
+  function preview(canvas, look, clip, time, face = false) {
+    if (!rig) return;
+    const pixels = face ? rig.portrait(look) : rig.render(look, clip, rig.frameAt(clip, time, false)).pixels;
+    const tile = canvas.width === 48 ? canvas : previewTile;
+    tile.getContext("2d").putImageData(new ImageData(pixels,48,48),0,0);
+    if (tile !== canvas) {
+      const ctx = canvas.getContext("2d");
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(tile,0,0,canvas.width,canvas.height);
+    }
+  }
+  return { appearance, member, badge, style, actor, depart, preview, roster, hasGear: i => rig.hasGear(i), ready: () => !!rig };
 }

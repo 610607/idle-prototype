@@ -79,8 +79,11 @@
     const lm = throne(fi, lb, !!isSel("boss", 0));
     const idle = !pick && !slotSel;
     const ready = pick && !slotSel ? pick.kind : "";
+    const subject = pick ? findAny(pick.kind,pick.uid) : slotSel ? curOf() : lb;
+    const subjectKind = pick?.kind || slotSel?.kind || "boss";
+    const closet = subjectKind==="item" ? "" : dressButton(subjectKind,subjectKind==="mob" ? G.ownMob(subject) : subject);
     return `<div class="dk${idle ? " idle" : ""}" data-ready="${ready}" data-floor="${fi}">
-      <div class="dk-title"><b>${title}</b><span class="${cls}">${why}</span><span class="power">${sprite("icon.attack", 18)}${nf(flPow)}</span>${vs ? `<span class="dim">${t("fl_vis", { n: vs })}</span>` : ""}<button class="sm fillk" data-td="deploy" ${deployN ? "" : "disabled"}>${deployN ? t("dk_fill", { n: deployN }) : t("dk_fill1")}</button></div>
+      <div class="dk-title"><b>${title}</b><span class="${cls}">${why}</span><span class="power">${sprite("icon.attack", 18)}${nf(flPow)}</span>${closet}${vs ? `<span class="dim">${t("fl_vis", { n: vs })}</span>` : ""}<button class="sm fillk" data-td="deploy" ${deployN ? "" : "disabled"}>${deployN ? t("dk_fill", { n: deployN }) : t("dk_fill1")}</button></div>
       <div class="dk-slots lmv"><div class="dk-col"><b class="dk-ch">${t("lm_row_mob")}</b>${row("mob", fl.mobs)}</div>${lm}<div class="dk-col"><b class="dk-ch">${t("lm_row_item")}</b>${row("item", fl.items)}</div></div>
       <div class="dk-filter">${filt}</div>
       <div class="dk-grid${showTargets ? " shelf" : ""}" id="${showTargets ? "hunt-grid" : "dk-grid"}" data-list="${k}">${grid}</div>
@@ -111,7 +114,7 @@
     if (kind === "item") h += `<div class="tx">${itemText(o)}</div>` + gearAffixHtml(o, placed, st, true);
     else if (kind === "mob") { const tx = mobText(o); h += `<div class="tx">${tx.stat}</div><div class="af">◇ ${tx.skill}</div>` + gearAffixHtml(o, placed, st, true); }
     else { const tx = bossText(o); h += `<div class="tx">${tx.stat}</div><div class="af sp">◇ ${tx.skill}</div>${tx.pas ? `<div class="af">◇ ${tx.pas}</div>` : ""}`; }
-    return h + `<div class="acts">${kind === "boss" ? `<button class="sm gold" data-btree="${o.uid}">${t("btal_open", { n: G.bossTalPoints(o) })}</button>` : ""}${kind === "boss" ? "" : `<button class="sm" data-do="forge" data-u="${kind}:${o.uid}">${t("dk_forge")}</button>`}</div></div>`;
+    return h + `<div class="acts">${kind === "item" ? "" : dressButton(kind,kind==="mob" ? G.ownMob(o) : o)}${kind === "boss" ? `<button class="sm gold" data-btree="${o.uid}">${t("btal_open", { n: G.bossTalPoints(o) })}</button>` : ""}${kind === "boss" ? "" : `<button class="sm" data-do="forge" data-u="${kind}:${o.uid}">${t("dk_forge")}</button>`}</div></div>`;
   }
   // 选中后显示对比与操作，空闲时显示本层成长。
   function barHtml(fi) {

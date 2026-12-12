@@ -3,7 +3,7 @@
     const cls = `cell r${rarOf(kind, o)}${op.sel ? " sel" : ""}${op.dim ? " dim" : ""}${o.revive > 0 ? " dead" : ""}`;
     const tr = op.mark === "up" ? `<span class="c-tr up">↑</span>` : op.mark === "down" ? `<span class="c-tr down">↓</span>` : op.mark === "new" ? `<span class="c-tr nw">${t("new")}</span>` : "";
     const lv = kind === "boss" ? o.lv : (o.ilvl || 1);
-    return `<button class="${cls}" ${op.slot || op.sel != null ? `aria-pressed="${!!op.sel}"` : ""} ${attrs} ${op.nodrag ? "" : 'data-drag="1"'}><div class="art-icon c-art" style="${artStyle(artOf(kind, o), 48)}"></div><span class="c-lv">${lv}</span>${tr}${op.tag ? `<span class="c-bl">${op.tag}</span>` : ""}${op.sock && kind !== "boss" ? sockPips(o) : ""}${o.lock ? `<span class="c-br">${t("lock_mark")}</span>` : op.count > 1 ? `<span class="c-br">×${op.count}</span>` : ""}<span class="c-nm">${nameOf(kind, o)}</span></button>`;
+    return `<button class="${cls}" ${op.slot || op.sel != null ? `aria-pressed="${!!op.sel}"` : ""} ${attrs} ${op.nodrag ? "" : 'data-drag="1"'}><div class="art-icon c-art" style="${artStyle(artOf(kind, o, !!op.slot), 48)}"></div><span class="c-lv">${lv}</span>${tr}${op.tag ? `<span class="c-bl">${op.tag}</span>` : ""}${op.sock && kind !== "boss" ? sockPips(o) : ""}${o.lock ? `<span class="c-br">${t("lock_mark")}</span>` : op.count > 1 ? `<span class="c-br">×${op.count}</span>` : ""}<span class="c-nm">${nameOf(kind, o)}</span></button>`;
   }
   // 槽上的孔：实心=插着符文，空心=空孔
   function sockPips(o) {

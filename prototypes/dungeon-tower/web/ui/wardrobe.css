@@ -1,0 +1,54 @@
+.dress-open { display:inline-flex; justify-content:center; align-items:center; gap:5px; font-weight:bold; font-size:12px; color:var(--gold); min-height:34px; border-color:#9d7554; background:#352137; }
+.dress-open::before { content:""; width:17px; height:17px; background:var(--icon-rune) center/contain no-repeat; image-rendering:pixelated; }
+#wardrobe {
+  width:min(714px,96vw); margin:auto; max-width:none; max-height:95dvh; padding:14px; color:var(--ink);
+  background:#19152b; border:2px solid #c0915a; box-shadow:inset 0 0 0 3px #100c21,0 6px 0 #090714;
+  overscroll-behavior:contain;
+}
+#wardrobe::backdrop { background:#060519cf; }
+#wardrobe[open] { animation:arrive .18s steps(4); }
+#wardrobe header,#wardrobe footer { display:flex; gap:7px; align-items:center; }
+#wardrobe header { justify-content:space-between; margin-bottom:10px; }
+#wardrobe h2 { display:inline; font-size:18px; margin-left:10px; }
+#wardrobe small { color:#efc286; letter-spacing:2px; }
+#wardrobe button { font-size:13px; min-height:36px; }
+#wardrobe header button { width:36px; font-size:19px; line-height:1; }
+.fitting { display:grid; grid-template-columns:240px minmax(0,1fr); gap:12px; }
+#wardrobe canvas,.runway { image-rendering:pixelated; }
+.runway { position:relative; min-height:236px; display:grid; place-items:center; background:var(--hall) center/cover; border:1px solid #bd8c57; }
+.body-preview { width:144px; height:144px; margin-top:12px; }
+.head-preview { position:absolute; top:9px; left:9px; outline:1px solid #ae8060; background:#180f29e0; }
+#wardrobe [data-motion] { position:absolute; bottom:6px; right:6px; min-height:32px; background:#151126e0; color:#ffe2a8; }
+.ward-tabs { display:flex; gap:4px; margin-bottom:8px; }
+.ward-tabs button { flex:1; }
+.ward-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; max-height:244px; overflow-y:auto; }
+#wardrobe .ward-grid button { display:grid; justify-items:center; position:relative; padding:3px 0; gap:3px; background:#28233d; font-size:11px; }
+.ward-grid canvas { display:block; width:48px; height:48px; }
+#wardrobe button[aria-pressed=true] { border-color:var(--gold); color:#ffe8ad; background:#492c42; box-shadow:inset 0 -2px #e6aa57; }
+.ward-grid [aria-pressed=true]::before { content:""; position:absolute; width:6px; height:6px; background:var(--gold); transform:rotate(45deg); top:6px; left:5px; }
+.wearing { font-size:13px; text-align:center; color:#f4c88a; background:#110e22; padding:8px 2px; margin:10px 0; }
+#wardrobe footer [data-restore] { margin-right:auto; }
+#wardrobe [data-wear] { font-weight:bold; min-width:104px; }
+@media(max-width:650px) {
+  #wardrobe { padding:10px; max-width:432px; }
+  .fitting { grid-template-columns:1fr; gap:8px; }
+  .runway { min-height:176px; }
+  .body-preview { margin-top:0; }
+  .ward-grid { max-height:min(242px,34vh); gap:4px; }
+  #wardrobe button { padding-inline:7px; }
+  #wardrobe footer button { min-height:42px; }
+}
+@media(max-height:700px) {
+  .runway { min-height:128px; }
+  .body-preview { width:96px; height:96px; }
+}
+.cosmetic { position:absolute; left:6px; bottom:7px; padding:2px 4px; background:#140f28dc; }
+#wardrobe .cosmetic { font-size:11px; color:#ded4ec; letter-spacing:0; }
+.wearer { font:inherit; font-size:12px; width:100%; min-height:32px; background:#100e20; color:var(--ink); border:1px solid var(--line); }
+.team-pic .dress-open { width:100%; }
+.dk-title .dress-open { min-height:29px; padding:0 6px; white-space:nowrap; }
+@media(max-width:385px) {
+  .dk-title { gap:6px; font-size:12px; }
+  .dk-title .power { padding-left:4px; }
+  .dk-title .dress-open::before { display:none; }
+}

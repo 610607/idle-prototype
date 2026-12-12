@@ -90,7 +90,9 @@ async function run(browser,width,height) {
   const best=page.locator("[data-gi][data-uid]:has(.c-tr.up)").first();
   await best.waitFor();
   const uid=Number(await best.getAttribute("data-uid")),kind=await best.getAttribute("data-k");
+  assert.equal(await page.locator(".offer-panel.debut").count(),1);
   await best.click();
+  assert.equal(await page.locator(".offer-panel.debut").count(),0);
   await shot("reward");
   assert.equal(await page.textContent(".live-tag"),"战斗已暂停");
   assert(await page.locator(".offer-panel").evaluate(el=>el.scrollWidth<=el.clientWidth));

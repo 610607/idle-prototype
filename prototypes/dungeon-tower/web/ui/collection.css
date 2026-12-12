@@ -36,3 +36,8 @@
   .team-det .small { font-size:12px; }
 }
 @media(max-width:359px) { .team-head .team-name { font-size:10px; } }
+.team-pic .big.evolving { position:relative; overflow:hidden; }
+.evolving .art-icon { transform-origin:bottom; animation:emerge .48s steps(8); }
+.evolving::after { content:""; position:absolute; inset:0; pointer-events:none; animation:ascend .5s steps(9) both; background:linear-gradient(transparent,#95e9ff80 80%,#fffab2 83%,transparent 86%); }
+@keyframes emerge { from { filter:brightness(3); transform:scale(.85); } 55% { filter:brightness(1.3); transform:scale(1.06); } }
+@keyframes ascend { from { transform:translateY(30%); } to { transform:translateY(-100%); } }

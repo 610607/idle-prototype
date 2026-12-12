@@ -26,6 +26,7 @@
 python3 web/build.py
 node --test playtest/ten-minute.test.js
 node playtest/court.js /tmp/court-play
+node playtest/wardrobe.js /tmp/court-wardrobe
 (cd art-draft/court48 && npm run test:party)
 ```
 
@@ -43,3 +44,5 @@ web/template.html 保留页面骨架、存档和主循环。web/build.py 按顺�
 - 图鉴对照骷髅兵头像与模型的图集位置。evolved 截图临时补齐十种部下的战绩并切到最终形态，检查十张头像和鼠王各不相同、三尾狐仙的头像与全身分离。截图后恢复原进度。
 - 开第二层后一键上阵，选仓库道具，确认出现对应槽位高亮。切换部下后不再保留道具选择。手机和桌面共用相同的操作和断言。
 - 编队交互在 web/ui/formation.js，王座、进度和分类在 court-panels.js，样式在 formation.css。collection.js 和 collection.css 负责图鉴与牢房。追踪共用 targets.js，使用独立的 hunt-grid。拖回同类仓库 dk-grid 才会卸下。
+
+wardrobe 检查三个视口的衣橱，涵盖试动作、取消、穿上、同种部下分别换装、形态切换、导入导出、王座两侧点选、恢复原装、键盘关闭和减少动效。骑士和狐仙使用预置解锁进度。收编、改装、上阵后读档由 party/test-web.cjs 覆盖。

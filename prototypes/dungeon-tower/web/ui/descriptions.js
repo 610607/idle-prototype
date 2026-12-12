@@ -97,21 +97,19 @@
   const findAny = (kind, uid) => kind === "item" ? G.findItem(uid) : kind === "mob" ? G.findMob(uid) : G.findBoss(uid);
   const itemKey = it => it.rar >= 3 && LIBM["item." + it.id + ".leg"] ? "item." + it.id + ".leg" : "item." + it.id;
   function allyLook(kind, o) {
-    if (kind === "mob") return dolls.member(G.ownMob(o), G.MOBS[o.id]?.from, "guard", S().seed);
-    if (kind === "boss") return dolls.member(o, G.BOSSES[o.id]?.from, "lord", S().seed);
+    if (kind === "mob") return costumeLook(kind, G.ownMob(o));
+    if (kind === "boss") return costumeLook(kind, o);
     return null;
   }
   const artOf = (kind, o, body = false) => dolls.badge(allyLook(kind, o), body) ||
     (kind === "mob" ? mobKey(o) : kind === "boss" ? bossKey(o) : kind === "item" ? itemKey(o) : kind + "." + o.id);
   function portraitOf(kind, o) {
     const key = artOf(kind, o);
+    if (key?.startsWith("party-")) return key;
     const face = (kind === "boss" ? "boss." + o.id : key) + ".portrait";
     return LIBM[face] ? face : key;
   }
-  function drawAlly(look, o, now, x, y, attack, hurt, fi) {
-    if (!look) return false;
-    const engaged = look.role === "lord" ? o.exposed :
-      S().visitors.some(v => !v.done && v.fi === fi && v.state === "fight");
+  function drawAlly(look, o, now, x, y, attack, hurt, engaged) {
     return dolls.actor(ctx, look, o, now, x, y, attack, hurt, speed * TS, RM, acc, engaged);
   }
   const tierLab = n => t("tier_lab", { n: n || 1 });

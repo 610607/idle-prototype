@@ -41,7 +41,8 @@
       return `<button class="cell r${c.rar}" data-gi="${i}" ${delay}><div class="art-icon c-art" style="${artStyle(c.art, 48)}"></div><span class="c-nm">${c.n}</span></button>`;
     };
     const el = $("offer");
-    let picked = -1;
+    let picked = -1, debut = !RM;
+    const highlight = shown.some(g => g.hunt || g.rar === 3 || g.kind === "boss");
     const chestTier = r.n ? 3 : Math.min(3, r.tier || 0), openT0 = performance.now();
     // 宝箱落下，开盖后飞出金币。
     const playChest = () => {
@@ -58,7 +59,13 @@
       k.drawImage(LIBI,cx,cy,48,20,14,y-gap,36,15);
       k.drawImage(LIBI,cx,cy+20,48,28,14,y+15,36,21);
       if (gap && !RM) {
-        drawCue(k,"fx.spark",32,20,(a-.35)/.65);
+        const t = (a-.35)/.65;
+        if (highlight) {
+          drawCue(k,"fx.ring",32,21,t);
+          drawCue(k,"fx.stars",20,22,t,.8);
+          drawCue(k,"fx.stars",44,22,t,.8,true);
+        }
+        drawCue(k,"fx.spark",32,20,t);
         drawLib(k,"icon.gold",0,32,24-Math.round(12*Math.sin((a-.35)*4)),.27);
       }
       if (a<1 && el.querySelector(".pk-anim") === c) requestAnimationFrame(playChest);
@@ -71,14 +78,14 @@
         info = `<div class="offer-pick"><b class="rar${c.rar}">${c.n}</b>${c.hunt || g.hunt ? " · " + t("hunt.found", { region: regionName(g.hunt.region) }) : ""}<br>${o ? (occ ? `<span class="bar-l">${nameOf(g.kind,occ)} → ${diffLine(g.kind, occ, o)}</span>` : g.up ? t("pack_empty_slot", { n: S().floors[g.up.fi].depth }) : statLine(g.kind, o)) : c.d}</div>`;
       }
       const goUp = o && g.up;
-      el.innerHTML = `<div class="offer-panel">
+      el.innerHTML = `<div class="offer-panel${debut ? " debut" : ""}">
         <div class="offer-head"><canvas class="pk-anim" width="128" height="96"></canvas><div class="offer-title">${r.n ? t("pack_t_all", { n: r.n }) : LOC.tier[r.tier || 0] + " · " + t(r.raid ? "pack_t_raid" : "pack_t", { region: regionName(r.region) })}</div><span class="live-tag">${t(paused ? "pack_paused" : "pack_live_note")}</span></div>
         ${sumParts.length ? `<div class="offer-sum">${sumParts.join(" · ")}</div>` : ""}
         <div class="offer-cells">${shown.map(cellOf).join("")}</div>
         ${info}
         <div class="row-btns">${goUp ? `<button class="gold" id="equip-drop">${t("pack_go", {n:S().floors[goUp.fi].depth})}</button>` : ""}<button class="${goUp ? "" : "gold"}" id="take-all">${t("take_all")}</button>${S().packs.length ? `<button id="next-pack">${t("open_next", { n: S().packs.length })}</button>` : ""}</div></div>`;
       for (const c of el.querySelectorAll("[data-gi]")) if (+c.dataset.gi === picked) c.classList.add("sel");
-      if (picked >= 0) for (const c of el.querySelectorAll(".offer-cells .cell")) c.style.animation = "none";
+      debut = false;
       $("take-all").onclick = close;
       if (goUp) {
         const {fi,si} = goUp, before = slotOcc(g.kind,fi,si);

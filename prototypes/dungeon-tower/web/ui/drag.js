@@ -8,7 +8,7 @@
   }
   $("page-body").addEventListener("pointerdown", e => {
     if (tab !== "here" || drag || e.button > 0) return;
-    const c = e.target.closest(".cell[data-drag]"); if (!c) return;
+    const c = formationCell(e.target); if (!c?.hasAttribute("data-drag")) return;
     const info = cellInfo(c); if (!info) return;
     drag = Object.assign(info, { el: c, x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, id: e.pointerId, touch: e.pointerType !== "mouse", on: false, timer: 0 });
     if (drag.touch) drag.timer = setTimeout(() => { if (drag && !drag.on) startDrag(); }, HOLD_MS);
@@ -55,9 +55,9 @@
   function dropAt() {
     const d = drag, [x, y] = ghostXY();
     d.ghost.style.display = "none";
-    const el = document.elementFromPoint(x, y), slot = el && el.closest(".cell[data-slot]"), toGrid = el && el.closest("#dk-grid");
+    const el = document.elementFromPoint(x, y), slot = el && formationCell(el), toGrid = el && el.closest("#dk-grid");
     swallowUntil = performance.now() + 400;
-    if (slot) {
+    if (slot?.dataset.slot) {
       const [k, fi, si] = slot.dataset.slot.split(":");
       if (k === d.kind && d.from && d.from.fi === +fi && d.from.si === +si) { endDrag(); return; }
       if (k !== d.kind) { dropText(x, y, t("drop_no"), true); endDrag(); return; }
