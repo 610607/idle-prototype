@@ -14,6 +14,24 @@ for(const [kind,,,,names] of roster)for(let id=0;id<names.length;id++){
   faces.add(face)
   portraits.add(Buffer.from(rig.render(look,'idle',0).pixels.slice(0,26*48*4)).toString('hex'))
   const original=rig.portrait(look)
+  assert.deepEqual(original,rig.portrait(look,true,'neutral'))
+  const variants=new Set()
+  for(const expression of rig.expressions){
+    const image=rig.portrait(look,true,expression)
+    const rgb=new Uint32Array(image.buffer),base=new Uint32Array(original.buffer)
+    variants.add(Buffer.from(image).toString('hex'))
+    for(let i=0;i<image.length;i+=4){
+      const x=(i/4)%48,y=Math.floor(i/192)
+      assert.equal(image[i+3],original[i+3])
+      if(y<14||y>31||x<22||x>41)
+        assert.equal(rgb[i/4],base[i/4])
+    }
+  }
+  assert.equal(variants.size,6,kind+'-'+id)
+  assert.equal(rig.mood(look),'proud')
+  assert.equal(rig.mood(look,{hp:30,hpMax:100}),'hurt')
+  assert.equal(rig.mood(look,{sp:20,spMax:100,hp:30,hpMax:100}),'afraid')
+  assert.equal(rig.mood(rig.uniform(look,'captive'),{sp:0,spMax:100}),'yield')
   for(const role of ['visitor','captive','guard','lord']){
     const alt=rig.uniform(look,role)
     if(!alt)continue
@@ -32,6 +50,8 @@ for(const [kind,,,,names] of roster)for(let id=0;id<names.length;id++){
     assert.equal(rig.uniform(look,'lord'),null)
   }else{
     const lord=rig.uniform(guard,'lord')
+    assert.equal(rig.mood(guard),'neutral')
+    assert.equal(rig.mood({...lord,aw:1}),'awakened')
     for(const stage of [look,captive,guard,lord]){
       const saved=JSON.parse(JSON.stringify(stage))
       const next=rig.identity({id:930,kind:'other',look48:saved},200)

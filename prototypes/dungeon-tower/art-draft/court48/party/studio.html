@@ -45,13 +45,36 @@ footer{margin-top:15px;text-align:center}
 #roles canvas{width:64px}
 #roles canvas+canvas{width:48px}
 #roles button{background-image:linear-gradient(#251e37,transparent)}
-#exports{--n:3}
+
 @media(max-width:840px){#mini{display:block;width:120px;background:#302842;border-radius:8px}body{max-width:670px;padding:14px 10px}main{display:flex;flex-direction:column;gap:10px}h1{font-size:18px}header{margin-bottom:10px}.pad{padding:12px}#stage{height:302px}#view{top:-22px}#faces canvas{width:76px}#roles canvas{width:58px}#transport button,#transport select{padding:6px}header small{font-size:11px}.grid{gap:4px}.title{margin-top:10px}#transport{gap:4px}.grid button{font-size:13px}}
+
+#bust{position:absolute;top:62px;left:6%;margin:0;display:grid;justify-items:center;gap:5px;padding:8px;background:linear-gradient(150deg,#2b2248ea,#19152cf0);border:1px solid #7b648b;border-bottom:3px solid #bd905e;border-radius:7px;color:#ffe2af}
+#bust canvas{width:144px}
+#bust span{font-size:13px;letter-spacing:3px}
+#moods{--n:6}
+#moods canvas{width:48px;max-width:100%}
+#moods button{background-image:linear-gradient(#322a47,transparent)}
+#follow{font-size:14px;min-height:34px;padding:4px 9px}
+#exports{--n:2}
+@media(max-width:840px){
+ #bust{top:80px;left:4%;padding:5px}
+ #bust canvas{width:96px}
+ #view{left:54%}
+}
+@media(max-width:360px){#bust canvas{width:72px}}
+#compare{background:#1b172a;color:#fff1d5;border:1px solid #81668f;border-radius:10px;padding:12px;max-width:calc(100% - 18px);max-height:94dvh}
+#compare::backdrop{background:#0e0b1dcc}
+#large{margin-top:10px;gap:8px}
+#large button{padding:6px}
+#large canvas{width:192px;max-width:100%}
+@media(max-width:694px){#large{--n:2}#large canvas{width:144px}}
+@media(max-width:364px){#large canvas{width:96px}}
 </style>
 <header><h1><em>☾ 月蚀王庭</em> · 冒险者名册</h1><small>25 人　48 × 48</small></header>
 <main>
 <section>
-<div id="stage"><canvas id="view" width="640" height="344"></canvas><span id="tag"></span><span id="moment"></span></div>
+<div id="stage"><canvas id="view" width="640" height="344"></canvas><span id="tag"></span><span id="moment"></span>
+<button id="bust" aria-label="放大比较六种表情"><canvas id="closeup" width="48" height="48"></canvas><span id="mood"></span></button></div>
 <div class="pad">
 <div class="grid" id="clips"></div>
 <div class="row" id="transport">
@@ -59,6 +82,8 @@ footer{margin-top:15px;text-align:center}
 <select id="speed" aria-label="播放速度"><option value=".5">½ 倍</option><option value="1" selected>1 倍</option><option value="3">3 倍</option></select>
 <label><input type="checkbox" id="fx" checked>特效</label>
 </div>
+<div class="title"><h2>表情差分</h2><button id="follow">跟随动作</button></div>
+<div class="grid" id="moods"></div>
 <hr>
 <div class="title"><h2>头像与身份</h2><small id="hint"></small></div>
 <div id="roles" class="grid"></div>
@@ -76,11 +101,12 @@ footer{margin-top:15px;text-align:center}
 <label class="row">手持<select id="gear"></select></label>
 <div class="row"><canvas id="icon" width="48" height="48"></canvas><em id="move"></em><label><input type="checkbox" id="elite">精英</label></div>
 <hr>
-<div class="grid" id="exports"><button id="head">头像 PNG</button><button id="png">动作图集</button><button id="json">角色卡 JSON</button></div>
-<p id="policyNote" style="margin-top:10px">图集统一朝右，每行一个动作，从待机到庆祝。角色卡记录外观、时长和手部锚点。</p>
+<div class="grid" id="exports"><button id="head">头像 PNG</button><button id="strip">表情图集</button><button id="png">动作图集</button><button id="json">角色卡 JSON</button></div>
+<p id="policyNote" style="margin-top:10px">表情图集按上方顺序横排六格。动作图集统一朝右，每行一个动作。角色卡记录当前表情、外观与动作锚点。</p>
 </section>
 </main>
 <footer>外观试衣间 · 角色名为示例，身份切换仅供预览，不写入游戏存档。</footer>
+<dialog id="compare" aria-labelledby="person"><div class="row"><h2 id="person"></h2><button id="close">关闭</button></div><div id="large" class="grid"></div></dialog>
 <script>
 @@RIG@@
 @@SEQUENCE@@
@@ -141,6 +167,26 @@ function paint(){
  for(let j=-5;j<=5;j++){let d=Math.round(59*Math.sqrt(1-j*j/36));box(160-d,140+j,d*2,1,'#9a7275');box(163-d,140+j,d*2-6,1,'#59435c')}
  for(let i=0;i<5;i++)box(124+i*3,139+i,72-i*6,1,'#2c233c')
 }
+const moods={neutral:'常态',proud:'得意',hurt:'受伤',afraid:'恐惧',yield:'降服',awakened:'觉醒'}
+let pinned=null
+function expression(){
+  if(pinned)return pinned
+  if(look.role==='captive'||clip==='down')return 'yield'
+  if(clip==='hurt')return 'hurt'
+  if(clip==='cheer')return 'proud'
+  if(look.role==='lord'&&look.cape==='dusk')return 'awakened'
+  if(clip==='attack')return 'proud'
+  return 'neutral'
+}
+function showMood(){
+  const current=expression()
+  active('moods',current)
+  el('follow').setAttribute('aria-pressed',String(!pinned))
+  el('mood').textContent=moods[current]+' ↗'
+  blit(el('closeup').getContext('2d'),{pixels:rig.portrait(look,true,current)})
+  for(const [variant,c] of [...el('faces').querySelectorAll('canvas')].entries())
+    blit(c.getContext('2d'),{pixels:rig.portrait({...look,variant},true,current)})
+}
 const stages={visitor:'来袭',captive:'降服',guard:'部下',lord:'层主'}
 const acts={idle:'待机',walk:'行走',attack:'出手',hurt:'受击',down:'倒下',cheer:'庆祝'}
 const actions={slash:'挥斩',draw:'引弓',sweep:'火光横扫',shoot:'连弩',cast:'咏唱',bless:'祝福',bash:'盾击',toss:'抛金',fan:'扇风',unarmed:'空手'}
@@ -174,9 +220,11 @@ function draw(){
   el("mini").style.transform=flipped?"scaleX(-1)":""
   ctx.drawImage(scene,0,0,640,344)
   ctx.save()
-  ctx.translate(320,280)
+  const compact=matchMedia('(max-width:840px)').matches
+  ctx.translate(compact?355:372,280)
+  const scale=compact?4:5
   if(flipped)ctx.scale(-1,1)
-  ctx.drawImage(tile,-100,-230,240,240)
+  ctx.drawImage(tile,-20*scale,-46*scale,48*scale,48*scale)
   ctx.restore()
   el('moment').textContent=(p.event?'✦  ':'')+acts[clip]+'　'+(frame+1)+' / '+rig.clips[clip].length
   el('move').textContent=look.role==='captive'?'暂存装备':actions[p.track]
@@ -198,6 +246,7 @@ function seek(i){
   elapsed=rig.clips[clip].slice(0,i).reduce((a,b)=>a+b,0)
   frame=i
   active('clips',clip)
+  showMood()
   draw()
 }
 function change(role){
@@ -223,15 +272,15 @@ function refresh(){
     if(alt){
       blit(c.getContext('2d'),rig.render(alt,'idle',0))
       const head=make()
-      blit(head.getContext('2d'),{pixels:rig.portrait(alt)})
+      blit(head.getContext('2d'),{pixels:rig.portrait(alt,true,rig.mood(alt))})
       b.prepend(head)
     }
     else {b.disabled=true;c.getContext('2d').fillStyle='#978aaa';c.getContext('2d').fillRect(17,24,14,2)}
   }
   active('roles',look.role)
   active('faces',look.variant)
-  for(const [variant,c] of [...el('faces').querySelectorAll('canvas')].entries())
-    blit(c.getContext('2d'),{pixels:rig.portrait({...look,variant})})
+  for(const b of el('moods').children)
+    blit(b.querySelector('canvas').getContext('2d'),{pixels:rig.portrait(look,true,b.value)})
   const item=roster.findIndex(row=>row[0]===look.gear)
   portrait(el('icon'),item<0||captive?-1:item+27)
   for(const b of el('clips').children)b.disabled=captive&&['attack','cheer'].includes(b.value)
@@ -256,6 +305,7 @@ function select(kind,variant=0){
 function download(json){
   const sheet=make(384,288),gc=sheet.getContext('2d')
   const card=sequence(rig,look,el('fx').checked,(pose,x,y)=>blit(gc,pose,x,y))
+  card.expression=expression()
   card.previewFlipped=flipped
   const a=document.createElement('a')
   a.download=look.kind+'-'+look.variant+'-'+look.role+(json?'.json':'.png')
@@ -271,6 +321,21 @@ async function init(){
   art.drawImage(faces,0,0)
   rig=createParty48(roster,source.getImageData(0,0,432,576).data,art.getImageData(0,0,432,192).data)
   paint()
+  for(const key of rig.expressions)choose('moods',key,moods[key],key=>{pinned=key;showMood()},make())
+  el('follow').onclick=()=>{pinned=null;showMood()}
+  el('bust').onclick=()=>{
+    el('person').textContent=el('tag').textContent
+    el('large').replaceChildren()
+    for(const key of rig.expressions){
+      const c=make()
+      blit(c.getContext('2d'),{pixels:rig.portrait(look,true,key)})
+      choose('large',key,moods[key],k=>{pinned=k;showMood();el('compare').close()},c)
+    }
+    active('large',expression())
+    el('compare').showModal()
+  }
+  el('close').onclick=()=>el('compare').close()
+  addEventListener('resize',draw)
   for(const [key,label] of Object.entries(acts))choose('clips',key,label,key=>{clip=key;seek(0)})
   el('outfit').add(new Option('本人原装','own'))
   el('gear').add(new Option('空手','none'))
@@ -296,10 +361,11 @@ async function init(){
   el('step').onclick=()=>{play(false);seek((frame+1)%rig.clips[clip].length)}
   el('flip').onclick=()=>{flipped=!flipped;draw()}
   el('fx').onchange=draw
-  el('head').onclick=()=>{
-    const c=make(),a=document.createElement('a')
-    blit(c.getContext('2d'),{pixels:rig.portrait(look)})
-    a.download=look.kind+'-'+look.variant+'-'+look.role+'-face.png'
+  for(const id of ['head','strip'])el(id).onclick=()=>{
+    const keys=id==='head'?[expression()]:rig.expressions
+    const c=make(48*keys.length,48),a=document.createElement('a')
+    keys.forEach((key,i)=>blit(c.getContext('2d'),{pixels:rig.portrait(look,true,key)},48*i,0))
+    a.download=look.kind+'-'+look.variant+'-'+look.role+'-'+(id==='head'?expression():'expressions')+'.png'
     a.href=c.toDataURL()
     a.click()
   }

@@ -74,6 +74,7 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 #pagewrap { flex:1 1 auto; min-height:0; position:relative; display:flex; flex-direction:column; background:var(--panel); }
 #toast { position:absolute; left:50%; bottom:6px; transform:translateX(-50%); z-index:8; padding:4px 10px; background:#140f19f2; border:1.5px solid var(--gold); color:#fff2cc; font-size:12.5px; font-weight:700; pointer-events:none; opacity:0; transition:opacity .18s; width:max-content; max-width:min(480px, calc(100% - 16px)); }
 #toast.on { opacity:1; }
+#toast.portrait { top:3px; bottom:auto; left:auto; right:46px; transform:none; max-width:calc(100% - 90px); display:flex; align-items:center; gap:8px; padding:2px 8px 2px 3px; white-space:pre-line; line-height:1.5; border-color:#a68459; }
 #hint { position:absolute; left:50%; top:4px; transform:translateX(-50%); z-index:9; padding:4px 10px; background:#1a141ef5; border:1.5px solid var(--gold); color:#ffefc4; font-size:12.5px; font-weight:700; display:none; align-items:center; gap:6px; width:max-content; max-width:calc(100% - 16px); }
 #hint.on { display:flex; }
 
@@ -898,8 +899,14 @@ __ENGINE__
     if (kind === "boss") return dolls.member(o, G.BOSSES[o.id]?.from, "lord", S().seed);
     return null;
   }
-  const artOf = (kind, o, body = false) => dolls.badge(allyLook(kind, o), body) ||
-    (kind === "mob" ? mobKey(o) : kind === "boss" ? bossKey(o) : kind === "item" ? itemKey(o) : kind + "." + o.id);
+  function artOf(kind, o, body = false) {
+    const look = allyLook(kind, o);
+    if (look) {
+      const status = body ? null : { hp:o.hp, revive:o.revive, hpMax:(kind === "mob" ? G.mobMax(o) : G.bossMax(o)).hp };
+      return dolls.badge(look,body,status);
+    }
+    return kind === "mob" ? mobKey(o) : kind === "boss" ? bossKey(o) : kind === "item" ? itemKey(o) : kind + "." + o.id;
+  }
   function drawAlly(look, o, now, x, y, attack, hurt, fi) {
     if (!look) return false;
     const engaged = look.role === "lord" ? o.exposed :
@@ -915,7 +922,48 @@ __ENGINE__
   const elemOf = (kind, o) => kind === "item" ? G.ITEMS[o.id].tag : kind === "mob" ? G.MOBS[o.id].elem : G.BOSSES[o.id].elem;
   const rarOf = (kind, o) => kind === "item" ? o.rar : kind === "mob" ? (o.rar ?? Math.min(3, (o.star || 1) - 1)) : 3;
 
-  function toast(msg) { const el = $("toast"); el.textContent = msg; el.classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("on"), 2200); }
+  let watched = null;
+  function toast(msg, badge) {
+    watched = null;
+    const el = $("toast");
+    el.classList.toggle("portrait", !!badge);
+    el.textContent = msg;
+    if (badge) {
+      const pic = document.createElement("span");
+      pic.className = "art-icon";
+      pic.style.cssText = dolls.style(badge,48);
+      el.prepend(pic);
+    }
+    el.classList.add("on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { watched = null; el.classList.remove("on"); }, 2200);
+  }
+  function watchVisitor(v, look) {
+    const key = dolls.badge(look,false,v);
+    toast("", key);
+    const label = document.createElement("span");
+    $("toast").append(label);
+    watched = { v, look, label, key, next:0 };
+    updateWatch(performance.now());
+  }
+  function updateWatch(now) {
+    if (!watched || watched.next > now) return;
+    const { v, look, label } = watched;
+    if (v.done || v.fi !== activeFi || !S().visitors.includes(v)) {
+      watched = null;
+      $("toast").classList.remove("on");
+      return;
+    }
+    watched.next = now + 150;
+    const key = dolls.badge(look,false,v);
+    if (watched.key !== key) {
+      watched.key = key;
+      $("toast").firstChild.style.cssText = dolls.style(key,48);
+    }
+    const name = [advName(v),t("kind." + v.kind)].filter(Boolean).join(" · ");
+    label.textContent = name + "\n" + t("hp") + " " + nf(v.hp) + " / " + nf(v.hpMax)
+      + "　" + t("sp") + " " + nf(v.sp) + " / " + nf(v.spMax);
+  }
   const lastBump = new WeakMap();
   function bump(el, kind) {
     if (!el || RM || !el.animate) return;
@@ -1178,6 +1226,7 @@ __ENGINE__
       const sx = pv && pv[2] === fi ? pv[0] + (tx - pv[0]) * 0.25 : tx;
       const look = dolls.appearance(v, st.seed);
       vpos[v.id] = [sx, ty, fi, look];
+      if (look) hitList.push({kind:"visitor", fi, v, look, x:sx-17, y:ty-47, w:36, h:48});
       shadow(sx, ty - 2, 13);
       ctx.strokeStyle = v.isRaid ? "#ff5b49" : v.elite ? "#ffd35a" : "#ff6a5a90"; ctx.lineWidth = v.isRaid || v.elite ? 2 : 1.2;
       ctx.beginPath(); ctx.ellipse(sx, ty - 3, 12, 4, 0, 0, Math.PI * 2); ctx.stroke();
@@ -1337,15 +1386,23 @@ __ENGINE__
   }
 
   // ---------- 点地图：点层选层，点格子换装（手机弹底部半屏） ----------
-  function hitAt(e) {
+  function hitAt(e, visitors = false) {
     const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / ZK, y = (e.clientY - r.top) / ZK + activeFi * FH;
-    for (let i = hitList.length - 1; i >= 0; i--) { const h = hitList[i]; if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) return h; }
-    return null;
+    // Preserve equipment and placement targets where the two rows overlap.
+    let person;
+    for (let i = hitList.length - 1; i >= 0; i--) {
+      const h = hitList[i];
+      if (x < h.x || x > h.x+h.w || y < h.y || y > h.y+h.h) continue;
+      if (h.kind === "visitor") { if (visitors && !person) person = h; continue; }
+      return h.kind === "floor" && person ? person : h;
+    }
+    return person || null;
   }
   const occOf = h => { const fl = S().floors[h.fi]; return h.kind === "item" ? fl.items[h.si] : h.kind === "mob" ? fl.mobs[h.si] : fl.boss; };
   cv.addEventListener("click", e => {
-    const h = hitAt(e);
+    const h = hitAt(e,true);
     if (!h) return;
+    if (h.kind === "visitor") { watchVisitor(h.v,h.look); return; }
     if (h.kind === "floor") return;
     const occ = occOf(h);
     if (pick && pick.kind === h.kind && pick.uid !== occ) { place(pick.kind, pick.uid, h.fi, h.si); pick = null; return; }
@@ -1360,7 +1417,7 @@ __ENGINE__
     const h = hitAt(e);
     if (h && h.kind !== "floor") { const occ = occOf(h); if (occ) { G.uninstall(h.kind, occ); save(); dirty = true; } }
   });
-  window.__hits = () => { const r = cv.getBoundingClientRect(); return hitList.filter(h => h.kind !== "floor").map(h => ({ kind: h.kind, fi: h.fi, si: h.si, cx: r.left + (h.x + h.w / 2) * ZK, cy: r.top + (h.y - activeFi * FH + h.h / 2) * ZK })); };
+  window.__hits = () => { const r = cv.getBoundingClientRect(); return hitList.filter(h => h.kind !== "floor" && h.kind !== "visitor").map(h => ({ kind: h.kind, fi: h.fi, si: h.si, cx: r.left + (h.x + h.w / 2) * ZK, cy: r.top + (h.y - activeFi * FH + h.h / 2) * ZK })); };
 
   // ---------- 引擎事件消费 ----------
   let lastJailToast = -1e9, lastEscToast = -1e9, lastLostToast = -1e9, lastChainToast = -1e9, chainSeen = -1, lastHeatTip = -1e9;
@@ -1470,12 +1527,14 @@ __ENGINE__
       } else if (fx.type === "word") {
         wordPop(fx.id);
       } else if (fx.type === "capture") {
-        toast(t("cap_t", { name: advName(fx) || t("kind." + fx.kind) })); bump($("page-nav").querySelector('[data-w="team"]'), "pulse"); dirty = true;
+        const inmate = S().jail?.find(e => e.visitorId === fx.vid);
+        const face = inmate && dolls.badge(dolls.member(inmate,fx.kind,"captive",S().seed));
+        toast(t("cap_t", { name: advName(fx) || t("kind." + fx.kind) }),face); bump($("page-nav").querySelector('[data-w="team"]'), "pulse"); dirty = true;
       } else if (fx.type === "jail_full") {
         if (now - lastJailToast > 30000) { lastJailToast = now; toast(t("cap_full_t")); }
       } else if (fx.type === "recruit") {
         const o = fx.kind === "boss" ? G.findBoss(fx.uid) : fx.kind === "mob" ? G.findMob(fx.uid) : null;
-        toast(fx.kind === "soul" ? t("recruit_soul_t") : t(fx.kind === "boss" ? "recruit_boss_t" : "recruit_mob_t", { name: advName(o) || nameOf(fx.kind, o) })); dirty = true;
+        toast(fx.kind === "soul" ? t("recruit_soul_t") : t(fx.kind === "boss" ? "recruit_boss_t" : "recruit_mob_t", { name: advName(o) || nameOf(fx.kind, o) }), o && dolls.badge(allyLook(fx.kind,o))); dirty = true;
       } else if (fx.type === "ransom") {
         toast(t("ransom_t", { g: nf(fx.n) })); dirty = true;
       } else if (fx.type === "pack_up") {
@@ -1536,7 +1595,7 @@ __ENGINE__
     const dc = G.digCost(), nf2 = st.floors.length + (dc != null ? 1 : 0), th = Math.min(44, Math.floor(128 / Math.max(1, nf2)));
     let lh = st.floors.map((fl, fi) => {
       const s = floorState(fl, fi), alarm = s === "broken" || s === "boss", b = fl.boss && G.findBoss(fl.boss);
-      const face = b ? `<div class="lt-face${b.revive > 0 ? " dead" : ""}">${icon(artOf("boss", b), "sm")}</div>` : `<div class="lt-face none">?</div>`;
+      const face = b ? `<div class="lt-face${b.revive > 0 ? " dead" : ""}">${icon(dolls.badge(allyLook("boss", b)) || bossKey(b), "sm")}</div>` : `<div class="lt-face none">?</div>`;
       return `<button class="lt s-${s}${fi === activeFi ? " on" : ""}${alarm ? " alarm" : ""}" data-fi="${fi}" title="${(b ? nameOf("boss", b) : t("lm_none")) + " · " + t("lst_" + s)}" style="height:${th}px">${face}<b>${t("floor", { n: fl.depth })}</b></button>`;
     }).join("");
     if (dc != null) lh += `<button class="lt dig${st.magic >= dc ? " can" : ""}" data-dig="1" title="${t("lm_dig_tip", { n: st.floors.length + 1 })}" style="height:${th}px"><b>＋</b><i>${nf(dc)}</i></button>`;
@@ -2820,6 +2879,7 @@ __ENGINE__
     }
     ingestFx();
     renderTower(now);
+    if (watched) updateWatch(now);
     renderStrip();
     tickMagic(now);
     slowT += dt; saveT += dt;

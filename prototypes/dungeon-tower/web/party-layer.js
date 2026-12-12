@@ -33,14 +33,15 @@ function partyLayer(roster, url, faceUrl, ready) {
   }
 
   const badges = new Map();
-  function badge(look, body = false) {
+  function badge(look, body = false, actor) {
     if (!look) return null;
-    const key = ["party",rig.face(look),look.role,look.cape,+look.elite,+look.captain,body?"body":"head"].join("-");
+    const expression = body ? "body" : rig.mood(look,actor);
+    const key = ["party",rig.face(look),look.role,look.cape,+look.elite,+look.captain,expression].join("-");
     if (!badges.has(key)) {
       const tile = document.createElement("canvas");
       tile.width = tile.height = 48;
       for (const small of [false,true]) {
-        const pixels = body ? rig.render(look, "idle", 0).pixels : rig.portrait(look,!small);
+        const pixels = body ? rig.render(look, "idle", 0).pixels : rig.portrait(look,!small,expression);
         tile.getContext("2d").putImageData(new ImageData(pixels,48,48),0,0);
         document.documentElement.style.setProperty("--"+key+(small?"-sm":""), "url("+tile.toDataURL()+")");
         if (body) break;

@@ -262,10 +262,103 @@ function createParty48(roster, rgba, portraits) {
   // accept overlays. Never rescale a face from a combat sprite.
   const art = portraits && new Uint32Array(portraits.buffer,portraits.byteOffset,portraits.byteLength/4);
   const at=(n,x,y)=>art[(Math.floor(n/9)*48+y)*432+n%9*48+x];
-  function portrait(look,showItem=true){
+  // Atlas order, in native pixels. Eye left, top, width, height, lip centre,
+  // then optional occlusion. A zero mouth coordinate preserves masks and moustaches.
+  const landmarks = [
+    [28,17,6,4,34,26], [31,18,7,5,37,27], [29,17,7,5,36,27],
+    [27,19,7,3,0,0], [28,19,7,5,35,28], [26,19,7,4,34,28],
+    [34,20,4,3,0,0,'visor'], [26,18,5,3,0,0], [28,18,7,3,35,26],
+    [28,20,8,3,36,28], [27,18,7,4,34,27], [28,16,8,4,35,27],
+    [26,19,8,4,35,27], [28,20,7,4,35,29], [28,19,7,4,35,28],
+    [29,18,8,4,37,27], [26,17,7,3,34,27], [27,16,9,3,36,26],
+    [26,17,8,3,34,27], [25,20,8,4,34,29], [27,18,9,3,36,28],
+    [29,18,9,3,38,28], [27,18,8,3,35,27], [31,18,9,3,39,28],
+    [28,15,8,2,36,23]
+  ];
+  const expressions = ['neutral','proud','hurt','afraid','yield','awakened'];
+  function mood(look,actor){
+    if(look.role==='captive')return 'yield';
+    if(actor && actor.spMax>0 && actor.sp<=actor.spMax*.3)return 'afraid';
+    if(actor && (actor.revive>0 || actor.hpMax>0 && actor.hp<=actor.hpMax*.35))return 'hurt';
+    if(look.role==='lord' && look.aw>0)return 'awakened';
+    return look.role==='visitor'?'proud':'neutral';
+  }
+  function expressionLayer(layer,n,expression){
+    if(expression==='neutral')return;
+    if(!expressions.includes(expression))throw Error('Unknown expression');
+    const [x,y,w,h,m,v,mask]=landmarks[n];
+    const cx=x+Math.floor(w*.65), cy=y+Math.floor(h/2);
+    const visor=mask==='visor',closed=expression==='yield',pain=expression==='hurt';
+    const red=0xff4c287b, ruby=0xff6739fe, pink=0xffcca6ff, ice=0xffffca81;
+    const mix=(a,b,k)=>[0,8,16].reduce((c,shift)=>
+      c|(Math.round(((a>>>shift)&255)*(1-k)+((b>>>shift)&255)*k)<<shift),0xff000000);
+    const skin=at(n,cx,cy+3), shade=mix(skin,red,.44),lip=mix(skin,red,.87);
+    const put=(a,b,c)=>{if(layer[b*48+a])layer[b*48+a]=c};
+    const row=(a,b,width,c)=>{for(let i=0;i<width;i++)put(a+i,b,c)};
+    const mouth=(dx,dy,c)=>{if(m)put(m+dx,v+dy,c)};
+    const glint=(a,b,c)=>{
+      put(a,b-1,c);put(a,b+1,c);put(a+1,b,c);put(a-1,b,c);put(a,b,white);
+    };
+    if(visor){
+      // The slit in the helm is the only visible part of this face.
+      for(let j=0;j<h;j++)row(x,y+j,w,ink);
+      if(closed)row(x,cy+1,3,0xff815551);
+      else if(pain){row(x,cy+1,3,ruby);put(x+3,cy,white)}
+      else if(expression==='proud')glint(cx,cy,gold);
+      else if(expression==='afraid'){row(x,cy-1,w,ice);glint(cx,cy,ice)}
+      else {row(x-4,cy,9,ruby);glint(cx,cy,pink)}
+      return;
+    }
+    if(pain||closed){
+      for(let j=0;j<h;j++)row(x,y+j,w,skin);
+      for(let i=0;i<w;i++){
+        const a=x+i, b=cy+(closed?(i===0||i===w-1?0:1):Math.round(i*2/(w-1))-1);
+        put(a,b-1,shade);put(a,b,ink);
+        if(i<2)put(a,b+1,lip);
+        if(pain)put(a,cy+2-Math.round(i*2/(w-1)),lip);
+      }
+      if(closed){
+        put(x+1,cy+2,ice);put(x+1,cy+3,white);
+        mouth(-1,0,shade);mouth(0,0,lip);mouth(1,0,lip);
+      }else{
+        for(let j=0;j<3;j++){put(x+1+j,cy+5-j,lip);put(x+3+j,cy+5-j,shade)}
+        for(let i=-2;i<=1;i++){mouth(i,0,lip);mouth(i,1,i===1?red:white)}
+        mouth(-2,1,red);mouth(-1,2,shade);mouth(0,2,shade);
+      }
+    }else if(expression==='afraid'){
+      // Open the lid around a small iris. A tear stays inside the cheek.
+      for(let j=0;j<h;j++)row(x,y+j,w,skin);
+      row(x+1,y,w-2,ink);
+      for(let j=1;j<=2;j++)row(x+1,y+j,w-2,white);
+      put(x,y+1,ink);put(x+w-1,y+1,ink);
+      put(cx-1,y+1,ink);put(cx,y+1,ink);put(cx,y+2,ink);
+      put(cx-1,y+2,0xff855c61);put(cx-1,y+1,white);
+      row(x+2,y+3,w-3,shade);
+      put(x-2,cy+2,0xffc88c56);put(x-2,cy+3,white);put(x-1,cy+3,ice);put(x-2,cy+4,ice);put(x-1,cy+4,0xffbc794b);
+      mouth(-1,-1,lip);mouth(-1,0,red);mouth(0,0,lip);mouth(-1,1,shade);
+    }else{
+      const awake=expression==='awakened';
+      // Leave the original iris and fringe intact for a confident expression.
+      for(let i=0;i<w;i++)put(x+i,y+Math.floor(i*2/w),ink);
+      if(awake){
+        row(x-1,cy,w+2,red);
+        row(x+1,cy,w-1,ruby);
+        glint(cx,cy,pink);put(cx-2,cy,white);put(cx-1,cy+1,ruby);put(cx,cy+2,red);
+        put(x,cy+2,ruby);put(x+1,cy+3,ruby);put(x+2,cy+3,red);
+      }else{
+        put(cx-1,cy,white);
+        row(x+1,cy+3,2,shade);
+      }
+      for(let i=-2;i<=(awake?1:0);i++)mouth(i,0,lip);
+      mouth(-3,-1,lip);mouth(-2,-1,white);
+      if(awake){mouth(-1,-1,white);mouth(0,-1,white);mouth(-4,-2,lip)}
+    }
+  }
+  function portrait(look,showItem=true,expression="neutral"){
     const n=face(look), layer=new Uint32Array(2304);
     const put=(x,y,c)=>{layer[x+y*48]=c};
     for(let y=0;y<48;y++)for(let x=0;x<48;x++)put(x,y,at(n,x,y));
+    expressionLayer(layer,n,expression);
     const captive=look.role==='captive',cape=!captive&&colors[look.cape];
     if(look.outfit!=='own'){
       const uniform=index(look.outfit);
@@ -311,6 +404,6 @@ function createParty48(roster, rgba, portraits) {
     }
     return new Uint8ClampedArray(layer.buffer);
   }
-  return {identity,uniform,face,render,frameAt,clips,portrait};
+  return {identity,uniform,face,render,frameAt,clips,portrait,expressions,mood};
 }
 if(typeof module==='object'&&module.exports)module.exports=createParty48;

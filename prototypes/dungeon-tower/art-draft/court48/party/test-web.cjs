@@ -22,30 +22,68 @@ async function exercise(browser,width){
   await p.selectOption('#gear','hunter')
   await click('#step')
   await click('#flip')
-  for(const id of ['head','json','png']){
+  await click('#moods button[value=proud]')
+  await click('#bust')
+  assert.equal(await p.locator('#large canvas').count(),6)
+  await click('#large button[value=afraid]')
+  assert.equal(await p.textContent('#mood'),'恐惧 ↗')
+  for(const id of ['head','strip','json','png']){
     const pending=p.waitForEvent('download')
     await click('#'+id)
     const blob=fs.readFileSync(await (await pending).path())
     if(id==='json'){
-      const {look48,rows}=JSON.parse(blob)
+      const {look48,rows,expression,expressions}=JSON.parse(blob)
+      assert.equal(expression,'afraid')
+      assert.equal(expressions.length,6)
       assert.equal(look48.variant,2)
       assert.equal(look48.role,'lord')
       assert.equal(look48.gear,'hunter')
       assert.equal(rows[2].frames[4].event,'release')
     }else{
       const image=PNG.sync.read(blob)
-      assert.equal(image.width,id==='head'?48:384)
-      assert.equal(image.height,id==='head'?48:288)
+      assert.equal(image.width,id==='head'?48:id==='strip'?288:384)
+      assert.equal(image.height,id==='png'?288:48)
     }
   }
+  await click('#follow')
+  await click('#clips button[value=hurt]')
+  assert.equal(await p.textContent('#mood'),'受伤 ↗')
   await p.selectOption('#kind','merchant')
   assert(await p.isDisabled('#roles button[value=guard]'))
   await click('#roles button[value=captive]')
   assert(await p.isDisabled('#gear'))
+  assert.equal(await p.textContent('#mood'),'降服 ↗')
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
 
   await load('../../dist/index.html')
   await click('#mbox [data-close]')
+  // Freeze a real visitor on an unoccupied part of the lane. Check both the
+  // tap target and the live response to separate HP and morale changes.
+  await p.evaluate(()=>document.getElementById('pause').click())
+  await p.evaluate(()=>{
+    const game=__T
+    for(let i=0;i<400&&!game.state.visitors.length;i++)game.step(.1)
+    game.drainFx()
+    const v=game.state.visitors[0]
+    for(const other of game.state.visitors.slice(1))other.progress=-1
+    v.progress=.41
+    v.hp=v.hpMax
+    v.sp=v.spMax
+  })
+  await p.waitForTimeout(350)
+  const tower=await p.locator('#cv').boundingBox()
+  const x=tower.x+tower.width*.214,y=tower.y+tower.height*.81
+  if(mobile)await p.touchscreen.tap(x,y)
+  else await p.mouse.click(x,y)
+  const waitMood=key=>p.waitForSelector('#toast.on .art-icon[style*="-'+key+'"]')
+  await waitMood('proud')
+  await p.evaluate(()=>__T.state.visitors[0].hp=1)
+  await waitMood('hurt')
+  await p.evaluate(()=>__T.state.visitors[0].sp=1)
+  await waitMood('afraid')
+  await p.screenshot({path:'party/out/expression-'+width+'.png'})
+  assert((await p.textContent('#toast')).includes('士气'))
+  await p.evaluate(()=>document.getElementById('pause').click())
   // Speed up the first encounter and force simultaneous depletion, as in ten-minute.test.
   const first=await p.evaluate(()=>{
     const g=window.__T
@@ -69,6 +107,7 @@ async function exercise(browser,width){
     return p.getAttribute(selector,'style')
   }
   const captive=await style('.jail-c .art-icon')
+  assert(captive.includes('-yield'))
   const face=captive.match(/--party-(\d+)-captive/)[1]
   await click('[data-recruit="'+first[2]+'"]')
   assert((await style('.team-pic .art-icon')).includes('--party-'+face+'-guard'))
@@ -81,6 +120,12 @@ async function exercise(browser,width){
   },first[0])
   await click('[data-recruit="'+mob[1]+'"]')
   const lord=await style('.team-pic .art-icon[style*="-lord-"]')
+  await p.evaluate(()=>{
+    const b=__T.state.bosses.find(o=>o.visitorId===32)
+    b.aw=1
+    b.hp=__T.bossMax(b).hp
+  })
+  await style('.team-head .art-icon[style*="-awakened"]')
   const restored=await p.evaluate(uid=>{
     const g=__T,b=g.state.bosses.find(o=>o.visitorId===32)
     if(!g.install('boss',b.uid,0,0).ok)throw Error('lord deployment')
@@ -96,7 +141,7 @@ async function exercise(browser,width){
   await click('[data-w=team]')
   await p.screenshot({path:'party/out/team-'+width+'.png'})
   assert.deepEqual(errors,[])
-  console.log(width+' OK: portrait, doll, export, capture, recruit, deploy, reload')
+  console.log(width+' OK: expressions, live status, portrait, doll, export, capture, recruit, deploy, reload')
   await p.close()
 }
 async function main(){
