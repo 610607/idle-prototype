@@ -137,3 +137,76 @@ test("存档读回来一样；离线一小时有收入", () => {
   const later = createGame(content, raw, { now: Date.now() + 3600 * 1000 });
   assert.ok(later.state.offline && later.state.offline.gain > 0);
 });
+
+// 12-12 收编（#630）：生命和士气一起打空的冒险者降服，开商道后关进牢房；收编成部下用同一张角色卡
+function breakOne(game, pickV) {
+  for (let i = 0; i < 600; i++) {
+    game.step(0.1); game.drainFx();
+    const v = game.state.visitors.find(x => !x.done && x.state === "fight" && pickV(x));
+    if (v) { v.hp = 0; v.sp = 0; simulate(game, 2); return v; }
+  }
+  return null;
+}
+test("降服：商道开放前只给赏金，开放后进牢房；收编成部下、放掉换赎金", () => {
+  const game = createGame(content, null, { seed: 5 });
+  const st = game.state;
+  const v0 = breakOne(game, () => true);
+  assert.equal(v0.end, "dual");
+  assert.equal(game.jailCap(), 0);
+  st.open.push("trade");
+  assert.equal(game.jailCap(), 1);
+  const v1 = breakOne(game, () => true);
+  assert.equal(v1.end, "captured");
+  assert.equal(st.jail.length, 1);
+  const v2 = breakOne(game, () => true);
+  assert.equal(v2.end, "dual", "满了只给赏金");
+  const e = st.jail[0];
+  st.magic = 1e9;
+  const r = game.recruit(e.id);
+  assert.ok(r.ok);
+  const m = game.findMob(r.uid);
+  assert.equal(m.id, e.kind);
+  assert.equal(game.MOBS[m.id].from, e.kind);
+  assert.equal(st.jail.length, 0);
+  // 商人不收编，只换赎金
+  st.jail.push({ id: 9999, kind: "merchant", rar: 0, bounty: 100, region: "trade" });
+  assert.equal(game.recruitCost(st.jail[0]), null);
+  assert.equal(game.recruit(9999).ok, false);
+  const before = st.magic;
+  assert.ok(game.release(9999).ok);
+  assert.ok(st.magic > before);
+});
+test("技能句子两边通用：牧师在冒险者队里奶冒险者，收编后奶部下", () => {
+  const game = createGame(content, null, { seed: 3 });
+  const st = game.state;
+  st.open.push("trade");
+  st.jail = [{ id: 1, kind: "priest", rar: 0, bounty: 10, region: "trade", ilvl: 1 }];
+  st.magic = 1e9;
+  const m = game.findMob(game.recruit(1).uid);
+  game.install("mob", m.uid, 0, 0);
+  const mate = game.findMob(st.floors[0].mobs.find(u => u && u !== m.uid));
+  let healed = false;
+  for (let i = 0; i < 3000 && !healed; i++) {
+    if (mate.revive <= 0) mate.hp = Math.max(1, Math.round(game.mobMax(mate).hp * 0.3));
+    const was = mate.hp;
+    game.step(0.1); game.drainFx();
+    if (mate.revive <= 0 && mate.hp > was + 1 && st.visitors.some(v => !v.done && v.fi === 0)) healed = true;
+  }
+  assert.ok(healed);
+  assert.ok((st.stat["act:o:every"] || 0) > 0);
+});
+test("勇者队长：开前哨后降服的队长收编成层主，已有同名就变觉醒石", () => {
+  const game = createGame(content, null, { seed: 4 });
+  const st = game.state;
+  st.open.push("trade", "outpost");
+  st.magic = 1e9;
+  st.jail = [{ id: 1, kind: "knight", rar: 3, bounty: 10, region: "outpost", leader: true, lv: 6 }, { id: 2, kind: "knight", rar: 3, bounty: 10, region: "outpost", leader: true, lv: 6 }];
+  const r = game.recruit(1);
+  assert.equal(r.kind, "boss");
+  const b = game.findBoss(r.uid);
+  assert.equal(b.id, "hero_knight");
+  assert.equal(b.lv, 6);
+  const souls = st.souls || 0;
+  assert.equal(game.recruit(2).kind, "soul");
+  assert.ok(st.souls > souls);
+});

@@ -468,6 +468,118 @@
 20
 ]
 },
+"boss.hero_bounty": {
+"n": 4,
+"wh": [
+23,
+20
+]
+},
+"boss.hero_bounty.aw10": {
+"n": 4,
+"wh": [
+23,
+20
+]
+},
+"boss.hero_bounty.aw20": {
+"n": 4,
+"wh": [
+23,
+20
+]
+},
+"boss.hero_bounty.aw5": {
+"n": 4,
+"wh": [
+23,
+20
+]
+},
+"boss.hero_knight": {
+"n": 4,
+"wh": [
+24,
+19
+]
+},
+"boss.hero_knight.aw10": {
+"n": 4,
+"wh": [
+24,
+19
+]
+},
+"boss.hero_knight.aw20": {
+"n": 4,
+"wh": [
+24,
+19
+]
+},
+"boss.hero_knight.aw5": {
+"n": 4,
+"wh": [
+24,
+19
+]
+},
+"boss.hero_mage": {
+"n": 4,
+"wh": [
+23,
+21
+]
+},
+"boss.hero_mage.aw10": {
+"n": 4,
+"wh": [
+23,
+21
+]
+},
+"boss.hero_mage.aw20": {
+"n": 4,
+"wh": [
+23,
+21
+]
+},
+"boss.hero_mage.aw5": {
+"n": 4,
+"wh": [
+23,
+21
+]
+},
+"boss.hero_priest": {
+"n": 4,
+"wh": [
+18,
+20
+]
+},
+"boss.hero_priest.aw10": {
+"n": 4,
+"wh": [
+18,
+20
+]
+},
+"boss.hero_priest.aw20": {
+"n": 4,
+"wh": [
+18,
+20
+]
+},
+"boss.hero_priest.aw5": {
+"n": 4,
+"wh": [
+18,
+20
+]
+},
 "boss.lich": {
 "n": 4,
 "wh": [
@@ -1497,6 +1609,13 @@
 20
 ]
 },
+"mob.bounty": {
+"n": 4,
+"wh": [
+23,
+20
+]
+},
 "mob.ghoul": {
 "n": 4,
 "wh": [
@@ -1518,6 +1637,27 @@
 19
 ]
 },
+"mob.hunter": {
+"n": 4,
+"wh": [
+19,
+20
+]
+},
+"mob.knight": {
+"n": 4,
+"wh": [
+24,
+19
+]
+},
+"mob.mage": {
+"n": 4,
+"wh": [
+23,
+21
+]
+},
 "mob.mimic": {
 "n": 4,
 "wh": [
@@ -1536,6 +1676,20 @@
 "n": 4,
 "wh": [
 21,
+20
+]
+},
+"mob.novice": {
+"n": 4,
+"wh": [
+16,
+19
+]
+},
+"mob.priest": {
+"n": 4,
+"wh": [
+18,
 20
 ]
 },
@@ -1599,6 +1753,13 @@
 "n": 4,
 "wh": [
 20,
+20
+]
+},
+"mob.torchbearer": {
+"n": 4,
+"wh": [
+22,
 20
 ]
 },

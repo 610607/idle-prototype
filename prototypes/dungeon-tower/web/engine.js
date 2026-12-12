@@ -20,6 +20,11 @@
     const ITEMS = byId(DATA.items), MOBS = byId(DATA.mobs), BOSSES = byId(DATA.bosses);
     const KINDS = byId(DATA.kinds), REGIONS = byId(DATA.regions), SKILLS = byId(DATA.skills);
     const RUNES = byId(DATA.runes || []);
+    // 统一角色卡：冒险者职业收编后当部下，读的是同一行（生命、士气、攻击、攻速、护甲、伤害属性、特质、技能句子）
+    // 商人、贵族（ransom_x）不收编，只换赎金
+    const recruitable = k => k && !k.ransom_x;
+    for (const k of DATA.kinds) if (recruitable(k) && !MOBS[k.id]) MOBS[k.id] = { id: k.id, from: k.id, elem: k.elem || "blade", hp: k.hp * (B.side_x || 1), sp: k.sp * (B.side_x || 1), atk: k.atk * (B.side_x || 1), aspd: k.aspd, armor: k.armor || 0, traits: (k.traits || []).filter(t => t.startsWith("res_")), skill: { id: k.id }, revive: 1, say: [], innate: [] };
+    const heroOf = kind => DATA.bosses.find(b => b.from === kind) || null;
     const REF_HP = DATA.kinds.reduce((a, k) => a + k.hp, 0) / DATA.kinds.length, REF_SP = DATA.kinds.reduce((a, k) => a + k.sp, 0) / DATA.kinds.length;
     const AFFIX = byId(DATA.affixes.concat(DATA.specials.map(s => Object.assign({ slot: "special" }, s)))), REACTIONS = byId(DATA.reactions);
     const RX_BY_ON = {};
@@ -52,7 +57,8 @@
       for (const [k, need] of Object.entries(r.req)) if (runeLv(k) < need) return false;
       return true;
     }
-    const canBuyRune = id => { const c = runeCost(id); return c != null && runeReqOk(id) && S.magic >= c; };
+    const runeOpen = id => !RUNES[id] || !RUNES[id].open || S.open.includes(RUNES[id].open);
+    const canBuyRune = id => { const c = runeCost(id); return c != null && runeReqOk(id) && runeOpen(id) && S.magic >= c; };
     const magicMult = () => runeK("greed_magic");
     const bountyBonus = () => runeK("greed_bounty") - 1;
     const alchMult = () => runeK("greed_alch");
@@ -267,8 +273,10 @@
       const bb = bountyBonus();
       // 每人属性上下浮动；少数是精英（更硬、赏金更多）；有的多带一个随机特质
       const elite = !isRaid && rng() < Math.min(0.45, B.elite_p * (1 + bb));
+      // 精英带名字和品质（精良或稀有），品质给属性倍数和固有词条，和部下同一张表；讨伐队第一位是队长，传说
+      const rar = opt.leader ? 3 : elite ? wpick((B.elite_rar_w || [0, 1]).map((w, i) => [i, 0, w]))[0] : 0;
       const jit = () => 1 + (rng() * 2 - 1) * B.visitor_jitter;
-      const s = R.scale * (x || 1) * Math.pow(B.heat_hp, h) * (elite ? B.elite_hp : 1);
+      const s = R.scale * (x || 1) * Math.pow(B.heat_hp, h) * (elite ? B.item_rarity_mult[rar] : 1);
       // 新手村的冒险者不带特质（开局只有普通战斗）
       const traits = R.no_traits ? [] : (k.traits || []).slice();
       if (!isRaid && !R.no_traits && rng() < B.extra_trait_p) { const pool = B.extra_traits.filter(t => !traits.includes(t)); if (pool.length) traits.push(pick(pool)); }
@@ -276,8 +284,9 @@
       const sp = traits.includes("brave") ? Math.round(spRaw * (B.brave_sp || 1.5)) : spRaw;
       return {
         id: S.vidSeq++, kind: kindId, party, isRaid: !!isRaid, region: R.id,
-        elite, treasure: !!opt.treasure, hpMax: hp, hp, spMax: sp, sp, atk: Math.max(1, Math.round(k.atk * s * jit())), aspd: k.aspd, armor: 0, armorPct: (B.armor_pct || [])[k.armor || 0] || 0,
-        traits, skills: (k.skills || []).slice(), skillT: {}, bounty: Math.round(R.bounty * (k.bounty_x || 1) * (isRaid ? 3 : 1) * Math.pow(B.heat_gold, h) * (1 + bb * 0.5) * (elite ? B.elite_gold : 1) * jit()),
+        elite, rar, leader: !!opt.leader, nm: rar ? Math.floor(rng() * 10000) : null,
+        treasure: !!opt.treasure, hpMax: hp, hp, spMax: sp, sp, atk: Math.max(1, Math.round(k.atk * s / (elite ? B.item_rarity_mult[rar] : 1) * jit())), aspd: k.aspd, armor: 0, armorPct: (B.armor_pct || [])[k.armor || 0] || 0,
+        traits, actT: {}, bounty: Math.round(R.bounty * (k.bounty_x || 1) * (isRaid ? 3 : 1) * Math.pow(B.heat_gold, h) * (1 + bb * 0.5) * (elite ? B.elite_gold : 1) * jit()),
         st: { hurt: false, laden: !!k.laden || !!opt.treasure, oil: false, dark: false, burn: 0, poison: 0, hurtPrev: false },
         base: 0, mult: 0, trig: 0, rx: {}, rxN: 0, rxTot: 0, credit: [], resN: 0, multGot: {},
         fi: 0, progress: 0, entered: false, state: "walk", fightT: 0, atkT: k.aspd * 0.5, tickT: B.tick_s, done: false, end: null, gained: 0
@@ -285,13 +294,13 @@
     }
     function spawnParty(isRaid) {
       const R = region();
-      const members = isRaid ? R.raid.map(m => [m.kind, m.x]) :
+      const members = isRaid ? R.raid.map(m => [m.kind, m.x, m.leader]) :
         Array.from({ length: R.party[0] + Math.floor(rng() * (R.party[1] - R.party[0] + 1)) + Math.floor(heatOf(R.id) / (B.party_heat_step || 1e9)) }, () => [pick(R.kinds), 1]);
       // 携宝队：整队背着宝物，全拦下必掉银箱以上
       const treasure = !isRaid && rng() < Math.min(0.3, B.treasure_p * (1 + bountyBonus()));
       const p = { id: S.pidSeq++, region: R.id, isRaid: !!isRaid, treasure, defenders: garrison(), vids: [], done: false, spawnAt: S.time };
-      members.forEach(([k, x], i) => {
-        const v = makeVisitor(k, x, isRaid, p.id, { treasure }); ST("spawn"); ST("spawnhp", v.hpMax); ST("spawnsp", v.spMax);
+      members.forEach(([k, x, leader], i) => {
+        const v = makeVisitor(k, x, isRaid, p.id, { treasure, leader }); ST("spawn"); ST("spawnhp", v.hpMax); ST("spawnsp", v.spMax);
         v.progress = -i * 0.22;
         p.vids.push(v.id); S.visitors.push(v);
       });
@@ -687,6 +696,7 @@
       v.rx = {}; v.resN = 0; v.multGot = {}; v.entered = true; v.t0 ??= S.time;
       emit("enter", { fi, v, ctx: { v, fi, sc: 1, src: { kind: "enter", uid: 0 } } });
       if (fl.remains > 0) { fl.remains--; harm(v, v.hpMax * 0.1, null); pushFx({ type: "remains", fi, vid: v.id }); }
+      if (!v.done) runActs(v, "v", fi, "enter");
       checkEnd(v, fi);
     }
 
@@ -705,6 +715,8 @@
         v.settling = false;
       }
       if (end === "dual") for (const r of RX_BY_ON.finish || []) { v.base += Math.round(v.bounty * (r.base || 0) * B.gold_k); v.mult += r.mult || 0; pushFx({ type: "react", fi, vid: v.id, rid: r.id, mult: r.mult || 0 }); }
+      // 降服：生命和士气一起打空的人留下当俘虏（开商道后），赏金照给
+      if (end === "dual" && capture(v)) end = "captured";
       v.done = true; v.end = end; if (!v.traits) ST("BUG:settle_nonvisitor"); else { ST("end:" + end); ST("endfi:" + end + ":" + fi); ST("life", S.time - (v.t0 || S.time)); }
       let gained = 0;
       if (end !== "escaped") {
@@ -740,7 +752,50 @@
       } else S.escapes++;
       v.gained = gained;
       pushFx({ type: "settle", fi, vid: v.id, kind: v.kind, end, gained, raid: v.isRaid, mult: r2((1 + v.mult) * fin) });
-      if (end !== "escaped") emit(dead ? "down" : "flee", { fi, v, who: v });
+      if (end !== "escaped") {
+        emit(dead ? "down" : "flee", { fi, v, who: v });
+        for (const o of theirsHere(fi)) runActs(o, "v", fi, "ally_down");
+      }
+    }
+    // ---------- 牢房：降服的人关在这里，花魔石收编或放掉换赎金 ----------
+    const captureOpen = () => !!B.capture_unlock && S.open.includes(B.capture_unlock);
+    const leaderOpen = () => !!B.leader_unlock && S.open.includes(B.leader_unlock);
+    const jailCap = () => captureOpen() ? (B.jail_cap || 1) + runeLv("jail") : 0;
+    function capture(v) {
+      if (!captureOpen() || (v.leader && !leaderOpen())) return false;
+      S.jail ??= [];
+      if (S.jail.length >= jailCap()) { ST("jail_full"); pushFx({ type: "jail_full", vid: v.id, kind: v.kind }); return false; }
+      const hero = v.leader && heroOf(v.kind);
+      const e = { id: S.uidSeq++, kind: v.kind, rar: v.rar || 0, nm: v.nm, ilvl: ilvlAt(v.region, v.isRaid), bounty: v.bounty, region: v.region, leader: !!hero, lv: hero ? (B.leader_lv || [])[regionIdx(v.region)] || 1 : 0 };
+      S.jail.push(e); ST("capture");
+      pushFx({ type: "capture", vid: v.id, kind: v.kind, rar: e.rar, nm: e.nm, leader: e.leader });
+      return true;
+    }
+    const findJail = id => (S.jail || []).find(e => e.id === id) || null;
+    const canRecruitKind = kind => recruitable(KINDS[kind]);
+    const recruitCost = e => e && canRecruitKind(e.kind) ? Math.round(e.bounty * (B.recruit_x || [10])[e.rar || 0]) : null;
+    const ransomOf = e => e ? Math.round(e.bounty * (B.ransom_k || 1) * magicMult()) : 0;
+    function recruit(id) {
+      const e = findJail(id), c = recruitCost(e);
+      if (c == null || S.magic < c) return { ok: false };
+      S.magic -= c; S.jail = S.jail.filter(x => x !== e); ST("recruit");
+      if (e.leader) {
+        const h = heroOf(e.kind), dup = S.bosses.find(b => b.id === h.id);
+        if (dup) { S.souls = (S.souls || 0) + (B.boss_feed_souls || 2); pushFx({ type: "recruit", kind: "soul", id: h.id, uid: dup.uid }); return { ok: true, kind: "soul", uid: dup.uid }; }
+        const b = newBoss(h.id); b.lv = e.lv || 1; b.nm = e.nm; b.hp = bossMax(b).hp; b.isNew = true; S.bosses.push(b);
+        pushFx({ type: "recruit", kind: "boss", id: h.id, uid: b.uid });
+        return { ok: true, kind: "boss", uid: b.uid };
+      }
+      const m = newMob(e.kind, e.rar, []); m.ilvl = e.ilvl || 1; m.nm = e.nm; m.hp = mobMax(m).hp; m.isNew = true; S.mobs.push(m);
+      pushFx({ type: "recruit", kind: "mob", id: e.kind, uid: m.uid });
+      return { ok: true, kind: "mob", uid: m.uid };
+    }
+    function release(id) {
+      const e = findJail(id); if (!e) return { ok: false };
+      const g = ransomOf(e);
+      S.jail = S.jail.filter(x => x !== e); S.magic += g; S.totalMagic += g; S.recent.push({ t: S.time, m: g }); ST("ransom");
+      pushFx({ type: "ransom", kind: e.kind, n: g });
+      return { ok: true, magic: g };
     }
     function checkEnd(v, fi) {
       if (v.done || v.settling || (v.hp > 0 && v.sp > 0)) return;
@@ -760,14 +815,106 @@
     function liveBoss(fl) { const b = fl.boss && findBoss(fl.boss); return b && b.revive <= 0 ? b : null; }
     function floorClear(fl) { return !liveMobs(fl).length && !liveBoss(fl); }
     function fighters(fi) { return S.visitors.filter(v => !v.done && v.fi === fi && v.state === "fight"); }
+    // 嘲讽：对方优先打他（冒险者、收编的部下一样）
+    const tauntOn = o => !!(o && KINDS[o.kind || (MOBS[o.id] && MOBS[o.id].from)] || {}).taunt;
     function frontVisitor(fi) {
       const fs = fighters(fi);
       if (!fs.length) return null;
-      return fs.find(v => v.skills.includes("taunt")) || fs[0];
+      return fs.find(tauntOn) || fs[0];
+    }
+    // ---------- 技能句子（两边通用）----------
+    // 一句 = 时机 at（every 每隔 s 秒 / enter 登场 / strike 攻击时 / ally_down 同伴倒下）+ 对谁 who + 做什么 do。
+    // 对谁只用相对说法：self 自身、ally 本层同伴、foe 对方全体、front 对方最前、last 对方最后、top 对方生命最高、lord 对方首领。
+    // 同一句放在冒险者身上打部下，收编后打冒险者。side：v 冒险者，o 我方（部下、层主）
+    const kindRow = o => o.kind ? KINDS[o.kind] : (MOBS[o.id] && MOBS[o.id].from ? KINDS[MOBS[o.id].from] : null);
+    const unitRar = (o, side) => side === "v" ? (o.rar || 0) : BOSSES[o.id] ? 0 : mobRar(ownMob(o));
+    function actsOf(o, side) {
+      if (side === "o" && BOSSES[o.id]) return BOSSES[o.id].act || [];
+      const k = kindRow(o); if (!k) return [];
+      const r = unitRar(o, side);
+      return (k.act || []).concat((k.innate || []).slice(0, r).flat());
+    }
+    const unitElem = (o, side) => side === "v" ? (KINDS[o.kind].elem || "blade") : BOSSES[o.id] ? BOSSES[o.id].elem : MOBS[ownMob(o).id].elem;
+    function unitAtk(o, side, fi) {
+      if (side === "v") return o.atk;
+      if (BOSSES[o.id]) return bossMax(o).atk;
+      return mobMax(o).atk * (1 + btK(S.floors[fi] && S.floors[fi].boss && findBoss(S.floors[fi].boss), "mob_atk"));
+    }
+    const oursLive = fi => { const fl = S.floors[fi]; return fl ? [...liveMobs(fl), liveBoss(fl)].filter(Boolean) : []; };
+    const theirsHere = fi => S.visitors.filter(v => !v.done && v.fi === fi && v.entered);
+    function actWho(who, o, side, fi) {
+      const foes = side === "v" ? oursLive(fi) : theirsHere(fi);
+      if (who === "self") return [o];
+      if (who === "ally") return side === "v" ? theirsHere(fi) : oursLive(fi);
+      if (who === "foe") return foes;
+      if (!foes.length) return [];
+      if (who === "last") return [foes[foes.length - 1]];
+      if (who === "top") return [foes.slice().sort((a, b) => b.hp - a.hp)[0]];
+      if (who === "lord") { const l = side === "v" ? liveBoss(S.floors[fi]) : foes.find(v => v.leader); return [l || foes[0]]; }
+      return [side === "v" ? (foes.find(tauntOn) || foes[0]) : (frontVisitor(fi) || foes[0])];
+    }
+    const maxHpOf = (o, side) => side === "v" ? o.hpMax : BOSSES[o.id] ? bossMax(o).hp : mobMax(o).hp;
+    function runActs(o, side, fi, at, only) {
+      for (const a of only ? [only] : actsOf(o, side)) {
+        if (a.at !== at) continue;
+        const atk = unitAtk(o, side, fi);
+        let any = false;
+        for (const tg of actWho(a.who, o, side, fi)) {
+          if (!tg || (side === "v" && o.done)) continue;
+          for (const op of a.do) {
+            if (op.hit) {
+              const elem = op.hit === "own" ? unitElem(o, side) : op.hit, n = atk * (op.x || 1);
+              if (tg === o) continue;
+              if (side === "v") hurtOurs(tg, n, elem, !!BOSSES[tg.id], fi, o);
+              else if (!tg.done) { hit({ v: tg, fi, sc: 1, armor: true, unit: atk, src: { kind: BOSSES[o.id] ? "boss" : "mob", uid: o.uid } }, elem, n); checkEnd(tg, fi); }
+              any = true;
+            } else if (op.heal) {
+              const tside = tg.kind ? "v" : "o";
+              if (op.heal === "sp") { if (tside === "v" && !tg.done) { tg.sp = Math.min(tg.spMax, tg.sp + Math.round(tg.spMax * (op.n || 0.1))); any = true; } continue; }  // 我方士气先不生效
+              const amt = Math.round(op.atk ? atk * op.atk : maxHpOf(tg, tside) * (op.n || 0.1));
+              if (tside === "v") { if (tg.done) continue; tg.hp = Math.min(tg.hpMax, tg.hp + amt); emit("heal", { fi, v: tg }); }
+              else if (tg.revive <= 0) tg.hp = Math.min(maxHpOf(tg, tside), tg.hp + amt);
+              any = true;
+            } else if (op.haste) { tg.hasteT = op.s || 6; tg.hasteX = 1 + op.haste; any = true; }
+            else if (op.self_burn && side === "v") addStack(o, "burn", op.self_burn, pw());
+          }
+        }
+        if (any) { ST("act:" + side + ":" + at); if (a.id && side === "v") pushFx({ type: "vskill", fi, vid: o.id, id: a.id }); }
+      }
+    }
+    // 每隔几秒的句子：本层有对手才计时
+    function tickActs(o, side, fi, dt) {
+      if (o.hasteT > 0) o.hasteT -= dt;
+      const list = actsOf(o, side);
+      for (let i = 0; i < list.length; i++) {
+        const a = list[i]; if (a.at !== "every") continue;
+        o.actT ??= {};
+        o.actT[i] = (o.actT[i] ?? a.s * 0.5) - dt;
+        if (o.actT[i] <= 0) { o.actT[i] += a.s; runActs(o, side, fi, "every", a); }
+      }
+    }
+    const aspdOf = (o, base) => o.hasteT > 0 ? base / (o.hasteX || 1) : base;
+    // 我方挨打：护甲减物理伤害，抗性减半（写在部下、层主那一行）；倒下后计复活
+    function hurtOurs(tgt, n, elem, isBoss, fi, by) {
+      if (!tgt || tgt.revive > 0) return;
+      const d = isBoss ? BOSSES[tgt.id] : MOBS[ownMob(tgt).id];
+      if (elem === "blade") n *= 1 - ((B.armor_pct || [])[d.armor || 0] || 0);
+      if ((d.traits || []).includes("res_" + elem)) n *= 0.5;
+      tgt.hp -= Math.max(1, Math.round(n));
+      if (tgt.hp > 0) return;
+      tgt.hp = 0;
+      const lordK = S.floors[fi] && S.floors[fi].boss && findBoss(S.floors[fi].boss);
+      tgt.revive = isBoss ? B.boss_revive_s * reviveMul() * Math.max(0.2, 1 - btK(tgt, "revive"))
+        : B.mob_revive_s * reviveMul() * ((formOf(ownMob(tgt)) && formOf(ownMob(tgt)).revive) || MOBS[tgt.id].revive || 1) * Math.max(0.2, 1 - btK(lordK, "mob_revive"));
+      tgt.reviveMax = tgt.revive;
+      ST(isBoss ? "bossdown" : "mobdown"); pushFx({ type: isBoss ? "boss_down" : "mob_down", fi, uid: tgt.uid });
+      if (!isBoss) emit("mdown", { fi, mob: tgt, by });
+      for (const o of oursLive(fi)) runActs(o, "o", fi, "ally_down");
     }
     function mobAttack(m, fi) {
       const d = MOBS[m.id], mx = mobMax(m);
-      const v = frontVisitor(fi);
+      const aim = (kindRow(ownMob(m)) || {}).aim;
+      const v = aim === "top" ? fighters(fi).sort((a, b) => b.hp - a.hp)[0] : frontVisitor(fi);
       if (!v) return;
       m.hits++;
       const n = mx.atk * (1 + btK(S.floors[fi].boss && findBoss(S.floors[fi].boss), "mob_atk"));
@@ -784,6 +931,7 @@
       const nth = (mobSays(m).find(x => x.at === "strike" && x.nth && m.hits % x.nth === 0));
       pushFx({ type: "mob_atk", fi, uid: m.uid, vid: v.id, skill: nth ? d.skill.id : null });
       emit("strike", { fi, v, mob: m });
+      runActs(m, "o", fi, "strike");
       checkEnd(v, fi);
     }
     function bossAttack(b, fi) {
@@ -802,29 +950,15 @@
       pushFx({ type: "boss_skill", fi, uid: b.uid, id: BOSSES[b.id].skill.id });
       return true;
     }
+    // 冒险者普攻：嘲讽的部下先挨打；“优先攻击对方生命最高的”（赏金猎人）挑最肉的
     function visitorAttack(v, fl, fi) {
       const ms = liveMobs(fl), bs = liveBoss(fl);
-      let tgt = null, isBoss = false;
-      if (v.skills.includes("behead") && bs) { tgt = bs; isBoss = true; }
-      else if (ms.length) tgt = ms[0];
-      else if (bs) { tgt = bs; isBoss = true; }
+      const tgt = KINDS[v.kind].aim === "top" ? [...ms, bs].filter(Boolean).sort((a, b) => b.hp - a.hp)[0] : (ms.find(tauntOn) || ms[0] || bs);
       if (!tgt) return;
-      let n = v.atk;
-      if (v.skills.includes("fireball") && (v.skillT.fireball ?? 0) <= 0) {
-        n *= B.fireball_x; v.skillT.fireball = DATA.vskills.fireball.cd; addStack(v, "burn", 1, pw());
-        pushFx({ type: "vskill", fi, vid: v.id, id: "fireball" });
-      }
-      tgt.hp -= n;
+      const isBoss = tgt === bs, n = v.atk;
       pushFx({ type: "v_atk", fi, vid: v.id, uid: tgt.uid, boss: isBoss, n });
-      if (tgt.hp <= 0) {
-        tgt.hp = 0;
-        const lordK = S.floors[fi] && S.floors[fi].boss && findBoss(S.floors[fi].boss);
-        tgt.revive = isBoss ? B.boss_revive_s * reviveMul() * Math.max(0.2, 1 - btK(tgt, "revive"))
-          : B.mob_revive_s * reviveMul() * ((formOf(ownMob(tgt)) && formOf(ownMob(tgt)).revive) || MOBS[tgt.id].revive || 1) * Math.max(0.2, 1 - btK(lordK, "mob_revive"));
-        tgt.reviveMax = tgt.revive;
-        ST(isBoss ? "bossdown" : "mobdown"); pushFx({ type: isBoss ? "boss_down" : "mob_down", fi, uid: tgt.uid });
-        if (!isBoss) emit("mdown", { fi, mob: tgt, by: v });
-      }
+      hurtOurs(tgt, n, KINDS[v.kind].elem || "blade", isBoss, fi, v);
+      runActs(v, "v", fi, "strike");
     }
     function moveOn(v) {
       emit("leave", { fi: v.fi, v });
@@ -844,7 +978,7 @@
       const fl = S.floors[fi];
       const fb2 = boss2(liveBoss(fl)), rv = (fb2 && fb2.revive_x) || 1;
       const lord = fl.boss && findBoss(fl.boss);
-      for (const uid of fl.mobs) { const m = uid && findMob(uid); if (m) m.floorAspdX = (fb2 && fb2.aspd_x) || 1; if (m && m.revive > 0) { m.revive -= dt * rv; if (m.revive <= 0) { m.revive = 0; m.hp = mobMax(m).hp; pushFx({ type: "revive", fi, uid }); emit("rise", { fi, mob: m }); } } }
+      for (const uid of fl.mobs) { const m = uid && findMob(uid); if (m) m.floorAspdX = (fb2 && fb2.aspd_x) || 1; if (m && m.revive > 0) { m.revive -= dt * rv; if (m.revive <= 0) { m.revive = 0; m.hp = mobMax(m).hp; pushFx({ type: "revive", fi, uid }); emit("rise", { fi, mob: m }); runActs(m, "o", fi, "enter"); } } }
       // 回血：活着的小怪、首领每秒回最大生命的一定比例，打成持久战
       const mReg = (B.mob_regen || 0) + btK(lord, "mob_regen");
       for (const uid of fl.mobs) { const m = uid && findMob(uid); if (m && m.revive <= 0) { const mx = mobMax(m).hp; if (m.hp < mx) m.hp = Math.min(mx, m.hp + mx * mReg * dt); } }
@@ -869,11 +1003,13 @@
           emit("boss", { fi, boss: b });
         }
         b.atkT -= dt;
-        if (b.atkT <= 0) { b.atkT = bossMax(b).aspd; bossAttack(b, fi); }
+        if (b.atkT <= 0) { b.atkT = aspdOf(b, bossMax(b).aspd); bossAttack(b, fi); }
       } else if (b) b.exposed = false;
+      if (b && b.revive <= 0) tickActs(b, "o", fi, dt);
       for (const m of liveMobs(fl)) {
+        tickActs(m, "o", fi, dt);
         m.atkT -= dt;
-        if (m.atkT <= 0) { m.atkT = mobMax(m).aspd; mobAttack(m, fi); }
+        if (m.atkT <= 0) { m.atkT = aspdOf(m, mobMax(m).aspd); mobAttack(m, fi); }
       }
       for (const v of vs) {
         if (v.done) continue;
@@ -884,25 +1020,20 @@
           continue;
         }
         v.fightT += dt;
-        for (const k in v.skillT) v.skillT[k] -= dt;
+        tickActs(v, "v", fi, dt);
+        if (v.done) continue;
         v.tickT -= dt;
         if (v.tickT <= 0) {
           v.tickT += B.tick_s;
           const dp = v.dp || {};
           const dot = v.st.poison + v.st.burn;
           if (dot > 0) { const dd = Math.max(1, Math.round((v.st.poison * (dp.poison || pw()) * (resisted(v, "res_poison") ? 0.5 : 1) + v.st.burn * (dp.burn || pw()) * (resisted(v, "res_fire") ? 0.5 : 1)) * B.dot_k)); ST("dmg:dot:" + (v.st.poison ? "poison" : "burn"), Math.min(v.hp, dd)); v.hp = Math.max(0, v.hp - dd); v.st.hurt = true; }
-          if (v.skills.includes("heal") && (v.skillT.heal ?? 0) <= 0) {
-            v.skillT.heal = DATA.vskills.heal.cd;
-            for (const o of fighters(fi)) { o.hp = Math.min(o.hpMax, o.hp + Math.round(B.heal_n * region().scale)); emit("heal", { fi, v: o }); }
-            pushFx({ type: "vskill", fi, vid: v.id, id: "heal" });
-          }
           checkEnd(v, fi);
           if (v.done) continue;
         }
         if (floorClear(fl)) { moveOn(v); continue; }
-        if (v.skills.includes("dash") && v.fightT >= B.dash_s) { pushFx({ type: "vskill", fi, vid: v.id, id: "dash" }); moveOn(v); continue; }
         v.atkT -= dt;
-        if (v.atkT <= 0) { v.atkT = v.aspd; visitorAttack(v, fl, fi); }
+        if (v.atkT <= 0) { v.atkT = aspdOf(v, v.aspd); visitorAttack(v, fl, fi); }
       }
     }
 
@@ -933,7 +1064,7 @@
     // 宝箱等级：木 铜 银 金。本队有人崩解或倒在 B2 以下，银金更容易；连拦多队及符文再加；保底
     function rollTier(vs) {
       const w = B.pack_tier_w.slice();
-      const good = (vs || []).filter(v => v.end === "dual" || (v.end !== "escaped" && v.fi >= 1)).length;
+      const good = (vs || []).filter(v => v.end === "dual" || v.end === "captured" || (v.end !== "escaped" && v.fi >= 1)).length;
       let k = Math.min(B.pack_tier_boost_cap, Math.pow(B.pack_tier_boost, good)) * packLuckMult();
       if ((S.streak || 0) >= B.pack_streak_n) k *= B.pack_streak_boost;
       w[2] *= k; w[3] *= k;
@@ -1668,7 +1799,7 @@
     function regionInfo(id) {
       const R = REGIONS[id];
       const kinds = [...new Set(R.kinds)].map(k => KINDS[k]);
-      return { id, scale: R.scale, bounty: R.bounty, packCd: R.pack_cd, packP: R.pack_p ?? B.pack_base_p, party: R.party, unlock: R.unlock, kinds: kinds.map(k => k.id), traits: [...new Set(kinds.flatMap(k => k.traits || []))], skills: [...new Set(kinds.flatMap(k => k.skills || []))], open: S.open.includes(id), cleared: S.cleared.includes(id), raid: R.raid, raidBoss: R.raid_boss, pool: R.pool };
+      return { id, scale: R.scale, bounty: R.bounty, packCd: R.pack_cd, packP: R.pack_p ?? B.pack_base_p, party: R.party, unlock: R.unlock, kinds: kinds.map(k => k.id), traits: [...new Set(kinds.flatMap(k => k.traits || []))], skills: [...new Set(kinds.flatMap(k => (k.act || []).map(a => a.id).filter(Boolean)))], open: S.open.includes(id), cleared: S.cleared.includes(id), raid: R.raid, raidBoss: R.raid_boss, pool: R.pool };
     }
 
     // ---------- 存档、离线 ----------
@@ -1726,6 +1857,7 @@
       rerollCost, socketGlyph, unsocketGlyph, mergeGlyph, glyphMergeable, findGlyph, wordOf, scrapMobValue, scrapMobMagic, power, markSeen, markAllSeen, autoScrapMax, autoScrapCap, socketsOf, sockKind, SOCK, usedSockets, pairOn, tierMax, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveMul,
       step, drainFx, magicPerSec, setRegion, startRaid, raidReady, openPack, install, uninstall,
       raidNeed, stopsIn, deployAll, deployCount, pw, setHeat, setAutoHeat, heatOf, heatMaxOf, heatCapOf, autoFill, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill,
+      jailCap, captureOpen, leaderOpen, recruitCost, ransomOf, recruit, release, findJail, actsOf, heroOf, runeOpen,
       exportSave, loadSave, startNew, has, TAGS, chainCap, setForm, formOpen, formOf, recOf, awOf, mobSays, bossSays, whenOf, rosterNeed, ownMob, troopSize, bossXpNeed, mobInnate, sayW, raiseIlvl, ilvlUpCost, ilvlTarget, nextLadder, awaken, awCost, awTier, scrapGlyph
     };
   }
