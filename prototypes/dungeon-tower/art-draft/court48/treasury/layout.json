@@ -1,0 +1,6 @@
+{
+  "items": ["spikes","torch","chest","skeleton_t","bat_t","altar","barrel","brazier","wisp_t","ember","shroom","web","slime_t","coffin","wraith","gallows","weeping","scales","maiden","reliquary","bell","banner"],
+  "mobs": ["skeleton","bat","zombie","rat","slime","wisp","mimic","ghoul","fox","moth"],
+  "bosses": ["ratking","shade","salamander","lich","manticore","doppel","succubus"],
+  "kinds": ["novice","hunter","torchbearer","bounty","mage","priest","knight","merchant","noble"]
+}

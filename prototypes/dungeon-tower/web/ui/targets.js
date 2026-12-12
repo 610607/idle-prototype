@@ -5,11 +5,11 @@ function targetShelf(region, info, t, artStyle) {
     const target = t(kind + "." + id);
     const label = active ? t("hunt.cancel",{target}) : t("hunt.focus", {target});
     return `<button class="target" aria-label="${label}" aria-pressed="${active}" title="${label}" data-huntset="${region}|${active ? "" : key}">
-      <span class="art-icon" style="${artStyle(kind+"."+id,36)}"></span>
-      <span>${target}</span>${active ? `<small>${t("hunt.selected")}</small>` : ""}
+      <span class="art-icon" style="${artStyle(kind+"."+id,48)}"></span>
+      <span>${target}</span>
     </button>`;
   });
   return `<section class="targets"><div class="shelf-title">${t("hunt.ground",{region:t("region."+region)})}
-    ${info.key ? `<button class="sm" data-huntset="${region}|">${t("hunt.none")}</button>` : ""}</div>
+    ${info.key ? `<strong>${t("hunt.selected")} · ${t(info.key.replace(":", "."))}</strong><button class="sm" data-huntset="${region}|">${t("hunt.none")}</button>` : ""}</div>
     <div class="target-list">${tiles.join("")}</div></section>`;
 }

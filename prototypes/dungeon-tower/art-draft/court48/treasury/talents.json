@@ -1,0 +1,26 @@
+{
+  "prompt": "Expand this original JRPG pixel inventory with 16 NEW skill icons in exactly FOUR columns and FOUR rows on a square sheet. Same bold saturated polished pixel-art treasures, chunky readable 32px clusters, thick dark plum almost black pixel outlines around each, light from upper left, small white facet highlights, bright jewel colors, sharp clearly stepped edges. Each object centered in an equal invisible square cell using 76% of the space, ample empty gutters. Uniform flat solid chroma-key lime green #70ff00 backdrop, no green within objects. NO numbers or lettering, no additional sparkle particles, no shadows, no glow, no dividing lines, no frames, no scenery. Follow strict order. Row 1: a steel pickaxe with wooden handle diagonally, a descending dark blue stone staircase, golden magnifying glass with cyan lens, a turquoise four-leaf clover with gold edge. Row 2: an open wooden treasure chest full of gold coins, a cracked purple gem splitting into fragments, a gold hourglass with blue sand, a red heart ruby. Row 3: two silver interlocking chain links diagonally, a dark iron barred prison door, golden winged ivory angel feather, a crimson potion flask with a cork. Row 4: a silver pocket watch with blue dial, purple starburst of energy, two overlapping violet spell cards, a gold socket ring with blue hexagonal gemstone.",
+  "transparent_background": false,
+  "referenced_image_paths": [
+    "src/icon.png"
+  ],
+  "output": "src/talents.png",
+  "ids": [
+    "pick",
+    "stair",
+    "search",
+    "luck",
+    "open",
+    "break",
+    "hourglass",
+    "heart",
+    "chain",
+    "jail",
+    "wing",
+    "potion",
+    "clock",
+    "burst",
+    "cards",
+    "ring"
+  ]
+}

@@ -56,7 +56,7 @@
     const nodes = G.bossTree(b), pts = G.bossTalPoints(b);
     const stOf = id => G.btLv(b, id) >= G.btNode(b, id).max ? "max" : !G.bossTalReqOk(b, id) ? "locked" : G.canBossTal(b, id) ? "can" : "open";
     if (!btSel) btSel = (nodes.find(n => stOf(n.id) === "can") || nodes[0]).id;
-    const tree = treeHtml(nodes, { lv: id => G.btLv(b, id), st: stOf, ic: id => "icon.bt." + id, name: id => t("btal." + id), attr: "data-bnode", sel: btSel, root: `<div class="art-icon" style="${artStyle(artOf("boss", b), PHONE() ? 32 : 40)}"></div>` });
+    const tree = treeHtml(nodes, { lv: id => G.btLv(b, id), st: stOf, ic: id => "icon.bt." + id, name: id => t("btal." + id), attr: "data-bnode", sel: btSel, root: `<div class="art-icon" style="${artStyle(portraitOf("boss", b), PHONE() ? 32 : 40)}"></div>` });
     if (!G.btNode(b, btSel)) btSel = nodes[0].id;
     const n = G.btNode(b, btSel), lv = G.btLv(b, btSel), can = G.canBossTal(b, btSel);
     const reqs = !G.bossTalReqOk(b, btSel) ? Object.entries(n.req || {}).map(([k, m]) => t("rune_req", { name: t("btal." + k), n: m })).join(" · ") : "";

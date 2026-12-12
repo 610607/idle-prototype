@@ -24,8 +24,23 @@
     if (html !== pageHtml || lastTab !== tab) {
       const body = $("page-body"), top = lastTab === tab ? body.scrollTop : 0, g0 = $("dk-grid") || $("wk-grid"), gTop = lastTab === tab && g0 ? g0.scrollTop : 0;
       const r0 = document.querySelector(".wk-rows"), rTop = r0 ? r0.scrollTop : 0;
+      // 战斗更新会重建编队。保留同一层、同一页的滚动位置。
+      const sameFloor = tab === "here" && lastTab === tab && body.querySelector(".dk")?.dataset.floor === String(activeFi);
+      const offsets = new Map();
+      if (sameFloor) {
+        for (const selector of [".dk", ".dk.idle .dk-bar", ".dk-grid.shelf", ".dk-sheet"]) {
+          const y = body.querySelector(selector)?.scrollTop;
+          if (y) offsets.set(selector, y);
+        }
+      }
       body.innerHTML = html; body.scrollTop = top;
-      const g1 = $("dk-grid") || $("wk-grid"); if (g1) g1.scrollTop = gTop; markDrop();
+      for (const [selector, y] of offsets) {
+        const panel = body.querySelector(selector);
+        if (panel) panel.scrollTop = y;
+      }
+      const g1 = $("dk-grid") || $("wk-grid");
+      if (g1 && (tab === "bag" || sameFloor && g0?.dataset.list === g1.dataset.list)) g1.scrollTop = gTop;
+      markDrop();
       const r1 = document.querySelector(".wk-rows"); if (r1) r1.scrollTop = rTop;
       // 手机：选中的格子滚进抽屉上面露出的两行
       if (tab === "bag" && sel && sel.uid !== wkLastSel && g1) { const c = g1.querySelector(".cell.sel"); if (c && PHONE()) g1.scrollTop = c.offsetTop - g1.offsetTop - 4; }

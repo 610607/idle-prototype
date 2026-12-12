@@ -73,22 +73,6 @@
     if (b.dataset.sk) { G.setSkill(sheetCtx.skill, b.dataset.sk); save(); dirty = true; closeSheet(); }
   });
 
-  // 本层接下来：首领下一次觉醒、部下下一个形态、开新层（中段干等时有个盼头）
-  function goals(fl) {
-    const out = [], b = fl.boss && G.findBoss(fl.boss);
-    if (b && b.revive > 0) out.push(t("goal_boss_dead", { name: nameOf("boss", b) }));
-    if (b && G.bossTalPoints(b) > 0) out.push(t("goal_boss_pt", { name: nameOf("boss", b), n: G.bossTalPoints(b) }));
-    if (b) { const a = (G.BOSSES[b.id].aw || []).find(x => b.lv < x.lv); if (a) out.push(t("goal_aw", { name: nameOf("boss", b), n: a.lv, lv: b.lv, x: b.xp || 0, need: G.bossXpNeed(b) })); }
-    const seen = new Set();
-    for (const u of fl.mobs) {
-      const m = u && G.findMob(u), o = m && G.ownMob(m); if (!o || seen.has(o.id)) continue; seen.add(o.id);
-      const f = (G.MOBS[o.id].forms || []).find(x => !G.formOpen(o, x)); if (!f) continue;
-      out.push(t("goal_form", { name: nameOf("mob", o), form: t("form." + o.id + "_" + f.id), what: t("rec." + f.need.key.replace(":", "_")), n: Math.min(G.recOf(o, f.need), f.need.n), need: f.need.n }));
-    }
-    const nl = G.nextLadder(S().region); if (nl) out.push(t("goal_ladder", { n: nl.lv, now: G.heatMaxOf(S().region), what: t("ladder." + nl.kind) }));
-    const dc = G.digCost(); if (dc != null) out.push(dc <= S().magic ? t("goal_dig_ok", { n: S().floors.length + 1 }) : t("goal_dig", { n: S().floors.length + 1, c: nf(dc - S().magic) }));
-    return out;
-  }
   // ---------- 顶栏：魔力、地区悬赏、卡包、下个目标 ----------
   function milestone() {
     const st = S(), rid = st.region;

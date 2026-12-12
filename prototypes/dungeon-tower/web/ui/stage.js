@@ -78,14 +78,7 @@
     sfx.push({ key, x, y, vid:opt?.vid, t: performance.now() + ((opt && opt.delay) || 0), fps: (opt && opt.fps) || 16, sc: (opt && opt.sc) || SC, flip: opt && opt.flip, fi: opt?.fi ?? activeFi });
   }
   const ELEM_FX = { blade: "fx.blade", fire: "fx.fire", poison: "fx.poison", dark: "fx.dark" };
-  function advAnim(v, now, lk, hk) {
-    const base = "adv." + v.kind + ".";
-    if (hk > 0.3) return [base + "hit", Math.min(2, Math.floor((1 - hk) * 3))];
-    if (lk > 0) return [base + "atk", Math.min(2, Math.floor((1 - lk) * 3))];
-    if (v.state === "walk") return [base + "walk", Math.floor(now / 150 + v.id)];
-    return [base + "idle", Math.floor(now / 260 + v.id * 0.7)];
-  }
-  function guyKey(kind, a) { return LIBM["adv." + kind + "." + a] ? "adv." + kind + "." + a : "adv.novice." + a; }
+  const guyKey = kind => LIBM["adv." + kind] ? "adv." + kind : "adv.novice";
 
   function idleLift(unit, now) {
     if (RM || unit.revive > 0) return 0;
@@ -233,8 +226,7 @@
       ctx.beginPath(); ctx.ellipse(sx, ty - 3, 12, 4, 0, 0, Math.PI * 2); ctx.stroke();
       const lp = lunges["v" + v.id], lk = lp ? Math.max(0, 1 - (now - lp) / 240) : 0, hk = hurtK("v" + v.id, now);
       if (!dolls.actor(ctx, look, v, now, sx, ty, lk, hk, speed * TS, RM, acc)) {
-        const [ak, fr] = advAnim(v, now, lk, hk);
-        withFlash(hk, () => drawLib(ctx, LIBM[ak] ? ak : guyKey(v.kind, ak.split(".").pop()), fr, sx + Math.round(lk * 6) - Math.round(hk * 3), ty + 6, SC, true));
+        withFlash(hk, () => drawLib(ctx, guyKey(v.kind), 0, sx + Math.round(lk * 6) - Math.round(hk * 3), ty, 1, false));
       }
       const bw = 22, bx = Math.round(sx - bw / 2), by = Math.max(y0 + 2, ty - 66);
       ctx.fillStyle = "#09070ce8"; ctx.fillRect(bx - 1, by - 1, bw + 2, 7);
@@ -274,10 +266,10 @@
       const g = ghosts[i], k = (now - g.t) / g.dur;
       if (k >= 1) { ghosts.splice(i, 1); continue; }
       if (g.mode === "fall") {
-        if (!dolls.depart(ctx, g, k, g.x, now)) drawLib(ctx, guyKey(g.kind, "down"), 0, g.x, g.y + 6, SC, true, 1 - k * k);
+        if (!dolls.depart(ctx, g, k, g.x, now)) drawLib(ctx, guyKey(g.kind), 0, g.x, g.y, 1, false, 1 - k * k);
       } else {
         const x = g.x - k * W * 0.25;
-        if (!dolls.depart(ctx, g, k, x, now)) drawLib(ctx, guyKey(g.kind, "walk"), Math.floor(now / 90), x, g.y + 6, SC, false, 1 - k * k);
+        if (!dolls.depart(ctx, g, k, x, now)) drawLib(ctx, guyKey(g.kind), 0, x, g.y, 1, true, 1 - k * k);
         ctx.font = "900 13px sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#ffe08a"; ctx.fillText("!", x, g.y - 48); ctx.textAlign = "left";
       }
     }
@@ -411,6 +403,7 @@
     if (h.kind === "visitor") { watchVisitor(h.v,h.look); return; }
     if (h.kind === "floor") return;
     const occ = occOf(h);
+    if (pick && (pick.auto != null || pick.kind !== h.kind)) pick = null;
     if (pick && pick.kind === h.kind && pick.uid !== occ) { place(pick.kind, pick.uid, h.fi, h.si); pick = null; return; }
     slotSel = { kind: h.kind, fi: h.fi, si: h.si }; dkKind = h.kind; dkDetail = false;
     setFloor(h.fi);

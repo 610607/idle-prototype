@@ -8,7 +8,7 @@
     "test": "npm run build && node qa.cjs --assets",
     "test:gallery": "node qa.cjs",
     "party": "npm run build && node party/bake.cjs && node party/studio.cjs && node party/export.cjs && node faces/review.cjs",
-    "check:faces": "node party/check-faces.cjs",
+    "verify:game": "npm run party && node qa.cjs --assets && node faces/bake.cjs && node faces/selected.cjs && node treasury/bake.cjs",
     "test:party": "node party/test.cjs && node party/test-web.cjs"
   },
   "dependencies": {

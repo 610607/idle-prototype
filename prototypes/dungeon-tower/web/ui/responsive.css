@@ -26,20 +26,6 @@
   .rune-cols { grid-template-columns:minmax(0, 1fr); }
   .slot { width:70px; min-height:60px; }
   .fc { width:104px; min-height:134px; padding:6px; }
-  .dk { grid-template-columns:minmax(0, 1fr); grid-template-rows:28px auto 32px minmax(0, 1fr) 76px; grid-template-areas:"title" "slots" "filter" "grid" "bar"; column-gap:0; }
-  .dk-title { padding:0 9px; }
-  .dk-slots { padding:2px 6px 6px; gap:4px; }
-  .dk-row { grid-template-columns:20px repeat(4, 68px); gap:3px; }
-  .dk-lab { padding:0; } .dk-lab b { font-size:12px; width:13px; line-height:1.25; word-break:break-all; white-space:normal; } .dk-lab i { display:none; }
-  .cell.lm { width:68px; height:142px; }
-  .dk-col .cell { width:52px; height:52px; }
-  .dk-slots.lmv .cell.lm { min-height:200px; }
-  .cell.lm .lm-pic { top:36%; }
-  .cell.lm .lm-nm { font-size:12px; bottom:22px; } .cell.lm .lm-lv { font-size:10.5px; }
-  .cell.lm .lm-q { top:30px; }
-  .dk-title .dim { display:none; }
-  .dk-filter { padding:0 9px; }
-  .dk-grid { padding:0 9px 8px; grid-template-columns:repeat(5, 68px); }
   .dk-bar { flex-direction:row; align-items:center; gap:8px; padding:4px 8px; border-left:0; border-top:1px solid var(--line); }
   .bar-txt { flex:1 1 auto; }
   .bar-l { font-size:12.5px; line-height:1.35; }

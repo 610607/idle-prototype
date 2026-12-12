@@ -1,0 +1,38 @@
+.jail { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:6px; margin-bottom:10px; }
+.jail-c { display:flex; gap:8px; align-items:center; padding:6px 8px; border:1px solid #4a3a5a; background:#140f1a; border-radius:4px; min-height:58px; }
+.jail-c.empty { border-style:dashed; opacity:.75; }
+.jail-c .art-icon { flex:none; }
+.jail-t { min-width:0; line-height:1.35; }
+.jail-b { display:flex; gap:6px; margin-top:4px; flex-wrap:wrap; }
+.jail-note { margin:-2px 0 10px; }
+.team-ab .ability-row { padding:6px 0; border-bottom:1px solid var(--line); line-height:1.5; }
+.team-ab .ability-row button { margin-left:6px; white-space:nowrap; }
+.team { display:grid; grid-template-columns:clamp(322px,35%,405px) minmax(0,1fr); gap:14px; align-items:start; }
+.team-jail { grid-column:1/-1; }
+.team-h { display:flex; align-items:center; gap:10px; color:var(--gold); font-size:14px; font-weight:700; letter-spacing:1px; }
+.team-h::after { content:""; flex:1; background:#4c3853; height:1px; }
+.team-row { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; margin:5px 0 10px; }
+.team-head {
+  position:relative; padding:1px 0; border:2px solid var(--line); background:#2a2642;
+  display:grid; justify-items:center; color:#e5d8ee; font-size:11px; box-shadow:inset 0 -17px #161329;
+}
+.team-head.off { filter:saturate(.65); color:var(--dim); background:#211e32; }
+.team-head.on { border-color:var(--gold); background:#4d3143; color:var(--gold); filter:none; }
+.team-head .team-name { line-height:16px; white-space:nowrap; }
+.team-head .bd { position:absolute; top:2px; right:2px; width:8px; height:8px; background:#ff6b5a; }
+.team-det { display:grid; grid-template-columns:168px minmax(0,1fr); gap:9px; }
+.team-det > div { background:#211d35; border:1px solid var(--line); padding:8px; min-width:0; }
+.team-det .team-pic {
+  grid-row:1; grid-column:1; display:flex; flex-direction:column; align-items:center; gap:4px;
+  color:#ffe7ae; font-size:13px; padding:4px; text-align:center;
+}
+.team-pic .big { width:100%; padding:4px 0; background:var(--hall) center / cover; image-rendering:pixelated; border:1px solid var(--brass); display:grid; place-items:center; }
+.team-pic .next { filter:brightness(0) opacity(.55); }
+.team-ab { grid-column:1/-1; }
+.team-jail .team-h { margin-bottom:6px; }
+@media(max-width:760px) {
+  .team { grid-template-columns:minmax(0,1fr); gap:6px; }
+  .team-det { grid-template-columns:clamp(110px,32vw,144px) minmax(0,1fr); gap:6px; }
+  .team-det .small { font-size:12px; }
+}
+@media(max-width:359px) { .team-head .team-name { font-size:10px; } }

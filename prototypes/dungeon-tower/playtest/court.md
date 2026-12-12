@@ -36,3 +36,10 @@ node playtest/court.js /tmp/court-play
 ## 改界面时
 
 web/template.html 保留页面骨架、存档和主循环。web/build.py 按顺序拼接 web/ui 下的普通脚本和样式，仍共用同一个闭包。战斗绘制在 stage，事件反馈在 feedback 和 sparks。编队、图鉴、合成、天赋和地区各自生成页面，cells 和 targets 负责复用的卡格和目标列表。开箱在 rewards，战报在 reports。界面动效使用独立时钟，不消耗玩法随机数。
+
+## G 版编队与图鉴回归
+
+- 从新档选择钉板追踪，切到道具。已上阵的两块钉板不计入本层可选数。再选一个槽，切回追踪，检查高亮和取下按钮同时消失。桌面将已装备道具拖到追踪目标，原槽保持不变。
+- 图鉴对照骷髅兵头像与模型的图集位置。evolved 截图临时补齐十种部下的战绩并切到最终形态，检查十张头像和鼠王各不相同、三尾狐仙的头像与全身分离。截图后恢复原进度。
+- 开第二层后一键上阵，选仓库道具，确认出现对应槽位高亮。切换部下后不再保留道具选择。手机和桌面共用相同的操作和断言。
+- 编队交互在 web/ui/formation.js，王座、进度和分类在 court-panels.js，样式在 formation.css。collection.js 和 collection.css 负责图鉴与牢房。追踪共用 targets.js，使用独立的 hunt-grid。拖回同类仓库 dk-grid 才会卸下。

@@ -1,5 +1,5 @@
   // ---------- 地城页：槽区（钉住）+ 仓库格子（只这里滚）+ 对比栏 ----------
-  let pick = null, dkKind = "mob", onlyBetter = null, lastBetter = false, dkDetail = false;
+  let pick = null, dkKind = "hunt", onlyBetter = null, lastBetter = false, dkDetail = false;
   const slotOcc = (k, fi, si) => { const fl = S().floors[fi]; return !fl ? null : k === "boss" ? fl.boss : (k === "item" ? fl.items : fl.mobs)[si]; };
   const UP = 1.02;
   function curOf() { return slotSel ? findAny(slotSel.kind, slotOcc(slotSel.kind, slotSel.fi, slotSel.si)) : null; }
@@ -27,12 +27,12 @@
   function hereHtml() {
     const st = S(), fi = Math.min(activeFi, st.floors.length - 1), fl = st.floors[fi];
     if (slotSel && (slotSel.fi !== fi || slotSel.fi >= st.floors.length)) slotSel = null;
-    if (pick && !findAny(pick.kind, pick.uid)) pick = null;
+    if (pick && (pick.kind !== dkKind || !findAny(pick.kind, pick.uid) || G.placeOf(pick.kind, pick.uid)?.fi === fi)) pick = null;
     if (pick && pick.auto != null && pick.auto !== fi) pick = null;  // 自动选的那件只管它那一层
-    if (dkAuto) { dkAuto = false; if (!slotSel && !pick) autoPick(fi); }
+    if (dkAuto) { dkAuto = false; if (!slotSel && !pick && !autoPick(fi)) dkKind = "hunt"; }
     const [cls, why] = floorWhy(fl), vs = st.visitors.filter(v => !v.done && v.fi === fi && v.progress >= 0).length;
     const lb = fl.boss && G.findBoss(fl.boss);
-    const title = `${t("floor", { n: fl.depth })} · ${lb ? nameOf("boss", lb) : t("lm_none")}`;
+    const title = t("floor", { n: fl.depth });
     const isSel = (k, si) => slotSel && slotSel.kind === k && slotSel.si === si;
     const slotCell = (k, si, uid) => {
       const o = uid && findAny(k, uid), key = `${k}:${fi}:${si}`;
@@ -53,31 +53,37 @@
     const row = (k, arr) => Array.from({ length: 4 }, (_, si) => si < arr.length ? slotCell(k, si, arr[si]) : si === arr.length ? lockCell(k) : `<span class="cell void"></span>`).join("");
     // 仓库：跟着选中的槽过滤，按强度排；比槽里强的标 ↑，弱的压暗
     const k = dkKind, cur = slotSel && slotSel.kind === k ? curOf() : null, cp = cur ? power(k, cur) : 0;
-    let list = st[kindOf[k]].map(o => ({ o, p: power(k, o), pl: G.placeOf(k, o.uid) })).filter(x => !x.pl || x.pl.fi !== fi).map(x => Object.assign(x, { on: !!x.pl })).sort((a, b) => a.on - b.on || b.p - a.p);
+    const showTargets = k === "hunt";
+    const counts = {}, list = [];
+    for (const kind of ["mob", "item", "boss"]) {
+      counts[kind] = 0;
+      for (const o of st[kindOf[kind]]) {
+        const pl = G.placeOf(kind, o.uid);
+        if (pl?.fi === fi) continue;
+        counts[kind]++;
+        if (kind === k) list.push({ o, p: power(k, o), pl, on: !!pl });
+      }
+    }
+    list.sort((a, b) => a.on - b.on || b.p - a.p);
     const better = lastBetter = cur ? (onlyBetter ?? false) : false;  // 默认全列，更强的标 ↑
-    if (better) list = list.filter(x => !x.on && x.p > cp * UP);
-    const showTargets = !list.length && !better && !cur;
-    const grid = list.length ? list.map(({ o, p, pl }) => {
+    const matches = better ? list.filter(x => !x.on && x.p > cp * UP) : list;
+    const grid = showTargets ? targetShelf(st.region, G.huntInfo(st.region), t, artStyle) : matches.length ? matches.map(({ o, p, pl }) => {
       let mark = o.isNew ? "new" : "", dim = false;
       if (slotSel && slotSel.kind === k) { if (pl) dim = !cur || p <= cp * UP; else if (!cur || p > cp * UP) mark = "up"; else { mark = "down"; dim = true; } }
       return cellHtml(k, o, { mark, dim, tag: pl ? t("floor", { n: st.floors[pl.fi].depth }) : "", sel: pick && pick.uid === o.uid });
     }).join("") : `<div class="dk-none">${t("dk_none")}${st.packs.length ? `<button class="sm gold" data-td="pack">${t("cap_open", { n: st.packs.length })}</button>` : ""}${better ? `<button class="sm" data-better="1">${t("dk_all")}</button>` : ""}</div>`;
-    const filt = `<div class="seg">${["item", "mob", "boss"].map(x => `<button class="sm ${dkKind === x ? "on" : ""}" data-dk="${x}">${t("tab_" + x)} ${st[kindOf[x]].length}</button>`).join("")}</div>` +
-      (slotSel && slotSel.kind === k && cur ? `<button class="tog ${better ? "on" : ""}" data-better="1">${t("dk_better")}</button>` : "");
+    const filt = reserveTabs(k, counts, cur && list.length, better);
     const bar = barHtml(fi);
-    // 层主：左边首领大像（本层的“队友”），右边两排是他的装备栏：部下（小怪）、道具
     const pwOf = (kk, u) => { const o = u && findAny(kk, u); return o ? power(kk, o) : 0; };
     const flPow = fl.items.reduce((a, u) => a + pwOf("item", u), 0) + fl.mobs.reduce((a, u) => a + pwOf("mob", u), 0) + pwOf("boss", fl.boss);
-    const lmSel = isSel("boss", 0) ? " sel" : "";
-    const lm = lb
-      ? `<button class="cell lm r3${lmSel}${lb.revive > 0 ? " dead" : ""}" data-slot="boss:${fi}:0" data-drag="1"><div class="lm-pic" style="width:${PHONE() ? 120 : 160}px;height:${PHONE() ? 120 : 160}px"><div class="art-icon" style="${artStyle(artOf("boss", lb), PHONE() ? 120 : 160, 4)}"></div></div>${lb.revive > 0 ? `<span class="lm-rev">${secs(lb.revive)}</span>` : ""}<span class="lm-nm">${nameOf("boss", lb)}</span><span class="lm-lv">${t("lv", { n: lb.lv })} · ${t("boss_xp", { n: lb.xp || 0, need: G.bossXpNeed(lb) })}</span><span class="xp-line"><i style="width:${Math.min(100,100*(lb.xp||0)/G.bossXpNeed(lb))}%"></i></span>${G.bossTalPoints(lb) > 0 ? `<span class="lm-pt">${t("lm_pt", { n: G.bossTalPoints(lb) })}</span>` : ""}</button>`
-      : `<button class="cell lm none${lmSel}" data-slot="boss:${fi}:0"><span class="lm-q">?</span><span class="lm-nm">${t("lm_none")}</span><span class="lm-lv">${st.bosses.some(b => !G.placeOf("boss", b.uid)) ? t("lm_pick") : t("lm_how")}</span></button>`;
-
-    return `<div class="dk">
-      <div class="dk-title"><b>${title}</b><span class="${cls}">${why}</span><span class="dim">${vs ? t("fl_vis", { n: vs }) : t("lm_pow", { n: nf(flPow) })}</span><button class="sm fillk" data-td="deploy" ${deployN ? "" : "disabled"}>${deployN ? t("dk_fill", { n: deployN }) : t("dk_fill1")}</button></div>
+    const lm = throne(fi, lb, !!isSel("boss", 0));
+    const idle = !pick && !slotSel;
+    const ready = pick && !slotSel ? pick.kind : "";
+    return `<div class="dk${idle ? " idle" : ""}" data-ready="${ready}" data-floor="${fi}">
+      <div class="dk-title"><b>${title}</b><span class="${cls}">${why}</span><span class="power">${sprite("icon.attack", 18)}${nf(flPow)}</span>${vs ? `<span class="dim">${t("fl_vis", { n: vs })}</span>` : ""}<button class="sm fillk" data-td="deploy" ${deployN ? "" : "disabled"}>${deployN ? t("dk_fill", { n: deployN }) : t("dk_fill1")}</button></div>
       <div class="dk-slots lmv"><div class="dk-col"><b class="dk-ch">${t("lm_row_mob")}</b>${row("mob", fl.mobs)}</div>${lm}<div class="dk-col"><b class="dk-ch">${t("lm_row_item")}</b>${row("item", fl.items)}</div></div>
       <div class="dk-filter">${filt}</div>
-      <div class="dk-grid${showTargets ? " shelf" : ""}" id="dk-grid">${showTargets ? targetShelf(st.region, G.huntInfo(st.region), t, artStyle) : grid}</div>
+      <div class="dk-grid${showTargets ? " shelf" : ""}" id="${showTargets ? "hunt-grid" : "dk-grid"}" data-list="${k}">${grid}</div>
       <div class="dk-bar">${bar.main}</div>
       ${PHONE() && dkDetail && bar.card ? `<div class="dk-sheet"><div class="row-btns" style="justify-content:flex-end;margin-bottom:6px"><button class="sm" data-do="detail">✕</button></div>${bar.card}</div>` : ""}
     </div>`;
@@ -101,24 +107,17 @@
   const nmLv = (k, o) => `<b class="rar${rarOf(k, o)}">${nameOf(k, o)}</b> ${k === "boss" ? t("lv", { n: o.lv }) : ilvl(o)}`;
   function readCard(kind, o) {
     const placed = G.placeOf(kind, o.uid), st = S();
-    let h = `<div class="insp-box"><div class="ih">${icon(artOf(kind, o))}<div><b class="rar${rarOf(kind, o)}">${nameOf(kind, o)}</b> <span class="rr">${kind === "boss" ? t("lv", { n: o.lv }) : LOC.rar[rarOf(kind, o)] + " · " + ilvl(o)}</span></div></div>`;
+    let h = `<div class="insp-box"><div class="ih">${icon(portraitOf(kind, o))}<div><b class="rar${rarOf(kind, o)}">${nameOf(kind, o)}</b> <span class="rr">${kind === "boss" ? t("lv", { n: o.lv }) : LOC.rar[rarOf(kind, o)] + " · " + ilvl(o)}</span></div></div>`;
     if (kind === "item") h += `<div class="tx">${itemText(o)}</div>` + gearAffixHtml(o, placed, st, true);
     else if (kind === "mob") { const tx = mobText(o); h += `<div class="tx">${tx.stat}</div><div class="af">◇ ${tx.skill}</div>` + gearAffixHtml(o, placed, st, true); }
     else { const tx = bossText(o); h += `<div class="tx">${tx.stat}</div><div class="af sp">◇ ${tx.skill}</div>${tx.pas ? `<div class="af">◇ ${tx.pas}</div>` : ""}`; }
     return h + `<div class="acts">${kind === "boss" ? `<button class="sm gold" data-btree="${o.uid}">${t("btal_open", { n: G.bossTalPoints(o) })}</button>` : ""}${kind === "boss" ? "" : `<button class="sm" data-do="forge" data-u="${kind}:${o.uid}">${t("dk_forge")}</button>`}</div></div>`;
   }
-  // 对比栏：手机一条 76 高，桌面整列。按选中的东西给主键和次键
+  // 选中后显示对比与操作，空闲时显示本层成长。
   function barHtml(fi) {
     const sk = slotSel, occ = curOf(), pk = pick && findAny(pick.kind, pick.uid);
     const cand = pk && (!sk || pick.kind === sk.kind) ? pk : null, k = sk ? sk.kind : pick ? pick.kind : null;
-    if (!sk && !pk) {
-      const fl = S().floors[fi], pw = (k, u) => { const o = u && findAny(k, u); return o ? power(k, o) : 0; };
-      const tot = fl.items.reduce((a, u) => a + pw("item", u), 0) + fl.mobs.reduce((a, u) => a + pw("mob", u), 0) + pw("boss", fl.boss);
-      const b = fl.boss && G.findBoss(fl.boss);
-      const gl = goals(fl).slice(0, PHONE() ? 2 : 4), gh = gl.length ? gl.map(g => `<div class="bar-tip goal">▸ ${g}</div>`).join("") : `<div class="bar-tip">${t("dk_sum_none")}</div>`;
-      if (PHONE()) return { main: `<div class="bar-sum ph"><div class="bar-l">${t("dk_sum_pw", { n: nf(tot) })}${b && b.revive > 0 ? " · " + t("dk_sum_boss_dead", { s: secs(b.revive) }) : ""}</div>${gh}</div>` };
-      return { main: `<div class="bar-sum"><b>${t("dk_sum_t")}</b><div class="bar-l">${t("dk_sum_pw", { n: nf(tot) })}</div><div class="bar-l">${t("dk_sum_slots", { i: fl.items.filter(Boolean).length, mi: fl.items.length, m: fl.mobs.filter(Boolean).length, mm: fl.mobs.length })}</div>${b ? `<div class="bar-l">${b.revive > 0 ? t("dk_sum_boss_dead", { s: secs(b.revive) }) : t("dk_sum_boss_ok")}</div>` : ""}<div class="bar-l"><b>${t("goal_h")}</b></div>${gh}</div>` };
-    }
+    if (!sk && !pk) return { main: milestones(S().floors[fi]) };
     const btn = (act, lab, cls, dis) => `<button class="${cls || ""}" data-do="${act}" ${dis ? "disabled" : ""}>${lab}</button>`;
     let lines = "", main = "";
     if (cand && occ) lines = `<div class="bar-l">${nmLv(k, occ)} → ${nmLv(k, cand)}</div><div class="bar-l">${diffLine(k, occ, cand)}</div>` + pairLine(k, cand, fi);

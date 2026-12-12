@@ -27,7 +27,7 @@
   function markDrop() {
     const d = drag; if (!d || !d.on) return;
     for (const c of $("page-body").querySelectorAll(".cell[data-slot]")) c.classList.add(c.dataset.slot.startsWith(d.kind + ":") ? "drop-ok" : "drop-no");
-    if (d.from && $("dk-grid")) $("dk-grid").classList.add("drop-ok");
+    if (d.from && $("dk-grid")?.dataset.list === d.kind) $("dk-grid").classList.add("drop-ok");
     for (const c of $("page-body").querySelectorAll(".cell[data-uid]")) if (+c.dataset.uid === d.uid) c.classList.add("src");
     for (const c of document.querySelectorAll(".lt")) c.classList.add("drop-ok");
   }
@@ -59,7 +59,7 @@
     swallowUntil = performance.now() + 400;
     if (slot) {
       const [k, fi, si] = slot.dataset.slot.split(":");
-      if (d.from && d.from.fi === +fi && d.from.si === +si) { endDrag(); return; }
+      if (k === d.kind && d.from && d.from.fi === +fi && d.from.si === +si) { endDrag(); return; }
       if (k !== d.kind) { dropText(x, y, t("drop_no"), true); endDrag(); return; }
       const wasPlaced = !!G.placeOf(k, d.uid), r = G.install(k, d.uid, +fi, +si);
       if (!r.ok) dropText(x, y, t("drop_no"), true);
@@ -67,7 +67,10 @@
         dropText(x, y, t(d.from ? (r.swapped ? "drop_swap" : "drop_move") : wasPlaced ? "drop_move" : "drop_put"));
         G.markSeen(d.uid); slotSel = null; pick = null; save();
       }
-    } else if (toGrid && d.from) { G.uninstall(d.kind, d.uid); dropText(x, y, t("drop_off")); save(); }
+    } else if (toGrid && d.from && toGrid.dataset.list === d.kind) {
+      G.uninstall(d.kind, d.uid); pick = slotSel = null;
+      dropText(x, y, t("drop_off")); save();
+    }
     else if (d.ghost.animate && !RM) {
       const r0 = d.el.getBoundingClientRect(), g = d.ghost; d.ghost = null; g.style.display = "";
       g.animate([{ transform: g.style.transform }, { transform: `translate(${r0.left}px,${r0.top}px)` }], { duration: 120 }).onfinish = () => g.remove();
@@ -86,7 +89,7 @@
     moveGhost(); hoverTab(...ghostXY());
   });
   addEventListener("pointerup", e => { if (!drag || e.pointerId !== drag.id) return; if (drag.on) dropAt(); else endDrag(); });
-  addEventListener("pointercancel", e => { if (drag && e.pointerId === drag.id && !drag.on) endDrag(); });
+  addEventListener("pointercancel", e => { if (drag && e.pointerId === drag.id) endDrag(); });
   document.addEventListener("touchmove", e => { if (drag && drag.on) e.preventDefault(); }, { passive: false });
   document.addEventListener("contextmenu", e => { if (e.target.closest && e.target.closest(".cell,[data-rune]")) e.preventDefault(); });
   function quickPut(c) {

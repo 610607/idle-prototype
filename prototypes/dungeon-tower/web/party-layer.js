@@ -1,4 +1,4 @@
-// Cache only the poses actually visible. The old atlas covers startup and unknown kinds.
+// Cache only the poses actually visible. The static atlas covers startup and unknown kinds.
 function partyLayer(roster, url, faceUrl, ready) {
   const cache = new Map(), appearances = new WeakMap();
   let rig;

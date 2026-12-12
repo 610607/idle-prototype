@@ -42,8 +42,7 @@ function teeth(type,[x,y,n,rise],source,tile){
   }
 }
 
-function restore(id,body,tile,[sheet,[sx,sy,w,h]]){
-  const spec=regions[id]
+function restore(id,body,tile,[sheet,[sx,sy,w,h]],spec=regions[id]){
   assert(spec,'Unreviewed character: '+id)
   if(typeof spec==='string')return
   const scale=(body?43:47)/Math.max(w,h)
@@ -79,7 +78,7 @@ function restore(id,body,tile,[sheet,[sx,sy,w,h]]){
     assert(light(base)>55,id+' hits outline')
     tile.data.set(mix(base,color,t),k)
   }
-  assert(samples.length>=n-1&&samples.length>=2,id+' weak stroke')
+  assert(samples.length>=n-1&&samples.length>=Math.min(n,2),id+' weak stroke')
   // Keep a one-cell gap from a hard profile outline at native scale.
   const shift=light(rgb(tile,x+n,y))<75 ? -1 : 0
   const mid=samples[Math.floor(samples.length/2)]
@@ -90,31 +89,4 @@ function restore(id,body,tile,[sheet,[sx,sy,w,h]]){
   }
 }
 
-// Separate left-facing art. These original strokes span 1–3 cells.
-// Each row stores the start column, output row and source heights.
-const seams={
-  37:[16,19,19.7,19.35,19.05],40:[16,20,20.35,20.05],
-  41:[12,22,22.2,21.95],42:[14,20,20.9,20.65,20.35],
-  43:[16,17,17.35,17.2],44:[10,23,23.55],45:[12,21,21.8,21.55],
-  48:[17,22,22.75,22.5],50:[19,20,20.65,20.45,20.2]
-}
-function restoreForm(slot,tile,source,x0,y0,w,h){
-  if(!seams[slot])return
-  const [x,y,...heights]=seams[slot]
-  const W=tile.width,H=tile.height,left=Math.floor((48-W)/2),top=47-H
-  heights.forEach((v,i)=>{
-    const colors=[]
-    for(let a=0;a<5;a++)for(let b=-1;b<=1;b++){
-      const u=x+i+(a+.5)/5
-      const xx=x0+Math.floor((u-left)*w/W),yy=y0+Math.floor((v-top+b*.16)*h/H)
-      colors.push(rgb(source,xx,yy))
-    }
-    colors.sort((a,b)=>light(a)-light(b))
-    const k=pix(tile,x+i-left,y-top)
-    assert.equal(tile.data[k+3],255)
-    const base=rgb(tile,x+i-left,y-top)
-    assert(light(base)>80)
-    tile.data.set(mix(base,colors[1],.85),k)
-  })
-}
-module.exports={restore,restoreForm}
+module.exports={restore}

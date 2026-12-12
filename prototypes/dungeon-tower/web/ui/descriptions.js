@@ -103,6 +103,11 @@
   }
   const artOf = (kind, o, body = false) => dolls.badge(allyLook(kind, o), body) ||
     (kind === "mob" ? mobKey(o) : kind === "boss" ? bossKey(o) : kind === "item" ? itemKey(o) : kind + "." + o.id);
+  function portraitOf(kind, o) {
+    const key = artOf(kind, o);
+    const face = (kind === "boss" ? "boss." + o.id : key) + ".portrait";
+    return LIBM[face] ? face : key;
+  }
   function drawAlly(look, o, now, x, y, attack, hurt, fi) {
     if (!look) return false;
     const engaged = look.role === "lord" ? o.exposed :

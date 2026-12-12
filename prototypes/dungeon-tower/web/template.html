@@ -84,7 +84,7 @@ __ENGINE__
   let resetting = false;
   function save() { if (resetting) return; try { localStorage.setItem(SAVE_KEY, G.exportSave()); } catch (e) {} }
   window.__export = () => G.exportSave();
-  window.__import = raw => { if (G.loadSave(raw)) { save(); dirty = true; dkAuto = true; slotSel = null; return true; } return false; };
+  window.__import = raw => { if (G.loadSave(raw)) { save(); dirty = true; dkAuto = true; pick = slotSel = teamSel = null; dkDetail = false; return true; } return false; };
   window.__reset = () => { resetting = true; localStorage.removeItem(SAVE_KEY); localStorage.removeItem(UI_KEY); location.reload(); };
   window.__drawer = () => {};
   addEventListener("pagehide", save);

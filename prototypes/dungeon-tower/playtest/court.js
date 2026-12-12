@@ -26,6 +26,23 @@ async function run(browser,width,height) {
   await click("#mbox [data-close]");
   await click('.target[data-huntset="village|item:spikes"]');
   await shot("formation");
+  assert.equal(await page.locator('.milestone .xp-line').count(),4);
+  assert.equal(await page.locator('#dk-grid').count(),0);
+  await click('[data-dk=item]');
+  await page.waitForSelector('#dk-grid .dk-none');
+  assert.equal(await page.textContent('[data-dk=item] small'),"0");
+  await click('[data-slot="item:0:0"]');
+  await page.waitForSelector('.dk-bar [data-do=off]');
+  await click('[data-dk=hunt]');
+  await page.waitForSelector('#hunt-grid');
+  assert.equal(await page.locator('.dk .cell.sel').count(),0);
+  assert.equal(await page.locator('.dk [data-do=off]').count(),0);
+  if (!phone) {
+    const before=await page.evaluate(()=>__T.state.floors[0].items.slice());
+    await page.dragAndDrop('[data-slot="item:0:0"]','#hunt-grid .target');
+    await page.waitForTimeout(430);
+    assert.deepEqual(await page.evaluate(()=>__T.state.floors[0].items),before);
+  }
   assert.equal(await page.evaluate(()=>__T.huntInfo("village").key),"item:spikes");
   await click('[data-w=region]');
   await click('.target[aria-pressed=true]');
@@ -45,6 +62,19 @@ async function run(browser,width,height) {
   await shot("skeleton");
   await click('[data-team="mob:moth"]');
   await shot("roster");
+  const original=await page.evaluate(()=>{
+    const g=__T,prev={mform:g.state.mform, mrec:g.state.mrec};
+    g.state.mrec=Object.fromEntries(g.DATA.mobs.map(m=>[m.id,Object.fromEntries(m.forms.map(f=>[f.need.key,f.need.n]))]));
+    g.state.mform=Object.fromEntries(g.DATA.mobs.map(m=>[m.id,m.forms.at(-1).id]));
+    return prev;
+  });
+  await click('[data-team="mob:fox"]');
+  await page.waitForSelector('.team-pic b:text("三尾狐仙")');
+  const heads=page.locator('[data-team] .art-icon');
+  assert.equal(new Set(await heads.evaluateAll(els=>els.map(el=>el.style.backgroundPosition))).size,11);
+  assert.notDeepEqual(await source(page.locator('[data-team="mob:fox"] .art-icon')),await source(model));
+  await shot("evolved");
+  await page.evaluate(prev=>{__T.state.mform=prev.mform; __T.state.mrec=prev.mrec},original);
   await click('[data-w=rune]');
   await shot("tree");
   assert.equal(await page.locator(".tn[data-rune] .art-icon:not([style*=atlas])").count(),0);
@@ -74,6 +104,15 @@ async function run(browser,width,height) {
   assert((await page.textContent('[data-td="deploy"]')).endsWith(" "+expected));
   await click('[data-td="deploy"]');
   await shot("second");
+  await click('[data-dk=item]');
+  await page.waitForSelector('#dk-grid [data-uid]');
+  const reserve=page.locator('#dk-grid [data-uid]').first();
+  await reserve.click();
+  await page.waitForSelector('.dk[data-ready=item]');
+  await click('[data-dk=mob]');
+  await page.waitForSelector('[data-dk=mob][aria-pressed=true]');
+  assert.equal(await page.locator('.dk .sel').count(),0);
+  await click('[data-dk=hunt]');
   await click('[data-w=bag]');
   await shot("forge");
   await click("[data-w=here]");

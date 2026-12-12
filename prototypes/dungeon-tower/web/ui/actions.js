@@ -79,7 +79,7 @@
     else if (d.scraprar != null) { G.setAutoScrap(S().autoScrapOn, +d.scraprar); lastTab = null; }
     else if (d.rmtog) { rmUser = !rmUser; RM = RM_SYS || rmUser; document.documentElement.classList.toggle("still",RM); saveUi(); lastTab = null; dirty = true; return; }
     else if (d.td) { doTodo(d.td); return; }
-    else if (d.dk) { dkKind = d.dk; if (slotSel && slotSel.kind !== dkKind) slotSel = null; pick = null; dkDetail = false; }
+    else if (d.dk) { dkKind = d.dk; onlyBetter = null; if (slotSel && slotSel.kind !== dkKind) slotSel = null; pick = null; dkDetail = false; }
     else if (d.better) onlyBetter = !lastBetter;
     else if (d.buy) { const [k, fi] = d.buy.split(":"); r = G.buySlot(+fi, k); if (!r.ok) toast(t("need_magic")); }
     else if (d.do) {

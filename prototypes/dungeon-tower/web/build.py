@@ -34,9 +34,9 @@ def bundle(names, ext):
     return "\n".join(component(name + ext) for name in names.split())
 
 # Plain script fragments share the closure in template.html. Keep relative script order explicit.
-styles = bundle("shell pages dialogs inventory responsive skin court", ".css")
+styles = bundle("shell pages dialogs inventory responsive skin court formation collection", ".css")
 scripts = bundle(
-    "atlas descriptions stage feedback hud talents cells formation workshop "
+    "atlas descriptions stage feedback hud talents cells court-panels formation workshop "
     "collection settings region navigation actions drag rewards reports", ".js")
 height = max(y + h for group in libm.values() for x, y, w, h in group)
 

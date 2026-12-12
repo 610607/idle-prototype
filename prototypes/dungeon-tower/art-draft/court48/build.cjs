@@ -1,5 +1,5 @@
 const {PNG}=require('pngjs'),fs=require('fs'),assert=require('node:assert/strict')
-const {png,read,pix,boxes,sample,save}=require('./sample.cjs')
+const {png,read,pix,boxes,sample,save,still}=require('./sample.cjs')
 const cast=require('./src/cast.json'),params=require('./src/fit.json')
 const sheets={},out={},info=[]
 function source(key,index){
@@ -19,12 +19,6 @@ function blit(p,q,x,y){
   p.data.set(q.data.subarray(k,k+4),pix(p,x+i,y+j))
  }
  return p
-}
-function still(pair,size,body=false){
- const [pic,box]=pair,[,,w,h]=box,d=size/Math.max(w,h)
- const W=Math.round(w*d),H=Math.round(h*d)
- const x=body?Math.max(1,20-Math.round(W/2)):Math.round((48-W)/2)
- return sample(pic,box,W,H,{x,y:body?46-H:Math.floor((48-H)/2),focus:body?.31:.30,contrast:1.125})
 }
 function fist(p){
  let max=0
