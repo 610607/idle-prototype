@@ -98,8 +98,10 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 .qs-h { margin-top:6px; color:#e0d4c0; font-size:12px; }
 .insp-box .af .pull { margin-left:auto; }
 .cell .c-sk { position:absolute; right:3px; top:18px; display:flex; flex-direction:column; gap:2px; }
-.cell .c-sk i { width:7px; height:7px; border:1px solid #c9b07a; background:#14101a; transform:rotate(45deg); }
+.cell .c-sk i { width:8px; height:8px; border:1px solid #c9b07a; background:#14101a; transform:rotate(45deg); }
 .cell .c-sk i.on { background:#ffd56a; border-color:#ffd56a; }
+.cell .c-sk i.free { border-color:#8fe07a; box-shadow:0 0 4px #8fe07a; }
+.qs-to { display:flex; flex-wrap:wrap; gap:4px; margin:4px 0; }
 .aw-pop { display:flex; align-items:center; justify-content:center; gap:14px; margin-top:8px; }
 .aw-arrow { font-size:22px; color:var(--gold); }
 .tab .bd.g { background:#1c4c2a; color:#b8f7c8; }
@@ -1729,7 +1731,8 @@ __ENGINE__
   function sockPips(o) {
     const nS = G.socketsOf(o); if (!nS) return "";
     const used = G.usedSockets(o);
-    return `<span class="c-sk">${Array.from({ length: nS }, (_, i) => `<i class="${i < used ? "on" : ""}"></i>`).join("")}</span>`;
+    const free = glyphs().some(gl => { const A = G.AFFIX[gl.id], k = G.gearKind(o); return !(A.only && A.only !== k) && !o.affixes.some(a => a.id === gl.id); });
+    return `<span class="c-sk">${Array.from({ length: nS }, (_, i) => `<i class="${i < used ? "on" : free ? "free" : ""}"></i>`).join("")}</span>`;
   }
   const glyphs = () => S().glyphs || [];
   const findGlyph = u => glyphs().find(x => x.uid === u) || null;
@@ -1956,6 +1959,15 @@ __ENGINE__
     const rows = [`<div class="wr fixed">${slotLab(gl)}<i class="tb t${gl.t || 1}">${tierLab(gl.t)}</i><span class="tx2">${affixText(gl)}</span></div>`];
     if (A.only) rows.push(`<div class="wr skill"><span class="tx2">${t("gl_only", { k: t("tab_" + A.only) })}</span></div>`);
     if (nWords) rows.push(`<div class="wr skill"><span class="tx2">${t("gl_words", { n: nWords })}</span></div>`);
+    // 能插它的上阵件：点一下跳到层主页选中那一格（镶嵌在层主页做）
+    const st = S(), to = [];
+    st.floors.forEach((fl, fi) => [["mob", fl.mobs], ["item", fl.items]].forEach(([k, arr]) => arr.forEach((u, si) => {
+      const o = u != null && findAny(k, u);
+      if (!o || G.usedSockets(o) >= G.socketsOf(o) || (A.only && A.only !== k) || o.affixes.some(a => a.id === gl.id)) return;
+      to.push(`<button class="sm ${wordIfAdd(o, gl.id) ? "gold" : ""}" data-gjump="${k}:${fi}:${si}">${t("floor", { n: fl.depth })} ${nameOf(k, o)} ${G.usedSockets(o)}/${G.socketsOf(o)}${wordIfAdd(o, gl.id) ? " ★" : ""}</button>`);
+    })));
+    if (to.length) rows.push(`<div class="wr skill"><span class="tx2">${t("gl_to_h")}</span></div><div class="qs-to">${to.slice(0, 8).join("")}</div>`);
+    else rows.push(`<div class="wr skill"><span class="tx2">${t("gl_to_none")}</span></div>`);
     return `<div class="wk-card">
       <div class="wk-head"><span class="g-rune hd t${gl.t || 1}">${t("affix_name." + gl.id).slice(-1)}</span><div><b>${t("affix_name." + gl.id)}</b><div class="rr">${t("tab_glyph")} · ${tierLab(gl.t)}</div></div><button class="sm x" data-desel="1">✕</button></div>
       <div class="wk-base">${t("gl_how")}</div>
@@ -2302,6 +2314,7 @@ __ENGINE__
     else if (d.scrapall != null) { scrapMenu = false; r = G.scrapAll(+d.scrapall, bagKind === "item" || bagKind === "mob" ? bagKind : undefined); toast(r.ok ? t("scrap_got", { d: r.dust, m: nf(r.magic) }) : t("nothing_scrap")); }
     else if (d.filter) filter = d.filter;
     else if (d.bk) { bagKind = d.bk; filter = "all"; scrapMenu = cubeMenu = gpick = false; if (sel && (sel.kind === "glyph") !== (bagKind === "glyph")) sel = null; }
+    else if (d.gjump) { const [k, fi, si] = d.gjump.split(":"); slotSel = { kind: k, fi: +fi, si: +si }; setFloor(+fi); setSel(null); tab = "here"; dkKind = k; pick = null; dkDetail = true; lastTab = null; saveUi(); dirty = true; return; }
     else if (d.slot) { const [k, fi, si] = d.slot.split(":"); slotSel = { kind: k, fi: +fi, si: +si }; setFloor(+fi); setSel(null); tab = "here"; dkKind = k; dirty = true; return; }
     else if (d.toggle) { if (d.toggle === "open") G.setAutoOpen(!S().autoOpenOn); else G.setAutoScrap(!S().autoScrapOn); lastTab = null; }
     else if (d.scraprar != null) { G.setAutoScrap(S().autoScrapOn, +d.scraprar); lastTab = null; }
