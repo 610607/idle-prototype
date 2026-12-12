@@ -92,8 +92,16 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 #page-nav .tab.on { color:#ffe299; border-top-color:var(--gold); background:#18141d; }
 .tab .bd { position:absolute; top:5px; right:calc(50% - 34px); min-width:18px; padding:0 4px; font-size:11px; line-height:17px; background:#5f4619; color:#ffe299; text-align:center; }
 .lm-pt { position:absolute; top:4px; right:4px; padding:0 4px; font-size:11px; line-height:16px; background:#ff6b5a; color:#fff; }
-.qs { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
-.qs .small { width:100%; }
+.qs { display:grid; grid-template-columns:repeat(auto-fill, 56px); gap:4px; margin-top:4px; }
+.qs .cell.gl { width:56px; height:56px; }
+.qs .cell.gl .g-rune { left:12px; top:6px; width:32px; height:32px; font-size:13px; }
+.qs-h { margin-top:6px; color:#e0d4c0; font-size:12px; }
+.insp-box .af .pull { margin-left:auto; }
+.cell .c-sk { position:absolute; right:3px; top:18px; display:flex; flex-direction:column; gap:2px; }
+.cell .c-sk i { width:8px; height:8px; border:1px solid #c9b07a; background:#14101a; transform:rotate(45deg); }
+.cell .c-sk i.on { background:#ffd56a; border-color:#ffd56a; }
+.cell .c-sk i.free { border-color:#8fe07a; box-shadow:0 0 4px #8fe07a; }
+.qs-to { display:flex; flex-wrap:wrap; gap:4px; margin:4px 0; }
 .aw-pop { display:flex; align-items:center; justify-content:center; gap:14px; margin-top:8px; }
 .aw-arrow { font-size:22px; color:var(--gold); }
 .tab .bd.g { background:#1c4c2a; color:#b8f7c8; }
@@ -1717,7 +1725,14 @@ __ENGINE__
     const cls = `cell r${rarOf(kind, o)}${op.sel ? " sel" : ""}${op.dim ? " dim" : ""}${o.revive > 0 ? " dead" : ""}`;
     const tr = op.mark === "up" ? `<span class="c-tr up">↑</span>` : op.mark === "down" ? `<span class="c-tr down">↓</span>` : op.mark === "new" ? `<span class="c-tr nw">${t("new")}</span>` : "";
     const lv = kind === "boss" ? o.lv : (o.ilvl || 1);
-    return `<button class="${cls}" ${attrs} ${op.nodrag ? "" : 'data-drag="1"'}><div class="art-icon c-art" style="${artStyle(artOf(kind, o), 48)}"></div><span class="c-lv">${lv}</span>${tr}${op.tag ? `<span class="c-bl">${op.tag}</span>` : ""}${o.lock ? `<span class="c-br">${t("lock_mark")}</span>` : op.count > 1 ? `<span class="c-br">×${op.count}</span>` : ""}<span class="c-nm">${nameOf(kind, o)}</span></button>`;
+    return `<button class="${cls}" ${attrs} ${op.nodrag ? "" : 'data-drag="1"'}><div class="art-icon c-art" style="${artStyle(artOf(kind, o), 48)}"></div><span class="c-lv">${lv}</span>${tr}${op.tag ? `<span class="c-bl">${op.tag}</span>` : ""}${op.sock && kind !== "boss" ? sockPips(o) : ""}${o.lock ? `<span class="c-br">${t("lock_mark")}</span>` : op.count > 1 ? `<span class="c-br">×${op.count}</span>` : ""}<span class="c-nm">${nameOf(kind, o)}</span></button>`;
+  }
+  // 槽上的孔：实心=插着符文，空心=空孔
+  function sockPips(o) {
+    const nS = G.socketsOf(o); if (!nS) return "";
+    const used = G.usedSockets(o);
+    const free = glyphs().some(gl => { const A = G.AFFIX[gl.id], k = G.gearKind(o); return !(A.only && A.only !== k) && !o.affixes.some(a => a.id === gl.id); });
+    return `<span class="c-sk">${Array.from({ length: nS }, (_, i) => `<i class="${i < used ? "on" : free ? "free" : ""}"></i>`).join("")}</span>`;
   }
   const glyphs = () => S().glyphs || [];
   const findGlyph = u => glyphs().find(x => x.uid === u) || null;
@@ -1768,7 +1783,7 @@ __ENGINE__
     const slotCell = (k, si, uid) => {
       const o = uid && findAny(k, uid), key = `${k}:${fi}:${si}`;
       if (!o) return `<button class="cell empty${isSel(k, si) ? " sel" : ""}" data-slot="${key}"><span class="c-ph">${t("tab_" + k)}</span></button>`;
-      return cellHtml(k, o, { slot: key, sel: isSel(k, si), tag: o.revive > 0 ? secs(o.revive) : "" });
+      return cellHtml(k, o, { slot: key, sel: isSel(k, si), tag: o.revive > 0 ? secs(o.revive) : "", sock: true });
     };
     // 本层有部队人数没站满（升星后多出来的人等空位）
     const troopShort = fl => B.mob_roster && fl.mobs.some(u => { const m = u && G.findMob(u); return m && !m.body && fl.mobs.filter(x => { const b = x && G.findMob(x); return b && G.ownMob(b) === m; }).length < G.troopSize(m); });
@@ -1862,7 +1877,8 @@ __ENGINE__
     else if (sk) main = btn("fill1", t("dk_fill1"), "gold main", !S()[kindOf[k]].some(o => !G.placeOf(k, o.uid)));
     else main = firstEmpty(k, fi) ? btn("put", t(G.placeOf(k, cand.uid) ? "dk_move" : "dk_put"), "gold main") : btn("put", t("dk_pick_slot"), "main", true);
     const show = cand || occ;
-    const sub = show && PHONE() ? btn("detail", t("dk_detail"), "sub") : "";
+    const nS = show && k !== "boss" ? G.socketsOf(show) : 0;
+    const sub = show && PHONE() ? btn("detail", nS ? t("dk_sock", { n: G.usedSockets(show), m: nS }) : t("dk_detail"), "sub" + (nS && G.usedSockets(show) < nS && glyphs().length ? " gold" : "")) : "";
     const card = show ? readCard(k, show) + (cand && occ && !PHONE() ? `<div class="cur-h">${t("cmp_cur")}</div>` + readCard(k, occ) : "") : "";
     const mini = !PHONE() && cand && occ ? `<div class="pair-mini"><div class="pm cur">${icon(artOf(k, occ))}<div><b class="rar${rarOf(k, occ)}">${nameOf(k, occ)}</b><small data-l="${t("cmp_cur")}">${k === "boss" ? t("lv", { n: occ.lv }) : ilvl(occ)}</small></div></div><div class="pm">${icon(artOf(k, cand))}<div><b class="rar${rarOf(k, cand)}">${nameOf(k, cand)}</b><small>${k === "boss" ? t("lv", { n: cand.lv }) : ilvl(cand)}</small></div></div></div>` : "";
     return { main: `${mini}<div class="bar-txt">${lines}</div>${PHONE() ? "" : `<div class="dk-card">${card}</div>`}<div class="bar-acts">${main}${sub}</div>`, card };
@@ -1943,6 +1959,15 @@ __ENGINE__
     const rows = [`<div class="wr fixed">${slotLab(gl)}<i class="tb t${gl.t || 1}">${tierLab(gl.t)}</i><span class="tx2">${affixText(gl)}</span></div>`];
     if (A.only) rows.push(`<div class="wr skill"><span class="tx2">${t("gl_only", { k: t("tab_" + A.only) })}</span></div>`);
     if (nWords) rows.push(`<div class="wr skill"><span class="tx2">${t("gl_words", { n: nWords })}</span></div>`);
+    // 能插它的上阵件：点一下跳到层主页选中那一格（镶嵌在层主页做）
+    const st = S(), to = [];
+    st.floors.forEach((fl, fi) => [["mob", fl.mobs], ["item", fl.items]].forEach(([k, arr]) => arr.forEach((u, si) => {
+      const o = u != null && findAny(k, u);
+      if (!o || G.usedSockets(o) >= G.socketsOf(o) || (A.only && A.only !== k) || o.affixes.some(a => a.id === gl.id)) return;
+      to.push(`<button class="sm ${wordIfAdd(o, gl.id) ? "gold" : ""}" data-gjump="${k}:${fi}:${si}">${t("floor", { n: fl.depth })} ${nameOf(k, o)} ${G.usedSockets(o)}/${G.socketsOf(o)}${wordIfAdd(o, gl.id) ? " ★" : ""}</button>`);
+    })));
+    if (to.length) rows.push(`<div class="wr skill"><span class="tx2">${t("gl_to_h")}</span></div><div class="qs-to">${to.slice(0, 8).join("")}</div>`);
+    else rows.push(`<div class="wr skill"><span class="tx2">${t("gl_to_none")}</span></div>`);
     return `<div class="wk-card">
       <div class="wk-head"><span class="g-rune hd t${gl.t || 1}">${t("affix_name." + gl.id).slice(-1)}</span><div><b>${t("affix_name." + gl.id)}</b><div class="rr">${t("tab_glyph")} · ${tierLab(gl.t)}</div></div><button class="sm x" data-desel="1">✕</button></div>
       <div class="wk-base">${t("gl_how")}</div>
@@ -2039,16 +2064,20 @@ __ENGINE__
     </div>`;
   }
   // 地城页的只读详情卡用（ro）
-  // 层主页直接镶嵌：空孔下面列能插的符文，点一下插上
+  // 层主页直接镶嵌：空孔下面列能插的符文（★ 凑成符文组合排前面），点一下插上；插着的点“拔出”
   function quickSock(o) {
     const k = G.gearKind(o), seen = new Set(), out = [];
-    for (const gl of glyphs().slice().sort((a, b) => (b.t || 1) - (a.t || 1))) {
-      const A = G.AFFIX[gl.id], key = gl.id + ":" + (gl.t || 1);
-      if ((A.only && A.only !== k) || o.affixes.some(a => a.id === gl.id) || seen.has(key)) continue;
-      seen.add(key); out.push(`<button class="sm" data-lsock="${o.uid}:${gl.uid}">${t("affix_name." + gl.id)} ${tierLab(gl.t)}</button>`);
-      if (out.length >= 8) break;
+    const fit = glyphs().filter(gl => { const A = G.AFFIX[gl.id]; return !(A.only && A.only !== k) && !o.affixes.some(a => a.id === gl.id); })
+      .sort((a, b) => (wordIfAdd(o, b.id) ? 1 : 0) - (wordIfAdd(o, a.id) ? 1 : 0) || (b.t || 1) - (a.t || 1));
+    for (const gl of fit) {
+      const key = gl.id + ":" + (gl.t || 1);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const n = fit.filter(x => x.id === gl.id && (x.t || 1) === (gl.t || 1)).length;
+      out.push(glyphCell(gl, { star: !!wordIfAdd(o, gl.id), count: n }).replace('class="cell gl', 'class="cell gl qs-c').replace('data-k="glyph"', `data-k="glyph" data-lsock="${o.uid}:${gl.uid}"`));
     }
-    return out.length ? `<div class="qs"><div class="small dim">${t("qs_h")}</div>${out.join("")}</div>` : `<div class="small dim">${t("qs_none")}</div>`;
+    const star = fit.some(gl => wordIfAdd(o, gl.id));
+    return out.length ? `<div class="qs-h">${t(star ? "qs_h_star" : "qs_h")}</div><div class="qs">${out.join("")}</div>` : `<div class="qs-h dim">${t("qs_none")}</div>`;
   }
   function gearAffixHtml(o, placed, st, ro) {
       const tb = a => `<i class="tb t${a.t || 1}">${tierLab(a.t)}</i>`;
@@ -2057,7 +2086,7 @@ __ENGINE__
       o.affixes.forEach((a, ai) => { const sl = G.AFFIX[a.id].slot; (a.id === "pair" ? pairs : sl === "special" || a.innate ? fixed : socks).push([a, ai]); });
       const nS = G.socketsOf(o), sockRows = [];
       for (let n = 0; n < Math.max(nS, socks.length); n++) {
-        if (n < socks.length) { const [a, ai] = socks[n]; sockRows.push(`<div class="af">${slotLab(a)}${tb(a)} ${affixText(a)}${btns(ai)}</div>`); }
+        if (n < socks.length) { const [a, ai] = socks[n]; sockRows.push(`<div class="af">${slotLab(a)}${tb(a)} ${affixText(a)}${btns(ai)}${ro ? `<button class="sm pull" data-pull="${o.uid}:${ai}">${t("gl_pull")}</button>` : ""}</div>`); }
         else sockRows.push(`<div class="af empty">${t("sock_empty")}</div>`);
       }
       return (o.word ? `<div class="af sp">${t("gl_word", { name: t("special." + o.word), d: t("special_desc." + o.word) })}</div>` : "") + fixed.map(([a]) => `<div class="af ${G.AFFIX[a.id].slot === "special" ? "sp" : ""}">${a.innate ? tb(a) + " " : ""}${affixText(a)}</div>`).join("") +
@@ -2285,6 +2314,7 @@ __ENGINE__
     else if (d.scrapall != null) { scrapMenu = false; r = G.scrapAll(+d.scrapall, bagKind === "item" || bagKind === "mob" ? bagKind : undefined); toast(r.ok ? t("scrap_got", { d: r.dust, m: nf(r.magic) }) : t("nothing_scrap")); }
     else if (d.filter) filter = d.filter;
     else if (d.bk) { bagKind = d.bk; filter = "all"; scrapMenu = cubeMenu = gpick = false; if (sel && (sel.kind === "glyph") !== (bagKind === "glyph")) sel = null; }
+    else if (d.gjump) { const [k, fi, si] = d.gjump.split(":"); slotSel = { kind: k, fi: +fi, si: +si }; setFloor(+fi); setSel(null); tab = "here"; dkKind = k; pick = null; dkDetail = true; lastTab = null; saveUi(); dirty = true; return; }
     else if (d.slot) { const [k, fi, si] = d.slot.split(":"); slotSel = { kind: k, fi: +fi, si: +si }; setFloor(+fi); setSel(null); tab = "here"; dkKind = k; dirty = true; return; }
     else if (d.toggle) { if (d.toggle === "open") G.setAutoOpen(!S().autoOpenOn); else G.setAutoScrap(!S().autoScrapOn); lastTab = null; }
     else if (d.scraprar != null) { G.setAutoScrap(S().autoScrapOn, +d.scraprar); lastTab = null; }
@@ -2324,6 +2354,8 @@ __ENGINE__
     save(); dirty = true;
   }
   function onPanelClick(e) {
+    const ls = tab === "here" && e.target.closest("[data-lsock]");
+    if (ls) { act(ls); return; }
     const cell = tab === "here" && e.target.closest(".cell");
     if (cell) {
       if (cell.dataset.slot) {

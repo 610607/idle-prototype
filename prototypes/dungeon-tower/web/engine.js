@@ -1394,10 +1394,13 @@
     }
     function autoFill(kind) { return applyFill(fillPlan(kind)); }
     // 换强：闲置里最强的比场上最弱的强，就顶上去（道具、部下；层主不动，免得换掉在练的）
-    function upgradePlan(kind) {
+    // fill：一键上阵先补空位的那份计划，算“换强”时当它已经放上去（按钮上的件数要和真做的一样）
+    function upgradePlan(kind, fill) {
       const arr = kind === "item" ? "items" : "mobs", pool = kind === "item" ? S.items : S.mobs;
-      const placed = [], idle = pool.filter(o => !placeOf(kind, o.uid)).sort((a, b) => power(kind, b) - power(kind, a));
+      const used = new Set((fill || []).map(r => r.uid));
+      const placed = [], idle = pool.filter(o => !placeOf(kind, o.uid) && !used.has(o.uid)).sort((a, b) => power(kind, b) - power(kind, a));
       S.floors.forEach((fl, fi) => fl[arr].forEach((u, si) => { const o = u != null && pool.find(x => x.uid === u); if (o) placed.push({ fi, si, p: power(kind, o) }); }));
+      for (const r of fill || []) { const o = pool.find(x => x.uid === r.uid); if (o) placed.push({ fi: r.fi, si: r.si, p: power(kind, o) }); }
       placed.sort((a, b) => a.p - b.p);
       const plan = [];
       for (let i = 0; i < Math.min(idle.length, placed.length); i++) {
@@ -1407,11 +1410,11 @@
       return plan;
     }
     function deployAll() {
-      const a = applyFill(["item", "mob", "boss"].flatMap(fillPlan)), b = applyFill(["item", "mob"].flatMap(upgradePlan));
+      const a = applyFill(["item", "mob", "boss"].flatMap(fillPlan)), b = applyFill(["item", "mob"].flatMap(k => upgradePlan(k)));
       return { ok: a.ok || b.ok, n: a.n + b.n, filled: a.n, swapped: b.n, floors: [...new Set([...a.floors, ...b.floors])] };
     }
     function deployCount() {
-      return ["item", "mob", "boss"].reduce((n, kind) => n + fillPlan(kind).length, 0) + ["item", "mob"].reduce((n, kind) => n + upgradePlan(kind).length, 0);
+      return ["item", "mob", "boss"].reduce((n, kind) => { const f = fillPlan(kind); return n + f.length + (kind === "boss" ? 0 : upgradePlan(kind, f).length); }, 0);
     }
     function uninstall(kind, uid) {
       const p = placeOf(kind, uid);
