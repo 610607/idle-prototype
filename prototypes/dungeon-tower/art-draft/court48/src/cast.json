@@ -1,0 +1,482 @@
+[
+  {
+    "group": "mob",
+    "id": "skeleton",
+    "name": "骷髅兵",
+    "slot": 1,
+    "sheet": 1,
+    "appearance": "Skull soldier, ivory skull with black eye sockets and pin amber eyes, red scarf and steel pauldron.",
+    "gear": "骨纹剑",
+    "item": "silver broad short sword with an ivory skull hilt and red gemstone"
+  },
+  {
+    "group": "mob",
+    "id": "bat",
+    "name": "吸血鬼",
+    "slot": 2,
+    "sheet": 1,
+    "appearance": "Handsome pale vampire man, dark navy swept-back hair with white forelock, pointed ear, red eyes, red high collar.",
+    "gear": "绯夜刺剑",
+    "item": "slender ornate ruby rapier with a bat-wing crossguard"
+  },
+  {
+    "group": "mob",
+    "id": "zombie",
+    "name": "僵尸",
+    "slot": 3,
+    "sheet": 1,
+    "appearance": "Cute jiangshi zombie girl with blue gray skin, deep teal bob, round purple Chinese hat and vertical yellow paper seal just off-center.",
+    "gear": "镇魂铃",
+    "item": "bronze handbell with red top handle and yellow paper charm"
+  },
+  {
+    "group": "mob",
+    "id": "rat",
+    "name": "鼠人",
+    "slot": 4,
+    "sheet": 1,
+    "appearance": "Mouse rogue boy with sandy tousled hair and big round tan mouse ears, green hood and gold hoop earring.",
+    "gear": "牙毒匕首",
+    "item": "curved ivory fang dagger with emerald edge and brown leather handle"
+  },
+  {
+    "group": "mob",
+    "id": "slime",
+    "name": "史莱姆娘",
+    "slot": 5,
+    "sheet": 1,
+    "appearance": "Blue slime maiden with glossy wavy translucent turquoise bob forming a water-drop sprout, ocean blue eyes.",
+    "gear": "潮汐珠",
+    "item": "glossy cyan water orb in a tiny silver cup"
+  },
+  {
+    "group": "mob",
+    "id": "wisp",
+    "name": "火精灵",
+    "slot": 6,
+    "sheet": 1,
+    "appearance": "Flame spirit maiden, blazing orange-red hair streaming upward to yellow tips, golden eyes and red choker.",
+    "gear": "焰心",
+    "item": "single bright yellow orange flame crystal on a red gold pedestal"
+  },
+  {
+    "group": "mob",
+    "id": "mimic",
+    "name": "小恶魔",
+    "slot": 7,
+    "sheet": 1,
+    "appearance": "Little imp boy with mulberry short hair, orange horns, fangs, mauve skin, black bat collar.",
+    "gear": "赤角叉",
+    "item": "small forked red demon trident with gold center"
+  },
+  {
+    "group": "mob",
+    "id": "ghoul",
+    "name": "死灵法师",
+    "slot": 8,
+    "sheet": 1,
+    "appearance": "Necromancer woman with long lilac hair, black hood with ivory crow skull clasp, violet eyes.",
+    "gear": "鸦骨杖",
+    "item": "purple magic staff topped with an ivory bird skull and violet crystal"
+  },
+  {
+    "group": "boss",
+    "id": "shade",
+    "name": "死神",
+    "slot": 9,
+    "sheet": 1,
+    "appearance": "Reaper, obsidian pointed hood and featureless black face with two bright cyan eyes, teal trim.",
+    "gear": "幽月镰",
+    "item": "upright black scythe with crescent cyan blade curving right"
+  },
+  {
+    "group": "boss",
+    "id": "salamander",
+    "name": "炎魔",
+    "slot": 10,
+    "sheet": 1,
+    "appearance": "Infernal demon king with charcoal skin, huge curved black horns, flowing scarlet mane, orange glowing eyes.",
+    "gear": "熔岩斧",
+    "item": "massive dark obsidian battleaxe etched with lava orange cracks"
+  },
+  {
+    "group": "boss",
+    "id": "lich",
+    "name": "巫妖",
+    "slot": 11,
+    "sheet": 1,
+    "appearance": "Regal male lich, skeletal blue-white face, cyan eyes, tall jagged golden crown and violet mantle.",
+    "gear": "霜冕杖",
+    "item": "gold scepter with a cyan diamond set in a crown"
+  },
+  {
+    "group": "boss",
+    "id": "manticore",
+    "name": "美杜莎",
+    "slot": 12,
+    "sheet": 1,
+    "appearance": "Medusa queen, beautiful warm bronze face, jade-green snakes for hair, golden eyes and gold circlet.",
+    "gear": "蛇眼杖",
+    "item": "slim sea-green serpent coiled around a staff with amber orb"
+  },
+  {
+    "group": "boss",
+    "id": "doppel",
+    "name": "幻术师",
+    "slot": 13,
+    "sheet": 1,
+    "appearance": "Illusionist man with ivory theater half-mask, short dark indigo hair, midnight top hat with turquoise feather.",
+    "gear": "幻镜",
+    "item": "oval gold hand mirror with glowing blue glass and purple feathers"
+  },
+  {
+    "group": "boss",
+    "id": "succubus",
+    "name": "魅魔",
+    "slot": 14,
+    "sheet": 1,
+    "appearance": "Elegant succubus woman lilac curled horns and long rose-pink hair, violet eyes, black high-neck dress with heart gem.",
+    "gear": "魅心杖",
+    "item": "gold wand with faceted pink heart and black bat wings"
+  },
+  {
+    "group": "boss",
+    "id": "ratking",
+    "name": "鼠王",
+    "slot": 15,
+    "sheet": 1,
+    "appearance": "White-haired mouse king, huge round pink mouse ears, gold crown, white fur collar purple royal robe, gold eyes and confident sly smile.",
+    "gear": "王权杖",
+    "item": "lavish regal purple crystal and gold crown on a monarch's baton"
+  },
+  {
+    "group": "item_leg",
+    "id": "chest",
+    "name": "宝箱娘",
+    "slot": 16,
+    "sheet": 1,
+    "appearance": "Mimic chest maiden, cinnamon brown braided hair, tiny wooden treasure chest as hat, gold key at collar, amber eyes.",
+    "gear": "宝库钥匙",
+    "item": "oversized ornate golden skeleton key with a red bow and heart shaped opening"
+  },
+  {
+    "group": "item_leg",
+    "id": "spikes",
+    "name": "陷阱师",
+    "slot": 1,
+    "sheet": 2,
+    "appearance": "Trap engineer girl, spiky short auburn hair, steel goggles on forehead, leather and orange collar, confident grin.",
+    "gear": "棘轮锤",
+    "item": "copper cogwheel-headed engineer hammer with iron band"
+  },
+  {
+    "group": "item_leg",
+    "id": "torch",
+    "name": "守夜人",
+    "slot": 2,
+    "sheet": 2,
+    "appearance": "Night watchman, rugged older man with a salt and pepper beard, low navy cap with brass emblem and dark navy coat.",
+    "gear": "夜巡灯",
+    "item": "hanging brass night watch lantern glowing amber with handle on top"
+  },
+  {
+    "group": "item_leg",
+    "id": "skeleton_t",
+    "name": "掘墓人",
+    "slot": 3,
+    "sheet": 2,
+    "appearance": "Gravedigger, middle aged stocky man with light gray mustache, brown fur trapper hat, russet scarf.",
+    "gear": "掘墓铲",
+    "item": "steel grave shovel with wooden shaft, blade pointing upwards"
+  },
+  {
+    "group": "item_leg",
+    "id": "bat_t",
+    "name": "驯兽师",
+    "slot": 4,
+    "sheet": 2,
+    "appearance": "Beast tamer, golden-eyed dark-skinned woman with high white ponytail, dark wolf ears, leopard fur collar.",
+    "gear": "驯兽哨",
+    "item": "crescent ivory signal horn with leopard trim and golden bands"
+  },
+  {
+    "group": "item_leg",
+    "id": "altar",
+    "name": "祭司",
+    "slot": 5,
+    "sheet": 2,
+    "appearance": "Ritual priest, elegant adult man with straight long ivory hair, golden blindfold across both eyes, white and maroon gold vestments.",
+    "gear": "祭礼杯",
+    "item": "crimson and ivory gold chalice with sun emblem"
+  },
+  {
+    "group": "item_leg",
+    "id": "barrel",
+    "name": "炼金术士",
+    "slot": 6,
+    "sheet": 2,
+    "appearance": "Alchemist, curious bespectacled young man with round eyeglasses, wavy peppermint hair, green collar and leather shoulder straps.",
+    "gear": "翠焰瓶",
+    "item": "emerald bubbling round potion flask with brass stopper"
+  },
+  {
+    "group": "item_leg",
+    "id": "brazier",
+    "name": "防火女",
+    "slot": 7,
+    "sheet": 2,
+    "appearance": "Firekeeper, woman with long black straight hair, golden sun diadem, closed eyes, orange and cream robes.",
+    "gear": "日轮",
+    "item": "gold solar disk with amber central jewel, short decorated handle"
+  },
+  {
+    "group": "item_leg",
+    "id": "wisp_t",
+    "name": "提灯女",
+    "slot": 8,
+    "sheet": 2,
+    "appearance": "Lantern maiden, cheerful dark brown bob hair and cute red Chinese double buns with red tassel hair ribbons, vermillion clothes.",
+    "gear": "朱纱灯",
+    "item": "round red Chinese paper lantern with top loop and yellow tassel"
+  },
+  {
+    "group": "item_leg",
+    "id": "ember",
+    "name": "灰姑娘",
+    "slot": 9,
+    "sheet": 2,
+    "appearance": "Ash maiden, ash gray short curls under a cream headscarf, soft blue eyes, soot smear on cheek, faded blue dress.",
+    "gear": "灰枝扫帚",
+    "item": "small straw broom with blue bow, straw wide end at top"
+  },
+  {
+    "group": "item_leg",
+    "id": "shroom",
+    "name": "蘑菇娘",
+    "slot": 10,
+    "sheet": 2,
+    "appearance": "Mushroom maiden, giant red mushroom hat with cream dots, curly apricot hair, freckles, green outfit.",
+    "gear": "红伞菇杖",
+    "item": "red mushroom cap with white spots sprouting from a forest wand"
+  },
+  {
+    "group": "item_leg",
+    "id": "web",
+    "name": "蜘蛛女",
+    "slot": 11,
+    "sheet": 2,
+    "appearance": "Spider lady, long dark purple hair, eight red precious stones in a silver web headpiece with black spider leg details, gothic purple collar.",
+    "gear": "蛛丝轮",
+    "item": "silver spiderweb ring with red ruby in middle and purple grip"
+  },
+  {
+    "group": "item_leg",
+    "id": "slime_t",
+    "name": "女巫",
+    "slot": 12,
+    "sheet": 2,
+    "appearance": "Witch, light blond side braid, large midnight blue pointed crooked witch hat with turquoise ribbon and star.",
+    "gear": "星月杖",
+    "item": "pointy indigo magic wand crowned with a gold star beside a crescent"
+  },
+  {
+    "group": "item_leg",
+    "id": "coffin",
+    "name": "入殓师",
+    "slot": 13,
+    "sheet": 2,
+    "appearance": "Undertaker, stern pale man with long silver hair and black top hat with white lilies, black suit and cravat.",
+    "gear": "安息花",
+    "item": "bouquet of white lilies bound by black silk"
+  },
+  {
+    "group": "item_leg",
+    "id": "wraith",
+    "name": "幽灵少女",
+    "slot": 14,
+    "sheet": 2,
+    "appearance": "Ghost girl, floating pale blue-white hair and traditional white triangle on forehead, ethereal mint kimono, misty blue skin.",
+    "gear": "引魂符",
+    "item": "icy blue wispy flame with a pale scroll charm"
+  },
+  {
+    "group": "item_leg",
+    "id": "gallows",
+    "name": "刽子手",
+    "slot": 15,
+    "sheet": 2,
+    "appearance": "Executioner, broad man with red sharply pointed hood over a heavy iron faceplate helmet with rectangular amber glowing visor slit, chains.",
+    "gear": "断罪斧",
+    "item": "large heavy iron executioner's axe with red edge and dark haft"
+  },
+  {
+    "group": "item_leg",
+    "id": "weeping",
+    "name": "修女",
+    "slot": 16,
+    "sheet": 2,
+    "appearance": "Nun, pale rosy woman with soft golden bangs, black and white nun veil, plum eyes and silver cross.",
+    "gear": "静祷书",
+    "item": "closed small navy book with golden cross and pale ribbon"
+  },
+  {
+    "group": "item_leg",
+    "id": "scales",
+    "name": "税务官",
+    "slot": 1,
+    "sheet": 3,
+    "appearance": "Tax collector, stern beautiful adult woman with neat dark green bun hair and narrow golden spectacles and dark teal uniform.",
+    "gear": "天平",
+    "item": "delicate golden balance scale with two pans"
+  },
+  {
+    "group": "item_leg",
+    "id": "maiden",
+    "name": "拷问官",
+    "slot": 2,
+    "sheet": 3,
+    "appearance": "Inquisitor, powerful adult man with short iron gray hair, black eyepatch, scars and red-black coat with metal rivets.",
+    "gear": "审判锤",
+    "item": "black iron spiked mace with crimson bands"
+  },
+  {
+    "group": "item_leg",
+    "id": "reliquary",
+    "name": "圣女",
+    "slot": 3,
+    "sheet": 3,
+    "appearance": "Saintess, elegant soft white-golden wavy long hair, large round golden halo, bright sapphire eyes and blue and white clothes.",
+    "gear": "晨光杖",
+    "item": "white gold winged scepter holding a sapphire"
+  },
+  {
+    "group": "item_leg",
+    "id": "bell",
+    "name": "敲钟人",
+    "slot": 4,
+    "sheet": 3,
+    "appearance": "Bell ringer, plump cheerful monk with shaved bald head, big prayer beads and saffron robe.",
+    "gear": "暮钟",
+    "item": "round heavy brass temple bell with brown top loop"
+  },
+  {
+    "group": "item_leg",
+    "id": "banner",
+    "name": "旗手",
+    "slot": 5,
+    "sheet": 3,
+    "appearance": "Standard bearer, female captain, windswept short scarlet hair, silver winged helmet, blue cape.",
+    "gear": "苍翼旗",
+    "item": "royal blue flowing pennant flag on a vertical golden pole"
+  },
+  {
+    "group": "kind",
+    "id": "novice",
+    "name": "见习剑士",
+    "slot": 6,
+    "sheet": 3,
+    "appearance": "Rookie swordsman, orange spiky hair, bright blue eyes, scarlet scarf and silver armor.",
+    "gear": "初阳剑",
+    "item": "gleaming silver straight sword with gold guard, blue gem and red grip"
+  },
+  {
+    "group": "kind",
+    "id": "hunter",
+    "name": "弓手",
+    "slot": 7,
+    "sheet": 3,
+    "appearance": "Elegant elf archer woman with very high jade-green ponytail, golden eyes, long pointy ears, green gold cape.",
+    "gear": "森羽弓",
+    "item": "curved ornate green and gold elven longbow, taut vertical string at left"
+  },
+  {
+    "group": "kind",
+    "id": "torchbearer",
+    "name": "斥候",
+    "slot": 8,
+    "sheet": 3,
+    "appearance": "Scout, boyish woman with brown hair in short side ponytail under a mustard hood, amber eyes, leather collar.",
+    "gear": "探路火把",
+    "item": "lit orange torch with wooden grip and steel band"
+  },
+  {
+    "group": "kind",
+    "id": "merchant",
+    "name": "商人",
+    "slot": 9,
+    "sheet": 3,
+    "appearance": "Rich smiling merchant man with brown curled mustache, big cream turban with ruby, purple clothing.",
+    "gear": "赏金袋",
+    "item": "plump brown money bag sealed with golden coin"
+  },
+  {
+    "group": "kind",
+    "id": "bounty",
+    "name": "赏金猎人",
+    "slot": 10,
+    "sheet": 3,
+    "appearance": "Bounty hunter man with gray cowboy hat, shaggy dark hair, violet scarf over lower face, sharp blue eyes.",
+    "gear": "夜隼弩",
+    "item": "small stylized fantasy ebony crossbow with silver limbs"
+  },
+  {
+    "group": "kind",
+    "id": "mage",
+    "name": "法师",
+    "slot": 11,
+    "sheet": 3,
+    "appearance": "Mage man with silver-lavender asymmetrical hair and thick round glasses, midnight wizard hat with stars and blue robe.",
+    "gear": "群星法典",
+    "item": "open indigo spellbook with glowing golden stars"
+  },
+  {
+    "group": "kind",
+    "id": "priest",
+    "name": "牧师",
+    "slot": 12,
+    "sheet": 3,
+    "appearance": "Priest man with platinum short hair, green eyes, white and gold tall mitre with sun motif, white robe.",
+    "gear": "祈愿杖",
+    "item": "white and gold bishop crozier with ornate curled top"
+  },
+  {
+    "group": "kind",
+    "id": "knight",
+    "name": "骑士",
+    "slot": 13,
+    "sheet": 3,
+    "appearance": "Knight in heavy polished silver plate closed helmet with very tall red plume, blue eye slit, metal shoulders.",
+    "gear": "银狮盾",
+    "item": "heater shield with blue lion crest and silver frame"
+  },
+  {
+    "group": "kind",
+    "id": "noble",
+    "name": "贵族",
+    "slot": 14,
+    "sheet": 3,
+    "appearance": "Young noblewoman with haughty smile, blonde drill curls and small crimson fascinator hat with a black plume and lace collar.",
+    "gear": "蔷薇扇",
+    "item": "open burgundy folding fan with lace and gold ribs"
+  },
+  {
+    "group": "extra",
+    "id": "lord",
+    "name": "城主",
+    "slot": 15,
+    "sheet": 3,
+    "appearance": "Demon castle lord, handsome elegant adult man, very long black hair, tall dark obsidian jagged crown with a mysterious violet gem, bright violet eyes, white fur trim on purple cloak.",
+    "gear": "王庭宝剑",
+    "item": "majestic jagged black greatsword with violet glowing diamond gems"
+  },
+  {
+    "group": "extra",
+    "id": "host",
+    "name": "酒馆老板娘",
+    "slot": 16,
+    "sheet": 3,
+    "appearance": "Friendly tavern hostess, grown woman with chestnut twin braids, bright green eyes, white maid headband and burgundy medieval high neck dress.",
+    "gear": "蜜酿杯",
+    "item": "foamy golden ale in a wooden tavern tankard with silver bands"
+  }
+]

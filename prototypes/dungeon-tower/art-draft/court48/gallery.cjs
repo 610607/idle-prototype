@@ -1,0 +1,5 @@
+const fs=require('fs'),{execFileSync}=require('child_process')
+const data=require('./out/manifest.json'),requests=require('./prompts/v1/requests.json')
+const images=Object.fromEntries(['body','portrait','icon','held','front','equipped'].map(k=>[k,fs.readFileSync('out/'+k+'.png','base64')]))
+const one=Object.fromEntries(data.map(c=>[c.id,JSON.parse(execFileSync(process.execPath,['prompt.cjs','one','src/cast.json',c.id]))]))
+fs.writeFileSync('index.html',fs.readFileSync('gallery.html','utf8').replace('@@DATA@@',()=>JSON.stringify({data,requests,images,one}).replaceAll('<','\\u003c')))

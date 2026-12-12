@@ -1,0 +1,14 @@
+{
+  "name": "moon-court-cast-48",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "verify": "node prompt.cjs check",
+    "build": "node prompt.cjs check && node build.cjs && node gallery.cjs",
+    "test": "npm run build && node qa.cjs --assets",
+    "test:gallery": "node qa.cjs"
+  },
+  "dependencies": {
+    "pngjs": "7.0.0"
+  }
+}
