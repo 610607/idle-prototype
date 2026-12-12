@@ -1,6 +1,5 @@
 # 原型的最小检查（#620，第二期周报 Q2，设计者 2026-12-12）：dungeon 分支上的合并请求和推送，
-# 只在 prototypes/ 改了时跑。地城：cargo test；tower：打包（没有素材库时画色块）、JS 语法、机器人跑 5 分钟不报错。
-# playtest/ten-minute.test.js 跟不上 12-11 的改版（6 条里 5 条不过），先不放进来，等 tower 线程更新。
+# 只在 prototypes/ 改了时跑。地城：cargo test；tower：打包（没有素材库时画色块）、JS 语法、十分钟回归测试、机器人跑 5 分钟不报错。
 name: proto
 on:
   pull_request:
@@ -39,5 +38,7 @@ jobs:
         working-directory: prototypes/dungeon-tower
         env:
           ASSET_LIB: /nonexistent
+      - run: node --test playtest/ten-minute.test.js
+        working-directory: prototypes/dungeon-tower
       - run: node playtest/bot.js 5 7
         working-directory: prototypes/dungeon-tower
