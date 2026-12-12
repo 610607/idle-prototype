@@ -85,3 +85,25 @@ assert.equal(faces.size,25)
 assert.equal(portraits.size,25)
 assert.equal(rig.identity({kind:'unknown'}),null)
 console.log(faces.size+' distinct identities / '+frames+' frames, no clipping')
+
+// Exercise alignment checks independently of the accepted pixel hashes.
+const {inspect}=require('./check-faces.cjs')
+const {sources,findEye,findLip}=require('./detect.cjs')
+const refs=sources()
+function audit(n,mutate,problem){
+  const {kind,row,at}=refs[n],lip=findLip(at),eye=findEye(at,lip)
+  const images=rig.expressions.map(k=>new Uint32Array(rig.portrait(rig.identity({kind,id:row}),false,k).buffer))
+  const verify=()=>inspect(kind+'-'+row,images,lip,eye).problems
+  assert.deepEqual(verify(),[])
+  mutate(images[0],images[rig.expressions.indexOf('yield')])
+  assert(verify().includes(problem),'missed '+problem)
+}
+audit(11,(base,p)=>{
+  for(let y=23;y<=26;y++)for(let x=31;x<=38;x++)p[y*48+x]=base[y*48+x]
+  p[27*48+35]=p[27*48+36]=0xff141214
+},'lip:yield')
+audit(4,(_,p)=>{p[19*48+31]=0xff261231},'occlusion')
+audit(0,(base,p)=>{
+  for(let y=16;y<22;y++)for(let x=27;x<=35;x++)p[y*48+x]=base[y*48+x]
+},'eye:yield')
+console.log('Caught shifted lip, covered rim and missing eyelid')

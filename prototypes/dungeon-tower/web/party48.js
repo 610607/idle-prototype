@@ -262,18 +262,40 @@ function createParty48(roster, rgba, portraits) {
   // accept overlays. Never rescale a face from a combat sprite.
   const art = portraits && new Uint32Array(portraits.buffer,portraits.byteOffset,portraits.byteLength/4);
   const at=(n,x,y)=>art[(Math.floor(n/9)*48+y)*432+n%9*48+x];
-  // Atlas order, in native pixels. Eye left, top, width, height, lip centre,
-  // then optional occlusion. A zero mouth coordinate preserves masks and moustaches.
+  // Native 48 px positions, calibrated against p3/p4 before downsampling.
+  // For each eye: iris x/y, top row, then inclusive left/right pairs, one per row.
+  // The spans follow the eyelash and exclude the fringe, bridge and eyepatch.
+  // Lip marks the left corner. Cheek anchors sweat and highlights. Far eyes
+  // that remain visible use a separate two-row strip [left, top, width].
   const landmarks = [
-    [28,17,6,4,34,26], [31,18,7,5,37,27], [29,17,7,5,36,27],
-    [27,19,7,3,0,0], [28,19,7,5,35,28], [26,19,7,4,34,28],
-    [34,20,4,3,0,0,'visor'], [26,18,5,3,0,0], [28,18,7,3,35,26],
-    [28,20,8,3,36,28], [27,18,7,4,34,27], [28,16,8,4,35,27],
-    [26,19,8,4,35,27], [28,20,7,4,35,29], [28,19,7,4,35,28],
-    [29,18,8,4,37,27], [26,17,7,3,34,27], [27,16,9,3,36,26],
-    [26,17,8,3,34,27], [25,20,8,4,34,29], [27,18,9,3,36,28],
-    [29,18,9,3,38,28], [27,18,8,3,35,27], [31,18,9,3,39,28],
-    [28,15,8,2,36,23]
+    // First set, including the helmet, scarf and moustache.
+    {eye:[32,19,17,[28,34,28,33,29,33,30,33]], lip:[32,26], cheek:[29,21]},
+    {eye:[35,21,18,[31,34,31,37,32,37,33,36,34,36]], lip:[36,27], cheek:[32,23]},
+    {eye:[33,20,17,[29,33,29,35,30,35,31,35,32,34]], lip:[35,27], cheek:[31,23], far:[39,22,2]},
+    {eye:[31,20,19,[27,33,28,33,29,32,30,32]], cheek:[28,23]},
+    {eye:[32,21,19,[28,34,28,33,29,33,31,33]], lip:[32,27], cheek:[28,22], rim:[[31,19],[30,20],[30,21]]},
+    {eye:[31,21,19,[26,32,27,32,28,32,29,32]], lip:[32,28], cheek:[27,23], far:[36,22,3]},
+    {visor:true},
+    {eye:[29,19,18,[26,30,26,30,27,30]], cheek:[24,19], moustache:true},
+    {eye:[32,20,18,[28,34,28,34,29,34,30,34]], lip:[35,26], cheek:[29,22], far:[38,21,2]},
+    // Second set.
+    {eye:[33,21,19,[28,33,29,35,29,35,30,34]], lip:[35,28], cheek:[30,23], far:[39,22,2]},
+    {eye:[32,20,18,[27,33,27,33,28,33,29,33]], lip:[33,27], cheek:[28,22], far:[37,21,2]},
+    {eye:[34,18,16,[29,34,29,35,30,35,31,35]], lip:[33,25], cheek:[29,20], grin:true},
+    {eye:[31,21,19,[26,31,27,33,28,33,29,33]], lip:[33,28], cheek:[27,23]},
+    {eye:[33,22,20,[28,33,28,34,29,34,30,34]], lip:[34,28], cheek:[29,24]},
+    {eye:[32,21,19,[27,33,28,34,29,34,30,34]], lip:[34,28], cheek:[28,23], far:[38,22,3]},
+    {eye:[35,20,18,[30,35,30,36,31,36,32,36]], lip:[36,26], cheek:[31,22]},
+    {eye:[30,19,17,[26,31,27,32,28,32,29,30]], lip:[33,26], cheek:[27,21], rim:[[31,18],[31,19]]},
+    {eye:[32,17,16,[28,35,29,34,30,34,31,34]], lip:[34,24], cheek:[28,20]},
+    // Third set. Leave the diagonal scars, cheek bandage and the beard intact.
+    {eye:[31,18,17,[26,33,27,33,29,32]], lip:[31,25], cheek:[26,19]},
+    {eye:[30,22,20,[25,31,26,32,27,32,28,31]], lip:[32,29], cheek:[27,24]},
+    {eye:[33,20,18,[28,34,29,35,30,35,31,34]], lip:[34,27], cheek:[30,21], far:[39,22,2]},
+    {eye:[34,19,18,[30,36,31,36,32,35]], lip:[34,27], cheek:[29,19]},
+    {eye:[32,19,18,[27,34,28,34,29,33,30,33]], lip:[33,27], cheek:[28,22], far:[36,20,2]},
+    {eye:[37,20,18,[32,38,33,38,34,38,35,38]], lip:[37,26], cheek:[32,22]},
+    {eye:[32,16,15,[29,35,29,34,30,34]], lip:[33,23], cheek:[29,18], beard:true}
   ];
   const expressions = ['neutral','proud','hurt','afraid','yield','awakened'];
   function mood(look,actor){
@@ -286,72 +308,106 @@ function createParty48(roster, rgba, portraits) {
   function expressionLayer(layer,n,expression){
     if(expression==='neutral')return;
     if(!expressions.includes(expression))throw Error('Unknown expression');
-    const [x,y,w,h,m,v,mask]=landmarks[n];
-    const cx=x+Math.floor(w*.65), cy=y+Math.floor(h/2);
-    const visor=mask==='visor',closed=expression==='yield',pain=expression==='hurt';
+    const {eye,lip,cheek,rim,far,visor,moustache,grin,beard}=landmarks[n];
+    const closed=expression==='yield',pain=expression==='hurt',fear=expression==='afraid';
+    const awake=expression==='awakened';
     const red=0xff4c287b, ruby=0xff6739fe, pink=0xffcca6ff, ice=0xffffca81;
-    const mix=(a,b,k)=>[0,8,16].reduce((c,shift)=>
-      c|(Math.round(((a>>>shift)&255)*(1-k)+((b>>>shift)&255)*k)<<shift),0xff000000);
-    const skin=at(n,cx,cy+3), shade=mix(skin,red,.44),lip=mix(skin,red,.87);
-    const put=(a,b,c)=>{if(layer[b*48+a])layer[b*48+a]=c};
-    const row=(a,b,width,c)=>{for(let i=0;i<width;i++)put(a+i,b,c)};
-    const mouth=(dx,dy,c)=>{if(m)put(m+dx,v+dy,c)};
-    const glint=(a,b,c)=>{
-      put(a,b-1,c);put(a,b+1,c);put(a+1,b,c);put(a-1,b,c);put(a,b,white);
-    };
+    const put=(x,y,c)=>{if(layer[y*48+x])layer[y*48+x]=c};
     if(visor){
-      // The slit in the helm is the only visible part of this face.
-      for(let j=0;j<h;j++)row(x,y+j,w,ink);
-      if(closed)row(x,cy+1,3,0xff815551);
-      else if(pain){row(x,cy+1,3,ruby);put(x+3,cy,white)}
-      else if(expression==='proud')glint(cx,cy,gold);
-      else if(expression==='afraid'){row(x,cy-1,w,ice);glint(cx,cy,ice)}
-      else {row(x-4,cy,9,ruby);glint(cx,cy,pink)}
+      // The lower edge of the slit slopes down. Keep the silver bevel.
+      const tint=closed?0xff775343:pain?ruby:fear?ice:awake?pink:gold;
+      for(const [x,y] of [[34,20],[35,20],[34,21],[35,21],[36,21],[35,22],[36,22]])
+        put(x,y,ink);
+      put(35,21,tint);
+      if(!closed){
+        put(36,pain?20:21,white);
+        if(fear||awake){put(35,20,tint);put(36,22,tint)}
+        if(awake)for(let i=32;i<39;i++)put(i,21,i===35?white:ruby);
+      }
       return;
     }
-    if(pain||closed){
-      for(let j=0;j<h;j++)row(x,y+j,w,skin);
-      for(let i=0;i<w;i++){
-        const a=x+i, b=cy+(closed?(i===0||i===w-1?0:1):Math.round(i*2/(w-1))-1);
-        put(a,b-1,shade);put(a,b,ink);
-        if(i<2)put(a,b+1,lip);
-        if(pain)put(a,cy+2-Math.round(i*2/(w-1)),lip);
-      }
-      if(closed){
-        put(x+1,cy+2,ice);put(x+1,cy+3,white);
-        mouth(-1,0,shade);mouth(0,0,lip);mouth(1,0,lip);
+    const [cx,cy,top,rows]=eye,[tx,ty]=cheek;
+    const mix=(a,b,k)=>[0,8,16].reduce((c,shift)=>
+      c|(Math.round(((a>>>shift)&255)*(1-k)+((b>>>shift)&255)*k)<<shift),0xff000000);
+    const skin=at(n,cx,cy+3),shade=mix(skin,red,.38),line=mix(skin,red,.84);
+    const inEye=(x,y)=>x>=rows[2*(y-top)] && x<=rows[2*(y-top)+1];
+    const paint=(x,y,c)=>{if(inEye(x,y))put(x,y,c)};
+    if(closed||pain||fear){
+      for(let j=0;j<rows.length;j+=2)
+        for(let x=rows[j];x<=rows[j+1];x++)put(x,top+j/2,skin);
+      const left=rows[2],right=rows[3];
+      if(fear){
+        for(let x=left;x<=right;x++){
+          paint(x,cy-1,ink);
+          paint(x,cy,x===left||x===right?line:white);
+          paint(x,cy+1,x===cx?ink:shade);
+        }
+        paint(cx-1,cy,white);paint(cx,cy,ink);
+        put(tx,ty,ice);put(tx,ty+1,white);put(tx+1,ty+1,0xffdb985a);
       }else{
-        for(let j=0;j<3;j++){put(x+1+j,cy+5-j,lip);put(x+3+j,cy+5-j,shade)}
-        for(let i=-2;i<=1;i++){mouth(i,0,lip);mouth(i,1,i===1?red:white)}
-        mouth(-2,1,red);mouth(-1,2,shade);mouth(0,2,shade);
+        for(let x=left;x<=right;x++){
+          const tip=x===left||x===right;
+          const y=cy+(pain?(x<cx?-1:0):(tip?-1:0));
+          paint(x,y-1,shade);paint(x,y,ink);
+          if(pain)paint(x,cy+(x<cx?1:0),line);
+        }
+        if(closed){put(tx+1,ty,ice);put(tx+1,ty+1,white)}
+        else{put(tx,ty+1,line);put(tx+1,ty,shade)}
       }
-    }else if(expression==='afraid'){
-      // Open the lid around a small iris. A tear stays inside the cheek.
-      for(let j=0;j<h;j++)row(x,y+j,w,skin);
-      row(x+1,y,w-2,ink);
-      for(let j=1;j<=2;j++)row(x+1,y+j,w-2,white);
-      put(x,y+1,ink);put(x+w-1,y+1,ink);
-      put(cx-1,y+1,ink);put(cx,y+1,ink);put(cx,y+2,ink);
-      put(cx-1,y+2,0xff855c61);put(cx-1,y+1,white);
-      row(x+2,y+3,w-3,shade);
-      put(x-2,cy+2,0xffc88c56);put(x-2,cy+3,white);put(x-1,cy+3,ice);put(x-2,cy+4,ice);put(x-1,cy+4,0xffbc794b);
-      mouth(-1,-1,lip);mouth(-1,0,red);mouth(0,0,lip);mouth(-1,1,shade);
     }else{
-      const awake=expression==='awakened';
-      // Leave the original iris and fringe intact for a confident expression.
-      for(let i=0;i<w;i++)put(x+i,y+Math.floor(i*2/w),ink);
+      // Keep the original lash line and gaze, especially under a hat or fringe.
+      paint(cx-1,cy,white);
       if(awake){
-        row(x-1,cy,w+2,red);
-        row(x+1,cy,w-1,ruby);
-        glint(cx,cy,pink);put(cx-2,cy,white);put(cx-1,cy+1,ruby);put(cx,cy+2,red);
-        put(x,cy+2,ruby);put(x+1,cy+3,ruby);put(x+2,cy+3,red);
+        paint(cx-2,cy,ruby);paint(cx-1,cy,pink);paint(cx,cy,white);
+        paint(cx,cy-1,ruby);paint(cx+1,cy,ruby);paint(cx,cy+1,ruby);
+        put(tx,ty,ruby);put(tx+1,ty+1,red);
       }else{
-        put(cx-1,cy,white);
-        row(x+1,cy+3,2,shade);
+        paint(cx,cy-1,ink);
+        put(tx,ty,shade);put(tx+1,ty,shade);
       }
-      for(let i=-2;i<=(awake?1:0);i++)mouth(i,0,lip);
-      mouth(-3,-1,lip);mouth(-2,-1,white);
-      if(awake){mouth(-1,-1,white);mouth(0,-1,white);mouth(-4,-2,lip)}
+    }
+    for(const [x,y] of rim||[])put(x,y,at(n,x,y));
+    if(far && (closed||pain)){
+      const [left,y,width]=far;
+      for(let u=0;u<width;u++){
+        put(left+u,y,shade);
+        put(left+u,y+1,u===width-1?line:ink);
+      }
+    }
+    if(moustache){
+      // Match the far eye, then shade only the exposed teeth under the moustache.
+      if(closed||pain||fear){
+        put(35,19,skin);put(36,19,skin);put(37,20,skin);
+        put(35,20,ink);put(36,fear?19:20,ink);
+        for(let x=34;x<=36;x++){
+          put(x,25,closed?line:fear?red:white);
+          put(x,26,closed?skin:shade);
+        }
+      }
+      return;
+    }
+    if(!lip)return;
+    const [mx,my]=lip;
+    const mouth=(dx,dy,c)=>put(mx+dx,my+dy,c);
+    if(grin){
+      // The source smile spans three rows, including both corners.
+      for(let x=32;x<=37;x++)for(let y=24;y<=26;y++)put(x,y,skin);
+    }
+    if(beard){
+      // The upper lip is obscured. Don't paint across the moustache.
+      if(closed||pain||fear)for(let i=0;i<4;i++)mouth(i,0,pain?white:fear?red:shade);
+      return;
+    }
+    if(closed){
+      mouth(1,0,shade);mouth(2,0,line);mouth(3,0,shade);
+    }else if(pain){
+      for(let i=0;i<4;i++)mouth(i,0,line);
+      mouth(1,1,white);mouth(2,1,white);mouth(3,1,shade);
+    }else if(fear){
+      mouth(2,-1,shade);mouth(1,0,red);mouth(2,0,line);mouth(2,1,shade);
+    }else{
+      mouth(0,-1,line);mouth(1,0,line);mouth(2,0,line);mouth(3,0,shade);
+      if(awake){mouth(1,-1,white);mouth(2,-1,white);mouth(3,0,line)}
     }
   }
   function portrait(look,showItem=true,expression="neutral"){
