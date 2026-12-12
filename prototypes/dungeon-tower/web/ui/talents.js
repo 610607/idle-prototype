@@ -13,7 +13,7 @@
     return out;
   }
   function treeHtml(nodes, o) {
-    const U = PHONE() ? 44 : 58, N = PHONE() ? 36 : 44;
+    const U = Math.round((PHONE() ? 44 : 58) * (o.gap || 1)), N = PHONE() ? 36 : 44;
     const all = [{ id: "root", pos: [0, 0] }, ...nodes];
     const xs = all.map(n => n.pos[0]), ys = all.map(n => n.pos[1]);
     const x0 = Math.min(...xs), y0 = Math.min(...ys), W = (Math.max(...xs) - x0 + 1) * U, H = (Math.max(...ys) - y0 + 1) * U;
@@ -43,7 +43,7 @@
     const totalLv = nodes.reduce((a, r) => a + G.nodeLv(r.id), 0);
     const stOf = id => { const r = nodes.find(x => x.id === id); return G.nodeLv(id) >= r.max ? "max" : !G.runeReqOk(id) || !G.runeOpen(id) ? "locked" : G.canBuyRune(id) ? "can" : "open"; };
     if (!runeSel || !nodes.some(r => r.id === runeSel)) runeSel = (nodes.find(r => stOf(r.id) === "can") || nodes[0]).id;
-    const tree = treeHtml(nodes, { lv: G.nodeLv, st: stOf, ic: id => "icon.t." + G.statOf(id), name: runeName, attr: "data-tnode", sel: runeSel, root: icon("icon.t.root") });
+    const tree = treeHtml(nodes, { lv: G.nodeLv, st: stOf, ic: id => "icon.t." + G.statOf(id), name: runeName, attr: "data-tnode", gap: 1.5, sel: runeSel, root: icon("icon.t.root") });
     const r = nodes.find(x => x.id === runeSel), stat = G.statOf(r.id), lv = G.nodeLv(r.id), cost = G.runeCost(r.id), reqOk = G.runeReqOk(r.id), can = G.canBuyRune(r.id), max = lv >= r.max;
     const reqs = !reqOk && r.req ? Object.entries(r.req).filter(([k, n]) => G.nodeLv(k) < n).map(([k, n]) => t("rune_req", { name: runeName(k), n })).join(" · ") : "";
     const kNow = 1 + G.statSum(stat), tot = G.runeLv(stat), totMax = G.statMax(stat);
