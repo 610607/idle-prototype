@@ -7,7 +7,7 @@ const clamp=(v,l,h)=>Math.min(h,Math.max(l,v))
 const pix=(s,x,y)=>4*(y*s.width+x)
 const key=(r,g,b)=>g>70&&g-r>29&&g-b>53&&r<g*.81&&b<g*.22&&r>g*.26
 // Keep the nominal grid but find a nearby empty gutter when a row is off by a few pixels.
-function boxes(p,rows=4){
+function boxes(p,rows=4,cols=4){
  const area=(vertical,a,b,c)=>{
   let n=0
   for(let i=a;i<b;i++){
@@ -18,8 +18,8 @@ function boxes(p,rows=4){
  }
  function edge(k,vertical,a,b){
   const m=vertical?p.width:p.height
-  if(!k||k===(vertical?4:rows))return k?m:0
-  let c=Math.round(k*m/(vertical?4:rows)),best=c,low=Infinity
+  if(!k||k===(vertical?cols:rows))return k?m:0
+  let c=Math.round(k*m/(vertical?cols:rows)),best=c,low=Infinity
   for(let i=c-32;i<c+33;i++){
    const v=area(vertical,a,b,i)+Math.abs(i-c)*.025
    if(v<low){low=v;best=i}
@@ -29,7 +29,7 @@ function boxes(p,rows=4){
  let cells=[]
  for(let j=0;j<rows;j++){
   const u=edge(j,false,0,p.width),v=edge(j+1,false,0,p.width)
-  for(let i=0;i<4;i++){
+  for(let i=0;i<cols;i++){
    const l=edge(i,true,u,v),r=edge(i+1,true,u,v)
    let x0=r,x1=l,y0=v,y1=u
    for(let y=u;y<v;y++)for(let x=l;x<r;x++){
