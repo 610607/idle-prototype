@@ -3,7 +3,7 @@ const {PNG}=require('pngjs'),fs=require('node:fs'),assert=require('node:assert/s
 const {createHash}=require('node:crypto')
 const {boxes,read,png,sample,save}=require('../sample.cjs')
 const {reduce}=require('../palette.cjs')
-const selected=require('../faces/selected.cjs')
+const {restore}=require('../faces/resample.cjs')
 const people=require('./people.json'),fit=require('../src/fit.json')
 const cast=require('../out/manifest.json')
 const web='../../web/'
@@ -20,15 +20,22 @@ function cut([pic,box],body){
  const W=Math.round(w*ratio),H=Math.round(h*ratio)
  return sample(pic,box,W,H,{x:body?Math.max(1,20-Math.round(W/2)):Math.round((48-W)/2),y:body?46-H:Math.floor((48-H)/2),focus:body?.31:.30,contrast:1.125})
 }
+fs.mkdirSync('party/out/before',{recursive:true})
 let n=0
 people.forEach(([id,,,,names],col)=>{
  const idx=cast.findIndex(c=>c.group==='kind'&&c.id===id),c=cast[idx]
- add(sheet,col,selected(id,true)||read(c.dir+'/body.png'))
- add(faces,col,selected(id)||read(c.dir+'/portrait.png'))
+ const dir='out/g/kind-'+id
+ add(sheet,col,read(dir+'/body.png'))
+ add(faces,col,read(dir+'/portrait.png'))
  add(faces,col+27,read(c.dir+'/icon.png'))
  for(let row=1;row<names.length;row++,n++){
   const portrait=cut(portraits[n],false),body=cut(bodies[n],true)
   reduce([body,portrait],62)
+  const key=id+'-'+row
+  save('party/out/before/'+key+'-portrait.png',portrait)
+  save('party/out/before/'+key+'-body.png',body)
+  restore(key,false,portrait,portraits[n])
+  restore(key,true,body,bodies[n])
   add(sheet,col+row*9,body);add(faces,col+row*9,portrait)
  }
  // Sample each orientation from the source, with identical hand origin [24,24].
@@ -43,7 +50,6 @@ people.forEach(([id,,,,names],col)=>{
  gear.forEach((s,i)=>add(sheet,(3+i)*9+col,s))
 })
 assert.equal(n,16)
-fs.mkdirSync('party/out',{recursive:true})
 save('party/out/portraits.png',faces)
 save('party/out/atlas.png',sheet)
 for(const [name,image] of [['party48',sheet],['faces48',faces]]){

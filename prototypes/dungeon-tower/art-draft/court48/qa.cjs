@@ -71,7 +71,7 @@ try{
   }
   for(let k of keys){
    await p.selectOption('#layer',k)
-   assert.deepEqual(PNG.sync.read(await download('save')).data,read('out/boss-ratking/'+k+'.png').data)
+   assert.deepEqual(PNG.sync.read(await download('save')).data,read('out/g/boss-ratking/'+k+'.png').data)
   }
   for(let [i,k] of ['p1','m1','g1'].entries()){
    await p.locator('#tabs button').nth(i).click()

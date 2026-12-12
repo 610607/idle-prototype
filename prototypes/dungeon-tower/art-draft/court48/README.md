@@ -1,5 +1,7 @@
 # 月蚀王庭 · 角色与装备第一卷
 
+离线图鉴默认使用 [G 版面部采样](faces/README.md)。原始输出保存在 out，G 版图层保存在 out/g。两卷共 64 名角色的对照页随 `npm run party` 生成。
+
 第二卷见 [冒险者差分、纸娃娃与动作](party/README.md)，包含收编前后的模型和头像。
 
 这是原型的独立美术档案。直接下载 [原图](src/) 或查阅 [提示词原文](prompts/v1/original.md) 和 [参考图顺序](prompts/v1/requests.json)。调整像素时从这 9 张原始 PNG 开始，避免再次缩放已经离散化的图集。

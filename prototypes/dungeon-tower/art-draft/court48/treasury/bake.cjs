@@ -11,6 +11,7 @@ const sheets={
   icon:{cols:6,rows:4,ys:[0,269,517,754,1024],xs:[[0,278,527,767,1020,1278,1536],[0,272,512,769,1016,1225,1536]]},
   leg:{cols:6,rows:4,ys:[0,254,511,761,1024],xs:[null,[0,250,514,764,1018,1266,1536],[0,256,512,751,1014,1270,1536]]}
 }
+const {restoreForm}=require('../faces/resample.cjs')
 const selected=require('../faces/selected.cjs')
 const output=png(12*48,9*48)
 function sample(p,x0,y0,w,h,W,H,opaque=false){
@@ -48,6 +49,7 @@ for(const [name,{cols,rows,xs,ys}] of Object.entries(sheets)){
     const W=Math.round(w*scale),H=Math.round(h*scale)
     assert(W>10&&H>10,name+' '+slot)
     const tile=sample(p,l,t,w,h,W,H)
+    if(name==='form')restoreForm(slot,tile,p,l,t,w,h)
     PNG.bitblt(tile,output,0,0,W,H,(slot%12)*48+Math.floor((48-W)/2),Math.floor(slot/12)*48+47-H)
     slot++
   }
