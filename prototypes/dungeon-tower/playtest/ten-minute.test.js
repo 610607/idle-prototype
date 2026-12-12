@@ -121,7 +121,7 @@ test("城主天赋树：要先点前置；同一种加成分在几个节点；�
   assert.ok(game.buyRune("dig_b2").ok);
   assert.equal(st.floors.length, 2);
   assert.equal(game.buyRune("auto_open").ok, false);
-  for (const id of ["drop_rate", "pack_luck", "drop_rate_2", "auto_open"]) assert.ok(game.buyRune(id).ok, id);
+  for (const id of ["drop_rate", "pack_luck", "pack_stash", "drop_rate_2", "auto_open"]) assert.ok(game.buyRune(id).ok, id);
   assert.equal(game.runeLv("drop_rate"), 2);
   assert.equal(game.nodeLv("drop_rate_1"), 1);
   let auto = 0;
