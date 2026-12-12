@@ -1,0 +1,43 @@
+# 原型的最小检查（#620，第二期周报 Q2，设计者 2026-12-12）：dungeon 分支上的合并请求和推送，
+# 只在 prototypes/ 改了时跑。地城：cargo test；tower：打包（没有素材库时画色块）、JS 语法、机器人跑 5 分钟不报错。
+# playtest/ten-minute.test.js 跟不上 12-11 的改版（6 条里 5 条不过），先不放进来，等 tower 线程更新。
+name: proto
+on:
+  pull_request:
+    branches: [dungeon]
+    paths: ['prototypes/**', '.github/workflows/proto.yml']
+  push:
+    branches: [dungeon]
+    paths: ['prototypes/**', '.github/workflows/proto.yml']
+concurrency:
+  group: proto-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  dungeon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: prototypes/dungeon
+      - run: cargo test
+        working-directory: prototypes/dungeon
+  tower:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pip install pillow
+      - run: node --check web/engine.js
+        working-directory: prototypes/dungeon-tower
+      - run: python3 web/build.py
+        working-directory: prototypes/dungeon-tower
+        env:
+          ASSET_LIB: /nonexistent
+      - run: node playtest/bot.js 5 7
+        working-directory: prototypes/dungeon-tower
