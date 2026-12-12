@@ -110,7 +110,7 @@ test("符文组合：凑齐种类就生效，拔掉一块就没了", () => {
   assert.notEqual(item.word, word.id);
 });
 
-test("城主天赋树：要先点前置；加格、开层、自动开箱", () => {
+test("城主天赋树：要先点前置；同一种加成分在几个节点；加格、开层、自动开箱", () => {
   const game = createGame(content, null, { seed: 42 });
   const st = game.state;
   st.magic = 1e9;
@@ -120,7 +120,10 @@ test("城主天赋树：要先点前置；加格、开层、自动开箱", () =>
   assert.equal(st.floors[0].items.length, slots + 1);
   assert.ok(game.buyRune("dig_b2").ok);
   assert.equal(st.floors.length, 2);
-  for (const id of ["drop_rate", "pack_luck", "auto_open"]) assert.ok(game.buyRune(id).ok, id);
+  assert.equal(game.buyRune("auto_open").ok, false);
+  for (const id of ["drop_rate", "pack_luck", "drop_rate_2", "auto_open"]) assert.ok(game.buyRune(id).ok, id);
+  assert.equal(game.runeLv("drop_rate"), 2);
+  assert.equal(game.nodeLv("drop_rate_1"), 1);
   let auto = 0;
   simulate(game, 600, ev => { if (ev.type === "pack_auto") auto++; });
   assert.ok(auto > 0);

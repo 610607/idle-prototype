@@ -32,18 +32,25 @@
     return h + `</div>`;
   }
   let runeSel = null;
+  const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
+  // 同一种加成拆成好几个节点时，名字后面带段号
+  function runeName(id) {
+    const r = G.RUNES[id], stat = G.statOf(id), seg = r && r.stat ? +id.slice(stat.length + 1) : 0;
+    return seg ? t("rune_seg", { name: t("rune." + stat), n: ROMAN[seg] || seg }) : t("rune." + stat);
+  }
   function pageRune() {
     const st = S(), nodes = DATA.runes || [];
-    const totalLv = nodes.reduce((a, r) => a + G.runeLv(r.id), 0);
-    const stOf = id => { const r = nodes.find(x => x.id === id); return G.runeLv(id) >= r.max ? "max" : !G.runeReqOk(id) ? "locked" : G.canBuyRune(id) ? "can" : "open"; };
+    const totalLv = nodes.reduce((a, r) => a + G.nodeLv(r.id), 0);
+    const stOf = id => { const r = nodes.find(x => x.id === id); return G.nodeLv(id) >= r.max ? "max" : !G.runeReqOk(id) || !G.runeOpen(id) ? "locked" : G.canBuyRune(id) ? "can" : "open"; };
     if (!runeSel || !nodes.some(r => r.id === runeSel)) runeSel = (nodes.find(r => stOf(r.id) === "can") || nodes[0]).id;
-    const tree = treeHtml(nodes, { lv: G.runeLv, st: stOf, ic: id => "icon.t." + id, name: id => t("rune." + id), attr: "data-tnode", sel: runeSel, root: icon("icon.t.root") });
-    const r = nodes.find(x => x.id === runeSel), lv = G.runeLv(r.id), cost = G.runeCost(r.id), reqOk = G.runeReqOk(r.id), can = G.canBuyRune(r.id), max = lv >= r.max;
-    const reqs = !reqOk && r.req ? Object.entries(r.req).filter(([k, n]) => G.runeLv(k) < n).map(([k, n]) => t("rune_req", { name: t("rune." + k), n })).join(" · ") : "";
-    const kNow = Math.pow(1 + (r.step || 0), lv);
-    const desc = t("rune_desc." + r.id, { p: Math.round((r.step || 0) * 100), n: r.step || 1, x: r2(1 + (r.step || 0)), k: kNow >= 1e4 ? nf(kNow) : r2(kNow) });
-    const det = `<div class="tdet b-${r.branch}"><div class="tdet-h">${icon("icon.t." + r.id)}<div><b>${t("rune." + r.id)}</b><div class="small">${t("rune_branch." + r.branch)} · ${t("rune_lv", { n: lv, m: r.max })}</div></div></div>
-      <div class="tdet-d">${desc}</div>${reqs ? `<div class="tdet-req">${reqs}</div>` : ""}
+    const tree = treeHtml(nodes, { lv: G.nodeLv, st: stOf, ic: id => "icon.t." + G.statOf(id), name: runeName, attr: "data-tnode", sel: runeSel, root: icon("icon.t.root") });
+    const r = nodes.find(x => x.id === runeSel), stat = G.statOf(r.id), lv = G.nodeLv(r.id), cost = G.runeCost(r.id), reqOk = G.runeReqOk(r.id), can = G.canBuyRune(r.id), max = lv >= r.max;
+    const reqs = !reqOk && r.req ? Object.entries(r.req).filter(([k, n]) => G.nodeLv(k) < n).map(([k, n]) => t("rune_req", { name: runeName(k), n })).join(" · ") : "";
+    const kNow = 1 + G.statSum(stat), tot = G.runeLv(stat), totMax = G.statMax(stat);
+    const desc = t("rune_desc." + stat, { p: Math.round((r.step || 0) * 100), n: r.step || 1, k: r2(kNow), s: Math.round(G.statSum(stat) * 100) });
+    const sum = totMax > r.max ? `<div class="small dim">${t("rune_stat_tot", { n: tot, m: totMax })}</div>` : "";
+    const det = `<div class="tdet b-${r.branch}"><div class="tdet-h">${icon("icon.t." + stat)}<div><b>${runeName(r.id)}</b><div class="small">${t("rune_branch." + r.branch)} · ${t("rune_lv", { n: lv, m: r.max })}</div></div></div>
+      <div class="tdet-d">${desc}</div>${sum}${reqs ? `<div class="tdet-req">${reqs}</div>` : ""}${!G.runeOpen(r.id) ? `<div class="tdet-req">${t("rune_open_need", { name: t("region." + r.open) })}</div>` : ""}
       <div class="tdet-f">${max ? `<button disabled>${t("rune_max")}</button>` : `<button class="${can ? "gold" : ""}" data-rune="${r.id}" ${can ? "" : "disabled"}>${can || !reqOk ? t("tal_buy", { c: nf(cost) }) : t("short_magic", { n: nf(cost - st.magic) })}</button>`}</div></div>`;
     return `<div class="rune-bar"><b>${t("tab_rune")}</b><span class="small">${t("rune_total", { n: totalLv })} · ${t("magic")} ${nf(st.magic)}</span><button class="sm" data-reset="1">${t("reset")}</button></div>
       <div class="tpage"><div class="twrap">${tree}</div>${det}</div>`;

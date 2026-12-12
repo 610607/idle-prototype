@@ -6,6 +6,7 @@
     return `<div class="set-grid"><div class="box-card"><div class="lsec-h">${t("set_auto_h")}</div>
       <div class="set-row"><b>${t("auto_open_btn")}</b>${aoLv > 0 ? `<span class="small">${t(aoLv >= 2 ? "auto_open_lv2" : "auto_open_lv1")}</span>` + tog(st.autoOpenOn, 'data-toggle="open"') : need("auto_open")}</div>
       <div class="set-row"><b>${t("auto_scrap_btn")}</b>${cap >= 0 ? scrapRars + tog(st.autoScrapOn, 'data-toggle="scrap"') : need("auto_scrap")}</div>
+      ${G.AUTO_FEATS.map(id => `<div class="set-row"><b>${t("rune." + id)}</b>${G.unlocked(id) ? `<span class="small">${t("rune_desc." + id)}</span>` + tog(G.autoOn(id), `data-feat="${id}"`) : need(id)}</div>`).join("")}
       <div class="set-row"><b>${t("set_heat")}</b>${tog(st.autoHeat !== false, 'data-autoheat="1"')}</div>
       <div class="set-row"><b>${t("set_rm")}</b>${RM_SYS ? `<span class="small">${t("set_rm_sys")}</span>` : tog(rmUser, 'data-rmtog="1"')}</div></div>
       <div class="box-card"><div class="lsec-h">${t("set_save_h")}</div>
