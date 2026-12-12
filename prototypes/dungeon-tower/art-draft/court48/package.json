@@ -9,7 +9,17 @@
     "test:gallery": "node qa.cjs",
     "party": "npm run build && node party/bake.cjs && node party/studio.cjs && node party/export.cjs && node faces/review.cjs",
     "verify:game": "npm run party && node qa.cjs --assets && node faces/bake.cjs && node faces/selected.cjs && node treasury/bake.cjs && node party/court.cjs",
-    "test:party": "node party/test.cjs && node party/test-court.cjs && node party/test-fit.cjs && node party/test-web.cjs"
+    "test:party": "node party/test.cjs && node party/test-court.cjs && node party/test-fit.cjs && node party/test-web.cjs",
+    "workshop:studio": "cd aurora/studio && node candidates.cjs && node test.cjs && node check.cjs && node page.cjs",
+    "test:studio": "npm run workshop:studio && cd aurora/studio && node browser.cjs",
+    "workshop:expedition": "cd aurora/expedition && node sample.cjs && node test.cjs && node sheet.cjs && node page.cjs",
+    "test:expedition": "npm run workshop:expedition && cd aurora/expedition && node browser.cjs",
+    "workshop:company": "npm run workshop:studio && npm run workshop:expedition && cd aurora/company && node ../expedition/sample.cjs --company && node ../expedition/test.cjs --company && node test.cjs && node page.cjs",
+    "workshop:battle": "npm run workshop:company && npm run battle:build",
+    "battle:build": "node aurora/battle/bake.cjs && node aurora/battle/proof.cjs && python3 ../../web/build.py --company",
+    "publish:battle": "npm run workshop:battle && node aurora/battle/test.cjs && node aurora/battle/publish.cjs --write",
+    "test:battle": "npm run workshop:battle && node aurora/battle/test.cjs && node aurora/battle/publish.cjs && node aurora/battle/browser.cjs && node aurora/battle/slots.cjs",
+    "test:company": "npm run workshop:company && cd aurora/company && node browser.cjs"
   },
   "dependencies": {
     "pngjs": "7.0.0"

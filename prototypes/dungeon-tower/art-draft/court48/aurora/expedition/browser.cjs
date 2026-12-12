@@ -1,0 +1,49 @@
+const {chromium}=require('playwright')
+const {out}=require('./sample.cjs')
+const {render,base}=require('./layers.cjs')
+const fs=require('node:fs'),assert=require('node:assert/strict')
+const {PNG}=require('pngjs')
+async function main(){
+ const browser=await chromium.launch(process.env.CHROME?{executablePath:process.env.CHROME}:{})
+ try{
+  for(const [width,height] of [[390,844],[1280,800]]){
+   const page=await browser.newPage({viewport:{width,height},acceptDownloads:true})
+   const errors=[]
+   page.on('pageerror',e=>errors.push(e.message))
+   await page.setContent(fs.readFileSync(out+'/index.html','utf8'))
+   const click=(id,i)=>page.locator('#'+id+' button').nth(i).click({timeout:3500})
+   async function check(a){
+    assert.deepEqual(errors,[])
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    for(const v of ['bust','doll']){
+     const png=await page.locator('#'+v).evaluate(c=>c.toDataURL().split(',')[1])
+     assert.deepEqual(PNG.sync.read(Buffer.from(png,'base64')).data,Buffer.from(render(v,a)))
+    }
+   }
+   await check(base(0))
+   await page.screenshot({path:out+'/view-'+width+'.png',fullPage:true})
+   for(const i of [1,2,3]){await click('team',i);await check(base(i))}
+   await click('mode',0);await check({...base(3),mode:'head'})
+   await click('hair',2);await check({...base(3),mode:'wig',hair:1})
+   await click('dress',0);await click('face',2);await click('skin',3);await click('pose',1)
+   const outfit={...base(2),skin:3,dress:0,hair:1,pose:'rise'}
+   await check(outfit)
+   for(const [id,v] of [['saveB','bust'],['saveD','doll']]){
+    const evt=page.waitForEvent('download')
+    await page.click('#'+id)
+    const d=await evt
+    assert.deepEqual(PNG.sync.read(fs.readFileSync(await d.path())).data,Buffer.from(render(v,outfit)))
+   }
+   await page.click('#light');await page.click('#switch');await click('pose',3)
+   await page.waitForFunction(()=>tick>=4,null,{timeout:4000})
+   await page.click('#reset');await check(base(2))
+   if(width>1000){
+    await page.evaluate(()=>board())
+    await page.locator('#board').screenshot({path:out+'/board.png'})
+   }
+   await page.close()
+   console.log(width,'ok')
+  }
+ }finally{await browser.close()}
+}
+main().catch(e=>{console.error(e);process.exitCode=1})

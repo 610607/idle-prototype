@@ -141,6 +141,7 @@
     "end_dead": "倒下",
     "end_fled": "吓跑",
     "end_dual": "绝望",
+    "end_captured": "降服",
     "end_escaped": "逃走",
     "rx_say": "{name}！",
     "dash": "疾跑",

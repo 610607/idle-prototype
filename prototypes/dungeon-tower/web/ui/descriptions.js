@@ -58,7 +58,15 @@
     const inn = rar ? (k.innate || []).slice(0, rar).flat() : [];
     return [k.taunt && t("act.taunt"), k.aim === "top" && t("act.aim_top"), actText((k.act || []).concat(inn), atk, k.elem || "blade")].filter(Boolean).join("。") || t("act.none");
   }
-  const advName = o => o && o.nm != null && LOC.adv_names ? LOC.adv_names[o.nm % LOC.adv_names.length] : "";
+  const advName = o => {
+    if (!companyPreview && o?.nm != null && LOC.adv_names) return LOC.adv_names[o.nm % LOC.adv_names.length];
+    const id = o?.visitorId ?? o?.vid ?? (o?.party ? o.id : 0);
+    if (dolls.company && id > 0) {
+      const index = (id-1) % dolls.company.length, round = Math.floor((id-1)/dolls.company.length);
+      return dolls.company[index].name + (round ? " · "+(round+1) : "");
+    }
+    return o && o.nm != null && LOC.adv_names ? LOC.adv_names[o.nm % LOC.adv_names.length] : "";
+  };
   function itemText(it) {
     const d = G.ITEMS[it.id];
     if (!d.fx) return sayText(d.say, G.itemSc(it));
@@ -168,7 +176,7 @@
   function floorWhy(fl) {
     const b = fl.boss && G.findBoss(fl.boss);
     if (!fl.mobs.some(Boolean) && !fl.boss) return ["bad", t("why_bare")];
-    if (G.floorClear(fl)) return ["bad", b && b.revive > 0 ? t("why_boss_rev", { s: secs(b.revive) }) : t("open_floor")];
+    if (G.floorClear(fl)) return ["bad", b && b.revive > 0 ? t("why_boss_rev", { s: reviveTime(b.revive) }) : t("open_floor")];
     if (fl.mobs.includes(null) && S().mobs.some(m => !G.placeOf("mob", m.uid))) return ["bad", t("why_empty")];
     const dead = fl.mobs.filter(u => { const m = u && G.findMob(u); return m && m.revive > 0; }).length;
     if (dead) return ["half", t("why_mob_rev", { n: dead })];

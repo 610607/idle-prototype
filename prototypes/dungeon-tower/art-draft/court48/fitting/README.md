@@ -11,7 +11,7 @@
 | 第一批 | [六格人台](src/layout.png) | [G 版全身母图](../src/m3.png) | 无 | [两个头部和四件衣装](src/first.png) |
 | 第二批 | [单人台](src/single.png) | 同一张全身母图 | 第一批原图的衣装行 | [贵族装](src/noble.png) |
 
-人台由 guide.cjs 的同一套像素模板生成。第二批只加了原图和 batches.json 中的一格记录，没有改对齐参数。compiler.sha256 记录生成第二批之前的脚本。后续建议固定母图和首批衣装作为参考，避免逐批换参考造成画风漂移。
+人台由 guide.cjs 的同一套像素模板生成。第二批只加了原图和 batches.json 中的一格记录，没有改对齐参数。compiler.sha256 记录生成第二批之前的脚本，compiler-current.sha256 对应支持固定色板和自适应分隔的当前采样脚本。后续建议固定母图和首批衣装作为参考，避免逐批换参考造成画风漂移。
 
 ## 本地复现
 
@@ -21,7 +21,7 @@
 npm ci --ignore-scripts
 node fitting/guide.cjs
 sha256sum -c fitting/inputs.sha256
-sha256sum -c fitting/compiler.sha256
+sha256sum -c fitting/compiler-current.sha256
 node fitting/build.cjs
 npm run build
 node fitting/proof.cjs

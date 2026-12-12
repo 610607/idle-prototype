@@ -7,7 +7,7 @@ const clamp=(v,l,h)=>Math.min(h,Math.max(l,v))
 const pix=(s,x,y)=>4*(y*s.width+x)
 const key=(r,g,b)=>g>70&&g-r>29&&g-b>53&&r<g*.81&&b<g*.22&&r>g*.26
 // Keep the nominal grid but find a nearby empty gutter when a row is off by a few pixels.
-function boxes(p,rows=4,cols=4){
+function boxes(p,rows=4,cols=4,{adaptive=false}={}){
  const area=(vertical,a,b,c)=>{
   let n=0
   for(let i=a;i<b;i++){
@@ -20,10 +20,14 @@ function boxes(p,rows=4,cols=4){
   const m=vertical?p.width:p.height
   if(!k||k===(vertical?cols:rows))return k?m:0
   let c=Math.round(k*m/(vertical?cols:rows)),best=c,low=Infinity
-  for(let i=c-32;i<c+33;i++){
-   const v=area(vertical,a,b,i)+Math.abs(i-c)*.025
+  // Multi-owner sheets often drift by more than 32 px. Prefer a clean
+  // full gutter within this row, without moving an already clean cut.
+  const radius=adaptive?Math.floor(m/(vertical?cols:rows)*.4):32
+  for(let i=Math.max(0,c-radius);i<=Math.min(m-1,c+radius);i++){
+   const v=area(vertical,a,b,i)+Math.abs(i-c)*(adaptive?1/(radius+1):.025)
    if(v<low){low=v;best=i}
   }
+  if(adaptive&&low>=1)throw Error('No empty gutter at '+(vertical?'column ':'row ')+k)
   return best
  }
  let cells=[]

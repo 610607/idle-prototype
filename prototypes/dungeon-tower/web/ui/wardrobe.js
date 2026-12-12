@@ -24,10 +24,14 @@
     if (last && last.key === key && last.saved === saved && last.aw === o.aw) return last.look;
     const base = defaultLook(kind, o);
     let look = base?.court == null ? base : null;
-    if (saved && base && (saved.outfit === "own" || outfits.includes(saved.outfit)) &&
+    const member = base?.company != null;
+    const valid = value => dolls.company?.some(row=>row.id===value);
+    if (saved && base && (saved.outfit === "own" || (member ? valid(saved.outfit) : outfits.includes(saved.outfit))) &&
+        (!member || valid(saved.hair) && ["none","pin","cap"].includes(saved.hat)) &&
         (saved.gear === "none" || outfits.includes(saved.gear) || base.court != null && saved.gear === "own") &&
         capeIds.includes(saved.cape)) {
       look = { ...base, outfit:saved.outfit, cape:saved.cape, gear:saved.gear };
+      if (member) Object.assign(look,{hair:saved.hair,hat:saved.hat});
     }
     dressed.set(o, {key, saved, aw:o.aw, look});
     return look;
@@ -41,12 +45,23 @@
     if (!base || wardrobe.open) return;
     const key = formKey(kind, o), title = advName(o) || nameOf(kind, o);
     const draft = { ...(costumeLook(kind, o) || base) };
-    const categories = ["outfit", "cape", "gear"];
+    const member = base.company != null;
+    const categories = member ? ["outfit","hair","hat","cape","gear"] : ["outfit", "cape", "gear"];
     const looks = {
       outfit:["own", ...outfits], cape:capeIds,
       gear:[...(base.court == null ? ["none"] : dolls.hasGear(base.court) ? ["own","none"] : ["own"]), ...outfits]
     };
+    if (member) {
+      looks.outfit = dolls.company.map((entry,i)=>i===base.company ? "own" : entry.id);
+      looks.hair = dolls.company.map(entry=>entry.id);
+      looks.hat = ["none","pin","cap"];
+    }
     const label = (cat, value) => {
+      if (cat === "hat") return t("hat_"+value);
+      if (member && (cat === "hair" || cat === "outfit")) {
+        const entry = value === "own" ? dolls.company[base.company] : dolls.company.find(row=>row.id===value);
+        return cat === "hair" ? entry.hair : entry.dress;
+      }
       if (cat === "cape") return t("cape_" + value);
       if (value === "own") return t("dress_own");
       if (value === "none") return t("dress_none");
@@ -91,7 +106,7 @@
     function refresh(clip = "idle") {
       dolls.preview(head, draft, "idle", 0, true);
       pose(clip);
-      get(".wearing").textContent = categories.map(c=>label(c,draft[c])).join("　·　");
+      get(".wearing").textContent = categories.map(c=>label(c,draft[c])).join(member ? " · " : "　·　");
       for (const b of wardrobe.querySelectorAll("[data-cat]")) b.setAttribute("aria-pressed", b.dataset.cat === category);
       const grid = get(".ward-grid");
       grid.innerHTML = looks[category].map(id=>`<button data-choice="${id}" aria-pressed="${draft[category]===id}">
@@ -100,7 +115,7 @@
         const option = {...draft, [category]:b.dataset.choice};
         // Leave the torso visible in the clothing swatches.
         if (category === "outfit") Object.assign(option, {cape:"none",gear:"none"});
-        dolls.preview(b.firstElementChild,option,"idle",0,category==="cape");
+        dolls.preview(b.firstElementChild,option,"idle",0,member ? ["hair","hat"].includes(category) : category==="cape");
       }
     }
     wardrobe.onclick = e => {
@@ -118,10 +133,9 @@
       if (d.restore != null) { Object.assign(draft,base); refresh(); }
       if (d.wear != null) {
         if (findAny(kind, uid) !== o || formKey(kind,o) !== key) { wardrobe.close(); return; }
-        const {outfit,cape,gear} = draft;
         const saved = {...o.costumes};
         if (categories.every(c=>draft[c]===base[c])) delete saved[key];
-        else saved[key] = {outfit,cape,gear};
+        else saved[key] = Object.fromEntries(categories.map(c=>[c,draft[c]]));
         if (Object.keys(saved).length) o.costumes = saved;
         else delete o.costumes;
         dressed.delete(o);

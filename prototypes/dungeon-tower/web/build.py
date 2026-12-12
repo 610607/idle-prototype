@@ -1,4 +1,5 @@
-import base64, json, os
+import base64, gzip, json, os
+from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -24,6 +25,36 @@ with open(os.path.join(ROOT, "art-draft/court48/party/people.json"), encoding="u
 with open(os.path.join(ROOT, "art-draft/court48/treasury/layout.json"), encoding="utf-8") as f:
     component_layout = json.dumps(json.load(f))
 party_code = []
+company = "--company" in sys.argv
+court_dir = Path(ROOT) / "art-draft/court48"
+battle = court_dir / "aurora/battle"
+output = court_dir / "out/company/battle"
+
+def read(file):
+    return file.read_text(encoding="utf-8")
+
+# Normal builds use the published assets. Only the review build needs
+# a fresh local art export and a separate, accelerated starting save.
+assets = output.parent if company else Path(ROOT) / "web/company48"
+library = (read(output / "library.json") if company else
+           gzip.decompress((assets / "library.json.gz").read_bytes()).decode("utf-8"))
+loc["ui"].update(json.loads(read(battle / "zh.json")))
+party_code.append("const six48=(()=>{")
+for src in ("standard.js", "skeleton.js", "rig.js"):
+    party_code.append(read(court_dir / "fitting/motion" / src))
+party_code.append(read(battle / "adapter.js"))
+party_code.append(read(court_dir / "aurora/studio/assemble.cjs"))
+party_code.append(read(court_dir / "aurora/company/dresser.js"))
+party_code.append(read(battle / "portraits.js"))
+party_code.append(read(battle / "link.js")
+    .replace("__SIX_CATALOG__", read(assets / "catalog.json"))
+    .replace("__SIX_ART__", library)
+    .replace("__SIX_PORTRAITS__", json.dumps(data_uri(assets / "bust-parts.png"))))
+party_code.append("})();")
+if company:
+    loc["ui"].update(json.loads(read(battle / "preview.json")))
+    tpl = tpl.replace("dicheng-tower-idle-v5", "dicheng-company48-preview-v1")
+
 for filename in ("party48.js", "party-layer.js"):
     with open(os.path.join(ROOT, "web", filename), encoding="utf-8") as f:
         party_code.append(f.read())
@@ -40,15 +71,21 @@ styles = bundle("shell pages dialogs inventory responsive skin court formation c
 scripts = bundle(
     "atlas wardrobe descriptions stage feedback hud talents cells court-panels formation workshop "
     "collection settings region navigation actions drag rewards reports", ".js")
+styles += "\n" + read(battle / "stage.css")
+scripts += "\n" + read(battle / "stage.js")
+if company:
+    scripts = read(battle / "start.js") + scripts
 height = max(y + h for group in libm.values() for x, y, w, h in group)
 
 out = (
     tpl.replace("__PAGES__", scripts)
+       .replace("__COMPANY_PREVIEW__", "true" if company else "false")
        .replace("__ATLAS_HEIGHT__", str(height))
        .replace("__STYLE__", styles)
        .replace("__SKINS__", "")
        .replace("__COMPONENTS__", bundle("targets sparks", ".js"))
        .replace("__ENGINE__", engine_js)
+       .replace("__WORKSHOP__", "six48")
        .replace("__PARTY_CODE__", "\n".join(party_code))
        .replace("__PARTY_DATA__", json.dumps(roster, ensure_ascii=False))
        .replace("__PARTY_IMG__", json.dumps(data_uri(os.path.join(ROOT, "web", "party48.png"))))
@@ -65,6 +102,8 @@ out = (
 
 os.makedirs(os.path.join(ROOT, "dist"), exist_ok=True)
 out_path = os.path.join(ROOT, "dist/index.html")
+if company:
+    out_path = output / "game.html"
 with open(out_path, "w", encoding="utf-8") as f:
     f.write(out)
 print(f"Built {out_path} ({os.path.getsize(out_path)} bytes)")

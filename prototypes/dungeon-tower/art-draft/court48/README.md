@@ -1,5 +1,7 @@
 # 月蚀王庭 · 角色与装备第一卷
 
+游戏中的六名冒险者见 [48 × 48 制作与发布流程](aurora/WORKFLOW.md)。常规地城直接加载已发布的角色图层。需要快速复核收编和换装时，在本目录运行 `npm ci` 和 `npm run workshop:battle`。
+
 [跨批次换装实验](fitting/README.md) 使用固定人台和 G 版母图生成独立头部和衣装，可离线查看十组搭配。
 
 离线图鉴默认使用 [G 版面部采样](faces/README.md)。原始输出保存在 out，G 版图层保存在 out/g。两卷共 64 名角色的对照页随 `npm run party` 生成。

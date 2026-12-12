@@ -1,0 +1,7 @@
+{
+  "prompt": "Two separate full REAR hair pieces as paper-doll sprite layers for this exact pair in the reference image. Same WIDE 2:1 magenta #ff00ff canvas, left half Mira's short copper bob, right half Suri's rounded chocolate curls. Match their size and position in the input. Hair only. Complete the mass of hair hidden BEHIND the head of each. Solid unbroken full volume of warm shadowed hair curls on the inside, as seen from the front if their bodies and faces were invisible. No face, no neck, no ears, no clothes, no skin, no bangs, no front accessories, no crescent clip, no headband or ribbons. The centers must be filled with hair, no big empty space. Same vivid cel shaded, bold stepped true pixel style. Same width of each hairstyle, each occupies its half of the image with small magenta padding. Keep both shapes separate. Each lower edge of the hair must end 3/4 of the way down the canvas. Leave bottom 1/4 solid magenta. No text, borders or shadows.",
+  "transparent_background": false,
+  "referenced_image_paths": [
+    "duo.png"
+  ]
+}

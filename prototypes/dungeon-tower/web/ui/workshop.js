@@ -6,7 +6,7 @@
   }
   let wkUnl = false, affSel = null, scrapMenu = false, flash = null, wkLastSel = 0, wkRank = new Map();
   const gradeOf = (k, o) => k === "boss" ? 3 : rarOf(k, o);
-  const stackKey = (k, o) => [k, o.id, rarOf(k, o), o.ilvl || 0, o.enh || 0, o.lv || 0, o.star || 0, JSON.stringify(o.affixes || [])].join("|");
+  const stackKey = (k, o) => [k, o.id, dolls.company ? o.visitorId : "", rarOf(k, o), o.ilvl || 0, o.enh || 0, o.lv || 0, o.star || 0, JSON.stringify(o.affixes || [])].join("|");
   function wkList() {
     const st = S(), out = [], stacks = new Map();
     if (bagKind === "glyph") {

@@ -1,5 +1,5 @@
 // Cache only the poses actually visible. The static atlas covers startup and unknown kinds.
-function partyLayer(roster, url, faceUrl, courtUrl, ready) {
+function partyLayer(roster, url, faceUrl, courtUrl, ready, adapt = null) {
   const cache = new Map(), appearances = new WeakMap();
   let rig;
   async function pixels(src) {
@@ -12,21 +12,24 @@ function partyLayer(roster, url, faceUrl, courtUrl, ready) {
     context.drawImage(image, 0, 0);
     return context.getImageData(0, 0, sheet.width, sheet.height).data;
   }
-  Promise.all([pixels(url),pixels(faceUrl),pixels(courtUrl)]).then(([body,faces,court]) => {
-    rig = createParty48(roster, body, faces, court);
+  Promise.all([pixels(url),pixels(faceUrl),pixels(courtUrl)]).then(async ([body,faces,court]) => {
+    const base = createParty48(roster, body, faces, court);
+    rig = adapt ? await adapt(base, roster, pixels) : base;
     ready();
   }).catch(error => console.warn("Party atlas unavailable",error));
   // Combat and card views share an appearance. Extra troop members use their owner's id.
   function member(o, kind, role, seed) {
     if (!rig || !o || !kind) return null;
+    const legacy = !!adapt?.cast && Object.values(o.costumes || {}).some(c=>c && !c.hair);
     const cached = appearances.get(o);
-    if (cached && cached.role === role && cached.aw === o.aw) return cached;
-    const base = rig.identity({ id:o.visitorId ?? o.uid ?? o.id, kind,
+    if (cached && cached.role === role && cached.aw === o.aw && cached.legacy === legacy) return cached;
+    const base = rig.identity({ id:o.visitorId ?? o.uid ?? o.id, kind, legacy,
       leader:role === "lord" || !!o.leader, rar:o.rar }, seed);
     if (!base) return null;
     const look = rig.uniform(base, role);
     if (!look) return null;
     look.aw = o.aw;
+    look.legacy = legacy;
     if (role === "lord") look.cape = ["moon","court","sun","dusk"][o.aw || 0] || "moon";
     appearances.set(o, look);
     return look;
@@ -67,6 +70,7 @@ function partyLayer(roster, url, faceUrl, courtUrl, ready) {
       tile.width = tile.height = 48;
       tile.getContext("2d").putImageData(new ImageData(pose.pixels, 48, 48), 0, 0);
       if (cache.size >= 256) cache.delete(cache.keys().next().value);
+      tile = {canvas:tile, pivot:pose.pivot};
       cache.set(key, tile);
     }
     ctx.save();
@@ -74,7 +78,7 @@ function partyLayer(roster, url, faceUrl, courtUrl, ready) {
     ctx.globalAlpha *= opacity;
     ctx.translate(Math.round(x), Math.round(y));
     if (flip) ctx.scale(-1, 1);
-    ctx.drawImage(tile, -20, -46);
+    ctx.drawImage(tile.canvas, -tile.pivot[0], -tile.pivot[1]);
     ctx.restore();
     return true;
   }
@@ -137,5 +141,5 @@ function partyLayer(roster, url, faceUrl, courtUrl, ready) {
       ctx.drawImage(tile,0,0,canvas.width,canvas.height);
     }
   }
-  return { appearance, member, badge, style, actor, depart, preview, roster, hasGear: i => rig.hasGear(i), ready: () => !!rig };
+  return { company:adapt?.cast, appearance, member, badge, style, actor, depart, preview, roster, hasGear: i => rig.hasGear(i), ready: () => !!rig };
 }

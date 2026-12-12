@@ -9,7 +9,7 @@
     for (const b of $("page-nav").querySelectorAll(".tab")) {
       const w = b.dataset.w;
       // 角标只用点：数字（能点的天赋、新到的卡）容易让人以为是“能做几次”
-      const bdg = w === "rune" && rBuy ? `<span class="bd g dot"></span>` : w === "bag" && (nFresh || canMergeAny) ? `<span class="bd dot"></span>` : w === "team" && awDot ? `<span class="bd dot"></span>` : w === "region" && raidDot ? `<span class="bd dot"></span>` : "";
+      const bdg = w === "rune" && rBuy ? `<span class="bd g dot"></span>` : w === "bag" && (nFresh || canMergeAny) ? `<span class="bd dot"></span>` : w === "team" && (awDot || dolls.company && st.jail?.length) ? `<span class="bd dot"></span>` : w === "region" && raidDot ? `<span class="bd dot"></span>` : "";
       const html = t(TAB_LABEL[w]) + bdg;
       if (b.innerHTML !== html) b.innerHTML = html;
       b.classList.toggle("on", w === tab);

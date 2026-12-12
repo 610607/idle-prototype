@@ -1,0 +1,8 @@
+{
+  "prompt": "Use FIRST source sheet as the template. Make just two tiny edits to the two men on the LEFT, preserve both women on the right INCLUDING FIRST image's single thin green S ponytail with magenta space beneath. Copy the first image's exact scale, style, palette, position, rightward orientation, accessories, cropped shoulders, lovely stepped pixel edges and uniform neon magenta #ff00ff background. Square 2 by 2 layout, no lines or words.\nTOP LEFT return the silver-haired man's chin to the delicate slightly tapered shape of image TWO, retain the readable confident sly smirk from image one. He is a slender, youthful adult roguish adventurer.\nBOTTOM LEFT keep the handsome strong dark skinned man's jaw broader than the other three but SOFTEN and round off that right angle at the bottom of his chin. Draw an elegant beveled gentle curve from cheek down into the chin instead of that geometric right angle. Preserve other details of image one exactly, especially the clean thick dark closed mouth line, bright blue eyes, ears, shadow under the chin and neck. Make his expression serious and stoic, with just a short almost horizontal 3-4 logical pixel wide, ONE BLACK PIXEL THICK line for mouth, no smile. No beard. No changes to hair, collars or outfits. NO changes to the two women on the right from FIRST image.",
+  "transparent_background": false,
+  "referenced_image_paths": [
+    "revised.png",
+    "../../expedition/source/quartet.png"
+  ]
+}

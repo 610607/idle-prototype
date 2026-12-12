@@ -1,0 +1,9 @@
+{
+  "prompt": "Create an asset sheet of six separate, isolated pixel-art paper doll components for the tiny emerald elf of the second image, using the first only for angle and proportions. Landscape 3 columns by 2 rows, equally spaced centered in 6 invisible equal cells, wide margins. Uniform flat neon chartreuse #80FF00 keyed background throughout with no shadows or markings. Never draw the assembled character. Faithful crisp chunky low-resolution pixel art, about 20 logical pixels per component shown enlarged, solid color clusters, deep almost black blue-green outline and strong turquoise highlights. All parts for the same three-quarter view facing RIGHT.\nTOP LEFT: smooth earless BALD blank head base only, filled peach oval skull, curved forehead right, tiny tapered jaw below on right with soft peach shadow on left. No eyes, mouth, hair, ears, neck, or other markings.\nTOP CENTER: just her emerald hair cap as an open crescent, sweeping over crown and down back of head to short tapered nape on LEFT, a large EMPTY area on lower RIGHT for the face. No ponytail, skin, bangs or accessories.\nTOP RIGHT: only the separate emerald front BANGS. Short horizontal curved strip of mint-highlighted green side swept fringe with 3 chunky pointed locks hanging down, longest on LEFT. No skin or other hair.\nBOTTOM LEFT: only one long slender peach elf ear pointing towards upper LEFT, pink inside. No hair, jewelry or face.\nBOTTOM CENTER: only one little gold leaf hair pin with a central faceted teal gemstone and bright gold edge.\nBOTTOM RIGHT: only a low dark indigo fantasy archer beret with a gold rim, small feather swept to LEFT, brim to RIGHT. Hat only. \nAbsolutely no other elements, no words, no grid, no platforms.",
+  "referenced_image_paths": [
+    "mannequin.png",
+    "jade-style.png"
+  ],
+  "transparent_background": false,
+  "output": "jade.png"
+}

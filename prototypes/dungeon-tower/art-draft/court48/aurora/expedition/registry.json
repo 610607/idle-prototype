@@ -1,0 +1,12 @@
+{
+  "id": "aurora-expedition",
+  "status": "unwired",
+  "masters": ["quartet", "cranium", "rear", "under", "suits"],
+  "size": 48,
+  "cast": [
+    {"id":"ivan","name":"伊凡","job":"王庭信使","hair":"银羽短发","dress":"绯红骑装","tone":0},
+    {"id":"lyra","name":"莱雅","job":"草药师","hair":"碧叶高束","dress":"青藤长袍","tone":1},
+    {"id":"kian","name":"齐安","job":"沙海向导","hair":"夜潮短发","dress":"流沙旅装","tone":2},
+    {"id":"vio","name":"薇奥","job":"占星师","hair":"星芒短发","dress":"紫星斗篷","tone":0}
+  ]
+}

@@ -495,6 +495,6 @@ function createParty48(roster, rgba, portraits, court) {
     }
     return new Uint8ClampedArray(layer.buffer);
   }
-  return {identity,uniform,face,render,frameAt,clips,portrait, hasGear: i => !!courtParts[i]?.gear.length};
+  return {identity,uniform,face,render,frameAt,clips,pose,portrait, hasGear: i => !!courtParts[i]?.gear.length};
 }
 if(typeof module==='object'&&module.exports)module.exports=createParty48;

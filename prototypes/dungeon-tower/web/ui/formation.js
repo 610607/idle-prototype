@@ -37,7 +37,7 @@
     const slotCell = (k, si, uid) => {
       const o = uid && findAny(k, uid), key = `${k}:${fi}:${si}`;
       if (!o) return `<button class="cell empty${isSel(k, si) ? " sel" : ""}" data-slot="${key}"><span class="c-ph">${t("tab_" + k)}</span></button>`;
-      return cellHtml(k, o, { slot: key, sel: isSel(k, si), tag: o.revive > 0 ? secs(o.revive) : "", sock: true });
+      return cellHtml(k, o, { slot: key, sel: isSel(k, si), tag: o.revive > 0 ? reviveTime(o.revive) : "", sock: true });
     };
     // 本层有部队人数没站满（升星后多出来的人等空位）
     const troopShort = fl => B.mob_roster && fl.mobs.some(u => { const m = u && G.findMob(u); return m && !m.body && fl.mobs.filter(x => { const b = x && G.findMob(x); return b && G.ownMob(b) === m; }).length < G.troopSize(m); });

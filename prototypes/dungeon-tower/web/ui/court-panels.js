@@ -38,7 +38,7 @@
     const points = G.bossTalPoints(b), xp = b.xp || 0, need = G.bossXpNeed(b);
     return `<button class="${cls} r3${b.revive > 0 ? " dead" : ""}" ${attrs} data-drag="1">
       <span class="lm-pic">${sprite(artOf("boss", b, true), PHONE() ? 96 : 144)}</span>
-      ${b.revive > 0 ? `<span class="lm-rev">${secs(b.revive)}</span>` : ""}
+      ${b.revive > 0 ? `<span class="lm-rev">${reviveTime(b.revive)}</span>` : ""}
       <span class="lm-nm">${nameOf("boss", b)}</span>
       <span class="lm-lv">${t("lv", { n: b.lv })} · ${t("boss_xp", { n: xp, need })}</span>
       ${meter(xp, need)}${points ? `<span class="lm-pt">${t("lm_pt", { n: points })}</span>` : ""}
@@ -54,7 +54,7 @@
     }
     if (b) {
       const key = portraitOf("boss", b), points = G.bossTalPoints(b);
-      if (b.revive > 0) add(key, t("dk_sum_boss_dead", { s: secs(b.revive) }));
+      if (b.revive > 0) add(key, t("dk_sum_boss_dead", { s: reviveTime(b.revive) }));
       else if (points) add(key, t("lm_pt", { n: points }));
       const tier = (G.BOSSES[b.id].aw || []).find(a => b.lv < a.lv);
       if (tier) add(key, t("goal_aw", { name: nameOf("boss", b) }), b.lv, tier.lv);

@@ -2,6 +2,7 @@
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const {chromium}=require('playwright')
 const {PNG}=require('pngjs')
+const output='party/out/'
 async function exercise(browser,width){
   const mobile=width===390
   const p=await browser.newPage({viewport:{width,height:mobile?844:800},isMobile:mobile,hasTouch:mobile})
@@ -106,15 +107,17 @@ async function exercise(browser,width){
   }
   const captive=await style('.jail-c .art-icon')
   assert(captive.includes('-head'))
-  const face=captive.match(/--party-(\d+)-captive/)[1]
+  const face=captive.match(/--party-([a-z0-9-]+)-captive/)[1]
+  assert(face.startsWith('crew-'))
+  const suit=face.includes('-vio-')?'ivan':'vio'
   await click('[data-recruit="'+first[2]+'"]')
   assert((await style('.team-pic .art-icon')).includes('--party-'+face+'-guard'))
   await click('.team-pic [data-dress]')
-  await click('[data-choice=noble]')
+  await click('[data-choice='+suit+']')
   await click('[data-cat=gear]')
   await click('[data-choice=mage]')
   await click('[data-wear]')
-  await style('.team-pic .art-icon[style*="-guard-court-noble-mage"]')
+  await style('.team-pic .art-icon[style*="-guard-court-'+suit+'-mage"]')
   const mob=await p.evaluate(id=>{
     const g=__T,s=g.state
     const m=s.mobs.find(o=>o.visitorId===id)
@@ -139,11 +142,11 @@ async function exercise(browser,width){
   assert.deepEqual(restored,[true,first[0],32])
   await click('[data-w=here]')
   await p.waitForTimeout(350)
-  assert((await style('.lm-pic .art-icon')).includes(lord.match(/--party-\d+-lord/)[0]))
-  assert(await p.locator('[data-slot^="mob:"] .art-icon[style*="--party-'+face+'-guard-court-noble-mage"]').count())
-  await p.screenshot({path:'party/out/formation-'+width+'.png'})
+  assert((await style('.lm-pic .art-icon')).includes(lord.match(/--party-[a-z0-9-]+-lord/)[0]))
+  assert(await p.locator('[data-slot^="mob:"] .art-icon[style*="--party-'+face+'-guard-court-'+suit+'-mage"]').count())
+  await p.screenshot({path:output+'formation-'+width+'.png'})
   await click('[data-w=team]')
-  await p.screenshot({path:'party/out/team-'+width+'.png'})
+  await p.screenshot({path:output+'team-'+width+'.png'})
   assert.deepEqual(errors,[])
   console.log(width+' OK: stable portrait, live status, portrait, doll, export, capture, recruit, deploy, reload')
   await p.close()

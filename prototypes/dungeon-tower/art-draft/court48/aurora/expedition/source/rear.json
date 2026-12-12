@@ -1,0 +1,7 @@
+{
+  "prompt": "Extract the BACK HAIR sprite layer only, for all four characters in this paper doll asset. Keep the same square 2 x 2 arrangement, same camera and all exact colors, accessories, hair silhouettes, hair scale and locations. Delete the heads, faces, ears, necks, torsos, all clothing, no skin anywhere. Each quadrant should contain ONLY a filled-in solid mass of hair as seen BEHIND the face, no hole where the skull goes. Fill the missing hidden areas of hair with darker shadow hair locks in the exact same style and color as that person's own hair. Long green ponytail must continue behind removed clothes. No eyes or facial features. No text. Background solid flat bright #ff00ff. Keep the silhouette and dimensions within each cell as close as possible to reference, especially from top of head down to nape. Keep hair dark under where heads were.",
+  "transparent_background": false,
+  "referenced_image_paths": [
+    "quartet.png"
+  ]
+}

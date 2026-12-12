@@ -53,7 +53,8 @@ __ENGINE__
 (() => {
   __PARTY_CODE__
   __COMPONENTS__
-  const dolls = partyLayer(__PARTY_DATA__, __PARTY_IMG__, __FACE_IMG__, __COURT_IMG__, () => { dirty = true; });
+  const companyPreview = __COMPANY_PREVIEW__;
+  const dolls = partyLayer(__PARTY_DATA__, __PARTY_IMG__, __FACE_IMG__, __COURT_IMG__, () => { dirty = true; }, __WORKSHOP__);
   const DATA = __DATA__, LOC = __LOCALE__, LIBA = __LIBA__, LIBM = __LIBM__;
   const SAVE_KEY = "dicheng-tower-idle-v5";
   const $ = id => document.getElementById(id);
@@ -72,6 +73,7 @@ __ENGINE__
   // 局内时间比真实时间慢（balance.time_scale，1 倍速 = 局内每秒走 TS 秒）；界面上的秒数一律换成真实秒
   const TS = (DATA.balance && DATA.balance.time_scale) || 1, rt = s => r2(s / TS);
   const secs = s => { s = Math.max(0, Math.ceil(s / TS)); return s >= 60 ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : s + "s"; };
+  const reviveTime = left => secs(left / (dolls.company ? speed : 1));
   const r2 = x => +(+x).toFixed(2);
 
   // ---------- 开局与存档 ----------
@@ -81,7 +83,7 @@ __ENGINE__
   window.__T = G;
   const S = () => G.state;
   const UI_KEY = SAVE_KEY + "-ui-strip";
-  function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ tab, bagKind, activeFi, rmUser })); } catch (e) {} }
+  function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ tab, bagKind, activeFi, rmUser, selectedCrew:dolls.company ? teamSel?.uid : undefined })); } catch (e) {} }
   let resetting = false;
   function save() { if (resetting) return; try { localStorage.setItem(SAVE_KEY, G.exportSave()); } catch (e) {} }
   window.__export = () => G.exportSave();
@@ -117,7 +119,7 @@ __PAGES__
   let last = performance.now(), acc = 0, slowT = 0, saveT = 0;
   function loop(now) {
     const dt = Math.min(0.25, (now - last) / 1000); last = now;
-    if (!paused) {
+    if (!paused && !(companyPreview && document.querySelector("#modal.on .intro-art"))) {
       acc += dt * speed * TS;
       let n = 0;
       while (acc >= 0.1 && n < 40) { G.step(0.1); acc -= 0.1; n++; }
@@ -141,6 +143,10 @@ __PAGES__
     const u = JSON.parse(localStorage.getItem(UI_KEY) || "null");
     if (u) {
       tab = Object.hasOwn(pages,u.tab) ? u.tab : "here";
+      if (dolls.company && u.selectedCrew) {
+        const unit = G.findMob(u.selectedCrew);
+        if (unit?.visitorId) teamSel = {kind:"mob",id:unit.id,uid:unit.uid};
+      }
       rmUser = !!u.rmUser; RM = RM_SYS || rmUser;
       bagKind = u.bagKind || bagKind;
       activeFi = Math.min(S().floors.length - 1, u.activeFi || 0);
