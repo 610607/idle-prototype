@@ -179,7 +179,40 @@ BOSSES = {
                      skirt=["..caAbAabc.", ".caAKbAAabc"], weapon=STICK, stance='proud', skills=['cast']),
 }
 
-ALL = {**{'adv.' + k: v for k, v in ADV.items()}, **{'mob.' + k: v for k, v in MOBS.items()}, **{'boss.' + k: v for k, v in BOSSES.items()}}
+# ───────── 传说道具化身的人（item_leg）─────────
+def like(base, **kw):
+    d = dict(base); d.update(kw); return d
+
+NUN = ["....MMMMm......", "...MMMMMmmn....", "..MMWWWWmmmn...", "..MW.....mmnn..", ".MmW.....Kmnn..", ".mK......Kmnn..", "........Kmnn...", "........Kmn...."]
+MUSH = ["...VVVVVv......", ".VVWVVVVvvw....", "VVVVVWVvvvvw...", "wvvvvvvvvwww...", "..HGHHGGg......", "..G.G...g......"]
+WITCH = ["..........hh....", "........hhg.....", "......ggggh.....", "....gggggghh....", "...YyGggggghh...", ".gGGgGGggghhhh..", "gGgKKKKggghhhh..", "..........Kghh.."]
+LEG = {
+    'spikes': like(ADV['bounty'], pal=pal((30, 40, 50), (24, 40, 40), R=(30, 50, 60), r=(24, 52, 44))),
+    'torch': like(ADV['hunter'], pal=pal((272, 30, 46), (240, 10, 70), M=(276, 30, 44), m=(282, 34, 34), n=(290, 36, 24)), weapon=TORCH, stance='guard', skills=['slash'], back=None),
+    'chest': like(MOBS['mimic'], pal=pal((36, 50, 58), (40, 50, 86), V=(48, 50, 94), v=(40, 56, 76))),
+    'skeleton_t': like(MOBS['ghoul'], pal=pal((30, 24, 40), (30, 20, 50))),
+    'bat_t': like(ADV['hunter'], pal=pal((330, 24, 40), (280, 20, 34), M=(320, 24, 40), m=(326, 28, 30), n=(334, 32, 22), Q=(26, 44, 66), q=(10, 52, 44)), weapon=STICK, stance='light', skills=['slash'], back=None),
+    'altar': like(ADV['priest'], pal=dict(T.PRIEST['pal'], **pal((356, 50, 66), (44, 36, 90), M=(48, 8, 94), m=(32, 18, 78), n=(262, 20, 58), U=(48, 8, 94), u=(32, 18, 78)))),
+    'barrel': like(ADV['merchant'], pal=pal((120, 30, 50), (30, 30, 50), M=(100, 30, 60), m=(110, 34, 46), n=(130, 36, 34), Q=(32, 40, 62), q=(20, 46, 44)), weapon=ORB_STAFF, stance='caster', skills=['cast']),
+    'brazier': like(ADV['hunter'], pal=pal((24, 56, 70), (30, 30, 80), M=(20, 56, 70), m=(14, 58, 56), n=(6, 58, 42)), weapon=STAFF, stance='caster', skills=['cast'], back=None),
+    'wisp_t': like(MOBS['wisp'], pal=pal((200, 30, 60), (50, 30, 92), eye=(40, 70, 50), J=(48, 50, 98), j=(36, 60, 84))),
+    'ember': like(ADV['novice'], pal=pal((220, 8, 56), (220, 6, 70), pants=(220, 8, 46)), hair=HAIR_LONG, tail=LONG_TAIL, skirt=["..caAbAabc.", ".caAKbAAabc"]),
+    'shroom': like(MOBS['slime'], pal=pal((110, 30, 56), (30, 40, 60), V=(300, 30, 86), v=(290, 46, 66), w=(276, 50, 46), W=(220, 6, 92)), hair=[], tail=None, hat=MUSH, brim=4, hat_up=1),
+    'web': like(MOBS['bat'], pal=pal((280, 30, 30), (270, 30, 26), eye=(300, 70, 70), skin=PALE), hair=HAIR_LONG, tail=LONG_TAIL, weapon=DAGGER, back=None, collar=None),
+    'slime_t': like(ADV['mage'], pal=dict(T.MAGE['pal'], **pal((130, 40, 50), (280, 30, 60), eye=(120, 70, 40))), hat=WITCH, brim=6, hat_up=2),
+    'coffin': like(MOBS['ghoul'], pal=pal((250, 16, 30), (240, 10, 74), skin=PALE), weapon=STICK, stance='proud', skills=['slash']),
+    'wraith': like(MOBS['slime'], pal=pal((200, 20, 84), (200, 8, 94), eye=(200, 60, 50), skin=GHOST)),
+    'gallows': like(ADV['hunter'], pal=pal((0, 10, 28), (0, 0, 20), M=(0, 0, 26), m=(0, 0, 18), n=(0, 0, 12), Q=(10, 30, 40), q=(0, 30, 30)), weapon=MACE, stance='heavy', skills=['slash'], back=None),
+    'weeping': like(ADV['priest'], pal=dict(T.PRIEST['pal'], **pal((240, 14, 26), (40, 20, 80), M=(240, 12, 24), m=(250, 14, 18), n=(260, 16, 14), W=(220, 6, 94))), hair=NUN, tail=None),
+    'scales': like(ADV['noble'], pal=pal((44, 50, 70), (40, 30, 60), M=(40, 50, 60), m=(32, 56, 48), n=(24, 56, 36), V=(48, 50, 98), v=(40, 56, 84), R=(44, 40, 60), r=(36, 46, 46)), weapon=STICK),
+    'maiden': like(ADV['knight'], pal=pal((240, 14, 40), (0, 0, 20), M=(240, 10, 46), m=(246, 14, 36), n=(252, 18, 26), R=(0, 50, 40), r=(0, 50, 28), V=(220, 8, 70)), weapon=SPEAR, skills=['thrust']),
+    'reliquary': like(MOBS['slime'], pal=pal((48, 10, 92), (46, 40, 92), eye=(210, 60, 50), J=(48, 50, 98), j=(36, 60, 84)), weapon=ORB_STAFF),
+    'bell': like(ADV['hunter'], pal=pal((26, 40, 46), (30, 30, 50), M=(26, 40, 46), m=(18, 44, 36), n=(10, 46, 26)), weapon=MACE, stance='heavy', skills=['slash'], back=None),
+    'banner': like(ADV['knight'], pal=pal((356, 40, 66), (30, 40, 50), M=(205, 8, 86), m=(215, 14, 68), n=(228, 20, 48), V=(200, 4, 96), R=(46, 56, 90), r=(36, 60, 70)), weapon=SPEAR, stance='guard', skills=['thrust']),
+}
+LEG = {k: {a: b for a, b in v.items() if b is not None} for k, v in LEG.items()}
+
+ALL = {**{'adv.' + k: v for k, v in ADV.items()}, **{'mob.' + k: v for k, v in MOBS.items()}, **{'boss.' + k: v for k, v in BOSSES.items()}, **{'leg.' + k: v for k, v in LEG.items()}}
 
 HIT = P(head=(2, 0), tilt=1, chest=(1, 0), hip=(0, 0), fh=(0, 2), bh=(2, 1), ff=-2, bf=3, w='UB')
 CHEER = P(head=(0, 0), tilt=1, fh=(-2, -4), bh=(2, -4), ff=-3, bf=3, w='U')

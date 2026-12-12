@@ -45,11 +45,6 @@ for kind in ADV:
 def mon(key, f, bx, by, col, cw=60, ch=64):
     add(key, MON + f, grid(bx * cw * 3, by * ch * 4 + ch, cw, ch, 3), col, pingpong=True)
 
-# 部下、层主都是人形：借侧视战斗小人的站立 3 帧（原图朝左）
-def human(key, p, col, **kw):
-    st, n = p.split("/")
-    S[key] = dict(files=[(st, n, "idle1", i) for i in (1, 2, 3)], col=col, group=key, trim=True, sv=True, pp=True, **kw)
-
 def hue(key, base, deg):
     S[key] = dict(S[base], hue=deg)
 
@@ -70,38 +65,18 @@ for bid, (p, col) in BOSSES.items():
     for key, kw in ((f"boss.{bid}", {"sat": 0.5}), (f"boss.{bid}.aw5", {}), (f"boss.{bid}.aw10", {"outline": "#b48cff"}), (f"boss.{bid}.aw20", {"outline": "#ffd56a"})):
         tpl(key, "boss." + bid, "idle", col, group=f"boss.{bid}.*", trim=True, **kw)
 
-# 道具到传说档化身成人
-LEG = {"spikes": "set6/1", "torch": "set2/2", "chest": "set3/8", "skeleton_t": "set5/3", "bat_t": "set7/4", "altar": "set1/7",
-       "barrel": "set5/5", "brazier": "set1/4", "wisp_t": "set7/3", "ember": "set6/4", "shroom": "set3/1", "web": "set3/7",
-       "slime_t": "set2/5", "coffin": "set7/7", "wraith": "set3/3", "gallows": "set4/8", "weeping": "set2/4", "scales": "set2/8",
-       "maiden": "set5/2", "reliquary": "set6/5", "bell": "set4/1", "banner": "set4/7"}
-for it, p in LEG.items():
-    human(f"item.{it}.leg", p, "#f0c040")
+# 道具到传说档化身成人（cast.py 的 leg.*）
+LEG = ["spikes", "torch", "chest", "skeleton_t", "bat_t", "altar", "barrel", "brazier", "wisp_t", "ember", "shroom", "web",
+       "slime_t", "coffin", "wraith", "gallows", "weeping", "scales", "maiden", "reliquary", "bell", "banner"]
+for it in LEG:
+    tpl(f"item.{it}.leg", "leg." + it, "idle", "#f0c040", trim=True)
 
-# 道具：地城、墓穴的摆件（有动画的取动画）
-# 钉板：带木板底的那一组（只有钉子的那组缩小后是一团灰，看不出是机关）
-add("item.spikes", PUZ, grid(0, 48, 16, 16, 3), "#8a6038", pingpong=True)
-add("item.torch", CASTLE, grid(928, 560, 16, 32, 4, dx=0, dy=32), "#f0a040")
-add("item.chest", CHESTS, grid(378, 0, 42, 36, 1), "#e0b040")
-add("item.skeleton_t", CASTLE, [(372, 564, 40, 23)], "#d8d0b8")
-add("item.bat_t", CASTLE, [(305, 594, 15, 27)], "#708080")
-add("item.altar", CASTLE, [(422, 528, 21, 13)], "#c0a070")
-add("item.barrel", DUN, [(432, 64, 16, 24)], "#8a6038")
-add("item.brazier", TORCH, grid(16, 0, 16, 20, 4, dx=0, dy=20), "#e07030")
-add("item.wisp_t", PUZ, grid(0, 160, 16, 32, 3), "#60c0f0", pingpong=True)
-add("item.ember", CASTLE, grid(896, 560, 16, 32, 4, dx=0, dy=32), "#f0c060")
-add("item.shroom", ICON % 338, [(0, 0, 32, 32)], "#a060d0")
-add("item.web", ICON % 881, [(0, 0, 32, 32)], "#a0a0a8")
-add("item.slime_t", CASTLE, [(432, 634, 16, 19)], "#70a050")
-add("item.coffin", CASTLE, [(294, 720, 19, 31)], "#708888")
-add("item.wraith", CASTLE, [(369, 531, 14, 29)], "#506060")
-add("item.gallows", PUZ, grid(96, 0, 16, 32, 3), "#a04030", pingpong=True)
-add("item.weeping", CASTLE, [(336, 533, 16, 22)], "#608080")
-add("item.scales", PUZ, grid(48, 160, 16, 32, 3), "#f0d050", pingpong=True)
-add("item.maiden", CASTLE, [(392, 661, 14, 19)], "#806050")
-add("item.reliquary", CASTLE, [(306, 538, 12, 21)], "#7090a0")
-add("item.bell", ICON % 419, [(0, 0, 32, 32)], "#a08860")
-add("item.banner", ICON % 833, [(0, 0, 32, 32)], "#a04040")
+# 道具摆件：自己逐格画的侧视图（props.py，进仓库，不用资产库）
+def prop(key, pid, col):
+    S[key] = dict(prop=pid, col=col, group=key, trim=False)
+
+for it in LEG:
+    prop(f"item.{it}", it, "#a08060")
 
 # 宝箱四档：木、铜、银、金，4 帧开箱
 for t, bx in enumerate([0, 1, 2, 3]):
@@ -227,6 +202,8 @@ def _frames_real(Image):
         fr = []
         if d.get("tpl"):
             fr = _tpl(*d["tpl"])
+        elif d.get("prop"):
+            fr = _prop(d["prop"])
         elif d.get("sv"):
             for (st, n, f, i) in d["files"]:
                 pre = (st[3:] if st.startswith("set") else st) + "_" + n
@@ -276,6 +253,11 @@ def _trim(out):
     return out
 
 
+def _prop(pid):
+    import props
+    return props.frames(pid)
+
+
 _TPL = {}
 def _tpl(name, anim):
     if (name, anim) not in _TPL:
@@ -287,8 +269,8 @@ def _tpl(name, anim):
 def _frames_placeholder(Image, ImageDraw, sizes):
     out = {}
     for key, d in S.items():
-        if d.get("tpl"):            # 自己画的小人没有资产库也出真图
-            fr = _tpl(*d["tpl"])
+        if d.get("tpl") or d.get("prop"):            # 自己画的小人、摆件没有资产库也出真图
+            fr = _tpl(*d["tpl"]) if d.get("tpl") else _prop(d["prop"])
             if d.get("sat"):
                 fr = [_sat(f, d["sat"]) for f in fr]
             if d.get("outline"):

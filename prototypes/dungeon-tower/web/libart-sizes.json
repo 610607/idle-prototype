@@ -1171,309 +1171,309 @@
 "item.altar": {
 "n": 1,
 "wh": [
-21,
-13
+17,
+12
 ]
 },
 "item.altar.leg": {
 "n": 4,
 "wh": [
-19,
-29
+16,
+18
 ]
 },
 "item.banner": {
-"n": 1,
+"n": 3,
 "wh": [
-26,
-26
+13,
+12
 ]
 },
 "item.banner.leg": {
 "n": 4,
 "wh": [
-19,
-32
+21,
+18
 ]
 },
 "item.barrel": {
 "n": 1,
 "wh": [
 14,
-20
+12
 ]
 },
 "item.barrel.leg": {
 "n": 4,
 "wh": [
-20,
-29
+19,
+18
 ]
 },
 "item.bat_t": {
 "n": 1,
 "wh": [
-15,
-27
+16,
+11
 ]
 },
 "item.bat_t.leg": {
 "n": 4,
 "wh": [
-19,
-29
+20,
+18
 ]
 },
 "item.bell": {
 "n": 1,
 "wh": [
-18,
-20
+15,
+12
 ]
 },
 "item.bell.leg": {
 "n": 4,
 "wh": [
-19,
-29
+20,
+17
 ]
 },
 "item.brazier": {
 "n": 4,
 "wh": [
-11,
-18
+14,
+11
 ]
 },
 "item.brazier.leg": {
 "n": 4,
 "wh": [
-19,
-29
+16,
+18
 ]
 },
 "item.chest": {
 "n": 1,
 "wh": [
-19,
-18
+16,
+11
 ]
 },
 "item.chest.leg": {
 "n": 4,
 "wh": [
 19,
-31
+18
 ]
 },
 "item.coffin": {
 "n": 1,
 "wh": [
-19,
-31
+13,
+13
 ]
 },
 "item.coffin.leg": {
 "n": 4,
 "wh": [
 19,
-31
+18
 ]
 },
 "item.ember": {
-"n": 4,
+"n": 3,
 "wh": [
-8,
-26
+15,
+7
 ]
 },
 "item.ember.leg": {
 "n": 4,
 "wh": [
-19,
-30
+17,
+17
 ]
 },
 "item.gallows": {
-"n": 4,
+"n": 3,
 "wh": [
-16,
-21
+13,
+12
 ]
 },
 "item.gallows.leg": {
 "n": 4,
 "wh": [
-19,
-31
+20,
+17
 ]
 },
 "item.maiden": {
 "n": 1,
 "wh": [
-14,
-19
+12,
+14
 ]
 },
 "item.maiden.leg": {
 "n": 4,
 "wh": [
-19,
-29
+21,
+17
 ]
 },
 "item.reliquary": {
 "n": 1,
 "wh": [
-12,
-21
+14,
+12
 ]
 },
 "item.reliquary.leg": {
 "n": 4,
 "wh": [
-19,
-29
+21,
+18
 ]
 },
 "item.scales": {
-"n": 4,
+"n": 3,
 "wh": [
-13,
-29
+15,
+12
 ]
 },
 "item.scales.leg": {
 "n": 4,
 "wh": [
-19,
-31
+20,
+19
 ]
 },
 "item.shroom": {
 "n": 1,
 "wh": [
-22,
-26
+17,
+11
 ]
 },
 "item.shroom.leg": {
 "n": 4,
 "wh": [
-19,
-30
+16,
+19
 ]
 },
 "item.skeleton_t": {
 "n": 1,
 "wh": [
-40,
-23
+18,
+10
 ]
 },
 "item.skeleton_t.leg": {
 "n": 4,
 "wh": [
-19,
-30
+21,
+17
 ]
 },
 "item.slime_t": {
-"n": 1,
+"n": 3,
 "wh": [
-16,
-19
+14,
+6
 ]
 },
 "item.slime_t.leg": {
 "n": 4,
 "wh": [
-19,
-31
+21,
+20
 ]
 },
 "item.spikes": {
-"n": 4,
+"n": 3,
 "wh": [
-16,
-16
+18,
+8
 ]
 },
 "item.spikes.leg": {
 "n": 4,
 "wh": [
-19,
-32
+21,
+18
 ]
 },
 "item.torch": {
 "n": 4,
 "wh": [
 12,
-27
+15
 ]
 },
 "item.torch.leg": {
 "n": 4,
 "wh": [
 19,
-30
+18
 ]
 },
 "item.web": {
 "n": 1,
 "wh": [
-30,
-24
+13,
+11
 ]
 },
 "item.web.leg": {
 "n": 4,
 "wh": [
-19,
-29
+21,
+18
 ]
 },
 "item.weeping": {
 "n": 1,
 "wh": [
-16,
-22
+13,
+14
 ]
 },
 "item.weeping.leg": {
 "n": 4,
 "wh": [
-19,
-30
+16,
+18
 ]
 },
 "item.wisp_t": {
-"n": 4,
+"n": 3,
 "wh": [
-13,
-29
+12,
+14
 ]
 },
 "item.wisp_t.leg": {
 "n": 4,
 "wh": [
 19,
-29
+18
 ]
 },
 "item.wraith": {
 "n": 1,
 "wh": [
-14,
-29
+12,
+12
 ]
 },
 "item.wraith.leg": {
 "n": 4,
 "wh": [
-19,
-29
+18,
+18
 ]
 },
 "mob.bat": {
