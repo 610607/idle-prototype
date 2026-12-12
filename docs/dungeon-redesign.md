@@ -9,11 +9,11 @@
 当前版本的 6 处结构性断点：
 
 1. **100% 确定性预演杀死了悬念与白天体验**：夜晚 [`rehearse`](../prototypes/dungeon/src/lib.rs) 与 [`gain_map`](../prototypes/dungeon/src/lib.rs) 把明天精确收成与逐房 `+delta` 全算死，夜晚退化成找最大绿字填表，白天退化成已剧透的慢放录像；开 `×16` 快进又跳过 [`template.html`](../prototypes/dungeon/web/template.html) 的飘字与结算演出。
-2. **收益靠折返乒乓刷分，曲线呈 30–300 倍过山车**：`base` 乘走过房数 `distinct`，叠加 `apply` 叠层加倍率与恐惧退两格再折返，单日收益 3–4 天通胀 730×，随后 4–10 天锯齿回落（见 [repeat-reactions.png](../prototypes/dungeon/playtest/repeat-reactions.png) 与 [phone-income-comparison.png](../prototypes/dungeon/playtest/phone-income-comparison.png)）。
+2. **收益靠折返乒乓刷分，曲线呈 30–300 倍过山车**：`base` 乘走过房数 `distinct`，叠加 `apply` 叠层加倍率与恐惧退两格再折返，单日收益 3–4 天通胀 730×，随后 4–10 天锯齿回落（见 repeat-reactions.png（`repo-media/dungeon-branch/prototypes/dungeon/playtest/repeat-reactions.png`） 与 phone-income-comparison.png（`repo-media/dungeon-branch/prototypes/dungeon/playtest/phone-income-comparison.png`））。
 3. **赚魔力与守讨伐目标背刺，新卡常负提升**：赚魔力鼓励活人逛遍十余间房，守讨伐要求尽早吓逃或重伤击杀；[`dungeon.json`](../prototypes/dungeon/content/dungeon.json) 的 6 组同房相克静默失效加上多种清状态反应，导致放新卡常断掉原有连锁。
 4. **改规则卡与流派锁在首局门外**：普通家具多为 1–2 个标签白板；唯一改规则的 8 张首领卡仅靠守住第 3/6/9 天大讨伐掉落，实测 12 种子平均守城率仅 `30.7%`，首局几乎见不到首领。5 个主题包与地面三设施操作全锁局外恶名，且平方根公式对正常首局只给 1–3 点恶名（最便宜解锁需 5 点）。
 5. **规则密度扁平过载**：13 属性 + 4 上位词 + 14 状态 + 14 性格 + 好恶 + 5 技能 + 6 补给 + 60+ 反应全部压在单张图里，重伤（≥2 种伤害且总层数 ≥4）和勇敢克制藏在多层词条里难以推演。
-6. **视听与演出失焦**：网页端 0 音效；结算条在走出大门后事后倒放抽象动词芯片；地图横向铺开 11 格，中后期缩成细黑条（见 [phone-raid-clue.png](../prototypes/dungeon/playtest/phone-raid-clue.png)）。
+6. **视听与演出失焦**：网页端 0 音效；结算条在走出大门后事后倒放抽象动词芯片；地图横向铺开 11 格，中后期缩成细黑条（见 phone-raid-clue.png（`repo-media/dungeon-branch/prototypes/dungeon/playtest/phone-raid-clue.png`））。
 
 ## 2. 和已定决定的关系
 
@@ -130,3 +130,5 @@
 5. **地城地图形状怎么改？**
    - 选项 A（**推荐**）：收紧为 **5×3 紧凑剖面**（最多约 8–10 间房，靠升级/换房型/首领叠深度，不靠摊大饼铺 17 间房），手机和桌面都能看清房内家具与人物反应。
    - 选项 B：维持 11×6 大网格，靠镜头自动跟随当前小队解决缩成细黑条的问题。
+
+> 截图和参考图 2026-12-12 起不进仓库（#621），原样放在项目文件夹 `repo-media/dungeon-branch/` 下，路径和这里相同。

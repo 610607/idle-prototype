@@ -1,3 +1,6 @@
 target/
 dist/
 __pycache__/
+# 截图不进仓库（#621），放项目文件夹 repo-media/
+playtest/*.png
+playtest/*.webp
