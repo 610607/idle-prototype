@@ -43,6 +43,26 @@ process.chdir(__dirname)
       if(width===390)await page.screenshot({path:'out/phone.png',fullPage:true})
       console.log(width,'OK')
     }
+    const heroURL=url+"hero/"
+    await page.route(heroURL,r=>r.fulfill({contentType:"text/html",body:fs.readFileSync("out/hero.html")}))
+    await page.setViewportSize({width:1352,height:680})
+    await page.goto(heroURL+"#plate")
+    await page.waitForSelector(".crop")
+    await page.screenshot({path:"out/hero-board.png",fullPage:true})
+    const samples=await page.locator(".group").evaluateAll(els=>els.map(e=>e.getContext("2d").getImageData(48,0,192,48).data.join(",")))
+    assert.equal(samples.length,5)
+    assert.equal(new Set(samples).size,1)
+    await page.setViewportSize({width:390,height:844})
+    await page.goto(heroURL)
+    await page.reload()
+    await page.waitForSelector("nav button")
+    const choices=new Set()
+    for(const i of [0,1,3,4,2]){
+      await page.locator("nav button").nth(i).click()
+      choices.add(await page.locator("#big").evaluate(c=>c.toDataURL()))
+    }
+    assert.equal(choices.size,5)
+    await page.screenshot({path:"out/hero-phone.png",fullPage:true})
     assert.deepEqual(errors,[])
   } finally { await browser.close() }
 })().catch(e=>{console.error(e);process.exitCode=1})

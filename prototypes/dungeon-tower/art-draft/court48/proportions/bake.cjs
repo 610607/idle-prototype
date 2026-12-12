@@ -26,8 +26,8 @@ function bounds({sheet,xs,bottom,top=0},col){
   return [l,t,r-l+1,b-t+1]
 }
 
-function tile(sheet,[left,top,w,h],col){
-  const img=png(), s=Math.min(46/w,heights[col]/h)
+function tile(sheet,[left,top,w,h],col,height=heights[col]){
+  const img=png(), s=Math.min(46/w,height/h)
   const W=Math.round(w*s), H=Math.round(h*s)
   const dx=Math.floor((48-W)/2), dy=46-H
   for(let j=0;j<H;j++)for(let i=0;i<W;i++){
@@ -69,9 +69,28 @@ for(const [col,id] of ids.entries()){
   PNG.bitblt(col?old:read('src/novice.png'),atlas,n%12*48,Math.floor(n/12)*48,48,48,col*48,144)
 }
 save('out/sheet.png',atlas)
-if(fs.existsSync('board.html')){
-  const uri=file=>'data:image/png;base64,'+fs.readFileSync(file).toString('base64')
+const uri=file=>'data:image/png;base64,'+fs.readFileSync(file).toString('base64')
+if(fs.existsSync("board.html")){
   const html=fs.readFileSync('board.html','utf8').replace('@@SPRITES@@',uri('out/sheet.png'))
     .replace('@@HALL@@',uri('src/battle.png')).replace('@@ITEMS@@',uri('src/treasury.png'))
   fs.writeFileSync('out/index.html',html)
 }
+
+// Reverse study. Only the swordsman changes. Each reference keeps its original pixels.
+const hero=read('src/hero.png'), heroes=png(240,48)
+PNG.bitblt(atlas,heroes,0,144,48,48,0,0)
+const set=Array.from({length:4},(_,i)=>{
+  const top=i<2?0:596
+  const source={sheet:hero,xs:[0,620,hero.width],top,bottom:top?hero.height:596}
+  return tile(hero,bounds(source,i%2),0,43)
+})
+reduce(set,76)
+set.forEach((p,i)=>{
+  PNG.bitblt(p,heroes,0,0,48,48,48*(i+1),0)
+  save('out/hero-'+(i+1)+'.png',p)
+})
+save('out/heroes.png',heroes)
+const comparison=fs.readFileSync('hero.html','utf8')
+  .replace('@@HEROES@@',uri('out/heroes.png')).replace('@@SPRITES@@',uri('out/sheet.png'))
+  .replace('@@HALL@@',uri('src/battle.png')).replace('@@ITEMS@@',uri('src/treasury.png'))
+fs.writeFileSync('out/hero.html',comparison)

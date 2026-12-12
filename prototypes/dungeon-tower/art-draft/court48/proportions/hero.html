@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>月蚀王庭 · 保留怪物，重绘剑士</title>
+<style>
+*{box-sizing:border-box}
+body{background:#100e19;color:#e9e0d7;font:15px/1.6 system-ui,"Noto Sans CJK SC",sans-serif;margin:0}
+main{max-width:1352px;margin:auto;padding:18px 20px}
+header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1{font-size:25px;letter-spacing:1px;margin:0}h1 b{color:#ffdb92}
+header{margin-bottom:16px}
+span,footer{color:#bcb4c9}
+section{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+article{text-align:center;background:#1f1b30;border-top:2px solid var(--accent)}
+h2{margin:10px 0 0;color:var(--accent);font-size:18px}
+article span{display:block;font-size:13px}
+canvas{display:block;margin:auto;image-rendering:pixelated;max-width:100%;height:auto}
+.pair{background:#151326}
+.group{margin:6px auto}
+.caption{font-size:12px;text-align:center;padding-top:7px;color:#bdb2cd}
+footer{margin:10px 0;font-size:13px}
+nav{margin:22px 0 10px;justify-content:center}
+button{color:#ebdfeb;font:inherit;border:1px solid #61536d;padding:8px 12px;background:#252034;cursor:pointer}
+button[aria-pressed="true"]{color:#ffdd97;border-color:#d4a25a;background:#452c35}
+#big{width:936px}
+#plate #viewer{display:none}
+@media(max-width:1100px){
+  section{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px}
+  article{flex:0 0 256px;scroll-snap-align:center}
+  main{padding:12px}
+  h1{font-size:20px}
+  #viewer{display:flex;flex-direction:column}
+  nav{gap:4px;margin:8px auto}
+  button{padding:6px 10px}
+}
+</style>
+<main>
+<header><h1><b>月蚀王庭</b>　保留怪物，重绘剑士</h1><span>48 × 48　 /　同一站姿方向　 /　怪物沿用现版像素</span></header>
+<section></section>
+<footer>上排放大 5 倍，中排与骷髅兵同为 2.5 倍，下排按原尺寸并列。<span>手机战场截取交战区，剑士与层主 100%，普通怪物 72%。</span></footer>
+<div id="viewer"><nav></nav><canvas id="big" width="312" height="128"></canvas></div>
+</main>
+<script>
+const data=[
+  ['现版','原纸娃娃','现有待机帧','#c4bbdb'],
+  ['01','短身轻甲','大眼、短靴，强化发束','#ffb083'],
+  ['02','均衡轻甲','肩甲、腰带、护膝分明','#80e2d3'],
+  ['03','修长轻甲','缩小头部，拉长四肢','#cebbff'],
+  ['04','王庭重甲','厚肩甲、宝石和长披巾','#ffda90']
+]
+const images=['@@HEROES@@','@@SPRITES@@','@@HALL@@','@@ITEMS@@'].map(src=>{const im=new Image();im.src=src;return im})
+const [heroes,cast,hall,items]=images
+const q=s=>document.querySelector(s)
+const plate=location.hash==='#plate'
+if(plate)document.body.id='plate'
+function make(w,h,cls){
+  const el=document.createElement('canvas')
+  el.width=w;el.height=h;el.className=cls
+  el.getContext('2d').imageSmoothingEnabled=false
+  return el
+}
+function draw(canvas,id,actor,x,y,size){
+  const c=canvas.getContext('2d')
+  c.drawImage(actor?cast:heroes,48*(actor||id),actor?144:0,48,48,x,y,size,size)
+}
+function battle(id){
+  const el=make(312,128,'battle'),c=el.getContext('2d')
+  c.drawImage(hall,0,0,312,128)
+  c.fillStyle='#100c18';c.fillRect(0,124,312,4)
+  for(const x of [27,58])c.drawImage(items,0,0,48,48,x-16,34,32,32)
+  for(const [actor,x,y] of [[1,165,94],[2,195,100],[3,225,94],[4,285,120],[0,147,124]]){
+    const mob=actor>0&&actor<4
+    const size=mob?35:48
+    c.fillStyle='#08051482';c.beginPath();c.ellipse(x,y-1,13,3,0,0,Math.PI*2);c.fill()
+    if(mob){c.strokeStyle='#6aa8ffb0';c.beginPath();c.ellipse(x,y-1,15,5,0,0,Math.PI*2);c.stroke()}
+    const left=!actor&&!id?20:Math.round(size/2)
+    draw(el,id,actor,x-left,y-size+(actor===0?2:actor===3?-5:0),size)
+  }
+  for(const [x,y,w,h,col] of [[269,60,32,3,'#e9565f'],[269,65,32,2,'#b382ec'],[136,58,22,2,'#ef7653'],[136,61,22,2,'#b382ec']]){
+    c.fillStyle='#100c18';c.fillRect(x-1,y-1,w+2,h+2);c.fillStyle=col;c.fillRect(x,y,w,h)
+  }
+  return el
+}
+const scenes=[]
+function select(id,scroll){
+  for(const [i,b] of [...document.querySelectorAll('button')].entries())b.setAttribute('aria-pressed',i===id)
+  q('#big').getContext('2d').drawImage(scenes[id],0,0)
+  if(scroll && q('section').scrollWidth>q('section').clientWidth){
+    const card=q('section').children[id]
+    q('section').scrollLeft=card.offsetLeft-(q('section').clientWidth-card.clientWidth)/2
+  }
+}
+Promise.all(images.map(im=>im.decode())).then(()=>{
+  for(const [id,[tag,name,note,color]] of data.entries()){
+    const row=document.createElement('article')
+    row.style.setProperty('--accent',color)
+    row.innerHTML='<h2>'+tag+'　'+name+'</h2><span>'+note+'</span>'
+    const hero=make(240,240,'hero'),pair=make(240,120,'pair'),group=make(240,48,'group')
+    draw(hero,id,0,0,0,240)
+    draw(pair,id,0,0,0,120)
+    draw(pair,id,1,120,0,120)
+    for(let i=0;i<5;i++)draw(group,id,i,48*i,0,48)
+    const scene=battle(id), crop=make(240,128,'crop')
+    scenes.push(scene)
+    crop.getContext('2d').drawImage(scene,-72,0)
+    row.append(hero,pair,group,crop)
+    q('section').append(row)
+    const b=document.createElement('button')
+    b.textContent=tag
+    b.onclick=()=>select(id,true)
+    q('nav').append(b)
+    row.onclick=()=>select(id,false)
+  }
+  select(2,true)
+})
+</script>
+</html>
