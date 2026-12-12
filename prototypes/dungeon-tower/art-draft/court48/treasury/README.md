@@ -1,6 +1,6 @@
 # 游戏静态图集
 
-从 [总流程](../../README.md) 开始。原始 PNG 保存在 src/，旧批次保留 [五张仍在使用的请求](src/requests.json)。新批次另有 [四组进阶](evolution.json) 和 [十六枚天赋图标](talents.json)。参考图顺序和输出路径均相对本目录。[reference/](reference/) 固定了本次实际传入的 G 版头像和全身图，哈希随 [校验表](sources.sha256) 保存。后续构建不会覆盖这两张参考图。
+从 [总流程](../../README.md) 开始。原始 PNG 保存在 src/，旧批次保留 [五张仍在使用的请求](src/requests.json)。新批次另有 [四组进阶](evolution.json) 和 [十六枚天赋图标](talents.json)。参考图顺序和输出路径均相对本目录。reference/（`reference/`） 固定了本次实际传入的 G 版头像和全身图，哈希随 [校验表](sources.sha256) 保存。后续构建不会覆盖这两张参考图。
 
 | 槽号 | 画面来源 |
 | --- | --- |
