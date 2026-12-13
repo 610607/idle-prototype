@@ -198,6 +198,7 @@
   });
   $("page-nav").addEventListener("click", e => {
     const b = e.target.closest(".tab"); if (!b) return;
+    if (TAB_FEAT[b.dataset.w] && !G.featOpen(TAB_FEAT[b.dataset.w])) { toast(featNeedText(TAB_FEAT[b.dataset.w])); return; }
     tab = b.dataset.w; filter = "all"; lastTab = null; peek = null; wkBack = false; wkFpop = false; $("set-btn").classList.remove("on");
     if (tab === "bag") enterBag();
     if (tab === "here") dkAuto = true;

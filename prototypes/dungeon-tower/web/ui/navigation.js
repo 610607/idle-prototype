@@ -14,7 +14,8 @@
     for (const b of $("page-nav").querySelectorAll(".tab")) {
       const w = b.dataset.w;
       const off = !!TAB_FEAT[w] && !G.featOpen(TAB_FEAT[w]);
-      if (b.hidden !== off) { b.hidden = off; b.style.display = off ? "none" : ""; }
+      // 没开放的页签灰着占位（设计者 12-13：位置不挪），点了说怎么开
+      b.classList.toggle("locked", off); b.style.opacity = off ? "0.35" : "";
       // 角标只用点：数字（能点的天赋、新到的卡）容易让人以为是“能做几次”
       // 红点只标新的：进过这页就灭，等能做的事变多了再亮（Fable 问题 8 甲）
       const bdg = newTabs.has(w) ? `<span class="bd">${t("tab_new")}</span>` : w === "rune" && rBuy > (dotSeen.rune ?? 0) ? `<span class="bd g dot"></span>` : w === "bag" && nFresh ? `<span class="bd dot"></span>` : w === "team" && (awN > (dotSeen.team ?? 0) || dolls.company && st.jail?.length) ? `<span class="bd dot"></span>` : w === "region" && raidDot ? `<span class="bd dot"></span>` : "";
