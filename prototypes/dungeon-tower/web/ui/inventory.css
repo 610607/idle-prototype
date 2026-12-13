@@ -77,7 +77,12 @@
 .wk-tabs button.on { background:#3a2c1a; border-color:var(--gold); color:#ffe6a8; }
 .wk-tabs .bd.dot { position:absolute; top:4px; right:8px; width:7px; height:7px; background:#ff705f; border:1px solid #ffe19b; }
 .wk-filter { grid-area:filter; display:flex; align-items:center; gap:6px; padding:0 2px; }
+.wk-filter { position:relative; }
 .wk-filter .seg button { min-height:30px; }
+.wk-fbtn { margin-left:auto; min-height:30px; }
+.wk-fbtn.on { border-color:var(--gold); color:#ffe6a8; }
+.wk-fpop { position:absolute; right:2px; top:34px; z-index:8; display:flex; flex-direction:column; gap:6px; padding:8px; background:#1b1620; border:1.5px solid var(--gold); box-shadow:0 8px 18px #000c; }
+.wk-fpop .tog { justify-content:flex-start; min-height:36px; }
 .rnode-foot button { -webkit-touch-callout:none; user-select:none; }
 /* 合成、分解：左边台子，右边候选格；点格子右下出小卡 */
 .wk.wk-cube, .wk.wk-scrap { display:flex; flex-direction:column; }

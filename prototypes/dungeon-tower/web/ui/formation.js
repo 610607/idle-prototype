@@ -114,7 +114,7 @@
     if (kind === "item") h += `<div class="tx">${itemText(o)}</div>` + gearAffixHtml(o, placed, st, true);
     else if (kind === "mob") { const tx = mobText(o); h += `<div class="tx">${tx.stat}</div><div class="af">◇ ${tx.skill}</div>` + gearAffixHtml(o, placed, st, true); }
     else { const tx = bossText(o); h += `<div class="tx">${tx.stat}</div><div class="af sp">◇ ${tx.skill}</div>${tx.pas ? `<div class="af">◇ ${tx.pas}</div>` : ""}`; }
-    return h + `<div class="acts">${kind === "item" ? "" : dressButton(kind,kind==="mob" ? G.ownMob(o) : o)}${kind === "boss" ? `<button class="sm gold" data-btree="${o.uid}">${t("btal_open", { n: G.bossTalPoints(o) })}</button>` : ""}${kind === "boss" ? "" : `<button class="sm" data-do="forge" data-u="${kind}:${o.uid}">${t("dk_forge")}</button>`}</div></div>`;
+    return h + `<div class="acts">${kind === "item" ? "" : dressButton(kind,kind==="mob" ? G.ownMob(o) : o)}${kind === "boss" ? `<button class="sm gold" data-btree="${o.uid}">${t("btal_open", { n: G.bossTalPoints(o) })}</button>` : ""}${kind === "boss" ? "" : `<button class="sm" data-do="forge" data-u="${kind}:${o.uid}">${t("wk_open_store")}</button>`}</div></div>`;
   }
   // 选中后显示对比与操作，空闲时显示本层成长。
   function barHtml(fi) {
@@ -139,5 +139,6 @@
     const sub = show && PHONE() ? btn("detail", nS ? t("dk_sock", { n: G.usedSockets(show), m: nS }) : t("dk_detail"), "sub" + (nS && G.usedSockets(show) < nS && glyphs().length ? " gold" : "")) : "";
     const card = show ? readCard(k, show) + (cand && occ && !PHONE() ? `<div class="cur-h">${t("cmp_cur")}</div>` + readCard(k, occ) : "") : "";
     const mini = !PHONE() && cand && occ ? `<div class="pair-mini"><div class="pm cur">${icon(artOf(k, occ))}<div><b class="rar${rarOf(k, occ)}">${nameOf(k, occ)}</b><small data-l="${t("cmp_cur")}">${k === "boss" ? t("lv", { n: occ.lv }) : ilvl(occ)}</small></div></div><div class="pm">${icon(artOf(k, cand))}<div><b class="rar${rarOf(k, cand)}">${nameOf(k, cand)}</b><small>${k === "boss" ? t("lv", { n: cand.lv }) : ilvl(cand)}</small></div></div></div>` : "";
-    return { main: `${mini}<div class="bar-txt">${lines}</div>${PHONE() ? "" : `<div class="dk-card">${card}</div>`}<div class="bar-acts">${main}${sub}</div>`, card };
+    const back = wkBack ? `<button class="sub" data-wkback="1">${t("wk_back")}</button>` : "";
+    return { main: `${mini}<div class="bar-txt">${lines}</div>${PHONE() ? "" : `<div class="dk-card">${card}</div>`}<div class="bar-acts">${main}${sub}${back}</div>`, card };
   }
