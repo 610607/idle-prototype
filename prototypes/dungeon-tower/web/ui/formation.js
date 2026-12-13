@@ -94,10 +94,11 @@
   const sgn = (v, f) => (v > 0 ? "+" : v < 0 ? "−" : "±") + f(Math.abs(v));
   function diffLine(k, a, b) {
     const part = (lab, v, f, inv) => `<span class="${(inv ? -v : v) > 0 ? "up" : (inv ? -v : v) < 0 ? "dn" : ""}">${t(lab, { v: sgn(v, f) })}</span>`;
-    const pct = (x, y) => Math.round((x / Math.max(1e-9, y) - 1) * 100);
-    if (k === "mob") { const A = G.mobMax(a), Bm = G.mobMax(b); return part("d_hp", Bm.hp - A.hp, nf) + part("d_atk", Bm.atk - A.atk, nf) + part("d_aspd", rt(Bm.aspd - A.aspd), x => x, true); }
-    if (k === "boss") return part("d_lv", b.lv - a.lv, x => x) + part("d_pow", pct(power(k, b), power(k, a)), x => x + "%");
-    return part("d_pow", pct(power(k, b), power(k, a)), x => x + "%") + part("d_affix", b.affixes.length - a.affixes.length, x => x);
+    // 写和层上“战力”同一个数的增减，不写百分比（Opus 试玩：宝箱写强度 +277%，换上战力只 +3）
+    const pw = part("d_pw", Math.round(power(k, b)) - Math.round(power(k, a)), nf);
+    if (k === "mob") { const A = G.mobMax(a), Bm = G.mobMax(b); return pw + part("d_hp", Bm.hp - A.hp, nf) + part("d_atk", Bm.atk - A.atk, nf) + part("d_aspd", rt(Bm.aspd - A.aspd), x => x, true); }
+    if (k === "boss") return part("d_lv", b.lv - a.lv, x => x) + pw;
+    return pw + part("d_affix", b.affixes.length - a.affixes.length, x => x);
   }
   function statLine(k, o) { return k === "item" ? itemText(o) : k === "mob" ? mobText(o).stat : bossText(o).stat; }
   function pairLine(k, o, fi) {
