@@ -4,14 +4,22 @@
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.TowerEngine = factory();
 })(typeof self !== "undefined" ? self : this, function () {
-  function mulberry32(seed) {
-    let a = seed >>> 0;
-    return function () {
-      a |= 0; a = (a + 0x6d2b79f5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  // 随机：和 Rust 引擎 kernel::rng 同一个算法（SplitMix64），同一种子出同一串数，写回 Rust 时两边能对照（#653）。
+  // rng() 取高 53 位当 [0,1) 的小数；rng.below(n) 照 Rng::below 取 0..n 的整数。
+  const GOLD = 0x9e3779b97f4a7c15n, M64 = (1n << 64n) - 1n;
+  function splitmix64(seed) {
+    let st = (BigInt(seed >>> 0) ^ GOLD) & M64;
+    const next = () => {
+      st = (st + GOLD) & M64;
+      let z = st;
+      z = ((z ^ (z >> 30n)) * 0xbf58476d1ce4e5b9n) & M64;
+      z = ((z ^ (z >> 27n)) * 0x94d049bb133111ebn) & M64;
+      return z ^ (z >> 31n);
     };
+    const r = () => Number(next() >> 11n) / 9007199254740992;
+    r.next = next;
+    r.below = n => Number(((next() >> 32n) * BigInt(n)) >> 32n);
+    return r;
   }
 
   function createGame(DATA, saved, opts) {
@@ -30,10 +38,10 @@
     const RX_BY_ON = {};
     for (const r of DATA.reactions) (RX_BY_ON[r.on] = RX_BY_ON[r.on] || []).push(r);
 
-    let S = null, rng = mulberry32(1), fxQ = []; const ST = (k, n) => { const o = (S.stat ??= {}); o[k] = (o[k] || 0) + (n == null ? 1 : n); };
+    let S = null, rng = splitmix64(1), fxQ = []; const ST = (k, n) => { const o = (S.stat ??= {}); o[k] = (o[k] || 0) + (n == null ? 1 : n); };
     const pushFx = ev => { fxQ.push(Object.assign({ at: S.time }, ev)); if (fxQ.length > 400) fxQ.shift(); };
     const drainFx = () => { const o = fxQ; fxQ = []; return o; };
-    const pick = a => a[Math.floor(rng() * a.length)];
+    const pick = a => a[rng.below(a.length)];
     const wpick = list => { const tot = list.reduce((s, x) => s + x[2], 0); let r = rng() * tot; for (const x of list) { r -= x[2]; if (r <= 0) return x; } return list[list.length - 1]; };
     const region = () => REGIONS[S.region];
     const r2 = x => Math.round(x * 100) / 100;
@@ -107,7 +115,7 @@
     function newFloor(depth, ni, nm) { return { depth, items: Array(ni).fill(null), mobs: Array(nm).fill(null), boss: null, itemBuys: 0, mobBuys: 0, remains: 0 }; }
     function startNew(seed) {
       seed = (seed ?? Date.now()) >>> 0;
-      rng = mulberry32(seed);
+      rng = splitmix64(seed);
       S = {
         version: DATA.version, seed, time: 0, uidSeq: 1, vidSeq: 1, pidSeq: 1,
         magic: B.start_magic, totalMagic: 0, dust: 0,
@@ -273,7 +281,7 @@
         if (k === "chest") { S.packs.push({ region: rid, tier: 3 }); S.packsGot++; }
         else if (k === "boss_pt") S.bossPtBonus = (S.bossPtBonus || 0) + 1;
         else if (k === "soul") S.souls = (S.souls || 0) + (B.ladder_souls || 2);
-        else if (k === "skill") { const left = DATA.skills.map(x => x.id).filter(id => !S.skills.includes(id)); if (left.length) { const id = left[Math.floor(rng() * left.length)]; S.skills.push(id); got.id = id; } else { S.packs.push({ region: rid, tier: 3 }); S.packsGot++; got.kind = "chest"; } }
+        else if (k === "skill") { const left = DATA.skills.map(x => x.id).filter(id => !S.skills.includes(id)); if (left.length) { const id = left[rng.below(left.length)]; S.skills.push(id); got.id = id; } else { S.packs.push({ region: rid, tier: 3 }); S.packsGot++; got.kind = "chest"; } }
         pushFx({ type: "ladder", region: rid, n: lv, got });
       }
     }
@@ -296,7 +304,7 @@
       const sp = traits.includes("brave") ? Math.round(spRaw * (B.brave_sp || 1.5)) : spRaw;
       return {
         id: S.vidSeq++, kind: kindId, party, isRaid: !!isRaid, region: R.id,
-        elite, rar, leader: !!opt.leader, nm: rar ? Math.floor(rng() * 10000) : null,
+        elite, rar, leader: !!opt.leader, nm: rar ? rng.below(10000) : null,
         treasure: !!opt.treasure, hpMax: hp, hp, spMax: sp, sp, atk: Math.max(1, Math.round(k.atk * s / (elite ? B.item_rarity_mult[rar] : 1) * jit())), aspd: k.aspd, armor: 0, armorPct: (B.armor_pct || [])[k.armor || 0] || 0,
         traits, actT: {}, bounty: Math.round(R.bounty * (k.bounty_x || 1) * (isRaid ? 3 : 1) * Math.pow(B.heat_gold, h) * (1 + bb * 0.5) * (elite ? B.elite_gold : 1) * jit()),
         st: { hurt: false, laden: !!k.laden || !!opt.treasure, oil: false, dark: false, burn: 0, poison: 0, hurtPrev: false },
@@ -307,7 +315,7 @@
     function spawnParty(isRaid) {
       const R = region();
       const members = isRaid ? R.raid.map(m => [m.kind, m.x, m.leader]) :
-        Array.from({ length: R.party[0] + Math.floor(rng() * (R.party[1] - R.party[0] + 1)) + Math.floor(heatOf(R.id) / (B.party_heat_step || 1e9)) }, () => [pick(R.kinds), 1]);
+        Array.from({ length: R.party[0] + rng.below(R.party[1] - R.party[0] + 1) + Math.floor(heatOf(R.id) / (B.party_heat_step || 1e9)) }, () => [pick(R.kinds), 1]);
       // 携宝队：整队背着宝物，全拦下必掉银箱以上
       const treasure = !isRaid && rng() < Math.min(0.3, B.treasure_p * (1 + bountyBonus()));
       const p = { id: S.pidSeq++, region: R.id, isRaid: !!isRaid, treasure, defenders: garrison(), vids: [], done: false, spawnAt: S.time };
@@ -1917,7 +1925,7 @@
         if (S.autoOpenOn === undefined) S.autoOpenOn = true;
         if (S.autoScrapOn === undefined) S.autoScrapOn = true;
         if (!S.feats) checkFeats(true);  // 旧存档：已经满足的功能直接开，不弹提示
-        rng = mulberry32((S.seed + Math.floor(S.time * 1000)) >>> 0);
+        rng = splitmix64((S.seed + Math.floor(S.time * 1000)) >>> 0);
         fxQ = [];
         now = now ?? Date.now();
         const away = Math.min(offlineCapS(), Math.max(0, (now - (S.lastSeen || now)) / 1000)) * (B.time_scale || 1);  // 换成局内秒
