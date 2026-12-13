@@ -178,6 +178,8 @@
     const b = fl.boss && G.findBoss(fl.boss);
     if (!fl.mobs.some(Boolean) && !fl.boss) return ["bad", t("why_bare")];
     if (G.floorClear(fl)) return ["bad", b && b.revive > 0 ? t("why_boss_rev", { s: reviveTime(b.revive) }) : t("open_floor")];
+    // 层主在复活就不算守住，部下都活着也一样（Opus 试玩：标题写“守住”，层主其实倒了）
+    if (b && b.revive > 0) return ["bad", t("why_boss_rev2", { s: reviveTime(b.revive) })];
     if (fl.mobs.includes(null) && S().mobs.some(m => !G.placeOf("mob", m.uid))) return ["bad", t("why_empty")];
     const dead = fl.mobs.filter(u => { const m = u && G.findMob(u); return m && m.revive > 0; }).length;
     if (dead) return ["half", t("why_mob_rev", { n: dead })];
