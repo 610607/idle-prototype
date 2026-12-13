@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>魔王的地下城</title>
+<style>
+__STYLE__
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <span class="pill res" id="magic-pill"><span id="magic-num">0</span><span id="mps-num"></span></span>
+    <button class="chip2" id="heat-chip"></button>
+    <button class="chip2" id="pack-chip"></button>
+    <span class="spacer"></span>
+    <span class="pill" id="dust-pill" title=""></span>
+    <div class="seg" id="spd" title=""><button data-s="1" class="on">×1</button><button data-s="3">×3</button><button data-s="10">×10</button></div>
+    <button class="pill" id="pause"></button>
+    <button class="pill" id="set-btn" title=""></button>
+  </div>
+  <div id="stage">
+    <div id="ltabs"></div>
+    <div id="tower"><canvas id="cv"></canvas></div><div id="skillbar"></div>
+    <div id="toast"></div>
+  </div>
+  <div id="pagewrap">
+    <div id="page-body"></div>
+    <div id="coach"></div>
+    <div id="hint"></div>
+  </div>
+  <div id="page-nav">
+    <button class="tab" data-w="here"></button>
+    <button class="tab" data-w="team"></button>
+    <button class="tab" data-w="bag"></button>
+    <button class="tab" data-w="rune"></button>
+    <button class="tab" data-w="region"></button>
+  </div>
+</div>
+
+<canvas id="fxc" class="off"></canvas>
+<div id="sheet"></div>
+<div id="offer"></div>
+<dialog id="wardrobe" aria-labelledby="ward-title"></dialog>
+<div class="modal" id="modal"><div class="mbox" id="mbox"></div></div>
+
+<script>
+__ENGINE__
+</script>
+<script>
+(() => {
+  __PARTY_CODE__
+  __COMPONENTS__
+  const companyPreview = __COMPANY_PREVIEW__;
+  const dolls = partyLayer(__PARTY_DATA__, __PARTY_IMG__, __FACE_IMG__, __COURT_IMG__, () => { dirty = true; }, __WORKSHOP__);
+  const DATA = __DATA__, LOC = __LOCALE__, LIBA = __LIBA__, LIBM = __LIBM__;
+  const SAVE_KEY = "dicheng-tower-idle-v5";
+  const $ = id => document.getElementById(id);
+  const RM_SYS = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  let rmUser = false, RM = RM_SYS;
+  const B = DATA.balance;
+  const fmt = (s, a) => s ? s.replace(/\{(\w+)\}/g, (_, k) => (a && a[k] !== undefined) ? a[k] : "") : "";
+  function t(path, args) { const i = path.indexOf("."); const [sec, key] = i < 0 ? ["ui", path] : [path.slice(0, i), path.slice(i + 1)]; return fmt(LOC[sec]?.[key] ?? key, args); }
+  function nf(n) {
+    n = Math.round(n);
+    if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";
+    if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
+    if (n >= 1e4) return (n / 1e3).toFixed(1) + "k";
+    return String(n);
+  }
+  // 局内时间比真实时间慢（balance.time_scale，1 倍速 = 局内每秒走 TS 秒）；界面上的秒数一律换成真实秒
+  const TS = (DATA.balance && DATA.balance.time_scale) || 1, rt = s => r2(s / TS);
+  const secs = s => { s = Math.max(0, Math.ceil(s / TS)); return s >= 60 ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : s + "s"; };
+  const reviveTime = left => secs(left / (dolls.company ? speed : 1));
+  const r2 = x => +(+x).toFixed(2);
+
+  // ---------- 开局与存档 ----------
+  let saved = null;
+  try { saved = localStorage.getItem(SAVE_KEY); } catch (e) {}
+  const G = TowerEngine.createGame(DATA, saved);
+  window.__T = G;
+  const S = () => G.state;
+  const UI_KEY = SAVE_KEY + "-ui-strip";
+  function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ tab, bagKind, wkTab, activeFi, rmUser, selectedCrew:dolls.company ? teamSel?.uid : undefined })); } catch (e) {} }
+  let resetting = false;
+  function save() { if (resetting) return; try { localStorage.setItem(SAVE_KEY, G.exportSave()); } catch (e) {} }
+  window.__export = () => G.exportSave();
+  window.__import = raw => { if (G.loadSave(raw)) { save(); dirty = true; dkAuto = true; pick = slotSel = teamSel = null; dkDetail = false; return true; } return false; };
+  window.__reset = () => { resetting = true; localStorage.removeItem(SAVE_KEY); localStorage.removeItem(UI_KEY); location.reload(); };
+  window.__drawer = () => {};
+  addEventListener("pagehide", save);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
+
+  let ptrDown = false;
+  addEventListener("pointerdown", () => { ptrDown = true; }, true);
+  addEventListener("pointerup", () => { setTimeout(() => { ptrDown = false; }, 0); }, true);
+  addEventListener("pointercancel", () => { ptrDown = false; }, true);
+
+  let speed = 1, paused = false, tab = "here", bagKind = "all", filter = "all";
+  let activeFi = 0;
+  let slotSel = null, sel = null, sheetCtx = null, dirty = true, toastTimer = null;
+  let wkNew = new Set(), wkAuto = false, dkAuto = true;
+  const glowUids = new Set();
+  const PHONE = () => innerWidth <= 760;
+
+  function setFloor(fi) {
+    const max = Math.max(0, S().floors.length - 1);
+    if (activeFi !== Math.max(0, Math.min(max, fi))) { ghosts.length = beams.length = tags.length = sfx.length = 0; for (const k in vpos) delete vpos[k]; dkAuto = true; }
+    activeFi = Math.max(0, Math.min(max, fi));
+    dirty = true;
+    saveUi();
+  }
+  window.__setFloor = setFloor;
+
+__PAGES__
+  // ---------- 主循环（开面板、开卡包都不停战斗） ----------
+  let last = performance.now(), acc = 0, slowT = 0, saveT = 0;
+  function loop(now) {
+    const dt = Math.min(0.25, (now - last) / 1000); last = now;
+    if (!paused && !(companyPreview && document.querySelector("#modal.on .intro-art"))) {
+      acc += dt * speed * TS;
+      let n = 0;
+      while (acc >= 0.1 && n < 40) { G.step(0.1); acc -= 0.1; n++; }
+      if (n >= 40) acc = 0;
+    }
+    ingestFx();
+    renderTower(now);
+    if (watched) updateWatch(now);
+    renderStrip();
+    tickMagic(now);
+    slowT += dt; saveT += dt;
+    if (dirty && !ptrDown) { dirty = false; renderHUD(); renderPage(); saveUi(); }
+    if (slowT > 0.35 && !ptrDown) { slowT = 0; renderHUD(); renderCoach(); if (tab !== "bag") renderPage(); }
+    sampleRaid();
+    if (saveT > 5) { saveT = 0; save(); }
+    requestAnimationFrame(loop);
+  }
+
+  document.title = t("title");
+  try {
+    const u = JSON.parse(localStorage.getItem(UI_KEY) || "null");
+    if (u) {
+      tab = Object.hasOwn(pages,u.tab) ? u.tab : "here";
+      if (dolls.company && u.selectedCrew) {
+        const unit = G.findMob(u.selectedCrew);
+        if (unit?.visitorId) teamSel = {kind:"mob",id:unit.id,uid:unit.uid};
+      }
+      rmUser = !!u.rmUser; RM = RM_SYS || rmUser;
+      bagKind = u.bagKind || bagKind;
+      if (["store", "cube", "scrap"].includes(u.wkTab)) wkTab = u.wkTab;
+      activeFi = Math.min(S().floors.length - 1, u.activeFi || 0);
+    }
+  } catch (e) {}
+  document.documentElement.classList.toggle("still",RM);
+  renderHUD(); renderStrip(); renderPage(); showOffline();
+  try {
+    if (!saved && !localStorage.getItem(SAVE_KEY + "-intro")) {
+      localStorage.setItem(SAVE_KEY + "-intro", "1");
+      $("mbox").innerHTML = `<div class="intro-art"></div><div class="mhead"><h2>${t("intro_t")}</h2></div><div style="font-size:13.5px;line-height:1.8;margin-bottom:12px">${t("intro_s")}</div><button class="gold" data-close="1">${t("intro_go")}</button>`;
+      $("modal").classList.add("on");
+    }
+  } catch (e) {}
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{
+  "owner":"jade",
+  "rows":2, "cols":3,
+  "order":["scalp","crown","bangs","ear","pin","cap"],
+  "palette":["00101a","ffe7ce","00c8a0","e45464","4d4db1","f9c22e","78f8ac","056d4d","c9830c","db9c85","2b3437","159c65","39d581","ffb79e","02362c","33378c","acffc2","fb7b83","f0d460","171e55","df9d14","60ffe0","16251b","98e5b0","51e194","2cbc75","e0bda8","fa9e8e","0e895c","184840","fcceb5","00a880","78d8a0","e0bb3d","001c1f","99fcb8","31ca7d","fed342","68c890","08173a","e9ac1b","3a429c","262b6a","13282d","01523c","21ad6e","cb981d","b07008"],
+  "sideburnSource":"g",
+  "defaultStyle":"jade",
+  "styles":{
+    "bare":{"label":"素头","layers":["ear"]},
+    "open":{"label":"露额","layers":["pony","crown","sideburn","ear","farLock"],"lock":"short"},
+    "jade":{"label":"金簪","layers":["pony","crown","sideburn","ear","farLock","bangs","pin"],"lock":"long"},
+    "hunter":{"label":"猎帽","layers":["pony","crown","sideburn","ear","farLock","bangs","cap"],"lock":"long"}
+  },
+  "cells":{
+    "scalp":[15,6,18,19],
+    "crown":[12,4,23,20],
+    "bangs":[16,6,19,13],
+    "ear":[11,15,11,7],
+    "pin":[11,5,10,9],
+    "cap":[10,1,27,13]
+  },
+  "faceRows":[[14,25,32],[15,24,32],[16,24,32],[17,24,32],[18,24,32],[19,25,32],[20,24,32],[21,24,32],[22,25,31],[23,24,31],[24,24,30],[25,24,25]],
+  "far":{"box":[32,11,5,18],"rows":2,"cols":2,"index":2,"mirror":true}
+}

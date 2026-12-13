@@ -1,0 +1,306 @@
+<!doctype html><html lang="zh-Hans">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>月蚀王庭 · 冒险者衣橱</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f7f1ff;--gold:#ffda96;--mint:#82e7ce;--muted:#bdb6d0;--line:#433c59;--well:#29263e}
+body{background:#13121f;color:var(--ink);font:15px/1.55 system-ui,sans-serif;margin:0}
+main{max-width:1136px;width:94%;margin:24px auto}
+h1,h2,p{margin:0}h1{font-size:23px;letter-spacing:1px}h2{font-size:18px}strong,b,summary{color:var(--gold)}
+small,p,label,span{color:var(--muted);font-size:13px}
+em{font-style:normal;color:var(--mint);font-size:13px}
+header,.row,.flex,.pair{display:flex;align-items:center;gap:8px}
+header,.row{justify-content:space-between;flex-wrap:wrap}
+.row .flex button{flex:none;white-space:nowrap}
+#pinned{display:none}
+#hair{position:relative}
+#hair button:last-child{position:absolute;top:-32px;right:0;min-height:26px;padding:0 10px;font-size:12px}
+#hair button:last-child canvas{display:none}
+#hairLabel{margin-top:16px}
+@media(max-width:820px){
+ #tools .toolbar{position:sticky;z-index:1;top:0;height:82px;background:#201e33;flex-wrap:nowrap;border-bottom:1px solid var(--line)}
+ #tools .toolbar h2{font-size:15px}
+ #pinned{display:flex;gap:0;align-items:center}
+ #pinned canvas{width:min(19vw,72px)}
+ #tools{padding-top:0}
+ #tools button{scroll-margin-top:92px}
+
+}.pair{justify-content:center;gap:0}
+button,article,details{background:#201e33;border:1px solid var(--line);border-radius:13px;padding:16px;color:inherit;min-width:0}
+button{font:inherit;font-size:14px;cursor:pointer;background:#302c46;min-height:40px;padding:6px 12px;border-radius:8px;touch-action:manipulation}
+button[aria-pressed=true],button:hover{border-color:var(--gold);background:#443541;color:var(--gold)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--mint)}
+canvas{display:block;image-rendering:pixelated;max-width:100%}
+.grid,.choices,.layout,#pieces{display:grid;gap:8px}
+#team{grid-template-columns:repeat(6,1fr);margin:16px 0}
+#team button{padding:7px 0;background:#242137}
+#team button[aria-pressed=true]{background:#3c3042}
+#team canvas{width:min(48%,84px)}
+#team span{margin-left:7px}
+.layout{grid-template-columns:1.06fr 1fr;gap:14px;align-items:start}
+#stage{background-color:#37334e;background-image:radial-gradient(ellipse at center,#51436566,transparent 75%);margin:16px 0 10px;padding:20px 0;border-radius:10px}
+#stage.light{background:#efe0c6}
+#stage canvas{width:min(49%,240px)}
+#mode,#pose{margin-top:14px}
+.flex button{flex:1;padding:6px}
+#export{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+#export button{font-size:13px}
+#export button:last-child{color:var(--mint)}
+label{display:block;margin:10px 0 5px}
+.choices{grid-template-columns:repeat(3,1fr);gap:5px}
+.choices button{font-size:14px;display:flex;align-items:center;gap:5px;padding:2px 6px;text-align:left;min-height:44px}
+.choices canvas{width:42px}
+#skin button,#jewel button{font-size:13px}
+i{display:inline-block;width:12px;height:12px;border-radius:100%;margin:0 4px 0 0;vertical-align:middle}
+details{margin-top:14px}
+summary{cursor:pointer}
+details[open] summary{margin-bottom:12px}
+#pieces{grid-template-columns:repeat(9,1fr);text-align:center}
+#pieces canvas{background:var(--well);width:96px;margin:6px auto;border-radius:6px}
+#changes{grid-template-columns:repeat(3,1fr)}
+#changes>div{text-align:center;background:var(--well);border-radius:10px;padding:12px}
+#changes canvas{width:min(45%,144px)}
+#changes p{margin-top:8px}
+#foot{margin:14px 0;text-align:center}
+#board{width:1090px;background:#151421;padding:22px}
+.line{display:grid;grid-template-columns:116px repeat(4,1fr) 104px;gap:10px;align-items:center;text-align:center;margin-top:12px}
+.box{border:1px solid #4a4565;background:#302d45;display:flex;align-items:center;justify-content:center;height:158px;border-radius:10px}
+.real{gap:0}
+.line span{display:block}.line h2{margin-bottom:4px}
+#board .split{display:grid;grid-template-columns:115px repeat(4,1fr);gap:9px;align-items:center;text-align:center;margin-top:10px}
+#board .split .box{height:204px}
+@media(max-width:1030px){
+ .layout{grid-template-columns:1fr 1fr}#team span{display:none}
+ .choices button{font-size:12px;padding:2px 4px;gap:3px}.choices canvas{width:34px}button{font-size:13px}
+ article{padding:10px}#export button{font-size:12px}
+}
+@media(max-width:820px){
+ main{max-width:600px;margin:12px auto}h1{font-size:19px}header small{font-size:11px}
+ .layout{grid-template-columns:1fr;gap:10px}
+ #pieces{grid-template-columns:repeat(3,1fr)}
+ #changes{grid-template-columns:1fr}
+ #team{gap:5px;margin:10px 0;grid-template-columns:repeat(3,1fr)}
+ #team button{padding:2px 0}
+ #team canvas{width:48px}
+ #stage{padding:10px 0;margin:10px 0}
+ #stage canvas{width:min(144px,49%)}
+ .flex,.row{gap:5px}button{padding:5px 7px}
+ #mode,#pose,#export{margin-top:9px}
+ #export{padding-top:9px}
+ #export button{min-height:36px;padding:4px}
+ .choices canvas{width:40px}
+ #hair button,#dress button{padding:2px;justify-content:center}
+ #skin button{padding:3px}
+}
+@media(max-width:365px){.choices canvas{width:30px}#export{display:grid;grid-template-columns:repeat(2,1fr)}}
+</style>
+<main>
+<header><h1><b>✦ 月蚀王庭</b>　冒险者衣橱</h1><small>48 × 48　/　离线试装</small></header>
+<div id="team" class="grid" aria-label="整套造型"></div>
+<div class="layout">
+<article>
+<div class="row"><h2 id="name">正在载入</h2><div class="flex"><button id="light">浅底</button><button id="reset">恢复原配</button></div></div>
+<div id="stage" class="pair"><canvas id="bust"></canvas><canvas id="doll"></canvas></div>
+<div class="row"><div class="flex"><canvas id="miniB"></canvas><canvas id="miniD"></canvas><small>原寸</small></div><em id="status"></em></div>
+<div id="mode" class="flex"></div>
+<div id="pose" class="flex"></div>
+<div id="export" class="flex"><button id="saveB">保存头像</button><button id="saveD">保存小人</button><button id="movie">动作帧图</button><button id="save">保存搭配</button></div>
+</article>
+<article id="tools">
+<div class="row toolbar"><h2>自由搭配</h2><div id="pinned"><canvas id="pinB"></canvas><canvas id="pinD"></canvas></div><button id="load">导入搭配</button></div>
+<input type="file" hidden id="file" accept="application/json,.json">
+<label>面部</label><div id="face" class="choices"></div>
+<label id="hairLabel">发型</label><div id="hair" class="choices"></div>
+<label>衣装</label><div id="dress" class="choices"></div>
+<label>肤色</label><div id="skin" class="flex"></div>
+<label>耳饰</label><div id="jewel" class="flex"></div>
+</article>
+</div>
+<details><summary>备选稿对照 · 保留原版造型</summary><div id="changes" class="grid"></div></details>
+<details><summary>查看原始部件</summary><button id="switch">查看小人图层</button><div id="pieces"></div></details>
+<p id="foot"></p>
+</main>
+<script>
+/*RENDER*/
+const {catalog,atlases,colors,checks,previous}=/*DATA*/
+const {tones,poses,anchor,cast,frames,files,batches}=catalog
+const el=id=>document.getElementById(id)
+const add=(parent,tag,word,cls)=>{
+ const c=document.createElement(tag)
+ if(word)c.textContent=word
+ if(cls)c.className=cls
+ parent.appendChild(c);return c
+}
+const views=['bust','doll'],pack={},old=[]
+let render,timer,tick=0,scene='bust'
+const names=cast.map(c=>c.name)
+const base=face=>({face,hair:face,dress:face,jewel:cast[face].earring?5:-1,skin:cast[face].tone,mode:'all',pose:'idle'})
+let opt=base(0)
+const controls=[
+ ['mode',['独立头模','戴发头部','整套试装'],['head','wig','all']],
+ ['pose',['待机','抬头','低头','踏步'],['idle','rise','nod','walk']],
+ ['face',names],['hair',[...cast.map(c=>c.hair),'无发'],[0,1,2,3,4,5,-1]],
+ ['dress',cast.map(c=>c.dress)],['skin',colors],['jewel',['无','金环'],[-1,5]]
+]
+async function decode(raw){
+ const img=new Image();img.src='data:image/png;base64,'+raw;await img.decode()
+ const cv=document.createElement('canvas');cv.width=img.width;cv.height=img.height
+ const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0)
+ return (x,y)=>ctx.getImageData(48*x,48*y,48,48).data
+}
+function paint(cv,p){
+ cv.width=cv.height=48
+ cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(p),48,48),0,0)
+ return cv
+}
+function draw(div,p,z){
+ const c=paint(add(div,'canvas'),p)
+ if(z)c.style.width=z*48+'px'
+}
+function choose(next){
+ opt=next
+ tick=0;show()
+}
+function buttons(){
+ cast.forEach((c,n)=>{
+  const card=add(el('team'),'button')
+  const pair=add(card,'div','','pair')
+  for(const v of views)draw(pair,render(v,base(n)))
+  add(card,'strong',c.name);add(card,'span',c.job)
+  card.onclick=()=>choose(base(n))
+ })
+ for(const [k,words,values] of controls)words.forEach((word,i)=>{
+  const value=values?values[i]:i
+  const b=add(el(k),'button')
+  if(k==='skin')add(b,'i').style.background='rgb('+tones[i][5]+')'
+  if(['hair','face','dress'].includes(k))add(b,'canvas')
+  b.append(word)
+  b.onclick=()=>{
+   const a={...opt,[k]:value}
+   if(k==='mode')a.pose='idle'
+   if(k==='dress'||a.pose==='walk')a.mode='all'
+   if((k==='hair'||k==='jewel')&&a.mode==='head')a.mode='wig'
+   choose(a)
+  }
+ })
+}
+function frame(){
+ const pose=opt.pose==='walk'?frames[tick++%4]:opt.pose
+ for(const [v,id] of [['bust','miniB'],['doll','miniD']]){
+  const p=render(v,{...opt,pose})
+  paint(el(v),p);paint(el(id),p);paint(el(v==='bust'?'pinB':'pinD'),p)
+ }
+}
+function show(){
+ clearInterval(timer)
+ frame()
+ if(opt.pose==='walk')timer=setInterval(frame,170)
+ for(const [n,c] of cast.entries())el('team').children[n].setAttribute('aria-pressed',
+  ['face','hair','dress','skin','jewel'].every(k=>base(n)[k]===opt[k]))
+ for(const [k,words,values] of controls)words.forEach((word,i)=>{
+  const b=el(k).children[i],v=values?values[i]:i
+  b.setAttribute('aria-pressed',opt[k]===v)
+  if(b.querySelector('canvas')){
+   const state={...opt,[k]:v,pose:'idle',mode:k==='dress'?'all':k==='hair'?'wig':'head'}
+   paint(b.firstChild,render(k==='dress'?'doll':'bust',state))
+  }
+ })
+ el('name').textContent=names[opt.face]+' · '+colors[opt.skin]
+ el('movie').disabled=opt.mode!=='all'
+ el('status').textContent=opt.mode==='head'?'独立头模':(opt.hair<0?'无发':cast[opt.hair].hair)+(opt.mode==='all'?' · '+cast[opt.dress].dress:'')
+ el('pieces').replaceChildren()
+ for(const [k,slot,t] of [['face','visage','可见面'],['face','fill','整头补区'],['hair','back','后发'],['hair','front','前发'],['hair','side','鬓发'],['hair','shade','投影'],['dress','cloth','衣装'],['dress','peg','颈部'],['jewel','jewel','耳饰']]){
+  const d=add(el('pieces'),'div');draw(d,pack[scene][opt[k]]?.[slot]||new Uint8Array(9216));add(d,'small',t)
+ }
+}
+function exportFile(href,name){
+ const a=document.createElement('a')
+ a.download=name;a.href=href;a.click()
+}
+function savePng(cv,title){
+ exportFile(cv.toDataURL(),cast[opt.face].id+'-'+title+'.png')
+}
+function bind(){
+
+ el('light').onclick=()=>{el('light').textContent=el('stage').classList.toggle('light')?'深底':'浅底'}
+ el('reset').onclick=()=>choose(base(opt.face))
+ el('switch').onclick=()=>{scene=scene==='bust'?'doll':'bust';el('switch').textContent=scene==='bust'?'查看小人图层':'查看头像图层';show()}
+ el('saveB').onclick=()=>savePng(el('bust'),'bust')
+ el('saveD').onclick=()=>savePng(el('doll'),'doll')
+ el('movie').onclick=()=>{
+  const cv=document.createElement('canvas');cv.width=48*frames.length;cv.height=48
+  frames.forEach((pose,i)=>cv.getContext('2d').putImageData(new ImageData(render('doll',{...opt,pose,mode:'all'}),48,48),i*48,0))
+  savePng(cv,'actions')
+ }
+ el('save').onclick=()=>{
+  const config={version:1,skin:opt.skin,earring:opt.jewel===5?'gold':null}
+  for(const k of ['face','hair','dress'])config[k]=cast[opt[k]]?.id??null
+  const url=URL.createObjectURL(new Blob([JSON.stringify(config,null,2)],{type:'application/json'}))
+  exportFile(url,config.face+'-look.json');setTimeout(()=>URL.revokeObjectURL(url),2000)
+ }
+ el('load').onclick=()=>el('file').click()
+ el('file').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return
+  try{
+   if(file.size>4096)throw Error()
+   const data=JSON.parse(await file.text())
+   if(data.version!==1||!Number.isInteger(data.skin)||!tones[data.skin]||![null,'gold'].includes(data.earring))throw Error()
+   const a={...base(0),skin:data.skin,jewel:data.earring?5:-1}
+   for(const k of ['face','hair','dress']){
+    a[k]=cast.findIndex(c=>c.id===data[k])
+    if(a[k]<0&&!(k==='hair'&&data[k]===null))throw Error()
+   }
+   choose(a)
+  }catch{el('status').textContent='搭配文件无效，已保留当前造型'}
+  finally{e.target.value=''}
+ }
+}
+async function init(){
+ for(const [i,v] of views.entries()){
+  const get=await decode(atlases[i])
+  pack[v]=cast.map((c,x)=>{
+   const p={doll:v==='doll',tone:c.tone,batch:batches[x]}
+   files[v].rows.forEach((key,y)=>p[key]=get(x,y))
+   return p
+  })
+ }
+ render=dresser(pack,tones,poses,anchor,compose)
+ buttons();bind();show()
+ for(const [n,src] of previous.entries()){
+  const d=add(el('changes'),'div')
+  add(d,'strong',names[n]+' · '+['下颌与笑意','发尾与肩线','口鼻与下颌'][n])
+  old[n]=[]
+  for(const [i,v] of views.entries()){
+   const pair=add(d,'div','','pair')
+   const get=await decode(src[i]);old[n].push(get(0,0))
+   draw(pair,old[n][i]);draw(pair,render(v,base(n)))
+  }
+  add(d,'p','左为备选，右为原版')
+ }
+ el('foot').textContent='点上方角色卡可切换整套造型。已验证 '+checks.sets.toLocaleString()+' 种搭配。动作帧图依次为待机、左步、待机、右步、抬头、低头。'
+ document.body.dataset.ready='true'
+}
+function proof(compare=false){
+ const panel=add(document.body,'div');panel.id='board'
+ const h=add(panel,'header')
+ add(h,'h1',compare?'✦ 晨星小队　/　原版与备选稿':'✦ 月蚀王庭　/　六人试装')
+ add(h,'small',compare?'48 × 48　/　四倍放大':'48 × 48　/　三倍放大与原寸')
+ const top=add(panel,'div','',compare?'split':'line')
+ for(const text of compare?['成员','备选头像','原版头像','备选小人','原版小人']:['成员','默认头像','默认小人','换发与换装','换装小人','原配原寸'])add(top,'b',text)
+ for(const [n,c] of cast.entries()){
+  if(compare&&n>=3)break
+  const row=add(panel,'div','',compare?'split':'line'),left=add(row,'div')
+  add(left,'h2',c.name);add(left,'span',c.job)
+  if(compare){
+   for(const [i,v] of views.entries())for(const p of [old[n][i],render(v,base(n))])draw(add(row,'div','','box'),p,4)
+  }else{
+   const alt={...base(n),hair:[5,4,1,2,3,0][n],dress:[4,5,3,1,0,2][n]}
+   for(const a of [base(n),alt])for(const v of views)draw(add(row,'div','','box'),render(v,a),3)
+   const real=add(row,'div','','box real')
+   for(const v of views)draw(real,render(v,base(n)),1)
+  }
+ }
+}
+init().catch(e=>{el('name').textContent='载入失败';throw e})
+</script></html>

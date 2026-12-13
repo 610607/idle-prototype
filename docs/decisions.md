@@ -75,6 +75,7 @@
 - 2026-12-13 挂机的塔是主体，主动玩法当配角，形式以后再定（12-07“冒险为主，挂机保底”在 tower 里反过来）。RPG 线继续搁置。
 - 2026-12-13 tower 的 JavaScript 无论如何都写回 Rust 规则层，现在只是权宜；写回和玩法线同时做（#653 起）。取代 12-12“每周挑一个机制写回”。
 - 2026-12-13 仓库拆开：引擎 `610607/engine`、美术 `610607/art-tools` 加 Google Drive `/game/art`、tower `610607/dungeon-tower`，RPG 线和地城卡包版留在这里。分两批：tower 和美术先拆（已做，tower 的决定以后记在它自己仓库的 `docs/decisions.md`），引擎等规则层四件补完、切掉本地化层里编进去的 RPG 文字再拆。上面几条里的 `prototypes/dungeon-tower/…` 路径现在在 tower 和美术仓库里。
+- 2026-12-13 老仓库不删东西，留作备份：`prototypes/dungeon-tower`、tower 设计稿和 `engine/` 里的通用层都原样留着，不再往里改；新活去各自的仓库。
 
 ## 美术和界面
 

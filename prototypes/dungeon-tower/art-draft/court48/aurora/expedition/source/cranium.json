@@ -1,0 +1,8 @@
+{
+  "prompt": "Edit the FIRST image to a production sheet of four complete floating bald HEADS. Square 2 x 2, SAME four characters, positions and scale as first image, matching the second image's concept of a full independent rounded head without neck. Preserve all the first image's EXACT original distinctive facial features, eyebrows, ear, jawline, expression, gender, different skin tones, eye colors and rightward angle. Do not resize or move the face or chin AT ALL. Remove ALL hair, sideburns, stubble, clothes, necks and accessories to reveal each complete bald head, with a full volume and rounded dome rising well above the brow. Round occiput that extends behind the visible ear on screen LEFT. A closed continuous silhouette all around from behind the ear down to the complete underside of jaw and chin. Chin at y=70% of each cell. NO neck stubs. Entire lower quarter of each cell solid pure #ff00ff magenta as well as everywhere outside each head. No text. Match the original stepped outlines, cel shaded light and colors. Only the four floating heads.",
+  "transparent_background": false,
+  "referenced_image_paths": [
+    "quartet.png",
+    "../../studio/source/cranium.png"
+  ]
+}

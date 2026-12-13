@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>晨星小队 · 头模与装配复核</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#ffda99;--mint:#92e2d3;--panel:#222035;--stage:#38354d}
+body{background:#131322;color:#f5f0f9;font:15px/1.5 system-ui,sans-serif;margin:0}
+main{width:min(1144px,94vw);margin:22px auto 32px}
+h1,h2,h3,p{margin:0}h1{font-size:24px;letter-spacing:.7px}h2{font-size:17px}strong{color:var(--gold)}
+small,p,summary{font-size:13px;color:#c4bfd6}small{letter-spacing:.4px}em{font-style:normal;color:var(--mint)}
+article,section,details{padding:18px;border:1px solid #3d3954;border-radius:14px;background:var(--panel);min-width:0}
+.bar,.actions,.options,.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.bar{justify-content:space-between}
+.grid{display:grid;grid-template-columns:1.32fr 1fr;gap:16px;margin:18px 0}
+button{color:#eeebf6;background:#302e47;border:1px solid #514d6a;border-radius:7px;min-height:38px;cursor:pointer;font:inherit;padding:5px 10px}
+button[aria-pressed=true],button:hover{background:#423746;border-color:var(--gold);color:var(--gold)}
+button:focus-visible{outline:2px solid var(--mint)}
+button[disabled]{opacity:.45;cursor:default}
+.stage{display:flex;align-items:center;justify-content:space-around;gap:4px;margin:14px auto;padding:8px 0;border-radius:12px;background:var(--stage)}
+canvas{image-rendering:pixelated;display:block}
+.stage canvas{width:min(49%,288px)}
+.stage.light{background:#e2dcca}
+.row{margin:14px 0;flex-wrap:nowrap}
+.row>span{width:54px;color:#cac4dd;font-size:14px}
+.options{flex:1;gap:6px}
+.options button{flex:1;min-width:0;font-size:14px;padding:6px 2px}
+i{display:inline-block;vertical-align:middle;margin:0 5px 2px 0;width:12px;height:12px;border-radius:50%}
+section,details{margin-top:15px}summary{cursor:pointer}
+#pieces{display:grid;grid-template-columns:repeat(9,1fr);gap:7px;margin:14px auto}
+figure{display:flex;flex-direction:column;align-items:center;flex:1;margin:0;min-width:0}
+figure canvas{width:96px;max-width:100%;border-radius:6px;background:var(--stage)}
+figcaption{font-size:13px;color:#ccc7db;margin-top:4px}
+#plates{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+#plates a{display:block;text-align:center;color:var(--gold);font-size:14px}
+#plates img{display:block;width:100%;margin-bottom:5px;background:var(--stage);border-radius:10px}
+#candidates{width:100%;image-rendering:pixelated}
+#proof{width:1120px;margin:0;background:#171627;padding:22px}
+#proof h1{font-size:23px}
+.proofrow{display:grid;grid-template-columns:80px repeat(5,1fr);gap:9px;align-items:center;text-align:center;margin-top:12px}
+.tile{display:flex;align-items:center;justify-content:center;background:#36344c;border:1px solid #49435f;border-radius:9px;height:202px}
+.proofrow .small{height:60px}
+#proof p{margin-top:16px}
+@media(min-width:1001px){#pieces.ten{grid-template-columns:repeat(10,1fr)}}
+@media(max-width:1000px){
+.grid{grid-template-columns:1fr}main{max-width:650px}#pieces{grid-template-columns:repeat(5,1fr)}}
+@media(max-width:580px){
+main{margin:12px auto}h1{font-size:20px}.grid{margin:10px 0;gap:10px}article,section,details{padding:12px}.row{margin:10px 0}.row>span{width:35px}.options{gap:4px}.options button{font-size:13px}button{font-size:13px;min-height:38px;padding:4px 6px}.bar,.actions{gap:5px}
+.stage{margin:10px 0}.stage canvas{width:min(144px,49%)}#pieces{grid-template-columns:repeat(3,1fr)}#original{font-size:11px}i{width:9px;height:9px;margin-right:3px}small{font-size:12px}}
+</style>
+<main>
+<header class="bar"><h1><strong>✦ 晨星小队</strong>　头模与装配复核</h1><small>48 × 48　/　离线试装</small></header>
+<div class="grid">
+<article>
+<div class="bar"><h2 id="title"></h2><div class="actions"><button id="light">浅底</button><button id="reset">恢复整套</button></div></div>
+<div class="stage" id="stage"><canvas id="bust"></canvas><canvas id="doll"></canvas></div>
+<div class="bar"><div class="actions"><canvas id="smallB"></canvas><canvas id="smallD"></canvas><small id="original">原寸</small></div><div class="actions"><button id="saveB">保存左图</button><button id="saveD">保存右图</button></div></div>
+</article>
+<article>
+<div class="bar"><h2>试装设置</h2><em id="status"></em></div>
+<div id="form"></div>
+<p id="hint"></p>
+</article></div>
+<details id="hd"><summary>查看或下载独立头模原图 · 887 × 887</summary><p>两张图只去掉了背景，保留原始肤色和定位。组装时保留角色母图的五官，仅从这里补齐被遮挡的部分。</p><div id="plates"></div></details>
+<section>
+<div class="bar"><h2>分层检查</h2><button id="switch">查看小人图层</button></div>
+<div id="pieces"></div>
+<p>母图保留五官。补图只填遮挡区。头发带走发际投影，裸臂和颈部跟随肤色。</p>
+</section>
+<details><summary>查看采样候选和检查结果</summary><p id="stats"></p><p>每行由左至右为得分前六的直接采样。上两行为头像，下两行为小人头部，各按弥拉、苏梨排列。服装尚未合成。</p><img id="candidates" alt="双尺寸采样候选"></details>
+</main>
+<script>
+/*COMPOSE*/
+const data=/*PACK*/
+const {cast,poses,tones,pack,checks,toneNames}=data
+for(const pp of Object.values(pack))for(const p of pp)for(const [k,val] of Object.entries(p))
+ if(typeof val==='string')p[k]=Uint8Array.from(atob(val),c=>c.charCodeAt(0))
+const el=id=>document.getElementById(id)
+const append=(tag,node)=>node.appendChild(document.createElement(tag))
+const base=n=>({face:n,hair:n,jewel:n,dress:n,skin:n*2,pose:'idle',mode:'all'})
+const view=(v,opt)=>compose(pack[v],tones,poses,opt)
+function paint(cv,p,z=0){
+  cv.width=cv.height=48
+  if(z)cv.style.width=48*z+'px'
+  cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(p),48,48),0,0)
+}
+data.hd.forEach((src,n)=>{
+ const a=append('a',el('plates'))
+ a.href=src
+ a.download=cast[n]+'-独立头模.png'
+ const img=append('img',a)
+ img.src=src
+ img.alt=cast[n]+'的无发头部'
+ append('span',a).textContent='下载'+cast[n]+'头模'
+})
+let opt={...base(0),mode:'head'},scene='bust',timer,tick=0
+const controls=[
+ ['mode','查看',['独立头模','戴发头部','整套试装'],['head','wig','all']],
+ ['face','面部',cast],['skin','肤色',toneNames],
+ ['hair','头发',['无发','月牙短发','头巾卷发'],[-1,0,1]],
+ ['jewel','耳饰',['无','金环']],['dress','服装',['星纹斗篷','寻宝短衣']],
+ ['pose','动作',['待机','抬头','低头','踏步'],['idle','rise','nod','walk']]
+]
+for(const [k,label,words,values] of controls){
+ const row=append('div',el('form'));row.className='row'
+ append('span',row).textContent=label
+ const grp=append('div',row);grp.className='options';grp.id=k
+ words.forEach((word,i)=>{
+   const b=append('button',grp),v=values?values[i]:i
+   b.onclick=()=>{opt[k]=v
+    if(k==='mode'&&v==='head')opt.pose='idle'
+    if(k==='pose'&&v==='walk')opt.mode='all'
+    if(k==='dress')opt.mode='all'
+    if(['hair','jewel'].includes(k)&&opt.mode==='head')opt.mode='wig'
+    show()}
+   if(k==='skin')append('i',b).style.background='rgb('+tones[i][5]+')'
+   b.append(word)
+ })
+}
+function render(){
+ const pose=opt.pose==='walk'?['idle','left','idle','right'][tick++%4]:opt.pose
+ for(const [v,id] of [['bust','smallB'],['doll','smallD']]){
+  const rgba=view(v,{...opt,pose})
+  paint(el(v),rgba);paint(el(id),rgba)
+ }
+}
+function show(){
+ clearInterval(timer);render()
+ if(opt.pose==='walk')timer=setInterval(render,190)
+ for(const [k,,words,values] of controls)words.forEach((w,i)=>{
+   el(k).children[i].setAttribute('aria-pressed',opt[k]===(values?values[i]:i))
+ })
+ el('title').textContent=cast[opt.face]+' · '+toneNames[opt.skin]
+ el('status').textContent=opt.mode==='head'?'无颈 · 无衣领':opt.mode==='wig'?'头部装配':'整套装配'
+ el('hint').textContent=opt.mode==='head'?'左为头像比例，右为小人比例。切换面部会保留当前肤色。选择发型或服装可继续装配。':'点面部只切换脸型。恢复整套可查看该角色的原配发型、服装与肤色。'
+ el('pieces').replaceChildren()
+ for(const [which,k,t] of [['face','visage','母图可见面'],['face','fill','头顶与耳后'],['hair','back','后发'],['hair','front','前发'],['hair','side','鬓发'],['hair','shade','发际投影'],['jewel','jewel','耳饰'],['dress','cloth','衣装'],['dress','peg','颈部'],['dress','arms','手臂']]){
+  if(scene==='bust'&&k==='arms')continue
+  const f=append('figure',el('pieces'))
+  paint(append('canvas',f),pack[scene][opt[which]]?.[k]||new Uint8Array(9216))
+  append('figcaption',f).textContent=t
+ }
+}
+el('pieces').style.gridTemplateColumns=''
+el('switch').onclick=()=>{scene=scene==='bust'?'doll':'bust';el('switch').textContent=scene==='bust'?'查看小人图层':'查看头像图层';el('pieces').classList.toggle('ten',scene==='doll');show()}
+el('light').onclick=()=>{el('light').textContent=el('stage').classList.toggle('light')?'深底':'浅底'}
+el('reset').onclick=()=>{opt=base(opt.face);show()}
+for(const [id,v] of [['saveB','bust'],['saveD','doll']])el(id).onclick=()=>{
+ const a=document.createElement('a')
+ a.download=[cast[opt.face],v,opt.mode,opt.skin,opt.hair,opt.jewel,opt.dress].join('-')+'.png'
+ a.href=el(v).toDataURL();a.click()
+}
+el('stats').textContent='每人每个视图各取 64 个候选。已检查 '+checks.combinations+' 种组装，共 '+checks.frames+' 帧。四张独立头模均连续、无孔洞。'
+el('candidates').src=data.sheet
+show()
+function proof(){
+ const area=append('div',document.body);area.id='proof'
+ area.innerHTML='<header class="bar"><h1><strong>✦ 晨星小队</strong>　从完整头模到换装</h1><small>48 × 48　/　上图放大四倍，下图为对应原寸</small></header>'
+ const top=append('div',area);top.className='proofrow'
+ for(const title of ['','独立头模','戴发头部','默认头像','默认小人','互换发型与衣装'])append('strong',top).textContent=title
+ for(const n of [0,1])for(const z of [4,1]){
+  const r=append('div',area);r.className='proofrow'
+  append('b',r).textContent=z===1?'1×':cast[n]
+  const a=base(n)
+  for(const [v,params] of [['bust',{mode:'head'}],['bust',{mode:'wig'}],['bust',{}],['doll',{}],['doll',{dress:1-n,hair:1-n}]]){
+   const d=append('div',r);d.className=z===1?'tile small':'tile'
+   paint(append('canvas',d),view(v,{...a,...params}),z)
+  }
+ }
+}
+</script></html>
