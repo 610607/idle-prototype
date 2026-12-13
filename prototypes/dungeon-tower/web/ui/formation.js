@@ -124,8 +124,9 @@
     const btn = (act, lab, cls, dis) => `<button class="${cls || ""}" data-do="${act}" ${dis ? "disabled" : ""}>${lab}</button>`;
     let lines = "", main = "";
     if (cand && occ) lines = `<div class="bar-l">${nmLv(k, occ)} → ${nmLv(k, cand)}</div><div class="bar-l">${diffLine(k, occ, cand)}</div>` + pairLine(k, cand, fi);
-    else if (cand) lines = `<div class="bar-l">${nmLv(k, cand)}</div><div class="bar-l">${statLine(k, cand)}</div>` + pairLine(k, cand, fi);
-    else if (occ) lines = `<div class="bar-l">${nmLv(k, occ)}</div><div class="bar-l">${statLine(k, occ)}</div>` + pairLine(k, occ, fi);
+    // 桌面右栏下面的卡已经写了这一件的属性，这里不再写一遍（#645）；手机没有卡，照写
+    else if (cand) lines = PHONE() ? `<div class="bar-l">${nmLv(k, cand)}</div><div class="bar-l">${statLine(k, cand)}</div>` + pairLine(k, cand, fi) : "";
+    else if (occ) lines = PHONE() ? `<div class="bar-l">${nmLv(k, occ)}</div><div class="bar-l">${statLine(k, occ)}</div>` + pairLine(k, occ, fi) : "";
     else lines = `<div class="bar-tip">${t("dk_empty")}</div>`;
     { const from = cand && G.placeOf(k, cand.uid); if (from && from.fi !== fi) lines += `<div class="bar-l warn">${t("dk_move_warn", { n: S().floors[from.fi].depth })}</div>`; }
     if (sk && cand) main = btn("put", t(G.placeOf(k, cand.uid) ? "dk_move" : "dk_put"), "gold main");

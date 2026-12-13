@@ -41,7 +41,8 @@
       return `<button class="cell r${c.rar}" data-gi="${i}" ${delay}><div class="art-icon c-art" style="${artStyle(c.art, 48)}"></div><span class="c-nm">${c.n}</span></button>`;
     };
     const el = $("offer");
-    let picked = -1, debut = !RM;
+    // 有比身上强的，先选上第一张，直接出“去换上”（不做一键全换，设计者 12-11）
+    let picked = shown.findIndex(g => g.up && gear(g)), debut = !RM;
     const highlight = shown.some(g => g.hunt || g.rar === 3 || g.kind === "boss");
     const chestTier = r.n ? 3 : Math.min(3, r.tier || 0), openT0 = performance.now();
     // 宝箱落下，开盖后飞出金币。

@@ -40,16 +40,18 @@
   .wk-filter, .wk-ops { padding:0 9px; }
   .wk-filter .seg button { padding:0 7px; }
   .wk-grid { grid-template-columns:repeat(5, 68px); padding:2px 9px 8px; }
-  .wk-detail { position:absolute; left:0; right:0; top:236px; bottom:0; z-index:6; padding:0; box-shadow:0 -8px 20px #000a; }
+  .wk-detail { position:absolute; left:0; right:0; top:300px; bottom:0; z-index:6; padding:0; box-shadow:0 -8px 20px #000a; }
   .wk-detail.none { display:none; }
   .wk-card { border-width:2px 0 0; border-color:var(--gold); background:#1b1620; }
   .wk-head .x { display:block; }
   .wk-menu.cube { left:9px; right:9px; }
   .cube-row { flex-direction:column; align-items:stretch; gap:4px; }
-  .wk-btns button { width:82px; font-size:12px; } .wk-btns button.wide { width:170px; } .wk-btns .right button { width:76px; }
-  .wk-btns .right button:last-child { width:96px; }
-  .wk-btns button.n3 { width:62px; }
-  .wk-btns:has(.n3) .right button { width:68px; } .wk-btns:has(.n3) .right button:last-child { width:84px; }
+  /* 按钮两行：上行打磨这一条（洗练、重铸、拔出），下行整件（锁定、分解、取下），价格不再被截（#645） */
+  .wk-btns { flex-wrap:wrap; height:auto; gap:5px; padding:5px 6px; }
+  .wk-btns > button, .wk-btns > button.wide, .wk-btns > button.n3 { flex:1 1 0; width:auto; height:40px; font-size:12.5px; }
+  .wk-btns .right { flex:1 0 100%; margin-left:0; gap:5px; }
+  .wk-btns .right:empty { display:none; }
+  .wk-btns .right button, .wk-btns .right button:last-child { flex:1 1 0; width:auto; height:40px; font-size:12.5px; }
   #offer { inset:192px 0 calc(56px + env(safe-area-inset-bottom)) 0; padding:0; align-items:stretch; }
   .offer-panel { width:100%; max-height:none; height:100%; border-width:2px 0; }
   .offer-panel { padding:10px 8px; }

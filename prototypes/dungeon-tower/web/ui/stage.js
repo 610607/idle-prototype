@@ -80,8 +80,7 @@
     const mx = reviveMax[uid] = Math.max(reviveMax[uid] || 0, left), k = mx > 0 ? 1 - left / mx : 1;
     ctx.lineWidth = 3; ctx.strokeStyle = "#0b0a12b0"; ctx.beginPath(); ctx.ellipse(x, y - 2, 15, 6, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeStyle = "#9fc4ff"; ctx.beginPath(); ctx.ellipse(x, y - 2, 15, 6, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke();
-    ctx.font = "900 10px sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 3; ctx.strokeStyle = "#09070c";
-    ctx.strokeText(reviveTime(left), x, y + 2); ctx.fillStyle = "#e4ecff"; ctx.fillText(reviveTime(left), x, y + 2); ctx.textAlign = "left";
+    // 读秒只写在下面的槽位格子上：战场上这里正是击退飘字出来的地方，写了会叠在一起（#645）
   }
   function spawnFx(key, x, y, opt) {
     if (RM || sfx.length >= 24) return;
