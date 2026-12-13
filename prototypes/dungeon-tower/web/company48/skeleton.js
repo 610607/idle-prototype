@@ -1,6 +1,6 @@
 // Integer, absolute cell coordinates. Stance offsets persist through clip changes.
 const Skeleton48=(()=>{
-  const {parents,rest}=typeof module==='object'?require('./standard.js'):Standard48
+  const {parents,rest,frames}=typeof module==='object'?require('./standard.js'):Standard48
   const stances={
     base:{head:0,hips:0,feet:0}, compact:{head:-1,hips:0,feet:0},
     forward:{head:0,hips:1,feet:2}, upright:{head:-1,hips:1,feet:2}
@@ -45,69 +45,62 @@ const Skeleton48=(()=>{
   function solve(art,look,clip,frame) {
     const {poses,gear,clips,items}=art
     const {head,suit,cape,item,mode,h,b,profile,slots,parts}=assemble(art,look)
+    const key=frames[clip][frame]
+    const [body,hips,rk,lk,rf,lf,ne,nh,fe,grip,tilt,wind]=key
     const stance=stances[profile]
     const p=poses[item][clip][frame]
-    const {wind,stride,lift,angle,event}=p
-    const padX=h.padX??0,padY=h.padY??0
-    const x=p.x+padX,y=p.y+padY
-    const strike=clip==='attack',walking=clip==='walk'
-    const aim=strike && item===2 && frame>=1 && frame<=4
     const track=items[item].track
-    const dash=strike && ['slash','unarmed','sweep','bash','fan'].includes(track) && frame>=3 && frame<=5
+    const aim=clip==='attack' && track==='draw' && frame>=1 && frame<=4
+    const ranged=clip==='attack' && !['slash','unarmed','bash','sweep','fan'].includes(track)
+    const prone=clip==='down' && frame>=2
     const point=(x,y)=>({x,y})
-    // Weight shifts before the strike. The trailing hand and hips settle later
-    // than the chest. The original 2-character study retains its old poses.
-    const motion=h.group && look.motion!==false
-    const brace=motion && strike ? (dash?[0,0,1,0,-1,-1,0,0]:[0,0,0,0,0,1,0,0])[frame]:0
-    const twist=motion && walking?Math.round((stride-5)/5):0
-    const pelvis=point(rest.pelvis[0]+x+stance.hips+brace+twist,Math.min(42,rest.pelvis[1]+y))
-    const chest=point(rest.chest[0]+x,rest.chest[1]+y)
-    const neck=point(rest.neck[0]+x,rest.neck[1]+y)
-    const brow=point(rest.brow[0]+x+stance.head,rest.brow[1]+y)
+    const xy=([x,y])=>point(x,y)
+    const root=xy(rest.root)
+    // Recoil and a planted back foot replace the melee lunge on ranged tracks.
+    const x=ranged?p.x:body[0]-21,y=ranged?p.y:body[1]-30
+    const chest=prone?xy(body):point(21+x,30+y)
+    const pelvis=prone?xy(hips):point((ranged?20:hips[0])+stance.hips,ranged?37:hips[1])
+    const neck=prone?point(24,37):point(21+x,24+y)
+    const bounce=prone && frame===2?1:0
+    const brow=prone?point(15,28-bounce):point(25+x+stance.head,15+y)
+    const nearShoulder=prone?point(30,43):point(14+x,30+y+tilt)
+    const farShoulder=prone?point(30,32):point(26+x,30+y-tilt)
+    const angle=prone?3:p.angle
+    const tool=item?gear[item-1][angle]:null
+    const gx=Math.min(44,prone?grip[0]:p.gx+(ranged?0:grip[0]),46-(tool?.right||0))
+    const gy=Math.min(43,prone?grip[1]:p.gy+(ranged?0:grip[1]),46-(tool?.bottom||0))
+    const farHand=point(gx,gy)
+    const farElbow=prone?xy(fe):point(
+      Math.round((fe[0]+(farShoulder.x+gx)/2)/2),
+      Math.round((fe[1]+(farShoulder.y+gy)/2+1)/2))
+    let nearElbow=xy(ne),nearHand=xy(nh)
+    if(aim){
+      nearHand=point([0,24,27,24,21][frame],gy+1)
+      nearElbow=point(nearHand.x-7,gy+4)
+    }else if(ranged){
+      nearElbow=point(12+x,34+y)
+      nearHand=point(18+x,32+y-(frame>=2&&frame<=5?3:0))
+    }
     const legs=b.feet.map((base,side)=>{
+      const sole=side?lf:rf,knee=side?lk:rk
       const sign=side?1:-1
-      const travel=walking ? Math.round(stride*(b.feet[1]-b.feet[0])/10)
-        : dash ? (side ? -3 : -1) : 0
-      const plant=motion && dash && side?[0,0,0,1,3,2,0,0][frame]:0
-      const tx=base+padX-sign*travel+stance.feet+plant,up=Math.max(0,-sign*lift)
-      const hip=pelvis.x+sign*3
-      const ankle=Math.min(43,b.bootTop+2)-up
-      const knee=Math.round((hip+tx)*.5)+Math.ceil(up/2)
-      const ky=Math.min(41,Math.round((37+y+ankle)/2))
-      return {hip,knee,ky,ankle,tilt:up ? (tx-stance.feet-padX<21 ? 1 : -1) : 0,foot:point(tx,45-up)}
+      const tx=(ranged?rest[side?'leadFoot':'rearFoot'][0]:sole[0])+stance.feet
+      const ty=ranged?45:sole[1]
+      const joint=ranged?point(side?26:16,40):xy(knee)
+      return {hip:pelvis.x+3*sign,knee:joint.x,ky:joint.y,
+        ankle:Math.min(ty-1,b.bootTop+ty-43),tilt:!prone&&ty<45?1:0,foot:point(tx,ty)}
     })
-    const tool=item ? gear[item-1][angle] : null
-    const gx=Math.min(45,p.gx+padX+(walking ? Math.round((stride-5)/4) : 0),47-(tool?.right||0))
-    const settle=clip==='idle'?[0,0,1,0,-1,0][frame]:0
-    const gy=Math.min(p.gy+padY+settle-(!item && !strike ? 1 : 0),45-(tool?.bottom||0))
-    const farElbow=point(Math.round((26+x+gx)/2)-1,Math.round((31+y+gy)/2)+1)
-    const swing=walking?Math.round((stride-5)*.55):0
-    let wx=17+x-swing,wy=35+Math.min(y,8)-settle-Math.floor(Math.abs(swing)*.7)
-    if(strike){
-      wx+=item===2?[0,7,10,7,4,1,0,0][frame]:[0,2,4,2,-2,-2,0,0][frame]
-      wy-=item===2?[0,3,5,5,6,3,1,0][frame]:[0,1,3,2,1,0,0,0][frame]
-    }
-    if(clip==='cheer' && frame>=2 && frame<=4){wx-=6;wy-=8}
-    if(motion && strike && !aim) {
-      const casting=['cast','bless','toss','fan'].includes(track)
-      wx+=(casting?[0,0,1,2,3,2,1,0]:[0,0,0,-1,-2,-1,0,0])[frame]
-      wy-=(casting?[0,1,2,3,4,3,1,0]:[0,1,1,0,0,0,0,0])[frame]
-    }
-    if(motion && clip==='idle' && profile==='upright' && frame>1 && frame<5)wx-=1
-    const nearElbow=point(Math.round((14+x+wx)/2)-2,Math.min(43,Math.round((30+y+wy)/2)+1))
-    const joints={root:point(rest.root[0]+padX,rest.root[1]),pelvis,chest,neck,brow,nearShoulder:point(rest.nearShoulder[0]+x,rest.nearShoulder[1]+y),
-      farShoulder:point(rest.farShoulder[0]+x,rest.farShoulder[1]+y),nearHand:point(wx,wy),farHand:point(gx,gy),
+    const joints={root,pelvis,chest,neck,brow,nearShoulder,farShoulder,nearElbow,farElbow,nearHand,farHand,
+      rearKnee:point(legs[0].knee,legs[0].ky),leadKnee:point(legs[1].knee,legs[1].ky),
       rearFoot:legs[0].foot,leadFoot:legs[1].foot}
-    for(const leg of legs) delete leg.foot
     const attachments={}
     for(const accessory of parts){
       const {joint,offset,id,slot,h:height}=accessory
       const anchor=joints[joint]
-      // A planted tail cannot pass through the floor when the wearer falls.
       attachments[slot]={id,x:anchor.x+offset[0],y:Math.min(46-height,anchor.y+offset[1])}
     }
-    return {version:1,mode,profile,clip,frame,durationMs:clips[clip][frame],event,joints,slots,attachments,
-      pixel:{head,suit,cape,item,angle,wind,aim,legs,nearElbow,farElbow,effects:!!look.effects}}
+    return {version:2,mode,profile,clip,frame,durationMs:clips[clip][frame],event:p.event,joints,slots,attachments,
+      pixel:{head,suit,cape,item,angle,wind,aim,legs,prone,effects:!!look.effects}}
   }
   return {layers,assemble,solve,parents,stances,modes}
 })()

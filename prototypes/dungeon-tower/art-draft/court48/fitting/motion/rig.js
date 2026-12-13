@@ -5,7 +5,8 @@ function animate48(art,look,clip,frame,inspect){
   return paint48(art,poseSolver48.solve(art,look,clip,frame),inspect)
 }
 function paint48({heads,clothes,capes,gear,shadows,items,accessories},{joints:j,pixel,clip,frame,attachments},inspect,layerOnly=false) {
-  const {head,suit,cape,item,angle,wind,aim,legs,nearElbow,farElbow,effects}=pixel
+  const {head,suit,cape,item,angle,wind,aim,legs,prone,effects}=pixel
+  const {nearElbow,farElbow}=j
   const h=heads[head], b=clothes[suit]
   const x=j.chest.x-21,y=j.chest.y-30
   const hx=j.brow.x-25,hy=j.brow.y-15
@@ -39,11 +40,19 @@ function paint48({heads,clothes,capes,gear,shadows,items,accessories},{joints:j,
     dot(ex-1,ey,dark)
     dot(ex,ey+1,dark)
   }
-  const hand=(u,v)=>{
-    const pat=[' 000 ','03430','04320','02110',' 000 ']
-    for(let i=0;i<5;i++) for(let j=0;j<5;j++){
-      const z=pat[j][i]
-      if(z!==' ') dot(u+i-2,v+j-2,b.glove[+z])
+  // Glove shapes point along the forearm. The thumb is on the inside of
+  // the grip and the knuckle edge faces the motion, even for a high guard.
+  const hand=(elbow,wrist,grip,side)=>{
+    const dx=wrist.x-elbow.x,dy=wrist.y-elbow.y
+    const vertical=Math.abs(dy)>Math.abs(dx)
+    const sx=vertical?0:Math.sign(dx)||1,sy=vertical?Math.sign(dy):0
+    const pattern=grip?[' 0030 ','024430','013330','012220',' 0000 ']:
+      ['  00  ',' 0340 ','023340','012320',' 0110 ','  00  ']
+    for(let v=0;v<pattern.length;v++)for(let u=0;u<pattern[v].length;u++){
+      const z=pattern[v][u]
+      if(z===' ')continue
+      const a=u-2,q=(v-2)*side
+      dot(wrist.x+sx*a-sy*q,wrist.y+sy*a+sx*q,b.glove[+z])
     }
   }
   const attachment=part=>{
@@ -65,9 +74,51 @@ function paint48({heads,clothes,capes,gear,shadows,items,accessories},{joints:j,
     return rgba
   }
   show('tail','wing','backHair')
-  if(cape) for(const [u,v,c] of capes[cape].pixels) {
-    const t=Math.max(0,18-u)/16
-    dot(u+x, v+Math.min(2,y-Math.round(t*wind)), c)
+  const tool=item ? gear[item-1][angle] : null
+  // Turn the head as a rigid pixel layer. The bent knees, feet, fabric
+  // and two bracing arms have separate contact poses on the floor.
+  if(prone){
+    const {nearShoulder:ns,farShoulder:fs}=j
+    if(cape)for(const [u,v,c] of capes[cape].pixels){
+      const t=(v-25)/18
+      dot(ns.x-4+Math.round(18*t),Math.min(45,Math.round(fs.y+5+(22-u)*.46)),c)
+    }
+    const headLayer=part=>{
+      for(const [u,v,c] of part)dot(j.brow.x+v-15,j.brow.y+25-u,c)
+    }
+    headLayer(h.hair)
+    arm(fs.x,fs.y,farElbow.x,farElbow.y,gx,gy)
+    if(tool)stamp(tool.pixels,gx,gy)
+    hand(farElbow,j.farHand,!!tool,-1)
+    for(const side of [1,0]){
+      const foot=side?j.leadFoot:j.rearFoot,knee=side?j.leadKnee:j.rearKnee
+      arm(j.pelvis.x,j.pelvis.y,knee.x,knee.y,foot.x-3,foot.y)
+      const boot=side?b.lead:b.rear
+      for(const [u,v,c] of boot)dot(foot.x+v-45,foot.y+b.feet[side]-u,c)
+    }
+    for(const part of [b.torso,b.chest,b.rim])
+      for(const [u,v,c] of part)dot(v,j.chest.y+21-u,c)
+    arm(ns.x,ns.y,ex,ey,wx,wy)
+    hand(nearElbow,j.nearHand,false,1)
+    headLayer(h.face)
+    headLayer(h.fringe)
+    return rgba
+  }
+  if(cape){
+    const {nearShoulder:ns,farShoulder:fs}=j
+    const edge=capes[cape].pixels
+    // The fabric fans from the two clasps. Keep the hem off the ground
+    // when the wearer crouches, and carry shoulder roll into the folds.
+    const pin=(a,d)=>line(a.x,a.y-1,d.x,d.y-1,1,b.sleeve[1])
+    pin(ns,fs)
+    for(const [u,v,c] of edge){
+      const t=(v-25)/18,s=Math.min(1,Math.max(0,(u-14)/8))
+      const top=ns.y+(fs.y-ns.y)*s
+      const shift=(ns.x-14)*(1-s)+(fs.x-26)*s
+      const du=Math.round(shift*(1-.8*t)-Math.max(0,18-u)*wind*t/29)
+      const row=v+Math.round((top-30)*(1-t)+Math.min(1,y)*t-t*wind)
+      dot(Math.max(1,u+du),Math.min(45,row),c)
+    }
   }
   if(!attachments?.scalp)for(const [u,v,c] of h.hair) dot(u+hx+sway48(v,wind),v+hy,c)
   // Cast the nape's silhouette behind the collar. Never use an old G hair
@@ -80,7 +131,8 @@ function paint48({heads,clothes,capes,gear,shadows,items,accessories},{joints:j,
   }else if(!attachments?.scalp)stamp(shadows[hx-x][head][suit][wind])
   // Two opposite support phases. The planted sole remains on row 45.
   for(const side of [1,0]) {
-    const {hip,knee,ky,ankle,tilt}=legs[side]
+    const {hip,ankle,tilt}=legs[side]
+    const {x:knee,y:ky}=side?j.leadKnee:j.rearKnee
     const {x:tx,y:sole}=side?j.leadFoot:j.rearFoot
     const base=b.feet[side], boot=side?b.lead:b.rear
     const top=j.pelvis.y
@@ -95,7 +147,6 @@ function paint48({heads,clothes,capes,gear,shadows,items,accessories},{joints:j,
       dot(u+tx-base,v+sole-45-heel,c)
     }
   }
-  const tool=item ? gear[item-1][angle] : null
   show('farLock')
   arm(j.farShoulder.x,j.farShoulder.y,farElbow.x,farElbow.y,gx,gy)
   stamp(b.cuff,farElbow.x,farElbow.y)
@@ -115,7 +166,7 @@ function paint48({heads,clothes,capes,gear,shadows,items,accessories},{joints:j,
       line(nock,height-1,46,gy-1,0,0xe8fcdaff)
     }
   }
-  hand(gx,gy)
+  hand(farElbow,j.farHand,!!tool,-1)
   arm(j.nearShoulder.x,j.nearShoulder.y,ex,ey,wx,wy)
   stamp(b.cuff,ex,ey)
   stamp(b.chest)
@@ -133,7 +184,7 @@ function paint48({heads,clothes,capes,gear,shadows,items,accessories},{joints:j,
     line(ex,ey-1,wx,wy-1,0,b.sleeve[3])
     stamp(b.cuff,ex,ey)
   }
-  hand(wx,wy)
+  hand(nearElbow,j.nearHand,aim,1)
   if(inspect?.afterArm)inspect.afterArm(rgba)
   if(effects && clip==='attack'){
     // Fit the accent between the shifted wrist and the right canvas edge.

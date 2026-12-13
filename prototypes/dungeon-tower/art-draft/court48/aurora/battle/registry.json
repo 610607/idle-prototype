@@ -3,6 +3,7 @@
   "source": "../company", "skeleton": "../../fitting/motion/standard.js",
   "accessories": ["jade-pin", "jade-cap"], "capes": ["ruby", "sky"],
   "runtime": "../../../../web/company48",
+  "motion": {"issue":644,"joints":15,"keys":14,"samples":37,"contact":["nearShoulder","farShoulder"]},
   "scope": "六人原版。共用朝右骨架，守军水平镜像。旧衣装存档沿用旧渲染器。",
   "preview": "仅 --company 使用独立开局和存档。"
 }

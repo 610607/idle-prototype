@@ -96,6 +96,7 @@ function scan(){
   sheet.data.fill(Buffer.from('38344dff','hex'))
   for(const [v,view] of ['bust','doll'].entries()){
     ranks[view]=rig.map((_,n)=>{
+      const start=performance.now()
       const steps=profile.steps||8
       const all=Array.from({length:steps*steps},(_,k)=>candidate(n,v,(k%steps)*8/steps-4,Math.floor(k/steps)*8/steps-4)).sort((a,b)=>b.score-a.score)
       all.slice(0,8).forEach(({g},k)=>{
@@ -106,11 +107,12 @@ function scan(){
           for(let a=0;a<3;a++)for(let b=0;b<3;b++)sheet.data.set(c.slice(0,4),4*((y+a)*sheet.width+x+b))
         }
       })
+      performance.measure(`scan-${view}-${n}`,{start})
       return all
     })
   }
   save('candidates',sheet.data,sheet.width)
   fs.writeFileSync(out+'/ranks.json',JSON.stringify(ranks))
 }
-module.exports={profile,rig,get,point,sample,save,out,ids,verify,hash}
+module.exports={scan,profile,rig,get,point,sample,save,out,ids,verify,hash}
 if(require.main===module)scan()

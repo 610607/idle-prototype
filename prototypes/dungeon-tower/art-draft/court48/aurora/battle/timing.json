@@ -1,0 +1,69 @@
+{
+  "actor": "ivan",
+  "node": "v24.22.3",
+  "platform": "linux",
+  "chromium": "156.0.8078.79",
+  "start": "已有母图、标定、选稿和 studio 双人产物。未计生成和人工审稿。",
+  "scope": "expedition 为四人，company 为六人。ivanWithinMs 是本步内单人用时，已包含在 ms 中。浏览器含游戏等待和截图。",
+  "steps": [
+    {
+      "stage": "校验并解码母图",
+      "scope": "expedition",
+      "ms": 1254.07
+    },
+    {
+      "stage": "候选网格采样",
+      "scope": "expedition",
+      "ms": 2126.68,
+      "ivanWithinMs": {
+        "bust": 377.5,
+        "doll": 196.69
+      }
+    },
+    {
+      "stage": "按选稿切层和组装",
+      "scope": "expedition",
+      "ms": 619.32,
+      "ivanWithinMs": {
+        "bust": 107.37,
+        "doll": 48.81
+      }
+    },
+    {
+      "stage": "合并两批角色并打图集",
+      "scope": "company",
+      "ms": 1204.41
+    },
+    {
+      "stage": "绑定骨架与装备，核对覆盖层",
+      "scope": "company",
+      "ms": 1749.56
+    },
+    {
+      "stage": "装入动作库并生成复核图",
+      "scope": "company",
+      "ms": 352.29
+    },
+    {
+      "stage": "合成头像与全部动作样本",
+      "scope": "ivan",
+      "ms": 16.59
+    },
+    {
+      "stage": "打包独立试玩页",
+      "scope": "company",
+      "ms": 880.31
+    },
+    {
+      "stage": "启动 Chromium",
+      "scope": "browser",
+      "ms": 453.55
+    },
+    {
+      "stage": "打开试玩页，开门并等待伊凡入场",
+      "scope": "browser",
+      "ms": 3383.43
+    }
+  ],
+  "totalMs": 12040.21
+}

@@ -32,7 +32,7 @@ function companyRig(native,roster,art,solve,paint,portraitAt){
     const cape=l.role==='captive'?0:Math.max(0,capes.indexOf(l.cape))
     return {head:f*6+h,suit:f*6+d,item,cape,mode:'base'}
   }
-  function accessory(p,l,dx,dy,portrait=false){
+  function accessory(p,l,dx,dy,portrait=false,prone=false){
     if(l.hat==='none'||!l.hat)return
     const cap=l.hat==='cap',hat=art.hats[+cap]
     const scale=portrait?1.45:1
@@ -41,20 +41,26 @@ function companyRig(native,roster,art,solve,paint,portraitAt){
     const out=new DataView(p.buffer,p.byteOffset,p.byteLength)
     for(const [u,v,c] of hat.pixels)for(let a=Math.round(u*scale);a<Math.round((u+1)*scale);a++)
       for(let b=Math.round(v*scale);b<Math.round((v+1)*scale);b++){
-        if(x+a<0||x+a>=48||y+b<0||y+b>=48)throw Error('Accessory outside sprite')
+        const px=prone?y+b-dy:x+a,py=prone?dy+40-(x+a-dx):y+b
+        if(px<0||px>=48||py<0||py>=48)throw Error('Accessory outside sprite')
         const key=(y+b-dy)*48+x+a-dx
         if(protectedAreas[l.company][+portrait].has(key))continue
-        out.setUint32(((y+b)*48+x+a)*4,c)
+        out.setUint32((py*48+px)*4,c)
       }
   }
   const outline=new Uint32Array(Uint8Array.from([32,15,35,255]).buffer)[0]
+  function overlayKey(l,clip,i,opt=options(l)){
+    const f=cast[l.company].id
+    return [f,clip,i,l.hair,cast[opt.suit%cast.length].id,l.hat||'none',
+      capes[opt.cape],tools[opt.item-1]||'none'].join('-')
+  }
   function render(l,clip,i,fx=true){
     if(unknown(l))return native.render(l,clip,i,fx)
     const opt=options(l)
     const pose=solve(library,{...opt,effects:fx},clip,i)
     const {brow,root,farHand}=pose.joints
     const pixels=paint(library,pose)
-    accessory(pixels,l,brow.x-25,brow.y-15)
+    accessory(pixels,l,brow.x-25,brow.y-15,false,pose.pixel.prone)
     // Restore the outer ink of the 48 px dolls once, after all limbs meet.
     const raw=new Uint32Array(pixels.buffer,pixels.byteOffset,2304)
     // Scan the immutable alpha mask. Writing into a second pass prevents
@@ -65,7 +71,15 @@ function companyRig(native,roster,art,solve,paint,portraitAt){
       if(!mask[j] && (mask[j-48] || mask[j+48] || (j%48 && mask[j-1]) ||
           (j%48!==47 && mask[j+1])))raw[j]=outline
     }
-    return {pixels,brow:[brow.x,brow.y],pivot:[root.x,root.y],hand:[farHand.x,farHand.y],event:pose.event,
+    // Source-over at the very end, after headwear and outline. An empty
+    // release has no overlay lookup, no hashing and no per-frame PNG decode.
+    if(art.overlays)for(const [j,c] of art.overlays[overlayKey(l,clip,i,opt)]||[]){
+      const a=c&255,k=j*4,under=pixels[k+3]*(255-a)/255
+      for(let channel=0;channel<3;channel++)
+        pixels[k+channel]=(((c>>>(24-channel*8))&255)*a+pixels[k+channel]*under)/(a+under)
+      pixels[k+3]=a+under
+    }
+    return {pixels,prone:pose.pixel.prone,joints:pose.joints,brow:[brow.x,brow.y],pivot:[root.x,root.y],hand:[farHand.x,farHand.y],event:pose.event,
       track:art.items[opt.item].track,ms:pose.durationMs,slots:pose.slots}
   }
   function portrait(l,large){
@@ -75,6 +89,6 @@ function companyRig(native,roster,art,solve,paint,portraitAt){
     accessory(p,l,0,0,true)
     return p
   }
-  return {...native,face,identity,render,portrait}
+  return {...native,face,identity,render,portrait,overlayKey}
 }
 if(typeof module==='object')module.exports=companyRig

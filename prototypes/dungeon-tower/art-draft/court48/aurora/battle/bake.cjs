@@ -45,6 +45,8 @@ function bake(motion){
   assert(hats.every(Boolean))
   const safe=ids.map(f=>['doll','bust'].map(v=>extract(pack[v][f].safe).map(([x,y])=>48*y+x)))
   const data={heads,clothes,capes,items,poses,clips,gear,hats,safe,cast}
+  const overlays=require('./overlays.cjs').compile(data)
+  if(Object.keys(overlays).length)data.overlays=overlays
   fs.writeFileSync(out+'/library.json',JSON.stringify(data))
   return data
 }

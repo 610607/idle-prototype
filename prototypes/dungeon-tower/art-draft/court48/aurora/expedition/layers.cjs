@@ -61,6 +61,7 @@ function outfit(n,j){
   return ['cloth',c]
 }
 function bake(view,n){
+  const start=performance.now()
   const doll=view==='doll',p=rig[n],who=cast[n],[dx,dy]=selection[view][n]
   const choice=ranks[view][n].find(({g})=>dx===g.dx&&dy===g.dy)
   assert(choice?.joined&&choice.gap>=2&&Object.values(choice.hits).every(a=>a.length),who.id+' grid')
@@ -121,6 +122,7 @@ function bake(view,n){
     files[slot]=name+'-'+slot+'.png'
   }
   manifest.views[view].push({...choice,files,id:who.id})
+  performance.measure(`bake-${view}-${n}`,{start})
   return dst
 }
 const pack={},base=face=>({face,skin:cast[face].tone,hair:face,dress:face,jewel:-1,pose:'idle',mode:'all'})
