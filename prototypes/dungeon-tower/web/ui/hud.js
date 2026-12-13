@@ -126,7 +126,7 @@
     $("dust-pill").textContent = t("dust", { n: nf(st.dust) }); $("dust-pill").title = t("dust_tip");
     const hc = `${regionName(rid)} · ${t("heat_chip", { n: G.heatOf(rid) })}${st.autoHeat !== false ? `<i>${t("auto")}</i>` : ""}`;
     if ($("heat-chip").innerHTML !== hc) $("heat-chip").innerHTML = hc;
-    { const h = G.heatOf(rid), now = performance.now(); if (st.autoHeat !== false && lastHeat.rid === rid && h !== lastHeat.h && now - lastHeat.t > 15000) { toast(t(h > lastHeat.h ? "heat_auto_up" : "heat_auto_down", { n: h })); lastHeat.t = now; } lastHeat.rid = rid; lastHeat.h = h; }
+    { const h = G.heatOf(rid), now = performance.now(); if (st.autoHeat !== false && lastHeat.rid === rid && h !== lastHeat.h && now - lastHeat.t > 15000) { toast(t((h > lastHeat.h ? "heat_auto_up" : "heat_auto_down") + (G.featOpen("tab_region") ? "" : "_s"), { n: h })); lastHeat.t = now; } lastHeat.rid = rid; lastHeat.h = h; }
     // 胶囊：顶栏唯一的待办。卡包满 > 有卡包 > 可迎战 > 都没有
     const np = st.packs.length, raidOk = G.raidReady() && !st.cleared.includes(rid);
     const capState = np >= m.packCap ? "full" : np ? "ready" : raidOk ? "raid" : "none";
@@ -161,6 +161,7 @@
 
   // ---------- 页面：本层（手机才有页签）/ 天赋 / 背包 / 地区 ----------
   const TAB_FEAT = { team: "tab_team", bag: "tab_bag", rune: "tab_rune", region: "tab_region" };
+  const newTabs = new Set();  // 刚开放、还没点进去过的页签（#646 试玩：只多一个红点看不出来）
   const TAB_LABEL = { here: "tab_dungeon", team: "tab_team", bag: "tab_forge", rune: "tab_rune", region: "tab_region", set: "tab_set" };
   function affordableRuneCount() { return (DATA.runes || []).filter(r => G.canBuyRune(r.id)).length; }
   const power = (kind, o) => o ? G.power(kind, o) : 0;
