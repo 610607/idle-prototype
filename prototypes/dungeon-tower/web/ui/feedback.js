@@ -54,6 +54,10 @@
       } else if (fx.type === "v_atk") {
         if (!RM && speed < 10) lunges["v" + fx.vid] = now;
         if (tier0(fx.fi)) { hurts[(fx.boss ? "b" : "m") + fx.uid] = now; const mp = mpos[fx.uid]; if (mp && fx.fi === activeFi) spawnFx("fx.impact", mp[0] - 4, mp[1], { fps: 20 }); }
+      } else if (fx.type === "boss_down") {
+        // 层主倒下：提示条写哪层、多久复活，那层闪红
+        const b = G.findBoss(fx.uid), fl = S().floors[fx.fi];
+        if (b && fl) { toast(t("boss_fell", { n: fl.depth, name: nameOf("boss", b), s: reviveTime(b.revive) })); flashes.push({ fi: fx.fi, t: now, rgb: "255,90,70" }); }
       } else if (fx.type === "revive") {
         if (!RM) riseAt[fx.uid] = now;
         const mp = mpos[fx.uid]; if (mp && fx.fi === activeFi) spawnFx("fx.heal", mp[0], mp[1] + 12, { fps: 18 });
