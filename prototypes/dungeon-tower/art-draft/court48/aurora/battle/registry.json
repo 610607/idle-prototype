@@ -1,0 +1,8 @@
+{
+  "id": "company48", "status": "wired", "size": 48,
+  "source": "../company", "skeleton": "../../fitting/motion/standard.js",
+  "accessories": ["jade-pin", "jade-cap"], "capes": ["ruby", "sky"],
+  "runtime": "../../../../web/company48",
+  "scope": "六人原版。共用朝右骨架，守军水平镜像。旧衣装存档沿用旧渲染器。",
+  "preview": "仅 --company 使用独立开局和存档。"
+}

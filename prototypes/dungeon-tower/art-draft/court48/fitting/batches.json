@@ -1,0 +1,7 @@
+[
+  {"file":"first", "rows":2, "cols":3, "cells":[
+    ["head","xion","希昂"], ["head","jade","青羽"], ["body","base","训练服"],
+    ["body","knight","骑士"], ["body","hunter","弓手"], ["body","novice","见习剑士"]
+  ]},
+  {"file":"noble", "rows":1, "cols":1, "cells":[["body","noble","贵族"]]}
+]

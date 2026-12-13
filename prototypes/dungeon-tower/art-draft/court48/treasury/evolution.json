@@ -1,0 +1,15 @@
+{
+  "prompt": "Create a matching expansion asset sheet for this original JRPG. Exactly 4 columns and 2 rows on a wide 2:1 canvas, 8 evenly spaced equal square cells without visible dividers. Entire background pure flat chroma key lime #70ff00 everywhere. No lime on any character. No letters, labels, frames, effects, particles, cast shadows, or scenery. Match the first reference's detailed 48px Japanese anime pixel art bust portraits for TOP row, match the second reference's chibi full body 48px battle sprites for BOTTOM row. Crisp dark plum-black stepped 1 pixel outlines, jewel colors, bright upper left highlights, chunky clustered pixel shading, precise expressive eyes and tiny readable mouth, no blur, no painterly textures. EVERYONE looks RIGHT, three-quarter view, same pose as reference. Each column depicts SAME character twice with identical features and colors. Top row contains just four large close-up heads with shoulders, flat cut across bottom of chest. Bottom row has four much smaller complete chibi standing battle sprites from tip of head to soles, about 2.15 heads tall like reference 2, compact idle pose. No clipping, leave clean 8% green gutter on all four sides of each cell. Each figure is entirely contained in its own square centered at x=12.5%,37.5%,62.5%,87.5% and y=25% or 75%. COLUMN 1: an elite skeletal knight, ivory grinning skull visible under a polished silver open-faced knight helmet with a tall red plume swept back, one glowing amber eye, scarlet scarf and steel plate pauldrons. Bottom sprite carries small shield and short silver sword. COLUMN 2: a regal undead zombie king with gray olive skin, swept white hair, golden crown, glowing magenta eyes, dark aubergine cloak with white fur collar, gold and purple armor. COLUMN 3: an elegant Japanese fox spirit woman with large red fox ears, orange-red hair with ivory tips, golden eyes, red flower hairpin and white and vermilion kimono. Sprite has three fluffy orange fox tails tipped with white behind her. COLUMN 4: a moon moth fairy woman with long lavender hair, purple feathered moth antennae, gold crescent tiara, violet eyes, short dark purple and turquoise dress and blue violet moth wings with cyan crescent patterns behind her. Match the references at miniature resolution.",
+  "transparent_background": false,
+  "referenced_image_paths": [
+    "reference/portrait.png",
+    "reference/equipped.png"
+  ],
+  "output": "src/evolution.png",
+  "ids": [
+    "skeleton",
+    "zombie",
+    "fox",
+    "moth"
+  ]
+}

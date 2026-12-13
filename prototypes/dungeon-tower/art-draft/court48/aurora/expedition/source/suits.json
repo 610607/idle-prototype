@@ -1,0 +1,8 @@
+{
+  "prompt": "Edit the FIRST image headless paper doll outfit lineup. Use the EXACT same 2:1 wide layout, scale, neck stubs, stance and position of hands and feet as your first reference. Replace the clothes to match the SECOND picture's four new characters in reading order. Four evenly spaced headless full outfits side by side left to right on uniform hot magenta #ff00ff. Keep every neck peg at the top of its collar, legs planted, feet fully visible. No heads, no hair, no props, no text. First: the scarlet courier with silver pauldron, black shirt with square buckle and belted red frock coat as in outfit 2 of first reference. Second: the herbalist's cream gown with embroidered green lapel, gold flower and teal sash as in outfit 4 of first reference. Third: desert explorer with vivid turquoise neck scarf, dark chestnut leather shoulder cape with brass buckle, safari trousers and tall boots. Fourth: night astrologer wears aubergine purple cloak with lavender trim, gold stars and bright amethyst gem clasp, dark violet belted tunic, dark stockings and tall violet boots. ALL four have dark leather gloves over their hands. Preserve the exact style, pixel outlines, strong beautiful cel shading of first reference.",
+  "transparent_background": false,
+  "referenced_image_paths": [
+    "../../raw/team-sockets.png",
+    "quartet.png"
+  ]
+}

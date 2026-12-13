@@ -1,0 +1,179 @@
+<!doctype html><html lang="zh-Hans">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>晨星小队 · 远行者</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#ffdb94;--faint:#bbb7d2;--tile:#33314a}
+body{background:#13121f;color:#f7f2ff;font:15px/1.5 system-ui,sans-serif;margin:0}
+main{width:min(1120px,94vw);margin:20px auto}
+h1,h2,p{margin:0}h1{font-size:23px;letter-spacing:1px}h2{font-size:17px}
+b,summary,a{color:var(--gold)}span,p,small{color:var(--faint);font-size:13px}
+header,.row,.actions,.pair,.choice{display:flex;align-items:center;gap:6px}
+header,.row{justify-content:space-between;flex-wrap:wrap}
+.pair{justify-content:center;gap:0}
+button,article,details{background:#201e32;border:1px solid #403b59;border-radius:12px;padding:15px;color:inherit;min-width:0}
+button{font:inherit;padding:6px;cursor:pointer;min-height:40px;font-size:14px}
+button:hover,button[aria-pressed=true]{border-color:var(--gold);background:#3e3340;color:var(--gold)}
+button:focus-visible{outline:2px solid #92ebdf}
+canvas,img{display:block;image-rendering:pixelated;max-width:100%}
+#team,#hd,#controls,#pieces,.layout{display:grid;gap:10px}
+#team{grid-template-columns:repeat(4,1fr);margin:14px 0}
+#team button{padding:10px 4px}
+#team canvas{width:48px}
+#team .pair:first-of-type canvas{width:min(120px,49%)}
+#team .pair:first-of-type{margin:9px 0}
+#team strong{font-size:16px;margin-right:10px}
+.layout{grid-template-columns:1.1fr 1fr}
+#stage{background:var(--tile);margin:12px 0;padding:12px 0;border-radius:10px}
+#stage.light{background:#ede1cb}
+#stage canvas{width:min(240px,49%)}
+#controls{gap:11px;margin:14px 0}
+.choice span{width:32px}
+.choice button{flex:1;border-radius:7px;padding:5px 1px}
+#pieces{grid-template-columns:repeat(8,1fr);text-align:center}
+#pieces canvas{width:96px;margin:6px auto;background:var(--tile);border-radius:5px}
+details{margin:12px 0}summary{cursor:pointer}
+details[open] summary{margin-bottom:10px}
+#hd{grid-template-columns:repeat(4,1fr);text-align:center}
+#hd img{image-rendering:auto;background:var(--tile);border-radius:8px}
+#candidates{width:100%}
+@media(max-width:950px){.layout{grid-template-columns:1fr}#pieces{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:680px){
+ main{margin:12px auto}h1{font-size:18px}header small{font-size:11px}
+ #team,#hd{grid-template-columns:repeat(2,1fr);gap:7px}
+ #team .pair:first-of-type canvas{width:min(96px,49%)}
+ #team button{padding:4px}#team .pair:first-of-type{margin:3px 0}
+ #team strong{font-size:14px}
+ article,details{padding:10px}button{font-size:12px}
+ .choice{flex-wrap:wrap;gap:4px}.choice button{min-width:22%}
+ #hair button{min-width:15%}#hair button:first-of-type{flex:.55;min-width:9%}
+ .choice span{width:100%}
+ #controls{gap:6px}#stage canvas{width:min(144px,49%)}
+}
+#board{width:1104px;padding:22px;background:#151422}
+#board header{margin-bottom:14px}
+#board .line{display:grid;grid-template-columns:102px repeat(4,1fr) 125px;align-items:center;text-align:center;gap:10px;margin-top:10px}
+#board .box{border:1px solid #474461;background:#302e46;border-radius:9px;display:flex;justify-content:center;align-items:center;height:196px}
+#board .line span{display:block;margin:6px auto}
+#board strong{font-size:18px}
+#board .real{flex-direction:column;gap:12px}
+</style>
+<main>
+<header><h1><b>✦ 晨星小队</b>　远行者</h1><small>48 × 48　/　四人试装</small></header>
+<div id="team"></div>
+<div class="layout">
+<article>
+<div class="row"><h2 id="name"></h2><div class="actions"><button id="light">浅底</button><button id="reset">恢复整套</button></div></div>
+<div class="pair" id="stage"><canvas id="bust"></canvas><canvas id="doll"></canvas></div>
+<div class="row"><div class="actions"><canvas id="miniB"></canvas><canvas id="miniD"></canvas><small>原寸</small></div>
+<div class="actions"><button id="saveB">保存头像</button><button id="saveD">保存小人</button></div></div>
+</article>
+<article><h2>试装台</h2><div id="controls"></div>
+<p>上方角色卡切换整套造型。单换面部会保留肤色、发型和衣装。独立头模只显示头部。</p></article>
+</div>
+<details open><summary>分层复核</summary><button id="switch">查看小人图层</button><div id="pieces"></div></details>
+<details><summary>下载无发头模 · 627 × 627</summary><div id="hd"></div></details>
+<details><summary>采样与检查</summary><p id="stats"></p><p>前四行为头像，后四行为小人的头部。每行展示得分前八的母图采样，按角色卡顺序排列。</p><img id="candidates" alt="采样候选"></details>
+</main>
+<script>
+/*COMPOSE*/
+const {cast,pack,poses,tones,hd,checks,toneNames,candidates}=/*PACK*/
+for(const pp of Object.values(pack))for(const p of pp)for(const k in p)
+ if(typeof p[k]==='string')p[k]=Uint8Array.from(atob(p[k]),c=>c.charCodeAt(0))
+const el=id=>document.getElementById(id)
+function add(root,tag,text,cls){
+ const item=document.createElement(tag)
+ if(text)item.textContent=text
+ if(cls)item.className=cls
+ return root.appendChild(item)
+}
+const base=n=>({face:n,hair:n,dress:n,jewel:-1,skin:cast[n].tone,pose:'idle',mode:'all'})
+const view=(v,a)=>compose(pack[v],tones,poses,a)
+function paint(cv,px){
+ cv.width=cv.height=48
+ cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px),48,48),0,0)
+ return cv
+}
+const draw=(div,v,a,z=1)=>{paint(add(div,'canvas'),view(v,a)).style.width=z*48+'px'}
+let opt=base(0),scene='bust',tick=0,timer
+for(const [n,c] of cast.entries()){
+ const card=add(el('team'),'button')
+ add(card,'strong',c.name);add(card,'small',c.job)
+ for(let i=0;i<2;i++){
+  const row=add(card,'div','','pair')
+  for(const v of ['bust','doll'])paint(add(row,'canvas'),view(v,base(n)))
+ }
+ card.onclick=()=>{opt=base(n);show()}
+ const link=add(el('hd'),'a')
+ link.href=hd[n];link.download=c.id+'-head.png'
+ add(link,'img').src=hd[n];add(link,'b',c.name)
+}
+const groups=[
+ ['mode','查看',['独立头模','戴发头部','整套试装'],['head','wig','all']],
+ ['face','面部',cast.map(c=>c.name)],['skin','肤色',toneNames],
+ ['hair','头发',['无发',...cast.map(c=>c.hair)],[-1,0,1,2,3]],
+ ['dress','衣装',cast.map(c=>c.dress)],
+ ['pose','动作',['待机','抬头','低头','踏步'],['idle','rise','nod','walk']]
+]
+for(const [k,label,names,values] of groups){
+ const row=add(el('controls'),'div','','choice')
+ row.id=k;add(row,'span',label)
+ names.forEach((word,i)=>{
+  const b=add(row,'button',word)
+  b.onclick=()=>{
+   opt[k]=values?values[i]:i
+   if(k==='mode')opt.pose='idle'
+   if(k==='dress'||opt.pose==='walk')opt.mode='all'
+   if(k==='hair'&&opt.mode==='head')opt.mode='wig'
+   show()
+  }
+ })
+}
+function frame(){
+ const pose=opt.pose==='walk'?['idle','left','idle','right'][tick++%4]:opt.pose
+ for(const [v,id] of [['bust','miniB'],['doll','miniD']]){
+  const p=view(v,{...opt,pose});paint(el(v),p);paint(el(id),p)
+ }
+}
+function show(){
+ clearInterval(timer);frame()
+ if(opt.pose==='walk')timer=setInterval(frame,190)
+ for(const [k,,names,values] of groups)names.forEach((_,i)=>el(k).children[i+1].setAttribute('aria-pressed',opt[k]===(values?values[i]:i)))
+ for(const [i,c] of cast.entries())el('team').children[i].setAttribute('aria-pressed',opt.face===i&&opt.skin===c.tone&&opt.hair===i&&opt.dress===i)
+ el('name').textContent=cast[opt.face].name+' · '+toneNames[opt.skin]
+ el('pieces').replaceChildren()
+ for(const [field,slot,label] of [['face','visage','可见面'],['face','fill','头顶耳后'],['hair','back','后发'],['hair','front','前发'],['hair','side','鬓发与发梢'],['hair','shade','发际投影'],['dress','peg','颈部'],['dress','cloth','衣装']]){
+  const node=add(el('pieces'),'div')
+  paint(add(node,'canvas'),pack[scene][opt[field]]?.[slot]||new Uint8Array(9216))
+  add(node,'small',label)
+ }
+}
+el('switch').onclick=()=>{scene=scene==='bust'?'doll':'bust';el('switch').textContent=scene==='bust'?'查看小人图层':'查看头像图层';show()}
+el('reset').onclick=()=>{opt=base(opt.face);show()}
+el('light').onclick=()=>{el('light').textContent=el('stage').classList.toggle('light')?'深底':'浅底'}
+for(const [id,v] of [['saveB','bust'],['saveD','doll']])el(id).onclick=()=>{
+ const a=document.createElement('a')
+ a.download=[cast[opt.face].id,v,opt.mode,opt.skin,opt.hair,opt.dress,opt.pose].join('-')+'.png'
+ a.href=el(v).toDataURL();a.click()
+}
+el('stats').textContent='每人每个视图 64 个采样位置。已检查 '+checks.combinations+' 种搭配，合计 '+checks.frames+' 帧。'
+el('candidates').src=candidates
+show()
+function board(){
+ const board=add(document.body,'div');board.id='board'
+ const h=add(board,'header')
+ add(h,'h1','✦ 晨星小队　/　远行者')
+ add(h,'small','48 × 48　·　前四列放大四倍　/　末列为原寸')
+ const line=add(board,'div','','line')
+ for(const text of ['成员','独立头模','默认头像','默认小人','交叉试装','原寸'])add(line,'b',text)
+ for(const [n,c] of cast.entries()){
+  const row=add(board,'div','','line'),info=add(row,'div'),a=base(n)
+  add(info,'strong',c.name);add(info,'span',c.job)
+  for(const [v,o] of [['bust',{mode:'head'}],['bust',{}],['doll',{}],['doll',{hair:(n+1)%4,dress:(n+2)%4}]]){
+   draw(add(row,'div','','box'),v,{...a,...o},4)
+  }
+  const real=add(row,'div','','box real')
+  draw(real,'bust',a);draw(real,'doll',a)
+ }
+}
+</script></html>
