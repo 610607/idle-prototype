@@ -71,6 +71,10 @@
 - 2026-12-12 系统还没定的先出方案卡或样图让设计者挑，挑完再写代码；原型开工先列术语表，用常规 RPG 叫法。
 - 2026-12-12 tower 小人以 48 格为准（头像和战斗小人都是 48 × 48，流程见 dungeon 分支 `prototypes/dungeon-tower/art-draft/court48/aurora/WORKFLOW.md`）；18 格 TBH 式模板作废。
 - 2026-12-12 Codex 只动美术目录（`prototypes/dungeon-tower/art-draft/`、`web/company48/`）可以直推 dungeon；碰 `web/` 下的游戏代码就开合并请求，检查绿了再合。
+- 2026-12-13 tower 节奏照 TBH 原样：宝箱 4 分钟一个，第二区约 6 小时开，天赋约 30 小时点满；功能逐步解锁（#646）。
+- 2026-12-13 挂机的塔是主体，主动玩法当配角，形式以后再定（12-07“冒险为主，挂机保底”在 tower 里反过来）。RPG 线继续搁置。
+- 2026-12-13 tower 的 JavaScript 无论如何都写回 Rust 规则层，现在只是权宜；写回和玩法线同时做（#653 起）。取代 12-12“每周挑一个机制写回”。
+- 2026-12-13 仓库拆开：引擎 `610607/engine`、美术 `610607/art-tools` 加 Google Drive `/game/art`、tower `610607/dungeon-tower`，RPG 线和地城卡包版留在这里。分两批：tower 和美术先拆（已做，tower 的决定以后记在它自己仓库的 `docs/decisions.md`），引擎等规则层四件补完、切掉本地化层里编进去的 RPG 文字再拆。上面几条里的 `prototypes/dungeon-tower/…` 路径现在在 tower 和美术仓库里。
 
 ## 美术和界面
 
