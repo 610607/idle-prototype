@@ -53,6 +53,14 @@
     else if (d.cr != null) { cubeRar = +d.cr; peek = null; dirty = true; return; }
     else if (d.sk) { scrapKind = d.sk; peek = null; armKey = null; dirty = true; return; }
     else if (d.sr != null) { scrapRar = +d.sr; peek = null; armKey = null; dirty = true; return; }
+    else if (d.fpop) { wkFpop = !wkFpop; dirty = true; return; }
+    else if (d.wf) { if (d.wf === "unl") wkUnl = !wkUnl; else if (d.wf === "idle") wkIdle = !wkIdle; else wkOpen = !wkOpen; wkRank = new Map(); dirty = true; return; }
+    else if (d.wsort) { wkSort = d.wsort; wkRank = new Map(); dirty = true; return; }
+    else if (d.goslot) {
+      // 仓库卡“去 Bn”：跳到层主页选中它的槽，层主页给“回仓库”
+      const [k, fi, si] = d.goslot.split(":"); slotSel = { kind: k, fi: +fi, si: +si }; setFloor(+fi); tab = "here"; dkKind = k; pick = null; dkDetail = PHONE(); dkAuto = false; wkBack = true; lastTab = null; saveUi(); dirty = true; return;
+    }
+    else if (d.wkback) { wkBack = false; tab = "bag"; wkTab = "store"; lastTab = null; saveUi(); dirty = true; return; }
     else if (d.peekx) { peek = null; dirty = true; return; }
     else if (d.ascrap != null) { const x = +d.ascrap; r = x < 0 ? G.setAutoScrap(false) : G.setAutoScrap(true, x); }
     else if (d.equip) {
@@ -98,7 +106,7 @@
       armKey = null; peek = null; r = G.scrapAll(+d.scrapall, scrapKind === "all" ? undefined : scrapKind); toast(r.ok ? t("scrap_got", { d: r.dust, m: nf(r.magic) }) : t("nothing_scrap")); }
     else if (d.filter) filter = d.filter;
     else if (d.bk) { bagKind = d.bk; filter = "all"; gpick = false; if (sel && (sel.kind === "glyph") !== (bagKind === "glyph")) sel = null; }
-    else if (d.gjump) { const [k, fi, si] = d.gjump.split(":"); slotSel = { kind: k, fi: +fi, si: +si }; setFloor(+fi); setSel(null); tab = "here"; dkKind = k; pick = null; dkDetail = true; lastTab = null; saveUi(); dirty = true; return; }
+    else if (d.gjump) { const [k, fi, si] = d.gjump.split(":"); wkBack = true; slotSel = { kind: k, fi: +fi, si: +si }; setFloor(+fi); setSel(null); tab = "here"; dkKind = k; pick = null; dkDetail = true; lastTab = null; saveUi(); dirty = true; return; }
     else if (d.slot) { const [k, fi, si] = d.slot.split(":"); slotSel = { kind: k, fi: +fi, si: +si }; setFloor(+fi); setSel(null); tab = "here"; dkKind = k; dirty = true; return; }
     else if (d.feat) { G.setAutoFeat(d.feat, !G.autoOn(d.feat)); lastTab = null; }
     else if (d.toggle) { if (d.toggle === "open") G.setAutoOpen(!S().autoOpenOn); else G.setAutoScrap(!S().autoScrapOn); lastTab = null; }
@@ -190,7 +198,7 @@
   });
   $("page-nav").addEventListener("click", e => {
     const b = e.target.closest(".tab"); if (!b) return;
-    tab = b.dataset.w; filter = "all"; lastTab = null; peek = null; $("set-btn").classList.remove("on");
+    tab = b.dataset.w; filter = "all"; lastTab = null; peek = null; wkBack = false; wkFpop = false; $("set-btn").classList.remove("on");
     if (tab === "bag") enterBag();
     if (tab === "here") dkAuto = true;
     if (tab !== "bag") setSel(null);

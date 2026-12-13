@@ -5,6 +5,8 @@
     G.markAllSeen(); save(); wkAuto = true;
   }
   let wkUnl = false, affSel = null, flash = null, wkLastSel = 0, wkRank = new Map();
+  // 仓库筛选（筛选 ▾）：未锁定、未上阵、有空孔；排序 稀有度 / 等级
+  let wkIdle = false, wkOpen = false, wkSort = "rar", wkFpop = false, wkBack = false;
   let wkTab = "store", cubeKind = "item", cubeRar = null, cubeLast = null, scrapKind = "all", scrapRar = null, peek = null;
   // 点两次才做的键：第一次只把键变成“再点一次”，2 秒内再点才算
   let armKey = null, armUntil = 0;
@@ -27,6 +29,8 @@
     for (const k of kinds) for (const o of st[kindOf[k]]) {
       if (wkUnl && o.lock) continue;
       const pl = G.placeOf(k, o.uid);
+      if (wkIdle && pl) continue;
+      if (wkOpen && (k === "boss" || G.usedSockets(o) >= G.socketsOf(o))) continue;
       if (!pl && !o.lock && !wkNew.has(o.uid) && k !== "boss") {
         const key = stackKey(k, o), hit = stacks.get(key);
         if (hit) { hit.n++; if (sel && sel.uid === o.uid) hit.selIn = true; continue; }
@@ -34,7 +38,7 @@
       }
       out.push({ k, o, pl, n: 1 });
     }
-    out.sort((a, b) => (wkNew.has(b.o.uid) ? 1 : 0) - (wkNew.has(a.o.uid) ? 1 : 0) || gradeOf(b.k, b.o) - gradeOf(a.k, a.o) || (b.o.ilvl || b.o.lv || 0) - (a.o.ilvl || a.o.lv || 0) || a.o.id.localeCompare(b.o.id) || a.o.uid - b.o.uid);
+    out.sort((a, b) => (wkNew.has(b.o.uid) ? 1 : 0) - (wkNew.has(a.o.uid) ? 1 : 0) || (wkSort === "lv" ? (b.o.ilvl || b.o.lv || 0) - (a.o.ilvl || a.o.lv || 0) || gradeOf(b.k, b.o) - gradeOf(a.k, a.o) : gradeOf(b.k, b.o) - gradeOf(a.k, a.o) || (b.o.ilvl || b.o.lv || 0) - (a.o.ilvl || a.o.lv || 0)) || a.o.id.localeCompare(b.o.id) || a.o.uid - b.o.uid);
     // 选着一件打磨时不重排：已有的格子位置不动，新来的排到后面
     if (!sel) { wkRank = new Map(out.map((e, i) => [e.o.uid, i])); return out; }
     const rk = e => wkRank.get(e.o.uid) ?? 1e9;
@@ -54,7 +58,7 @@
     const st = S(), mergeOn = G.featOpen("merge");
     if (wkTab === "cube" && !mergeOn) wkTab = "store";
     if (peek && !findAny(peek.kind, peek.uid)) peek = null;
-    const tabs = `<div class="wk-tabs">${["store", "cube", "scrap"].filter(w => w !== "cube" || mergeOn).map(w => `<button class="${wkTab === w ? "on" : ""}" data-wtab="${w}">${t("wk_tab_" + w)}${w === "cube" && wkTab !== "cube" && cubeReady() ? `<span class="bd dot"></span>` : ""}</button>`).join("")}</div>`;
+    const tabs = `<div class="wk-tabs">${["store", "cube", "scrap"].filter(w => w !== "cube" || mergeOn).map(w => `<button class="${wkTab === w ? "on" : ""}" data-wtab="${w}">${t("wk_tab_" + w)}${w === "cube" && wkTab !== "cube" && !G.autoOn("auto_merge") && cubeReady() ? `<span class="bd dot"></span>` : ""}</button>`).join("")}</div>`;
     const body = wkTab === "cube" ? pageCube(st) : wkTab === "scrap" ? pageScrap(st) : pageStore(st);
     return `<div class="wk wk-${wkTab}${peek ? " has-peek" : ""}" data-sub="${wkTab}">${tabs}${body}</div>`;
   }
@@ -64,9 +68,9 @@
     if (sel && !(sel.kind === "glyph" ? findGlyph(sel.uid) : findAny(sel.kind, sel.uid))) sel = null;
     let list = wkList();
     if (wkAuto) { wkAuto = false; if (!sel && list.length && !PHONE()) { const e = list[0]; sel = { kind: e.k, uid: e.o.uid }; list = wkList(); } }
-    const cells = list.length ? list.map(({ k, o, pl, n, selIn }) => k === "glyph" ? glyphCell(o, { count: n, sel: sel && (sel.uid === o.uid || selIn) }) : cellHtml(k, o, { nodrag: true, count: n, tag: pl ? t("floor", { n: st.floors[pl.fi].depth }) : "", mark: wkNew.has(o.uid) ? "new" : "", sel: sel && (sel.uid === o.uid || selIn) })).join("")
+    const cells = list.length ? list.map(({ k, o, pl, n, selIn }) => k === "glyph" ? glyphCell(o, { count: n, sel: sel && (sel.uid === o.uid || selIn) }) : cellHtml(k, o, { nodrag: true, sock: true, count: n, tag: pl ? t("floor", { n: st.floors[pl.fi].depth }) : "", mark: wkNew.has(o.uid) ? "new" : "", sel: sel && (sel.uid === o.uid || selIn) })).join("")
       : `<div class="dk-none">${t("dk_none")}${st.packs.length ? `<button class="sm gold" data-td="pack">${t("cap_open", { n: st.packs.length })}</button>` : ""}</div>`;
-    return `<div class="wk-filter"><div class="seg">${["all", "item", "mob", "boss", "glyph"].filter(k => k !== "glyph" || G.featOpen("glyph") || counts.glyph).map(k => `<button class="sm ${bagKind === k ? "on" : ""}" data-bk="${k}">${t(k === "all" ? "f_all" : "tab_" + k)} ${counts[k]}</button>`).join("")}</div><button class="tog ${wkUnl ? "on" : ""}" data-unl="1">${t("wk_unl")}</button></div>
+    return `<div class="wk-filter"><div class="seg">${["all", "item", "mob", "boss", "glyph"].filter(k => k !== "glyph" || G.featOpen("glyph") || counts.glyph).map(k => `<button class="sm ${bagKind === k ? "on" : ""}" data-bk="${k}">${t(k === "all" ? "f_all" : "tab_" + k)} ${counts[k]}</button>`).join("")}</div><button class="sm wk-fbtn ${wkUnl || wkIdle || wkOpen || wkSort !== "rar" ? "on" : ""}" data-fpop="1">${t("wk_filter")}</button>${wkFpop ? `<div class="wk-fpop">${[["unl", wkUnl, "wk_unl"], ["idle", wkIdle, "wk_idle"], ["open", wkOpen, "wk_open"]].map(([k, on, l]) => `<button class="tog ${on ? "on" : ""}" data-wf="${k}">${t(l)}</button>`).join("")}<div class="seg">${["rar", "lv"].map(k => `<button class="sm ${wkSort === k ? "on" : ""}" data-wsort="${k}">${t("wk_sort_" + k)}</button>`).join("")}</div></div>` : ""}</div>
       <div class="wk-grid" id="wk-grid">${cells}</div>
       <div class="wk-detail ${sel ? "" : "none"}">${sel ? (sel.kind === "glyph" ? glyphCard(findGlyph(sel.uid)) : wkCard(sel.kind, findAny(sel.kind, sel.uid))) : `<div class="wk-empty">${t("wk_none")}</div>`}</div>`;
   }
@@ -221,14 +225,14 @@
       const ac = G.awCost(o), nx = (G.BOSSES[o.id].aw || [])[o.aw || 0];
       left = (ac != null ? `<button class="gold" data-awk="${o.uid}" ${(st.souls || 0) >= ac ? "" : "disabled"}>${t("awaken_btn", { c: ac, n: st.souls || 0 })}</button>` : nx ? `<button disabled>${t("awaken_at", { n: nx.lv })}</button>` : "") + `${food.length ? `<button data-feed="${o.uid}">${t("feed", { n: G.feedValue(food[0]) })}</button>` : ""}`;
       left += `<button class="gold" data-btree="${o.uid}">${t("btal_open", { n: G.bossTalPoints(o) })}</button>`;
-      right = placed ? `<button data-off="boss:${o.uid}">${t("remove")}</button>` : "";
+      right = placed ? `<button data-off="boss:${o.uid}">${t("remove")}</button><button class="gold" data-goslot="boss:${placed.fi}:0">${t("wk_go", { n: st.floors[placed.fi].depth })}</button>` : "";
     } else {
       if (affSel === "e") left = `<button class="wide gold ${gpick ? "on" : ""}" data-gpick="1">${t("gl_sock")}</button>`;
       else if (affSel == null && G.ilvlUpCost(o)) left = cost(G.ilvlUpCost(o), `data-ilvl="${o.uid}"`, t("ilvl_up", { n: G.ilvlTarget(), c: nf(G.ilvlUpCost(o)) }), "gold wide");
       else if (affSel != null) left = cost(G.rerollCost(o), `data-reroll="${o.uid}:${affSel}"`, t("reroll", { c: dIco + nf(G.rerollCost(o)) }), "gold n3") + cost(G.reforgeCost(o), `data-reforge="${o.uid}:${affSel}"`, t("reforge", { c: dIco + nf(G.reforgeCost(o)) }), "n3") + `<button class="n3" data-pull="${o.uid}:${affSel}">${t("gl_pull")}</button>`;
       const sv = kind === "item" ? G.scrapValue(o) : mobScrapDust(o);
       const why = placed ? t("why_placed") : o.lock ? t("why_locked") : kind === "item" && G.ITEMS[o.id].unique ? t("unique") : "";
-      right = `<button data-lock="${o.uid}">${o.lock ? t("unlock") : t("lock")}</button>` + (why ? `<button disabled>${why}</button>` : armed("s:" + o.uid) ? `<button class="arm" data-${kind === "item" ? "scrap" : "scrapm"}="${o.uid}">${t("scrap_confirm")}</button>` : `<button data-${kind === "item" ? "scrap" : "scrapm"}="${o.uid}">${t("scrap", { n: dIco + nf(sv) })}</button>`);
+      right = `<button data-lock="${o.uid}">${o.lock ? t("unlock") : t("lock")}</button>` + (placed ? `<button class="gold" data-goslot="${kind}:${placed.fi}:${placed.si}">${t("wk_go", { n: st.floors[placed.fi].depth })}</button>` : why ? `<button disabled>${why}</button>` : armed("s:" + o.uid) ? `<button class="arm" data-${kind === "item" ? "scrap" : "scrapm"}="${o.uid}">${t("scrap_confirm")}</button>` : `<button data-${kind === "item" ? "scrap" : "scrapm"}="${o.uid}">${t("scrap", { n: dIco + nf(sv) })}</button>`);
     }
     const sub = kind === "boss" ? `${t("lv", { n: o.lv })} · ${G.bossSoulsNeed(o) === Infinity ? t("max") : t("boss_xp", { n: o.xp || 0, need: G.bossXpNeed(o) }) + " · " + t("souls_pool", { n: st.souls || 0 })}` : `${LOC.rar[rarOf(kind, o)]} · ${ilvl(o)}${placed ? " · " + t("floor", { n: st.floors[placed.fi].depth }) : ""}`;
     const note = kind === "item" ? `${t("trig", { n: nf(o.trig) })} · ${t("earned", { n: nf(o.earned) })}` : kind === "mob" ? t("earned", { n: nf(o.earned) }) : "";
@@ -259,7 +263,7 @@
   }
   function gearAffixHtml(o, placed, st, ro) {
       const tb = a => `<i class="tb t${a.t || 1}">${tierLab(a.t)}</i>`;
-      const btns = ai => ro ? "" : ` <button class="sm" data-reroll="${o.uid}:${ai}" ${st.dust < G.rerollCost(o) ? "disabled" : ""}>${t("reroll", { c: dIco + nf(G.rerollCost(o)) })}</button><button class="sm" data-reforge="${o.uid}:${ai}" ${st.dust < G.reforgeCost(o) ? "disabled" : ""}>${t("reforge", { c: dIco + nf(G.reforgeCost(o)) })}</button>`;
+      const btns = ai => ` <button class="sm" data-reroll="${o.uid}:${ai}" ${st.dust < G.rerollCost(o) ? "disabled" : ""}>${t("reroll", { c: dIco + nf(G.rerollCost(o)) })}</button><button class="sm" data-reforge="${o.uid}:${ai}" ${st.dust < G.reforgeCost(o) ? "disabled" : ""}>${t("reforge", { c: dIco + nf(G.reforgeCost(o)) })}</button>`;
       const fixed = [], socks = [], pairs = [];
       o.affixes.forEach((a, ai) => { const sl = G.AFFIX[a.id].slot; (a.id === "pair" ? pairs : sl === "special" || a.innate ? fixed : socks).push([a, ai]); });
       const nS = G.socketsOf(o), sockRows = [];

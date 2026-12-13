@@ -1,19 +1,22 @@
   const pages = { here:hereHtml, team:pageTeam, bag:pageBag, rune:pageRune, region:pageRegion, set:pageSet };
+  const dotSeen = {};
   let pageHtml = "", lastTab = null, revealForm = false, teamJump = false;
   function renderPage() {
     const rBuy = affordableRuneCount(), st = S();
     const nFresh = st.items.filter(o => o.isNew).length + st.mobs.filter(o => o.isNew).length + st.bosses.filter(o => o.isNew).length;
     const raidDot = G.raidReady() && !st.cleared.includes(st.region);
-    const canMergeAny = G.featOpen("merge") && ["item", "mob"].some(k => [0, 1, 2].some(r => G.cubeMergeable(r, k).length >= G.cubeNeed(k)));
-    const awDot = st.bosses.some(b => { const c = G.awCost(b); return (c != null && (st.souls || 0) >= c) || (G.placeOf("boss", b.uid) && G.bossTalPoints(b) > 0); });
+    const awN = st.bosses.filter(b => { const c = G.awCost(b); return (c != null && (st.souls || 0) >= c) || (G.placeOf("boss", b.uid) && G.bossTalPoints(b) > 0); }).length;
     // 页签按功能开关露出（#646）：没开的不画，开着的页被收回时回本层
     if (TAB_FEAT[tab] && !G.featOpen(TAB_FEAT[tab])) tab = "here";
+    if (tab === "rune") dotSeen.rune = rBuy; else if (dotSeen.rune > rBuy) dotSeen.rune = rBuy;
+    if (tab === "team") dotSeen.team = awN; else if (dotSeen.team > awN) dotSeen.team = awN;
     for (const b of $("page-nav").querySelectorAll(".tab")) {
       const w = b.dataset.w;
       const off = !!TAB_FEAT[w] && !G.featOpen(TAB_FEAT[w]);
       if (b.hidden !== off) { b.hidden = off; b.style.display = off ? "none" : ""; }
       // 角标只用点：数字（能点的天赋、新到的卡）容易让人以为是“能做几次”
-      const bdg = w === "rune" && rBuy ? `<span class="bd g dot"></span>` : w === "bag" && (nFresh || canMergeAny) ? `<span class="bd dot"></span>` : w === "team" && (awDot || dolls.company && st.jail?.length) ? `<span class="bd dot"></span>` : w === "region" && raidDot ? `<span class="bd dot"></span>` : "";
+      // 红点只标新的：进过这页就灭，等能做的事变多了再亮（Fable 问题 8 甲）
+      const bdg = w === "rune" && rBuy > (dotSeen.rune ?? 0) ? `<span class="bd g dot"></span>` : w === "bag" && nFresh ? `<span class="bd dot"></span>` : w === "team" && (awN > (dotSeen.team ?? 0) || dolls.company && st.jail?.length) ? `<span class="bd dot"></span>` : w === "region" && raidDot ? `<span class="bd dot"></span>` : "";
       const html = t(TAB_LABEL[w]) + bdg;
       if (b.innerHTML !== html) b.innerHTML = html;
       b.classList.toggle("on", w === tab);

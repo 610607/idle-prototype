@@ -40,6 +40,8 @@
   .wk-tabs { padding:0 9px; gap:3px; }
   .wk-tabs button { flex:1 1 0; width:auto; height:32px; }
   .wk-filter { padding:0 9px; }
+  .wk-fpop { right:9px; }
+  .insp-box .af button { min-height:36px; padding:0 8px; }
   .wk-filter .seg button { padding:0 7px; }
   .wk-grid { grid-template-columns:repeat(5, 68px); padding:2px 9px 8px; }
   .wk-body { display:block; overflow-y:auto; overscroll-behavior:contain; }
