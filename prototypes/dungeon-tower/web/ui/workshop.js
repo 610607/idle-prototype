@@ -9,7 +9,7 @@
   // 点两次才做的键：第一次只把键变成“再点一次”，2 秒内再点才算
   let armKey = null, armUntil = 0;
   const armed = k => armKey === k && performance.now() < armUntil;
-  function arm(k) { armKey = k; armUntil = performance.now() + 2000; dirty = true; setTimeout(() => { if (armKey === k) { armKey = null; dirty = true; } }, 2050); }
+  function arm(k) { armKey = k; armUntil = performance.now() + 4000; dirty = true; setTimeout(() => { if (armKey === k) { armKey = null; dirty = true; } }, 4050); }
   const dIco = `<i class="ico-dust"></i>`;
   const gradeOf = (k, o) => k === "boss" ? 3 : rarOf(k, o);
   const stackKey = (k, o) => [k, o.id, dolls.company ? o.visitorId : "", rarOf(k, o), o.ilvl || 0, o.enh || 0, o.lv || 0, o.star || 0, JSON.stringify(o.affixes || [])].join("|");
@@ -56,7 +56,7 @@
     if (peek && !findAny(peek.kind, peek.uid)) peek = null;
     const tabs = `<div class="wk-tabs">${["store", "cube", "scrap"].filter(w => w !== "cube" || mergeOn).map(w => `<button class="${wkTab === w ? "on" : ""}" data-wtab="${w}">${t("wk_tab_" + w)}${w === "cube" && wkTab !== "cube" && cubeReady() ? `<span class="bd dot"></span>` : ""}</button>`).join("")}</div>`;
     const body = wkTab === "cube" ? pageCube(st) : wkTab === "scrap" ? pageScrap(st) : pageStore(st);
-    return `<div class="wk wk-${wkTab}" data-sub="${wkTab}">${tabs}${body}</div>`;
+    return `<div class="wk wk-${wkTab}${peek ? " has-peek" : ""}" data-sub="${wkTab}">${tabs}${body}</div>`;
   }
   function pageStore(st) {
     const counts = { item: st.items.length, mob: st.mobs.length, boss: st.bosses.length, glyph: glyphs().length };
@@ -123,7 +123,7 @@
     if (scrapRar == null || scrapRar < 0 || scrapRar > 2) scrapRar = pv.findIndex(p => p.n > 0) < 0 ? 0 : pv.findIndex(p => p.n > 0);
     const r = scrapRar, p = pv[r], key = "sa:" + scrapKind + ":" + r, sure = r < 2 || armed(key);
     const scope = `<div class="cb-kinds">${kinds.map(k => tierBtn(scrapKind === k, `data-sk="${k}"`, t(k === "all" ? "f_all" : "tab_" + k))).join("")}</div>`;
-    const tiers = `<div class="cb-tiers">${[0, 1, 2].map(x => tierBtn(r === x, `data-sr="${x}"`, `${x ? t("set_upto", { r: LOC.rar[x] }) : LOC.rar[0]}<small>×${pv[x].n}</small>`)).join("")}</div>`;
+    const tiers = `<div class="cb-tiers">${[0, 1, 2].map(x => tierBtn(r === x, `data-sr="${x}"`, `${x ? t("set_upto", { r: LOC.rar[x] }) : LOC.rar[0]}<small>${t("sc_n", { n: pv[x].n })}</small>`)).join("")}</div>`;
     const sum = `<div class="cb-info"><b>${t("sc_sum", { n: p.n, d: nf(p.d), m: nf(p.m) })}</b><div class="small">${t("sc_safe")}</div></div>`;
     const btn = `<div class="cb-btns"><button class="main ${p.n ? "gold" : ""}${sure ? "" : " arm"}" data-scrapall="${r}" ${p.n ? "" : "disabled"}>${armed(key) ? t("scrap_all_confirm", { n: p.n }) : t("sc_go", { n: p.n })}</button></div>`;
     const cap = G.autoScrapCap(), on = st.autoScrapOn, cur = Math.min(st.autoScrapRar ?? cap, cap);

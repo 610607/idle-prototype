@@ -102,6 +102,7 @@
 .cb-btns { display:flex; gap:6px; }
 .cb-btns button { height:48px; font-weight:800; font-size:14px; padding:0 12px; }
 .cb-btns button.main { flex:1 1 auto; }
+.cb-btns button:disabled { opacity:.5; background:transparent; border-style:dashed; }
 .cb-btns button.arm, .wk-btns button.arm { background:#6a2a1f; border-color:#ff8a6a; color:#ffe0d0; }
 .cb-res { padding:6px 8px; background:#1a1520; border:1px solid #4a3d24; line-height:1.6; }
 .cb-res button { margin-left:8px; vertical-align:middle; }
