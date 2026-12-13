@@ -151,3 +151,17 @@
 .small { font-size:11.5px; color:var(--dim); line-height:1.5; }
 .chip { display:inline-block; font-size:10.5px; padding:1px 6px; border-radius:3px; background:#382925; border:1px solid #684b40; color:#ffd7ba; margin:0 3px 3px 0; }
 .chip.vsk { background:#29213e; border-color:#574885; color:#d8ccff; }
+/* 天赋页：树在自己的框里滚，详情钉在右边（手机钉在底下），点了节点马上看得到（#645） */
+#page-body[data-page=rune] { display:flex; flex-direction:column; overflow:hidden; }
+[data-page=rune] .rune-bar { flex:none; }
+[data-page=rune] .tpage { flex:1 1 auto; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:12px; align-items:start; }
+[data-page=rune] .twrap { max-width:none; height:100%; min-height:0; overscroll-behavior:contain; }
+[data-page=rune] .tdet { max-width:none; min-width:0; }
+@media (max-width:760px) {
+  #page-body[data-page=rune] { padding:8px 8px 0; }
+  [data-page=rune] .rune-bar { margin-bottom:6px; padding:6px 10px; }
+  [data-page=rune] .tpage { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; gap:0; align-items:stretch; }
+  [data-page=rune] .twrap { border-radius:6px 6px 0 0; }
+  [data-page=rune] .tdet { border-radius:0; border-width:2px 0 0; border-color:var(--gold); padding:8px 10px; }
+  [data-page=rune] .tdet-d { margin:4px 0; }
+}

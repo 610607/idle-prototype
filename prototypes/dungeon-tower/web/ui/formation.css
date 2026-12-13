@@ -129,3 +129,36 @@
 @container (width < 306px) { .flank { --doll-scale:.8; } }
 @container (width < 230px) { .flank { --doll-scale:.65; } }
 .flank.mob .art-icon:not([style*="--party-"]) { scale:-1 1; }
+
+/* 标题行固定顺序：会变长短的状态字放到按钮后面占剩下的宽度，解锁格位、换人后按钮不挪位（#645） */
+.dk-title > b, .dk-title > .power, .dk-title > .dress-open, .dk-title > .dim { flex:none; }
+.dk-title > span:is(.ok,.half,.bad) { order:4; flex:1 1 0; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.dk-title .fillk { order:5; min-width:84px; }
+
+/* 选了槽或候选：层主大像收成左边一块，部下、道具各排一行，候选格子至少三行（#645，设计者 12-13 选） */
+.dk:not(.idle) .dk-slots { grid-template-columns:150px minmax(0,1fr); grid-template-areas:"lord mob" "lord item"; gap:6px 12px; padding:6px 12px; }
+.dk:not(.idle) .dk-slots > .dk-col:first-child { grid-area:mob; }
+.dk:not(.idle) .dk-slots > .dk-col:last-child { grid-area:item; }
+.dk:not(.idle) .dk-slots > .hall-stage { grid-area:lord; }
+.dk:not(.idle) .dk-col { flex-direction:row; align-items:center; gap:4px; }
+.dk:not(.idle) .dk-ch { writing-mode:vertical-rl; letter-spacing:2px; width:16px; line-height:16px; }
+.dk:not(.idle) .flank { display:none; }
+.dk:not(.idle) .cell.lm { min-height:0; height:100%; box-shadow:inset 0 0 0 2px #150f23,inset 0 -30px #110a20d9; }
+.dk:not(.idle) .lm-pic { inset:0 0 26px; }
+.dk:not(.idle) .lm-pic .art-icon { transform:scale(.5); }
+.dk:not(.idle) .lm-nm { font-size:13px; bottom:13px; }
+.dk:not(.idle) .lm-lv { font-size:10px; bottom:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 3px; }
+.dk:not(.idle) .lm-q { top:6px; font-size:32px; }
+@media(max-width:760px) {
+  .dk-title .fillk { min-width:76px; }
+  .dk:not(.idle) .dk-slots { grid-template-columns:104px minmax(0,1fr); gap:5px 8px; padding:5px 8px; }
+  .dk:not(.idle) .dk-col .cell { width:50px; height:50px; }
+  .dk:not(.idle) .dk-col .cell .c-art { transform:scale(.7); top:-5px; }
+  .dk:not(.idle) .dk-col .cell .c-nm { font-size:10px; }
+  .dk:not(.idle) .dk-ch { width:13px; font-size:11px; letter-spacing:1px; }
+  .dk:not(.idle) .lm-pic .art-icon { transform:scale(.7); }
+  .dk:not(.idle) .lm-lv { display:none; }
+  .dk:not(.idle) .lm-nm { bottom:4px; font-size:12px; }
+  .dk:not(.idle) .lm-pic { inset:0 0 18px; }
+  .dk:not(.idle) .cell.lm { box-shadow:inset 0 0 0 2px #150f23,inset 0 -22px #110a20d9; }
+}

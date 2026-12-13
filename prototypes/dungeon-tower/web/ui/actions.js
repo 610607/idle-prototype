@@ -56,7 +56,8 @@
     else if (d.gscrap) { r = G.scrapGlyph(+d.gscrap); if (r.ok) { toast(t("gl_scrapped", { n: r.dust })); sel = null; } }
     else if (d.ilvl) { r = G.raiseIlvl(+d.ilvl); if (r.ok) toast(t("ilvl_done", { n: G.ilvlTarget() })); }
     else if (d.form != null) { const [u, id] = d.form.split(":"); r = G.setForm(isNaN(+u) ? u : +u, id || null); revealForm = r.ok && !RM && tab === "team"; }
-    else if (d.team) { const [k, id] = d.team.split(":"); teamSel = { kind: k, id }; dirty = true; return; }
+    else if (d.team) { const [k, id] = d.team.split(":"); teamSel = { kind: k, id }; teamJump = true; dirty = true; return; }
+    else if (d.jailtog) { jailOpen = !jailOpen; dirty = true; return; }
     else if (d.reroll || d.reforge) {
       // 结果写回原行：原行闪金，升档再飘一个“T3 → T4”；按钮不挪
       const [u, a] = (d.reroll || d.reforge).split(":"), it = G.findGear(+u), t0 = it.affixes[+a].t || 1, old = affixText(it.affixes[+a]);

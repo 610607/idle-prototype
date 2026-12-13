@@ -143,7 +143,8 @@
     }
     el.classList.add("on");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { watched = null; el.classList.remove("on"); }, 2200);
+    // 字多就多停一会，试玩里长提示没读完就没了（#645）
+    toastTimer = setTimeout(() => { watched = null; el.classList.remove("on"); }, Math.min(5000, 2200 + Math.max(0, String(msg).length - 10) * 120));
   }
   function watchVisitor(v, look) {
     toast("", dolls.badge(look));

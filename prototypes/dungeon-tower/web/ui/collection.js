@@ -13,10 +13,12 @@
     h += `<div class="team-h">${t("tab_mob")}</div><div class="team-row">${mobIds.map(id => head("mob", id, mobArt(id), G.formOf({ id }) ? t("form." + id + "_" + G.formOf({ id }).id) : t("mob." + id), teamSel.kind === "mob" && teamSel.id === id, !owned(id), canNext(id))).join("")}</div>`;
     h += "</section>";
     h += teamSel.kind === "boss" ? teamBoss(teamSel.id) : teamMob(teamSel.id);
+    // 牢房平时收成一行（头像 + 几个人），点开才列卡片，列表和详情不再被挤到屏外（#645）
     const jail = `<section class="team-jail">${jailHtml()}</section>`;
-    return `<div class="team">${st.jail?.length ? jail + h : h + jail}</div>`;
+    return `<div class="team">${jail + h}</div>`;
   }
   // 牢房：降服的人，花魔石收编（商人、贵族只换赎金），或放掉换赎金
+  let jailOpen = false;
   function jailHtml() {
     const st = S(), cap = G.jailCap(), list = st.jail || [];
     if (!G.captureOpen()) return `<div class="team-h">${t("jail_h", { n: 0, m: 0 })}</div><div class="small dim jail-note">${t("jail_locked")}</div>`;
@@ -27,8 +29,11 @@
       const rb = c == null ? "" : `<button class="sm gold" data-recruit="${e.id}" ${st.magic >= c ? "" : "disabled"}>${t("jail_recruit", { c: nf(c) })}</button>`;
       return `<div class="jail-c"><div class="art-icon" style="${artStyle(dolls.badge(dolls.member(e, e.kind, "captive", st.seed)) || (LIBM["mob." + e.kind] ? "mob." + e.kind : guyKey(e.kind)), 52, 2)}"></div><div class="jail-t"><b style="color:${RAR_COL[e.rar || 0]}">${title}</b> <span class="small">${LOC.rar[e.rar || 0]}</span><div class="small">${note}</div><div class="jail-b">${rb}<button class="sm" data-release="${e.id}">${t("jail_release", { g: nf(G.ransomOf(e)) })}</button></div></div></div>`;
     });
+    const faces = list.map(e => `<span class="art-icon" style="${artStyle(dolls.badge(dolls.member(e, e.kind, "captive", st.seed)) || (LIBM["mob." + e.kind] ? "mob." + e.kind : guyKey(e.kind)), 28, 2)}"></span>`).join("");
+    const bar = `<button class="jail-bar${list.length ? " has" : ""}" data-jailtog="1" aria-expanded="${jailOpen}"><b>${t("jail_h", { n: list.length, m: cap })}</b><span class="jail-faces">${faces || `<span class="small dim">${t("jail_none_in")}</span>`}</span><span class="small">${t(jailOpen ? "jail_fold" : "jail_open")}</span></button>`;
+    if (!jailOpen) return bar;
     for (let i = list.length; i < cap; i++) cards.push(`<div class="jail-c empty"><div class="small dim">${t("jail_empty")}</div></div>`);
-    return `<div class="team-h">${t("jail_h", { n: list.length, m: cap })}</div><div class="jail">${cards.join("")}</div>${G.runeLv("jail") < G.statMax("jail") ? `<div class="small dim jail-note">${t("jail_tip")}</div>` : ""}`;
+    return `${bar}<div class="jail">${cards.join("")}</div>${G.runeLv("jail") < G.statMax("jail") ? `<div class="small dim jail-note">${t("jail_tip")}</div>` : ""}`;
   }
   const whereFrom = (kind, id) => DATA.regions.filter(R => R.pool.some(([k, x]) => k === kind && x === id) || (kind === "boss" && (R.raid_boss || []).includes(id))).map(R => regionName(R.id));
   function representative(kind, id) {
