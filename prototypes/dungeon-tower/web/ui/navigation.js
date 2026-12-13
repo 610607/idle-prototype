@@ -26,7 +26,8 @@
       const body = $("page-body"), top = lastTab === tab ? body.scrollTop : 0, g0 = $("dk-grid") || $("wk-grid"), gTop = lastTab === tab && g0 ? g0.scrollTop : 0;
       const r0 = document.querySelector(".wk-rows"), rTop = r0 ? r0.scrollTop : 0;
       // 天赋树在自己的框里滚：同页重画时留住位置，刚进页时把选中的节点滚到中间（首屏不再是空白一角）
-      const tw0 = lastTab === tab && body.querySelector(".twrap"), twAt = tw0 ? [tw0.scrollLeft, tw0.scrollTop] : null;
+      // 看页上原来是不是天赋树（lastTab 有时被清空强制重画，不能拿它判断），点节点、学天赋都不让树挪
+      const tw0 = tab === "rune" && body.querySelector(".twrap"), twAt = tw0 ? [tw0.scrollLeft, tw0.scrollTop] : null;
       // 战斗更新会重建编队。保留同一层、同一页的滚动位置。
       const sameFloor = tab === "here" && lastTab === tab && body.querySelector(".dk")?.dataset.floor === String(activeFi);
       const offsets = new Map();
@@ -52,6 +53,9 @@
       // 图鉴：点了谁，详情滚进来（手机详情在列表下面）
       if (teamJump && tab === "team") body.querySelector(".team-det")?.scrollIntoView({ block: "nearest" });
       teamJump = false;
+      // 手机合成页：背包不满一屏时，详情抽屉跟着往上提，不留一大块空、也不把详情压成一小条
+      const wd = PHONE() && body.querySelector(".wk-detail:not(.none)"), wg = wd && body.querySelector("#wk-grid");
+      if (wg) wd.style.top = Math.max(150, Math.min(300, wg.offsetTop + wg.scrollHeight + 2)) + "px";
       const tw1 = body.querySelector(".twrap");
       if (tw1 && twAt) { tw1.scrollLeft = twAt[0]; tw1.scrollTop = twAt[1]; }
       else if (tw1) {
