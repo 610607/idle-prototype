@@ -57,7 +57,7 @@
       if (b.revive > 0) add(key, t("dk_sum_boss_dead", { s: reviveTime(b.revive) }));
       else if (points) add(key, t("lm_pt", { n: points }));
       const tier = (G.BOSSES[b.id].aw || []).find(a => b.lv < a.lv);
-      if (tier) add(key, t("goal_aw", { name: nameOf("boss", b) }), b.lv, tier.lv);
+      if (tier && G.featOpen("awaken")) add(key, t("goal_aw", { name: nameOf("boss", b) }), b.lv, tier.lv);
     }
     const seen = new Set();
     for (const uid of fl.mobs) {

@@ -39,7 +39,8 @@
     return seg ? t("rune_seg", { name: t("rune." + stat), n: ROMAN[seg] || seg }) : t("rune." + stat);
   }
   function pageRune() {
-    const st = S(), nodes = DATA.runes || [];
+    // 没开放的地区段不画（#646）：开了新区，树上才长出新的一段
+    const st = S(), nodes = (DATA.runes || []).filter(r => G.runeOpen(r.id));
     const totalLv = nodes.reduce((a, r) => a + G.nodeLv(r.id), 0);
     const stOf = id => { const r = nodes.find(x => x.id === id); return G.nodeLv(id) >= r.max ? "max" : !G.runeReqOk(id) || !G.runeOpen(id) ? "locked" : G.canBuyRune(id) ? "can" : "open"; };
     if (!runeSel || !nodes.some(r => r.id === runeSel)) runeSel = (nodes.find(r => stOf(r.id) === "can") || nodes[0]).id;

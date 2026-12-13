@@ -27,6 +27,7 @@
     }
     for (const fx of G.drainFx()) {
       if (fx.type === "raid_snapshot") { recordCrossing(fx); continue; }
+      if (fx.type === "feat") { toast(t("feat." + fx.id)); dirty = true; continue; }
       if (fx.type === "hit") {
         if (!RM && fx.fi === activeFi && speed < 10 && fx.src === "item") {
           const p = vpos[fx.vid];

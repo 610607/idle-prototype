@@ -50,11 +50,13 @@
     if (wkAuto) { wkAuto = false; if (!sel && list.length && !PHONE()) { const e = list[0]; sel = { kind: e.k, uid: e.o.uid }; list = wkList(); } }
     const cells = list.length ? list.map(({ k, o, pl, n, selIn }) => k === "glyph" ? glyphCell(o, { count: n, sel: sel && (sel.uid === o.uid || selIn) }) : cellHtml(k, o, { nodrag: true, count: n, tag: pl ? t("floor", { n: st.floors[pl.fi].depth }) : "", mark: wkNew.has(o.uid) ? "new" : "", sel: sel && (sel.uid === o.uid || selIn) })).join("")
       : `<div class="dk-none">${t("dk_none")}${st.packs.length ? `<button class="sm gold" data-td="pack">${t("cap_open", { n: st.packs.length })}</button>` : ""}</div>`;
-    const canMerge = ["item", "mob"].some(k => [0, 1, 2].some(r => G.cubeMergeable(r, k).length >= G.cubeNeed(k)));
+    // 合成按功能开关露出（#646）
+    const mergeOn = G.featOpen("merge");
+    const canMerge = mergeOn && ["item", "mob"].some(k => [0, 1, 2].some(r => G.cubeMergeable(r, k).length >= G.cubeNeed(k)));
     const menu = scrapMenu ? `<div class="wk-menu"><span class="small">${t("wk_scrap_safe")}</span>${[0, 1, 2].map(r => { const p = scrapPreview(r); return `<button data-scrapall="${r}" ${p.n ? "" : "disabled"}>${t(r ? "wk_scrap_upto" : "wk_scrap_r0", { r: LOC.rar[r], n: p.n, d: nf(p.d) })}</button>`; }).join("")}</div>` : "";
     return `<div class="wk">
-      <div class="wk-filter"><div class="seg">${["all", "item", "mob", "boss", "glyph"].map(k => `<button class="sm ${bagKind === k ? "on" : ""}" data-bk="${k}">${t(k === "all" ? "f_all" : "tab_" + k)} ${counts[k]}</button>`).join("")}</div><button class="tog ${wkUnl ? "on" : ""}" data-unl="1">${t("wk_unl")}</button></div>
-      <div class="wk-ops"><button class="sm green" data-mergeall="1" ${canMerge ? "" : "disabled"}>${t("merge_all")}</button><button class="sm ${scrapMenu ? "on" : ""}" data-scrapmenu="1">${t("wk_scrap")}</button><button class="sm ${cubeMenu ? "on" : ""}" data-cubemenu="1">${t("wk_cube")}</button>${menu}${cubeMenu ? cubeHtml() : ""}<span class="dust" id="wk-dust">${t("dust", { n: nf(st.dust) })}</span></div>
+      <div class="wk-filter"><div class="seg">${["all", "item", "mob", "boss", "glyph"].filter(k => k !== "glyph" || G.featOpen("glyph") || counts.glyph).map(k => `<button class="sm ${bagKind === k ? "on" : ""}" data-bk="${k}">${t(k === "all" ? "f_all" : "tab_" + k)} ${counts[k]}</button>`).join("")}</div><button class="tog ${wkUnl ? "on" : ""}" data-unl="1">${t("wk_unl")}</button></div>
+      <div class="wk-ops">${mergeOn ? `<button class="sm green" data-mergeall="1" ${canMerge ? "" : "disabled"}>${t("merge_all")}</button>` : ""}<button class="sm ${scrapMenu ? "on" : ""}" data-scrapmenu="1">${t("wk_scrap")}</button>${mergeOn ? `<button class="sm ${cubeMenu ? "on" : ""}" data-cubemenu="1">${t("wk_cube")}</button>` : ""}${menu}${cubeMenu && mergeOn ? cubeHtml() : ""}<span class="dust" id="wk-dust">${t("dust", { n: nf(st.dust) })}</span></div>
       <div class="wk-grid" id="wk-grid">${cells}</div>
       <div class="wk-detail ${sel ? "" : "none"}">${sel ? (sel.kind === "glyph" ? glyphCard(findGlyph(sel.uid)) : wkCard(sel.kind, findAny(sel.kind, sel.uid))) : `<div class="wk-empty">${t("wk_none")}</div>`}</div>
     </div>`;
