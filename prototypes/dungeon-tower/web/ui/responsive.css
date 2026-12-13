@@ -36,16 +36,25 @@
   .pair-mini, .dk-bar > .dk-card { display:none; }
   .dk-sheet { display:block; position:absolute; left:0; right:0; bottom:76px; height:284px; z-index:5; overflow-y:auto; padding:8px 10px; background:#1b1620; border-top:2px solid var(--gold); box-shadow:0 -8px 20px #000a; }
   .dk-sheet .insp-box { position:static; }
-  .wk { grid-template-columns:minmax(0, 1fr); grid-template-rows:36px 36px minmax(0, 1fr); grid-template-areas:"filter" "ops" "grid"; column-gap:0; }
-  .wk-filter, .wk-ops { padding:0 9px; }
+  .wk { grid-template-columns:minmax(0, 1fr); grid-template-rows:36px 36px minmax(0, 1fr); grid-template-areas:"tabs" "filter" "grid"; column-gap:0; }
+  .wk-tabs { padding:0 9px; gap:3px; }
+  .wk-tabs button { flex:1 1 0; width:auto; height:32px; }
+  .wk-filter { padding:0 9px; }
   .wk-filter .seg button { padding:0 7px; }
   .wk-grid { grid-template-columns:repeat(5, 68px); padding:2px 9px 8px; }
+  .wk-body { display:block; overflow-y:auto; overscroll-behavior:contain; }
+  .cb-bench { overflow:visible; margin:0 9px; padding:6px 8px 8px; }
+  .cb-side { padding:0 0 8px; }
+  .cb-h { padding:6px 9px 4px; }
+  .cb-grid { overflow:visible; grid-template-columns:repeat(5, 68px); }
+  .cb-table .cell { width:52px; height:52px; }
+  .cb-table .cell .c-art { transform:scale(.8); transform-origin:0 0; }
+  .has-peek .wk-body { padding-bottom:150px; }
+  .wk-peek { left:0; right:0; width:auto; border-width:2px 0 0; box-shadow:0 -8px 20px #000a; }
   .wk-detail { position:absolute; left:0; right:0; top:300px; bottom:0; z-index:6; padding:0; box-shadow:0 -8px 20px #000a; }
   .wk-detail.none { display:none; }
   .wk-card { border-width:2px 0 0; border-color:var(--gold); background:#1b1620; }
   .wk-head .x { display:block; }
-  .wk-menu.cube { left:9px; right:9px; }
-  .cube-row { flex-direction:column; align-items:stretch; gap:4px; }
   /* 按钮两行：上行打磨这一条（洗练、重铸、拔出），下行整件（锁定、分解、取下），价格不再被截（#645） */
   .wk-btns { flex-wrap:wrap; height:auto; gap:5px; padding:5px 6px; }
   .wk-btns > button, .wk-btns > button.wide, .wk-btns > button.n3 { flex:1 1 0; width:auto; height:40px; font-size:12.5px; }

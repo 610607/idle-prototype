@@ -29,6 +29,8 @@
     if (html !== pageHtml || lastTab !== tab) {
       const body = $("page-body"), top = lastTab === tab ? body.scrollTop : 0, g0 = $("dk-grid") || $("wk-grid"), gTop = lastTab === tab && g0 ? g0.scrollTop : 0;
       const r0 = document.querySelector(".wk-rows"), rTop = r0 ? r0.scrollTop : 0;
+      // 合成、分解分页（手机整页在 .wk-body 里滚）：同一分页重画时留住位置
+      const wb0 = lastTab === tab && body.querySelector(".wk-body"), wbAt = wb0 ? [wb0.closest(".wk").dataset.sub, wb0.scrollTop] : null;
       // 天赋树在自己的框里滚：同页重画时留住位置，刚进页时把选中的节点滚到中间（首屏不再是空白一角）
       // 看页上原来是不是天赋树（lastTab 有时被清空强制重画，不能拿它判断），点节点、学天赋都不让树挪
       const tw0 = tab === "rune" && body.querySelector(".twrap"), twAt = tw0 ? [tw0.scrollLeft, tw0.scrollTop] : null;
@@ -51,9 +53,11 @@
         if (panel) panel.scrollTop = y;
       }
       const g1 = $("dk-grid") || $("wk-grid");
-      if (g1 && (tab === "bag" || sameFloor && g0?.dataset.list === g1.dataset.list)) g1.scrollTop = gTop;
+      const subSame = !g0?.closest(".wk") || g0.closest(".wk").dataset.sub === g1?.closest(".wk")?.dataset.sub;
+      if (g1 && (tab === "bag" && subSame || sameFloor && g0?.dataset.list === g1.dataset.list)) g1.scrollTop = gTop;
       markDrop();
       const r1 = document.querySelector(".wk-rows"); if (r1) r1.scrollTop = rTop;
+      const wb1 = body.querySelector(".wk-body"); if (wb1 && wbAt && wb1.closest(".wk").dataset.sub === wbAt[0]) wb1.scrollTop = wbAt[1];
       // 图鉴：点了谁，详情滚进来（手机详情在列表下面）
       if (teamJump && tab === "team") body.querySelector(".team-det")?.scrollIntoView({ block: "nearest" });
       teamJump = false;

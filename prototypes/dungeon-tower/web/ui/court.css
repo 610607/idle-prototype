@@ -33,7 +33,7 @@ button:disabled { opacity:.55; }
 .dk-bar,.wk-detail { background:#1d192f; border-color:#4d3d5b; }
 .lsec-h { color:var(--gold); letter-spacing:1px; }
 .wk-grid { grid-template-columns:repeat(auto-fill,68px); }
-.box-card,.eff-card,.jail-c,.rune-bar,.tree-box,.tdet,.set-row,.wk-card,.wk-ops,.wk-filter,.wk-menu,.offer-sum {
+.box-card,.eff-card,.jail-c,.rune-bar,.tree-box,.tdet,.set-row,.wk-card,.cb-bench,.wk-filter,.wk-peek,.offer-sum {
   background:#211d35; border-color:var(--line);
 }
 .eff-card { background:#161427; }
