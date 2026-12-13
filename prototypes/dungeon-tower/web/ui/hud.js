@@ -161,6 +161,13 @@
 
   // ---------- 页面：本层（手机才有页签）/ 天赋 / 背包 / 地区 ----------
   const TAB_FEAT = { team: "tab_team", bag: "tab_bag", rune: "tab_rune", region: "tab_region" };
+  function featNeedText(id) {
+    const c = (DATA.feats || {})[id] || {}, st = S();
+    if (c.packs != null) return t("feat_need_packs", { n: Math.max(1, c.packs - (st.packsGot || 0)) });
+    if (c.heat) return t("feat_need_heat", { region: t("region." + c.heat[0]), n: c.heat[1] });
+    if (c.region) return t("feat_need_region", { region: t("region." + c.region) });
+    return t("feat_need_soon");
+  }
   const newTabs = new Set();  // 刚开放、还没点进去过的页签（#646 试玩：只多一个红点看不出来）
   const TAB_LABEL = { here: "tab_dungeon", team: "tab_team", bag: "tab_forge", rune: "tab_rune", region: "tab_region", set: "tab_set" };
   function affordableRuneCount() { return (DATA.runes || []).filter(r => G.canBuyRune(r.id)).length; }

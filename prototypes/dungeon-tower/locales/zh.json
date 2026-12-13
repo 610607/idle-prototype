@@ -635,7 +635,11 @@
     "crew_hurt": "受击",
     "crew_down": "倒地",
     "crew_cheer": "庆祝",
-    "tab_new": "新"
+    "tab_new": "新",
+    "feat_need_packs": "再开 {n} 个宝箱后开放",
+    "feat_need_heat": "{region}难度到 {n} 级后开放",
+    "feat_need_region": "{region}开放后能用",
+    "feat_need_soon": "很快开放"
   },
   "btal_branch": {
     "act": "技能",

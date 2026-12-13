@@ -260,6 +260,8 @@
     const heatOf = rid => (S.heat && S.heat[rid]) || 0;
     const heatMaxOf = rid => (S.heatMax && S.heatMax[rid]) || 0;
     // 每区悬赏最多 heat_cap 级，最后一区不封顶；开到过的最高级记在 heatMax，手动只能在 0 到它之间调
+    // 难度过了 heat_soft 级换一套倍数（#646：中段台阶）——血量涨得更陡、赏金涨得更缓，队伍人数不再加
+    const heatPow = (base, hi, h) => { const soft = B.heat_soft ?? Infinity; return Math.pow(base, Math.min(h, soft)) * Math.pow(hi ?? base, Math.max(0, h - soft)); };
     const heatCapOf = rid => DATA.regions[DATA.regions.length - 1].id === rid ? Infinity : B.heat_cap;
     function setHeat(n, auto) {
       S.heat = S.heat || {}; S.heatMax = S.heatMax || {};
@@ -270,11 +272,18 @@
       return { ok: true };
     }
     // 悬赏阶梯：每区每到 heat_rewards 里写的级数给一样东西（宝箱、首领天赋点、城主技能）；最后一区过了上限每 2 级轮流给宝箱、天赋点
-    function heatRewards(rid, from, to) {
+    function ladderAt(rid, lv) {
       const tab = B.heat_rewards || {}, last = DATA.regions[DATA.regions.length - 1].id === rid;
+      let k = tab[lv];
+      if (!k && last && lv > B.heat_cap) k = B.heat_endless ? B.heat_endless[(lv - B.heat_cap - 1) % B.heat_endless.length] : lv % 2 === 0 ? ((lv / 2) % 2 ? "chest" : "boss_pt") : null;
+      // 其余地区：阶梯表写到的级数以后，每 heat_step_every 级轮流给 heat_endless 里的一样（#646：中段要有台阶）
+      const top = Math.max(0, ...Object.keys(tab).map(Number)), every = B.heat_step_every || 2;
+      if (!k && !last && lv > top && lv <= B.heat_cap && B.heat_endless && (lv - top) % every === 0) k = B.heat_endless[((lv - top) / every - 1) % B.heat_endless.length];
+      return k || null;
+    }
+    function heatRewards(rid, from, to) {
       for (let lv = from + 1; lv <= to; lv++) {
-        let k = tab[lv];
-        if (!k && last && lv > B.heat_cap) k = B.heat_endless ? B.heat_endless[(lv - B.heat_cap - 1) % B.heat_endless.length] : lv % 2 === 0 ? ((lv / 2) % 2 ? "chest" : "boss_pt") : null;
+        const k = ladderAt(rid, lv);
         if (!k) continue;
         S.ladder ??= {}; const key = rid + ":" + lv; if (S.ladder[key]) continue; S.ladder[key] = k;
         let got = { kind: k };
@@ -285,7 +294,7 @@
         pushFx({ type: "ladder", region: rid, n: lv, got });
       }
     }
-    const nextLadder = rid => { const tab = B.heat_rewards || {}; const lv = Object.keys(tab).map(Number).sort((a, b) => a - b).find(l => l > heatMaxOf(rid)); return lv ? { lv, kind: tab[lv] } : null; };
+    const nextLadder = rid => { for (let lv = heatMaxOf(rid) + 1, end = Math.min(heatCapOf(rid), heatMaxOf(rid) + 40); lv <= end; lv++) { const k = ladderAt(rid, lv); if (k) return { lv, kind: k }; } return null; };
     function setAutoHeat(on) { S.autoHeat = !!on; S.heatRun = 0; return { ok: true }; }
     function makeVisitor(kindId, x, isRaid, party, opt) {
       opt = opt || {};
@@ -296,7 +305,7 @@
       // 精英带名字和品质（精良或稀有），品质给属性倍数和固有词条，和部下同一张表；讨伐队第一位是队长，传说
       const rar = opt.leader ? 3 : elite ? wpick((B.elite_rar_w || [0, 1]).map((w, i) => [i, 0, w]))[0] : 0;
       const jit = () => 1 + (rng() * 2 - 1) * B.visitor_jitter;
-      const s = R.scale * (x || 1) * Math.pow(B.heat_hp, h) * (elite ? B.item_rarity_mult[rar] : 1);
+      const s = R.scale * (x || 1) * heatPow(B.heat_hp, B.heat_hp_hi, h) * (elite ? B.item_rarity_mult[rar] : 1);
       // 新手村的冒险者不带特质（开局只有普通战斗）
       const traits = R.no_traits ? [] : (k.traits || []).slice();
       if (!isRaid && !R.no_traits && rng() < B.extra_trait_p) { const pool = B.extra_traits.filter(t => !traits.includes(t)); if (pool.length) traits.push(pick(pool)); }
@@ -306,7 +315,7 @@
         id: S.vidSeq++, kind: kindId, party, isRaid: !!isRaid, region: R.id,
         elite, rar, leader: !!opt.leader, nm: rar ? rng.below(10000) : null,
         treasure: !!opt.treasure, hpMax: hp, hp, spMax: sp, sp, atk: Math.max(1, Math.round(k.atk * s / (elite ? B.item_rarity_mult[rar] : 1) * jit())), aspd: k.aspd, armor: 0, armorPct: (B.armor_pct || [])[k.armor || 0] || 0,
-        traits, actT: {}, bounty: Math.round(R.bounty * (k.bounty_x || 1) * (isRaid ? 3 : 1) * Math.pow(B.heat_gold, h) * (1 + bb * 0.5) * (elite ? B.elite_gold : 1) * jit()),
+        traits, actT: {}, bounty: Math.round(R.bounty * (k.bounty_x || 1) * (isRaid ? 3 : 1) * heatPow(B.heat_gold, B.heat_gold_hi, h) * (1 + bb * 0.5) * (elite ? B.elite_gold : 1) * jit()),
         st: { hurt: false, laden: !!k.laden || !!opt.treasure, oil: false, dark: false, burn: 0, poison: 0, hurtPrev: false },
         base: 0, mult: 0, trig: 0, rx: {}, rxN: 0, rxTot: 0, credit: [], resN: 0, multGot: {},
         fi: 0, progress: 0, entered: false, state: "walk", fightT: 0, atkT: k.aspd * 0.5, tickT: B.tick_s, done: false, end: null, gained: 0
@@ -315,7 +324,7 @@
     function spawnParty(isRaid) {
       const R = region();
       const members = isRaid ? R.raid.map(m => [m.kind, m.x, m.leader]) :
-        Array.from({ length: R.party[0] + rng.below(R.party[1] - R.party[0] + 1) + Math.floor(heatOf(R.id) / (B.party_heat_step || 1e9)) }, () => [pick(R.kinds), 1]);
+        Array.from({ length: R.party[0] + rng.below(R.party[1] - R.party[0] + 1) + Math.floor(Math.min(heatOf(R.id), B.heat_soft ?? Infinity) / (B.party_heat_step || 1e9)) }, () => [pick(R.kinds), 1]);
       // 携宝队：整队背着宝物，全拦下必掉银箱以上
       const treasure = !isRaid && rng() < Math.min(0.3, B.treasure_p * (1 + bountyBonus()));
       const p = { id: S.pidSeq++, region: R.id, isRaid: !!isRaid, treasure, defenders: garrison(), vids: [], done: false, spawnAt: S.time };
@@ -397,7 +406,7 @@
       ST("raiseCall"); ST("raised", k); return k;
     }
     // 金、油、底数跟着悬赏涨：悬赏就是收入档位
-    const gold = n => Math.round(n * region().bounty / 5 * Math.pow(B.heat_gold, heatOf(S.region)));
+    const gold = n => Math.round(n * region().bounty / 5 * heatPow(B.heat_gold, B.heat_gold_hi, heatOf(S.region)));
     function creditTo(v, src) { if (src && src.uid) { const tag = src.kind + ":" + src.uid; if (!v.credit.includes(tag)) v.credit.push(tag); } }
     // ctx: { v, fi, sc, src:{kind, uid, si}, gilded, armor }
     const once = (v, ctx, k) => { const key = ctx.src.kind + ":" + ctx.src.uid + ":" + k + (ctx.rep || ""); if (v.multGot[key]) return false; v.multGot[key] = 1; return true; };

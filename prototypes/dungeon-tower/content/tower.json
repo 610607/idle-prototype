@@ -140,7 +140,7 @@
    "purify"
   ],
   "treasure_p": 0.05,
-  "heat_cap": 10,
+  "heat_cap": 20,
   "heat_auto_run": 3,
   "raid_gate": 8,
   "raid_heat": 9,
@@ -289,7 +289,11 @@
   "auto_every_s": 15,
   "auto_region_back_s": 180,
   "auto_region_fwd_s": 60,
-  "auto_region_retry_s": 300
+  "auto_region_retry_s": 300,
+  "heat_soft": 10,
+  "heat_hp_hi": 1.6,
+  "heat_gold_hi": 1.05,
+  "heat_step_every": 2
  },
  "runes": [
   {
@@ -2458,7 +2462,7 @@
     "add_blade": 2
    },
    "flow_cap": 20,
-   "raid_stops": 800,
+   "raid_stops": 630,
    "no_traits": true
   },
   {
@@ -2555,7 +2559,7 @@
     "vs_hurt": 2
    },
    "flow_cap": 30,
-   "raid_stops": 480
+   "raid_stops": 350
   },
   {
    "id": "trade",
@@ -2687,7 +2691,7 @@
     "splash": 2
    },
    "flow_cap": 45,
-   "raid_stops": 1000
+   "raid_stops": 740
   },
   {
    "id": "outpost",
@@ -2787,7 +2791,7 @@
     "every": 2
    },
    "flow_cap": 60,
-   "raid_stops": 2100
+   "raid_stops": 2000
   },
   {
    "id": "citadel",
