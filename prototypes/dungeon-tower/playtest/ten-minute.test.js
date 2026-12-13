@@ -16,6 +16,7 @@ function openAll(game) { const got = []; while (game.state.packs.length) got.pus
 function withGlyphs(seed, n) {
   const game = createGame(content, null, { seed });
   simulate(game, 300);
+  (game.state.feats ??= {}).glyph = 1;  // 符文按功能开关要几十个宝箱后才掉（#646），这里直接开
   openAll(game);
   for (let i = 0; i < 200 && game.state.glyphs.length < n; i++) { game.state.packs.push({ region: "village", raid: false, tier: 2 }); openAll(game); }
   return game;
@@ -108,6 +109,18 @@ test("符文组合：凑齐种类就生效，拔掉一块就没了", () => {
   assert.equal(item.word, word.id);
   game.unsocketGlyph(item.uid, item.affixes.findIndex(a => a.id === word.need[0]));
   assert.notEqual(item.word, word.id);
+});
+
+test("功能按开关表露出：开局只有本层，宝箱、天赋、讨伐依次出现，开过不收回", () => {
+  const game = createGame(content, null, { seed: 7 });
+  for (const id of Object.keys(content.feats)) assert.equal(game.featOpen(id), false, id);
+  const seen = [];
+  simulate(game, 600, e => { if (e.type === "feat") seen.push(e.id); });
+  assert.ok(seen.includes("tab_bag") && seen.includes("tab_rune"), seen.join());
+  assert.equal(game.featOpen("merge"), false);
+  assert.equal(game.cubeMerge(0, "item").ok, false);
+  const back = createGame(content, game.exportSave());
+  for (const id of seen) assert.ok(back.featOpen(id), id);
 });
 
 test("城主天赋树：要先点前置；同一种加成分在几个节点；加格、开层、自动开箱", () => {

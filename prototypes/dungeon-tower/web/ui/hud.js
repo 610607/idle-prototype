@@ -99,7 +99,7 @@
   let speedTouched = false;
   const COACH = [
     ["deploy", st => deployN > 0 && st.time > 20, st => deployN === 0],
-    ["rune", st => affordableRuneCount() > 0, st => Object.values(st.runes).some(v => v > 0)],
+    ["rune", st => G.featOpen("tab_rune") && affordableRuneCount() > 0, st => Object.values(st.runes).some(v => v > 0)],
     ["speed", st => st.time > 180, () => speedTouched],
     ["dig", st => st.floors.length === 1 && G.digCost() != null && G.digCost() <= st.magic, st => st.floors.length > 1],
     ["dust", st => st.dust >= 60 && st.items.some(it => it.affixes.some(x => G.AFFIX[x.id].range)), st => !!(st.coach && st.coach.rerolled)],
@@ -160,6 +160,7 @@
   window.__speed = setSpeed;
 
   // ---------- 页面：本层（手机才有页签）/ 天赋 / 背包 / 地区 ----------
+  const TAB_FEAT = { team: "tab_team", bag: "tab_bag", rune: "tab_rune", region: "tab_region" };
   const TAB_LABEL = { here: "tab_dungeon", team: "tab_team", bag: "tab_forge", rune: "tab_rune", region: "tab_region", set: "tab_set" };
   function affordableRuneCount() { return (DATA.runes || []).filter(r => G.canBuyRune(r.id)).length; }
   const power = (kind, o) => o ? G.power(kind, o) : 0;

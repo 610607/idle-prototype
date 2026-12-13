@@ -533,7 +533,7 @@
     // 首领说哪几句：技能（觉醒到哪一档就用那一档的）+ 天赋解锁的第二技能
     const awTier = b => B.aw_souls ? Math.min(b.aw || 0, (BOSSES[b.id].aw || []).filter(a => b.lv >= a.lv).length) : (BOSSES[b.id].aw || []).filter(a => b.lv >= a.lv).length;
     const awOf = b => (BOSSES[b.id].aw || [])[awTier(b) - 1] || null;
-    const awCost = b => { const i = b.aw || 0, a = (BOSSES[b.id].aw || [])[i]; return a && b.lv >= a.lv ? B.aw_souls[i] : null; };
+    const awCost = b => { if (!featOpen("awaken")) return null; const i = b.aw || 0, a = (BOSSES[b.id].aw || [])[i]; return a && b.lv >= a.lv ? B.aw_souls[i] : null; };
     function awaken(uid) { const b = findBoss(uid), c = b && awCost(b); if (c == null || (S.souls || 0) < c) return { ok: false }; S.souls -= c; b.aw = (b.aw || 0) + 1; if (b.revive <= 0) b.hp = bossMax(b).hp; pushFx({ type: "awaken", uid, n: b.aw }); return { ok: true }; }
     function bossSays(b) {
       const d = BOSSES[b.id], a = awOf(b);
@@ -792,6 +792,23 @@
       }
     }
     // ---------- 牢房：降服的人关在这里，花魔石收编或放掉换赎金 ----------
+    // 功能开关（#646）：tower.json 的 feats 写每样功能什么时候露出来。开过就记在存档里，不再收回
+    const FEATS = DATA.feats || {};
+    function featCond(c) {
+      if (!c) return true;
+      if (c.time != null && S.time < c.time) return false;
+      if (c.packs != null && (S.packsGot || 0) < c.packs) return false;
+      if (c.gold != null && (S.totalMagic || 0) < c.gold) return false;
+      if (c.region && !S.open.includes(c.region)) return false;
+      if (c.heat && heatMaxOf(c.heat[0]) < c.heat[1]) return false;
+      if (c.rune && !(nodeLv(c.rune) > 0)) return false;
+      return true;
+    }
+    const featOpen = id => !FEATS[id] || !!(S.feats && S.feats[id]);
+    function checkFeats(quiet) {
+      S.feats ??= {};
+      for (const id in FEATS) if (!S.feats[id] && featCond(FEATS[id])) { S.feats[id] = 1; if (!quiet) pushFx({ type: "feat", id }); }
+    }
     const captureOpen = () => !!B.capture_unlock && S.open.includes(B.capture_unlock);
     const leaderOpen = () => !!B.leader_unlock && S.open.includes(B.leader_unlock);
     const jailCap = () => captureOpen() ? (B.jail_cap || 1) + runeLv("jail") : 0;
@@ -1255,6 +1272,8 @@
       for (let fi = S.floors.length - 1; fi >= 0; fi--) tickFloor(fi, dt);
       castSkills(dt);
       finishParties();
+      S.featT = (S.featT ?? 0) - dt;
+      if (S.featT <= 0) { S.featT = 1; checkFeats(); }
       S.autoT = (S.autoT ?? 0) - dt;
       if (S.autoT <= 0) { S.autoT = B.auto_every_s ?? 15; autoRun(); }
     }
@@ -1392,6 +1411,7 @@
     // 有的符文要先点天赋才会掉（新句法）
     const glyphGateOk = A => !A.gate || unlocked(A.gate);
     function rollGlyph(rid, raid) {
+      if (!featOpen("glyph")) return null;
       const lv = ilvlAt(rid, raid), w = (REGIONS[rid || S.region].affix_w) || {};
       const pool = DATA.affixes.filter(A => glyphLv(A) <= lv && glyphGateOk(A)).map(A => [A, 0, w[A.id] ?? 1]);
       if (!pool.length) return null;
@@ -1691,7 +1711,7 @@
     function cubeMerge(rar, kind) {
       kind = kind || "item";
       const need = cubeNeed(kind), list = cubeMergeable(rar, kind);
-      if (list.length < need) return { ok: false };
+      if (!featOpen("merge") || list.length < need) return { ok: false };
       const odds = cubeOdds(rar, kind).odds; if (!odds.length) return { ok: false };
       const eat = list.slice(0, need), ilvl = Math.max(...eat.map(o => o.ilvl || 1));
       const id = wpick(odds.map(o => [o.id, 0, o.p]))[0];
@@ -1896,6 +1916,7 @@
         for (const m of S.mobs) { if (!B.mob_xp_on) { m.lv = 1; m.xp = 0; } m.rar = mobRar(m); m.star = m.rar + 1; m.ilvl = m.ilvl || 1; m.affixes = m.affixes || []; }
         if (S.autoOpenOn === undefined) S.autoOpenOn = true;
         if (S.autoScrapOn === undefined) S.autoScrapOn = true;
+        if (!S.feats) checkFeats(true);  // 旧存档：已经满足的功能直接开，不弹提示
         rng = mulberry32((S.seed + Math.floor(S.time * 1000)) >>> 0);
         fxQ = [];
         now = now ?? Date.now();
@@ -1938,7 +1959,7 @@
       rerollCost, socketGlyph, unsocketGlyph, mergeGlyph, glyphMergeable, findGlyph, wordOf, scrapMobValue, scrapMobMagic, power, markSeen, markAllSeen, autoScrapMax, autoScrapCap, socketsOf, sockKind, SOCK, usedSockets, pairOn, tierMax, itemSlotCost, mobSlotCost, digCost, skillSlotCost, reviveMul,
       step, drainFx, magicPerSec, setRegion, startRaid, raidReady, openPack, install, uninstall,
       raidNeed, stopsIn, deployAll, deployCount, pw, setHeat, setAutoHeat, heatOf, heatMaxOf, heatCapOf, autoFill, levelBoss, scrap, scrapMob, merge, reroll, reforge, buySlot, dig, buySkillSlot, setSkill,
-      jailCap, captureOpen, leaderOpen, recruitCost, ransomOf, recruit, release, findJail, actsOf, heroOf, runeOpen,
+      FEATS, featOpen, jailCap, captureOpen, leaderOpen, recruitCost, ransomOf, recruit, release, findJail, actsOf, heroOf, runeOpen,
       exportSave, loadSave, startNew, has, TAGS, chainCap, setForm, formOpen, formOf, recOf, awOf, mobSays, bossSays, whenOf, rosterNeed, ownMob, troopSize, bossXpNeed, mobInnate, sayW, raiseIlvl, ilvlUpCost, ilvlTarget, nextLadder, awaken, awCost, awTier, scrapGlyph
     };
   }
