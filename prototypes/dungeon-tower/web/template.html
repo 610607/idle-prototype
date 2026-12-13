@@ -83,7 +83,7 @@ __ENGINE__
   window.__T = G;
   const S = () => G.state;
   const UI_KEY = SAVE_KEY + "-ui-strip";
-  function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ tab, bagKind, activeFi, rmUser, selectedCrew:dolls.company ? teamSel?.uid : undefined })); } catch (e) {} }
+  function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ tab, bagKind, wkTab, activeFi, rmUser, selectedCrew:dolls.company ? teamSel?.uid : undefined })); } catch (e) {} }
   let resetting = false;
   function save() { if (resetting) return; try { localStorage.setItem(SAVE_KEY, G.exportSave()); } catch (e) {} }
   window.__export = () => G.exportSave();
@@ -149,6 +149,7 @@ __PAGES__
       }
       rmUser = !!u.rmUser; RM = RM_SYS || rmUser;
       bagKind = u.bagKind || bagKind;
+      if (["store", "cube", "scrap"].includes(u.wkTab)) wkTab = u.wkTab;
       activeFi = Math.min(S().floors.length - 1, u.activeFi || 0);
     }
   } catch (e) {}
