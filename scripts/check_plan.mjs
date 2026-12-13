@@ -146,6 +146,7 @@ function testPlan(files) {
       const segs = m[1].split('/').filter((x) => x !== 'mod');
       if (segs.length === 1 && segs[0] === 'lib') return fixedPlan();
       if (!FIXED_SRC.test(f)) continue; // 快速区：接口测试 + 冒烟
+      picked.add('test:i18n'); // 文字棘轮只比固定区的文件：固定区的源文件改了就要跑
       const key = segs.slice(0, 2);
       filters.add(`${key.join('::')}::`);
       const leaf = key[key.length - 1];
