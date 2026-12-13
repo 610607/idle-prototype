@@ -537,6 +537,8 @@
     "and_more": " 等 {n} 件",
     "heat_auto_up": "自动升到难度 {n}（地区页可关）",
     "heat_auto_down": "打得吃力，自动降到难度 {n}（地区页可关）",
+    "heat_auto_up_s": "自动升到难度 {n}",
+    "heat_auto_down_s": "打得吃力，自动降到难度 {n}",
     "awaken_t": "{name} 觉醒 {n}",
     "gl_scrap": "分解 · 魔石 {n}",
     "gl_scrapped": "分解得魔石 {n}",
@@ -630,7 +632,8 @@
     "crew_attack": "出手",
     "crew_hurt": "受击",
     "crew_down": "倒地",
-    "crew_cheer": "庆祝"
+    "crew_cheer": "庆祝",
+    "tab_new": "新"
   },
   "btal_branch": {
     "act": "技能",

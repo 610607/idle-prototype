@@ -8,6 +8,7 @@
     const awN = st.bosses.filter(b => { const c = G.awCost(b); return (c != null && (st.souls || 0) >= c) || (G.placeOf("boss", b.uid) && G.bossTalPoints(b) > 0); }).length;
     // 页签按功能开关露出（#646）：没开的不画，开着的页被收回时回本层
     if (TAB_FEAT[tab] && !G.featOpen(TAB_FEAT[tab])) tab = "here";
+    newTabs.delete(tab);
     if (tab === "rune") dotSeen.rune = rBuy; else if (dotSeen.rune > rBuy) dotSeen.rune = rBuy;
     if (tab === "team") dotSeen.team = awN; else if (dotSeen.team > awN) dotSeen.team = awN;
     for (const b of $("page-nav").querySelectorAll(".tab")) {
@@ -16,7 +17,7 @@
       if (b.hidden !== off) { b.hidden = off; b.style.display = off ? "none" : ""; }
       // 角标只用点：数字（能点的天赋、新到的卡）容易让人以为是“能做几次”
       // 红点只标新的：进过这页就灭，等能做的事变多了再亮（Fable 问题 8 甲）
-      const bdg = w === "rune" && rBuy > (dotSeen.rune ?? 0) ? `<span class="bd g dot"></span>` : w === "bag" && nFresh ? `<span class="bd dot"></span>` : w === "team" && (awN > (dotSeen.team ?? 0) || dolls.company && st.jail?.length) ? `<span class="bd dot"></span>` : w === "region" && raidDot ? `<span class="bd dot"></span>` : "";
+      const bdg = newTabs.has(w) ? `<span class="bd">${t("tab_new")}</span>` : w === "rune" && rBuy > (dotSeen.rune ?? 0) ? `<span class="bd g dot"></span>` : w === "bag" && nFresh ? `<span class="bd dot"></span>` : w === "team" && (awN > (dotSeen.team ?? 0) || dolls.company && st.jail?.length) ? `<span class="bd dot"></span>` : w === "region" && raidDot ? `<span class="bd dot"></span>` : "";
       const html = t(TAB_LABEL[w]) + bdg;
       if (b.innerHTML !== html) b.innerHTML = html;
       b.classList.toggle("on", w === tab);

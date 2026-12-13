@@ -1886,7 +1886,7 @@
       return { ok: true };
     }
     const nextDigRune = () => S.floors.length === 1 ? "dig_b2" : S.floors.length === 2 ? "dig_b3" : null;
-    const digCost = () => { const id = nextDigRune(); return id ? runeCost(id) : null; };
+    const digCost = () => { const id = nextDigRune(); return id && runeReqOk(id) && runeOpen(id) ? runeCost(id) : null; };
     function dig() { const id = nextDigRune(); return id ? buyRune(id) : { ok: false }; }
     const skillSlotCost = () => runeCost("skill_slot");
     function buySkillSlot() { return buyRune("skill_slot"); }
